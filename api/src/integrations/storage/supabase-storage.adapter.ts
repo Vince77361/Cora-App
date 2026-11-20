@@ -3,8 +3,32 @@ import { AppError } from '../../common/errors/app-error';
 import { PHOTOS_BUCKET, PRIVATE_BUCKET, StoragePort } from './storage.port';
 
 export interface BucketOptions {
-  fileSizeLimit: number;
+  // 없으면 버킷 쪽 한도를 두지 않는다(프로젝트의 전역 업로드 한도만 적용된다).
+  fileSizeLimit?: number;
   allowedMimeTypes: string[];
+}
+
+// 버킷의 파일 한도가 프로젝트의 전역 업로드 한도보다 커서 Storage가 거절한 경우. 다른 실패와 구분해서
+// 부르는 쪽이 이 한 가지만 한도 없이 다시 시도할 수 있게 한다.
+export class BucketSizeLimitError extends AppError {
+  constructor() {
+    super('INTERNAL', '버킷 파일 한도가 프로젝트의 전역 업로드 한도보다 커요.');
+    this.name = 'BucketSizeLimitError';
+  }
+}
+
+// storage-js의 StorageApiError는 status(400)와 statusCode('413')를 함께 담고 메시지는 아래 문장이다.
+function isSizeLimitRejection(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const { message, statusCode } = error as {
+    message?: unknown;
+    statusCode?: unknown;
+  };
+  return (
+    String(statusCode) === '413' ||
+    (typeof message === 'string' &&
+      message.includes('exceeded the maximum allowed size'))
+  );
 }
 
 // @supabase/supabase-js를 import하는 곳은 이 파일뿐이다.
@@ -110,6 +134,7 @@ export class SupabaseStorageAdapter extends StoragePort {
       ? await storage.updateBucket(name, options)
       : await storage.createBucket(name, options);
     if (error) {
+      if (isSizeLimitRejection(error)) throw new BucketSizeLimitError();
       throw new AppError('INTERNAL', 'Storage 버킷을 설정하지 못했어요.');
     }
     return exists ? 'updated' : 'created';

@@ -1,5 +1,8 @@
 import { AppError } from '../../common/errors/app-error';
-import { SupabaseStorageAdapter } from './supabase-storage.adapter';
+import {
+  BucketSizeLimitError,
+  SupabaseStorageAdapter,
+} from './supabase-storage.adapter';
 
 type ExistsResult = { data: boolean | null; error: unknown };
 
@@ -63,5 +66,44 @@ describe('SupabaseStorageAdapter.exists', () => {
     await expect(adapter.exists('p', 'evidence')).rejects.toThrow(
       '파일이 있는지 확인하지 못했어요.',
     );
+  });
+});
+
+describe('SupabaseStorageAdapter.ensureBucket', () => {
+  function adapterWithBucketError(error: unknown): SupabaseStorageAdapter {
+    const adapter = new SupabaseStorageAdapter('https://x.test', 'key');
+    const fake = {
+      storage: {
+        listBuckets: () => Promise.resolve({ data: [], error: null }),
+        createBucket: () => Promise.resolve({ data: null, error }),
+      },
+    };
+    (adapter as unknown as { client: unknown }).client = fake;
+    return adapter;
+  }
+  const options = { public: false, allowedMimeTypes: [] as string[] };
+
+  it('throws the size limit error when the global upload limit rejects the bucket limit', async () => {
+    const adapter = adapterWithBucketError({
+      message: 'The object exceeded the maximum allowed size',
+      status: 400,
+      statusCode: '413',
+    });
+    await expect(
+      adapter.ensureBucket('drafts', options),
+    ).rejects.toBeInstanceOf(BucketSizeLimitError);
+  });
+
+  it('throws a plain internal error for any other storage failure', async () => {
+    const adapter = adapterWithBucketError({
+      message: 'boom',
+      status: 500,
+      statusCode: '500',
+    });
+    const thrown = await adapter
+      .ensureBucket('drafts', options)
+      .catch((e: unknown) => e);
+    expect(thrown).toBeInstanceOf(AppError);
+    expect(thrown).not.toBeInstanceOf(BucketSizeLimitError);
   });
 });

@@ -58,6 +58,11 @@ model User {
   reportsMade             Report[]             @relation("ReportReporter")
   droppedCollaborations   Collaboration[]      @relation("CollaborationDroppedBy")
 
+  draftComments          DraftComment[]
+  retrospectives         Retrospective[]
+  ownedKeepEntries       KeepEntry[]     @relation("KeepOwner")
+  counterpartKeepEntries KeepEntry[]     @relation("KeepCounterpart")
+
   @@map("users")
 }
 
@@ -579,6 +584,12 @@ model Collaboration {
   disputes       SettlementDispute[]
   conversation   Conversation?
   contracts      Contract[]
+
+  productionGuide ProductionGuide?
+  draftVersions   DraftVersion[]
+  draftPieces     DraftPiece[]
+  retrospectives  Retrospective[]
+  keepEntries     KeepEntry[]
 
   @@index([storeId, stage])
   @@index([creatorId, stage])
@@ -1434,4 +1445,247 @@ model Contract {
 
   @@index([collaborationId])
   @@map("contracts")
+}
+
+// 초안 올리기의 진행 상태. UPLOADING은 올리는 중, SUBMITTED는 제출 완료, ABANDONED는 올리다 그만둔 것이다.
+enum DraftStatus {
+  UPLOADING
+  SUBMITTED
+  ABANDONED
+
+  @@map("draft_status")
+}
+
+enum DraftPieceKind {
+  VIDEO
+  IMAGES
+  BLOG
+
+  @@map("draft_piece_kind")
+}
+
+// 초안 댓글이 가리키는 곳. 영상은 초(SECOND), 사진은 장 번호(IMAGE), 블로그 본문은 BODY(위치 값 없음).
+enum CommentPositionKind {
+  SECOND
+  IMAGE
+  BODY
+
+  @@map("comment_position_kind")
+}
+
+// 보관함 줄의 종류. 정산까지 간 협업은 COMPLETED, 도중에 끝난 협업은 DROPPED다.
+enum KeepKind {
+  COMPLETED
+  DROPPED
+
+  @@map("keep_kind")
+}
+
+// 무산 사유. SCHEDULE·BUDGET·DIRECTION·OTHER는 그만둔 본인이 고른 것이고, 나머지는 협업이 끝난 경위다.
+// 상대에게는 이 값이 가지 않는다.
+enum KeepDropReason {
+  SCHEDULE
+  BUDGET
+  DIRECTION
+  OTHER
+  ENDED_BY_OTHER
+  CANCELLED_IN_PROGRESS
+  MISSED_DEADLINE
+  HALTED_REFUND
+
+  @@map("keep_drop_reason")
+}
+
+// 회고에서 고르는 항목. 앞 8개는 가게·브랜드가 크리에이터를, 뒤 8개는 크리에이터가 상대를 돌아보는 항목이다.
+enum RetroChip {
+  FREEDOM
+  FAST_FEEDBACK
+  ACCURATE_INFO
+  PAYMENT_PROMISE
+  DELIVERY
+  TRIAL_PERIOD
+  REVISION_COUNT
+  CREATOR_RESPONSE_SPEED
+  QUALITY
+  ON_SCHEDULE
+  COMMUNICATION
+  UNDERSTANDING
+  SCHEDULE
+  REVISION_PROCESS
+  COMMISSIONER_RESPONSE_SPEED
+  TERMS
+
+  @@map("retro_chip")
+}
+
+// 기획 가이드. 협업마다 하나. scenes는 크리에이터만 보는 작업본이고, sharedScenes는 검토 요청 때 만든 브랜드용 사본이다.
+// 브랜드에게 가는 응답에는 scenes와 draftSavedAt을 싣지 않는다.
+model ProductionGuide {
+  id                  String    @id @default(uuid()) @db.Uuid
+  collaborationId     String    @unique @map("collaboration_id") @db.Uuid
+  // 이 가이드가 따르는 계약 사본의 조건 버전 번호.
+  termsVersion        Int       @map("terms_version")
+  brandDecides        String[]  @default([]) @map("brand_decides")
+  creatorDecides      String[]  @default([]) @map("creator_decides")
+  scenes              String[]  @default([])
+  sharedScenes        String[]  @default([]) @map("shared_scenes")
+  draftSavedAt        DateTime? @map("draft_saved_at") @db.Timestamptz(3)
+  sharedAt            DateTime? @map("shared_at") @db.Timestamptz(3)
+  // 검토 요청 횟수. 처음 한 번과 방향 수정 요청 뒤 한 번을 서비스가 센다.
+  shareCount          Int       @default(0) @map("share_count")
+  revisionRequestedAt DateTime? @map("revision_requested_at") @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  collaboration Collaboration @relation(fields: [collaborationId], references: [id])
+
+  @@map("production_guides")
+}
+
+// 초안 판본. 같은 번호는 올리다 그만둔(ABANDONED) 것을 빼고 협업마다 하나이고, 올리는 중(UPLOADING)인 판본은 협업마다 하나뿐이다.
+// 두 제약은 부분 유니크 인덱스라 Prisma 스키마로 적을 수 없어 마이그레이션의 직접 SQL에 있다.
+model DraftVersion {
+  id              String      @id @default(uuid()) @db.Uuid
+  collaborationId String      @map("collaboration_id") @db.Uuid
+  version         Int
+  status          DraftStatus
+  submittedAt     DateTime?   @map("submitted_at") @db.Timestamptz(3)
+  // 협업이 끝난 뒤 파일 정리 작업이 파일을 지운 시각.
+  filesPurgedAt   DateTime?   @map("files_purged_at") @db.Timestamptz(3)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  collaboration Collaboration @relation(fields: [collaborationId], references: [id])
+
+  pieces   DraftPiece[]
+  comments DraftComment[]
+  approval DraftApproval?
+
+  @@index([collaborationId])
+  @@map("draft_versions")
+}
+
+// 초안의 편(1~3). 파일 번호(fileCode)는 제출을 마칠 때 붙고 한 협업 안에서 유일하다(부분 유니크 인덱스, 직접 SQL).
+model DraftPiece {
+  id              String         @id @default(uuid()) @db.Uuid
+  draftVersionId  String         @map("draft_version_id") @db.Uuid
+  // 파일 번호의 유일 조건에 쓰려고 판본 밖에서 바로 가리킨다.
+  collaborationId String         @map("collaboration_id") @db.Uuid
+  pieceIndex      Int            @map("piece_index")
+  kind            DraftPieceKind
+  bodyText        String?        @map("body_text")
+  durationSec     Int?           @map("duration_sec")
+  fileCode        String?        @map("file_code")
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  draftVersion  DraftVersion  @relation(fields: [draftVersionId], references: [id])
+  collaboration Collaboration @relation(fields: [collaborationId], references: [id])
+
+  files DraftFile[]
+
+  @@unique([draftVersionId, pieceIndex])
+  @@index([collaborationId])
+  @@map("draft_pieces")
+}
+
+// 편에 딸린 파일. 영상은 1개, 사진은 1~10번. path는 비공개 버킷 drafts 안의 경로다.
+model DraftFile {
+  id           String   @id @default(uuid()) @db.Uuid
+  draftPieceId String   @map("draft_piece_id") @db.Uuid
+  ordinal      Int
+  path         String   @unique
+  contentType  String   @map("content_type")
+  sizeBytes    Int      @map("size_bytes")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  draftPiece DraftPiece @relation(fields: [draftPieceId], references: [id])
+
+  @@index([draftPieceId])
+  @@map("draft_files")
+}
+
+model DraftComment {
+  id             String              @id @default(uuid()) @db.Uuid
+  draftVersionId String              @map("draft_version_id") @db.Uuid
+  pieceIndex     Int                 @map("piece_index")
+  authorId       String              @map("author_id") @db.Uuid
+  positionKind   CommentPositionKind @map("position_kind")
+  // 초 또는 장 번호. BODY면 null.
+  position       Int?
+  text           String
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  draftVersion DraftVersion @relation(fields: [draftVersionId], references: [id])
+  author       User         @relation(fields: [authorId], references: [id])
+
+  @@index([draftVersionId])
+  @@map("draft_comments")
+}
+
+// 광고 표시 확인과 게시 승인. 승인한 판본의 파일 번호를 사본으로 남겨, 나중에 판본이 바뀌어도 무엇을 승인했는지 남는다.
+model DraftApproval {
+  id                   String    @id @default(uuid()) @db.Uuid
+  draftVersionId       String    @unique @map("draft_version_id") @db.Uuid
+  creatorAdConfirmedAt DateTime? @map("creator_ad_confirmed_at") @db.Timestamptz(3)
+  brandAdConfirmedAt   DateTime? @map("brand_ad_confirmed_at") @db.Timestamptz(3)
+  approvedAt           DateTime? @map("approved_at") @db.Timestamptz(3)
+  // 편 순서대로.
+  approvedFileCodes    String[]  @default([]) @map("approved_file_codes")
+  // 브랜드 반응 알림(초안 제출 +3일)이 마지막 반응 시각을 본다.
+  lastBrandActivityAt  DateTime? @map("last_brand_activity_at") @db.Timestamptz(3)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  draftVersion DraftVersion @relation(fields: [draftVersionId], references: [id])
+
+  @@map("draft_approvals")
+}
+
+// 나만 보는 회고. 작성자 본인의 저장소 조회로만 읽히고, 상대에게 가는 응답 모델에는 칸이 없다.
+model Retrospective {
+  id                String      @id @default(uuid()) @db.Uuid
+  collaborationId   String      @map("collaboration_id") @db.Uuid
+  authorId          String      @map("author_id") @db.Uuid
+  goodPoints        RetroChip[] @default([]) @map("good_points")
+  changePoints      RetroChip[] @default([]) @map("change_points")
+  nextAvailableFrom DateTime?   @map("next_available_from") @db.Date
+  nextHopeFee       Int?        @map("next_hope_fee")
+  wantAgain         Boolean     @map("want_again")
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  collaboration Collaboration @relation(fields: [collaborationId], references: [id])
+  author        User          @relation(fields: [authorId], references: [id])
+
+  @@unique([collaborationId, authorId])
+  @@map("retrospectives")
+}
+
+// 보관함 줄(끝난 협업). 만든 사람 본인만 읽는다. dropReason은 그만둔 본인의 줄에만 있다.
+model KeepEntry {
+  id              String          @id @default(uuid()) @db.Uuid
+  ownerId         String          @map("owner_id") @db.Uuid
+  counterpartId   String          @map("counterpart_id") @db.Uuid
+  collaborationId String          @map("collaboration_id") @db.Uuid
+  kind            KeepKind
+  dropReason      KeepDropReason? @map("drop_reason")
+  availableFrom   DateTime?       @map("available_from") @db.Date
+  hopeFee         Int?            @map("hope_fee")
+  wantAgain       Boolean?        @map("want_again")
+  endedAt         DateTime        @map("ended_at") @db.Timestamptz(3)
+  // 재협업 인사 글 만들기의 하루 사용 횟수(한국 날짜 기준)를 세는 칸.
+  greetingDay     DateTime?       @map("greeting_day") @db.Date
+  greetingsOnDay  Int             @default(0) @map("greetings_on_day")
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner         User          @relation("KeepOwner", fields: [ownerId], references: [id])
+  counterpart   User          @relation("KeepCounterpart", fields: [counterpartId], references: [id])
+  collaboration Collaboration @relation(fields: [collaborationId], references: [id])
+
+  @@unique([ownerId, collaborationId])
+  @@index([counterpartId])
+  @@index([collaborationId])
+  @@map("keep_entries")
 }

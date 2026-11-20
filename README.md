@@ -85,3 +85,7 @@ yarn ops halt --collaboration <협업 id> --operator 김운영 --reason "신고 
 - `yarn ops`는 작업을 올리기만 하고 실행하지 않는다(작업 큐의 작업자는 서버 프로세스에서만 돈다). 서버와 같은 환경변수 검증을 거치고, 운영에서 가짜 연동이 켜져 있으면 실행을 거부한다.
 - 모든 협업의 장부를 한꺼번에 검산하려면 `yarn check:ledger`(읽기 전용)를 쓴다. 개발 DB(`NODE_ENV=development`, `seed/dev-project.json`의 프로젝트)나 테스트 실행기를 거친 테스트 스키마(`node scripts/with-test-db.js yarn check:ledger`)에서만 실행되고, 그 밖에는 거부한다.
 
+
+## 출시 전 점검
+
+- 운영 Supabase 프로젝트의 전역 업로드 한도(Storage 설정의 upload file size limit)가 300MB 이상인지 확인한다. 광고 초안 버킷 `drafts`의 파일 한도가 300MB(`314572800`바이트)라서, 전역 한도가 이보다 작으면 `yarn setup:supabase`가 이 버킷을 만들지 못하고 영상 초안이 올라가지 않는다.

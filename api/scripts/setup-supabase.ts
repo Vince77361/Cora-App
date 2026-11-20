@@ -2,7 +2,9 @@ import { config } from 'dotenv';
 import { assertDevTarget, readDevProjectRef } from '../seed/lib/dev-target';
 import { SeedError } from '../seed/lib/supabase-admin';
 import { SupabaseStorageAdapter } from '../src/integrations/storage/supabase-storage.adapter';
+import { ensureDraftsBucket } from '../src/integrations/storage/ensure-drafts-bucket';
 import {
+  DRAFTS_BUCKET,
   PHOTOS_BUCKET,
   PRIVATE_BUCKET,
 } from '../src/integrations/storage/storage.port';
@@ -55,6 +57,19 @@ async function main(): Promise<void> {
       ? `Storage 버킷 "${PRIVATE_BUCKET}"를 비공개로 만들었어요.`
       : `Storage 버킷 "${PRIVATE_BUCKET}"는 이미 있어서 설정만 맞췄어요.`,
   );
+  // 광고 초안은 영상이 커서 사진·캡처와 한도가 다르다. 비공개이고 읽는 주소는 서버가 당사자에게만 서명해 준다.
+  // 프로젝트의 전역 업로드 한도가 300MB보다 작으면 버킷 한도 없이 만들고(서버가 300MB를 검사한다) 경고한다.
+  const drafts = await ensureDraftsBucket(storage);
+  console.log(
+    drafts.result === 'created'
+      ? `Storage 버킷 "${DRAFTS_BUCKET}"를 비공개로 만들었어요.`
+      : `Storage 버킷 "${DRAFTS_BUCKET}"는 이미 있어서 설정만 맞췄어요.`,
+  );
+  if (drafts.limitless) {
+    console.warn(
+      `경고: 전역 업로드 한도가 300MB보다 작아 "${DRAFTS_BUCKET}" 버킷을 한도 없이 만들었어요. 서버가 300MB를 검사해요. 운영 프로젝트는 전역 한도를 300MB 이상으로 올려야 해요.`,
+    );
+  }
 }
 
 main().then(
