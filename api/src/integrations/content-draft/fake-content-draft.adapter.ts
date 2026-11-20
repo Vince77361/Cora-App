@@ -1,5 +1,9 @@
 import type { ContentDraftKind } from '@prisma/client';
-import { ContentDraftPort, DraftContent } from './content-draft.port';
+import {
+  ContentDraftPort,
+  ContentDraftUnavailableError,
+  DraftContent,
+} from './content-draft.port';
 
 // 캔버스 A4(NStoreAI)의 문안 그대로다. 줄바꿈과 공백까지 캔버스와 같게 둔다.
 const SAMPLES: Record<ContentDraftKind, DraftContent> = {
@@ -53,5 +57,30 @@ export class FakeContentDraftAdapter extends ContentDraftPort {
       body: sample.body,
       scenes,
     });
+  }
+
+  // 캔버스 13의 제안 장면 그대로. 호출마다 새 배열을 준다(받은 쪽이 고쳐도 견본이 변하지 않게).
+  // 제목에 fail이 있으면 AI 장애를 흉내 낸다(시험과 수동 확인용).
+  generateGuideScenes(
+    input: Parameters<ContentDraftPort['generateGuideScenes']>[0],
+  ): Promise<string[]> {
+    if (input.title.includes('fail')) {
+      return Promise.reject(new ContentDraftUnavailableError());
+    }
+    return Promise.resolve(['세안', '옷 고르기', '주얼리 착용']);
+  }
+
+  // 무산이어도 사유를 담지 않는 고정 문안. contextLabel에 fail이 있으면 장애를 흉내 낸다.
+  generateGreeting(
+    input: Parameters<ContentDraftPort['generateGreeting']>[0],
+  ): Promise<string> {
+    if (input.contextLabel.includes('fail')) {
+      return Promise.reject(new ContentDraftUnavailableError());
+    }
+    return Promise.resolve(
+      input.outcome === 'COMPLETED'
+        ? `${input.counterpartName}님, 지난번 「${input.contextLabel}」 협업 즐거웠어요. 새로 준비하는 콘텐츠가 있어 다시 이야기 나누고 싶어요.`
+        : `${input.counterpartName}님, 지난번에는 함께하지 못했지만 이번에 다시 이야기 나눠 보고 싶어요.`,
+    );
   }
 }

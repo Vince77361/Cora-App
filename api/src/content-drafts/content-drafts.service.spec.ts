@@ -186,6 +186,18 @@ class RecordingDraftPort extends ContentDraftPort {
     this.calls.push({ storeName: input.storeName, kind, version });
     return this.inner.generate(input, kind, version);
   }
+
+  generateGuideScenes(
+    input: Parameters<ContentDraftPort['generateGuideScenes']>[0],
+  ): Promise<string[]> {
+    return this.inner.generateGuideScenes(input);
+  }
+
+  generateGreeting(
+    input: Parameters<ContentDraftPort['generateGreeting']>[0],
+  ): Promise<string> {
+    return this.inner.generateGreeting(input);
+  }
 }
 
 async function codeOf(promise: Promise<unknown>): Promise<string | undefined> {

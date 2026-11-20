@@ -1,6 +1,12 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '../../common/errors/app-error';
-import { PHOTOS_BUCKET, PRIVATE_BUCKET, StoragePort } from './storage.port';
+import {
+  DRAFTS_BUCKET,
+  DRAFTS_CONTENT_TYPES,
+  PHOTOS_BUCKET,
+  PRIVATE_BUCKET,
+  StoragePort,
+} from './storage.port';
 
 export interface BucketOptions {
   // 없으면 버킷 쪽 한도를 두지 않는다(프로젝트의 전역 업로드 한도만 적용된다).
@@ -29,6 +35,35 @@ function isSizeLimitRejection(error: unknown): boolean {
     (typeof message === 'string' &&
       message.includes('exceeded the maximum allowed size'))
   );
+}
+
+// Storage의 "그 파일이 없음". 없는 경로를 stat하면 상태 400/404와 'not found' 메시지가 섞여 오므로 둘 다 본다.
+function isNotFound(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const { status, statusCode, message } = error as {
+    status?: unknown;
+    statusCode?: unknown;
+    message?: unknown;
+  };
+  return (
+    String(status) === '404' ||
+    String(statusCode) === '404' ||
+    (typeof message === 'string' && /not found/i.test(message))
+  );
+}
+
+// 서명 업로드 토큰은 JWT이고 exp(초)가 만료다. 서버 시계를 쓰지 않고 Storage가 정한 만료를 그대로 믿는다.
+function expiryOfToken(token: string): Date | null {
+  try {
+    const payload = JSON.parse(
+      Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8'),
+    ) as { exp?: unknown };
+    return typeof payload.exp === 'number'
+      ? new Date(payload.exp * 1000)
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 // @supabase/supabase-js를 import하는 곳은 이 파일뿐이다.
@@ -108,14 +143,92 @@ export class SupabaseStorageAdapter extends StoragePort {
     return true;
   }
 
-  async signedReadUrl(path: string, ttlSeconds: number): Promise<string> {
+  async signedReadUrl(path: string, ttlSeconds: number): Promise<string>;
+  async signedReadUrl(
+    bucket: typeof DRAFTS_BUCKET,
+    path: string,
+    ttlSeconds: number,
+  ): Promise<string>;
+  async signedReadUrl(
+    first: string,
+    second: string | number,
+    third?: number,
+  ): Promise<string> {
+    const [bucket, path, ttlSeconds] =
+      typeof second === 'number'
+        ? [PRIVATE_BUCKET, first, second]
+        : [first, second, third as number];
     const { data, error } = await this.storage()
-      .from(PRIVATE_BUCKET)
+      .from(bucket)
       .createSignedUrl(path, ttlSeconds);
     if (error || !data) {
       throw new AppError('INTERNAL', '파일을 읽을 주소를 만들지 못했어요.');
     }
     return data.signedUrl;
+  }
+
+  async createResumableUpload(
+    bucket: typeof DRAFTS_BUCKET,
+    path: string,
+    contentType: string,
+  ): Promise<{ endpoint: string; token: string; expiresAt: Date }> {
+    // 버킷의 허용 형식도 막지만, 토큰을 내주기 전에 서버가 먼저 거른다.
+    if (!(DRAFTS_CONTENT_TYPES as readonly string[]).includes(contentType)) {
+      throw new AppError('VALIDATION_FAILED', '올릴 수 없는 파일 형식이에요.');
+    }
+    const { data, error } = await this.storage()
+      .from(bucket)
+      .createSignedUploadUrl(path);
+    if (error || !data) {
+      throw new AppError('INTERNAL', '파일 올릴 주소를 만들지 못했어요.');
+    }
+    const expiresAt = expiryOfToken(data.token);
+    if (!expiresAt) {
+      throw new AppError('INTERNAL', '파일 올릴 주소를 만들지 못했어요.');
+    }
+    return {
+      endpoint: `${this.supabaseUrl}/storage/v1/upload/resumable`,
+      token: data.token,
+      expiresAt,
+    };
+  }
+
+  // 클라이언트가 말한 크기가 아니라 저장소가 가진 실제 값이다. 파일이 없으면 null, 그 밖의 오류는 INTERNAL.
+  async stat(
+    bucket: typeof DRAFTS_BUCKET,
+    path: string,
+  ): Promise<{ sizeBytes: number; contentType: string } | null> {
+    let result: Awaited<
+      ReturnType<ReturnType<SupabaseStorageAdapter['bucketApi']>['info']>
+    >;
+    try {
+      result = await this.bucketApi(bucket).info(path);
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw new AppError('INTERNAL', '파일 정보를 읽지 못했어요.');
+    }
+    if (result.error) {
+      if (isNotFound(result.error)) return null;
+      throw new AppError('INTERNAL', '파일 정보를 읽지 못했어요.');
+    }
+    const { size, contentType } = result.data;
+    if (typeof size !== 'number') {
+      throw new AppError('INTERNAL', '파일 정보를 읽지 못했어요.');
+    }
+    return { sizeBytes: size, contentType: contentType ?? '' };
+  }
+
+  async remove(bucket: typeof DRAFTS_BUCKET, paths: string[]): Promise<void> {
+    if (paths.length === 0) return;
+    // Storage는 없는 경로를 오류로 치지 않고 지운 것만 돌려준다.
+    const { error } = await this.bucketApi(bucket).remove(paths);
+    if (error) {
+      throw new AppError('INTERNAL', '파일을 지우지 못했어요.');
+    }
+  }
+
+  private bucketApi(bucket: string) {
+    return this.storage().from(bucket);
   }
 
   // yarn setup:supabase가 쓴다(포트에는 없다). 버킷이 없으면 만들고, 있으면 설정만 맞춘다.

@@ -15,6 +15,9 @@ export const JOB_NAMES = [
   'settlement-auto-confirm',
   'evidence-missing-halt',
   'settle-fixed',
+  'draft-due-reminder',
+  'draft-brand-reminder',
+  'draft-file-cleanup',
 ] as const;
 
 export type JobName = (typeof JOB_NAMES)[number];

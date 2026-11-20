@@ -1,7 +1,14 @@
+import { Clock, SystemClock } from '../../src/common/clock';
+import { AppError } from '../../src/common/errors/app-error';
 import {
+  DRAFTS_BUCKET,
+  DRAFTS_CONTENT_TYPES,
   PHOTOS_BUCKET,
   StoragePort,
 } from '../../src/integrations/storage/storage.port';
+
+// 실제 서명 업로드 토큰과 같은 2시간.
+const RESUMABLE_TTL_MS = 2 * 60 * 60 * 1000;
 
 // 네트워크 없이 Storage를 흉내 낸다. 주소를 발급한 경로와 올린 파일을 기록해 테스트가 확인한다.
 export class FakeStoragePort extends StoragePort {
@@ -16,6 +23,78 @@ export class FakeStoragePort extends StoragePort {
   readonly signedReads: { path: string; ttlSeconds: number }[] = [];
   readonly uploaded: { path: string; bytes: Buffer; contentType: string }[] =
     [];
+  // 비공개 초안 버킷의 읽기 주소 발급 기록(만료 포함). 주소는 `fake://drafts/<path>?exp=<epoch초>` 꼴이다.
+  readonly issuedReadUrls: {
+    bucket: string;
+    path: string;
+    ttlSec: number;
+    url: string;
+    expiresAt: Date;
+  }[] = [];
+  // 이어 올리기 토큰 발급 기록.
+  readonly resumableUploads: {
+    bucket: string;
+    path: string;
+    contentType: string;
+  }[] = [];
+  // 지우라고 부른 기록(없는 경로 포함).
+  readonly removed: { bucket: string; paths: string[] }[] = [];
+  // markUploaded가 심은, 저장소가 가진 실제 파일 정보.
+  private readonly stats = new Map<
+    string,
+    { sizeBytes: number; contentType: string }
+  >();
+
+  // 시각은 Clock으로 받는다. 시험이 FakeClock을 주면 만료 시각을 정확히 비교할 수 있다.
+  constructor(private readonly clock: Clock = new SystemClock()) {
+    super();
+  }
+
+  // 클라이언트가 이어 올리기를 마친 것처럼 stat 결과를 심는다. 선언된 크기와 실제 크기가 다른 경우도 흉내 낼 수 있다.
+  markUploaded(path: string, sizeBytes: number, contentType: string): void {
+    this.stats.set(path, { sizeBytes, contentType });
+  }
+
+  private fakeUrl(path: string, ttlMs: number): { url: string; at: Date } {
+    const at = new Date(this.clock.now().getTime() + ttlMs);
+    return {
+      url: `fake://${DRAFTS_BUCKET}/${path}?exp=${Math.floor(at.getTime() / 1000)}`,
+      at,
+    };
+  }
+
+  createResumableUpload(
+    bucket: typeof DRAFTS_BUCKET,
+    path: string,
+    contentType: string,
+  ): Promise<{ endpoint: string; token: string; expiresAt: Date }> {
+    if (!(DRAFTS_CONTENT_TYPES as readonly string[]).includes(contentType)) {
+      return Promise.reject(
+        new AppError('VALIDATION_FAILED', '올릴 수 없는 파일 형식이에요.'),
+      );
+    }
+    this.resumableUploads.push({ bucket, path, contentType });
+    const { url, at } = this.fakeUrl(path, RESUMABLE_TTL_MS);
+    return Promise.resolve({
+      endpoint: 'https://fake-storage.test/storage/v1/upload/resumable',
+      token: url,
+      expiresAt: at,
+    });
+  }
+
+  stat(
+    _bucket: typeof DRAFTS_BUCKET,
+    path: string,
+  ): Promise<{ sizeBytes: number; contentType: string } | null> {
+    const found = this.stats.get(path);
+    return Promise.resolve(found ? { ...found } : null);
+  }
+
+  remove(bucket: typeof DRAFTS_BUCKET, paths: string[]): Promise<void> {
+    this.removed.push({ bucket, paths: [...paths] });
+    for (const path of paths) this.stats.delete(path);
+    return Promise.resolve();
+  }
 
   createUploadUrl(
     path: string,
@@ -45,13 +124,35 @@ export class FakeStoragePort extends StoragePort {
     );
   }
 
-  signedReadUrl(path: string, ttlSeconds: number): Promise<string> {
+  signedReadUrl(path: string, ttlSeconds: number): Promise<string>;
+  signedReadUrl(
+    bucket: typeof DRAFTS_BUCKET,
+    path: string,
+    ttlSeconds: number,
+  ): Promise<string>;
+  signedReadUrl(
+    first: string,
+    second: string | number,
+    third?: number,
+  ): Promise<string> {
     if (this.failSigning) {
       return Promise.reject(new Error('signing failed'));
     }
-    this.signedReads.push({ path, ttlSeconds });
-    return Promise.resolve(
-      `https://fake-storage.test/signed/${path}?ttl=${ttlSeconds}&token=t`,
-    );
+    if (typeof second === 'number') {
+      this.signedReads.push({ path: first, ttlSeconds: second });
+      return Promise.resolve(
+        `https://fake-storage.test/signed/${first}?ttl=${second}&token=t`,
+      );
+    }
+    const ttlSec = third as number;
+    const { url, at } = this.fakeUrl(second, ttlSec * 1000);
+    this.issuedReadUrls.push({
+      bucket: first,
+      path: second,
+      ttlSec,
+      url,
+      expiresAt: at,
+    });
+    return Promise.resolve(url);
   }
 }
