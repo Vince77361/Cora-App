@@ -32,6 +32,8 @@ export async function ensureDraftsBucket(
   } catch (error) {
     if (!(error instanceof BucketSizeLimitError)) throw error;
   }
+  // 이미 있는 버킷이면 fileSizeLimit 없이 updateBucket을 불러도 기존 한도를 지우지 못한다. 그래서 이 재시도는
+  // 한도가 없던 버킷을 만들거나 맞추는 용도이고, 한도를 되돌리려면 대시보드에서 직접 지워야 한다.
   const result = await storage.ensureBucket(DRAFTS_BUCKET, base);
   return { result, limitless: true };
 }

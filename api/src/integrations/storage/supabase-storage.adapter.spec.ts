@@ -94,6 +94,20 @@ describe('SupabaseStorageAdapter.ensureBucket', () => {
     ).rejects.toBeInstanceOf(BucketSizeLimitError);
   });
 
+  it('throws a plain internal error for a 413 without the size limit message', async () => {
+    // 프록시 등이 내는 다른 413은 한도 없이 다시 시도할 일이 아니다.
+    const adapter = adapterWithBucketError({
+      message: 'Payload Too Large',
+      status: 413,
+      statusCode: '413',
+    });
+    const thrown = await adapter
+      .ensureBucket('drafts', options)
+      .catch((e: unknown) => e);
+    expect(thrown).toBeInstanceOf(AppError);
+    expect(thrown).not.toBeInstanceOf(BucketSizeLimitError);
+  });
+
   it('throws a plain internal error for any other storage failure', async () => {
     const adapter = adapterWithBucketError({
       message: 'boom',
@@ -105,5 +119,98 @@ describe('SupabaseStorageAdapter.ensureBucket', () => {
       .catch((e: unknown) => e);
     expect(thrown).toBeInstanceOf(AppError);
     expect(thrown).not.toBeInstanceOf(BucketSizeLimitError);
+  });
+});
+
+describe('SupabaseStorageAdapter.stat and remove', () => {
+  function adapterWithInfo(
+    answer: () => Promise<unknown>,
+    remove: () => Promise<unknown> = () =>
+      Promise.resolve({ data: [], error: null }),
+  ): SupabaseStorageAdapter {
+    const adapter = new SupabaseStorageAdapter('https://x.test', 'key');
+    const fake = { storage: { from: () => ({ info: answer, remove }) } };
+    (adapter as unknown as { client: unknown }).client = fake;
+    return adapter;
+  }
+
+  it('answers null when the object is missing', async () => {
+    const adapter = adapterWithInfo(() =>
+      Promise.resolve({
+        data: null,
+        error: { message: 'Object not found', status: 400, statusCode: '404' },
+      }),
+    );
+    await expect(adapter.stat('drafts', 'c1/p1/a.mp4')).resolves.toBeNull();
+  });
+
+  it('raises INTERNAL, not null, when the bucket itself is missing', async () => {
+    const adapter = adapterWithInfo(() =>
+      Promise.resolve({
+        data: null,
+        error: { message: 'Bucket not found', status: 404, statusCode: '404' },
+      }),
+    );
+    expect(await codeOf(adapter.stat('drafts', 'c1/p1/a.mp4'))).toBe(
+      'INTERNAL',
+    );
+  });
+
+  it('raises INTERNAL when remove reports the bucket is missing', async () => {
+    const adapter = adapterWithInfo(
+      () => Promise.resolve({ data: null, error: null }),
+      () =>
+        Promise.resolve({
+          data: null,
+          error: {
+            message: 'Bucket not found',
+            status: 404,
+            statusCode: '404',
+          },
+        }),
+    );
+    expect(await codeOf(adapter.remove('drafts', ['c1/p1/a.mp4']))).toBe(
+      'INTERNAL',
+    );
+  });
+});
+
+describe('SupabaseStorageAdapter.createResumableUpload', () => {
+  // exp만 있는 서명 업로드 토큰 모양의 JWT(서명은 검사하지 않는다).
+  const token = `h.${Buffer.from(JSON.stringify({ exp: 1893456000 })).toString('base64url')}.s`;
+
+  function adapterFor(url: string): SupabaseStorageAdapter {
+    const adapter = new SupabaseStorageAdapter(url, 'key');
+    const fake = {
+      storage: {
+        from: () => ({
+          createSignedUploadUrl: () =>
+            Promise.resolve({
+              data: { signedUrl: 'u', token, path: 'p' },
+              error: null,
+            }),
+        }),
+      },
+    };
+    (adapter as unknown as { client: unknown }).client = fake;
+    return adapter;
+  }
+
+  it('builds the endpoint without a double slash when the url ends with a slash', async () => {
+    const upload = await adapterFor('https://x.test/').createResumableUpload(
+      'drafts',
+      'c1/p1/a.mp4',
+      'video/mp4',
+    );
+    expect(upload.endpoint).toBe('https://x.test/storage/v1/upload/resumable');
+  });
+
+  it('builds the same endpoint when the url has no trailing slash', async () => {
+    const upload = await adapterFor('https://x.test').createResumableUpload(
+      'drafts',
+      'c1/p1/a.mp4',
+      'video/mp4',
+    );
+    expect(upload.endpoint).toBe('https://x.test/storage/v1/upload/resumable');
   });
 });

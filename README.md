@@ -88,4 +88,4 @@ yarn ops halt --collaboration <협업 id> --operator 김운영 --reason "신고 
 
 ## 출시 전 점검
 
-- 운영 Supabase 프로젝트의 전역 업로드 한도(Storage 설정의 upload file size limit)가 300MB 이상인지 확인한다. 광고 초안 버킷 `drafts`의 파일 한도가 300MB(`314572800`바이트)라서, 전역 한도가 이보다 작으면 `yarn setup:supabase`가 이 버킷을 만들지 못하고 영상 초안이 올라가지 않는다.
+- 운영 Supabase 프로젝트의 전역 업로드 한도(Storage 설정의 upload file size limit)가 300MB 이상인지 확인한다. 광고 초안 버킷 `drafts`의 파일 한도는 300MB(`314572800`바이트)다. 전역 한도가 이보다 작으면 `yarn setup:supabase`는 경고만 내고 `drafts`를 버킷 한도 없이 만드는데(서버가 300MB를 검사한다), 전역 한도를 올리지 못한 채로 두면 실제 업로드는 그 작은 전역 한도에서 막힌다. 운영은 전역 한도가 300MB 이상인지 꼭 확인한다.

@@ -24,6 +24,7 @@ export class BucketSizeLimitError extends AppError {
 }
 
 // storage-js의 StorageApiError는 status(400)와 statusCode('413')를 함께 담고 메시지는 아래 문장이다.
+// 프록시 등이 내는 다른 413까지 한도 오류로 보면 엉뚱한 실패를 한도 없이 다시 시도하게 되므로 둘 다 맞을 때만 참이다.
 function isSizeLimitRejection(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
   const { message, statusCode } = error as {
@@ -31,13 +32,14 @@ function isSizeLimitRejection(error: unknown): boolean {
     statusCode?: unknown;
   };
   return (
-    String(statusCode) === '413' ||
-    (typeof message === 'string' &&
-      message.includes('exceeded the maximum allowed size'))
+    String(statusCode) === '413' &&
+    typeof message === 'string' &&
+    message.includes('exceeded the maximum allowed size')
   );
 }
 
 // Storage의 "그 파일이 없음". 없는 경로를 stat하면 상태 400/404와 'not found' 메시지가 섞여 오므로 둘 다 본다.
+// "Bucket not found"는 파일 없음이 아니라 설정 오류라서 제외한다(null로 삼키면 원인이 가려진다).
 function isNotFound(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
   const { status, statusCode, message } = error as {
@@ -45,6 +47,7 @@ function isNotFound(error: unknown): boolean {
     statusCode?: unknown;
     message?: unknown;
   };
+  if (typeof message === 'string' && /bucket/i.test(message)) return false;
   return (
     String(status) === '404' ||
     String(statusCode) === '404' ||
@@ -187,7 +190,8 @@ export class SupabaseStorageAdapter extends StoragePort {
       throw new AppError('INTERNAL', '파일 올릴 주소를 만들지 못했어요.');
     }
     return {
-      endpoint: `${this.supabaseUrl}/storage/v1/upload/resumable`,
+      // 설정 값 끝의 `/`가 `//storage`가 되지 않게 지운다.
+      endpoint: `${(this.supabaseUrl ?? '').replace(/\/+$/, '')}/storage/v1/upload/resumable`,
       token: data.token,
       expiresAt,
     };
