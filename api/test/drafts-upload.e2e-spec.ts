@@ -410,7 +410,8 @@ describe('draft upload', () => {
       name: 'draft-brand-reminder',
       payload: { collaborationId: id, draftId: made.draftId },
     });
-    expect(job?.runAt.toISOString()).toBe('2026-11-14T03:00:00.000Z');
+    // 제출 11-11 12:00 KST, 3일 뒤 날짜(11-14)의 10:00 KST.
+    expect(job?.runAt.toISOString()).toBe('2026-11-14T01:00:00.000Z');
     const row = await prisma.draftVersion.findUniqueOrThrow({
       where: { id: made.draftId },
     });

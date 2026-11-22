@@ -1,5 +1,6 @@
 import {
   kstDateString,
+  kstMidnightOfDay,
   kstTimeOnDate,
   kstWeekdayFromMonday,
   startOfKstDay,
@@ -164,5 +165,32 @@ describe('startOfKstDayMonthsAgo', () => {
     expect(
       startOfKstDayMonthsAgo(new Date('2026-11-13T15:30:00.000Z'), 3),
     ).toEqual(new Date('2026-08-13T15:00:00.000Z'));
+  });
+});
+
+describe('kstMidnightOfDay', () => {
+  it('reads a plain date as midnight Korea time of that date', () => {
+    expect(kstMidnightOfDay('2026-11-20')).toEqual(
+      new Date('2026-11-19T15:00:00.000Z'),
+    );
+  });
+
+  it('does not depend on the process time zone', () => {
+    const before = process.env.TZ;
+    process.env.TZ = 'America/Los_Angeles';
+    try {
+      expect(kstMidnightOfDay('2026-03-01')).toEqual(
+        new Date('2026-02-28T15:00:00.000Z'),
+      );
+    } finally {
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+    }
+  });
+
+  it('rejects text that is not a real calendar date', () => {
+    for (const bad of ['', '2026-11', '2026-13-01', '2026-02-30', '20261120']) {
+      expect(() => kstMidnightOfDay(bad)).toThrow('YYYY-MM-DD');
+    }
   });
 });

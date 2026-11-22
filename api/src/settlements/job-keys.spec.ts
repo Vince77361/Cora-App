@@ -1,4 +1,7 @@
-import { submissionDeadlineJobKeys } from '../collaborations/collaboration-jobs';
+import {
+  draftDueJobKey,
+  submissionDeadlineJobKeys,
+} from '../collaborations/collaboration-jobs';
 import {
   autoConfirmJobKey,
   brandHaltJobKey,
@@ -21,6 +24,7 @@ describe('haltJobKeys', () => {
         evidenceHaltJobKey('c1'),
         brandHaltJobKey('c1'),
         ...submissionDeadlineJobKeys('c1'),
+        draftDueJobKey('c1'),
       ]),
     );
     // 브랜드 계약은 14일까지 잰다: 멈출 때 7일 뒤의 조회수 작업도 지워야 한다.

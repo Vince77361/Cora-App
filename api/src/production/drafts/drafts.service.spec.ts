@@ -777,7 +777,8 @@ describe('DraftsService complete and read', () => {
       {
         name: 'draft-brand-reminder',
         payload: { collaborationId: COLLAB, draftId: id },
-        runAt: new Date('2026-11-23T03:00:00.000Z'),
+        // 제출 11-20 12:00 KST, 3일 뒤 날짜(11-23)의 10:00 KST.
+        runAt: new Date('2026-11-23T01:00:00.000Z'),
         jobKey: `draft-react:${id}`,
       },
     ]);

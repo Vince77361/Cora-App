@@ -6,6 +6,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { BrandsService } from '../../brands/brands.service';
+import { draftBrandReminderRunAt } from '../../collaborations/collaboration-jobs';
 import { CollaborationsRepository } from '../../collaborations/collaborations.repository';
 import { Clock } from '../../common/clock';
 import { AppError } from '../../common/errors/app-error';
@@ -62,8 +63,6 @@ const UPLOADABLE: CollaborationStage[] = ['GUIDED', 'REVIEWING'];
 
 export const NOT_UPLOADED_MESSAGE = '아직 다 올라가지 않았어요.';
 export const DRAFT_DONE_MESSAGE = '이미 제출했거나 취소한 초안이에요.';
-export const BRAND_REMINDER_DAYS = 3;
-const DAY_MS = 24 * 60 * 60 * 1000;
 // 서명 읽기 주소는 1시간만 쓸 수 있다.
 export const READ_URL_TTL_SEC = 3600;
 
@@ -637,10 +636,8 @@ export class DraftsService {
       await this.jobs.schedule(
         'draft-brand-reminder',
         { collaborationId: collaboration.id, draftId: draft.id },
-        new Date(
-          (draft.submittedAt ?? this.clock.now()).getTime() +
-            BRAND_REMINDER_DAYS * DAY_MS,
-        ),
+        // 제출 3일 뒤 날짜의 한국 시간 10:00(방해 금지 시간에 걸려 사라지지 않게). 지난 시각이면 바로 돈다.
+        draftBrandReminderRunAt(draft.submittedAt ?? this.clock.now()),
         reactJobKey(draft.id),
       );
     } catch (error) {

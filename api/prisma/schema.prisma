@@ -940,6 +940,8 @@ enum NotificationKind {
   DRAFT_COMMENTED
   DRAFT_APPROVED
   DRAFT_EXTRA_ALLOWED
+  DRAFT_DUE_REMINDER
+  DRAFT_BRAND_REMINDER
 
   @@map("notification_kind")
 }

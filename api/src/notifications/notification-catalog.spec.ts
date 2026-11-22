@@ -42,6 +42,30 @@ describe('NOTIFICATION_CATALOG', () => {
     });
   });
 
+  it('renders the draft deadline reminders as pen glyph collaboration alerts', () => {
+    expect(render('DRAFT_DUE_REMINDER', null)).toBe(
+      '제작 시작일에서 14일이 지났어요. 초안을 올려 주세요.',
+    );
+    expect(render('DRAFT_BRAND_REMINDER', '하루 한 컵', { version: 2 })).toBe(
+      '하루 한 컵님의 초안 v2이 확인을 기다리고 있어요.',
+    );
+    for (const kind of [
+      'DRAFT_DUE_REMINDER',
+      'DRAFT_BRAND_REMINDER',
+    ] as const) {
+      expect(NOTIFICATION_CATALOG[kind]).toMatchObject({
+        tab: 'COLLABORATION',
+        switch: 'ESSENTIAL',
+        glyph: 'PEN',
+      });
+    }
+    expect(NOTIFICATION_CATALOG.DRAFT_DUE_REMINDER.needsActor).toBe(false);
+    expect(NOTIFICATION_CATALOG.DRAFT_BRAND_REMINDER).toMatchObject({
+      needsActor: true,
+      requiredParams: { version: 'number' },
+    });
+  });
+
   it('renders the draft comment text with the anchor, without naming the writer', () => {
     expect(render('DRAFT_COMMENTED', null, { where: '0:12 구간' })).toBe(
       '초안 0:12 구간에 댓글이 달렸어요.',

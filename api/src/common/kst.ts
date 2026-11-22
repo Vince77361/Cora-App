@@ -13,6 +13,22 @@ export function startOfKstDay(at: Date): Date {
   return new Date(shifted - intoDay - KST_OFFSET_MS);
 }
 
+// 'YYYY-MM-DD'(달력 날짜) 그날 한국 시간 0시(UTC 시각). 계약 사본의 제작 시작일처럼 날짜만 있는 값을 서버의 시간대와 상관없이
+// 한국 날짜로 읽는다. 실제 달력에 없는 날짜(2026-02-30)는 던진다.
+export function kstMidnightOfDay(day: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  const fromUtc = match
+    ? new Date(
+        Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
+      )
+    : null;
+  // 2026-02-30은 Date.UTC가 3월 2일로 넘기므로 되읽어 같은 날짜인지 본다.
+  if (!fromUtc || fromUtc.toISOString().slice(0, 10) !== day) {
+    throw new Error(`날짜는 YYYY-MM-DD 꼴의 실제 날짜여야 해요: ${day}`);
+  }
+  return new Date(fromUtc.getTime() - KST_OFFSET_MS);
+}
+
 // 그 순간이 속한 한국 날짜의 한국 시계 hour:minute(UTC 시각). 예: 기한 알림의 "그날 10:00".
 export function kstTimeOnDate(onDate: Date, hour: number, minute = 0): Date {
   if (!Number.isInteger(hour) || hour < 0 || hour > 23) {

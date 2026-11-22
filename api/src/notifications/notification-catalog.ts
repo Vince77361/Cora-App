@@ -463,6 +463,26 @@ export const NOTIFICATION_CATALOG: Record<NotificationKind, CatalogEntry> = {
     render: ({ actorName }) =>
       `${josa(actorName ?? OTHER_FALLBACK, '이/가')} 수정을 한 번 더 허용했어요. 초안을 다시 올릴 수 있어요.`,
   },
+  // 제작 시작일에서 14일이 지나도 초안이 없다(크리에이터에게, 그날 한국 시간 10:00). 같은 줄. 가는 곳은 기획 가이드(13, id = 협업 id):
+  // 아직 올린 초안이 없어 초안 검토(14)로 보낼 판본이 없고, 13에서 초안 올리기로 이어진다. 상대 이름이 문구에 없다.
+  DRAFT_DUE_REMINDER: {
+    tab: 'COLLABORATION',
+    switch: 'ESSENTIAL',
+    glyph: 'PEN',
+    requiredParams: {},
+    needsActor: false,
+    render: () => '제작 시작일에서 14일이 지났어요. 초안을 올려 주세요.',
+  },
+  // 초안을 올린 지 3일이 지나도 브랜드의 반응이 없다(브랜드에게, 그날 한국 시간 10:00). 같은 줄. 가는 곳은 초안 검토(14, id = 판본 id).
+  DRAFT_BRAND_REMINDER: {
+    tab: 'COLLABORATION',
+    switch: 'ESSENTIAL',
+    glyph: 'PEN',
+    requiredParams: { version: 'number' },
+    needsActor: true,
+    render: ({ actorName, params }) =>
+      `${actorName ?? CREATOR_FALLBACK}님의 초안 v${params.version ?? 0}이 확인을 기다리고 있어요.`,
+  },
   // 표 "메시지 요청": 브랜드 / 매칭 / 대화 메시지 / 사진. 누르면 11 메시지 요청(대화방)이 열린다.
   MESSAGE_REQUEST: {
     tab: 'MATCHING',

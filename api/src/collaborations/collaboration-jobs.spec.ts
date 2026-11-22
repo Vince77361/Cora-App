@@ -1,4 +1,10 @@
+import { FakeJobScheduler } from '../../test/support/fake-job-scheduler';
+import { JobHandlerRegistry } from '../jobs/job-handler-registry';
 import {
+  draftBrandReminderRunAt,
+  draftDueJobKey,
+  draftDueRunAt,
+  scheduleDraftDueReminder,
   submissionDeadlineJobKeys,
   submissionDeadlineJobs,
 } from './collaboration-jobs';
@@ -47,6 +53,59 @@ describe('submissionDeadlineJobs', () => {
       'refund-unsubmitted:c1',
       'submit-reminder:c1:3',
       'submit-reminder:c1:1',
+    ]);
+  });
+});
+
+describe('draftDueRunAt', () => {
+  it('runs at 10:00 Korea time on the day 14 days after the start date', () => {
+    // 제작 시작일 2026-11-20 00:00 KST + 14일 = 12-04, 그날 10:00 KST = 12-04 01:00 UTC
+    expect(draftDueRunAt('2026-11-20')).toEqual(
+      new Date('2026-12-04T01:00:00.000Z'),
+    );
+  });
+
+  it('counts calendar days across a month and a year boundary', () => {
+    expect(draftDueRunAt('2026-12-25')).toEqual(
+      new Date('2027-01-08T01:00:00.000Z'),
+    );
+  });
+});
+
+describe('draftBrandReminderRunAt', () => {
+  it('runs at 10:00 Korea time on the day 3 days after the submission', () => {
+    // 11-11 12:00 KST 제출 → 11-14 10:00 KST
+    expect(
+      draftBrandReminderRunAt(new Date('2026-11-11T03:00:00.000Z')),
+    ).toEqual(new Date('2026-11-14T01:00:00.000Z'));
+  });
+
+  it('uses the Korean date of the submission, not the UTC date', () => {
+    // 11-11 23:30 KST는 UTC로 11-11 14:30. 3일 뒤 한국 날짜는 11-14다.
+    expect(
+      draftBrandReminderRunAt(new Date('2026-11-11T14:30:00.000Z')),
+    ).toEqual(new Date('2026-11-14T01:00:00.000Z'));
+    // 11-12 00:30 KST는 UTC로 11-11 15:30. 한국 날짜가 하루 뒤라 11-15다.
+    expect(
+      draftBrandReminderRunAt(new Date('2026-11-11T15:30:00.000Z')),
+    ).toEqual(new Date('2026-11-15T01:00:00.000Z'));
+  });
+});
+
+describe('scheduleDraftDueReminder', () => {
+  it('registers one draft-due-reminder job keyed by the collaboration', async () => {
+    const jobs = new FakeJobScheduler(new JobHandlerRegistry());
+    await scheduleDraftDueReminder(jobs, 'c1', '2026-11-20');
+    await scheduleDraftDueReminder(jobs, 'c1', '2026-11-20');
+    expect(draftDueJobKey('c1')).toBe('draft-due:c1');
+    expect(jobs.jobs).toEqual([
+      {
+        name: 'draft-due-reminder',
+        payload: { collaborationId: 'c1' },
+        runAt: new Date('2026-12-04T01:00:00.000Z'),
+        jobKey: 'draft-due:c1',
+        status: 'pending',
+      },
     ]);
   });
 });

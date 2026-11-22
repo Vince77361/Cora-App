@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Collaboration, Contract, Payment, Prisma } from '@prisma/client';
+import { scheduleDraftDueReminder } from '../collaborations/collaboration-jobs';
+import { kstMidnightOfDay } from '../common/kst';
 import { BRAND_HALT_CHECK_DAYS } from '../collaborations/collaboration-stage';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { ConversationsService } from '../conversations/conversations.service';
@@ -98,6 +100,7 @@ export class BrandContractPayments implements BrandPaymentHandler {
       await this.afterConcluded(
         collaboration,
         collaboration.contractedAt,
+        startDateOf(contract),
         null,
         options,
       );
@@ -184,7 +187,13 @@ export class BrandContractPayments implements BrandPaymentHandler {
     return {
       outcome: 'concluded',
       afterCommit: (options) =>
-        this.afterConcluded(collaboration, now, line?.id ?? null, options),
+        this.afterConcluded(
+          collaboration,
+          now,
+          startDateOf(contract),
+          line?.id ?? null,
+          options,
+        ),
     };
   }
 
@@ -236,11 +245,12 @@ export class BrandContractPayments implements BrandPaymentHandler {
     };
   }
 
-  // 커밋 뒤의 단계. 60일 점검 작업을 올리고(실패하면 던진다: 이것이 빠지면 안 되므로 재시도가 고치게 한다),
+  // 커밋 뒤의 단계. 60일 점검 작업과 초안 기한 알림(제작 시작일 + 14일)을 올리고(실패하면 던진다: 이것이 빠지면 안 되므로 재시도가 고치게 한다),
   // 안내 줄과 방의 변경을 밀어 주고, 양쪽에 끌 수 없는 알림을 보낸다. 안내 줄의 메시지 푸시는 보내지 않는다(같은 일로 두 번 울리지 않게).
   private async afterConcluded(
     collaboration: Collaboration,
     contractedAt: Date,
+    startDate: string | null,
     lineId: string | null,
     options: BrandPaymentOptions,
   ): Promise<void> {
@@ -250,6 +260,14 @@ export class BrandContractPayments implements BrandPaymentHandler {
       new Date(contractedAt.getTime() + BRAND_HALT_CHECK_DAYS * DAY_MS),
       brandHaltJobKey(collaboration.id),
     );
+    if (startDate) {
+      await scheduleDraftDueReminder(this.jobs, collaboration.id, startDate);
+    } else {
+      // 알림 하나 때문에 계약 체결의 나머지 단계(알림, 방 갱신)를 막지 않는다.
+      this.logger.warn(
+        '계약 사본에 제작 시작일이 없어 초안 기한 알림을 올리지 않아요.',
+      );
+    }
     const roomId = await this.conversations.idForCollaboration(
       collaboration.id,
     );
@@ -292,5 +310,18 @@ export class BrandContractPayments implements BrandPaymentHandler {
         `운영자 알림을 보내지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
       );
     }
+  }
+}
+
+// 체결된 계약 사본의 제작 시작일('YYYY-MM-DD'). 실제 날짜가 아니면 null이다(초안 기한 알림만 건너뛴다).
+function startDateOf(contract: Contract): string | null {
+  const day = (contract.termsSnapshot as { startDate?: unknown } | null)
+    ?.startDate;
+  if (typeof day !== 'string') return null;
+  try {
+    kstMidnightOfDay(day);
+    return day;
+  } catch {
+    return null;
   }
 }

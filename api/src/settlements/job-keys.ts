@@ -1,4 +1,7 @@
-import { submissionDeadlineJobKeys } from '../collaborations/collaboration-jobs';
+import {
+  draftDueJobKey,
+  submissionDeadlineJobKeys,
+} from '../collaborations/collaboration-jobs';
 
 // 정산 쪽 작업의 중복 방지 키. 등록과 취소가 같은 키를 쓰므로 한 곳에 모은다.
 // 가게 오퍼의 측정 기간(일). 스냅숏 일수 = 측정 일수라 브랜드 계약(7 또는 14일)은 협업의 countingEndsAt에서 읽는다(measurement.ts).
@@ -58,7 +61,7 @@ export const haltedNoticeKey = (
   haltedAt: Date,
 ): string => `halted:${collaborationId}:${haltedAt.getTime()}`;
 
-// 협업을 멈추거나 끝낼 때 지우는 작업의 키 전부(정산·집계·자동 확인·캡처 기한·제출 기한·브랜드 60일 점검).
+// 협업을 멈추거나 끝낼 때 지우는 작업의 키 전부(정산·집계·자동 확인·캡처 기한·제출 기한·브랜드 60일 점검·초안 기한 알림).
 // 운영 명령과 신고로 멈출 때가 같은 목록을 쓴다. 지울 것이 없어도 오류가 아니다.
 export const haltJobKeys = (collaborationId: string): string[] => [
   settleJobKey(collaborationId),
@@ -70,6 +73,8 @@ export const haltJobKeys = (collaborationId: string): string[] => [
     snapshotJobKey(collaborationId, day),
   ),
   ...submissionDeadlineJobKeys(collaborationId),
+  // 크리에이터 초안 기한 알림. 멈춘 동안에는 울리지 않고, 운영이 CONTRACTED·GUIDED로 다시 열면 다시 올린다.
+  draftDueJobKey(collaborationId),
 ];
 
 export const payoutJobKey = (payoutId: string): string => `payout:${payoutId}`;

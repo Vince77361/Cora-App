@@ -6,6 +6,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import {
+  scheduleDraftDueReminder,
   scheduleSubmissionDeadlineJobs,
   submissionDeadlineJobKeys,
 } from '../collaborations/collaboration-jobs';
@@ -17,6 +18,7 @@ import {
 } from '../collaborations/collaboration-stage';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { Clock } from '../common/clock';
+import { kstMidnightOfDay } from '../common/kst';
 import { JobScheduler } from '../jobs/job-scheduler';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import {
@@ -215,6 +217,7 @@ export class OpsService {
 
   // 브랜드 계약을 재개하면 멈추기 전 단계에 맞는 작업을 다시 올린다. 멈추면서 모두 취소했으므로 같은 키로 올릴 수 있다.
   // - 링크를 내기 전(CONTRACTED~APPROVED): 60일 점검을 지금부터 60일 뒤로 다시 올린다(운영자가 확인하고 푼 협업에 새 60일을 준다).
+  //   CONTRACTED·GUIDED(초안을 올리기 전)로 돌아가면 크리에이터 초안 기한 알림도 다시 올린다.
   // - 링크를 낸 뒤(PUBLISHED): 성과 추가가 없으면 지급 작업을 max(지금, 원래 지급 시각)에 올린다. 지급 조건이 끝나기 전에 풀어도
   //   일찍 지급하지 않는다. 성과 추가가 있으면 가게 오퍼와 같은 길로 측정을 이어 간다(기록되지 않은 날의 조회수 작업과 정산을 다시 올린다).
   // - 그 밖의 단계로는 되돌아갈 일이 없다: 정산이 끝난 협업(SETTLED)은 멈춘 적이 없고, 이의 제기로 멈춘 협업은 resolve-dispute로만
@@ -233,6 +236,14 @@ export class OpsService {
         new Date(now.getTime() + BRAND_HALT_CHECK_DAYS * DAY_MS),
         key,
       );
+      // 초안을 올리기 전 단계로 돌아가면 크리에이터 기한 알림도 다시 올린다(멈추면서 지웠다). 같은 키라 이미 올라가 있으면 그대로이고,
+      // 시각이 지났으면 바로 돌며, 알림은 협업마다 한 번이라 이미 보냈다면 다시 보내지 않는다.
+      if (to === 'CONTRACTED' || to === 'GUIDED') {
+        const startDate = await this.concludedStartDate(c.id);
+        if (startDate) {
+          await scheduleDraftDueReminder(this.jobs, c.id, startDate);
+        }
+      }
       return;
     }
     if (to !== 'PUBLISHED') return;
@@ -250,6 +261,20 @@ export class OpsService {
       new Date(Math.max(now.getTime(), endsAt.getTime())),
       key,
     );
+  }
+
+  // 체결된 계약 사본의 제작 시작일. 사본이 없거나 읽을 수 없으면 null이다: 초안 기한 알림 하나 때문에 재개를 실패로 만들지 않는다.
+  private async concludedStartDate(
+    collaborationId: string,
+  ): Promise<string | null> {
+    try {
+      const { startDate } =
+        await this.settlements.brandTermsOf(collaborationId);
+      kstMidnightOfDay(startDate);
+      return startDate;
+    } catch {
+      return null;
+    }
   }
 
   // 집계 중이던 협업을 재개하면 멈추기 전의 일정을 이어 간다(일찍 정산하지 않는다):
