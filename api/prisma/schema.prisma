@@ -938,6 +938,8 @@ enum NotificationKind {
   GUIDE_REVISION_REQUESTED
   DRAFT_SUBMITTED
   DRAFT_COMMENTED
+  DRAFT_APPROVED
+  DRAFT_EXTRA_ALLOWED
 
   @@map("notification_kind")
 }

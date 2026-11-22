@@ -16,6 +16,71 @@ class CollaborationDraftsApi {
 
   final ApiClient apiClient;
 
+  /// 수정을 한 번 더 허용한다(브랜드만). 검토 중이고 허용한 횟수를 다 썼을 때만이고, 아니면 409. 크리에이터에게 알림이 간다.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  Future<Response> allowExtraDraftRevisionWithHttpInfo(
+    String id, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/collaborations/{id}/drafts/allow-extra'.replaceAll('{id}', id);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// 수정을 한 번 더 허용한다(브랜드만). 검토 중이고 허용한 횟수를 다 썼을 때만이고, 아니면 409. 크리에이터에게 알림이 간다.
+  ///
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  Future<DraftOverviewModel?> allowExtraDraftRevision(
+    String id, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await allowExtraDraftRevisionWithHttpInfo(
+      id,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'DraftOverviewModel',
+      ) as DraftOverviewModel;
+    }
+    return null;
+  }
+
   /// 새 초안 판본을 만들고 파일마다 이어 올리기 토큰을 발급한다(크리에이터만). 올라가는 중인 판본이 있으면 버리고 새로 시작한다. 기획 방향을 검토 요청하기 전, 승인 뒤, 방향 수정 요청 중, 허용 횟수를 다 쓴 때는 409.
   ///
   /// Note: This method returns the HTTP [Response].

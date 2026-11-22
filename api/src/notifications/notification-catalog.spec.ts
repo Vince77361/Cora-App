@@ -58,6 +58,29 @@ describe('NOTIFICATION_CATALOG', () => {
     });
   });
 
+  it('renders the draft approval and extra revision texts as pen glyph collaboration alerts', () => {
+    expect(render('DRAFT_APPROVED', null, { version: 2 })).toBe(
+      '판본 v2의 게시가 승인됐어요. 게시하고 링크를 제출해 주세요.',
+    );
+    expect(render('DRAFT_EXTRA_ALLOWED', '느린결')).toBe(
+      '느린결이 수정을 한 번 더 허용했어요. 초안을 다시 올릴 수 있어요.',
+    );
+    expect(render('DRAFT_EXTRA_ALLOWED', '모아 스튜디오')).toBe(
+      '모아 스튜디오가 수정을 한 번 더 허용했어요. 초안을 다시 올릴 수 있어요.',
+    );
+    for (const kind of ['DRAFT_APPROVED', 'DRAFT_EXTRA_ALLOWED'] as const) {
+      expect(NOTIFICATION_CATALOG[kind]).toMatchObject({
+        tab: 'COLLABORATION',
+        switch: 'ESSENTIAL',
+        glyph: 'PEN',
+      });
+    }
+    expect(NOTIFICATION_CATALOG.DRAFT_APPROVED.requiredParams).toEqual({
+      version: 'number',
+    });
+    expect(NOTIFICATION_CATALOG.DRAFT_EXTRA_ALLOWED.needsActor).toBe(true);
+  });
+
   it('renders the canvas offer text', () => {
     expect(
       render('OFFER_RECEIVED', '한그릇 라멘', {

@@ -72,6 +72,7 @@ Class | Method | HTTP request | Description
 *CampaignsApi* | [**updateCampaign**](doc//CampaignsApi.md#updatecampaign) | **PATCH** /campaigns/{id} | 
 *CardDetailsApi* | [**getCampaignDetail**](doc//CardDetailsApi.md#getcampaigndetail) | **GET** /campaigns/{id}/detail | 캠페인 상세(크리에이터). 보이지 않거나 내가 넘긴 캠페인은 404, 예산은 담지 않는다.
 *CardDetailsApi* | [**getCreatorCard**](doc//CardDetailsApi.md#getcreatorcard) | **GET** /creators/{id}/card | 크리에이터 카드 상세(브랜드). 보이지 않거나 내가 넘긴 크리에이터는 404.
+*CollaborationDraftsApi* | [**allowExtraDraftRevision**](doc//CollaborationDraftsApi.md#allowextradraftrevision) | **POST** /collaborations/{id}/drafts/allow-extra | 수정을 한 번 더 허용한다(브랜드만). 검토 중이고 허용한 횟수를 다 썼을 때만이고, 아니면 409. 크리에이터에게 알림이 간다.
 *CollaborationDraftsApi* | [**createDraftVersion**](doc//CollaborationDraftsApi.md#createdraftversion) | **POST** /collaborations/{id}/drafts | 새 초안 판본을 만들고 파일마다 이어 올리기 토큰을 발급한다(크리에이터만). 올라가는 중인 판본이 있으면 버리고 새로 시작한다. 기획 방향을 검토 요청하기 전, 승인 뒤, 방향 수정 요청 중, 허용 횟수를 다 쓴 때는 409.
 *CollaborationDraftsApi* | [**getDraftOverview**](doc//CollaborationDraftsApi.md#getdraftoverview) | **GET** /collaborations/{id}/drafts | 초안 올리기와 판본 목록(당사자만, 브랜드 계약만). 올라가는 중인 판본은 크리에이터에게만 보인다.
 *CollaborationsApi* | [**acceptCollaborationCancel**](doc//CollaborationsApi.md#acceptcollaborationcancel) | **POST** /collaborations/{id}/cancel-requests/{requestId}/accept | 크리에이터가 사장님의 취소 요청에 동의한다(직접 그만두는 것과 같은 처리).
@@ -109,6 +110,7 @@ Class | Method | HTTP request | Description
 *DiscoveryApi* | [**putStorePass**](doc//DiscoveryApi.md#putstorepass) | **PUT** /discovery/store-passes/{storeId} | 가게 카드를 넘긴다(가게 카드의 하트는 지원 API로 보낸다).
 *DiscoveryApi* | [**undoLastDecision**](doc//DiscoveryApi.md#undolastdecision) | **DELETE** /discovery/decisions/last | 오늘(한국 날짜) 내가 가장 나중에 한 결정을 지운다. 오늘 한 결정이 없으면 본문 없이 200이다. 서로 관심이 된 결정(사장님은 하트를 보낸 크리에이터가 그 가게에 지원해 있을 때)은 409다.
 *DraftsApi* | [**abandonDraftVersion**](doc//DraftsApi.md#abandondraftversion) | **DELETE** /drafts/{draftId} | 올라가는 중인 판본을 버린다(크리에이터만). 파일도 지운다. 이미 제출했으면 409.
+*DraftsApi* | [**approveDraftVersion**](doc//DraftsApi.md#approvedraftversion) | **POST** /drafts/{draftId}/approve | 이 판본(v{n})의 게시를 승인한다(브랜드만). 양쪽이 광고 표시를 확인해야 하고(아니면 409), 보내는 version이 판본 번호와 다르면 400, 최신 판본이 아니면 409 STALE_VERSION(details.latestVersion, details.latestDraftId). 승인하면 협업이 APPROVED가 되고 크리에이터에게 알림이 간다.
 *DraftsApi* | [**completeDraftVersion**](doc//DraftsApi.md#completedraftversion) | **POST** /drafts/{draftId}/complete | 초안 제출을 마친다(크리에이터만). 저장소의 실제 파일이 선언과 다르거나 없으면 409. 한 번만 성공하고, 첫 판본이면 GUIDED에서 REVIEWING으로 올라간다. 브랜드에게 알림이 간다.
 *DraftsApi* | [**createDraftComment**](doc//DraftsApi.md#createdraftcomment) | **POST** /drafts/{draftId}/comments | 초안에 댓글을 남긴다(당사자만, 최신 판본이 검토 중일 때만). 영상은 초, 카드뉴스는 장 번호, 블로그는 본문 또는 사진 번호에 단다. 한 개에 300자. 이전 판본이거나 게시 승인 뒤면 409. 상대에게 알림이 간다.
 *DraftsApi* | [**getDraftVersion**](doc//DraftsApi.md#getdraftversion) | **GET** /drafts/{draftId} | 초안 판본과 파일 읽기 주소(당사자만, 제출된 판본만). 주소는 1시간짜리 서명 주소이고 당사자가 아니면 404라 주소를 만들지 않는다. 파일이 정리된 판본은 주소가 null이고 파일 번호는 남는다.
@@ -201,6 +203,7 @@ Class | Method | HTTP request | Description
  - [ApplicationModel](doc//ApplicationModel.md)
  - [ApplicationStatus](doc//ApplicationStatus.md)
  - [ApplyDto](doc//ApplyDto.md)
+ - [ApproveDraftDto](doc//ApproveDraftDto.md)
  - [BankModel](doc//BankModel.md)
  - [BrandConsentDto](doc//BrandConsentDto.md)
  - [BrandProfileModel](doc//BrandProfileModel.md)

@@ -81,7 +81,18 @@ const REVIEW_REFUSALS = {
     approved: '게시가 승인된 뒤에는 광고 표시 확인을 바꿀 수 없어요.',
     stale: '이전 판본의 광고 표시 확인은 바꿀 수 없어요.',
   },
+  approve: {
+    approved: '이미 게시를 승인했어요.',
+    stale: (latest: { id: string; version: number }) =>
+      new AppError('STALE_VERSION', '이전 판본이라 승인할 수 없어요', {
+        latestVersion: latest.version,
+        latestDraftId: latest.id,
+      }),
+  },
 } as const;
+export const AD_NOT_CONFIRMED_MESSAGE =
+  '양쪽이 광고 표시를 확인해야 게시를 승인할 수 있어요.';
+export const ALLOWANCE_LEFT_MESSAGE = '아직 올릴 수 있는 횟수가 남아 있어요.';
 export const EXHAUSTED_MESSAGE =
   '합의한 수정 횟수를 다 썼어요. 더 고치려면 브랜드가 수정을 허용해야 해요.';
 export const REVISION_PENDING_MESSAGE =
@@ -370,6 +381,165 @@ export class DraftsService {
     return this.renderFresh(userId, draftId);
   }
 
+  // 브랜드가 이 판본(v{n})의 게시를 승인한다. 양쪽이 광고 표시를 확인했을 때만이고, 보고 있던 판본이 아직 최신이어야 한다.
+  // 협업 행을 잠근 한 트랜잭션에서 승인 기록·최신 여부·단계 전이(REVIEWING → APPROVED)를 함께 하므로,
+  // 같은 때 들어온 새 판본 제출과는 어느 쪽이 먼저든 한쪽만 이긴다(진 쪽은 409).
+  async approve(
+    userId: string,
+    draftId: string,
+    version: number,
+  ): Promise<DraftVersionModel> {
+    const found = await this.submittedContextOfDraft(userId, draftId);
+    const { draft, collaboration, role } = found;
+    this.assertCommissioner(role, '브랜드만 게시를 승인할 수 있어요.');
+    if (version !== draft.version) {
+      throw new AppError('VALIDATION_FAILED', '판본 번호가 맞지 않아요.');
+    }
+    await this.drafts.transaction(async (tx) => {
+      await this.lockReviewable(
+        draft,
+        collaboration.id,
+        REVIEW_REFUSALS.approve,
+        tx,
+      );
+      const current = await this.drafts.findById(draft.id, tx);
+      const codes = (current?.pieces ?? []).map((p) => p.fileCode ?? '');
+      const approved = await this.drafts.approve(
+        draft.id,
+        this.clock.now(),
+        codes,
+        tx,
+      );
+      if (!approved) {
+        throw new AppError(
+          'CONFLICT',
+          current?.approval?.approvedAt
+            ? REVIEW_REFUSALS.approve.approved
+            : AD_NOT_CONFIRMED_MESSAGE,
+        );
+      }
+      // 승인 기록을 바꾼 뒤에도 이 판본이 최신인지 한 번 더 본다(잠금 안이라 보통은 같다).
+      const latest = await this.drafts.latestSubmitted(collaboration.id, tx);
+      if (latest && latest.id !== draft.id) {
+        throw REVIEW_REFUSALS.approve.stale(latest);
+      }
+      if (
+        !(await this.collaborations.advance(
+          collaboration.id,
+          'REVIEWING',
+          'APPROVED',
+          {},
+          tx,
+        ))
+      ) {
+        throw new AppError('CONFLICT', '지금은 게시를 승인할 수 없어요.');
+      }
+    });
+    await this.afterApproved(collaboration, draft);
+    return this.renderFresh(userId, draftId);
+  }
+
+  // 허용한 수정 횟수를 다 쓴 검토 중인 협업에서, 브랜드가 크리에이터에게 한 번 더 올리게 한다.
+  async allowExtra(
+    userId: string,
+    collaborationId: string,
+  ): Promise<DraftOverviewModel> {
+    const { collaboration, terms, role } = await this.contextOfCollaboration(
+      userId,
+      collaborationId,
+    );
+    this.assertCommissioner(role, '브랜드만 수정을 허용할 수 있어요.');
+    const done = await this.drafts.transaction(async (tx) => {
+      await this.collaborations.lock(collaboration.id, tx);
+      const fresh = await this.collaborations.findById(collaboration.id, tx);
+      if (!fresh) throw new AppError('NOT_FOUND', NOT_FOUND_MESSAGE);
+      if (fresh.stage !== 'REVIEWING') {
+        throw new AppError('CONFLICT', '지금은 수정을 허용할 수 없어요.');
+      }
+      const submitted = await this.drafts.countSubmitted(fresh.id, tx);
+      const max = maxDraftVersions(
+        terms.revisionScope,
+        fresh.extraRevisionsAllowed,
+      );
+      if (submitted < max) {
+        throw new AppError('CONFLICT', ALLOWANCE_LEFT_MESSAGE);
+      }
+      // 읽은 값과 같을 때만 하나 늘린다: 두 요청이 같은 값을 읽어도 하나만 1행을 바꾼다.
+      if (
+        !(await this.collaborations.allowExtraRevision(
+          fresh.id,
+          fresh.extraRevisionsAllowed,
+          tx,
+        ))
+      ) {
+        throw new AppError('CONFLICT', '이미 처리된 요청이에요.');
+      }
+      const latest = await this.drafts.latestSubmitted(fresh.id, tx);
+      if (latest) {
+        await this.drafts.touchBrandActivity(latest.id, this.clock.now(), tx);
+      }
+      return { latest, allowed: fresh.extraRevisionsAllowed + 1 };
+    });
+    await this.notifyExtraAllowed(collaboration, done.latest?.id, done.allowed);
+    return this.overview(userId, collaborationId);
+  }
+
+  // 승인 뒤의 일: 반응 알림 작업 취소와 크리에이터 알림. 이미 커밋됐으니 어느 쪽이 실패해도 승인은 그대로다(3번 R22).
+  private async afterApproved(
+    collaboration: Collaboration,
+    draft: DraftWithParts,
+  ): Promise<void> {
+    try {
+      await this.jobs.cancel(reactJobKey(draft.id));
+    } catch (error) {
+      this.logger.warn(
+        `초안 반응 알림 작업을 지우지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
+      );
+    }
+    try {
+      await this.notifications.notify({
+        userId: collaboration.creatorId,
+        role: 'CREATOR',
+        kind: 'DRAFT_APPROVED',
+        params: { version: draft.version },
+        target: { kind: 'DRAFT_REVIEW', id: draft.id },
+        dedupeKey: `draft-approved:${draft.id}`,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `게시 승인 알림을 남기지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
+      );
+    }
+  }
+
+  private async notifyExtraAllowed(
+    collaboration: Collaboration,
+    latestDraftId: string | undefined,
+    allowed: number,
+  ): Promise<void> {
+    try {
+      const actor = (await this.brands.getActor(
+        collaboration.commissionerId,
+      )) ?? {
+        userId: collaboration.commissionerId,
+        name: '브랜드',
+        photoPath: null,
+      };
+      await this.notifications.notify({
+        userId: collaboration.creatorId,
+        role: 'CREATOR',
+        kind: 'DRAFT_EXTRA_ALLOWED',
+        actor,
+        target: { kind: 'DRAFT_REVIEW', id: latestDraftId ?? collaboration.id },
+        dedupeKey: `draft-extra:${collaboration.id}:${allowed}`,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `수정 허용 알림을 남기지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
+      );
+    }
+  }
+
   private async submit(
     draft: DraftWithParts,
     terms: TermsVersionModel,
@@ -613,7 +783,10 @@ export class DraftsService {
   private async lockReviewable(
     draft: DraftWithParts,
     collaborationId: string,
-    refusals: { approved: string; stale: string },
+    refusals: {
+      approved: string;
+      stale: string | ((latest: { id: string; version: number }) => AppError);
+    },
     tx: Prisma.TransactionClient,
   ): Promise<Collaboration> {
     await this.collaborations.lock(collaborationId, tx);
@@ -627,7 +800,15 @@ export class DraftsService {
     }
     const latest = await this.drafts.latestSubmitted(collaborationId, tx);
     if (latest?.id !== draft.id) {
-      throw new AppError('CONFLICT', refusals.stale);
+      if (latest && typeof refusals.stale === 'function') {
+        throw refusals.stale(latest);
+      }
+      throw new AppError(
+        'CONFLICT',
+        typeof refusals.stale === 'string'
+          ? refusals.stale
+          : '이전 판본이에요.',
+      );
     }
     return fresh;
   }
@@ -761,6 +942,13 @@ export class DraftsService {
     if (role !== 'CREATOR') {
       throw new AppError('FORBIDDEN', '크리에이터만 초안을 올릴 수 있어요.');
     }
+  }
+
+  protected assertCommissioner(
+    role: DraftContext['role'],
+    message: string,
+  ): void {
+    if (role !== 'COMMISSIONER') throw new AppError('FORBIDDEN', message);
   }
 
   protected assertUploadable(stage: CollaborationStage): void {

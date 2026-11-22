@@ -342,6 +342,25 @@ export class CollaborationsRepository {
     return this.move({ id }, from, to, patch, tx);
   }
 
+  // 브랜드가 "수정 한 번 더 허용"을 누를 때 허용 수를 하나 늘린다. 읽은 값과 같고 검토 중일 때만 바뀌어,
+  // 두 요청이 같은 값을 읽고 와도 하나만 1행을 바꾼다(나머지는 0행이라 false).
+  async allowExtraRevision(
+    id: string,
+    expected: number,
+    tx?: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await this.client(tx).collaboration.updateMany({
+      where: {
+        id,
+        stage: 'REVIEWING',
+        extraRevisionsAllowed: expected,
+        deletedAt: null,
+      },
+      data: { extraRevisionsAllowed: { increment: 1 } },
+    });
+    return count === 1;
+  }
+
   // 오퍼에 연결된 협업의 단계를 옮긴다. 협업을 읽지 않고도 오퍼 id만으로 한 번에 갱신한다.
   async advanceByOffer(
     offerId: string,

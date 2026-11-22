@@ -68,6 +68,77 @@ class DraftsApi {
     }
   }
 
+  /// 이 판본(v{n})의 게시를 승인한다(브랜드만). 양쪽이 광고 표시를 확인해야 하고(아니면 409), 보내는 version이 판본 번호와 다르면 400, 최신 판본이 아니면 409 STALE_VERSION(details.latestVersion, details.latestDraftId). 승인하면 협업이 APPROVED가 되고 크리에이터에게 알림이 간다.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [String] draftId (required):
+  ///
+  /// * [ApproveDraftDto] approveDraftDto (required):
+  Future<Response> approveDraftVersionWithHttpInfo(
+    String draftId,
+    ApproveDraftDto approveDraftDto, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/drafts/{draftId}/approve'.replaceAll('{draftId}', draftId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = approveDraftDto;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// 이 판본(v{n})의 게시를 승인한다(브랜드만). 양쪽이 광고 표시를 확인해야 하고(아니면 409), 보내는 version이 판본 번호와 다르면 400, 최신 판본이 아니면 409 STALE_VERSION(details.latestVersion, details.latestDraftId). 승인하면 협업이 APPROVED가 되고 크리에이터에게 알림이 간다.
+  ///
+  /// Parameters:
+  ///
+  /// * [String] draftId (required):
+  ///
+  /// * [ApproveDraftDto] approveDraftDto (required):
+  Future<DraftVersionModel?> approveDraftVersion(
+    String draftId,
+    ApproveDraftDto approveDraftDto, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await approveDraftVersionWithHttpInfo(
+      draftId,
+      approveDraftDto,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'DraftVersionModel',
+      ) as DraftVersionModel;
+    }
+    return null;
+  }
+
   /// 초안 제출을 마친다(크리에이터만). 저장소의 실제 파일이 선언과 다르거나 없으면 409. 한 번만 성공하고, 첫 판본이면 GUIDED에서 REVIEWING으로 올라간다. 브랜드에게 알림이 간다.
   ///
   /// Note: This method returns the HTTP [Response].

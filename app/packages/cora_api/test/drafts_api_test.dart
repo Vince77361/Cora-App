@@ -23,6 +23,13 @@ void main() {
       // TODO
     });
 
+    // 이 판본(v{n})의 게시를 승인한다(브랜드만). 양쪽이 광고 표시를 확인해야 하고(아니면 409), 보내는 version이 판본 번호와 다르면 400, 최신 판본이 아니면 409 STALE_VERSION(details.latestVersion, details.latestDraftId). 승인하면 협업이 APPROVED가 되고 크리에이터에게 알림이 간다.
+    //
+    //Future<DraftVersionModel> approveDraftVersion(String draftId, ApproveDraftDto approveDraftDto) async
+    test('test approveDraftVersion', () async {
+      // TODO
+    });
+
     // 초안 제출을 마친다(크리에이터만). 저장소의 실제 파일이 선언과 다르거나 없으면 409. 한 번만 성공하고, 첫 판본이면 GUIDED에서 REVIEWING으로 올라간다. 브랜드에게 알림이 간다.
     //
     //Future<DraftVersionModel> completeDraftVersion(String draftId) async

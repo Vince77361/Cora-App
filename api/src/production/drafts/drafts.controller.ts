@@ -17,6 +17,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../auth/current-user.decorator';
 import type { AuthUser } from '../../auth/current-user.decorator';
+import { ApproveDraftDto } from './dto/approve-draft.dto';
 import { CreateDraftCommentDto } from './dto/create-draft-comment.dto';
 import { CreateDraftVersionDto } from './dto/create-draft-version.dto';
 import { DraftCommentModel } from './dto/draft-comment.model';
@@ -58,6 +59,21 @@ export class CollaborationDraftsController {
     @Body() body: CreateDraftVersionDto,
   ): Promise<DraftUploadModel> {
     return this.drafts.create(user.userId, id, body);
+  }
+
+  @Post('allow-extra')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'allowExtraDraftRevision',
+    summary:
+      '수정을 한 번 더 허용한다(브랜드만). 검토 중이고 허용한 횟수를 다 썼을 때만이고, 아니면 409. 크리에이터에게 알림이 간다.',
+  })
+  @ApiOkResponse({ type: DraftOverviewModel })
+  allowExtra(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ): Promise<DraftOverviewModel> {
+    return this.drafts.allowExtra(user.userId, id);
   }
 }
 
@@ -123,6 +139,22 @@ export class DraftsController {
     @Body() body: SetAdDisclosureDto,
   ): Promise<DraftVersionModel> {
     return this.drafts.setAdDisclosure(user.userId, draftId, body.confirmed);
+  }
+
+  @Post('approve')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'approveDraftVersion',
+    summary:
+      '이 판본(v{n})의 게시를 승인한다(브랜드만). 양쪽이 광고 표시를 확인해야 하고(아니면 409), 보내는 version이 판본 번호와 다르면 400, 최신 판본이 아니면 409 STALE_VERSION(details.latestVersion, details.latestDraftId). 승인하면 협업이 APPROVED가 되고 크리에이터에게 알림이 간다.',
+  })
+  @ApiOkResponse({ type: DraftVersionModel })
+  approve(
+    @CurrentUser() user: AuthUser,
+    @Param('draftId') draftId: string,
+    @Body() body: ApproveDraftDto,
+  ): Promise<DraftVersionModel> {
+    return this.drafts.approve(user.userId, draftId, body.version);
   }
 
   @Post('upload-tokens')

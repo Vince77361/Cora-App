@@ -443,6 +443,26 @@ export const NOTIFICATION_CATALOG: Record<NotificationKind, CatalogEntry> = {
     needsActor: false,
     render: ({ params }) => `초안 ${params.where ?? '구간'}에 댓글이 달렸어요.`,
   },
+  // 브랜드가 판본의 게시를 승인했다(크리에이터에게). 같은 줄. 가는 곳은 초안 검토(14, id = 판본 id). 쓴 사람 이름은 문구에 없다.
+  DRAFT_APPROVED: {
+    tab: 'COLLABORATION',
+    switch: 'ESSENTIAL',
+    glyph: 'PEN',
+    requiredParams: { version: 'number' },
+    needsActor: false,
+    render: ({ params }) =>
+      `판본 v${params.version ?? 0}의 게시가 승인됐어요. 게시하고 링크를 제출해 주세요.`,
+  },
+  // 브랜드가 수정을 한 번 더 허용했다(크리에이터에게). 같은 줄. 가는 곳은 초안 검토(14, id = 최신 판본 id).
+  DRAFT_EXTRA_ALLOWED: {
+    tab: 'COLLABORATION',
+    switch: 'ESSENTIAL',
+    glyph: 'PEN',
+    requiredParams: {},
+    needsActor: true,
+    render: ({ actorName }) =>
+      `${josa(actorName ?? OTHER_FALLBACK, '이/가')} 수정을 한 번 더 허용했어요. 초안을 다시 올릴 수 있어요.`,
+  },
   // 표 "메시지 요청": 브랜드 / 매칭 / 대화 메시지 / 사진. 누르면 11 메시지 요청(대화방)이 열린다.
   MESSAGE_REQUEST: {
     tab: 'MATCHING',

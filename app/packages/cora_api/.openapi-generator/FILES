@@ -13,6 +13,7 @@ doc/ApplicationModel.md
 doc/ApplicationStatus.md
 doc/ApplicationsApi.md
 doc/ApplyDto.md
+doc/ApproveDraftDto.md
 doc/BankModel.md
 doc/BlocksApi.md
 doc/BrandConsentDto.md
@@ -346,6 +347,7 @@ lib/model/applicant_model.dart
 lib/model/application_model.dart
 lib/model/application_status.dart
 lib/model/apply_dto.dart
+lib/model/approve_draft_dto.dart
 lib/model/bank_model.dart
 lib/model/brand_consent_dto.dart
 lib/model/brand_profile_model.dart
@@ -603,6 +605,7 @@ test/application_model_test.dart
 test/application_status_test.dart
 test/applications_api_test.dart
 test/apply_dto_test.dart
+test/approve_draft_dto_test.dart
 test/bank_model_test.dart
 test/blocks_api_test.dart
 test/brand_consent_dto_test.dart

@@ -155,6 +155,19 @@
         },
         "type": "object"
       },
+      "ApproveDraftDto": {
+        "properties": {
+          "version": {
+            "description": "게시를 승인하려는 판본 번호(내가 보고 있는 판본). 그 초안의 번호와 다르면 400, 최신 판본이 아니면 409 STALE_VERSION.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
       "BankModel": {
         "properties": {
           "code": {
@@ -8298,6 +8311,42 @@
         ]
       }
     },
+    "/collaborations/{id}/drafts/allow-extra": {
+      "post": {
+        "operationId": "allowExtraDraftRevision",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftOverviewModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "수정을 한 번 더 허용한다(브랜드만). 검토 중이고 허용한 횟수를 다 썼을 때만이고, 아니면 409. 크리에이터에게 알림이 간다.",
+        "tags": [
+          "CollaborationDrafts"
+        ]
+      }
+    },
     "/collaborations/{id}/drop": {
       "post": {
         "operationId": "dropCollaboration",
@@ -10141,6 +10190,52 @@
           }
         ],
         "summary": "내 쪽 \"광고 표시를 확인했어요\"를 켜거나 끈다(당사자만). 상대의 확인은 바뀌지 않는다. 최신 판본이 검토 중이고 게시 승인 전일 때만이고, 아니면 409. 확인은 판본마다 따로다.",
+        "tags": [
+          "Drafts"
+        ]
+      }
+    },
+    "/drafts/{draftId}/approve": {
+      "post": {
+        "operationId": "approveDraftVersion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draftId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveDraftDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftVersionModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "이 판본(v{n})의 게시를 승인한다(브랜드만). 양쪽이 광고 표시를 확인해야 하고(아니면 409), 보내는 version이 판본 번호와 다르면 400, 최신 판본이 아니면 409 STALE_VERSION(details.latestVersion, details.latestDraftId). 승인하면 협업이 APPROVED가 되고 크리에이터에게 알림이 간다.",
         "tags": [
           "Drafts"
         ]

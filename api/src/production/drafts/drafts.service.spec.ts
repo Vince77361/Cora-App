@@ -29,6 +29,8 @@ function build(
     extra?: number;
     // 배열이면 부를 때마다 하나씩 꺼낸다(마지막 값은 계속 쓴다). 첫 호출과 두 번째 호출의 답이 다른 경합을 흉내 낸다.
     pendingRevision?: boolean | boolean[];
+    // 이 단계로 옮기려는 advance가 0행으로 지는 경우(다른 요청이 먼저 단계를 바꾼 경합)를 흉내 낸다.
+    advanceLoses?: CollaborationStage;
     submitted?: number;
     uploading?: boolean;
     random?: () => number;
@@ -42,6 +44,7 @@ function build(
   const storage = new FakeStoragePort(clock);
   const state = {
     stage: opts.stage ?? 'GUIDED',
+    extra: opts.extra ?? 0,
     rows: [] as DraftWithParts[],
     abandonedPaths: [] as string[],
     nextId: 1,
@@ -134,7 +137,7 @@ function build(
       stage: state.stage,
       commissionerId: BRAND,
       creatorId: CREATOR,
-      extraRevisionsAllowed: opts.extra ?? 0,
+      extraRevisionsAllowed: state.extra,
     }) as Collaboration;
   const drafts = {
     // 실제 트랜잭션처럼, 오류로 끝나면 안에서 바꾼 것을 되돌린다.
@@ -228,6 +231,23 @@ function build(
       const row = state.rows.find((r) => r.id === draftVersionId);
       if (row?.approval) row.approval.lastBrandActivityAt = now;
       return Promise.resolve();
+    },
+    approve: (draftVersionId: string, now: Date, fileCodes: string[]) => {
+      const approval = state.rows.find(
+        (r) => r.id === draftVersionId,
+      )?.approval;
+      if (
+        !approval ||
+        !approval.creatorAdConfirmedAt ||
+        !approval.brandAdConfirmedAt ||
+        approval.approvedAt
+      ) {
+        return Promise.resolve(false);
+      }
+      approval.approvedAt = now;
+      approval.approvedFileCodes = fileCodes;
+      approval.lastBrandActivityAt = now;
+      return Promise.resolve(true);
     },
     setAdConfirmation: (
       draftVersionId: string,
@@ -342,8 +362,17 @@ function build(
       from: CollaborationStage,
       to: CollaborationStage,
     ) => {
-      if (state.stage !== from) return Promise.resolve(false);
+      if (state.stage !== from || opts.advanceLoses === to) {
+        return Promise.resolve(false);
+      }
       state.stage = to;
+      return Promise.resolve(true);
+    },
+    allowExtraRevision: (_id: string, expected: number) => {
+      if (state.extra !== expected || state.stage !== 'REVIEWING') {
+        return Promise.resolve(false);
+      }
+      state.extra += 1;
       return Promise.resolve(true);
     },
   };
@@ -1231,5 +1260,208 @@ describe('DraftsService comments, ad disclosure and the review view', () => {
     expect(model.pieces[0].video?.url).toBeNull();
     expect(model.comments).toHaveLength(1);
     expect(t.storage.issuedReadUrls).toHaveLength(0);
+  });
+});
+
+describe('DraftsService approve and allow-extra', () => {
+  let warn: jest.SpyInstance;
+  beforeEach(() => {
+    warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const reviewing = (over: Parameters<typeof build>[0] = {}) =>
+    build({ stage: 'REVIEWING', scope: 'DRAFT_1', submitted: 1, ...over });
+  const confirmBoth = async (t: ReturnType<typeof build>, draftId: string) => {
+    await t.service.setAdDisclosure(CREATOR, draftId, true);
+    await t.service.setAdDisclosure(BRAND, draftId, true);
+  };
+
+  it('approves a version once both sides confirmed, records its file codes and notifies the creator', async () => {
+    const t = reviewing();
+    const draft = t.state.rows[0];
+    await confirmBoth(t, draft.id);
+    t.state.notified.length = 0;
+    const model = await t.service.approve(BRAND, draft.id, 1);
+    expect(t.state.stage).toBe('APPROVED');
+    expect(draft.approval).toMatchObject({
+      approvedAt: NOW,
+      approvedFileCodes: ['A11'],
+    });
+    expect(model.approval).toMatchObject({
+      approvedAt: NOW.toISOString(),
+      approvedFileCodes: ['A11'],
+    });
+    expect(model).toMatchObject({
+      canComment: false,
+      canConfirmAd: false,
+      canApprove: false,
+    });
+    expect(t.state.cancelled).toEqual([`draft-react:${draft.id}`]);
+    expect(t.state.notified).toEqual([
+      {
+        userId: CREATOR,
+        role: 'CREATOR',
+        kind: 'DRAFT_APPROVED',
+        params: { version: 1 },
+        target: { kind: 'DRAFT_REVIEW', id: draft.id },
+        dedupeKey: `draft-approved:${draft.id}`,
+      },
+    ]);
+  });
+
+  it('refuses approval until both sides confirmed and changes nothing', async () => {
+    const t = reviewing();
+    const draft = t.state.rows[0];
+    await t.service.setAdDisclosure(BRAND, draft.id, true);
+    const refused = await refusal(t.service.approve(BRAND, draft.id, 1));
+    expect(refused).toMatchObject({
+      code: 'CONFLICT',
+      message: '양쪽이 광고 표시를 확인해야 게시를 승인할 수 있어요.',
+    });
+    expect(t.state.stage).toBe('REVIEWING');
+    expect(draft.approval?.approvedAt).toBeNull();
+    expect(t.state.cancelled).toEqual([]);
+    expect(t.state.notified).toEqual([]);
+  });
+
+  it('refuses an older version with STALE_VERSION naming the latest one', async () => {
+    const t = reviewing({ submitted: 2 });
+    const [v1, v2] = t.state.rows;
+    await confirmBoth(t, v2.id);
+    v1.approval!.creatorAdConfirmedAt = NOW;
+    v1.approval!.brandAdConfirmedAt = NOW;
+    const refused = await refusal(t.service.approve(BRAND, v1.id, 1));
+    expect(refused).toMatchObject({
+      code: 'STALE_VERSION',
+      message: '이전 판본이라 승인할 수 없어요',
+      details: { latestVersion: 2, latestDraftId: v2.id },
+    });
+    expect(t.state.stage).toBe('REVIEWING');
+  });
+
+  it('rejects a version number that does not match the draft with 400', async () => {
+    const t = reviewing();
+    const draft = t.state.rows[0];
+    await confirmBoth(t, draft.id);
+    expect((await refusal(t.service.approve(BRAND, draft.id, 2))).code).toBe(
+      'VALIDATION_FAILED',
+    );
+    expect(t.state.stage).toBe('REVIEWING');
+  });
+
+  it('answers 403 to the creator, 404 to strangers and store collaborations, and 409 once approved', async () => {
+    const t = reviewing();
+    const draft = t.state.rows[0];
+    await confirmBoth(t, draft.id);
+    expect((await refusal(t.service.approve(CREATOR, draft.id, 1))).code).toBe(
+      'FORBIDDEN',
+    );
+    expect((await refusal(t.service.approve(STRANGER, draft.id, 1))).code).toBe(
+      'NOT_FOUND',
+    );
+    const store = reviewing({ kind: 'STORE_OFFER' });
+    expect(
+      (await refusal(store.service.approve(BRAND, store.state.rows[0].id, 1)))
+        .code,
+    ).toBe('NOT_FOUND');
+    await t.service.approve(BRAND, draft.id, 1);
+    expect((await refusal(t.service.approve(BRAND, draft.id, 1))).code).toBe(
+      'CONFLICT',
+    );
+  });
+
+  it('rolls the approval back when the stage change loses to another request', async () => {
+    const t = reviewing({ advanceLoses: 'APPROVED' });
+    const draft = t.state.rows[0];
+    await confirmBoth(t, draft.id);
+    t.state.notified.length = 0;
+    expect((await refusal(t.service.approve(BRAND, draft.id, 1))).code).toBe(
+      'CONFLICT',
+    );
+    // 되돌린 뒤의 행은 새 객체라, 처음 잡아 둔 draft가 아니라 상태에서 다시 읽는다.
+    expect(t.state.rows[0].approval?.approvedAt).toBeNull();
+    expect(t.state.rows[0].approval?.approvedFileCodes).toEqual([]);
+    expect(t.state.stage).toBe('REVIEWING');
+    expect(t.state.cancelled).toEqual([]);
+    expect(t.state.notified).toEqual([]);
+  });
+
+  it('keeps the approval when the push or the job cancel fails and logs nothing sensitive', async () => {
+    const t = reviewing({ notifyFails: true });
+    const draft = t.state.rows[0];
+    await confirmBoth(t, draft.id);
+    const model = await t.service.approve(BRAND, draft.id, 1);
+    expect(model.approval.approvedAt).toBe(NOW.toISOString());
+    expect(t.state.stage).toBe('APPROVED');
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/https?:|token/i);
+  });
+
+  it('allows one more revision only for the brand when the allowance is used up', async () => {
+    const t = reviewing({ scope: 'GUIDE_1' });
+    const draft = t.state.rows[0];
+    t.state.notified.length = 0;
+    const overview = await t.service.allowExtra(BRAND, COLLAB);
+    expect(t.state.extra).toBe(1);
+    expect(overview).toMatchObject({
+      maxVersions: 2,
+      exhausted: false,
+      canAllowExtra: false,
+    });
+    expect(draft.approval?.lastBrandActivityAt).toEqual(NOW);
+    expect(t.state.notified).toEqual([
+      {
+        userId: CREATOR,
+        role: 'CREATOR',
+        kind: 'DRAFT_EXTRA_ALLOWED',
+        actor: { userId: BRAND, name: '느린결', photoPath: null },
+        target: { kind: 'DRAFT_REVIEW', id: draft.id },
+        dedupeKey: `draft-extra:${COLLAB}:1`,
+      },
+    ]);
+    // 방금 하나 늘었으니 다시 누르면 아직 횟수가 남아 있다.
+    expect((await refusal(t.service.allowExtra(BRAND, COLLAB))).code).toBe(
+      'CONFLICT',
+    );
+    expect(t.state.extra).toBe(1);
+  });
+
+  it('refuses allow-extra before the allowance is used up, outside REVIEWING, from the creator and from strangers', async () => {
+    const early = reviewing({ scope: 'DRAFT_2' });
+    expect(
+      (await refusal(early.service.allowExtra(BRAND, COLLAB))).message,
+    ).toBe('아직 올릴 수 있는 횟수가 남아 있어요.');
+    const guided = build({ stage: 'GUIDED', scope: 'GUIDE_1' });
+    expect((await refusal(guided.service.allowExtra(BRAND, COLLAB))).code).toBe(
+      'CONFLICT',
+    );
+    const t = reviewing({ scope: 'GUIDE_1' });
+    expect((await refusal(t.service.allowExtra(CREATOR, COLLAB))).code).toBe(
+      'FORBIDDEN',
+    );
+    expect((await refusal(t.service.allowExtra(STRANGER, COLLAB))).code).toBe(
+      'NOT_FOUND',
+    );
+    const store = reviewing({ scope: 'GUIDE_1', kind: 'STORE_OFFER' });
+    expect((await refusal(store.service.allowExtra(BRAND, COLLAB))).code).toBe(
+      'NOT_FOUND',
+    );
+    expect(t.state.extra).toBe(0);
+    expect(t.state.notified).toEqual([]);
+  });
+
+  it('lets only one of two simultaneous allow-extra requests through', async () => {
+    const t = reviewing({ scope: 'GUIDE_1' });
+    const results = await Promise.allSettled([
+      t.service.allowExtra(BRAND, COLLAB),
+      t.service.allowExtra(BRAND, COLLAB),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
+    expect(t.state.extra).toBe(1);
   });
 });

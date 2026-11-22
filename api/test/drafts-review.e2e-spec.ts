@@ -66,7 +66,7 @@ interface VersionBody {
   canApprove: boolean;
 }
 
-describe('draft review: comments and ad disclosure', () => {
+describe('draft review: comments, ad disclosure, approval and extra revisions', () => {
   let app: INestApplication;
   let prisma: PrismaClient;
   let server: ReturnType<typeof httpOf>;
@@ -455,5 +455,262 @@ describe('draft review: comments and ad disclosure', () => {
       .body as VersionBody;
     expect(flags(old)).toEqual([false, false, false]);
     expect(old.isLatest).toBe(false);
+  });
+
+  // ---- 게시 승인과 수정 한 번 더 허용 ----
+  const approve = (draftId: string, version: number, auth = authBrand) =>
+    request(server)
+      .post(`/drafts/${draftId}/approve`)
+      .set(auth)
+      .send({ version });
+  const allowExtra = (id: string, auth = authBrand) =>
+    request(server).post(`/collaborations/${id}/drafts/allow-extra`).set(auth);
+  const confirmBoth = async (draftId: string) => {
+    await disclosure(draftId, true).expect(200);
+    await disclosure(draftId, true, authBrand).expect(200);
+  };
+  const stageOf = async (id: string) =>
+    (await prisma.collaboration.findUniqueOrThrow({ where: { id } })).stage;
+
+  it('refuses approval while only the brand confirmed the ad disclosure', async () => {
+    const { id } = await guided();
+    const { made } = await submit(id);
+    await disclosure(made.draftId, true, authBrand).expect(200);
+    const res = await approve(made.draftId, 1).expect(409);
+    expect(messageOf(res)).toBe(
+      '양쪽이 광고 표시를 확인해야 게시를 승인할 수 있어요.',
+    );
+    expect(await stageOf(id)).toBe('REVIEWING');
+    expect(
+      (
+        await prisma.draftApproval.findUniqueOrThrow({
+          where: { draftVersionId: made.draftId },
+        })
+      ).approvedAt,
+    ).toBeNull();
+  });
+
+  it('approves when both confirmed and moves to APPROVED', async () => {
+    const { id } = await guided();
+    const { made, body } = await submit(id);
+    await confirmBoth(made.draftId);
+    push.sent.length = 0;
+    const res = await approve(made.draftId, 1).expect(200);
+    const model = res.body as VersionBody;
+    expect(model.approval).toMatchObject({
+      creatorAdConfirmed: true,
+      brandAdConfirmed: true,
+      approvedAt: NOON.toISOString(),
+    });
+    expect(model).toMatchObject({
+      canComment: false,
+      canConfirmAd: false,
+      canApprove: false,
+    });
+    expect(await stageOf(id)).toBe('APPROVED');
+    // 크리에이터에게 푸시, 반응 알림 작업은 취소.
+    const sent = push.sent.filter((p) => p.userId === OTHER);
+    expect(sent.map((p) => p.body)).toEqual([
+      '판본 v1의 게시가 승인됐어요. 게시하고 링크를 제출해 주세요.',
+    ]);
+    expect(sent[0].data).toMatchObject({
+      targetKind: 'DRAFT_REVIEW',
+      targetId: made.draftId,
+      role: 'CREATOR',
+    });
+    expect(scheduler.pending().map((j) => j.jobKey)).not.toContain(
+      `draft-react:${made.draftId}`,
+    );
+    // 두 번 눌러도 한 번만 승인된다.
+    await approve(made.draftId, 1).expect(409);
+    expect(body.version).toBe(1);
+  });
+
+  it('records the file codes of the approved version', async () => {
+    const { id } = await guided({ format: 'CARD_NEWS', pieces: 2 });
+    const { made, body } = await submit(
+      id,
+      {
+        pieces: [
+          { pieceIndex: 1, files: [PHOTO] },
+          { pieceIndex: 2, files: [PHOTO, PHOTO] },
+        ],
+      },
+      'image/jpeg',
+      1_000_000,
+    );
+    await confirmBoth(made.draftId);
+    const res = (await approve(made.draftId, 1).expect(200))
+      .body as VersionBody;
+    expect(res.approval.approvedFileCodes).toEqual(
+      body.pieces.map((p) => p.fileCode),
+    );
+    const row = await prisma.draftApproval.findUniqueOrThrow({
+      where: { draftVersionId: made.draftId },
+    });
+    expect(row.approvedFileCodes).toEqual(body.pieces.map((p) => p.fileCode));
+    expect(row.approvedFileCodes).toHaveLength(2);
+  });
+
+  it('refuses approval of an older version with STALE_VERSION and names the latest', async () => {
+    const { id } = await guided({ revisionScope: 'DRAFT_1' });
+    const v1 = await submit(id);
+    // v1을 보고 양쪽이 확인한 뒤 크리에이터가 v2를 올렸다. v1을 보고 있던 브랜드의 승인은 막힌다.
+    await confirmBoth(v1.made.draftId);
+    const v2 = await submit(id);
+    const res = await approve(v1.made.draftId, 1).expect(409);
+    expect(res.body).toMatchObject({
+      error: {
+        code: 'STALE_VERSION',
+        message: '이전 판본이라 승인할 수 없어요',
+        details: { latestVersion: 2, latestDraftId: v2.made.draftId },
+      },
+    });
+    expect(await stageOf(id)).toBe('REVIEWING');
+  });
+
+  it('rejects an approval whose version number does not match the draft', async () => {
+    const { id } = await guided();
+    const { made } = await submit(id);
+    await confirmBoth(made.draftId);
+    await approve(made.draftId, 2).expect(400);
+    await request(server)
+      .post(`/drafts/${made.draftId}/approve`)
+      .set(authBrand)
+      .send({})
+      .expect(400);
+    expect(await stageOf(id)).toBe('REVIEWING');
+  });
+
+  it('lets only one of approve and a new version submission win', async () => {
+    const { id } = await guided({ revisionScope: 'DRAFT_1' });
+    const v1 = await submit(id);
+    await confirmBoth(v1.made.draftId);
+    const made = (
+      await request(server)
+        .post(`/collaborations/${id}/drafts`)
+        .set(authCreator)
+        .send(REEL)
+        .expect(201)
+    ).body as UploadBody;
+    storage.markUploaded(made.uploads[0].path, 30_000_000, 'video/mp4');
+    const [approved, completed] = await Promise.all([
+      approve(v1.made.draftId, 1),
+      request(server).post(`/drafts/${made.draftId}/complete`).set(authCreator),
+    ]);
+    const statuses = [approved.status, completed.status].sort();
+    // 승인이 먼저면 제출이 409, 제출이 먼저면 승인이 STALE_VERSION 409: 둘 다 성공하는 일은 없다.
+    expect(statuses).toEqual([200, 409]);
+    const stage = await stageOf(id);
+    const submitted = await prisma.draftVersion.count({
+      where: { collaborationId: id, status: 'SUBMITTED' },
+    });
+    if (approved.status === 200) {
+      expect(stage).toBe('APPROVED');
+      expect(submitted).toBe(1);
+    } else {
+      expect(stage).toBe('REVIEWING');
+      expect(submitted).toBe(2);
+      expect((approved.body as { error: { code: string } }).error.code).toBe(
+        'STALE_VERSION',
+      );
+    }
+  });
+
+  it('refuses approval and allow-extra from the creator', async () => {
+    const { id } = await guided({ revisionScope: 'GUIDE_1' });
+    const { made } = await submit(id);
+    await confirmBoth(made.draftId);
+    await approve(made.draftId, 1, authCreator).expect(403);
+    await allowExtra(id, authCreator).expect(403);
+    await approve(made.draftId, 1, authStranger).expect(404);
+    await allowExtra(id, authStranger).expect(404);
+    expect(await stageOf(id)).toBe('REVIEWING');
+    expect(
+      (await prisma.collaboration.findUniqueOrThrow({ where: { id } }))
+        .extraRevisionsAllowed,
+    ).toBe(0);
+  });
+
+  it('allows one more version after the brand allows an extra revision', async () => {
+    const { id } = await guided({ revisionScope: 'GUIDE_1' });
+    await submit(id);
+    push.sent.length = 0;
+    const res = (await allowExtra(id).expect(200)).body as {
+      maxVersions: number;
+      exhausted: boolean;
+      canUpload: boolean;
+      canAllowExtra: boolean;
+    };
+    expect(res).toMatchObject({
+      maxVersions: 2,
+      exhausted: false,
+      canUpload: false,
+      canAllowExtra: false,
+    });
+    const sent = push.sent.filter((p) => p.userId === OTHER);
+    expect(sent.map((p) => p.body)).toEqual([
+      '느린결이 수정을 한 번 더 허용했어요. 초안을 다시 올릴 수 있어요.',
+    ]);
+    const v2 = await submit(id);
+    expect(v2.body.version).toBe(2);
+    // 한 번 더 쓰고 나면 다시 막힌다.
+    await request(server)
+      .post(`/collaborations/${id}/drafts`)
+      .set(authCreator)
+      .send(REEL)
+      .expect(409);
+  });
+
+  it('refuses allow-extra before the allowance is used up and twice at once', async () => {
+    const { id } = await guided({ revisionScope: 'DRAFT_1' });
+    await submit(id);
+    const early = await allowExtra(id).expect(409);
+    expect(messageOf(early)).toBe('아직 올릴 수 있는 횟수가 남아 있어요.');
+    await submit(id);
+    const results = await Promise.all([allowExtra(id), allowExtra(id)]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(
+      (await prisma.collaboration.findUniqueOrThrow({ where: { id } }))
+        .extraRevisionsAllowed,
+    ).toBe(1);
+  });
+
+  it('refuses allow-extra outside REVIEWING', async () => {
+    const { id } = await guided({ revisionScope: 'GUIDE_1' });
+    await allowExtra(id).expect(409);
+    expect(
+      (await prisma.collaboration.findUniqueOrThrow({ where: { id } }))
+        .extraRevisionsAllowed,
+    ).toBe(0);
+  });
+
+  it('accepts the link submission only after approval', async () => {
+    const { id } = await guided();
+    const { made } = await submit(id);
+    const link = { url: 'https://www.instagram.com/reel/Cx1abCdEfG2/' };
+    await request(server)
+      .post(`/collaborations/${id}/submission`)
+      .set(authCreator)
+      .send(link)
+      .expect(409);
+    await confirmBoth(made.draftId);
+    await approve(made.draftId, 1).expect(200);
+    await request(server)
+      .post(`/collaborations/${id}/submission`)
+      .set(authCreator)
+      .send(link)
+      .expect(200);
+    expect(await stageOf(id)).toBe('PUBLISHED');
+  });
+
+  it('records the brand activity on an extra revision allowance', async () => {
+    const { id } = await guided({ revisionScope: 'GUIDE_1' });
+    const { made } = await submit(id);
+    await allowExtra(id).expect(200);
+    const row = await prisma.draftApproval.findUniqueOrThrow({
+      where: { draftVersionId: made.draftId },
+    });
+    expect(row.lastBrandActivityAt).toEqual(NOON);
   });
 });

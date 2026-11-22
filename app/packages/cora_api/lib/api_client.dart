@@ -224,6 +224,8 @@ class ApiClient {
           return ApplicationStatusTypeTransformer().decode(value);
         case 'ApplyDto':
           return ApplyDto.fromJson(value);
+        case 'ApproveDraftDto':
+          return ApproveDraftDto.fromJson(value);
         case 'BankModel':
           return BankModel.fromJson(value);
         case 'BrandConsentDto':

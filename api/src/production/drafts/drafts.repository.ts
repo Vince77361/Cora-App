@@ -242,6 +242,30 @@ export class DraftsRepository {
     });
   }
 
+  // 게시 승인. 양쪽이 광고 표시를 확인했고 아직 승인 전인 행만 바뀐다(아니면 0행이라 false).
+  // 승인한 판본의 파일 번호를 사본으로 남기고, 승인도 브랜드의 반응이라 lastBrandActivityAt을 함께 채운다.
+  async approve(
+    draftVersionId: string,
+    now: Date,
+    fileCodes: string[],
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await tx.draftApproval.updateMany({
+      where: {
+        draftVersionId,
+        creatorAdConfirmedAt: { not: null },
+        brandAdConfirmedAt: { not: null },
+        approvedAt: null,
+      },
+      data: {
+        approvedAt: now,
+        approvedFileCodes: fileCodes,
+        lastBrandActivityAt: now,
+      },
+    });
+    return count === 1;
+  }
+
   // 내 쪽 광고 표시 확인을 채우거나 지운다(at이 null이면 지움). 게시 승인 전에만 바뀐다: 승인된 행은 0행이라 false.
   // 브랜드의 확인은 반응이기도 해서 lastBrandActivityAt도 함께 채운다.
   async setAdConfirmation(

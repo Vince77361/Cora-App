@@ -75,6 +75,7 @@ part 'model/applicant_model.dart';
 part 'model/application_model.dart';
 part 'model/application_status.dart';
 part 'model/apply_dto.dart';
+part 'model/approve_draft_dto.dart';
 part 'model/bank_model.dart';
 part 'model/brand_consent_dto.dart';
 part 'model/brand_profile_model.dart';
