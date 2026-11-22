@@ -19,6 +19,7 @@ import { GuidesController } from './guides/guides.controller';
 import { GuidesRepository } from './guides/guides.repository';
 import { GuidesService } from './guides/guides.service';
 import { DraftBrandReminderHandler } from './jobs/draft-brand-reminder.handler';
+import { DraftFileCleanupHandler } from './jobs/draft-file-cleanup.handler';
 import { DraftDueReminderHandler } from './jobs/draft-due-reminder.handler';
 
 // 계약된 브랜드 협업의 제작·검토. 기획 가이드가 먼저이고, 초안·회고·보관함이 이어서 이 모듈에 들어온다.
@@ -47,6 +48,7 @@ import { DraftDueReminderHandler } from './jobs/draft-due-reminder.handler';
     { provide: DRAFT_RANDOM, useValue: Math.random },
     DraftDueReminderHandler,
     DraftBrandReminderHandler,
+    DraftFileCleanupHandler,
   ],
   // 초안 올리기(Task 5)가 방향 수정 요청이 걸려 있는지 묻는다.
   exports: [GuidesService],
@@ -56,6 +58,7 @@ export class ProductionModule implements OnModuleInit {
     private readonly registry: JobHandlerRegistry,
     private readonly dueReminder: DraftDueReminderHandler,
     private readonly brandReminder: DraftBrandReminderHandler,
+    private readonly fileCleanup: DraftFileCleanupHandler,
   ) {}
 
   // 작업 처리기는 이 모듈이 맡는다(같은 이름을 두 곳이 맡으면 시작할 때 드러난다).
@@ -65,6 +68,9 @@ export class ProductionModule implements OnModuleInit {
     );
     this.registry.register('draft-brand-reminder', (p) =>
       this.brandReminder.run(p),
+    );
+    this.registry.register('draft-file-cleanup', (p) =>
+      this.fileCleanup.run(p),
     );
   }
 }

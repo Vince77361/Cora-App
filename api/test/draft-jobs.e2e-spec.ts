@@ -329,4 +329,130 @@ describe('draft deadline reminders and file cleanup', () => {
       expect(v2.draftId).not.toBe(v1.draftId);
     });
   });
+
+  describe('draft file cleanup 90 days after the end', () => {
+    // 초안(+댓글, 승인 행)을 올린 브랜드 계약을 멈춘 뒤 강제 환급으로 끝낸다.
+    async function endedWithDraft() {
+      const { id } = await guided();
+      const made = await submit(id);
+      await comment(made.draftId).expect(201);
+      await ops('halt', '--collaboration', id);
+      expect((await ops('force-refund', '--collaboration', id)).exitCode).toBe(
+        0,
+      );
+      expect(await stageOf(id)).toBe('REFUNDED');
+      return { id, made };
+    }
+
+    it('removes draft files 90 days after the end and keeps comments and approvals', async () => {
+      const { id, made } = await endedWithDraft();
+      const job = jobsOf(`draft-cleanup:${id}`)[0];
+      expect(job.runAt).toEqual(new Date(NOON.getTime() + 90 * DAY));
+
+      clock.set(new Date(job.runAt.getTime() - 1000));
+      await scheduler.runDue(clock.now());
+      expect(storage.removed).toEqual([]);
+
+      clock.set(job.runAt);
+      await scheduler.runDue(clock.now());
+      const paths = made.uploads.map((u) => u.path);
+      expect(storage.removed).toEqual([{ bucket: 'drafts', paths }]);
+      const version = await prisma.draftVersion.findUniqueOrThrow({
+        where: { id: made.draftId },
+      });
+      expect(version).toMatchObject({
+        status: 'SUBMITTED',
+        filesPurgedAt: job.runAt,
+      });
+      expect(
+        await prisma.draftComment.count({
+          where: { draftVersionId: made.draftId },
+        }),
+      ).toBe(1);
+      expect(
+        await prisma.draftApproval.count({
+          where: { draftVersionId: made.draftId },
+        }),
+      ).toBe(1);
+      // 파일 행은 남긴다(경로 기록). 판본 응답이 filesPurged로 알린다.
+      expect(await prisma.draftFile.count()).toBe(paths.length);
+      const shown = await request(server)
+        .get(`/drafts/${made.draftId}`)
+        .set(authCreator)
+        .expect(200);
+      expect(shown.body).toMatchObject({ filesPurged: true });
+      expect((shown.body as { comments: unknown[] }).comments).toHaveLength(1);
+    });
+
+    it('does nothing more when the cleanup job runs twice', async () => {
+      const { id, made } = await endedWithDraft();
+      clock.set(new Date(NOON.getTime() + 90 * DAY));
+      await scheduler.runDue(clock.now());
+      const stamped = (
+        await prisma.draftVersion.findUniqueOrThrow({
+          where: { id: made.draftId },
+        })
+      ).filesPurgedAt;
+      expect(storage.removed).toHaveLength(1);
+
+      clock.set(new Date(NOON.getTime() + 100 * DAY));
+      await scheduler.registry.run('draft-file-cleanup', {
+        collaborationId: id,
+      });
+      expect(storage.removed).toHaveLength(1);
+      expect(
+        (
+          await prisma.draftVersion.findUniqueOrThrow({
+            where: { id: made.draftId },
+          })
+        ).filesPurgedAt,
+      ).toEqual(stamped);
+    });
+
+    it('does not touch the files of a collaboration that is still going, even when its job runs (a rolled back ending)', async () => {
+      const { id } = await guided();
+      const made = await submit(id);
+      await scheduler.schedule(
+        'draft-file-cleanup',
+        { collaborationId: id },
+        NOON,
+        `draft-cleanup:${id}`,
+      );
+      clock.set(new Date(NOON.getTime() + 120 * DAY));
+      await scheduler.registry.run('draft-file-cleanup', {
+        collaborationId: id,
+      });
+      expect(storage.removed).toEqual([]);
+      expect(
+        (
+          await prisma.draftVersion.findUniqueOrThrow({
+            where: { id: made.draftId },
+          })
+        ).filesPurgedAt,
+      ).toBeNull();
+    });
+
+    it('waits for the 90th day after the ending when the job runs early, then purges', async () => {
+      const { id, made } = await endedWithDraft();
+      // 처음 올린 작업이 실제 끝남보다 일찍 도는 경우(롤백된 끝남이 남긴 작업)를 흉내 낸다.
+      await scheduler.registry.run('draft-file-cleanup', {
+        collaborationId: id,
+      });
+      expect(storage.removed).toEqual([]);
+      const later = scheduler
+        .pending()
+        .find((j) => j.jobKey.startsWith(`draft-cleanup:${id}:`));
+      expect(later?.runAt).toEqual(new Date(NOON.getTime() + 90 * DAY));
+      clock.set(later?.runAt ?? NOON);
+      await scheduler.runDue(clock.now());
+      expect(storage.removed).toHaveLength(1);
+      expect(
+        (
+          await prisma.draftVersion.findUniqueOrThrow({
+            where: { id: made.draftId },
+          })
+        ).filesPurgedAt,
+      ).not.toBeNull();
+    });
+  });
 });

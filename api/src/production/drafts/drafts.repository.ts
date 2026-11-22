@@ -297,4 +297,44 @@ export class DraftsRepository {
     });
     return rows.map((r) => r.id);
   }
+
+  // 협업이 끝난 시각: 끝낼 때 만든 보관함 줄의 endedAt(양쪽 줄이 같은 값이다). 줄이 없으면 null.
+  // 보관함 표를 이 저장소가 직접 읽는다(보관함 모듈이 제작 모듈을 쓰지 않도록, 기존 R10 방식).
+  async endedAtOf(collaborationId: string): Promise<Date | null> {
+    const row = await this.prisma.keepEntry.findFirst({
+      where: { collaborationId },
+      orderBy: { endedAt: 'asc' },
+      select: { endedAt: true },
+    });
+    return row?.endedAt ?? null;
+  }
+
+  // 아직 파일을 지우지 않은 판본과 그 파일 경로(올리는 중·버려진 판본 포함: 남은 조각도 함께 지운다). 파일이 없는 판본은 뺀다.
+  async listUnpurgedFiles(
+    collaborationId: string,
+  ): Promise<{ id: string; paths: string[] }[]> {
+    const rows = await this.prisma.draftVersion.findMany({
+      where: { collaborationId, filesPurgedAt: null },
+      orderBy: { version: 'asc' },
+      select: {
+        id: true,
+        pieces: { select: { files: { select: { path: true } } } },
+      },
+    });
+    return rows
+      .map((row) => ({
+        id: row.id,
+        paths: row.pieces.flatMap((p) => p.files.map((f) => f.path)),
+      }))
+      .filter((row) => row.paths.length > 0);
+  }
+
+  // 지운 판본에 시각을 찍는다. 이미 찍힌 판본은 건드리지 않는다(다시 돌아도 처음 시각이 남는다).
+  async markPurged(id: string, now: Date): Promise<boolean> {
+    const { count } = await this.prisma.draftVersion.updateMany({
+      where: { id, filesPurgedAt: null },
+      data: { filesPurgedAt: now },
+    });
+    return count === 1;
+  }
 }
