@@ -127,6 +127,17 @@ export class ContractsService {
     };
   }
 
+  // 제작 단계(기획 가이드)가 계약의 조건 사본(제목, 조건 버전, 형식, 수정 범위)을 읽는다.
+  // 체결된 계약만 준다: 동의만 하고 결제 전인 계약의 사본으로 가이드를 만들지 않게 한다. 당사자 확인은 부르는 쪽이 한다.
+  async concludedTerms(
+    collaborationId: string,
+  ): Promise<TermsVersionModel | null> {
+    const live = await this.contracts.findLive(collaborationId);
+    return live?.status === 'CONCLUDED'
+      ? readSnapshot(live.termsSnapshot)
+      : null;
+  }
+
   async consentAsCreator(
     userId: string,
     collaborationId: string,

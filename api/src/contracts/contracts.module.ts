@@ -36,6 +36,8 @@ import { ContractsService } from './contracts.service';
   ],
   controllers: [ContractsController],
   providers: [ContractsService, ContractsRepository, BrandContractPayments],
+  // 제작·검토 모듈이 체결된 계약의 조건 사본만 읽는다.
+  exports: [ContractsService],
 })
 export class ContractsModule implements OnModuleInit {
   constructor(

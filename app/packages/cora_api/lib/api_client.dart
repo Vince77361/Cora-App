@@ -376,6 +376,8 @@ class ApiClient {
           return FixedCashMaxModel.fromJson(value);
         case 'FixedCashRangeModel':
           return FixedCashRangeModel.fromJson(value);
+        case 'GuideScenesDto':
+          return GuideScenesDto.fromJson(value);
         case 'HealthModel':
           return HealthModel.fromJson(value);
         case 'ImportInstagramPostsDto':
@@ -484,6 +486,8 @@ class ApiClient {
           return PrinciplesModel.fromJson(value);
         case 'ProductTrialDays':
           return ProductTrialDaysTypeTransformer().decode(value);
+        case 'ProductionGuideModel':
+          return ProductionGuideModel.fromJson(value);
         case 'ProposalCounterpartModel':
           return ProposalCounterpartModel.fromJson(value);
         case 'ProposalDetailModel':

@@ -11,6 +11,25 @@ const render = (
 ) => NOTIFICATION_CATALOG[kind].render({ actorName, params });
 
 describe('NOTIFICATION_CATALOG', () => {
+  it('renders the guide review and revision request texts as pen glyph collaboration alerts', () => {
+    expect(render('GUIDE_REVIEW_REQUESTED', '하루 한 컵')).toBe(
+      '하루 한 컵님이 기획 방향 검토를 요청했어요.',
+    );
+    expect(render('GUIDE_REVISION_REQUESTED', '느린결')).toBe(
+      '느린결이 기획 방향 수정을 요청했어요. 대화에서 의견을 확인해 주세요.',
+    );
+    for (const kind of [
+      'GUIDE_REVIEW_REQUESTED',
+      'GUIDE_REVISION_REQUESTED',
+    ] as const) {
+      expect(NOTIFICATION_CATALOG[kind]).toMatchObject({
+        tab: 'COLLABORATION',
+        switch: 'ESSENTIAL',
+        glyph: 'PEN',
+      });
+    }
+  });
+
   it('renders the canvas offer text', () => {
     expect(
       render('OFFER_RECEIVED', '한그릇 라멘', {

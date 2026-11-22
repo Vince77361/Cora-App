@@ -99,6 +99,8 @@ doc/FeeBand.md
 doc/FeeRatesModel.md
 doc/FixedCashMaxModel.md
 doc/FixedCashRangeModel.md
+doc/GuideScenesDto.md
+doc/GuidesApi.md
 doc/HealthApi.md
 doc/HealthModel.md
 doc/ImportInstagramPostsDto.md
@@ -161,6 +163,7 @@ doc/PreviewCardsModel.md
 doc/PrinciplesApi.md
 doc/PrinciplesModel.md
 doc/ProductTrialDays.md
+doc/ProductionGuideModel.md
 doc/ProposalCounterpartModel.md
 doc/ProposalDetailModel.md
 doc/ProposalEndKind.md
@@ -282,6 +285,7 @@ lib/api/contracts_api.dart
 lib/api/conversations_api.dart
 lib/api/creators_api.dart
 lib/api/discovery_api.dart
+lib/api/guides_api.dart
 lib/api/health_api.dart
 lib/api/instagram_api.dart
 lib/api/notification_settings_api.dart
@@ -397,6 +401,7 @@ lib/model/fee_band.dart
 lib/model/fee_rates_model.dart
 lib/model/fixed_cash_max_model.dart
 lib/model/fixed_cash_range_model.dart
+lib/model/guide_scenes_dto.dart
 lib/model/health_model.dart
 lib/model/import_instagram_posts_dto.dart
 lib/model/industry_category.dart
@@ -451,6 +456,7 @@ lib/model/preview_card_model.dart
 lib/model/preview_cards_model.dart
 lib/model/principles_model.dart
 lib/model/product_trial_days.dart
+lib/model/production_guide_model.dart
 lib/model/proposal_counterpart_model.dart
 lib/model/proposal_detail_model.dart
 lib/model/proposal_end_kind.dart
@@ -645,6 +651,8 @@ test/fee_band_test.dart
 test/fee_rates_model_test.dart
 test/fixed_cash_max_model_test.dart
 test/fixed_cash_range_model_test.dart
+test/guide_scenes_dto_test.dart
+test/guides_api_test.dart
 test/health_api_test.dart
 test/health_model_test.dart
 test/import_instagram_posts_dto_test.dart
@@ -707,6 +715,7 @@ test/preview_cards_model_test.dart
 test/principles_api_test.dart
 test/principles_model_test.dart
 test/product_trial_days_test.dart
+test/production_guide_model_test.dart
 test/proposal_counterpart_model_test.dart
 test/proposal_detail_model_test.dart
 test/proposal_end_kind_test.dart

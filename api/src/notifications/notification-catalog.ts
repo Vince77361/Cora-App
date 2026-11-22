@@ -32,7 +32,11 @@ export type NotificationTarget = {
     // 사장님의 저장함 "보낸 관심" 탭(id 없음). 하트를 보낸 크리에이터가 지원해서 서로 관심이 닿은 알림이 간다.
     | 'STORE_INTERESTS'
     // 가게 상세(id = 가게 id). 크리에이터에게 가는 같은 알림이다.
-    | 'STORE_DETAIL';
+    | 'STORE_DETAIL'
+    // 기획 가이드(13, id = 협업 id). 검토 요청과 방향 수정 요청 알림이 간다.
+    | 'GUIDE'
+    // 초안 검토(14, id = 초안 판본 id). 6번 계획의 초안 알림이 간다.
+    | 'DRAFT_REVIEW';
   id: string | null;
 };
 
@@ -399,6 +403,26 @@ export const NOTIFICATION_CATALOG: Record<NotificationKind, CatalogEntry> = {
         ? `${paid} 남은 ${josa(won(params.refund), '은/는')} 돌려드려요.`
         : paid;
     },
+  },
+  // 크리에이터가 기획 방향 검토를 요청했다(브랜드에게). 협업 / 끌 수 없음 / PEN(✎). 가는 곳은 기획 가이드(13).
+  GUIDE_REVIEW_REQUESTED: {
+    tab: 'COLLABORATION',
+    switch: 'ESSENTIAL',
+    glyph: 'PEN',
+    requiredParams: {},
+    needsActor: true,
+    render: ({ actorName }) =>
+      `${actorName ?? CREATOR_FALLBACK}님이 기획 방향 검토를 요청했어요.`,
+  },
+  // 브랜드가 기획 방향 수정을 요청했다(크리에이터에게). 같은 줄. 가는 곳은 기획 가이드(13).
+  GUIDE_REVISION_REQUESTED: {
+    tab: 'COLLABORATION',
+    switch: 'ESSENTIAL',
+    glyph: 'PEN',
+    requiredParams: {},
+    needsActor: true,
+    render: ({ actorName }) =>
+      `${josa(actorName ?? OTHER_FALLBACK, '이/가')} 기획 방향 수정을 요청했어요. 대화에서 의견을 확인해 주세요.`,
   },
   // 표 "메시지 요청": 브랜드 / 매칭 / 대화 메시지 / 사진. 누르면 11 메시지 요청(대화방)이 열린다.
   MESSAGE_REQUEST: {

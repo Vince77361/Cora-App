@@ -106,6 +106,10 @@ Class | Method | HTTP request | Description
 *DiscoveryApi* | [**putPassReason**](doc//DiscoveryApi.md#putpassreason) | **PUT** /discovery/decisions/pass-reason | 넘긴 카드에 이유를 남긴다. 이유 없이 넘기는 것은 이 호출을 하지 않는 것이다.
 *DiscoveryApi* | [**putStorePass**](doc//DiscoveryApi.md#putstorepass) | **PUT** /discovery/store-passes/{storeId} | 가게 카드를 넘긴다(가게 카드의 하트는 지원 API로 보낸다).
 *DiscoveryApi* | [**undoLastDecision**](doc//DiscoveryApi.md#undolastdecision) | **DELETE** /discovery/decisions/last | 오늘(한국 날짜) 내가 가장 나중에 한 결정을 지운다. 오늘 한 결정이 없으면 본문 없이 200이다. 서로 관심이 된 결정(사장님은 하트를 보낸 크리에이터가 그 가게에 지원해 있을 때)은 409다.
+*GuidesApi* | [**getProductionGuide**](doc//GuidesApi.md#getproductionguide) | **GET** /collaborations/{id}/guide | 기획 가이드(당사자만, 브랜드 계약만, 계약 체결 뒤). 크리에이터가 처음 읽으면 두 열과 제안 장면 세 개로 만든다. 브랜드는 검토 요청 전이면 장면이 비어 있고 행을 만들지 않는다. 브랜드 응답에는 크리에이터의 작업본이 없다.
+*GuidesApi* | [**requestGuideReview**](doc//GuidesApi.md#requestguidereview) | **POST** /collaborations/{id}/guide/review-request | 브랜드에 검토 요청(크리에이터만). 사본을 만들고 첫 요청이면 CONTRACTED에서 GUIDED로 올린다. 브랜드에게 알림이 간다. 더 고칠 수 없는 때와 동시에 온 두 번째 요청은 409.
+*GuidesApi* | [**requestGuideRevision**](doc//GuidesApi.md#requestguiderevision) | **POST** /collaborations/{id}/guide/revision-request | 방향 수정 요청(브랜드만). 수정 범위가 기획안 기준 1회이고 GUIDED이며 제출된 초안이 없고 요청한 적이 없을 때만, 아니면 409. 크리에이터에게 알림이 간다.
+*GuidesApi* | [**saveProductionGuideDraft**](doc//GuidesApi.md#saveproductionguidedraft) | **PUT** /collaborations/{id}/guide | 나만 보는 초안 저장(크리에이터만). 작업본과 저장 시각만 바꾸고 단계도 알림도 건드리지 않는다. 횟수 제한이 없다. 더 고칠 수 없는 때는 409.
 *HealthApi* | [**getHealth**](doc//HealthApi.md#gethealth) | **GET** /health | 
 *InstagramApi* | [**beginInstagramConnect**](doc//InstagramApi.md#begininstagramconnect) | **POST** /instagram/connect | 
 *InstagramApi* | [**completeInstagramConnect**](doc//InstagramApi.md#completeinstagramconnect) | **POST** /instagram/connect/complete | 
@@ -265,6 +269,7 @@ Class | Method | HTTP request | Description
  - [FeeRatesModel](doc//FeeRatesModel.md)
  - [FixedCashMaxModel](doc//FixedCashMaxModel.md)
  - [FixedCashRangeModel](doc//FixedCashRangeModel.md)
+ - [GuideScenesDto](doc//GuideScenesDto.md)
  - [HealthModel](doc//HealthModel.md)
  - [ImportInstagramPostsDto](doc//ImportInstagramPostsDto.md)
  - [IndustryCategory](doc//IndustryCategory.md)
@@ -319,6 +324,7 @@ Class | Method | HTTP request | Description
  - [PreviewCardsModel](doc//PreviewCardsModel.md)
  - [PrinciplesModel](doc//PrinciplesModel.md)
  - [ProductTrialDays](doc//ProductTrialDays.md)
+ - [ProductionGuideModel](doc//ProductionGuideModel.md)
  - [ProposalCounterpartModel](doc//ProposalCounterpartModel.md)
  - [ProposalDetailModel](doc//ProposalDetailModel.md)
  - [ProposalEndKind](doc//ProposalEndKind.md)

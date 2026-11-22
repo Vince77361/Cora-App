@@ -24,6 +24,7 @@ import { PaymentsDevModule } from './payments/payments-dev.module';
 import { PaymentsModule } from './payments/payments.module';
 import { PayoutAccountsModule } from './payout-accounts/payout-accounts.module';
 import { PrinciplesModule } from './principles/principles.module';
+import { ProductionModule } from './production/production.module';
 import { RecommendationsModule } from './recommendations/recommendations.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RealtimeModule } from './realtime/realtime.module';
@@ -66,6 +67,7 @@ import { WalletModule } from './wallet/wallet.module';
     SettlementsModule,
     CollaborationsApiModule,
     ContractsModule,
+    ProductionModule,
     RealtimeModule,
     ConversationsModule,
     SafetyModule,
