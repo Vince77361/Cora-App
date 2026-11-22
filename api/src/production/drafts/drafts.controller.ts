@@ -6,6 +6,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Put,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -16,10 +17,13 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../auth/current-user.decorator';
 import type { AuthUser } from '../../auth/current-user.decorator';
+import { CreateDraftCommentDto } from './dto/create-draft-comment.dto';
 import { CreateDraftVersionDto } from './dto/create-draft-version.dto';
+import { DraftCommentModel } from './dto/draft-comment.model';
 import { DraftOverviewModel } from './dto/draft-overview.model';
 import { DraftUploadModel } from './dto/draft-upload.model';
 import { DraftVersionModel } from './dto/draft-version.model';
+import { SetAdDisclosureDto } from './dto/set-ad-disclosure.dto';
 import { DraftsService } from './drafts.service';
 
 @ApiBearerAuth()
@@ -89,6 +93,36 @@ export class DraftsController {
     @Param('draftId') draftId: string,
   ): Promise<DraftVersionModel> {
     return this.drafts.complete(user.userId, draftId);
+  }
+
+  @Post('comments')
+  @ApiOperation({
+    operationId: 'createDraftComment',
+    summary:
+      '초안에 댓글을 남긴다(당사자만, 최신 판본이 검토 중일 때만). 영상은 초, 카드뉴스는 장 번호, 블로그는 본문 또는 사진 번호에 단다. 한 개에 300자. 이전 판본이거나 게시 승인 뒤면 409. 상대에게 알림이 간다.',
+  })
+  @ApiCreatedResponse({ type: DraftCommentModel })
+  comment(
+    @CurrentUser() user: AuthUser,
+    @Param('draftId') draftId: string,
+    @Body() body: CreateDraftCommentDto,
+  ): Promise<DraftCommentModel> {
+    return this.drafts.comment(user.userId, draftId, body);
+  }
+
+  @Put('ad-disclosure')
+  @ApiOperation({
+    operationId: 'setDraftAdDisclosure',
+    summary:
+      '내 쪽 "광고 표시를 확인했어요"를 켜거나 끈다(당사자만). 상대의 확인은 바뀌지 않는다. 최신 판본이 검토 중이고 게시 승인 전일 때만이고, 아니면 409. 확인은 판본마다 따로다.',
+  })
+  @ApiOkResponse({ type: DraftVersionModel })
+  setAdDisclosure(
+    @CurrentUser() user: AuthUser,
+    @Param('draftId') draftId: string,
+    @Body() body: SetAdDisclosureDto,
+  ): Promise<DraftVersionModel> {
+    return this.drafts.setAdDisclosure(user.userId, draftId, body.confirmed);
   }
 
   @Post('upload-tokens')

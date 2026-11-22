@@ -2,6 +2,7 @@ import { AppError } from '../common/errors/app-error';
 import {
   baseDraftVersions,
   brandDecides,
+  commentAnchorLabel,
   creatorDecides,
   FILE_CODE_LETTERS,
   guideEditAllowed,
@@ -382,5 +383,19 @@ describe('validateAnchor', () => {
     expectValidation(() =>
       validateAnchor(cards, { positionKind: 'BODY', position: null }),
     );
+  });
+});
+
+describe('commentAnchorLabel', () => {
+  it('writes a video second as m:ss and a card news image as its number', () => {
+    expect(commentAnchorLabel('VIDEO', 'SECOND', 12)).toBe('0:12 구간');
+    expect(commentAnchorLabel('VIDEO', 'SECOND', 0)).toBe('0:00 구간');
+    expect(commentAnchorLabel('VIDEO', 'SECOND', 125)).toBe('2:05 구간');
+    expect(commentAnchorLabel('IMAGES', 'IMAGE', 3)).toBe('3번째 장');
+  });
+
+  it('writes a blog comment as the body or as the nth photo', () => {
+    expect(commentAnchorLabel('BLOG', 'BODY', null)).toBe('본문');
+    expect(commentAnchorLabel('BLOG', 'IMAGE', 2)).toBe('2번째 사진');
   });
 });

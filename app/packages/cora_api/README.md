@@ -110,8 +110,10 @@ Class | Method | HTTP request | Description
 *DiscoveryApi* | [**undoLastDecision**](doc//DiscoveryApi.md#undolastdecision) | **DELETE** /discovery/decisions/last | 오늘(한국 날짜) 내가 가장 나중에 한 결정을 지운다. 오늘 한 결정이 없으면 본문 없이 200이다. 서로 관심이 된 결정(사장님은 하트를 보낸 크리에이터가 그 가게에 지원해 있을 때)은 409다.
 *DraftsApi* | [**abandonDraftVersion**](doc//DraftsApi.md#abandondraftversion) | **DELETE** /drafts/{draftId} | 올라가는 중인 판본을 버린다(크리에이터만). 파일도 지운다. 이미 제출했으면 409.
 *DraftsApi* | [**completeDraftVersion**](doc//DraftsApi.md#completedraftversion) | **POST** /drafts/{draftId}/complete | 초안 제출을 마친다(크리에이터만). 저장소의 실제 파일이 선언과 다르거나 없으면 409. 한 번만 성공하고, 첫 판본이면 GUIDED에서 REVIEWING으로 올라간다. 브랜드에게 알림이 간다.
+*DraftsApi* | [**createDraftComment**](doc//DraftsApi.md#createdraftcomment) | **POST** /drafts/{draftId}/comments | 초안에 댓글을 남긴다(당사자만, 최신 판본이 검토 중일 때만). 영상은 초, 카드뉴스는 장 번호, 블로그는 본문 또는 사진 번호에 단다. 한 개에 300자. 이전 판본이거나 게시 승인 뒤면 409. 상대에게 알림이 간다.
 *DraftsApi* | [**getDraftVersion**](doc//DraftsApi.md#getdraftversion) | **GET** /drafts/{draftId} | 초안 판본과 파일 읽기 주소(당사자만, 제출된 판본만). 주소는 1시간짜리 서명 주소이고 당사자가 아니면 404라 주소를 만들지 않는다. 파일이 정리된 판본은 주소가 null이고 파일 번호는 남는다.
 *DraftsApi* | [**reissueDraftUploadTokens**](doc//DraftsApi.md#reissuedraftuploadtokens) | **POST** /drafts/{draftId}/upload-tokens | 이어 올리기 토큰을 다시 발급한다(크리에이터만, 올라가는 중인 판본만). 토큰이 만료된 뒤 이어 올리기를 다시 시작할 때 쓴다.
+*DraftsApi* | [**setDraftAdDisclosure**](doc//DraftsApi.md#setdraftaddisclosure) | **PUT** /drafts/{draftId}/ad-disclosure | 내 쪽 \"광고 표시를 확인했어요\"를 켜거나 끈다(당사자만). 상대의 확인은 바뀌지 않는다. 최신 판본이 검토 중이고 게시 승인 전일 때만이고, 아니면 409. 확인은 판본마다 따로다.
 *GuidesApi* | [**getProductionGuide**](doc//GuidesApi.md#getproductionguide) | **GET** /collaborations/{id}/guide | 기획 가이드(당사자만, 브랜드 계약만, 계약 체결 뒤). 크리에이터가 처음 읽으면 두 열과 제안 장면 세 개로 만든다. 브랜드는 검토 요청 전이면 장면이 비어 있고 행을 만들지 않는다. 브랜드 응답에는 크리에이터의 작업본이 없다.
 *GuidesApi* | [**requestGuideReview**](doc//GuidesApi.md#requestguidereview) | **POST** /collaborations/{id}/guide/review-request | 브랜드에 검토 요청(크리에이터만). 사본을 만들고 첫 요청이면 CONTRACTED에서 GUIDED로 올린다. 브랜드에게 알림이 간다. 더 고칠 수 없는 때와 동시에 온 두 번째 요청은 409.
 *GuidesApi* | [**requestGuideRevision**](doc//GuidesApi.md#requestguiderevision) | **POST** /collaborations/{id}/guide/revision-request | 방향 수정 요청(브랜드만). 수정 범위가 기획안 기준 1회이고 GUIDED이며 제출된 초안이 없고 요청한 적이 없을 때만, 아니면 409. 크리에이터에게 알림이 간다.
@@ -249,6 +251,7 @@ Class | Method | HTTP request | Description
  - [CoraSideModel](doc//CoraSideModel.md)
  - [CreateCampaignDto](doc//CreateCampaignDto.md)
  - [CreateCreatorSeriesDto](doc//CreateCreatorSeriesDto.md)
+ - [CreateDraftCommentDto](doc//CreateDraftCommentDto.md)
  - [CreateDraftVersionDto](doc//CreateDraftVersionDto.md)
  - [CreatePaymentDto](doc//CreatePaymentDto.md)
  - [CreatePhotoUploadDto](doc//CreatePhotoUploadDto.md)
@@ -381,6 +384,7 @@ Class | Method | HTTP request | Description
  - [SendOfferDto](doc//SendOfferDto.md)
  - [SendableMessageKind](doc//SendableMessageKind.md)
  - [SentOfferModel](doc//SentOfferModel.md)
+ - [SetAdDisclosureDto](doc//SetAdDisclosureDto.md)
  - [SetDefaultTermsDto](doc//SetDefaultTermsDto.md)
  - [SetMutedDto](doc//SetMutedDto.md)
  - [SettlementMethod](doc//SettlementMethod.md)

@@ -250,3 +250,18 @@ export function validateAnchor(
     throw bad;
   }
 }
+
+// 댓글 알림 문구의 {위치}. 영상은 m:ss 구간, 카드뉴스는 몇 번째 장, 블로그는 본문 또는 몇 번째 사진이다.
+export function commentAnchorLabel(
+  kind: DraftPieceKind,
+  positionKind: CommentPositionKind,
+  position: number | null,
+): string {
+  if (positionKind === 'SECOND') {
+    const sec = position ?? 0;
+    const minutes = Math.floor(sec / 60);
+    return `${minutes}:${String(sec % 60).padStart(2, '0')} 구간`;
+  }
+  if (positionKind === 'BODY') return '본문';
+  return kind === 'BLOG' ? `${position}번째 사진` : `${position}번째 장`;
+}

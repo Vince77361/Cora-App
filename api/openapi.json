@@ -1893,6 +1893,39 @@
         ],
         "type": "object"
       },
+      "CreateDraftCommentDto": {
+        "properties": {
+          "pieceIndex": {
+            "maximum": 3,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "position": {
+            "description": "SECOND면 초(0부터), IMAGE면 장 번호(1부터). BODY면 보내지 않는다.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "positionKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CommentPositionKind"
+              }
+            ],
+            "description": "영상은 SECOND(초), 카드뉴스는 IMAGE(장 번호), 블로그는 BODY(본문 전체) 또는 IMAGE(사진 번호)."
+          },
+          "text": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "pieceIndex",
+          "positionKind",
+          "text"
+        ],
+        "type": "object"
+      },
       "CreateDraftVersionDto": {
         "properties": {
           "pieces": {
@@ -5740,6 +5773,18 @@
           "view",
           "paymentDaysLeft",
           "sentAt"
+        ],
+        "type": "object"
+      },
+      "SetAdDisclosureDto": {
+        "properties": {
+          "confirmed": {
+            "description": "내 쪽 \"광고 표시를 확인했어요\"를 켜면 true, 끄면 false. 상대의 확인은 바뀌지 않는다.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "confirmed"
         ],
         "type": "object"
       },
@@ -10050,6 +10095,98 @@
           }
         ],
         "summary": "초안 판본과 파일 읽기 주소(당사자만, 제출된 판본만). 주소는 1시간짜리 서명 주소이고 당사자가 아니면 404라 주소를 만들지 않는다. 파일이 정리된 판본은 주소가 null이고 파일 번호는 남는다.",
+        "tags": [
+          "Drafts"
+        ]
+      }
+    },
+    "/drafts/{draftId}/ad-disclosure": {
+      "put": {
+        "operationId": "setDraftAdDisclosure",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draftId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAdDisclosureDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftVersionModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "내 쪽 \"광고 표시를 확인했어요\"를 켜거나 끈다(당사자만). 상대의 확인은 바뀌지 않는다. 최신 판본이 검토 중이고 게시 승인 전일 때만이고, 아니면 409. 확인은 판본마다 따로다.",
+        "tags": [
+          "Drafts"
+        ]
+      }
+    },
+    "/drafts/{draftId}/comments": {
+      "post": {
+        "operationId": "createDraftComment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draftId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDraftCommentDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftCommentModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "초안에 댓글을 남긴다(당사자만, 최신 판본이 검토 중일 때만). 영상은 초, 카드뉴스는 장 번호, 블로그는 본문 또는 사진 번호에 단다. 한 개에 300자. 이전 판본이거나 게시 승인 뒤면 409. 상대에게 알림이 간다.",
         "tags": [
           "Drafts"
         ]

@@ -434,6 +434,15 @@ export const NOTIFICATION_CATALOG: Record<NotificationKind, CatalogEntry> = {
     render: ({ actorName, params }) =>
       `${actorName ?? CREATOR_FALLBACK}님이 초안 v${params.version ?? 0}을 올렸어요.`,
   },
+  // 초안에 댓글이 달렸다(상대에게). 같은 줄. 쓴 사람 이름은 문구에 없다(캔버스 E3 "초안 0:12 구간에 댓글이 달렸어요."). {위치}는 보내는 쪽이 만든다.
+  DRAFT_COMMENTED: {
+    tab: 'COLLABORATION',
+    switch: 'ESSENTIAL',
+    glyph: 'PEN',
+    requiredParams: { where: 'string' },
+    needsActor: false,
+    render: ({ params }) => `초안 ${params.where ?? '구간'}에 댓글이 달렸어요.`,
+  },
   // 표 "메시지 요청": 브랜드 / 매칭 / 대화 메시지 / 사진. 누르면 11 메시지 요청(대화방)이 열린다.
   MESSAGE_REQUEST: {
     tab: 'MATCHING',

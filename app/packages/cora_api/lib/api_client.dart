@@ -324,6 +324,8 @@ class ApiClient {
           return CreateCampaignDto.fromJson(value);
         case 'CreateCreatorSeriesDto':
           return CreateCreatorSeriesDto.fromJson(value);
+        case 'CreateDraftCommentDto':
+          return CreateDraftCommentDto.fromJson(value);
         case 'CreateDraftVersionDto':
           return CreateDraftVersionDto.fromJson(value);
         case 'CreatePaymentDto':
@@ -588,6 +590,8 @@ class ApiClient {
           return SendableMessageKindTypeTransformer().decode(value);
         case 'SentOfferModel':
           return SentOfferModel.fromJson(value);
+        case 'SetAdDisclosureDto':
+          return SetAdDisclosureDto.fromJson(value);
         case 'SetDefaultTermsDto':
           return SetDefaultTermsDto.fromJson(value);
         case 'SetMutedDto':

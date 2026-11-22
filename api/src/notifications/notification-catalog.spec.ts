@@ -42,6 +42,22 @@ describe('NOTIFICATION_CATALOG', () => {
     });
   });
 
+  it('renders the draft comment text with the anchor, without naming the writer', () => {
+    expect(render('DRAFT_COMMENTED', null, { where: '0:12 구간' })).toBe(
+      '초안 0:12 구간에 댓글이 달렸어요.',
+    );
+    expect(render('DRAFT_COMMENTED', null, { where: '본문' })).toBe(
+      '초안 본문에 댓글이 달렸어요.',
+    );
+    expect(NOTIFICATION_CATALOG.DRAFT_COMMENTED).toMatchObject({
+      tab: 'COLLABORATION',
+      switch: 'ESSENTIAL',
+      glyph: 'PEN',
+      needsActor: false,
+      requiredParams: { where: 'string' },
+    });
+  });
+
   it('renders the canvas offer text', () => {
     expect(
       render('OFFER_RECEIVED', '한그릇 라멘', {

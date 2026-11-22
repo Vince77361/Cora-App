@@ -30,6 +30,13 @@ void main() {
       // TODO
     });
 
+    // 초안에 댓글을 남긴다(당사자만, 최신 판본이 검토 중일 때만). 영상은 초, 카드뉴스는 장 번호, 블로그는 본문 또는 사진 번호에 단다. 한 개에 300자. 이전 판본이거나 게시 승인 뒤면 409. 상대에게 알림이 간다.
+    //
+    //Future<DraftCommentModel> createDraftComment(String draftId, CreateDraftCommentDto createDraftCommentDto) async
+    test('test createDraftComment', () async {
+      // TODO
+    });
+
     // 초안 판본과 파일 읽기 주소(당사자만, 제출된 판본만). 주소는 1시간짜리 서명 주소이고 당사자가 아니면 404라 주소를 만들지 않는다. 파일이 정리된 판본은 주소가 null이고 파일 번호는 남는다.
     //
     //Future<DraftVersionModel> getDraftVersion(String draftId) async
@@ -41,6 +48,13 @@ void main() {
     //
     //Future<DraftUploadModel> reissueDraftUploadTokens(String draftId) async
     test('test reissueDraftUploadTokens', () async {
+      // TODO
+    });
+
+    // 내 쪽 \"광고 표시를 확인했어요\"를 켜거나 끈다(당사자만). 상대의 확인은 바뀌지 않는다. 최신 판본이 검토 중이고 게시 승인 전일 때만이고, 아니면 409. 확인은 판본마다 따로다.
+    //
+    //Future<DraftVersionModel> setDraftAdDisclosure(String draftId, SetAdDisclosureDto setAdDisclosureDto) async
+    test('test setDraftAdDisclosure', () async {
       // TODO
     });
   });

@@ -40,6 +40,7 @@ interface UploadBody {
 }
 interface VersionBody {
   id: string;
+  comments: { position: number | null; text: string; mine: boolean }[];
   version: number;
   urlsExpireAt: string | null;
   filesPurged: boolean;
@@ -288,6 +289,44 @@ describe('draft upload', () => {
     });
   });
 
+  it('refuses to reissue tokens after approval or while a direction revision is pending', async () => {
+    const approved = await guided({ revisionScope: 'DRAFT_1' });
+    const made = (await create(approved.id).expect(201)).body as UploadBody;
+    await prisma.collaboration.update({
+      where: { id: approved.id },
+      data: { stage: 'APPROVED' },
+    });
+    storage.resumableUploads.length = 0;
+    const res = await request(server)
+      .post(`/drafts/${made.draftId}/upload-tokens`)
+      .set(authCreator)
+      .expect(409);
+    expect(messageOf(res)).toBe('게시가 승인된 뒤에는 초안을 올릴 수 없어요.');
+    expect(storage.resumableUploads).toHaveLength(0);
+
+    await truncateTestDb(prisma);
+    const pending = await guided({ revisionScope: 'GUIDE_1' });
+    const uploading = (await create(pending.id).expect(201)).body as UploadBody;
+    await request(server)
+      .post(`/collaborations/${pending.id}/guide/revision-request`)
+      .set(authBrand)
+      .expect(200);
+    storage.resumableUploads.length = 0;
+    const again = await request(server)
+      .post(`/drafts/${uploading.draftId}/upload-tokens`)
+      .set(authCreator)
+      .expect(409);
+    expect(messageOf(again)).toBe(
+      '기획 방향을 다시 검토 요청한 뒤 초안을 올릴 수 있어요.',
+    );
+    expect(storage.resumableUploads).toHaveLength(0);
+    // 버리는 길은 그대로 열려 있다.
+    await request(server)
+      .delete(`/drafts/${uploading.draftId}`)
+      .set(authCreator)
+      .expect(204);
+  });
+
   it('hides the uploading version from the brand', async () => {
     const { id } = await guided({ revisionScope: 'DRAFT_1' });
     const made = (await create(id).expect(201)).body as UploadBody;
@@ -345,8 +384,9 @@ describe('draft upload', () => {
         approvedAt: null,
         approvedFileCodes: [],
       },
-      canComment: false,
-      canConfirmAd: false,
+      // 방금 제출한 판본은 최신이고 검토 중이라 크리에이터도 댓글과 광고 표시 확인을 할 수 있다. 승인은 브랜드만.
+      canComment: true,
+      canConfirmAd: true,
       canApprove: false,
     });
     expect(await stageOf(id)).toBe('REVIEWING');
@@ -615,12 +655,20 @@ describe('draft upload', () => {
     expect(res.pieces[0].video).toEqual({ url: null, durationSec: 20 });
     expect(res.pieces[0].fileCode).toBe(body.pieces[0].fileCode);
     expect(storage.issuedReadUrls).toHaveLength(0);
-    // 정리는 파일만 지운다. 댓글 행은 그대로 남는다(댓글을 화면에 싣는 것은 Task 6).
+    // 정리는 파일만 지운다. 댓글은 응답에도 그대로 실린다(주소는 null인데 댓글은 보인다).
     expect(
       await prisma.draftComment.count({
         where: { draftVersionId: made.draftId },
       }),
     ).toBe(1);
+    expect(res.comments).toEqual([
+      expect.objectContaining({
+        position: 5,
+        text: '로고가 잘 보이게',
+        // 댓글 작성자(USER_A)가 브랜드이고 읽는 쪽도 브랜드다.
+        mine: true,
+      }),
+    ]);
   });
 
   it('hides the uploading version from both parties on the version read', async () => {

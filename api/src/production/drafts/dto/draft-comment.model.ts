@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { CommentPositionKind } from '@prisma/client';
 
-// 초안 댓글 한 개. 댓글을 만드는 길(6번 계획 Task 6)이 오기 전에는 판본 응답의 댓글 목록이 늘 비어 있다.
+// 초안 댓글 한 개. 편, 위치, 작성 시각 순으로 판본 응답에 실린다. 파일이 정리된 뒤에도 남는다.
 export class DraftCommentModel {
   @ApiProperty({ format: 'uuid' })
   id!: string;

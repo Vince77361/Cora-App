@@ -27,7 +27,8 @@ function build(
     kind?: Collaboration['kind'];
     scope?: Scope;
     extra?: number;
-    pendingRevision?: boolean;
+    // 배열이면 부를 때마다 하나씩 꺼낸다(마지막 값은 계속 쓴다). 첫 호출과 두 번째 호출의 답이 다른 경합을 흉내 낸다.
+    pendingRevision?: boolean | boolean[];
     submitted?: number;
     uploading?: boolean;
     random?: () => number;
@@ -55,7 +56,29 @@ function build(
     }[],
     cancelled: [] as string[],
     codeDraws: 0,
+    comments: [] as {
+      id: string;
+      draftVersionId: string;
+      pieceIndex: number;
+      authorId: string;
+      positionKind: 'SECOND' | 'IMAGE' | 'BODY';
+      position: number | null;
+      text: string;
+      createdAt: Date;
+    }[],
+    pendingCalls: 0,
   };
+  const approvalRow = (draftVersionId: string) => ({
+    id: `${draftVersionId}-a`,
+    draftVersionId,
+    creatorAdConfirmedAt: null as Date | null,
+    brandAdConfirmedAt: null as Date | null,
+    approvedAt: null as Date | null,
+    approvedFileCodes: [] as string[],
+    lastBrandActivityAt: null as Date | null,
+    createdAt: NOW,
+    updatedAt: NOW,
+  });
   const draftRow = (
     status: DraftWithParts['status'],
     version: number,
@@ -70,7 +93,7 @@ function build(
       filesPurgedAt: null,
       createdAt: NOW,
       updatedAt: NOW,
-      approval: null,
+      approval: status === 'SUBMITTED' ? approvalRow(id) : null,
       pieces: [
         {
           id: `${id}-p1`,
@@ -118,6 +141,7 @@ function build(
     transaction: async (run: (tx: object) => Promise<unknown>) => {
       const snapshot = structuredClone(state.rows);
       const approvals = [...state.approvals];
+      const comments = [...state.comments];
       const stage = state.stage;
       try {
         return await run({});
@@ -125,6 +149,7 @@ function build(
         state.stage = stage;
         state.rows = snapshot;
         state.approvals = approvals;
+        state.comments = comments;
         throw error;
       }
     },
@@ -160,13 +185,66 @@ function build(
     },
     createApproval: (draftId: string) => {
       state.approvals.push(draftId);
+      const row = state.rows.find((r) => r.id === draftId);
+      if (row) row.approval = approvalRow(draftId);
       return Promise.resolve();
     },
-    latestSubmittedVersion: () => {
-      const versions = state.rows
+    latestSubmitted: () => {
+      const rows = state.rows
         .filter((r) => r.status === 'SUBMITTED')
-        .map((r) => r.version);
-      return Promise.resolve(versions.length ? Math.max(...versions) : null);
+        .sort((a, b) => b.version - a.version);
+      return Promise.resolve(
+        rows[0] ? { id: rows[0].id, version: rows[0].version } : null,
+      );
+    },
+    listComments: (draftVersionId: string) =>
+      Promise.resolve(
+        state.comments
+          .filter((c) => c.draftVersionId === draftVersionId)
+          .sort(
+            (a, b) =>
+              a.pieceIndex - b.pieceIndex ||
+              (a.position ?? -1) - (b.position ?? -1) ||
+              a.createdAt.getTime() - b.createdAt.getTime(),
+          ),
+      ),
+    createComment: (input: {
+      draftVersionId: string;
+      pieceIndex: number;
+      authorId: string;
+      positionKind: 'SECOND' | 'IMAGE' | 'BODY';
+      position: number | null;
+      text: string;
+    }) => {
+      const row = {
+        id: `00000000-0000-4000-9000-${String(state.comments.length + 1).padStart(12, '0')}`,
+        ...input,
+        createdAt: NOW,
+      };
+      state.comments.push(row);
+      return Promise.resolve(row);
+    },
+    touchBrandActivity: (draftVersionId: string, now: Date) => {
+      const row = state.rows.find((r) => r.id === draftVersionId);
+      if (row?.approval) row.approval.lastBrandActivityAt = now;
+      return Promise.resolve();
+    },
+    setAdConfirmation: (
+      draftVersionId: string,
+      role: 'COMMISSIONER' | 'CREATOR',
+      at: Date | null,
+      now: Date,
+    ) => {
+      const approval = state.rows.find(
+        (r) => r.id === draftVersionId,
+      )?.approval;
+      if (!approval || approval.approvedAt) return Promise.resolve(false);
+      if (role === 'CREATOR') approval.creatorAdConfirmedAt = at;
+      else {
+        approval.brandAdConfirmedAt = at;
+        approval.lastBrandActivityAt = now;
+      }
+      return Promise.resolve(true);
     },
     submittedIdsBefore: (_c: string, version: number) =>
       Promise.resolve(
@@ -273,6 +351,10 @@ function build(
     getActor: () =>
       Promise.resolve({ userId: CREATOR, name: '하루 한 컵', photoPath: null }),
   };
+  const brands = {
+    getActor: () =>
+      Promise.resolve({ userId: BRAND, name: '느린결', photoPath: null }),
+  };
   const notifications = {
     notify: (input: Record<string, unknown>) => {
       state.notified.push(input);
@@ -303,7 +385,16 @@ function build(
       }),
   };
   const guides = {
-    pendingRevision: () => Promise.resolve(!!opts.pendingRevision),
+    pendingRevision: () => {
+      state.pendingCalls += 1;
+      const answer = opts.pendingRevision;
+      if (Array.isArray(answer)) {
+        return Promise.resolve(
+          answer[Math.min(state.pendingCalls, answer.length) - 1],
+        );
+      }
+      return Promise.resolve(!!answer);
+    },
   };
   const service = new DraftsService(
     drafts as never,
@@ -311,6 +402,7 @@ function build(
     contracts as never,
     guides as never,
     creators as never,
+    brands as never,
     notifications as never,
     jobs,
     storage,
@@ -489,6 +581,27 @@ describe('DraftsService create/reissue/abandon/overview', () => {
     ).toBe('CONFLICT');
   });
 
+  it('refuses to reissue tokens after approval or while a direction revision is pending, but still lets the creator abandon', async () => {
+    const approved = build({ uploading: true });
+    const approvedId = approved.state.rows[0].id;
+    approved.state.stage = 'APPROVED';
+    expect(
+      (await refusal(approved.service.reissueTokens(CREATOR, approvedId)))
+        .message,
+    ).toBe('게시가 승인된 뒤에는 초안을 올릴 수 없어요.');
+    expect(approved.storage.resumableUploads).toHaveLength(0);
+    const pending = build({ uploading: true, pendingRevision: true });
+    const pendingId = pending.state.rows[0].id;
+    expect(
+      (await refusal(pending.service.reissueTokens(CREATOR, pendingId)))
+        .message,
+    ).toBe('기획 방향을 다시 검토 요청한 뒤 초안을 올릴 수 있어요.');
+    expect(pending.storage.resumableUploads).toHaveLength(0);
+    // 버리는 길은 단계를 보지 않는다: 남은 파일을 치우는 길이라 막지 않는다.
+    await pending.service.abandon(CREATOR, pendingId);
+    expect(pending.state.rows[0].status).toBe('ABANDONED');
+  });
+
   it('abandons an uploading version and removes its files once', async () => {
     const t = build({ uploading: true });
     const draftId = t.state.rows[0].id;
@@ -608,7 +721,9 @@ describe('DraftsService complete and read', () => {
       filesPurged: false,
       isLatest: true,
       comments: [],
-      canComment: false,
+      // 방금 제출한 판본은 최신이고 검토 중이라 크리에이터도 댓글을 달 수 있다. 승인은 브랜드만.
+      canComment: true,
+      canConfirmAd: true,
       canApprove: false,
       urlsExpireAt: '2026-11-20T04:00:00.000Z',
     });
@@ -713,6 +828,34 @@ describe('DraftsService complete and read', () => {
     expect(spent.state.approvals).toEqual([]);
   });
 
+  it('stops a completion when the pending revision shows up only on the check after advance', async () => {
+    // 첫 확인은 통과하고 단계를 건드린 뒤의 두 번째 확인에서 걸린다: 방향 수정 요청과의 경합이다.
+    const t = build({ uploading: true, pendingRevision: [false, true] });
+    const id = uploadingOf(t);
+    expect((await refusal(t.service.complete(CREATOR, id))).message).toBe(
+      '기획 방향을 다시 검토 요청한 뒤 초안을 올릴 수 있어요.',
+    );
+    expect(t.state.pendingCalls).toBe(2);
+    expect(t.state.rows[0].status).toBe('UPLOADING');
+    expect(t.state.stage).toBe('GUIDED');
+    expect(t.state.approvals).toEqual([]);
+    expect(t.state.notified).toHaveLength(0);
+  });
+
+  it('still cancels the previous reaction jobs when registering the new one fails', async () => {
+    const t = build({
+      stage: 'REVIEWING',
+      scope: 'DRAFT_1',
+      submitted: 1,
+      scheduleFails: true,
+    });
+    const v1 = t.state.rows[0].id;
+    await t.service.create(CREATOR, COLLAB, { pieces: REEL });
+    await t.service.complete(CREATOR, uploadingOf(t));
+    expect(t.state.cancelled).toEqual([`draft-react:${v1}`]);
+    expect(t.state.scheduled).toEqual([]);
+  });
+
   it('answers 403 to the brand and 404 to a stranger on complete', async () => {
     const t = build({ uploading: true });
     const id = uploadingOf(t);
@@ -791,6 +934,302 @@ describe('DraftsService complete and read', () => {
       fileCode: 'A11',
       video: { url: null, durationSec: 20 },
     });
+    expect(t.storage.issuedReadUrls).toHaveLength(0);
+  });
+});
+
+describe('DraftsService comments, ad disclosure and the review view', () => {
+  let warn: jest.SpyInstance;
+  beforeEach(() => {
+    warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const reviewing = (over: Parameters<typeof build>[0] = {}) =>
+    build({ stage: 'REVIEWING', scope: 'DRAFT_1', submitted: 1, ...over });
+  const at = (seconds: number, text = '로고가 잘 보이게') => ({
+    pieceIndex: 1,
+    positionKind: 'SECOND' as const,
+    position: seconds,
+    text,
+  });
+
+  it('lets both parties comment and lists the comments by piece, position and time with mine marked', async () => {
+    const t = reviewing();
+    const draftId = t.state.rows[0].id;
+    const brand = await t.service.comment(BRAND, draftId, at(9, '  끝 컷  '));
+    const creator = await t.service.comment(CREATOR, draftId, at(3));
+    expect(brand).toMatchObject({
+      pieceIndex: 1,
+      positionKind: 'SECOND',
+      position: 9,
+      authorRole: 'COMMISSIONER',
+      authorName: '느린결',
+      mine: true,
+      text: '끝 컷',
+    });
+    expect(creator).toMatchObject({
+      authorRole: 'CREATOR',
+      authorName: '하루 한 컵',
+      mine: true,
+    });
+    const seen = await t.service.getVersion(CREATOR, draftId);
+    expect(seen.comments.map((c) => [c.position, c.mine])).toEqual([
+      [3, true],
+      [9, false],
+    ]);
+    const other = await t.service.getVersion(BRAND, draftId);
+    expect(other.comments.map((c) => c.mine)).toEqual([false, true]);
+  });
+
+  it('notifies the other party with the anchor and records the brand activity only for the brand', async () => {
+    const t = reviewing();
+    const draftId = t.state.rows[0].id;
+    const comment = await t.service.comment(BRAND, draftId, at(12));
+    expect(t.state.notified).toEqual([
+      {
+        userId: CREATOR,
+        role: 'CREATOR',
+        kind: 'DRAFT_COMMENTED',
+        params: { where: '0:12 구간' },
+        target: { kind: 'DRAFT_REVIEW', id: draftId },
+        dedupeKey: `draft-comment:${comment.id}`,
+      },
+    ]);
+    expect(t.state.rows[0].approval?.lastBrandActivityAt).toEqual(NOW);
+    const quiet = reviewing();
+    await quiet.service.comment(CREATOR, quiet.state.rows[0].id, at(1));
+    expect(quiet.state.rows[0].approval?.lastBrandActivityAt).toBeNull();
+    expect(quiet.state.notified[0]).toMatchObject({
+      userId: BRAND,
+      role: 'BRAND',
+    });
+  });
+
+  it('rejects empty, 301 character and out of range comments and stores nothing', async () => {
+    const t = reviewing();
+    const draftId = t.state.rows[0].id;
+    await t.service.comment(CREATOR, draftId, at(1, 'a'.repeat(300)));
+    for (const bad of [
+      at(1, 'a'.repeat(301)),
+      at(1, '   '),
+      at(21),
+      at(-1),
+      { ...at(1), pieceIndex: 2 },
+      { pieceIndex: 1, positionKind: 'IMAGE' as const, position: 1, text: 'x' },
+      { pieceIndex: 1, positionKind: 'BODY' as const, text: 'x' },
+    ]) {
+      expect(
+        (await refusal(t.service.comment(CREATOR, draftId, bad))).code,
+      ).toBe('VALIDATION_FAILED');
+    }
+    expect(t.state.comments).toHaveLength(1);
+  });
+
+  it('counts the 300 characters by visible characters so an emoji is one', async () => {
+    const t = reviewing();
+    await t.service.comment(
+      CREATOR,
+      t.state.rows[0].id,
+      at(1, '😀'.repeat(300)),
+    );
+    expect(t.state.comments).toHaveLength(1);
+  });
+
+  it('places card news comments on an image number and blog comments on the body or a photo', async () => {
+    const cards = reviewing();
+    const cardDraft = cards.state.rows[0];
+    cardDraft.pieces[0].kind = 'IMAGES';
+    cardDraft.pieces[0].durationSec = null;
+    cardDraft.pieces[0].files.push({
+      ...cardDraft.pieces[0].files[0],
+      id: 'f2',
+      ordinal: 2,
+      path: 'p2',
+    });
+    const image = (n: number) => ({
+      pieceIndex: 1,
+      positionKind: 'IMAGE' as const,
+      position: n,
+      text: '색이 달라요',
+    });
+    await cards.service.comment(CREATOR, cardDraft.id, image(2));
+    expect(cards.state.notified[0].params).toEqual({ where: '2번째 장' });
+    expect(
+      (await refusal(cards.service.comment(CREATOR, cardDraft.id, image(3))))
+        .code,
+    ).toBe('VALIDATION_FAILED');
+
+    const blog = reviewing();
+    const blogDraft = blog.state.rows[0];
+    blogDraft.pieces[0].kind = 'BLOG';
+    blogDraft.pieces[0].durationSec = null;
+    await blog.service.comment(BRAND, blogDraft.id, {
+      pieceIndex: 1,
+      positionKind: 'BODY',
+      text: '첫 문단이 길어요',
+    });
+    expect(blog.state.notified[0].params).toEqual({ where: '본문' });
+    await blog.service.comment(BRAND, blogDraft.id, { ...image(1) });
+    expect(blog.state.notified[1].params).toEqual({ where: '1번째 사진' });
+  });
+
+  it('refuses comments on an older version, after approval and on a version that was never submitted', async () => {
+    const t = reviewing({ submitted: 2 });
+    const [v1, v2] = t.state.rows;
+    expect((await refusal(t.service.comment(CREATOR, v1.id, at(1)))).code).toBe(
+      'CONFLICT',
+    );
+    await t.service.comment(CREATOR, v2.id, at(1));
+    t.state.stage = 'APPROVED';
+    expect((await refusal(t.service.comment(CREATOR, v2.id, at(1)))).code).toBe(
+      'CONFLICT',
+    );
+    const uploading = build({
+      stage: 'REVIEWING',
+      scope: 'DRAFT_2',
+      submitted: 1,
+      uploading: true,
+    });
+    expect(
+      (
+        await refusal(
+          uploading.service.comment(CREATOR, uploading.state.rows[1].id, at(1)),
+        )
+      ).code,
+    ).toBe('NOT_FOUND');
+  });
+
+  it('answers 404 to strangers and store collaborations and never notifies', async () => {
+    const t = reviewing();
+    expect(
+      (await refusal(t.service.comment(STRANGER, t.state.rows[0].id, at(1))))
+        .code,
+    ).toBe('NOT_FOUND');
+    expect(
+      (await refusal(t.service.comment(CREATOR, 'not-a-uuid', at(1)))).code,
+    ).toBe('NOT_FOUND');
+    const store = reviewing({ kind: 'STORE_OFFER' });
+    expect(
+      (
+        await refusal(
+          store.service.comment(CREATOR, store.state.rows[0].id, at(1)),
+        )
+      ).code,
+    ).toBe('NOT_FOUND');
+    expect(t.state.notified).toHaveLength(0);
+    expect(t.state.comments).toHaveLength(0);
+  });
+
+  it('keeps the comment when the notification cannot be sent and logs no comment text', async () => {
+    const t = reviewing({ notifyFails: true });
+    const comment = await t.service.comment(
+      CREATOR,
+      t.state.rows[0].id,
+      at(2, '비밀 문구 시험'),
+    );
+    expect(comment.text).toBe('비밀 문구 시험');
+    expect(t.state.comments).toHaveLength(1);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('비밀 문구 시험');
+  });
+
+  it('sets and clears only my own ad disclosure and records brand activity for the brand', async () => {
+    const t = reviewing();
+    const draftId = t.state.rows[0].id;
+    const first = await t.service.setAdDisclosure(CREATOR, draftId, true);
+    expect(first.approval).toMatchObject({
+      creatorAdConfirmed: true,
+      brandAdConfirmed: false,
+    });
+    expect(t.state.rows[0].approval?.lastBrandActivityAt).toBeNull();
+    const second = await t.service.setAdDisclosure(BRAND, draftId, true);
+    expect(second.approval).toMatchObject({
+      creatorAdConfirmed: true,
+      brandAdConfirmed: true,
+    });
+    expect(t.state.rows[0].approval?.lastBrandActivityAt).toEqual(NOW);
+    const cleared = await t.service.setAdDisclosure(CREATOR, draftId, false);
+    expect(cleared.approval).toMatchObject({
+      creatorAdConfirmed: false,
+      brandAdConfirmed: true,
+    });
+  });
+
+  it('refuses to change the ad disclosure of an older version or after approval and keeps it per version', async () => {
+    const t = reviewing({ submitted: 2 });
+    const [v1, v2] = t.state.rows;
+    expect(
+      (await refusal(t.service.setAdDisclosure(CREATOR, v1.id, true))).code,
+    ).toBe('CONFLICT');
+    await t.service.setAdDisclosure(CREATOR, v2.id, true);
+    // v1의 확인은 v2로 넘어오지 않는다: 확인은 판본마다 따로다.
+    expect(v1.approval?.creatorAdConfirmedAt).toBeNull();
+    t.state.stage = 'APPROVED';
+    expect(
+      (await refusal(t.service.setAdDisclosure(BRAND, v2.id, true))).code,
+    ).toBe('CONFLICT');
+    expect(
+      (await refusal(t.service.setAdDisclosure(STRANGER, v2.id, true))).code,
+    ).toBe('NOT_FOUND');
+  });
+
+  it('fills the buttons of the review view for each party', async () => {
+    const t = reviewing({ submitted: 2 });
+    const [v1, v2] = t.state.rows;
+    const flags = (m: Awaited<ReturnType<typeof t.service.getVersion>>) => [
+      m.canComment,
+      m.canConfirmAd,
+      m.canApprove,
+    ];
+    expect(flags(await t.service.getVersion(CREATOR, v2.id))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(flags(await t.service.getVersion(BRAND, v2.id))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    // 이전 판본은 읽기만 된다.
+    expect(flags(await t.service.getVersion(BRAND, v1.id))).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    await t.service.setAdDisclosure(CREATOR, v2.id, true);
+    await t.service.setAdDisclosure(BRAND, v2.id, true);
+    // 승인 버튼은 브랜드에게만, 양쪽이 확인한 뒤에만 눌린다.
+    expect(flags(await t.service.getVersion(BRAND, v2.id))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(flags(await t.service.getVersion(CREATOR, v2.id))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    t.state.stage = 'APPROVED';
+    expect(flags(await t.service.getVersion(BRAND, v2.id))).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it('keeps the comments on a purged version while the file addresses are null', async () => {
+    const t = reviewing();
+    const draftId = t.state.rows[0].id;
+    await t.service.comment(CREATOR, draftId, at(5));
+    t.state.rows[0].filesPurgedAt = NOW;
+    t.storage.issuedReadUrls.length = 0;
+    const model = await t.service.getVersion(BRAND, draftId);
+    expect(model.filesPurged).toBe(true);
+    expect(model.pieces[0].video?.url).toBeNull();
+    expect(model.comments).toHaveLength(1);
     expect(t.storage.issuedReadUrls).toHaveLength(0);
   });
 });

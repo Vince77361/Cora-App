@@ -1,5 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { Collaboration, CollaborationStage, Prisma } from '@prisma/client';
+import {
+  Collaboration,
+  CollaborationStage,
+  DraftComment,
+  Prisma,
+} from '@prisma/client';
+import { BrandsService } from '../../brands/brands.service';
 import { CollaborationsRepository } from '../../collaborations/collaborations.repository';
 import { Clock } from '../../common/clock';
 import { AppError } from '../../common/errors/app-error';
@@ -13,14 +19,18 @@ import {
 } from '../../integrations/storage/storage.port';
 import { TermsVersionModel } from '../../terms/dto/terms-version.model';
 import {
+  commentAnchorLabel,
   maxDraftVersions,
   newFileCode,
   pieceKindFor,
+  validateAnchor,
   validateManifest,
 } from '../production-rules';
 import type { PieceManifest } from '../production-rules';
 import { GuidesService } from '../guides/guides.service';
+import { CreateDraftCommentDto } from './dto/create-draft-comment.dto';
 import { CreateDraftVersionDto } from './dto/create-draft-version.dto';
+import { DraftCommentModel } from './dto/draft-comment.model';
 import {
   DraftOverviewModel,
   DraftVersionSummaryModel,
@@ -58,6 +68,20 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const READ_URL_TTL_SEC = 3600;
 
 export const NOT_FOUND_MESSAGE = '협업을 찾을 수 없어요.';
+export const DRAFT_NOT_FOUND_MESSAGE = '초안을 찾을 수 없어요.';
+export const COMMENT_TOO_LONG_MESSAGE = '300자까지 남길 수 있어요.';
+export const MAX_COMMENT_CHARS = 300;
+// 판본이 최신이 아니거나 게시가 승인된 뒤에 댓글·광고 표시 확인을 막는 문구. 승인 전의 다른 단계는 공통 문구다.
+const REVIEW_REFUSALS = {
+  comment: {
+    approved: '게시가 승인된 뒤에는 댓글을 남길 수 없어요.',
+    stale: '이전 판본에는 댓글을 남길 수 없어요.',
+  },
+  adDisclosure: {
+    approved: '게시가 승인된 뒤에는 광고 표시 확인을 바꿀 수 없어요.',
+    stale: '이전 판본의 광고 표시 확인은 바꿀 수 없어요.',
+  },
+} as const;
 export const EXHAUSTED_MESSAGE =
   '합의한 수정 횟수를 다 썼어요. 더 고치려면 브랜드가 수정을 허용해야 해요.';
 export const REVISION_PENDING_MESSAGE =
@@ -84,6 +108,7 @@ export class DraftsService {
     private readonly contracts: ContractsService,
     private readonly guides: GuidesService,
     private readonly creators: CreatorsService,
+    private readonly brands: BrandsService,
     private readonly notifications: NotificationsService,
     private readonly jobs: JobScheduler,
     private readonly storage: StoragePort,
@@ -227,10 +252,16 @@ export class DraftsService {
       }
     }
     await this.afterSubmitted(submitted, collaboration, previousIds);
-    return this.versionModel(submitted, {
-      sign: true,
-      tolerateSigningFailure: true,
-    });
+    // 응답은 방금 올라간 단계(REVIEWING)로 계산한다. 위에서 읽은 협업은 그 전 단계다.
+    return this.versionModel(
+      submitted,
+      {
+        userId,
+        role: found.role,
+        collaboration: { ...collaboration, stage: 'REVIEWING' },
+      },
+      { sign: true, tolerateSigningFailure: true },
+    );
   }
 
   // 당사자만 볼 수 있고 제출된 판본만이다. 주소는 당사자임을 확인한 뒤에만 서명한다.
@@ -238,11 +269,105 @@ export class DraftsService {
     userId: string,
     draftId: string,
   ): Promise<DraftVersionModel> {
-    const { draft } = await this.contextOfDraft(userId, draftId);
-    if (draft.status !== 'SUBMITTED') {
-      throw new AppError('NOT_FOUND', '초안을 찾을 수 없어요.');
+    const found = await this.submittedContextOfDraft(userId, draftId);
+    return this.versionModel(found.draft, viewerOf(userId, found), {
+      sign: true,
+    });
+  }
+
+  // 댓글 한 개를 남긴다. 양쪽 모두 쓸 수 있고, 최신 판본이 검토 중일 때만이다.
+  // 협업 행을 잠근 안에서 최신·단계를 다시 확인해, 그사이 새 판본이 제출되거나 승인되면 409가 된다.
+  async comment(
+    userId: string,
+    draftId: string,
+    dto: CreateDraftCommentDto,
+  ): Promise<DraftCommentModel> {
+    const found = await this.submittedContextOfDraft(userId, draftId);
+    const { draft, collaboration, role } = found;
+    const text = dto.text.trim();
+    if (text.length === 0) {
+      throw new AppError('VALIDATION_FAILED', '댓글을 입력해 주세요.');
     }
-    return this.versionModel(draft, { sign: true });
+    if (Array.from(text).length > MAX_COMMENT_CHARS) {
+      throw new AppError('VALIDATION_FAILED', COMMENT_TOO_LONG_MESSAGE);
+    }
+    const piece = draft.pieces.find((p) => p.pieceIndex === dto.pieceIndex);
+    if (!piece) {
+      throw new AppError('VALIDATION_FAILED', '댓글을 남길 수 없는 위치예요.');
+    }
+    const position = dto.position ?? null;
+    validateAnchor(
+      {
+        kind: piece.kind,
+        durationSec: piece.durationSec,
+        imageCount: piece.files.length,
+      },
+      { positionKind: dto.positionKind, position },
+    );
+
+    const created = await this.drafts.transaction(async (tx) => {
+      await this.lockReviewable(
+        draft,
+        collaboration.id,
+        REVIEW_REFUSALS.comment,
+        tx,
+      );
+      const row = await this.drafts.createComment(
+        {
+          draftVersionId: draft.id,
+          pieceIndex: dto.pieceIndex,
+          authorId: userId,
+          positionKind: dto.positionKind,
+          position,
+          text,
+        },
+        tx,
+      );
+      if (role === 'COMMISSIONER') {
+        await this.drafts.touchBrandActivity(draft.id, this.clock.now(), tx);
+      }
+      return row;
+    });
+    await this.notifyCommented(
+      collaboration,
+      role,
+      draft.id,
+      created,
+      commentAnchorLabel(piece.kind, created.positionKind, created.position),
+    );
+    const names = await this.authorNames(collaboration);
+    return toCommentModel(created, userId, names);
+  }
+
+  // 내 쪽 "광고 표시를 확인했어요"를 켜거나 끈다. 상대의 확인은 건드리지 않고, 게시 승인 전 최신 판본에서만 바뀐다.
+  async setAdDisclosure(
+    userId: string,
+    draftId: string,
+    confirmed: boolean,
+  ): Promise<DraftVersionModel> {
+    const found = await this.submittedContextOfDraft(userId, draftId);
+    const { draft, collaboration, role } = found;
+    await this.drafts.transaction(async (tx) => {
+      await this.lockReviewable(
+        draft,
+        collaboration.id,
+        REVIEW_REFUSALS.adDisclosure,
+        tx,
+      );
+      const now = this.clock.now();
+      const changed = await this.drafts.setAdConfirmation(
+        draft.id,
+        role,
+        confirmed ? now : null,
+        now,
+        tx,
+      );
+      // 승인된 행은 바뀌지 않는다(0행).
+      if (!changed) {
+        throw new AppError('CONFLICT', REVIEW_REFUSALS.adDisclosure.approved);
+      }
+    });
+    return this.renderFresh(userId, draftId);
   }
 
   private async submit(
@@ -348,17 +473,26 @@ export class DraftsService {
         ),
         reactJobKey(draft.id),
       );
+    } catch (error) {
+      this.logger.warn(
+        `초안 반응 알림 작업을 올리지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
+      );
+    }
+    // 이전 판본의 작업 취소는 새 작업 등록과 무관하다. 등록이 실패해도 건너뛰지 않는다.
+    try {
       for (const id of previousIds) await this.jobs.cancel(reactJobKey(id));
     } catch (error) {
       this.logger.warn(
-        `초안 반응 알림 작업을 올리거나 지우지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
+        `이전 초안의 반응 알림 작업을 지우지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
       );
     }
   }
 
-  // 판본 응답. 파일 읽기 주소는 sign일 때만 1시간짜리로 서명한다. 댓글·확인·승인 버튼은 Task 6이 채우기 전까지 비어 있거나 false다.
+  // 판본 응답. 파일 읽기 주소는 sign일 때만 1시간짜리로 서명한다. 버튼 칸(댓글·확인·승인)은 보는 사람의 역할과
+  // 최신 여부·협업 단계로 정한다. 서버가 다시 확인하므로 이 값은 화면이 버튼을 켜고 끄는 안내일 뿐이다.
   private async versionModel(
     draft: DraftWithParts,
+    viewer: Viewer,
     options: { sign: boolean; tolerateSigningFailure?: boolean },
   ): Promise<DraftVersionModel> {
     const purged = draft.filesPurgedAt !== null;
@@ -379,10 +513,19 @@ export class DraftsService {
       );
       urls = new Map();
     }
-    const latest = await this.drafts.latestSubmittedVersion(
-      draft.collaborationId,
-    );
+    const latest = await this.drafts.latestSubmitted(draft.collaborationId);
     const approval = draft.approval;
+    const comments = await this.drafts.listComments(draft.id);
+    const names =
+      comments.length > 0 ? await this.authorNames(viewer.collaboration) : null;
+    const isLatest = latest?.id === draft.id;
+    // 최신 판본이 검토 중이고 게시 승인 전일 때만 댓글과 광고 표시 확인을 바꿀 수 있다.
+    const open =
+      isLatest &&
+      viewer.collaboration.stage === 'REVIEWING' &&
+      !approval?.approvedAt;
+    const bothConfirmed =
+      !!approval?.creatorAdConfirmedAt && !!approval?.brandAdConfirmedAt;
     return {
       id: draft.id,
       version: draft.version,
@@ -407,18 +550,98 @@ export class DraftsService {
           bodyText: piece.bodyText,
         };
       }),
-      comments: [],
+      comments: names
+        ? comments.map((c) => toCommentModel(c, viewer.userId, names))
+        : [],
       approval: {
         creatorAdConfirmed: !!approval?.creatorAdConfirmedAt,
         brandAdConfirmed: !!approval?.brandAdConfirmedAt,
         approvedAt: approval?.approvedAt?.toISOString() ?? null,
         approvedFileCodes: approval?.approvedFileCodes ?? [],
       },
-      isLatest: latest === draft.version,
-      canComment: false,
-      canConfirmAd: false,
-      canApprove: false,
+      isLatest,
+      canComment: open,
+      canConfirmAd: open,
+      canApprove: open && viewer.role === 'COMMISSIONER' && bothConfirmed,
     };
+  }
+
+  // 댓글 쓴 사람의 활동 이름. 프로필이 지워졌으면 역할 이름으로 대신한다.
+  private async authorNames(collaboration: Collaboration): Promise<Authors> {
+    const [brand, creator] = await Promise.all([
+      this.brands.getActor(collaboration.commissionerId),
+      this.creators.getActor(collaboration.creatorId),
+    ]);
+    return {
+      brandId: collaboration.commissionerId,
+      names: new Map([
+        [collaboration.commissionerId, brand?.name ?? '브랜드'],
+        [collaboration.creatorId, creator?.name ?? '크리에이터'],
+      ]),
+    };
+  }
+
+  // 댓글을 받은 상대에게 알린다. 알림이 실패해도 댓글은 이미 남았다(3번 R22). 로그에는 오류 이름만 남기고 댓글 글은 남기지 않는다.
+  private async notifyCommented(
+    collaboration: Collaboration,
+    writerRole: DraftContext['role'],
+    draftId: string,
+    comment: DraftComment,
+    where: string,
+  ): Promise<void> {
+    try {
+      const toBrand = writerRole === 'CREATOR';
+      await this.notifications.notify({
+        userId: toBrand
+          ? collaboration.commissionerId
+          : collaboration.creatorId,
+        role: toBrand ? 'BRAND' : 'CREATOR',
+        kind: 'DRAFT_COMMENTED',
+        params: { where },
+        target: { kind: 'DRAFT_REVIEW', id: draftId },
+        dedupeKey: `draft-comment:${comment.id}`,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `초안 댓글 알림을 남기지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
+      );
+    }
+  }
+
+  // 협업 행을 잠그고, 이 판본이 아직 최신이고 협업이 검토 중인지 다시 확인한다(트랜잭션 안에서만 부른다).
+  // 새 판본 제출·게시 승인도 같은 잠금을 잡으므로, 어느 쪽이 먼저든 한쪽만 통과한다.
+  private async lockReviewable(
+    draft: DraftWithParts,
+    collaborationId: string,
+    refusals: { approved: string; stale: string },
+    tx: Prisma.TransactionClient,
+  ): Promise<Collaboration> {
+    await this.collaborations.lock(collaborationId, tx);
+    const fresh = await this.collaborations.findById(collaborationId, tx);
+    if (!fresh) throw new AppError('NOT_FOUND', NOT_FOUND_MESSAGE);
+    if (AFTER_APPROVAL.includes(fresh.stage)) {
+      throw new AppError('CONFLICT', refusals.approved);
+    }
+    if (fresh.stage !== 'REVIEWING') {
+      throw new AppError('CONFLICT', '지금은 초안을 검토할 수 없어요.');
+    }
+    const latest = await this.drafts.latestSubmitted(collaborationId, tx);
+    if (latest?.id !== draft.id) {
+      throw new AppError('CONFLICT', refusals.stale);
+    }
+    return fresh;
+  }
+
+  // 바뀐 뒤의 판본을 다시 읽어 응답으로 돌려준다. 이미 커밋된 일이라 주소 서명이 실패해도 주소만 비운다.
+  private async renderFresh(
+    userId: string,
+    draftId: string,
+  ): Promise<DraftVersionModel> {
+    const found = await this.submittedContextOfDraft(userId, draftId);
+    return this.versionModel(found.draft, viewerOf(userId, found), {
+      sign: true,
+      tolerateSigningFailure: true,
+    });
   }
 
   private async signAll(
@@ -442,7 +665,10 @@ export class DraftsService {
     userId: string,
     draftId: string,
   ): Promise<DraftUploadModel> {
-    const { draft } = await this.ownUploading(userId, draftId);
+    const { draft, collaboration } = await this.ownUploading(userId, draftId);
+    // 승인 뒤나 방향 수정 요청 중에는 마칠 수 없는 판본이라 새 토큰을 내주지 않는다. 버리는 길(abandon)은 막지 않는다.
+    this.assertUploadable(collaboration.stage);
+    await this.assertNoPendingRevision(collaboration.id);
     return this.uploadsOf(draft);
   }
 
@@ -508,6 +734,18 @@ export class DraftsService {
       : null;
     const ctx = await this.contextOf(userId, collaboration);
     return { ...ctx, draft: draft! };
+  }
+
+  // 제출된 판본만 보고 고치는 길(읽기·댓글·광고 표시·승인). 올라가는 중이거나 버려진 판본은 당사자에게도 없는 것으로 답한다.
+  protected async submittedContextOfDraft(
+    userId: string,
+    draftId: string,
+  ): Promise<{ draft: DraftWithParts } & DraftContext> {
+    const found = await this.contextOfDraft(userId, draftId);
+    if (found.draft.status !== 'SUBMITTED') {
+      throw new AppError('NOT_FOUND', DRAFT_NOT_FOUND_MESSAGE);
+    }
+    return found;
   }
 
   private async ownUploading(userId: string, draftId: string) {
@@ -587,6 +825,44 @@ export class DraftsService {
 }
 
 const reactJobKey = (draftId: string): string => `draft-react:${draftId}`;
+
+// 판본 응답을 계산할 때 보는 사람과 그 순간의 협업.
+interface Viewer {
+  userId: string;
+  role: DraftContext['role'];
+  collaboration: Collaboration;
+}
+
+const viewerOf = (userId: string, found: DraftContext): Viewer => ({
+  userId,
+  role: found.role,
+  collaboration: found.collaboration,
+});
+
+// 댓글을 쓴 두 당사자: 브랜드 id와 id별 활동 이름.
+interface Authors {
+  brandId: string;
+  names: Map<string, string>;
+}
+
+function toCommentModel(
+  row: DraftComment,
+  viewerId: string,
+  authors: Authors,
+): DraftCommentModel {
+  const fromBrand = row.authorId === authors.brandId;
+  return {
+    id: row.id,
+    pieceIndex: row.pieceIndex,
+    positionKind: row.positionKind,
+    position: row.position,
+    authorRole: fromBrand ? 'COMMISSIONER' : 'CREATOR',
+    authorName: authors.names.get(row.authorId) ?? '상대',
+    mine: row.authorId === viewerId,
+    text: row.text,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
 
 // 저장소가 돌려주는 형식에 ;charset 같은 덧말이 붙어도 같은 형식으로 본다.
 function baseType(contentType: string): string {

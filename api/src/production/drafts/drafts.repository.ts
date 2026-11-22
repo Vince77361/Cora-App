@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { DraftPieceKind, Prisma } from '@prisma/client';
+import {
+  CommentPositionKind,
+  DraftComment,
+  DraftPieceKind,
+  Prisma,
+} from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 const WITH_PARTS = {
@@ -186,16 +191,74 @@ export class DraftsRepository {
     await tx.draftApproval.create({ data: { draftVersionId } });
   }
 
-  // 협업의 가장 최근 제출 판본 번호. 제출된 판본이 없으면 null.
-  async latestSubmittedVersion(
+  // 협업의 가장 최근 제출 판본. 제출된 판본이 없으면 null. 승인·댓글은 "이 판본이 아직 최신인가"를 이것으로 본다.
+  async latestSubmitted(
     collaborationId: string,
     tx?: Prisma.TransactionClient,
-  ): Promise<number | null> {
-    const row = await this.client(tx).draftVersion.aggregate({
+  ): Promise<{ id: string; version: number } | null> {
+    return this.client(tx).draftVersion.findFirst({
       where: { collaborationId, status: 'SUBMITTED' },
-      _max: { version: true },
+      orderBy: { version: 'desc' },
+      select: { id: true, version: true },
     });
-    return row._max.version;
+  }
+
+  // 댓글을 편, 위치, 작성 시각 순으로. 본문 댓글(위치 없음)은 같은 편의 사진·초 댓글보다 앞에 둔다.
+  listComments(draftVersionId: string): Promise<DraftComment[]> {
+    return this.prisma.draftComment.findMany({
+      where: { draftVersionId },
+      orderBy: [
+        { pieceIndex: 'asc' },
+        { position: { sort: 'asc', nulls: 'first' } },
+        { createdAt: 'asc' },
+        { id: 'asc' },
+      ],
+    });
+  }
+
+  createComment(
+    input: {
+      draftVersionId: string;
+      pieceIndex: number;
+      authorId: string;
+      positionKind: CommentPositionKind;
+      position: number | null;
+      text: string;
+    },
+    tx: Prisma.TransactionClient,
+  ): Promise<DraftComment> {
+    return tx.draftComment.create({ data: input });
+  }
+
+  // 브랜드가 반응했다(댓글, 광고 표시 확인, 수정 허용). 제출 3일 뒤의 반응 알림이 이 시각을 본다.
+  async touchBrandActivity(
+    draftVersionId: string,
+    now: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.draftApproval.updateMany({
+      where: { draftVersionId },
+      data: { lastBrandActivityAt: now },
+    });
+  }
+
+  // 내 쪽 광고 표시 확인을 채우거나 지운다(at이 null이면 지움). 게시 승인 전에만 바뀐다: 승인된 행은 0행이라 false.
+  // 브랜드의 확인은 반응이기도 해서 lastBrandActivityAt도 함께 채운다.
+  async setAdConfirmation(
+    draftVersionId: string,
+    role: 'COMMISSIONER' | 'CREATOR',
+    at: Date | null,
+    now: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await tx.draftApproval.updateMany({
+      where: { draftVersionId, approvedAt: null },
+      data:
+        role === 'CREATOR'
+          ? { creatorAdConfirmedAt: at }
+          : { brandAdConfirmedAt: at, lastBrandActivityAt: now },
+    });
+    return count === 1;
   }
 
   // 이 번호보다 앞선 제출 판본의 id. 새 판본이 제출되면 이전 판본의 반응 알림 작업을 취소하는 데 쓴다.
