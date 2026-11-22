@@ -1873,6 +1873,23 @@
         ],
         "type": "object"
       },
+      "CreateDraftVersionDto": {
+        "properties": {
+          "pieces": {
+            "description": "편 구성. 편 수는 계약한 편 수와 같아야 하고 편 번호는 1부터 이어진다.",
+            "items": {
+              "$ref": "#/components/schemas/DraftPieceManifestDto"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "pieces"
+        ],
+        "type": "object"
+      },
       "CreatePaymentDto": {
         "properties": {
           "method": {
@@ -2346,6 +2363,116 @@
         ],
         "type": "object"
       },
+      "DraftFileManifestDto": {
+        "properties": {
+          "contentType": {
+            "example": "video/mp4",
+            "type": "string"
+          },
+          "sizeBytes": {
+            "description": "올릴 파일의 크기(바이트). 선언한 값이며, 제출을 마칠 때 저장소의 실제 크기와 같아야 한다.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "contentType",
+          "sizeBytes"
+        ],
+        "type": "object"
+      },
+      "DraftOverviewModel": {
+        "properties": {
+          "canAllowExtra": {
+            "description": "브랜드가 지금 \"수정 한 번 더 허용\"을 할 수 있다.",
+            "type": "boolean"
+          },
+          "canUpload": {
+            "description": "크리에이터가 지금 새 판본을 올릴 수 있다(기획 방향 검토 요청 뒤, 승인 전, 방향 수정 요청이 걸려 있지 않고, 허용 수가 남았을 때).",
+            "type": "boolean"
+          },
+          "exhausted": {
+            "description": "허용한 판본 수를 다 썼다.",
+            "type": "boolean"
+          },
+          "format": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ContentFormat"
+              }
+            ]
+          },
+          "maxVersions": {
+            "description": "올릴 수 있는 판본 수(수정 범위 + 브랜드가 더 허용한 횟수).",
+            "type": "integer"
+          },
+          "pieces": {
+            "description": "계약한 편 수.",
+            "type": "integer"
+          },
+          "uploading": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DraftUploadingModel"
+              }
+            ],
+            "description": "올리는 중인 판본. 크리에이터에게만 있고 브랜드에게는 null.",
+            "nullable": true,
+            "type": "object"
+          },
+          "usedVersions": {
+            "description": "제출을 마친 판본 수.",
+            "type": "integer"
+          },
+          "versions": {
+            "description": "제출을 마친 판본. 최신이 먼저.",
+            "items": {
+              "$ref": "#/components/schemas/DraftVersionSummaryModel"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "format",
+          "pieces",
+          "maxVersions",
+          "usedVersions",
+          "exhausted",
+          "canUpload",
+          "canAllowExtra",
+          "uploading",
+          "versions"
+        ],
+        "type": "object"
+      },
+      "DraftPieceManifestDto": {
+        "properties": {
+          "bodyText": {
+            "description": "블로그 글의 본문(5,000자까지).",
+            "type": "string"
+          },
+          "durationSec": {
+            "description": "영상 길이(초). 앱이 읽은 값이다.",
+            "type": "integer"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/DraftFileManifestDto"
+            },
+            "type": "array"
+          },
+          "pieceIndex": {
+            "maximum": 3,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pieceIndex",
+          "files"
+        ],
+        "type": "object"
+      },
       "DraftSceneModel": {
         "properties": {
           "label": {
@@ -2362,6 +2489,120 @@
           "label",
           "text",
           "usesPhoto"
+        ],
+        "type": "object"
+      },
+      "DraftUploadModel": {
+        "properties": {
+          "draftId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "uploads": {
+            "description": "파일마다 하나. 편 순서, 편 안의 순서대로다.",
+            "items": {
+              "$ref": "#/components/schemas/DraftUploadTargetModel"
+            },
+            "type": "array"
+          },
+          "version": {
+            "description": "초안 판본 번호.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "draftId",
+          "version",
+          "uploads"
+        ],
+        "type": "object"
+      },
+      "DraftUploadTargetModel": {
+        "properties": {
+          "endpoint": {
+            "description": "이어 올리기(TUS) 주소.",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "fileId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "path": {
+            "description": "비공개 버킷 drafts 안의 경로. 서버가 정한 값이다.",
+            "type": "string"
+          },
+          "token": {
+            "description": "업로드 서명 토큰. 2시간 유효.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fileId",
+          "path",
+          "endpoint",
+          "token",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "DraftUploadingModel": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "draftId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "draftId",
+          "version",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "DraftVersionSummaryModel": {
+        "properties": {
+          "approvedAt": {
+            "description": "게시 승인 시각. 승인 전이면 null.",
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "fileCodes": {
+            "description": "편 순서대로 파일 번호(예: A12).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "submittedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "submittedAt",
+          "approvedAt",
+          "fileCodes"
         ],
         "type": "object"
       },
@@ -7675,6 +7916,86 @@
         ]
       }
     },
+    "/collaborations/{id}/drafts": {
+      "get": {
+        "operationId": "getDraftOverview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftOverviewModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "초안 올리기와 판본 목록(당사자만, 브랜드 계약만). 올라가는 중인 판본은 크리에이터에게만 보인다.",
+        "tags": [
+          "CollaborationDrafts"
+        ]
+      },
+      "post": {
+        "operationId": "createDraftVersion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDraftVersionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftUploadModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "새 초안 판본을 만들고 파일마다 이어 올리기 토큰을 발급한다(크리에이터만). 올라가는 중인 판본이 있으면 버리고 새로 시작한다. 기획 방향을 검토 요청하기 전, 승인 뒤, 방향 수정 요청 중, 허용 횟수를 다 쓴 때는 409.",
+        "tags": [
+          "CollaborationDrafts"
+        ]
+      }
+    },
     "/collaborations/{id}/drop": {
       "post": {
         "operationId": "dropCollaboration",
@@ -9411,6 +9732,71 @@
         "summary": "가게 카드를 넘긴다(가게 카드의 하트는 지원 API로 보낸다).",
         "tags": [
           "Discovery"
+        ]
+      }
+    },
+    "/drafts/{draftId}": {
+      "delete": {
+        "operationId": "abandonDraftVersion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draftId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "올라가는 중인 판본을 버린다(크리에이터만). 파일도 지운다. 이미 제출했으면 409.",
+        "tags": [
+          "Drafts"
+        ]
+      }
+    },
+    "/drafts/{draftId}/upload-tokens": {
+      "post": {
+        "operationId": "reissueDraftUploadTokens",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draftId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftUploadModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "이어 올리기 토큰을 다시 발급한다(크리에이터만, 올라가는 중인 판본만). 토큰이 만료된 뒤 이어 올리기를 다시 시작할 때 쓴다.",
+        "tags": [
+          "Drafts"
         ]
       }
     },

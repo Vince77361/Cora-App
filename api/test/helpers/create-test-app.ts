@@ -42,6 +42,8 @@ export async function createTestApp(
     ) => WebSocketAdapter | Promise<WebSocketAdapter>;
   } = {},
 ): Promise<INestApplication> {
+  // 가짜 Storage도 같은 시계를 본다: 이어 올리기 토큰과 서명 읽기 주소의 만료 시각이 FakeClock을 따른다.
+  const clock = new FakeClock();
   const builder = Test.createTestingModule({
     imports: [AppModule],
     controllers: extraControllers,
@@ -49,9 +51,9 @@ export async function createTestApp(
     .overrideProvider(TokenVerifier)
     .useClass(FakeTokenVerifier)
     .overrideProvider(Clock)
-    .useValue(new FakeClock())
+    .useValue(clock)
     .overrideProvider(StoragePort)
-    .useValue(new FakeStoragePort())
+    .useValue(new FakeStoragePort(clock))
     .overrideProvider(PushPort)
     .useValue(new FakePushPort())
     .overrideProvider(JobScheduler)

@@ -7,6 +7,12 @@ import { CreatorsModule } from '../creators/creators.module';
 import { IntegrationsModule } from '../integrations/integrations.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PrinciplesModule } from '../principles/principles.module';
+import {
+  CollaborationDraftsController,
+  DraftsController,
+} from './drafts/drafts.controller';
+import { DraftsRepository } from './drafts/drafts.repository';
+import { DRAFT_RANDOM, DraftsService } from './drafts/drafts.service';
 import { GuidesController } from './guides/guides.controller';
 import { GuidesRepository } from './guides/guides.repository';
 import { GuidesService } from './guides/guides.service';
@@ -23,8 +29,18 @@ import { GuidesService } from './guides/guides.service';
     NotificationsModule,
     IntegrationsModule,
   ],
-  controllers: [GuidesController],
-  providers: [GuidesService, GuidesRepository],
+  controllers: [
+    GuidesController,
+    CollaborationDraftsController,
+    DraftsController,
+  ],
+  providers: [
+    GuidesService,
+    GuidesRepository,
+    DraftsService,
+    DraftsRepository,
+    { provide: DRAFT_RANDOM, useValue: Math.random },
+  ],
   // 초안 올리기(Task 5)가 방향 수정 요청이 걸려 있는지 묻는다.
   exports: [GuidesService],
 })

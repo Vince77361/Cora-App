@@ -322,6 +322,8 @@ class ApiClient {
           return CreateCampaignDto.fromJson(value);
         case 'CreateCreatorSeriesDto':
           return CreateCreatorSeriesDto.fromJson(value);
+        case 'CreateDraftVersionDto':
+          return CreateDraftVersionDto.fromJson(value);
         case 'CreatePaymentDto':
           return CreatePaymentDto.fromJson(value);
         case 'CreatePhotoUploadDto':
@@ -348,8 +350,22 @@ class ApiClient {
           return DecisionTargetKindTypeTransformer().decode(value);
         case 'DisputeViewReportDto':
           return DisputeViewReportDto.fromJson(value);
+        case 'DraftFileManifestDto':
+          return DraftFileManifestDto.fromJson(value);
+        case 'DraftOverviewModel':
+          return DraftOverviewModel.fromJson(value);
+        case 'DraftPieceManifestDto':
+          return DraftPieceManifestDto.fromJson(value);
         case 'DraftSceneModel':
           return DraftSceneModel.fromJson(value);
+        case 'DraftUploadModel':
+          return DraftUploadModel.fromJson(value);
+        case 'DraftUploadTargetModel':
+          return DraftUploadTargetModel.fromJson(value);
+        case 'DraftUploadingModel':
+          return DraftUploadingModel.fromJson(value);
+        case 'DraftVersionSummaryModel':
+          return DraftVersionSummaryModel.fromJson(value);
         case 'DropCollaborationDto':
           return DropCollaborationDto.fromJson(value);
         case 'DropReasonChoice':
