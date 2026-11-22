@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Collaboration } from '@prisma/client';
+import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { JobRunContext } from '../jobs/job-scheduler';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { postingsForFullRefund } from '../ledger/ledger-postings';
@@ -20,6 +21,7 @@ export class DeadlinesService {
     private readonly payments: PaymentsService,
     private readonly refunds: RefundsService,
     private readonly notifications: NotificationsService,
+    private readonly endings: CollaborationEndingsService,
   ) {}
 
   // refund-unsubmitted 작업: 기한까지 제출이 없으면 낸 돈 전부(상한 + 수수료)를 돌려주고 협업을 끝낸다.
@@ -67,11 +69,18 @@ export class DeadlinesService {
   // "제출 기한이 지나 종료됐어요"라는 틀린 사유를 보내지 않는다.
   private async endWithoutMoney(collaboration: Collaboration): Promise<void> {
     if (collaboration.stage !== 'FUNDED') return;
-    const moved = await this.collaborations.advance(
-      collaboration.id,
-      'FUNDED',
-      'REFUNDED',
-    );
+    // 단계 이동과 보관함 줄 만들기를 한 트랜잭션으로 묶는다(돈이 없어도 협업은 기한을 넘겨 끝난 것이다).
+    const moved = await this.collaborations.transaction(async (tx) => {
+      const ended = await this.collaborations.advance(
+        collaboration.id,
+        'FUNDED',
+        'REFUNDED',
+        {},
+        tx,
+      );
+      if (ended) await this.endings.onEnded(collaboration.id, tx);
+      return ended;
+    });
     if (!moved) return;
     await this.notifyEnded(collaboration);
     await this.notifications.notify({
@@ -104,6 +113,8 @@ export class DeadlinesService {
         ) {
           return rollback('gone');
         }
+        // 기한을 넘겨 끝난 협업의 보관함 줄을 환급과 같은 트랜잭션에서 만든다.
+        await this.endings.onEnded(collaboration.id, tx);
         const posted = await this.ledger.post(
           collaboration.id,
           postingsForFullRefund({

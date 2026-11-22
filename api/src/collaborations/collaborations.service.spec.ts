@@ -6,6 +6,7 @@ import { FakeJobScheduler } from '../../test/support/fake-job-scheduler';
 import { AppError } from '../common/errors/app-error';
 import { CreatorsService } from '../creators/creators.service';
 import { JobHandlerRegistry } from '../jobs/job-handler-registry';
+import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { Posting } from '../ledger/ledger-postings';
 import { LedgerService } from '../ledger/ledger.service';
 import { NotifyInput } from '../notifications/notifications.service';
@@ -226,6 +227,7 @@ function build() {
   const clock = new FakeClock(T0);
   const scheduler = new FakeJobScheduler(new JobHandlerRegistry());
   const ledgerPosts: { key: string; postings: Posting[] }[] = [];
+  const endedIds: string[] = [];
   const refundRequests: { amount: number; key: string }[] = [];
   const executed: string[] = [];
   const executeContexts: { finalAttempt: boolean }[] = [];
@@ -313,6 +315,13 @@ function build() {
     clock,
     // 이 스펙은 협의를 그만두는 길(drop)을 다루지 않는다: 대화방 연동은 e2e가 본다.
     {} as unknown as ConversationsService,
+    // 보관함 줄 만들기는 e2e(keep-endings)가 본다. 여기서는 불린 협업만 기록한다.
+    {
+      onEnded: (id: string) => {
+        endedIds.push(id);
+        return Promise.resolve();
+      },
+    } as unknown as CollaborationEndingsService,
   );
   return {
     service,
@@ -321,6 +330,7 @@ function build() {
     clock,
     scheduler,
     ledgerPosts,
+    endedIds,
     refundRequests,
     executed,
     executeContexts,
@@ -370,6 +380,8 @@ describe('CollaborationsService', () => {
         { amount: 110000, key: `cancel-refund:${COLLAB}` },
       ]);
       expect(t.executed).toEqual(['refund-1']);
+      // 끝난 협업을 보관함 줄 만들기에 알린다(같은 트랜잭션 안에서 한 번).
+      expect(t.endedIds).toEqual([COLLAB]);
       expect(t.notified).toEqual([
         {
           userId: OWNER,
@@ -499,6 +511,7 @@ describe('CollaborationsService', () => {
       expect(t.ledgerPosts).toHaveLength(1);
       expect(t.refundRequests).toHaveLength(1);
       expect(t.notified).toHaveLength(1);
+      expect(t.endedIds).toEqual([COLLAB]);
     });
 
     it('keeps the cancellation when the refund call or the notification fails', async () => {

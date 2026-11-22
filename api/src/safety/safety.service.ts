@@ -17,6 +17,7 @@ import { ConversationDetailModel } from '../conversations/dto/conversation.model
 import { ConversationsService } from '../conversations/conversations.service';
 import { OperatorAlertPort } from '../integrations/operator-alert/operator-alert.port';
 import { JobScheduler } from '../jobs/job-scheduler';
+import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { OffersService } from '../offers/offers.service';
 import { haltedNoticeKey, haltJobKeys } from '../settlements/job-keys';
@@ -67,6 +68,7 @@ export class SafetyService {
     private readonly jobs: JobScheduler,
     private readonly operatorAlert: OperatorAlertPort,
     private readonly clock: Clock,
+    private readonly endings: CollaborationEndingsService,
   ) {}
 
   // 상대를 차단한다. 두 사람 사이의 협업 가운데 돈이 보관 중인 것이나 결제가 진행 중인 것이(브랜드 계약·가게 협업 모두) 하나라도 있으면 409다.
@@ -120,6 +122,8 @@ export class SafetyService {
             '협업의 상태가 바뀌었어요. 잠시 뒤 다시 시도해 주세요.',
           );
         }
+        // 차단으로 끝난 협업은 보관함에 남지 않는다(규칙이 사유 BLOCKED를 빈 줄로 처리한다). 끝나는 모든 길을 한 곳으로 모으려고 부른다.
+        await this.endings.onEnded(c.id, tx, c.stage);
         await this.collaborations.voidPendingContract(c.id, 'BLOCKED', now, tx);
       }
       return this.conversations.closeBetween(userId, counterpartId, tx);

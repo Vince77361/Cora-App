@@ -37,6 +37,7 @@ import {
   ListMessagesQuery,
   MESSAGES_PAGE_MAX,
 } from './dto/list-messages.query';
+import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { MessageModel } from './dto/message.model';
 import { SendMessageDto } from './dto/send-message.dto';
 import {
@@ -119,6 +120,7 @@ export class ConversationsService {
     private readonly notifications: NotificationsService,
     private readonly clock: Clock,
     private readonly realtime: RealtimePublisher,
+    private readonly endings: CollaborationEndingsService,
   ) {}
 
   // 협업과 같은 트랜잭션에서 방과 참가자 둘을 만든다. 이미 방이 있으면 그것을 돌려준다.
@@ -366,6 +368,8 @@ export class ConversationsService {
         tx,
       );
       if (!dropped) throw requestAnswered();
+      // 메시지 요청 거절은 보관함에 남지 않는다(규칙이 사유 REQUEST_DECLINED를 빈 줄로 처리한다). 끝나는 모든 길을 한 곳으로 모으려고 부른다.
+      await this.endings.onEnded(room.collaborationId, tx, 'INQUIRY');
       const declined = await this.repository.transitionRoom(
         room.id,
         'REQUESTED',

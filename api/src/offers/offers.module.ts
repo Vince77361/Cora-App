@@ -6,6 +6,7 @@ import { CreatorsModule } from '../creators/creators.module';
 import { InstagramModule } from '../instagram/instagram.module';
 import { JobHandlerRegistry } from '../jobs/job-handler-registry';
 import { JobsModule } from '../jobs/jobs.module';
+import { KeepModule } from '../keep/keep.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { StoresModule } from '../stores/stores.module';
 import { UsersModule } from '../users/users.module';
@@ -22,6 +23,7 @@ import { ProposalsService } from './proposals.service';
 
 @Module({
   imports: [
+    KeepModule,
     NotificationsModule,
     JobsModule,
     UsersModule,

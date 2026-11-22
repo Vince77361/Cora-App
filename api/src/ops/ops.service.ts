@@ -18,6 +18,7 @@ import {
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { Clock } from '../common/clock';
 import { JobScheduler } from '../jobs/job-scheduler';
+import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import {
   postingsForFullRefund,
   postingsForPaymentApproved,
@@ -102,6 +103,7 @@ export class OpsService {
     private readonly clock: Clock,
     private readonly viewReport: ViewReportService,
     private readonly safety: SafetyService,
+    private readonly endings: CollaborationEndingsService,
   ) {}
 
   // 돈을 보관 중인 협업을 멈춘다. 등록된 정산·집계·제출 기한 작업을 취소한다.
@@ -353,6 +355,8 @@ export class OpsService {
           haltedReason: null,
           stageBeforeHalt: null,
         });
+        // 환급으로 끝난 협업(멈춘 브랜드 계약은 HALTED_REFUND, 가게 협업은 MISSED_DEADLINE)의 보관함 줄을 같은 트랜잭션에서 만든다.
+        await this.endings.onEnded(c.id, tx);
         const key = forceRefundKey(c.id);
         if (
           (await this.ledger.post(

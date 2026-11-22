@@ -17,6 +17,7 @@ import { HealthModule } from './health/health.module';
 import { InstagramModule } from './instagram/instagram.module';
 import { IntegrationsModule } from './integrations/integrations.module';
 import { JobsModule } from './jobs/jobs.module';
+import { KeepModule } from './keep/keep.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { OffersModule } from './offers/offers.module';
 import { OpsModule } from './ops/ops.module';
@@ -47,6 +48,7 @@ import { WalletModule } from './wallet/wallet.module';
     AppConfigModule,
     IntegrationsModule,
     JobsModule,
+    KeepModule,
     NotificationsModule,
     UsersModule,
     UploadsModule,

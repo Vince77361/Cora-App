@@ -16,6 +16,7 @@ import {
 import { StoresService } from '../stores/stores.service';
 import { UsersService } from '../users/users.service';
 import { JobHandlerRegistry } from '../jobs/job-handler-registry';
+import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { DeclineNoticeHandler } from './jobs/decline-notice.handler';
 import { FakeClock } from '../../test/support/fake-clock';
 import { FakeVisibility } from '../../test/support/fake-visibility';
@@ -289,6 +290,7 @@ class FakeConversations extends ConversationsService {
       null as never,
       null as never,
       null as never,
+      null as never,
     );
   }
 
@@ -535,6 +537,10 @@ describe('OffersService', () => {
       jobs,
       visibility,
       clock,
+      // 보관함 줄 만들기는 e2e(keep-endings)가 본다.
+      {
+        onEnded: () => Promise.resolve(),
+      } as unknown as CollaborationEndingsService,
     );
   });
 

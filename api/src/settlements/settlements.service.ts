@@ -19,6 +19,7 @@ import {
 } from '../ledger/ledger-postings';
 import { LedgerService } from '../ledger/ledger.service';
 import { Clock } from '../common/clock';
+import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import {
   maxCashOfSnapshot,
   readSnapshot,
@@ -75,6 +76,7 @@ export class SettlementsService {
     private readonly refunds: RefundsService,
     private readonly finisher: SettlementFinishService,
     private readonly viewReport: ViewReportService,
+    private readonly endings: CollaborationEndingsService,
     private readonly clock: Clock,
   ) {}
 
@@ -355,6 +357,9 @@ export class SettlementsService {
     ) {
       return null;
     }
+    // 협업이 끝났으니 양쪽 보관함 줄을 같은 트랜잭션에서 만든다(이 안의 어느 단계가 실패해도 함께 되돌아간다).
+    // settle·settle-fixed 작업, 운영 명령 resume-settlement·force-payout이 모두 이 길을 지난다.
+    await this.endings.onEnded(collaboration.id, tx);
     const escrow = await this.ledger.escrowBalance(collaboration.id, tx);
     const { finalViews, payout, refund, fixedCash, viewPay } = plan(escrow);
     const created = await this.repository.createSettlement(

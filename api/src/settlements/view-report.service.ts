@@ -12,6 +12,7 @@ import {
 } from '../collaborations/collaborations.repository';
 import { VIEW_REPORT_POLICY } from '../common/collaboration-policy';
 import { Clock } from '../common/clock';
+import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { AppError } from '../common/errors/app-error';
 import { OperatorAlertPort } from '../integrations/operator-alert/operator-alert.port';
 import {
@@ -109,6 +110,7 @@ export class ViewReportService {
     private readonly operatorAlert: OperatorAlertPort,
     private readonly storage: StoragePort,
     private readonly uploads: UploadsService,
+    private readonly endings: CollaborationEndingsService,
   ) {}
 
   // 측정 기간이 끝났을 때 계산을 만든다: 정산 행을 UNCONFIRMED로 만들기만 한다. 장부, 단계, 지급·환급 행은 건드리지 않는다.
@@ -554,6 +556,9 @@ export class ViewReportService {
     ) {
       return false;
     }
+    // 확인이 끝나 협업이 SETTLED가 됐으니 양쪽 보관함 줄을 같은 트랜잭션에서 만든다.
+    // 사장님·브랜드의 "자료 확인했어요", 48시간 자동 확인, 운영 명령 confirm-evidence·resolve-dispute가 모두 이 길을 지난다.
+    await this.endings.onEnded(collaborationId, tx);
     const escrow = await this.ledger.escrowBalance(collaborationId, tx);
     assertEscrowMatches(reward, escrow);
     if (settlement.payoutAmount + settlement.refundAmount !== escrow) {

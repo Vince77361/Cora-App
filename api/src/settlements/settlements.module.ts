@@ -5,6 +5,7 @@ import { InstagramModule } from '../instagram/instagram.module';
 import { IntegrationsModule } from '../integrations/integrations.module';
 import { JobHandlerRegistry } from '../jobs/job-handler-registry';
 import { JobsModule } from '../jobs/jobs.module';
+import { KeepModule } from '../keep/keep.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PaymentsModule } from '../payments/payments.module';
@@ -33,6 +34,7 @@ import { ViewReportService } from './view-report.service';
 // 링크 제출의 컨트롤러는 협업 모델을 돌려줘야 해서 협업 조회·취소 모듈(CollaborationsApiModule)에 있다.
 @Module({
   imports: [
+    KeepModule,
     CollaborationsModule,
     JobsModule,
     NotificationsModule,

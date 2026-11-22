@@ -14,6 +14,7 @@ import { AppError } from '../common/errors/app-error';
 import { CreatorsService } from '../creators/creators.service';
 import { InstagramService } from '../instagram/instagram.service';
 import { JobScheduler, OfferJobPayload } from '../jobs/job-scheduler';
+import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import {
   NotificationsService,
   NotifyInput,
@@ -92,6 +93,7 @@ export class OffersService {
     private readonly jobs: JobScheduler,
     private readonly visibility: VisibilityService,
     private readonly clock: Clock,
+    private readonly endings: CollaborationEndingsService,
   ) {}
 
   // 검사 순서: 역할 → 내 가게 공개됨 → 나 자신 아님 → 받는 사람 프로필 → 조건 → 기한 지난 오퍼 정리 → 열린 오퍼 중복.
@@ -229,13 +231,7 @@ export class OffersService {
     // 그사이 결제가 승인돼 협업이 FUNDED가 되었으면 이동이 0행이라 오퍼 취소까지 되돌린다.
     const alongWith = collaboration
       ? (tx: Prisma.TransactionClient) =>
-          this.collaborations.advanceByOffer(
-            row.id,
-            'AWAITING_PAYMENT',
-            'CANCELLED',
-            {},
-            tx,
-          )
+          this.cancelAwaitingPayment(row.id, collaboration.id, tx)
       : undefined;
     if (!(await this.offers.cancel(row.id, store.id, stored, now, alongWith))) {
       await this.settleLatest(row.id, now);
@@ -478,13 +474,7 @@ export class OffersService {
       );
       const moved =
         !collaboration ||
-        (await this.collaborations.advanceByOffer(
-          offer.id,
-          'AWAITING_PAYMENT',
-          'CANCELLED',
-          {},
-          tx,
-        ));
+        (await this.cancelAwaitingPayment(offer.id, collaboration.id, tx));
       if (!cancelled || !moved) {
         throw new AppError(
           'CONFLICT',
@@ -859,6 +849,24 @@ export class OffersService {
     };
   }
 
+  // 결제를 기다리던 협업(AWAITING_PAYMENT)을 오퍼와 같은 트랜잭션에서 CANCELLED로 끝낸다(사장님 취소, 결제 기한 만료, 차단).
+  // 결제 전이라 보관함 줄은 생기지 않지만(규칙이 fundedAt 없는 취소를 빈 줄로 처리한다), 끝나는 모든 길을 한 곳으로 모으려고 부른다.
+  private async cancelAwaitingPayment(
+    offerId: string,
+    collaborationId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const moved = await this.collaborations.advanceByOffer(
+      offerId,
+      'AWAITING_PAYMENT',
+      'CANCELLED',
+      {},
+      tx,
+    );
+    if (moved) await this.endings.onEnded(collaborationId, tx);
+    return moved;
+  }
+
   // 저장된 상태가 지금 시각의 상태와 다르면 그 자리에서 저장하고(조건부), 끝난 오퍼의 지원을 닫는다.
   // 경쟁으로 갱신이 0행이면 무시하고 다시 읽은 값을 쓴다. 지워졌으면 null.
   private async settle(row: OfferRow, now: Date): Promise<OfferRow | null> {
@@ -876,13 +884,7 @@ export class OffersService {
         }
         if (collaboration) {
           alongWith = (tx) =>
-            this.collaborations.advanceByOffer(
-              row.id,
-              'AWAITING_PAYMENT',
-              'CANCELLED',
-              {},
-              tx,
-            );
+            this.cancelAwaitingPayment(row.id, collaboration.id, tx);
         }
       }
       current = (await this.offers.expire(row.id, row.status, alongWith))

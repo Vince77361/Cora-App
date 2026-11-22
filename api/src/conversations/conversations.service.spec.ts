@@ -165,6 +165,7 @@ describe('ConversationsService', () => {
       null as never,
       new FakeClock(T0),
       realtime,
+      null as never,
     );
   });
 

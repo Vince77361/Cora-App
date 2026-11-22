@@ -4,6 +4,7 @@ import { Clock } from '../common/clock';
 import { AppError } from '../common/errors/app-error';
 import { OperatorAlertPort } from '../integrations/operator-alert/operator-alert.port';
 import { JobScheduler } from '../jobs/job-scheduler';
+import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { UploadsService } from '../uploads/uploads.service';
@@ -204,6 +205,7 @@ describe('ViewReportService', () => {
       storage,
       // 경로 검사(assertOwnedPath)는 진짜 규칙을 쓰고, 나머지 의존성은 쓰지 않는다.
       new UploadsService(null as never, storage, null as never),
+      null as unknown as CollaborationEndingsService,
     );
   });
 

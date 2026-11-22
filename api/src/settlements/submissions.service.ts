@@ -4,6 +4,7 @@ import { CollaborationStage } from '@prisma/client';
 import { submissionDeadlineJobKeys } from '../collaborations/collaboration-jobs';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { Clock } from '../common/clock';
+import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { readSnapshot } from '../contracts/contract-snapshot';
 import { AppError } from '../common/errors/app-error';
 import { CreatorsService } from '../creators/creators.service';
@@ -45,6 +46,7 @@ export class SubmissionsService {
     private readonly jobs: JobScheduler,
     private readonly notifications: NotificationsService,
     private readonly clock: Clock,
+    private readonly endings: CollaborationEndingsService,
   ) {}
 
   // 검사 순서: 역할 → 내 협업인가(아니면 404) → 제출할 수 있는 단계 → 링크 형식 → 내 계정의 게시물인가.
@@ -100,16 +102,30 @@ export class SubmissionsService {
       collaboration.settlementMethod === 'FIXED_AND_PER_VIEW';
     const countingEndsAt = new Date(now.getTime() + SNAPSHOT_DAYS * DAY_MS);
     // 같은 제출이 동시에 와도 조건부 갱신이 한 번만 통과시킨다.
-    const moved = await this.collaborations.advance(
-      collaboration.id,
-      'FUNDED',
-      counted ? 'COUNTING' : 'SETTLED',
-      {
-        submittedUrl: url,
-        submittedAt: now,
-        ...(counted ? { countingEndsAt } : {}),
-      },
-    );
+    // 식사권만 있는 오퍼는 이 제출로 바로 SETTLED가 되므로, 단계 이동과 보관함 줄 만들기를 한 트랜잭션으로 묶는다.
+    const patch = {
+      submittedUrl: url,
+      submittedAt: now,
+      ...(counted ? { countingEndsAt } : {}),
+    };
+    const moved = counted
+      ? await this.collaborations.advance(
+          collaboration.id,
+          'FUNDED',
+          'COUNTING',
+          patch,
+        )
+      : await this.collaborations.transaction(async (tx) => {
+          const settled = await this.collaborations.advance(
+            collaboration.id,
+            'FUNDED',
+            'SETTLED',
+            patch,
+            tx,
+          );
+          if (settled) await this.endings.onEnded(collaboration.id, tx);
+          return settled;
+        });
     if (!moved) throw this.notSubmittable();
 
     if (counted) {

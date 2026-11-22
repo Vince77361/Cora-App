@@ -4,6 +4,7 @@ import { CampaignsModule } from '../campaigns/campaigns.module';
 import { CollaborationsModule } from '../collaborations/collaborations.module';
 import { CreatorsModule } from '../creators/creators.module';
 import { IntegrationsModule } from '../integrations/integrations.module';
+import { KeepModule } from '../keep/keep.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { RealtimeModule } from '../realtime/realtime.module';
 import { StoresModule } from '../stores/stores.module';
@@ -18,6 +19,7 @@ import { MessageNotifier } from './message-notifier';
 // 이 모듈은 그 둘을 import하지 않아 순환이 없다.
 @Module({
   imports: [
+    KeepModule,
     CollaborationsModule,
     CreatorsModule,
     BrandsModule,

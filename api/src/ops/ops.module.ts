@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CollaborationsModule } from '../collaborations/collaborations.module';
 import { JobsModule } from '../jobs/jobs.module';
+import { KeepModule } from '../keep/keep.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { SafetyModule } from '../safety/safety.module';
@@ -13,6 +14,7 @@ import { OpsService } from './ops.service';
 // 돈을 움직이는 일은 각 모듈의 서비스(정산·지급·환급·장부)를 거치고, 이 모듈은 순서와 감사 기록을 맡는다.
 @Module({
   imports: [
+    KeepModule,
     CollaborationsModule,
     JobsModule,
     LedgerModule,

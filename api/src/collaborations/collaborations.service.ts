@@ -15,6 +15,7 @@ import { AppError } from '../common/errors/app-error';
 import { ConversationsService } from '../conversations/conversations.service';
 import { CreatorsService } from '../creators/creators.service';
 import { JobRunContext, JobScheduler } from '../jobs/job-scheduler';
+import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { postingsForFullRefund } from '../ledger/ledger-postings';
 import { LedgerService } from '../ledger/ledger.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -108,6 +109,7 @@ export class CollaborationsService {
     private readonly jobs: JobScheduler,
     private readonly clock: Clock,
     private readonly conversations: ConversationsService,
+    private readonly endings: CollaborationEndingsService,
   ) {}
 
   async list(
@@ -167,6 +169,9 @@ export class CollaborationsService {
           tx,
         );
         if (!dropped) throw cannot;
+        // 그만두기는 협업의 stageBeforeHalt를 채우지 않는다. 문의(INQUIRY)에서 그만둔 것은 보관함에 남기지 않으므로
+        // 끝내기 직전의 단계(fresh.stage)를 직접 넘긴다. 줄 만들기가 실패하면 그만두기도 함께 되돌아간다.
+        await this.endings.onEnded(collaboration.id, tx, fresh.stage);
         await this.collaborations.voidPendingContract(
           collaboration.id,
           'DROPPED',
@@ -385,6 +390,8 @@ export class CollaborationsService {
       ) {
         return rollback('not-funded');
       }
+      // 결제 뒤에 그만둔(크리에이터 직접 또는 사장님 요청에 동의) 협업의 보관함 줄을 같은 트랜잭션에서 만든다.
+      await this.endings.onEnded(collaboration.id, tx);
       if (amounts) {
         const posted = await this.ledger.post(
           collaboration.id,
