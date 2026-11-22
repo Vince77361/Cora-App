@@ -282,6 +282,8 @@ class ApiClient {
           return CollaborationStepStateTypeTransformer().decode(value);
         case 'CollaborationViewReportStatus':
           return CollaborationViewReportStatusTypeTransformer().decode(value);
+        case 'CommentPositionKind':
+          return CommentPositionKindTypeTransformer().decode(value);
         case 'CompareField':
           return CompareFieldTypeTransformer().decode(value);
         case 'CompareModel':
@@ -350,12 +352,20 @@ class ApiClient {
           return DecisionTargetKindTypeTransformer().decode(value);
         case 'DisputeViewReportDto':
           return DisputeViewReportDto.fromJson(value);
+        case 'DraftApprovalModel':
+          return DraftApprovalModel.fromJson(value);
+        case 'DraftCommentModel':
+          return DraftCommentModel.fromJson(value);
         case 'DraftFileManifestDto':
           return DraftFileManifestDto.fromJson(value);
         case 'DraftOverviewModel':
           return DraftOverviewModel.fromJson(value);
+        case 'DraftPieceKind':
+          return DraftPieceKindTypeTransformer().decode(value);
         case 'DraftPieceManifestDto':
           return DraftPieceManifestDto.fromJson(value);
+        case 'DraftPieceModel':
+          return DraftPieceModel.fromJson(value);
         case 'DraftSceneModel':
           return DraftSceneModel.fromJson(value);
         case 'DraftUploadModel':
@@ -364,8 +374,12 @@ class ApiClient {
           return DraftUploadTargetModel.fromJson(value);
         case 'DraftUploadingModel':
           return DraftUploadingModel.fromJson(value);
+        case 'DraftVersionModel':
+          return DraftVersionModel.fromJson(value);
         case 'DraftVersionSummaryModel':
           return DraftVersionSummaryModel.fromJson(value);
+        case 'DraftVideoModel':
+          return DraftVideoModel.fromJson(value);
         case 'DropCollaborationDto':
           return DropCollaborationDto.fromJson(value);
         case 'DropReasonChoice':

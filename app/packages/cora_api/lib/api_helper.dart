@@ -109,6 +109,9 @@ String parameterToString(dynamic value) {
         .encode(value)
         .toString();
   }
+  if (value is CommentPositionKind) {
+    return CommentPositionKindTypeTransformer().encode(value).toString();
+  }
   if (value is CompareField) {
     return CompareFieldTypeTransformer().encode(value).toString();
   }
@@ -132,6 +135,9 @@ String parameterToString(dynamic value) {
   }
   if (value is DecisionTargetKind) {
     return DecisionTargetKindTypeTransformer().encode(value).toString();
+  }
+  if (value is DraftPieceKind) {
+    return DraftPieceKindTypeTransformer().encode(value).toString();
   }
   if (value is DropReasonChoice) {
     return DropReasonChoiceTypeTransformer().encode(value).toString();

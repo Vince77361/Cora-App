@@ -79,6 +79,9 @@ interface Context {
   concludedTerms: Map<string, ReturnType<typeof readSnapshot>>;
   // 캠페인마다, 확보액을 세는 브랜드 협업들의 확보액. 그 캠페인의 브랜드가 보는 행에서만 채운다.
   securedByCampaign: Map<string, number[]>;
+  // 브랜드 협업의 제작 진행: 기획 방향 검토 요청을 한 협업과 협업마다 최근 제출 판본 번호.
+  guideShared: Set<string>;
+  latestDrafts: Map<string, number>;
 }
 
 // 협업을 당사자에게 보여 주고(목록·상세), 결제 뒤에 그만두는(크리에이터의 취소, 사장님의 취소 요청과 동의) 서비스.
@@ -614,8 +617,17 @@ export class CollaborationsService {
         this.collaborations.mapContractProgress(ids),
         this.concludedTermsOf(rows),
       ]);
+    const brandIds = rows
+      .filter((r) => r.kind === 'BRAND_CONTRACT')
+      .map((r) => r.id);
+    const [guideShared, latestDrafts] = await Promise.all([
+      this.collaborations.mapGuideShared(brandIds),
+      this.collaborations.mapLatestDraftVersions(brandIds),
+    ]);
     const context: Context = {
       ...brandContext,
+      guideShared,
+      latestDrafts,
       conversationIds,
       contractProgress,
       concludedTerms,
@@ -735,6 +747,8 @@ export class CollaborationsService {
       conversationId: c.conversationIds.get(row.id) ?? null,
       contractStatus: c.contractProgress.get(row.id) ?? 'NONE',
       extraRevisionsAllowed: row.extraRevisionsAllowed,
+      guideShared: false,
+      latestDraftVersion: null,
     };
   }
 
@@ -856,6 +870,8 @@ export class CollaborationsService {
       conversationId: c.conversationIds.get(row.id) ?? null,
       contractStatus: c.contractProgress.get(row.id) ?? 'NONE',
       extraRevisionsAllowed: row.extraRevisionsAllowed,
+      guideShared: c.guideShared.has(row.id),
+      latestDraftVersion: c.latestDrafts.get(row.id) ?? null,
     };
   }
 

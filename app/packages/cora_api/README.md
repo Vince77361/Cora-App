@@ -109,6 +109,8 @@ Class | Method | HTTP request | Description
 *DiscoveryApi* | [**putStorePass**](doc//DiscoveryApi.md#putstorepass) | **PUT** /discovery/store-passes/{storeId} | 가게 카드를 넘긴다(가게 카드의 하트는 지원 API로 보낸다).
 *DiscoveryApi* | [**undoLastDecision**](doc//DiscoveryApi.md#undolastdecision) | **DELETE** /discovery/decisions/last | 오늘(한국 날짜) 내가 가장 나중에 한 결정을 지운다. 오늘 한 결정이 없으면 본문 없이 200이다. 서로 관심이 된 결정(사장님은 하트를 보낸 크리에이터가 그 가게에 지원해 있을 때)은 409다.
 *DraftsApi* | [**abandonDraftVersion**](doc//DraftsApi.md#abandondraftversion) | **DELETE** /drafts/{draftId} | 올라가는 중인 판본을 버린다(크리에이터만). 파일도 지운다. 이미 제출했으면 409.
+*DraftsApi* | [**completeDraftVersion**](doc//DraftsApi.md#completedraftversion) | **POST** /drafts/{draftId}/complete | 초안 제출을 마친다(크리에이터만). 저장소의 실제 파일이 선언과 다르거나 없으면 409. 한 번만 성공하고, 첫 판본이면 GUIDED에서 REVIEWING으로 올라간다. 브랜드에게 알림이 간다.
+*DraftsApi* | [**getDraftVersion**](doc//DraftsApi.md#getdraftversion) | **GET** /drafts/{draftId} | 초안 판본과 파일 읽기 주소(당사자만, 제출된 판본만). 주소는 1시간짜리 서명 주소이고 당사자가 아니면 404라 주소를 만들지 않는다. 파일이 정리된 판본은 주소가 null이고 파일 번호는 남는다.
 *DraftsApi* | [**reissueDraftUploadTokens**](doc//DraftsApi.md#reissuedraftuploadtokens) | **POST** /drafts/{draftId}/upload-tokens | 이어 올리기 토큰을 다시 발급한다(크리에이터만, 올라가는 중인 판본만). 토큰이 만료된 뒤 이어 올리기를 다시 시작할 때 쓴다.
 *GuidesApi* | [**getProductionGuide**](doc//GuidesApi.md#getproductionguide) | **GET** /collaborations/{id}/guide | 기획 가이드(당사자만, 브랜드 계약만, 계약 체결 뒤). 크리에이터가 처음 읽으면 두 열과 제안 장면 세 개로 만든다. 브랜드는 검토 요청 전이면 장면이 비어 있고 행을 만들지 않는다. 브랜드 응답에는 크리에이터의 작업본이 없다.
 *GuidesApi* | [**requestGuideReview**](doc//GuidesApi.md#requestguidereview) | **POST** /collaborations/{id}/guide/review-request | 브랜드에 검토 요청(크리에이터만). 사본을 만들고 첫 요청이면 CONTRACTED에서 GUIDED로 올린다. 브랜드에게 알림이 간다. 더 고칠 수 없는 때와 동시에 온 두 번째 요청은 409.
@@ -226,6 +228,7 @@ Class | Method | HTTP request | Description
  - [CollaborationStepModel](doc//CollaborationStepModel.md)
  - [CollaborationStepState](doc//CollaborationStepState.md)
  - [CollaborationViewReportStatus](doc//CollaborationViewReportStatus.md)
+ - [CommentPositionKind](doc//CommentPositionKind.md)
  - [CompareField](doc//CompareField.md)
  - [CompareModel](doc//CompareModel.md)
  - [CompareSideModel](doc//CompareSideModel.md)
@@ -260,14 +263,20 @@ Class | Method | HTTP request | Description
  - [DecisionResultModel](doc//DecisionResultModel.md)
  - [DecisionTargetKind](doc//DecisionTargetKind.md)
  - [DisputeViewReportDto](doc//DisputeViewReportDto.md)
+ - [DraftApprovalModel](doc//DraftApprovalModel.md)
+ - [DraftCommentModel](doc//DraftCommentModel.md)
  - [DraftFileManifestDto](doc//DraftFileManifestDto.md)
  - [DraftOverviewModel](doc//DraftOverviewModel.md)
+ - [DraftPieceKind](doc//DraftPieceKind.md)
  - [DraftPieceManifestDto](doc//DraftPieceManifestDto.md)
+ - [DraftPieceModel](doc//DraftPieceModel.md)
  - [DraftSceneModel](doc//DraftSceneModel.md)
  - [DraftUploadModel](doc//DraftUploadModel.md)
  - [DraftUploadTargetModel](doc//DraftUploadTargetModel.md)
  - [DraftUploadingModel](doc//DraftUploadingModel.md)
+ - [DraftVersionModel](doc//DraftVersionModel.md)
  - [DraftVersionSummaryModel](doc//DraftVersionSummaryModel.md)
+ - [DraftVideoModel](doc//DraftVideoModel.md)
  - [DropCollaborationDto](doc//DropCollaborationDto.md)
  - [DropReasonChoice](doc//DropReasonChoice.md)
  - [EndOfferDto](doc//EndOfferDto.md)

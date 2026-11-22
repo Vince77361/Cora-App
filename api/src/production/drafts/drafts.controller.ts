@@ -19,6 +19,7 @@ import type { AuthUser } from '../../auth/current-user.decorator';
 import { CreateDraftVersionDto } from './dto/create-draft-version.dto';
 import { DraftOverviewModel } from './dto/draft-overview.model';
 import { DraftUploadModel } from './dto/draft-upload.model';
+import { DraftVersionModel } from './dto/draft-version.model';
 import { DraftsService } from './drafts.service';
 
 @ApiBearerAuth()
@@ -60,6 +61,35 @@ export class CollaborationDraftsController {
 @Controller('drafts/:draftId')
 export class DraftsController {
   constructor(private readonly drafts: DraftsService) {}
+
+  @Get()
+  @ApiOperation({
+    operationId: 'getDraftVersion',
+    summary:
+      '초안 판본과 파일 읽기 주소(당사자만, 제출된 판본만). 주소는 1시간짜리 서명 주소이고 당사자가 아니면 404라 주소를 만들지 않는다. 파일이 정리된 판본은 주소가 null이고 파일 번호는 남는다.',
+  })
+  @ApiOkResponse({ type: DraftVersionModel })
+  get(
+    @CurrentUser() user: AuthUser,
+    @Param('draftId') draftId: string,
+  ): Promise<DraftVersionModel> {
+    return this.drafts.getVersion(user.userId, draftId);
+  }
+
+  @Post('complete')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'completeDraftVersion',
+    summary:
+      '초안 제출을 마친다(크리에이터만). 저장소의 실제 파일이 선언과 다르거나 없으면 409. 한 번만 성공하고, 첫 판본이면 GUIDED에서 REVIEWING으로 올라간다. 브랜드에게 알림이 간다.',
+  })
+  @ApiOkResponse({ type: DraftVersionModel })
+  complete(
+    @CurrentUser() user: AuthUser,
+    @Param('draftId') draftId: string,
+  ): Promise<DraftVersionModel> {
+    return this.drafts.complete(user.userId, draftId);
+  }
 
   @Post('upload-tokens')
   @HttpCode(200)

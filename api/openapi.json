@@ -831,6 +831,10 @@
             "description": "브랜드가 더 허용한 수정 횟수. 기본 0.",
             "type": "integer"
           },
+          "guideShared": {
+            "description": "기획 방향 검토 요청을 한 번이라도 했다(나만 보는 초안 저장은 아니다). 브랜드 계약만 true가 될 수 있다.",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -841,6 +845,11 @@
                 "$ref": "#/components/schemas/CollaborationKind"
               }
             ]
+          },
+          "latestDraftVersion": {
+            "description": "가장 최근에 제출한 초안 판본 번호. 제출한 초안이 없거나 가게 오퍼면 null.",
+            "nullable": true,
+            "type": "integer"
           },
           "nextAction": {
             "allOf": [
@@ -977,7 +986,9 @@
           "canRequestCancel",
           "conversationId",
           "contractStatus",
-          "extraRevisionsAllowed"
+          "extraRevisionsAllowed",
+          "guideShared",
+          "latestDraftVersion"
         ],
         "type": "object"
       },
@@ -1109,6 +1120,15 @@
           "UNCONFIRMED",
           "CONFIRMED",
           "DISPUTED"
+        ],
+        "type": "string"
+      },
+      "CommentPositionKind": {
+        "description": "댓글이 가리키는 곳의 종류. 영상은 SECOND, 사진은 IMAGE, 블로그 본문은 BODY.",
+        "enum": [
+          "SECOND",
+          "IMAGE",
+          "BODY"
         ],
         "type": "string"
       },
@@ -2363,6 +2383,94 @@
         ],
         "type": "object"
       },
+      "DraftApprovalModel": {
+        "properties": {
+          "approvedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "approvedFileCodes": {
+            "description": "게시 승인한 판본의 파일 번호(편 순서). 승인 전이면 빈 배열.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "brandAdConfirmed": {
+            "type": "boolean"
+          },
+          "creatorAdConfirmed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "creatorAdConfirmed",
+          "brandAdConfirmed",
+          "approvedAt",
+          "approvedFileCodes"
+        ],
+        "type": "object"
+      },
+      "DraftCommentModel": {
+        "properties": {
+          "authorName": {
+            "type": "string"
+          },
+          "authorRole": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollaborationRole"
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "mine": {
+            "description": "내가 쓴 댓글이다.",
+            "type": "boolean"
+          },
+          "pieceIndex": {
+            "maximum": 3,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "position": {
+            "description": "SECOND면 초, IMAGE면 장 번호. BODY면 null.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "positionKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CommentPositionKind"
+              }
+            ],
+            "description": "댓글이 가리키는 곳의 종류. 영상은 SECOND, 사진은 IMAGE, 블로그 본문은 BODY."
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "pieceIndex",
+          "positionKind",
+          "position",
+          "authorRole",
+          "authorName",
+          "mine",
+          "text",
+          "createdAt"
+        ],
+        "type": "object"
+      },
       "DraftFileManifestDto": {
         "properties": {
           "contentType": {
@@ -2445,6 +2553,14 @@
         ],
         "type": "object"
       },
+      "DraftPieceKind": {
+        "enum": [
+          "VIDEO",
+          "IMAGES",
+          "BLOG"
+        ],
+        "type": "string"
+      },
       "DraftPieceManifestDto": {
         "properties": {
           "bodyText": {
@@ -2470,6 +2586,58 @@
         "required": [
           "pieceIndex",
           "files"
+        ],
+        "type": "object"
+      },
+      "DraftPieceModel": {
+        "properties": {
+          "bodyText": {
+            "description": "블로그 본문.",
+            "nullable": true,
+            "type": "string"
+          },
+          "fileCode": {
+            "description": "파일 번호(예: A12, 화면에는 #A12). 제출을 마칠 때 붙고 한 협업 안에서 겹치지 않으며 파일이 정리된 뒤에도 남는다.",
+            "type": "string"
+          },
+          "images": {
+            "description": "카드뉴스·블로그의 사진 읽기 주소(장 번호 순서). 정리된 파일은 null이고 칸은 남는다.",
+            "items": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DraftPieceKind"
+              }
+            ]
+          },
+          "pieceIndex": {
+            "maximum": 3,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "video": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DraftVideoModel"
+              }
+            ],
+            "description": "영상 편이면 영상, 아니면 null.",
+            "nullable": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "pieceIndex",
+          "fileCode",
+          "kind",
+          "video",
+          "images",
+          "bodyText"
         ],
         "type": "object"
       },
@@ -2570,6 +2738,77 @@
         ],
         "type": "object"
       },
+      "DraftVersionModel": {
+        "properties": {
+          "approval": {
+            "$ref": "#/components/schemas/DraftApprovalModel"
+          },
+          "canApprove": {
+            "description": "브랜드가 지금 이 판본의 게시를 승인할 수 있다.",
+            "type": "boolean"
+          },
+          "canComment": {
+            "description": "지금 댓글을 남길 수 있다.",
+            "type": "boolean"
+          },
+          "canConfirmAd": {
+            "description": "지금 내 광고 표시 확인을 바꿀 수 있다.",
+            "type": "boolean"
+          },
+          "comments": {
+            "items": {
+              "$ref": "#/components/schemas/DraftCommentModel"
+            },
+            "type": "array"
+          },
+          "filesPurged": {
+            "description": "협업이 끝난 뒤 정리 작업이 파일을 지웠다. 파일 번호와 댓글은 남는다.",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "isLatest": {
+            "description": "협업의 가장 최근 제출 판본이다.",
+            "type": "boolean"
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/DraftPieceModel"
+            },
+            "type": "array"
+          },
+          "submittedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "urlsExpireAt": {
+            "description": "읽기 주소가 만료되는 시각. 주소를 만들지 않았으면 null.",
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "submittedAt",
+          "filesPurged",
+          "urlsExpireAt",
+          "pieces",
+          "comments",
+          "approval",
+          "isLatest",
+          "canComment",
+          "canConfirmAd",
+          "canApprove"
+        ],
+        "type": "object"
+      },
       "DraftVersionSummaryModel": {
         "properties": {
           "approvedAt": {
@@ -2603,6 +2842,24 @@
           "submittedAt",
           "approvedAt",
           "fileCodes"
+        ],
+        "type": "object"
+      },
+      "DraftVideoModel": {
+        "properties": {
+          "durationSec": {
+            "description": "영상 길이(초).",
+            "type": "integer"
+          },
+          "url": {
+            "description": "1시간짜리 읽기 주소. 파일이 정리됐으면 null.",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "durationSec"
         ],
         "type": "object"
       },
@@ -9759,6 +10016,76 @@
           }
         ],
         "summary": "올라가는 중인 판본을 버린다(크리에이터만). 파일도 지운다. 이미 제출했으면 409.",
+        "tags": [
+          "Drafts"
+        ]
+      },
+      "get": {
+        "operationId": "getDraftVersion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draftId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftVersionModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "초안 판본과 파일 읽기 주소(당사자만, 제출된 판본만). 주소는 1시간짜리 서명 주소이고 당사자가 아니면 404라 주소를 만들지 않는다. 파일이 정리된 판본은 주소가 null이고 파일 번호는 남는다.",
+        "tags": [
+          "Drafts"
+        ]
+      }
+    },
+    "/drafts/{draftId}/complete": {
+      "post": {
+        "operationId": "completeDraftVersion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draftId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftVersionModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "초안 제출을 마친다(크리에이터만). 저장소의 실제 파일이 선언과 다르거나 없으면 409. 한 번만 성공하고, 첫 판본이면 GUIDED에서 REVIEWING으로 올라간다. 브랜드에게 알림이 간다.",
         "tags": [
           "Drafts"
         ]

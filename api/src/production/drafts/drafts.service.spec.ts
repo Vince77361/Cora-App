@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { Collaboration, CollaborationStage } from '@prisma/client';
+import { Collaboration, CollaborationStage, Prisma } from '@prisma/client';
 import { FakeClock } from '../../../test/support/fake-clock';
 import { FakeStoragePort } from '../../../test/support/fake-storage.port';
 import { AppError } from '../../common/errors/app-error';
@@ -30,6 +30,11 @@ function build(
     pendingRevision?: boolean;
     submitted?: number;
     uploading?: boolean;
+    random?: () => number;
+    notifyFails?: boolean;
+    scheduleFails?: boolean;
+    // 처음 setFileCode를 부를 때 유니크 위반을 던지는 횟수.
+    uniqueViolations?: number;
   } = {},
 ) {
   const clock = new FakeClock(NOW);
@@ -39,6 +44,17 @@ function build(
     rows: [] as DraftWithParts[],
     abandonedPaths: [] as string[],
     nextId: 1,
+    uniqueLeft: opts.uniqueViolations ?? 0,
+    approvals: [] as string[],
+    notified: [] as Record<string, unknown>[],
+    scheduled: [] as {
+      name: string;
+      payload: unknown;
+      runAt: Date;
+      jobKey: string;
+    }[],
+    cancelled: [] as string[],
+    codeDraws: 0,
   };
   const draftRow = (
     status: DraftWithParts['status'],
@@ -98,7 +114,66 @@ function build(
       extraRevisionsAllowed: opts.extra ?? 0,
     }) as Collaboration;
   const drafts = {
-    transaction: (run: (tx: object) => Promise<unknown>) => run({}),
+    // 실제 트랜잭션처럼, 오류로 끝나면 안에서 바꾼 것을 되돌린다.
+    transaction: async (run: (tx: object) => Promise<unknown>) => {
+      const snapshot = structuredClone(state.rows);
+      const approvals = [...state.approvals];
+      const stage = state.stage;
+      try {
+        return await run({});
+      } catch (error) {
+        state.stage = stage;
+        state.rows = snapshot;
+        state.approvals = approvals;
+        throw error;
+      }
+    },
+    markSubmitted: (id: string, now: Date) => {
+      const row = state.rows.find((r) => r.id === id);
+      if (!row || row.status !== 'UPLOADING') return Promise.resolve(false);
+      row.status = 'SUBMITTED';
+      row.submittedAt = now;
+      return Promise.resolve(true);
+    },
+    takenFileCodes: () =>
+      Promise.resolve(
+        new Set(
+          state.rows.flatMap((r) =>
+            r.pieces.flatMap((p) => (p.fileCode ? [p.fileCode] : [])),
+          ),
+        ),
+      ),
+    setFileCode: (pieceId: string, code: string) => {
+      if (state.uniqueLeft > 0) {
+        state.uniqueLeft -= 1;
+        return Promise.reject(
+          new Prisma.PrismaClientKnownRequestError('unique', {
+            code: 'P2002',
+            clientVersion: 'test',
+          }),
+        );
+      }
+      for (const r of state.rows) {
+        for (const p of r.pieces) if (p.id === pieceId) p.fileCode = code;
+      }
+      return Promise.resolve();
+    },
+    createApproval: (draftId: string) => {
+      state.approvals.push(draftId);
+      return Promise.resolve();
+    },
+    latestSubmittedVersion: () => {
+      const versions = state.rows
+        .filter((r) => r.status === 'SUBMITTED')
+        .map((r) => r.version);
+      return Promise.resolve(versions.length ? Math.max(...versions) : null);
+    },
+    submittedIdsBefore: (_c: string, version: number) =>
+      Promise.resolve(
+        state.rows
+          .filter((r) => r.status === 'SUBMITTED' && r.version < version)
+          .map((r) => r.id),
+      ),
     countSubmitted: () =>
       Promise.resolve(
         state.rows.filter((r) => r.status === 'SUBMITTED').length,
@@ -184,6 +259,38 @@ function build(
     findById: (id: string) =>
       Promise.resolve(id === COLLAB ? collaboration() : null),
     lock: () => Promise.resolve(),
+    advance: (
+      _id: string,
+      from: CollaborationStage,
+      to: CollaborationStage,
+    ) => {
+      if (state.stage !== from) return Promise.resolve(false);
+      state.stage = to;
+      return Promise.resolve(true);
+    },
+  };
+  const creators = {
+    getActor: () =>
+      Promise.resolve({ userId: CREATOR, name: '하루 한 컵', photoPath: null }),
+  };
+  const notifications = {
+    notify: (input: Record<string, unknown>) => {
+      state.notified.push(input);
+      return opts.notifyFails
+        ? Promise.reject(new Error('push down'))
+        : Promise.resolve();
+    },
+  };
+  const jobs = {
+    schedule: (name: string, payload: unknown, runAt: Date, jobKey: string) => {
+      if (opts.scheduleFails) return Promise.reject(new Error('redis down'));
+      state.scheduled.push({ name, payload, runAt, jobKey });
+      return Promise.resolve();
+    },
+    cancel: (jobKey: string) => {
+      state.cancelled.push(jobKey);
+      return Promise.resolve();
+    },
   };
   const contracts = {
     concludedTerms: () =>
@@ -203,9 +310,15 @@ function build(
     collaborations as never,
     contracts as never,
     guides as never,
+    creators as never,
+    notifications as never,
+    jobs,
     storage,
     clock,
-    () => 0.5,
+    () => {
+      state.codeDraws += 1;
+      return (opts.random ?? (() => 0.5))();
+    },
   );
   return { service, state, storage, clock };
 }
@@ -431,5 +544,253 @@ describe('DraftsService create/reissue/abandon/overview', () => {
       canUpload: false,
       canAllowExtra: true,
     });
+  });
+});
+
+describe('DraftsService complete and read', () => {
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  // 올라가는 중인 판본의 파일을 저장소가 실제로 가진 것처럼 심고 그 판본의 id를 돌려준다.
+  function uploadingOf(
+    t: ReturnType<typeof build>,
+    sizeBytes?: number,
+  ): string {
+    const row = t.state.rows.find((r) => r.status === 'UPLOADING')!;
+    for (const p of row.pieces) {
+      for (const f of p.files) {
+        t.storage.markUploaded(f.path, sizeBytes ?? f.sizeBytes, f.contentType);
+      }
+    }
+    return row.id;
+  }
+
+  it('refuses to complete while a file is missing, larger than declared or of another type', async () => {
+    const missing = build({ uploading: true });
+    const missingId = missing.state.rows[0].id;
+    expect(
+      (await refusal(missing.service.complete(CREATOR, missingId))).message,
+    ).toBe('아직 다 올라가지 않았어요.');
+    const big = build({ uploading: true });
+    const bigId = uploadingOf(big, 400_000_000);
+    expect((await refusal(big.service.complete(CREATOR, bigId))).code).toBe(
+      'CONFLICT',
+    );
+    const other = build({ uploading: true });
+    const otherId = uploadingOf(other);
+    other.storage.markUploaded(
+      other.state.rows[0].pieces[0].files[0].path,
+      1,
+      'image/png',
+    );
+    expect((await refusal(other.service.complete(CREATOR, otherId))).code).toBe(
+      'CONFLICT',
+    );
+    for (const t of [missing, big, other]) {
+      expect(t.state.rows[0].status).toBe('UPLOADING');
+      expect(t.state.stage).toBe('GUIDED');
+      expect(t.state.approvals).toEqual([]);
+      expect(t.state.notified).toEqual([]);
+    }
+  });
+
+  it('submits v1, numbers the pieces, moves GUIDED to REVIEWING, creates the approval row and notifies the brand', async () => {
+    const t = build({ uploading: true });
+    const id = uploadingOf(t);
+    const model = await t.service.complete(CREATOR, id);
+    expect(t.state.stage).toBe('REVIEWING');
+    expect(t.state.approvals).toEqual([id]);
+    expect(model).toMatchObject({
+      id,
+      version: 1,
+      filesPurged: false,
+      isLatest: true,
+      comments: [],
+      canComment: false,
+      canApprove: false,
+      urlsExpireAt: '2026-11-20T04:00:00.000Z',
+    });
+    // 난수 0.5는 2400칸 중 1200번째인 N00이다.
+    expect(model.pieces[0]).toMatchObject({
+      fileCode: 'N00',
+      kind: 'VIDEO',
+      bodyText: null,
+    });
+    expect(model.pieces[0].video).toMatchObject({ durationSec: 20 });
+    expect(t.state.notified).toEqual([
+      expect.objectContaining({
+        userId: BRAND,
+        role: 'BRAND',
+        kind: 'DRAFT_SUBMITTED',
+        params: { version: 1 },
+        target: { kind: 'DRAFT_REVIEW', id },
+        dedupeKey: `draft-submitted:${id}`,
+      }),
+    ]);
+    expect(t.state.scheduled).toEqual([
+      {
+        name: 'draft-brand-reminder',
+        payload: { collaborationId: COLLAB, draftId: id },
+        runAt: new Date('2026-11-23T03:00:00.000Z'),
+        jobKey: `draft-react:${id}`,
+      },
+    ]);
+  });
+
+  it('never reuses a file code and falls back to a free one when the draw is taken', async () => {
+    const t = build({ stage: 'REVIEWING', scope: 'DRAFT_2', random: () => 0 });
+    const codes: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      await t.service.create(CREATOR, COLLAB, { pieces: REEL });
+      const id = uploadingOf(t);
+      codes.push((await t.service.complete(CREATOR, id)).pieces[0].fileCode);
+    }
+    expect(codes).toEqual(['A00', 'A01', 'A02']);
+    expect(t.state.stage).toBe('REVIEWING');
+  });
+
+  it('draws a new code and retries the whole submission after a unique violation', async () => {
+    const t = build({ uploading: true, uniqueViolations: 1 });
+    const id = uploadingOf(t);
+    const model = await t.service.complete(CREATOR, id);
+    expect(model.pieces[0].fileCode).toBe('N00');
+    expect(t.state.codeDraws).toBe(2);
+    expect(t.state.rows[0].status).toBe('SUBMITTED');
+    expect(t.state.approvals).toEqual([id]);
+    expect(t.state.notified).toHaveLength(1);
+  });
+
+  it('gives up after three unique violations without leaving a half submission', async () => {
+    const t = build({ uploading: true, uniqueViolations: 3 });
+    const id = uploadingOf(t);
+    await expect(t.service.complete(CREATOR, id)).rejects.toBeInstanceOf(
+      Prisma.PrismaClientKnownRequestError,
+    );
+    expect(t.state.rows[0].status).toBe('UPLOADING');
+    expect(t.state.stage).toBe('GUIDED');
+    expect(t.state.approvals).toEqual([]);
+  });
+
+  it('completes only once when it is asked twice', async () => {
+    const t = build({ uploading: true });
+    const id = uploadingOf(t);
+    await t.service.complete(CREATOR, id);
+    expect((await refusal(t.service.complete(CREATOR, id))).code).toBe(
+      'CONFLICT',
+    );
+    expect(t.state.approvals).toEqual([id]);
+    expect(t.state.notified).toHaveLength(1);
+  });
+
+  it('refuses to complete after approval, with a pending direction revision, or past the allowance', async () => {
+    const approved = build({ uploading: true, stage: 'GUIDED' });
+    const approvedId = uploadingOf(approved);
+    approved.state.stage = 'APPROVED';
+    expect(
+      (await refusal(approved.service.complete(CREATOR, approvedId))).message,
+    ).toBe('게시가 승인된 뒤에는 초안을 올릴 수 없어요.');
+    const pending = build({ uploading: true, pendingRevision: true });
+    const pendingId = uploadingOf(pending);
+    expect(
+      (await refusal(pending.service.complete(CREATOR, pendingId))).message,
+    ).toBe('기획 방향을 다시 검토 요청한 뒤 초안을 올릴 수 있어요.');
+    expect(pending.state.rows[0].status).toBe('UPLOADING');
+    const spent = build({
+      uploading: true,
+      submitted: 1,
+      stage: 'REVIEWING',
+      scope: 'GUIDE_1',
+    });
+    const spentId = uploadingOf(spent);
+    expect(
+      (await refusal(spent.service.complete(CREATOR, spentId))).message,
+    ).toBe(
+      '합의한 수정 횟수를 다 썼어요. 더 고치려면 브랜드가 수정을 허용해야 해요.',
+    );
+    expect(spent.state.rows[1].status).toBe('UPLOADING');
+    expect(spent.state.approvals).toEqual([]);
+  });
+
+  it('answers 403 to the brand and 404 to a stranger on complete', async () => {
+    const t = build({ uploading: true });
+    const id = uploadingOf(t);
+    expect((await refusal(t.service.complete(BRAND, id))).code).toBe(
+      'FORBIDDEN',
+    );
+    expect((await refusal(t.service.complete(STRANGER, id))).code).toBe(
+      'NOT_FOUND',
+    );
+    expect((await refusal(t.service.complete(CREATOR, 'nope'))).code).toBe(
+      'NOT_FOUND',
+    );
+  });
+
+  it('keeps the submission when the notification or the job cannot be sent', async () => {
+    const t = build({
+      uploading: true,
+      notifyFails: true,
+      scheduleFails: true,
+    });
+    const id = uploadingOf(t);
+    const model = await t.service.complete(CREATOR, id);
+    expect(model.id).toBe(id);
+    expect(t.state.rows[0].status).toBe('SUBMITTED');
+  });
+
+  it('cancels the reaction job of the previous version when v2 is submitted', async () => {
+    const t = build({ stage: 'REVIEWING', scope: 'DRAFT_1', submitted: 1 });
+    const v1 = t.state.rows[0].id;
+    await t.service.create(CREATOR, COLLAB, { pieces: REEL });
+    const v2 = uploadingOf(t);
+    await t.service.complete(CREATOR, v2);
+    expect(t.state.cancelled).toEqual([`draft-react:${v1}`]);
+    expect(t.state.scheduled.map((j) => j.jobKey)).toEqual([
+      `draft-react:${v2}`,
+    ]);
+  });
+
+  it('signs for one hour only for the two parties and only for submitted versions', async () => {
+    const t = build({
+      submitted: 1,
+      uploading: true,
+      stage: 'REVIEWING',
+      scope: 'DRAFT_2',
+    });
+    const submittedId = t.state.rows[0].id;
+    const uploadingId = t.state.rows[1].id;
+    expect(
+      (await refusal(t.service.getVersion(STRANGER, submittedId))).code,
+    ).toBe('NOT_FOUND');
+    expect(t.storage.issuedReadUrls).toHaveLength(0);
+    const model = await t.service.getVersion(BRAND, submittedId);
+    expect(t.storage.issuedReadUrls).toHaveLength(1);
+    expect(t.storage.issuedReadUrls[0]).toMatchObject({
+      bucket: 'drafts',
+      ttlSec: 3600,
+    });
+    expect(model.urlsExpireAt).toBe('2026-11-20T04:00:00.000Z');
+    expect(model.pieces[0].video?.url).toContain('/v1/p1/1-old.mp4');
+    expect(model.isLatest).toBe(true);
+    expect((await refusal(t.service.getVersion(BRAND, uploadingId))).code).toBe(
+      'NOT_FOUND',
+    );
+    expect(
+      (await refusal(t.service.getVersion(CREATOR, uploadingId))).code,
+    ).toBe('NOT_FOUND');
+  });
+
+  it('returns null urls for purged files but keeps the file code', async () => {
+    const t = build({ submitted: 1, stage: 'REVIEWING' });
+    t.state.rows[0].filesPurgedAt = NOW;
+    const model = await t.service.getVersion(CREATOR, t.state.rows[0].id);
+    expect(model.filesPurged).toBe(true);
+    expect(model.urlsExpireAt).toBeNull();
+    expect(model.pieces[0]).toMatchObject({
+      fileCode: 'A11',
+      video: { url: null, durationSec: 20 },
+    });
+    expect(t.storage.issuedReadUrls).toHaveLength(0);
   });
 });

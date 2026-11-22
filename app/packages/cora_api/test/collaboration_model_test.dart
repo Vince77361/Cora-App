@@ -105,6 +105,12 @@ void main() {
       // TODO
     });
 
+    // 기획 방향 검토 요청을 한 번이라도 했다(나만 보는 초안 저장은 아니다). 브랜드 계약만 true가 될 수 있다.
+    // bool guideShared
+    test('to test the property `guideShared`', () async {
+      // TODO
+    });
+
     // String id
     test('to test the property `id`', () async {
       // TODO
@@ -112,6 +118,12 @@ void main() {
 
     // CollaborationKind kind
     test('to test the property `kind`', () async {
+      // TODO
+    });
+
+    // 가장 최근에 제출한 초안 판본 번호. 제출한 초안이 없거나 가게 오퍼면 null.
+    // int latestDraftVersion
+    test('to test the property `latestDraftVersion`', () async {
       // TODO
     });
 

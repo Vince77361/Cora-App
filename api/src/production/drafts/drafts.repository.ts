@@ -141,4 +141,73 @@ export class DraftsRepository {
       include: WITH_PARTS,
     });
   }
+
+  // 올라가는 중인 판본을 제출됨으로 바꾼다. 같은 판본을 두 번 마치려는 요청 중 하나만 1행을 바꾼다.
+  async markSubmitted(
+    id: string,
+    now: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await tx.draftVersion.updateMany({
+      where: { id, status: 'UPLOADING' },
+      data: { status: 'SUBMITTED', submittedAt: now },
+    });
+    return count === 1;
+  }
+
+  // 그 협업에서 이미 쓴 파일 번호(버려진 판본의 편은 번호가 없다).
+  async takenFileCodes(
+    collaborationId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<Set<string>> {
+    const rows = await tx.draftPiece.findMany({
+      where: { collaborationId, fileCode: { not: null } },
+      select: { fileCode: true },
+    });
+    return new Set(rows.flatMap((r) => (r.fileCode ? [r.fileCode] : [])));
+  }
+
+  async setFileCode(
+    pieceId: string,
+    code: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.draftPiece.update({
+      where: { id: pieceId },
+      data: { fileCode: code },
+    });
+  }
+
+  // 광고 표시 확인과 게시 승인 기록의 빈 행. 판본마다 하나다(유니크).
+  async createApproval(
+    draftVersionId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.draftApproval.create({ data: { draftVersionId } });
+  }
+
+  // 협업의 가장 최근 제출 판본 번호. 제출된 판본이 없으면 null.
+  async latestSubmittedVersion(
+    collaborationId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<number | null> {
+    const row = await this.client(tx).draftVersion.aggregate({
+      where: { collaborationId, status: 'SUBMITTED' },
+      _max: { version: true },
+    });
+    return row._max.version;
+  }
+
+  // 이 번호보다 앞선 제출 판본의 id. 새 판본이 제출되면 이전 판본의 반응 알림 작업을 취소하는 데 쓴다.
+  async submittedIdsBefore(
+    collaborationId: string,
+    version: number,
+    tx: Prisma.TransactionClient,
+  ): Promise<string[]> {
+    const rows = await tx.draftVersion.findMany({
+      where: { collaborationId, status: 'SUBMITTED', version: { lt: version } },
+      select: { id: true },
+    });
+    return rows.map((r) => r.id);
+  }
 }

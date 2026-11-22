@@ -372,4 +372,18 @@ export class CollaborationModel {
     description: '브랜드가 더 허용한 수정 횟수. 기본 0.',
   })
   extraRevisionsAllowed!: number;
+
+  @ApiProperty({
+    description:
+      '기획 방향 검토 요청을 한 번이라도 했다(나만 보는 초안 저장은 아니다). 브랜드 계약만 true가 될 수 있다.',
+  })
+  guideShared!: boolean;
+
+  @ApiProperty({
+    type: 'integer',
+    nullable: true,
+    description:
+      '가장 최근에 제출한 초안 판본 번호. 제출한 초안이 없거나 가게 오퍼면 null.',
+  })
+  latestDraftVersion!: number | null;
 }

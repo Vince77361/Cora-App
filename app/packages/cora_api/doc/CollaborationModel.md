@@ -23,8 +23,10 @@ Name | Type | Description | Notes
 **escrowAmount** | **int** | 결제할 때 에스크로에 맡긴 금액(원). 협업이 끝날 때까지 그대로이고, 결제 전이거나 식사권만 있으면 0. | 
 **expectedRefund** | **int** | 예상 환급액(원). 집계 중일 때 사장님에게만 숫자다. | 
 **extraRevisionsAllowed** | **int** | 브랜드가 더 허용한 수정 횟수. 기본 0. | 
+**guideShared** | **bool** | 기획 방향 검토 요청을 한 번이라도 했다(나만 보는 초안 저장은 아니다). 브랜드 계약만 true가 될 수 있다. | 
 **id** | **String** |  | 
 **kind** | [**CollaborationKind**](CollaborationKind.md) |  | 
+**latestDraftVersion** | **int** | 가장 최근에 제출한 초안 판본 번호. 제출한 초안이 없거나 가게 오퍼면 null. | 
 **nextAction** | [**CollaborationNextAction**](CollaborationNextAction.md) | 지금 내가 할 일. RESPOND_TERMS: 최신 조건 판본을 아직 확인하지 않음, SIGN_CONTRACT: 양쪽이 합의해 계약할 차례. 그 밖은 null. | 
 **payoutScheduledFor** | [**DateTime**](DateTime.md) | 지급이 PENDING이고 계좌가 있을 때 송금할 지급일. 크리에이터에게만. | 
 **payoutStatus** | [**PayoutStatus**](PayoutStatus.md) | NONE: 줄 돈이 없음(정산 전이거나 0원), NEEDS_ACCOUNT: 지급 계좌 등록이 필요함(크리에이터에게만), PENDING: 지급일을 기다림, DONE: 지급됨, FAILED: 송금 실패(운영팀이 확인). | 

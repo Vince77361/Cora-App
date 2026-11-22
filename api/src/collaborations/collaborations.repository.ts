@@ -155,6 +155,38 @@ export class CollaborationsRepository {
     return new Map(rows.map((r) => [r.collaborationId, r.termsSnapshot]));
   }
 
+  // 브랜드 협업마다 기획 방향 검토 요청을 한 번이라도 했는가(production_guides.share_count가 1 이상).
+  // 제작 모듈의 표라 이 저장소가 직접 읽는다(R10): 이 모듈은 다른 기능 모듈을 import하지 않는다.
+  async mapGuideShared(collaborationIds: string[]): Promise<Set<string>> {
+    if (collaborationIds.length === 0) return new Set();
+    const rows = await this.prisma.productionGuide.findMany({
+      where: {
+        collaborationId: { in: collaborationIds },
+        shareCount: { gte: 1 },
+      },
+      select: { collaborationId: true },
+    });
+    return new Set(rows.map((r) => r.collaborationId));
+  }
+
+  // 브랜드 협업마다 가장 최근 제출 판본 번호. 제출된 판본이 없는 협업은 맵에 없다.
+  async mapLatestDraftVersions(
+    collaborationIds: string[],
+  ): Promise<Map<string, number>> {
+    if (collaborationIds.length === 0) return new Map();
+    const rows = await this.prisma.draftVersion.groupBy({
+      by: ['collaborationId'],
+      where: { collaborationId: { in: collaborationIds }, status: 'SUBMITTED' },
+      _max: { version: true },
+    });
+    const map = new Map<string, number>();
+    for (const row of rows) {
+      if (row._max.version !== null)
+        map.set(row.collaborationId, row._max.version);
+    }
+    return map;
+  }
+
   // 두 사람 사이(어느 쪽이 맡기는 쪽이든)의 협업을 잠그고 읽는다. 차단과 신고가 쓴다.
   // 잠금 순서는 정산 행 → 오퍼 → 협업이다(운영 명령·결제 승인과 같은 순서): 이 순서로 잡으면 그 길과 서로 기다리지 않는다.
   // 오퍼는 아직 협업이 없는 열린(SENT) 오퍼까지 모두 잠근다. 다른 모듈의 표(정산·오퍼)는 이 저장소가 직접 읽는다(R10).

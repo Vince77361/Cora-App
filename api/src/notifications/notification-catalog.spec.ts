@@ -30,6 +30,18 @@ describe('NOTIFICATION_CATALOG', () => {
     }
   });
 
+  it('renders the draft submitted text as a pen glyph collaboration alert', () => {
+    expect(render('DRAFT_SUBMITTED', '하루 한 컵', { version: 2 })).toBe(
+      '하루 한 컵님이 초안 v2을 올렸어요.',
+    );
+    expect(NOTIFICATION_CATALOG.DRAFT_SUBMITTED).toMatchObject({
+      tab: 'COLLABORATION',
+      switch: 'ESSENTIAL',
+      glyph: 'PEN',
+      requiredParams: { version: 'number' },
+    });
+  });
+
   it('renders the canvas offer text', () => {
     expect(
       render('OFFER_RECEIVED', '한그릇 라멘', {

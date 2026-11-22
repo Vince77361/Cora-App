@@ -35,7 +35,7 @@ export type NotificationTarget = {
     | 'STORE_DETAIL'
     // 기획 가이드(13, id = 협업 id). 검토 요청과 방향 수정 요청 알림이 간다.
     | 'GUIDE'
-    // 초안 검토(14, id = 초안 판본 id). 6번 계획의 초안 알림이 간다.
+    // 초안 검토(14, id = 초안 판본 id). 초안 제출과 댓글·승인 알림이 간다.
     | 'DRAFT_REVIEW';
   id: string | null;
 };
@@ -423,6 +423,16 @@ export const NOTIFICATION_CATALOG: Record<NotificationKind, CatalogEntry> = {
     needsActor: true,
     render: ({ actorName }) =>
       `${josa(actorName ?? OTHER_FALLBACK, '이/가')} 기획 방향 수정을 요청했어요. 대화에서 의견을 확인해 주세요.`,
+  },
+  // 크리에이터가 초안 판본을 올렸다(브랜드에게). 협업 / 끌 수 없음 / PEN(✎). 가는 곳은 초안 검토(14, id = 판본 id).
+  DRAFT_SUBMITTED: {
+    tab: 'COLLABORATION',
+    switch: 'ESSENTIAL',
+    glyph: 'PEN',
+    requiredParams: { version: 'number' },
+    needsActor: true,
+    render: ({ actorName, params }) =>
+      `${actorName ?? CREATOR_FALLBACK}님이 초안 v${params.version ?? 0}을 올렸어요.`,
   },
   // 표 "메시지 요청": 브랜드 / 매칭 / 대화 메시지 / 사진. 누르면 11 메시지 요청(대화방)이 열린다.
   MESSAGE_REQUEST: {

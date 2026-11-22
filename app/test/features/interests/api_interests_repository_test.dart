@@ -127,6 +127,8 @@ Map<String, Object?> _collaboration({
   'conversationId': conversationId,
   'contractStatus': 'NONE',
   'extraRevisionsAllowed': 0,
+  'guideShared': false,
+  'latestDraftVersion': null,
   'cancelRequest': null,
   'counterpart': role == 'COMMISSIONER'
       ? {'name': '서윤의 작은 취향', 'photoUrl': 'https://x/creator.jpg'}

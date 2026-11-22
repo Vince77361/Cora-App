@@ -24,6 +24,8 @@ Map<String, Object?> _json({String stage = 'COUNTING'}) => {
   'conversationId': null,
   'contractStatus': 'NONE',
   'extraRevisionsAllowed': 0,
+  'guideShared': false,
+  'latestDraftVersion': null,
   'cancelRequest': null,
   'counterpart': {'name': '한그릇 라멘', 'photoUrl': 'https://example.test/s.jpg'},
   'countingEndsAt': '2026-11-18T12:00:00.000Z',

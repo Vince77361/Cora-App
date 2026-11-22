@@ -936,6 +936,7 @@ enum NotificationKind {
   BRAND_FIXED_PAID
   GUIDE_REVIEW_REQUESTED
   GUIDE_REVISION_REQUESTED
+  DRAFT_SUBMITTED
 
   @@map("notification_kind")
 }

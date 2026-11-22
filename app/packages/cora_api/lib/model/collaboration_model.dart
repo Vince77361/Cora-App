@@ -28,8 +28,10 @@ class CollaborationModel {
     required this.escrowAmount,
     required this.expectedRefund,
     required this.extraRevisionsAllowed,
+    required this.guideShared,
     required this.id,
     required this.kind,
+    required this.latestDraftVersion,
     required this.nextAction,
     required this.payoutScheduledFor,
     required this.payoutStatus,
@@ -90,9 +92,15 @@ class CollaborationModel {
   /// 브랜드가 더 허용한 수정 횟수. 기본 0.
   int extraRevisionsAllowed;
 
+  /// 기획 방향 검토 요청을 한 번이라도 했다(나만 보는 초안 저장은 아니다). 브랜드 계약만 true가 될 수 있다.
+  bool guideShared;
+
   String id;
 
   CollaborationKind kind;
+
+  /// 가장 최근에 제출한 초안 판본 번호. 제출한 초안이 없거나 가게 오퍼면 null.
+  int? latestDraftVersion;
 
   /// 지금 내가 할 일. RESPOND_TERMS: 최신 조건 판본을 아직 확인하지 않음, SIGN_CONTRACT: 양쪽이 합의해 계약할 차례. 그 밖은 null.
   CollaborationNextAction? nextAction;
@@ -153,8 +161,10 @@ class CollaborationModel {
           other.escrowAmount == escrowAmount &&
           other.expectedRefund == expectedRefund &&
           other.extraRevisionsAllowed == extraRevisionsAllowed &&
+          other.guideShared == guideShared &&
           other.id == id &&
           other.kind == kind &&
+          other.latestDraftVersion == latestDraftVersion &&
           other.nextAction == nextAction &&
           other.payoutScheduledFor == payoutScheduledFor &&
           other.payoutStatus == payoutStatus &&
@@ -188,8 +198,10 @@ class CollaborationModel {
       (escrowAmount.hashCode) +
       (expectedRefund == null ? 0 : expectedRefund!.hashCode) +
       (extraRevisionsAllowed.hashCode) +
+      (guideShared.hashCode) +
       (id.hashCode) +
       (kind.hashCode) +
+      (latestDraftVersion == null ? 0 : latestDraftVersion!.hashCode) +
       (nextAction == null ? 0 : nextAction!.hashCode) +
       (payoutScheduledFor == null ? 0 : payoutScheduledFor!.hashCode) +
       (payoutStatus.hashCode) +
@@ -207,7 +219,7 @@ class CollaborationModel {
 
   @override
   String toString() =>
-      'CollaborationModel[brandProgress=$brandProgress, campaign=$campaign, campaignBudgetLeft=$campaignBudgetLeft, canCancel=$canCancel, canRequestCancel=$canRequestCancel, cancelRequest=$cancelRequest, contractStatus=$contractStatus, conversationId=$conversationId, counterpart=$counterpart, countingEndsAt=$countingEndsAt, currentViews=$currentViews, earnedSoFar=$earnedSoFar, escrowAmount=$escrowAmount, expectedRefund=$expectedRefund, extraRevisionsAllowed=$extraRevisionsAllowed, id=$id, kind=$kind, nextAction=$nextAction, payoutScheduledFor=$payoutScheduledFor, payoutStatus=$payoutStatus, role=$role, securedAmount=$securedAmount, settlement=$settlement, stage=$stage, steps=$steps, store=$store, submitDueAt=$submitDueAt, submittedUrl=$submittedUrl, terms=$terms, title=$title, viewReportStatus=$viewReportStatus]';
+      'CollaborationModel[brandProgress=$brandProgress, campaign=$campaign, campaignBudgetLeft=$campaignBudgetLeft, canCancel=$canCancel, canRequestCancel=$canRequestCancel, cancelRequest=$cancelRequest, contractStatus=$contractStatus, conversationId=$conversationId, counterpart=$counterpart, countingEndsAt=$countingEndsAt, currentViews=$currentViews, earnedSoFar=$earnedSoFar, escrowAmount=$escrowAmount, expectedRefund=$expectedRefund, extraRevisionsAllowed=$extraRevisionsAllowed, guideShared=$guideShared, id=$id, kind=$kind, latestDraftVersion=$latestDraftVersion, nextAction=$nextAction, payoutScheduledFor=$payoutScheduledFor, payoutStatus=$payoutStatus, role=$role, securedAmount=$securedAmount, settlement=$settlement, stage=$stage, steps=$steps, store=$store, submitDueAt=$submitDueAt, submittedUrl=$submittedUrl, terms=$terms, title=$title, viewReportStatus=$viewReportStatus]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -262,8 +274,14 @@ class CollaborationModel {
       json[r'expectedRefund'] = null;
     }
     json[r'extraRevisionsAllowed'] = this.extraRevisionsAllowed;
+    json[r'guideShared'] = this.guideShared;
     json[r'id'] = this.id;
     json[r'kind'] = this.kind;
+    if (this.latestDraftVersion != null) {
+      json[r'latestDraftVersion'] = this.latestDraftVersion;
+    } else {
+      json[r'latestDraftVersion'] = null;
+    }
     if (this.nextAction != null) {
       json[r'nextAction'] = this.nextAction;
     } else {
@@ -371,6 +389,10 @@ class CollaborationModel {
             'Required key "CollaborationModel[extraRevisionsAllowed]" is missing from JSON.');
         assert(json[r'extraRevisionsAllowed'] != null,
             'Required key "CollaborationModel[extraRevisionsAllowed]" has a null value in JSON.');
+        assert(json.containsKey(r'guideShared'),
+            'Required key "CollaborationModel[guideShared]" is missing from JSON.');
+        assert(json[r'guideShared'] != null,
+            'Required key "CollaborationModel[guideShared]" has a null value in JSON.');
         assert(json.containsKey(r'id'),
             'Required key "CollaborationModel[id]" is missing from JSON.');
         assert(json[r'id'] != null,
@@ -379,6 +401,8 @@ class CollaborationModel {
             'Required key "CollaborationModel[kind]" is missing from JSON.');
         assert(json[r'kind'] != null,
             'Required key "CollaborationModel[kind]" has a null value in JSON.');
+        assert(json.containsKey(r'latestDraftVersion'),
+            'Required key "CollaborationModel[latestDraftVersion]" is missing from JSON.');
         assert(json.containsKey(r'nextAction'),
             'Required key "CollaborationModel[nextAction]" is missing from JSON.');
         assert(json.containsKey(r'payoutScheduledFor'),
@@ -439,8 +463,10 @@ class CollaborationModel {
         expectedRefund: mapValueOfType<int>(json, r'expectedRefund'),
         extraRevisionsAllowed:
             mapValueOfType<int>(json, r'extraRevisionsAllowed')!,
+        guideShared: mapValueOfType<bool>(json, r'guideShared')!,
         id: mapValueOfType<String>(json, r'id')!,
         kind: CollaborationKind.fromJson(json[r'kind'])!,
+        latestDraftVersion: mapValueOfType<int>(json, r'latestDraftVersion'),
         nextAction: CollaborationNextAction.fromJson(json[r'nextAction']),
         payoutScheduledFor: mapDateTime(json, r'payoutScheduledFor', r''),
         payoutStatus: PayoutStatus.fromJson(json[r'payoutStatus'])!,
@@ -527,8 +553,10 @@ class CollaborationModel {
     'escrowAmount',
     'expectedRefund',
     'extraRevisionsAllowed',
+    'guideShared',
     'id',
     'kind',
+    'latestDraftVersion',
     'nextAction',
     'payoutScheduledFor',
     'payoutStatus',

@@ -5,6 +5,7 @@ import { CollaborationsModule } from '../collaborations/collaborations.module';
 import { ContractsModule } from '../contracts/contracts.module';
 import { CreatorsModule } from '../creators/creators.module';
 import { IntegrationsModule } from '../integrations/integrations.module';
+import { JobsModule } from '../jobs/jobs.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PrinciplesModule } from '../principles/principles.module';
 import {
@@ -28,6 +29,7 @@ import { GuidesService } from './guides/guides.service';
     CreatorsModule,
     NotificationsModule,
     IntegrationsModule,
+    JobsModule,
   ],
   controllers: [
     GuidesController,
