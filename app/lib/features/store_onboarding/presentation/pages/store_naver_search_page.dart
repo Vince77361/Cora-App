@@ -130,6 +130,7 @@ class _StoreNaverSearchPageState extends ConsumerState<StoreNaverSearchPage> {
         ? _Mode.input
         : (s.isEmpty ? _Mode.empty : _Mode.results);
     final results = mode == _Mode.results;
+    final busy = s.creating || s.searching;
     // 홈 표시줄이 있는 기기는 그 높이를 따른다. 없는 기기는 캔버스 값이다(N2는 30, 나머지는 22).
     final bottom = math.max(
       results ? 30.0 : 22.0,
@@ -175,10 +176,14 @@ class _StoreNaverSearchPageState extends ConsumerState<StoreNaverSearchPage> {
                     ),
                     _Mode.results => _ResultsBody(
                       state: s,
-                      onRetry: vm.reset,
-                      onPick: vm.select,
+                      // 만드는 중에는 다시 찾거나 다른 후보를 고를 수 없다(뷰모델도 같이 막는다).
+                      onRetry: busy ? null : vm.reset,
+                      onPick: busy ? null : vm.select,
                     ),
-                    _Mode.empty => _EmptyBody(state: s, onRetry: vm.reset),
+                    _Mode.empty => _EmptyBody(
+                      state: s,
+                      onRetry: busy ? null : vm.reset,
+                    ),
                   },
                 ),
               ),
@@ -210,7 +215,7 @@ class _StoreNaverSearchPageState extends ConsumerState<StoreNaverSearchPage> {
                       _Mode.empty => _PillButton(
                         key: const ValueKey('storeNaver.primary'),
                         label: StoreNaverSearchPage.retryLabel,
-                        onPressed: vm.reset,
+                        onPressed: busy ? null : vm.reset,
                       ),
                       _Mode.results => _PillButton(
                         key: const ValueKey('storeNaver.primary'),
@@ -475,7 +480,7 @@ class _SummaryRow extends StatelessWidget {
   const _SummaryRow({required this.query, required this.onRetry});
 
   final ({String name, String? area})? query;
-  final VoidCallback onRetry;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -519,9 +524,11 @@ class _SummaryRow extends StatelessWidget {
               ),
             ),
           ),
+          // 글자의 의미는 ExcludeSemantics가 지우니 이름은 label로 직접 준다.
           Semantics(
             container: true,
             button: true,
+            label: StoreNaverSearchPage.retryLabel,
             onTap: onRetry,
             child: ExcludeSemantics(
               child: CoraPressable(
@@ -564,8 +571,8 @@ class _ResultsBody extends StatelessWidget {
   });
 
   final StoreNaverSearchState state;
-  final VoidCallback onRetry;
-  final ValueChanged<String> onPick;
+  final VoidCallback? onRetry;
+  final ValueChanged<String>? onPick;
 
   @override
   Widget build(BuildContext context) {
@@ -614,7 +621,9 @@ class _ResultsBody extends StatelessWidget {
                     key: ValueKey('storeNaver.result.${place.placeKey}'),
                     place: place,
                     selected: place.placeKey == state.selectedKey,
-                    onTap: () => onPick(place.placeKey),
+                    onTap: onPick == null
+                        ? null
+                        : () => onPick!(place.placeKey),
                   ),
               ],
             ),
@@ -638,11 +647,11 @@ class _ResultRow extends StatelessWidget {
 
   final NaverPlace place;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   /// 화면 읽기 프로그램용 한 줄(캔버스 `aria-label`): 이름 · 지점 · 업종 · 주소.
   String get _semanticLabel => [
-    place.name,
+    place.baseName,
     if (_hasText(place.branchLabel)) place.branchLabel!,
     if (_hasText(place.category)) place.category!,
     place.address,
@@ -688,7 +697,7 @@ class _ResultRow extends StatelessWidget {
                           TextSpan(
                             style: nameStyle,
                             children: [
-                              TextSpan(text: place.name),
+                              TextSpan(text: place.baseName),
                               if (_hasText(place.branchLabel))
                                 WidgetSpan(
                                   alignment: PlaceholderAlignment.baseline,
@@ -786,7 +795,7 @@ class _EmptyBody extends StatelessWidget {
   const _EmptyBody({required this.state, required this.onRetry});
 
   final StoreNaverSearchState state;
-  final VoidCallback onRetry;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -858,9 +867,11 @@ class _SubLinks extends StatelessWidget {
       decoration: TextDecoration.underline,
       decorationColor: c.text,
     );
+    // 글자의 의미는 ExcludeSemantics가 지우니 이름은 label로 직접 준다.
     Widget link(String label, VoidCallback? onTap) => Semantics(
       container: true,
       button: true,
+      label: label,
       onTap: onTap,
       child: ExcludeSemantics(
         child: GestureDetector(

@@ -21,6 +21,7 @@ class _PublishingStores extends FakeStoreRepository {
   _PublishingStores({super.store});
 
   bool failPublish = false;
+  StoreFailure publishFailure = const StoreFailure();
   final calls = <String>[];
 
   @override
@@ -32,7 +33,7 @@ class _PublishingStores extends FakeStoreRepository {
   @override
   Future<MyStore> publish() async {
     calls.add('publish');
-    if (failPublish) throw const StoreFailure();
+    if (failPublish) throw publishFailure;
     return store = sampleStore(
       status: StoreStatus.published,
       step: StoreOnboardingStep.done,
@@ -162,6 +163,39 @@ void main() {
     stores.failPublish = false;
     await _tapAndSettle(tester, '이 조건으로 공개하기');
     expect(currentPath(tester), AppRoutes.store);
+  });
+
+  testWidgets('shows the taken message when publishing hits place taken', (
+    tester,
+  ) async {
+    final stores = await _openTerms(tester);
+    stores
+      ..failPublish = true
+      ..publishFailure = const StoreFailure(
+        isConflict: true,
+        isPlaceTaken: true,
+      );
+    await _tapAndSettle(tester, '다음');
+    await _tapAndSettle(tester, '검토하고 보내기');
+
+    await _tapAndSettle(tester, '이 조건으로 공개하기');
+
+    // N4 시트와 같은 제목·본문이 이 화면의 기존 실패 안내 자리에 나온다.
+    expect(currentPath(tester), AppRoutes.storeOnboardingTerms);
+    expect(find.text('3 / 3'), findsOneWidget);
+    expect(find.textContaining('이미 Cora에 등록된 가게예요.'), findsOneWidget);
+    expect(
+      find.textContaining('같은 가게가 다른 계정으로 먼저 등록돼 있어요. 내 가게가 맞다면 문의해 주세요.'),
+      findsOneWidget,
+    );
+    expect(find.text('가게를 공개하지 못했어요. 다시 시도해 주세요.'), findsNothing);
+    expect(find.text('이 조건으로 공개하기'), findsOneWidget);
+
+    // 다른 실패는 그대로 기존 문구다.
+    stores.publishFailure = const StoreFailure(isConflict: true);
+    await _tapAndSettle(tester, '이 조건으로 공개하기');
+    expect(find.text('가게를 공개하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(find.textContaining('이미 Cora에 등록된 가게예요.'), findsNothing);
   });
 
   testWidgets('goes back from the review to the budget and the format keeps', (

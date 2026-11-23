@@ -75,6 +75,21 @@ Color? _fill(WidgetTester tester, Finder within) {
 Color? _textColor(WidgetTester tester, Finder text) =>
     tester.widget<Text>(text).style?.color;
 
+/// 후보 줄의 이름 글자(지점 알약을 뺀 글자) 목록.
+List<String> _nameLines() => [
+  for (final widget in find.byType(Text).evaluate().map((e) => e.widget))
+    if (widget is Text && widget.textSpan != null)
+      widget.textSpan!.toPlainText(includePlaceholders: false),
+];
+
+bool _isButton(WidgetTester tester, Finder finder) =>
+    tester.getSemantics(finder).getSemanticsData().flagsCollection.isButton;
+
+bool _canTap(WidgetTester tester, Finder finder) => tester
+    .getSemantics(finder)
+    .getSemanticsData()
+    .hasAction(ui.SemanticsAction.tap);
+
 Future<void> _open(WidgetTester tester, {FakeStoreRepository? stores}) =>
     pumpStoreApp(tester, stores: stores ?? FakeStoreRepository());
 
@@ -173,6 +188,7 @@ void main() {
         );
         expect(_fill(tester, _primary()), colors.subtleAction);
         expect(_textColor(tester, find.text('네이버에서 찾기')), colors.textSecondary);
+        // 아래 16진수는 시안(N1, DarkN1)의 CSS 변수 값이다. 토큰이 시안에서 벗어나면 알리려고 일부러 다시 적었다.
         expect(
           colors.surface,
           dark ? const Color(0xFF1C1E22) : const Color(0xFFF8F9FA),
@@ -368,6 +384,159 @@ void main() {
       expect(find.text('달빛 공방'), findsOneWidget);
     });
   }
+
+  testWidgets(
+    'shows the base name with one branch chip when the title carries the tail',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      // 실제 응답 모양: name `한그릇 라멘 성수점`, branchLabel `성수점`.
+      final stores = FakeStoreRepository()..naverPlaces = sampleNaverPlaces;
+      await _open(tester, stores: stores);
+
+      await _search(tester, name: '한그릇 라멘');
+
+      expect(find.text('같은 이름의 가게가 2곳 있어요. 내 가게를 골라 주세요.'), findsOneWidget);
+      // 이름 줄은 지점을 뗀 이름이고, 지점은 알약 하나로만 보인다.
+      expect(_nameLines(), ['한그릇 라멘', '한그릇 라멘']);
+      expect(find.text('성수점'), findsOneWidget);
+      expect(find.text('합정점'), findsOneWidget);
+      expect(find.textContaining('한그릇 라멘 성수점'), findsNothing);
+      expect(
+        tester.getSemantics(_row(sampleNaverPlaces[0])).label,
+        '한그릇 라멘 성수점 라멘 서울 성동구 성수이로 100',
+      );
+      semantics.dispose();
+    },
+  );
+
+  testWidgets(
+    'keeps the name when the branch label is missing or does not match',
+    (tester) async {
+      final stores = FakeStoreRepository()
+        ..naverPlaces = const [
+          NaverPlace(
+            placeKey: 'p1',
+            name: '스타벅스 성수역점',
+            address: '서울 성동구 아차산로 1',
+            branchLabel: '성수역점',
+          ),
+          // 지점 라벨이 없다.
+          NaverPlace(
+            placeKey: 'p2',
+            name: '스타벅스 서울숲',
+            address: '서울 성동구 서울숲길 2',
+          ),
+          // 꼬리가 이름과 안 맞는다.
+          NaverPlace(
+            placeKey: 'p3',
+            name: '스타벅스 뚝섬',
+            address: '서울 성동구 뚝섬로 3',
+            branchLabel: '뚝섬역점',
+          ),
+        ];
+      await _open(tester, stores: stores);
+
+      await _search(tester, name: '스타벅스');
+
+      expect(_nameLines(), ['스타벅스', '스타벅스 서울숲', '스타벅스 뚝섬']);
+      expect(find.text('성수역점'), findsOneWidget);
+      expect(find.text('뚝섬역점'), findsOneWidget);
+      // 이름이 모두 달라 지점 안내는 없다.
+      expect(find.text('내 가게를 골라 주세요.'), findsOneWidget);
+    },
+  );
+
+  testWidgets('exposes the links and retry as labeled buttons', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final hold = Completer<void>();
+    final stores = FakeStoreRepository()..holdNaverSearch = hold;
+    await _open(tester, stores: stores);
+
+    // 켜진 상태(N1).
+    for (final label in ['링크로 시작하기', '직접 입력']) {
+      expect(find.bySemanticsLabel(label), findsOneWidget);
+      expect(_isButton(tester, find.bySemanticsLabel(label)), isTrue);
+      expect(_canTap(tester, find.bySemanticsLabel(label)), isTrue);
+    }
+
+    // 찾는 중에는 같은 이름으로 읽히지만 누를 수 없다.
+    await tester.enterText(_name(), '한그릇 라멘');
+    await tester.pump();
+    await tester.tap(find.text('네이버에서 찾기'));
+    await tester.pump();
+    for (final label in ['링크로 시작하기', '직접 입력']) {
+      expect(_isButton(tester, find.bySemanticsLabel(label)), isTrue);
+      expect(_canTap(tester, find.bySemanticsLabel(label)), isFalse);
+    }
+    hold.complete();
+    await tester.pumpAndSettle();
+
+    // 결과(N2)의 위쪽 `다시 찾기`.
+    expect(find.bySemanticsLabel('다시 찾기'), findsOneWidget);
+    expect(_isButton(tester, find.bySemanticsLabel('다시 찾기')), isTrue);
+    expect(_canTap(tester, find.bySemanticsLabel('다시 찾기')), isTrue);
+
+    // 결과 없음(N3): 위쪽 줄과 아래 버튼, 두 줄 링크가 모두 이름을 가진다.
+    stores.naverPlaces = const [];
+    await tester.tap(find.bySemanticsLabel('다시 찾기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('네이버에서 찾기'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('다시 찾기'), findsNWidgets(2));
+    expect(find.bySemanticsLabel('링크로 시작하기'), findsOneWidget);
+    expect(find.bySemanticsLabel('직접 입력'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('ignores retry and selection while creating', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final hold = Completer<void>();
+    final stores = FakeStoreRepository()
+      ..naverPlaces = sampleNaverPlaces
+      ..holdCreateFromNaver = hold;
+    await _open(tester, stores: stores);
+    await _search(tester, name: '한그릇 라멘');
+    await tester.tap(find.text('성수점'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('이 가게로 페이지 만들기'));
+    await tester.pump();
+    expect(find.text('가게 페이지를 만드는 중이에요'), findsOneWidget);
+
+    // 만드는 동안 `다시 찾기`와 다른 후보 줄은 눌러도 아무 일이 없고 누를 수 없는 것으로 읽힌다.
+    expect(_canTap(tester, find.bySemanticsLabel('다시 찾기')), isFalse);
+    expect(_canTap(tester, _row(sampleNaverPlaces[1])), isFalse);
+    await tester.tap(find.text('다시 찾기'));
+    await tester.pump();
+    await tester.tap(find.text('합정점'));
+    await tester.pump();
+
+    expect(find.text('2곳을 찾았어요'), findsOneWidget);
+    expect(find.text('네이버에서 내 가게를 찾아요.'), findsNothing);
+    expect(
+      tester
+          .getSemantics(_row(sampleNaverPlaces[0]))
+          .getSemanticsData()
+          .flagsCollection
+          .isChecked,
+      ui.CheckedState.isTrue,
+    );
+    expect(
+      tester
+          .getSemantics(_row(sampleNaverPlaces[1]))
+          .getSemanticsData()
+          .flagsCollection
+          .isChecked,
+      ui.CheckedState.isFalse,
+    );
+
+    hold.complete();
+    await tester.pumpAndSettle();
+    // 보낸 후보 그대로 만들어지고 A3으로 간다.
+    expect(stores.naverCreates.single.placeKey, sampleNaverPlaces[0].placeKey);
+    expect(topPath(tester), AppRoutes.storeOnboardingPage);
+    semantics.dispose();
+  });
 
   testWidgets('opens the two links below from the first screen', (
     tester,
@@ -653,41 +822,43 @@ void main() {
   for (final dark in [false, true]) {
     final mode = dark ? 'dark' : 'light';
 
-    testWidgets('renders the four screens for a visual check ($mode)', (
-      tester,
-    ) async {
-      if (Platform.environment['SHOTS'] != '1') return;
-      if (dark) _useDark(tester);
-      final stores = FakeStoreRepository()
-        ..naverPlaces = _canvasResults
-        ..createFromNaverFailure = const StoreFailure(
-          isConflict: true,
-          isPlaceTaken: true,
-        );
-      await _open(tester, stores: stores);
-      // 시안과 같은 390 x 844로 맞춘다.
-      useCanvasPhone(tester);
-      await tester.pumpAndSettle();
-      await _shot(tester, 'n1_$mode');
+    // 눈으로 시안과 대조할 때만 돈다(`SHOTS=1`). 환경 변수가 없으면 건너뛴 것으로 보인다.
+    testWidgets(
+      'renders the four screens for a visual check ($mode)',
+      (tester) async {
+        if (dark) _useDark(tester);
+        final stores = FakeStoreRepository()
+          ..naverPlaces = _canvasResults
+          ..createFromNaverFailure = const StoreFailure(
+            isConflict: true,
+            isPlaceTaken: true,
+          );
+        await _open(tester, stores: stores);
+        // 시안과 같은 390 x 844로 맞춘다.
+        useCanvasPhone(tester);
+        await tester.pumpAndSettle();
+        await _shot(tester, 'n1_$mode');
 
-      await _search(tester, name: '한그릇');
-      await tester.tap(find.text('성수점'));
-      await tester.pumpAndSettle();
-      await _shot(tester, 'n2_$mode');
+        await _search(tester, name: '한그릇');
+        await tester.tap(find.text('성수점'));
+        await tester.pumpAndSettle();
+        await _shot(tester, 'n2_$mode');
 
-      await tester.tap(find.text('이 가게로 페이지 만들기'));
-      await tester.pumpAndSettle();
-      await _shot(tester, 'n4_$mode');
-      await tester.tap(find.text('닫기'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('이 가게로 페이지 만들기'));
+        await tester.pumpAndSettle();
+        await _shot(tester, 'n4_$mode');
+        await tester.tap(find.text('닫기'));
+        await tester.pumpAndSettle();
 
-      stores.naverPlaces = const [];
-      await tester.tap(find.text('다시 찾기'));
-      await tester.pumpAndSettle();
-      await tester.enterText(_name(), '달빛 공방');
-      await tester.tap(find.text('네이버에서 찾기'));
-      await tester.pumpAndSettle();
-      await _shot(tester, 'n3_$mode');
-    });
+        stores.naverPlaces = const [];
+        await tester.tap(find.text('다시 찾기'));
+        await tester.pumpAndSettle();
+        await tester.enterText(_name(), '달빛 공방');
+        await tester.tap(find.text('네이버에서 찾기'));
+        await tester.pumpAndSettle();
+        await _shot(tester, 'n3_$mode');
+      },
+      skip: Platform.environment['SHOTS'] != '1',
+    );
   }
 }

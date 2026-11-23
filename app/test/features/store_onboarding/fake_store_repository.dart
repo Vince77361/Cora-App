@@ -81,11 +81,12 @@ const sampleBranches = [
   ),
 ];
 
-/// 네이버 검색 후보 견본(`한그릇 라멘` 성수점·합정점).
+/// 네이버 검색 후보 견본(`한그릇 라멘` 성수점·합정점). 실제 응답처럼 `name`이 제목 전체이고 `branchLabel`은
+/// 그 이름 끝의 꼬리다(서버 `naver-place.mapper`).
 const sampleNaverPlaces = [
   NaverPlace(
     placeKey: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-    name: '한그릇 라멘',
+    name: '한그릇 라멘 성수점',
     category: '라멘',
     address: '서울 성동구 성수이로 100',
     neighborhood: '성수동2가',
@@ -95,7 +96,7 @@ const sampleNaverPlaces = [
   ),
   NaverPlace(
     placeKey: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-    name: '한그릇 라멘',
+    name: '한그릇 라멘 합정점',
     category: '라멘',
     address: '서울 마포구 양화로 45',
     neighborhood: '합정동',

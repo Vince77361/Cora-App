@@ -334,6 +334,17 @@ void main() {
       expect(store.name, '한그릇 라멘');
     });
 
+    test('createFromNaver sends the area as null when none is given', () async {
+      final fake = FakeHttpClient()..body = _storeJson();
+
+      await _stores(fake).createFromNaver(name: '한그릇 라멘', placeKey: 'a' * 32);
+
+      // 생성된 클라이언트가 `area`를 빼지 않고 명시적 null로 보낸다. 서버 DTO는 `@IsOptional()`이라
+      // null을 받아들인다(`create-from-naver.dto.ts`). 이 모양이 바뀌면 서버와 다시 맞춰 봐야 한다.
+      final body = _bodyOf(fake.requests.single);
+      expect(body, {'name': '한그릇 라멘', 'area': null, 'placeKey': 'a' * 32});
+    });
+
     test('maps address and naverFilledFields into MyStore', () async {
       final fake = FakeHttpClient()
         ..body = _storeJson(
@@ -406,6 +417,23 @@ void main() {
               .having((e) => e.isPlaceTaken, 'placeTaken', false),
         ),
       );
+    });
+
+    test('update sends an empty address so the server clears it', () async {
+      final fake = FakeHttpClient()..body = _storeJson();
+
+      await _stores(fake).update(const StoreEdit(address: ''));
+
+      // null은 빼고 빈 글자는 보낸다(서버 `blankToNull`이 지운다).
+      expect(_bodyOf(fake.requests.single), {'address': ''});
+    });
+
+    test('update leaves the address out when it is null', () async {
+      final fake = FakeHttpClient()..body = _storeJson();
+
+      await _stores(fake).update(const StoreEdit(name: '한그릇 라멘'));
+
+      expect(_bodyOf(fake.requests.single), {'name': '한그릇 라멘'});
     });
 
     test('update sends the address when given', () async {

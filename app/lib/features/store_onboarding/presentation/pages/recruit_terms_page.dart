@@ -15,7 +15,9 @@ import '../../../offer_terms/presentation/pages/reward_budget_page.dart';
 import '../../../offer_terms/presentation/viewmodels/proposal_draft_view_model.dart';
 import '../../../offer_terms/presentation/widgets/format_step.dart';
 import '../../../server_config/presentation/viewmodels/server_config_view_model.dart';
+import '../../domain/store_repository.dart';
 import '../viewmodels/my_store_view_model.dart';
+import 'store_naver_search_page.dart';
 
 /// 모집 조건(등록 마지막 단계). 형식(이 화면) → 보상·예산 설정(F1) → 보내기 전 검토(F2)를 거쳐, F2의
 /// `이 조건으로 공개하기`가 조건을 저장하고 가게를 공개한다. 공개하면 사장님 홈으로 간다.
@@ -28,6 +30,11 @@ class RecruitTermsPage extends ConsumerWidget {
   static const nextLabel = '다음';
   static const publishFailed = '가게를 공개하지 못했어요. 다시 시도해 주세요.';
   static const loadFailed = '모집 조건을 불러오지 못했어요.';
+
+  /// 공개 때 다른 계정이 먼저 공개한 가게라는 답(409 `PLACE_TAKEN`)을 받으면 보이는 문구. 네이버로
+  /// 찾기의 N4 시트와 같은 제목·본문이다(캔버스 밖: 이 화면에 놓는 것만 설계 4.4 ②).
+  static const placeTaken =
+      '${StoreNaverSearchPage.takenTitle}\n${StoreNaverSearchPage.takenBody}';
   static const target = RecruitTarget();
 
   /// 조건을 저장하고 공개한다. 공개만 실패해도 다시 누르면 저장부터 다시 하지만, 같은 값을
@@ -39,7 +46,14 @@ class RecruitTermsPage extends ConsumerWidget {
   ) async {
     final store = ref.read(myStoreViewModelProvider.notifier);
     await store.setDefaultTerms(terms);
-    await store.publish();
+    try {
+      await store.publish();
+    } on StoreFailure catch (error) {
+      // 같은 요청을 몇 번 눌러도 같은 409라서 일반 실패 문구 대신 이유를 알려 준다. 보내는 쪽이 준
+      // 문구는 F2가 기존 실패 안내 자리에 그대로 보인다.
+      if (error.isPlaceTaken) throw const ProposalSendFailure(placeTaken);
+      rethrow;
+    }
     if (context.mounted) context.go(AppRoutes.store);
   }
 

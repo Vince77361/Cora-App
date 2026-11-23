@@ -150,6 +150,51 @@ void main() {
     expect(_state(c).sameNameCount, 3);
   });
 
+  test(
+    'counts same-name results by the name without the branch tail',
+    () async {
+      // 실제 응답은 name이 제목 전체이고 branchLabel이 그 끝의 꼬리다.
+      final c = await _open();
+      _vm(c).setName('한그릇 라멘');
+      await _vm(c).search();
+
+      expect(_state(c).results!.map((p) => p.name).toSet(), hasLength(2));
+      expect(_state(c).sameNameCount, 2);
+    },
+  );
+
+  test('counts a branchless result by its own name', () async {
+    final stores = FakeStoreRepository()
+      ..naverPlaces = [
+        const NaverPlace(
+          placeKey: 'k1',
+          name: '스타벅스 성수역점',
+          address: '서울 성동구 아차산로 1',
+          branchLabel: '성수역점',
+        ),
+        const NaverPlace(
+          placeKey: 'k2',
+          name: '스타벅스 뚝섬점',
+          address: '서울 성동구 아차산로 2',
+          branchLabel: '뚝섬점',
+        ),
+        // 지점 라벨이 없는 후보와 꼬리가 이름과 안 맞는 후보는 이름 그대로 센다.
+        _place('k3', '스타벅스'),
+        const NaverPlace(
+          placeKey: 'k4',
+          name: '스타벅스 서울숲',
+          address: '서울 성동구 아차산로 4',
+          branchLabel: '서울숲점',
+        ),
+      ];
+    final c = await _open(stores: stores);
+    _vm(c).setName('스타벅스');
+    await _vm(c).search();
+
+    // 앞의 둘과 라벨 없는 하나가 모두 `스타벅스`다.
+    expect(_state(c).sameNameCount, 3);
+  });
+
   test('counts one when every result has a different name', () async {
     final stores = FakeStoreRepository()
       ..naverPlaces = [_place('k1', '한그릇 라멘'), _place('k2', '한그릇 분식')];
@@ -208,7 +253,11 @@ void main() {
       stores.naverCreates.single.placeKey,
       sampleNaverPlaces.first.placeKey,
     );
-    expect(c.read(myStoreViewModelProvider).requireValue?.name, '한그릇 라멘');
+    // 가게 이름은 서버가 후보의 제목 전체로 정한다(지점 꼬리 포함).
+    expect(
+      c.read(myStoreViewModelProvider).requireValue?.name,
+      sampleNaverPlaces.first.name,
+    );
     expect(_state(c).creating, isFalse);
     expect(_state(c).problem, isNull);
     // 뒤로 오면 결과와 고른 후보가 그대로다.
@@ -329,6 +378,58 @@ void main() {
       expect(_state(c).results, sampleNaverPlaces);
     },
   );
+
+  test('ignores retry and selection while creating', () async {
+    final hold = Completer<void>();
+    final stores = FakeStoreRepository()..holdCreateFromNaver = hold;
+    final c = await _open(stores: stores);
+    _vm(c).setName('한그릇 라멘');
+    await _vm(c).search();
+    _vm(c).select(sampleNaverPlaces.first.placeKey);
+
+    final pending = _vm(c).create();
+    await Future<void>.delayed(Duration.zero);
+    expect(_state(c).creating, isTrue);
+
+    // 보낸 키와 화면의 체크가 달라지거나 결과가 지워지면 안 된다.
+    _vm(c).select(sampleNaverPlaces[1].placeKey);
+    expect(_state(c).selectedKey, sampleNaverPlaces.first.placeKey);
+    _vm(c).reset();
+    expect(_state(c).results, sampleNaverPlaces);
+    expect(_state(c).selectedKey, sampleNaverPlaces.first.placeKey);
+    expect(_state(c).lastQuery, isNotNull);
+
+    hold.complete();
+    expect(await pending, isTrue);
+    // 끝난 뒤에는 다시 고르고 되돌릴 수 있다.
+    _vm(c).select(sampleNaverPlaces[1].placeKey);
+    expect(_state(c).selectedKey, sampleNaverPlaces[1].placeKey);
+    _vm(c).reset();
+    expect(_state(c).results, isNull);
+  });
+
+  test('ignores retry and selection while searching', () async {
+    final stores = FakeStoreRepository();
+    final c = await _open(stores: stores);
+    _vm(c).setName('한그릇 라멘');
+    await _vm(c).search();
+    _vm(c).select(sampleNaverPlaces.first.placeKey);
+
+    final hold = Completer<void>();
+    stores.holdNaverSearch = hold;
+    final pending = _vm(c).search();
+    await Future<void>.delayed(Duration.zero);
+    expect(_state(c).searching, isTrue);
+
+    _vm(c).select(sampleNaverPlaces[1].placeKey);
+    expect(_state(c).selectedKey, sampleNaverPlaces.first.placeKey);
+    _vm(c).reset();
+    expect(_state(c).results, sampleNaverPlaces);
+
+    hold.complete();
+    await pending;
+    expect(_state(c).searching, isFalse);
+  });
 
   test('reset goes back to the input and keeps what was typed', () async {
     final c = await _open();

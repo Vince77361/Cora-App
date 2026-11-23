@@ -74,7 +74,8 @@ class StoreNaverSearchState {
     if (found == null || found.isEmpty) return 0;
     final counts = <String, int>{};
     for (final place in found) {
-      final key = place.name.replaceAll(RegExp(r'\s+'), '').toLowerCase();
+      // 실제 응답의 이름에는 지점 꼬리가 붙어 있으니 뗀 이름으로 센다.
+      final key = place.baseName.replaceAll(RegExp(r'\s+'), '').toLowerCase();
       counts[key] = (counts[key] ?? 0) + 1;
     }
     return counts.values.reduce((a, b) => a > b ? a : b);
@@ -152,11 +153,14 @@ class StoreNaverSearchViewModel extends AsyncNotifier<StoreNaverSearchState> {
     }
   }
 
-  /// 후보 하나를 고른다. 결과에 없는 키는 무시한다.
+  /// 후보 하나를 고른다. 결과에 없는 키는 무시한다. 만드는 중이거나 찾는 중이면 무시한다(보낸 키와 화면의
+  /// 체크가 어긋나지 않게).
   void select(String placeKey) {
     final current = state.value;
     final found = current?.results;
     if (current == null ||
+        current.creating ||
+        current.searching ||
         found == null ||
         !found.any((p) => p.placeKey == placeKey)) {
       return;
@@ -218,10 +222,11 @@ class StoreNaverSearchViewModel extends AsyncNotifier<StoreNaverSearchState> {
     state = AsyncData(current.copyWith(problem: () => null));
   }
 
-  /// 입력 화면으로 돌아간다. 쓰던 이름과 동네는 남는다.
+  /// 입력 화면으로 돌아간다. 쓰던 이름과 동네는 남는다. 만드는 중이거나 찾는 중이면 무시한다(진행 중인
+  /// 요청이 끝났을 때 화면이 이미 다른 단계라 어긋나지 않게).
   void reset() {
     final current = state.value;
-    if (current == null) return;
+    if (current == null || current.creating || current.searching) return;
     state = AsyncData(
       current.copyWith(
         results: () => null,
