@@ -347,13 +347,15 @@ describe('loadEnv naver place search settings', () => {
 
   it('does not put the key values into the validation error', () => {
     // 잘못된 설정 오류 메시지가 로그로 나가므로 값이 섞이면 안 된다.
-    try {
+    const run = () =>
       loadEnv({
         ...productionBase,
         NAVER_SEARCH_API: 'bogus',
         NAVER_SEARCH_CLIENT_SECRET: 'super-secret-value',
       });
-      throw new Error('should have thrown');
+    expect(run).toThrow(/NAVER_SEARCH_API/);
+    try {
+      run();
     } catch (e) {
       expect((e as Error).message).not.toContain('super-secret-value');
     }

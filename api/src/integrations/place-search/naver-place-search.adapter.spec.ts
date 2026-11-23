@@ -111,6 +111,8 @@ describe('NaverPlaceSearchAdapter', () => {
     expect(f.calls[0].url).not.toContain(CLIENT_ID);
     expect(f.calls[0].url).not.toContain(CLIENT_SECRET);
     expect(f.calls[0].init?.signal).toBeInstanceOf(AbortSignal);
+    // 리다이렉트를 따라가면 키 헤더가 다른 주소로 갈 수 있어 막아 둔다.
+    expect(f.calls[0].init?.redirect).toBe('error');
 
     expect(result).toHaveLength(2);
     expect(result[0]).toMatchObject({
@@ -198,6 +200,32 @@ describe('NaverPlaceSearchAdapter', () => {
       const e = new Error('The operation was aborted due to timeout');
       e.name = 'TimeoutError';
       return Promise.reject(e);
+    };
+    const err = await makeAdapter(f)
+      .search('한그릇')
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(PlaceSearchError);
+    expect(loggedText()).toContain('timeout');
+  });
+
+  it('maps a timeout while reading the body to PlaceSearchError', async () => {
+    const f = new FakeFetch();
+    f.next = () => {
+      // 헤더는 왔는데 본문을 읽는 도중 시간 제한으로 끊기는 응답.
+      let sent = false;
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (!sent) {
+            sent = true;
+            controller.enqueue(new TextEncoder().encode('{"items":'));
+            return;
+          }
+          const e = new Error('timeout');
+          e.name = 'TimeoutError';
+          controller.error(e);
+        },
+      });
+      return Promise.resolve(new Response(body, { status: 200 }));
     };
     const err = await makeAdapter(f)
       .search('한그릇')
@@ -349,6 +377,33 @@ describe('NaverPlaceSearchAdapter', () => {
     clock.set(new Date('2026-11-11T15:00:00.000Z'));
     await expect(adapter.search('한그릇')).resolves.toHaveLength(1);
     expect(f.calls).toHaveLength(3);
+  });
+
+  it('warns once per day when the daily budget is reached, not on every blocked call', async () => {
+    const f = new FakeFetch();
+    const clock = new FakeClock(new Date('2026-11-11T03:00:00.000Z'));
+    const adapter = makeAdapter(f, { clock, dailyBudget: 1 });
+    await adapter.search('한그릇');
+    for (let i = 0; i < 5; i++) {
+      await adapter.search('한그릇').catch(() => undefined);
+    }
+    expect(warn).toHaveBeenCalledTimes(1);
+
+    // 다음 한국 날짜에 다시 한도에 닿으면 그날의 한 줄이 다시 남는다.
+    clock.set(new Date('2026-11-11T15:00:00.000Z'));
+    await adapter.search('한그릇');
+    await adapter.search('한그릇').catch(() => undefined);
+    await adapter.search('한그릇').catch(() => undefined);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('warns about missing keys only once', async () => {
+    const f = new FakeFetch();
+    const adapter = makeAdapter(f, { clientId: '', clientSecret: '' });
+    for (let i = 0; i < 3; i++) {
+      await adapter.search('한그릇').catch(() => undefined);
+    }
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it('counts failed calls against the daily budget', async () => {

@@ -45,7 +45,9 @@ export class NaverPlaceSearchAdapter extends PlaceSearchPort {
   private readonly clock: Clock;
   private readonly dailyBudget: number;
   // 한국 날짜별 호출 수. 서버 메모리라 서버를 여러 대로 늘리면 대수만큼 한도가 늘어난다(기존 요청 수 제한과 같은 한계).
-  private counter = { day: -1, count: 0 };
+  private counter = { day: -1, count: 0, warned: false };
+  // 키가 빈 채로 부르는 요청마다 같은 줄이 쌓이지 않게 한 번만 남긴다.
+  private missingKeysWarned = false;
 
   constructor(private readonly options: NaverPlaceSearchOptions) {
     super();
@@ -58,6 +60,8 @@ export class NaverPlaceSearchAdapter extends PlaceSearchPort {
     const { clientId, clientSecret, api } = this.options;
     // 개발에서는 키가 비어도 서버가 시작하므로, 여기서 네이버를 부르기 전에 막는다.
     if (clientId === '' || clientSecret === '') {
+      if (this.missingKeysWarned) throw new PlaceSearchError();
+      this.missingKeysWarned = true;
       throw this.fail('missing_keys', query);
     }
     this.spendBudget();
@@ -112,10 +116,12 @@ export class NaverPlaceSearchAdapter extends PlaceSearchPort {
     // 5건 상한과 중복 제거는 여기서 책임진다(네이버가 같은 항목을 두 번 줄 수 있다).
     const candidates: PlaceCandidate[] = [];
     const seen = new Set<string>();
-    for (const item of items) {
-      // 외부 응답이라 객체가 아닌 항목(null, 숫자 등)이 섞여도 그 항목만 버린다.
-      if (typeof item !== 'object' || item === null) continue;
-      const candidate = toCandidate(item as NaverLocalItem, query);
+    // 외부 응답이라 객체가 아닌 항목(null, 숫자 등)이 섞일 수 있다. toCandidate가 그런 항목은 null로 돌려 이 항목만 버린다.
+    for (const item of items as unknown[]) {
+      const candidate = toCandidate(
+        item as NaverLocalItem | null | undefined,
+        query,
+      );
       if (candidate === null || seen.has(candidate.placeKey)) continue;
       seen.add(candidate.placeKey);
       candidates.push(candidate);
@@ -163,9 +169,15 @@ export class NaverPlaceSearchAdapter extends PlaceSearchPort {
   // 호출 전에 센다: 실패한 호출도 네이버 쪽 한도에는 들어가기 때문이다.
   private spendBudget(): void {
     const day = startOfKstDay(this.clock.now()).getTime();
-    if (this.counter.day !== day) this.counter = { day, count: 0 };
+    if (this.counter.day !== day) {
+      this.counter = { day, count: 0, warned: false };
+    }
     if (this.counter.count >= this.dailyBudget) {
-      this.logger.warn('네이버 지역 검색 하루 한도에 닿았어요.');
+      // 한도에 닿은 뒤의 모든 시도마다 남기면 로그가 넘치므로 그날 한 번만 남긴다.
+      if (!this.counter.warned) {
+        this.counter.warned = true;
+        this.logger.warn('네이버 지역 검색 하루 한도에 닿았어요.');
+      }
       throw new AppError(
         'RATE_LIMITED',
         '오늘은 네이버 검색을 더 할 수 없어요. 내일 다시 시도해 주세요.',
