@@ -28,6 +28,7 @@ import '../../features/negotiation/presentation/pages/contract_page.dart';
 import '../../features/negotiation/presentation/pages/collaboration_hub_page.dart';
 import '../../features/negotiation/presentation/pages/draft_terms_page.dart';
 import '../../features/negotiation/presentation/pages/terms_proposal_page.dart';
+import '../../features/production/presentation/pages/production_guide_page.dart';
 import '../../features/interests/presentation/pages/interests_page.dart';
 import '../../features/interests/presentation/viewmodels/interests_view_model.dart'
     show InterestTab;
@@ -241,6 +242,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.collaborationProgressPattern,
         pageBuilder: (context, state) => CoraTransitions.push(
           BrandProgressPage(collaborationId: state.pathParameters['id']!),
+          key: state.pageKey,
+        ),
+      ),
+      // 기획 가이드(13). 브랜드와 크리에이터가 함께 쓴다(07과 알림이 연다).
+      GoRoute(
+        path: AppRoutes.collaborationGuidePattern,
+        pageBuilder: (context, state) => CoraTransitions.push(
+          ProductionGuidePage(collaborationId: state.pathParameters['id']!),
+          key: state.pageKey,
+        ),
+      ),
+      // 초안 검토(14). 화면은 11번 작업이 만든다. 그 전에는 07의 5단계 줄이 눌려도 죽지 않게 자리 화면을 둔다.
+      GoRoute(
+        path: AppRoutes.collaborationDraftsPattern,
+        pageBuilder: (context, state) => CoraTransitions.push(
+          const CoraComingSoonPage(title: '초안 검토'),
           key: state.pageKey,
         ),
       ),

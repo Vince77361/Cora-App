@@ -367,6 +367,11 @@ class _HeldBox extends StatelessWidget {
       CollaborationStage.settled => CollaborationPage.settledDone,
       CollaborationStage.refunded ||
       CollaborationStage.cancelled ||
+      CollaborationStage.contracted ||
+      CollaborationStage.guided ||
+      CollaborationStage.reviewing ||
+      CollaborationStage.approved ||
+      CollaborationStage.published ||
       CollaborationStage.other => CollaborationPage.ended,
       // 결제 전에는 보관 중인 돈이 없다. 보관 중이라고 말하지 않는다.
       CollaborationStage.awaitingPayment => CollaborationPage.waitingPayment,
@@ -504,6 +509,11 @@ class _BottomBar extends StatelessWidget {
         }
       case CollaborationStage.refunded:
       case CollaborationStage.cancelled:
+      case CollaborationStage.contracted:
+      case CollaborationStage.guided:
+      case CollaborationStage.reviewing:
+      case CollaborationStage.approved:
+      case CollaborationStage.published:
       case CollaborationStage.other:
         return (label: CollaborationPage.ended, onPressed: null);
     }

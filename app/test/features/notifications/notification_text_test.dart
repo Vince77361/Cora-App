@@ -177,6 +177,23 @@ void main() {
       expect(locationFor('CONTRACT', '', UserRole.creator), isNull);
     });
 
+    test('opens the guide for a brand or a creator and never crashes on an '
+        'unrouted kind', () {
+      expect(
+        locationFor('GUIDE', 'c-1', UserRole.brand),
+        AppRoutes.collaborationGuide('c-1'),
+      );
+      expect(
+        locationFor('GUIDE', 'c-1', UserRole.creator),
+        AppRoutes.collaborationGuide('c-1'),
+      );
+      expect(locationFor('GUIDE', 'c-1', UserRole.store), isNull);
+      expect(locationFor('GUIDE', null, UserRole.brand), isNull);
+      expect(locationFor('GUIDE', '', UserRole.creator), isNull);
+      // 초안 검토(14)는 11번 작업이 잇는다. 그 전에는 읽음으로만 바뀐다.
+      expect(locationFor('DRAFT_REVIEW', 'v-1', UserRole.brand), isNull);
+    });
+
     test('opens the conversation for every role', () {
       for (final role in UserRole.values) {
         expect(locationFor('CONVERSATION', 'room-1', role), '/chats/room-1');

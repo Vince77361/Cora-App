@@ -45,6 +45,8 @@ import 'features/interests/data/api_interests_repository.dart';
 import 'features/interests/domain/interests_repository.dart';
 import 'features/negotiation/data/api_negotiation_repository.dart';
 import 'features/negotiation/domain/negotiation_repository.dart';
+import 'features/production/data/api_production_repository.dart';
+import 'features/production/domain/production_repository.dart';
 import 'features/principles/data/api_principles_repository.dart';
 import 'features/principles/domain/principles_repository.dart';
 import 'features/instagram_connect/data/api_instagram_repository.dart';
@@ -208,6 +210,9 @@ Future<void> main() async {
         ),
         negotiationRepositoryProvider.overrideWith(
           (ref) => ApiNegotiationRepository(ref.watch(apiClientProvider)),
+        ),
+        productionRepositoryProvider.overrideWith(
+          (ref) => ApiProductionRepository(ref.watch(apiClientProvider)),
         ),
         notificationRepositoryProvider.overrideWith(
           (ref) => ApiNotificationRepository(ref.watch(apiClientProvider)),

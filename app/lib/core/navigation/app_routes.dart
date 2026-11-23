@@ -209,6 +209,21 @@ abstract final class AppRoutes {
   /// [collaborationProgress]의 라우트 패턴.
   static const collaborationProgressPattern = '/collaborations/:id/progress';
 
+  /// 기획 가이드(13). 브랜드와 크리에이터 모두 브랜드 협업 [collaborationId]의 기획 방향을 여기서 본다(크리에이터는
+  /// 고치고, 브랜드는 읽기 전용). 07의 `지금 할 일` 상자·4단계 줄과 알림이 연다.
+  static String collaborationGuide(String collaborationId) =>
+      '/collaborations/${Uri.encodeComponent(collaborationId)}/guide';
+
+  /// [collaborationGuide]의 라우트 패턴.
+  static const collaborationGuidePattern = '/collaborations/:id/guide';
+
+  /// 초안 검토(14). 07의 5단계 줄과 `지금 할 일` 상자가 연다. 화면은 11번 작업이 만든다.
+  static String collaborationDrafts(String collaborationId) =>
+      '/collaborations/${Uri.encodeComponent(collaborationId)}/drafts';
+
+  /// [collaborationDrafts]의 라우트 패턴.
+  static const collaborationDraftsPattern = '/collaborations/:id/drafts';
+
   /// 브랜드의 협업 탭. 진행 중인 브랜드 협업이 하나면 곧바로 07이고, 여럿이면 목록이다.
   static const brandCollaborations = '/brand/collaborations';
 

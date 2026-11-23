@@ -52,6 +52,11 @@ String? locationFor(String targetKind, String? targetId, UserRole role) {
       return role == UserRole.store
           ? null
           : AppRoutes.collaborationContract(id);
+    case 'GUIDE':
+      // 기획 가이드(13): 검토 요청이 왔다, 방향 수정 요청이 왔다. 서버는 협업 id를 주고, 브랜드와 크리에이터가 연다.
+      // `DRAFT_REVIEW`(초안 검토, 14)는 아직 이어지지 않아 아래 기본값(null)으로 떨어지고 알림은 읽음으로만 바뀐다.
+      if (id == null) return null;
+      return role == UserRole.store ? null : AppRoutes.collaborationGuide(id);
     case 'STORE_RESULT':
       // 정산이 끝난 협업의 7일 결과(G1). 서버는 협업 id를 준다.
       return id == null || role != UserRole.store

@@ -340,6 +340,11 @@ class _HeldBox extends StatelessWidget {
         );
       case CollaborationStage.refunded:
       case CollaborationStage.cancelled:
+      case CollaborationStage.contracted:
+      case CollaborationStage.guided:
+      case CollaborationStage.reviewing:
+      case CollaborationStage.approved:
+      case CollaborationStage.published:
       case CollaborationStage.other:
         return const CollaborationBox(label: StoreCollaborationPage.ended);
       case CollaborationStage.awaitingPayment:

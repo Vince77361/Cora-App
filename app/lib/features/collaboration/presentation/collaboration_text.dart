@@ -84,6 +84,11 @@ String activeRowSubtitle(Collaboration c, DateTime now) {
       return '정산이 끝났어요';
     case CollaborationStage.refunded:
     case CollaborationStage.cancelled:
+    case CollaborationStage.contracted:
+    case CollaborationStage.guided:
+    case CollaborationStage.reviewing:
+    case CollaborationStage.approved:
+    case CollaborationStage.published:
     case CollaborationStage.other:
       return '끝난 협업이에요';
   }

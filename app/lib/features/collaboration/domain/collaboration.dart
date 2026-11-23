@@ -1,8 +1,8 @@
 import '../../offer_terms/domain/offer_terms.dart';
 import '../../view_report/domain/view_report.dart';
 
-/// 협업의 단계. 가게 오퍼가 지나는 단계만 이름을 두고, 브랜드 계약의 단계는 [other]로 묶는다
-/// (이 화면은 가게 오퍼 협업만 그린다).
+/// 협업의 단계. 가게 오퍼가 지나는 단계와 브랜드 계약의 제작 단계(계약 체결 뒤)에 이름을 두고, 그 밖(계약 전의
+/// 문의·매칭·협의, 중도 포기)은 [other]로 묶는다. [contracted]부터 [published]까지는 브랜드 계약만 지난다.
 enum CollaborationStage {
   awaitingPayment,
   funded,
@@ -11,6 +11,11 @@ enum CollaborationStage {
   refunded,
   cancelled,
   halted,
+  contracted,
+  guided,
+  reviewing,
+  approved,
+  published,
   other,
 }
 
@@ -172,6 +177,20 @@ class Collaboration {
       terms ?? (throw StateError('가게 오퍼가 아닌 협업이에요: $id'));
 
   bool get isStoreOffer => kind == CollaborationKind.storeOffer;
+
+  /// 브랜드 계약이 체결됐다(`CONTRACTED` 이후). 멈춘 협업은 계약 뒤에만 생기므로 포함한다. 가게 오퍼는 늘 false다.
+  bool get contractConcluded =>
+      kind == CollaborationKind.brandContract &&
+      switch (stage) {
+        CollaborationStage.contracted ||
+        CollaborationStage.guided ||
+        CollaborationStage.reviewing ||
+        CollaborationStage.approved ||
+        CollaborationStage.published ||
+        CollaborationStage.settled ||
+        CollaborationStage.halted => true,
+        _ => false,
+      };
 
   /// Cora가 보관하는 금액(원). 식사권만 있는 협업은 0이다.
   final int escrowAmount;
