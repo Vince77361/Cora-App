@@ -99,7 +99,7 @@ class _CommentComposerState extends State<CommentComposer> {
                       container: true,
                       button: true,
                       enabled: _canSend,
-                      label: '구간 댓글 남기기',
+                      label: DraftTexts.sendCommentLabel,
                       onTap: _canSend ? _send : null,
                       child: ExcludeSemantics(
                         child: GestureDetector(

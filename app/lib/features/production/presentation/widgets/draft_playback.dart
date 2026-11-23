@@ -34,11 +34,17 @@ final draftPlaybackFactoryProvider = Provider<DraftPlaybackFactory>(
 class VideoPlayerPlayback extends DraftPlayback {
   VideoPlayerPlayback(String url)
     : _controller = VideoPlayerController.networkUrl(Uri.parse(url)) {
-    _controller.addListener(notifyListeners);
+    _controller.addListener(_forward);
   }
 
   final VideoPlayerController _controller;
   String? _initError;
+  bool _disposed = false;
+
+  /// 화면을 떠나 닫힌 뒤에 재생기가 알려 와도 폐기된 알림 객체를 건드리지 않는다(debug에서 오류가 난다).
+  void _forward() {
+    if (!_disposed) notifyListeners();
+  }
 
   @override
   Future<void> initialize() async {
@@ -47,7 +53,7 @@ class VideoPlayerPlayback extends DraftPlayback {
     } catch (error) {
       _initError = '$error';
     }
-    notifyListeners();
+    _forward();
   }
 
   @override
@@ -92,7 +98,8 @@ class VideoPlayerPlayback extends DraftPlayback {
 
   @override
   void dispose() {
-    _controller.removeListener(notifyListeners);
+    _disposed = true;
+    _controller.removeListener(_forward);
     _controller.dispose();
     super.dispose();
   }

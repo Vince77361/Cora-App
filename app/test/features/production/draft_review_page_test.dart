@@ -497,4 +497,164 @@ void main() {
     await pumpReview(tester, largeText: true, theme: coraDarkTheme);
     expect(tester.takeException(), isNull);
   });
+
+  group('review fixes', () {
+    // 판본 셋(v3이 최신)에서 지난 판본끼리 옮긴다: 띠가 그대로라 화면 조각이 다시 만들어지지 않는 경우다.
+    DraftOverview threeVersions(DraftFormat format) => draftOverview(
+      format: format,
+      versions: [
+        for (final n in [1, 2, 3])
+          DraftVersionSummary(
+            id: 'draft-$n',
+            version: n,
+            submittedAt: DateTime.utc(2026, 11, 20 + n),
+            approvedAt: null,
+            fileCodes: ['A0$n'],
+          ),
+      ],
+    );
+
+    ReviewRig cardRig() {
+      final rig = ReviewRig();
+      rig.repo.overview = threeVersions(DraftFormat.cardNews);
+      for (final n in [1, 2, 3]) {
+        rig.repo.versions['draft-$n'] = draftVersion(
+          id: 'draft-$n',
+          version: n,
+          isLatest: n == 3,
+          pieces: [imagesPiece(count: 4, code: 'B0$n')],
+          comments: const [],
+        );
+      }
+      return rig;
+    }
+
+    testWidgets(
+      'switching versions puts the card news pager back on the first card',
+      (tester) async {
+        final rig = await pumpReview(
+          tester,
+          rig: cardRig(),
+          path: '/collaborations/$draftCollabId/drafts/draft-2',
+        );
+        await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+        await tester.pumpAndSettle();
+        await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+        await tester.pumpAndSettle();
+        expect(find.text('3 / 4'), findsOneWidget);
+
+        await tester.tap(find.bySemanticsLabel('판본 고르기'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('v1'));
+        await tester.pumpAndSettle();
+
+        // 상태와 화면이 같은 장을 가리킨다(다른 장에 댓글이 달리지 않는다).
+        expect(find.text('1 / 4'), findsOneWidget);
+        expect(rig.repo.fetchedVersionIds.last, 'draft-1');
+        final pager = tester.widget<PageView>(find.byType(PageView));
+        expect(pager.controller!.page, 0);
+      },
+    );
+
+    testWidgets(
+      'switching video versions starts the new one at zero and paused',
+      (tester) async {
+        final rig = ReviewRig();
+        rig.repo.overview = threeVersions(DraftFormat.video);
+        for (final n in [1, 2, 3]) {
+          rig.repo.versions['draft-$n'] = draftVersion(
+            id: 'draft-$n',
+            version: n,
+            isLatest: n == 3,
+            pieces: [
+              videoPiece(code: 'A0$n', url: 'https://files.test/v$n.mp4'),
+            ],
+          );
+        }
+        await pumpReview(
+          tester,
+          rig: rig,
+          path: '/collaborations/$draftCollabId/drafts/draft-2',
+        );
+        rig.playback.latest.advanceTo(const Duration(seconds: 12));
+        await rig.playback.latest.play();
+
+        await tester.tap(find.bySemanticsLabel('판본 고르기'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('v1'));
+        await tester.pumpAndSettle();
+
+        final fresh = rig.playback.latest;
+        expect(fresh.url, 'https://files.test/v1.mp4');
+        expect(fresh.position, Duration.zero);
+        expect(fresh.playing, isFalse);
+        expect(fresh.seeks, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'hides the link prompt when there is no collaboration to open',
+      (tester) async {
+        final rig = ReviewRig();
+        rig.repo.versions['draft-2'] = draftVersion(
+          creatorAd: true,
+          brandAd: true,
+          approvedAt: DateTime.utc(2026, 11, 23, 6),
+          approvedCodes: ['A12'],
+          canComment: false,
+          canConfirmAd: false,
+        );
+        await pumpReview(tester, rig: rig, path: '/drafts/draft-2');
+
+        expect(find.text('판본 v2 · 파일 #A12의 게시가 승인됐어요.'), findsOneWidget);
+        expect(find.text('게시하고 링크를 제출해 주세요.'), findsNothing);
+        expect(find.text('게시 링크 제출하기'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'names the version rows and lets a screen reader move the scrubber',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        final rig = await pumpReview(tester);
+
+        expect(
+          tester.getSemantics(find.bySemanticsLabel('재생 위치')),
+          isSemantics(hasIncreaseAction: true, hasDecreaseAction: true),
+        );
+        tester.semantics.increase(find.semantics.byLabel('재생 위치'));
+        await tester.pumpAndSettle();
+        expect(rig.playback.latest.position, const Duration(seconds: 5));
+        tester.semantics.decrease(find.semantics.byLabel('재생 위치'));
+        await tester.pumpAndSettle();
+        expect(rig.playback.latest.position, Duration.zero);
+
+        await tester.tap(find.bySemanticsLabel('판본 고르기'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.getSemantics(find.bySemanticsLabel('v1')),
+          isSemantics(isButton: true, hasTapAction: true),
+        );
+        handle.dispose();
+      },
+    );
+
+    testWidgets('the video area says 재생 when paused and 일시정지 while playing', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final rig = await pumpReview(tester);
+      expect(find.bySemanticsLabel('재생'), findsOneWidget);
+
+      await rig.playback.latest.play();
+      await tester.pump();
+      expect(find.bySemanticsLabel('재생'), findsNothing);
+      expect(find.bySemanticsLabel('일시정지'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('일시정지'));
+      await tester.pumpAndSettle();
+      expect(rig.playback.latest.playing, isFalse);
+      handle.dispose();
+    });
+  });
 }

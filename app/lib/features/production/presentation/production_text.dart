@@ -147,6 +147,13 @@ abstract final class DraftTexts {
   static const leaveYes = '그만두기';
   static const leaveNo = '계속 올리기';
 
+  // 접근성 이름(캔버스의 aria-label과 내가 더한 것)
+  static const playLabel = '재생';
+  static const pauseLabel = '일시정지';
+  static const scrubberLabel = '재생 위치';
+  static const versionPickerLabel = '판본 고르기';
+  static const sendCommentLabel = '구간 댓글 남기기';
+
   // 캔버스·설계 밖(내가 만든 문구)
   static const newVersion = '새 버전 올리기';
   static const photoFormat = 'JPG, PNG, HEIC 사진만 올릴 수 있어요.';

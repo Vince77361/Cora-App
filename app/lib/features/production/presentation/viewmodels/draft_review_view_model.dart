@@ -308,6 +308,8 @@ class DraftReviewViewModel extends AsyncNotifier<DraftReviewState> {
     try {
       final v = await _repo.fetchVersion(id);
       if (!ref.mounted) return;
+      // 받는 사이 다른 판본으로 옮겼으면 낡은 응답이 화면을 되돌리지 않게 버린다.
+      if (state.value?.version?.id != id) return;
       _scheduleRefresh(v);
       _emit((s) => s.copyWith(version: v, videoFailed: false));
     } catch (_) {

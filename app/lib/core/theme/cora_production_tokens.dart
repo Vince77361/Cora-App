@@ -24,4 +24,10 @@ abstract final class CoraProductionTokens {
   /// 글자(#F2F3F5)를 얹어 읽을 수 없으므로 두 모드 모두 어두운 글자(라이트 캔버스 #17181C)를 쓴다.
   static const selectedRow = Color(0xFFF3FFD6);
   static const onSelectedRow = Color(0xFF17181C);
+
+  /// 14 영상·사진 위 왼쪽 위 시각 글자의 그림자 색 `rgba(0,0,0,0.4)`(Review `text-shadow: 0 1px 6px`).
+  static const timeShadow = Color(0x66000000);
+
+  /// 14 광고 표시 스위치 손잡이의 그림자 색 `rgba(0,0,0,0.2)`(Review `box-shadow: 0 1px 3px`).
+  static const knobShadow = Color(0x33000000);
 }

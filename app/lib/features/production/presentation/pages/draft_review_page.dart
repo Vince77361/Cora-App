@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/navigation/app_routes.dart';
 import '../../../../core/theme/cora_colors.dart';
+import '../../../../core/theme/cora_production_tokens.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_state_view.dart';
@@ -341,7 +342,10 @@ class _Media extends ConsumerWidget {
           return CoraStateView.loadFailed(onRetry: vm.retryVideo);
         }
         return DraftVideoSection(
-          key: ValueKey('video-${piece.pieceIndex}-${state.videoEpoch}'),
+          // 판본이 바뀌면 재생기·위치·재생 상태를 새로 시작한다(같은 판본의 주소 새로 받기는 그대로 이어 간다).
+          key: ValueKey(
+            'video-${version.id}-${piece.pieceIndex}-${state.videoEpoch}',
+          ),
           url: piece.videoUrl!,
           durationSec: piece.durationSec,
           comments: [
@@ -366,7 +370,8 @@ class _Media extends ConsumerWidget {
           );
         }
         return ImagePager(
-          key: ValueKey('images-${piece.pieceIndex}'),
+          // 판본마다 새로 만든다: 이전 판본에서 넘겨 둔 장이 상태(1장)와 어긋나 다른 장에 댓글이 달리지 않게.
+          key: ValueKey('images-${version.id}-${piece.pieceIndex}'),
           images: piece.images,
           page: state.image,
           comments: comments,
@@ -612,17 +617,18 @@ class _BottomBar extends ConsumerWidget {
           ),
         ),
       );
-      if (!brand) {
-        children.add(
-          Text(
-            DraftTexts.submitLinkPrompt,
-            textAlign: TextAlign.center,
-            style: canvasText(13, FontWeight.w400, c.textSecondary),
-          ),
-        );
-        final id = collaborationId;
-        if (id != null) {
-          children.add(
+      // 협업을 모르는 진입(알림)에서는 누를 버튼이 없으니 안내도 두지 않는다(행동 없는 안내 방지).
+      final id = collaborationId;
+      if (!brand && id != null) {
+        children
+          ..add(
+            Text(
+              DraftTexts.submitLinkPrompt,
+              textAlign: TextAlign.center,
+              style: canvasText(13, FontWeight.w400, c.textSecondary),
+            ),
+          )
+          ..add(
             DraftPillButton(
               label: DraftTexts.submitLink,
               background: c.accent,
@@ -634,7 +640,6 @@ class _BottomBar extends ConsumerWidget {
                   context.push(AppRoutes.creatorCollaborationSubmit(id)),
             ),
           );
-        }
       }
     } else {
       final mine = brand
@@ -800,7 +805,7 @@ class _AdSwitch extends StatelessWidget {
                                 shape: BoxShape.circle,
                                 boxShadow: const [
                                   BoxShadow(
-                                    color: Color(0x33000000),
+                                    color: CoraProductionTokens.knobShadow,
                                     blurRadius: 3,
                                     offset: Offset(0, 1),
                                   ),

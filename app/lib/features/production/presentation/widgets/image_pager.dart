@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/cora_colors.dart';
+import '../../../../core/theme/cora_production_tokens.dart';
 import '../../../../core/ui/cora_network_photo.dart';
 import '../../domain/draft_comment.dart';
 import '../../../negotiation/presentation/widgets/canvas_text.dart';
@@ -96,7 +97,7 @@ class _ImagePagerState extends State<ImagePager> {
                     style: canvasText(14, FontWeight.w500, c.onPhoto).copyWith(
                       shadows: const [
                         Shadow(
-                          color: Color(0x66000000),
+                          color: CoraProductionTokens.timeShadow,
                           blurRadius: 6,
                           offset: Offset(0, 1),
                         ),

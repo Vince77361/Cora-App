@@ -64,7 +64,7 @@ class VersionSwitcher extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
-      label: '판본 고르기',
+      label: DraftTexts.versionPickerLabel,
       value: versionLabel(currentVersion),
       onTap: () => _open(context),
       child: ExcludeSemantics(
@@ -124,6 +124,7 @@ class _VersionRow extends StatelessWidget {
       container: true,
       button: true,
       selected: selected,
+      label: versionLabel(summary.version),
       onTap: onTap,
       child: ExcludeSemantics(
         child: GestureDetector(

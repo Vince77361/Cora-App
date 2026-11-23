@@ -180,10 +180,22 @@ class _DraftVideoSectionState extends ConsumerState<DraftVideoSection> {
             children: [
               ColoredBox(color: c.photoPlaceholder),
               if (_playback.ready) Center(child: _playback.buildView()),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              // 영상 칸 전체가 재생·멈춤 버튼이다. 스크린 리더에는 지금 할 수 있는 동작(`재생`/`일시정지`)을 읽는다.
+              Semantics(
+                container: true,
+                button: true,
+                enabled: _playback.ready,
+                label: _playback.playing
+                    ? DraftTexts.pauseLabel
+                    : DraftTexts.playLabel,
                 onTap: _toggle,
-                child: const SizedBox.expand(),
+                child: ExcludeSemantics(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _toggle,
+                    child: const SizedBox.expand(),
+                  ),
+                ),
               ),
               Positioned(
                 left: 14,
@@ -194,7 +206,7 @@ class _DraftVideoSectionState extends ConsumerState<DraftVideoSection> {
                     style: canvasText(14, FontWeight.w500, c.onPhoto).copyWith(
                       shadows: const [
                         Shadow(
-                          color: Color(0x66000000),
+                          color: CoraProductionTokens.timeShadow,
                           blurRadius: 6,
                           offset: Offset(0, 1),
                         ),
@@ -205,28 +217,20 @@ class _DraftVideoSectionState extends ConsumerState<DraftVideoSection> {
               ),
               if (_playback.ready && !_playback.playing)
                 Center(
-                  child: Semantics(
-                    container: true,
-                    button: true,
-                    label: '재생',
-                    onTap: _toggle,
+                  child: IgnorePointer(
                     child: ExcludeSemantics(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: _toggle,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: c.photoChip,
-                            shape: BoxShape.circle,
-                          ),
-                          child: SizedBox(
-                            width: 56,
-                            height: 56,
-                            child: Icon(
-                              Icons.play_arrow_rounded,
-                              size: 32,
-                              color: c.onPhotoChip,
-                            ),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: c.photoChip,
+                          shape: BoxShape.circle,
+                        ),
+                        child: SizedBox(
+                          width: 56,
+                          height: 56,
+                          child: Icon(
+                            Icons.play_arrow_rounded,
+                            size: 32,
+                            color: c.onPhotoChip,
                           ),
                         ),
                       ),

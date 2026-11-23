@@ -153,6 +153,9 @@ class FakeProductionRepository implements ProductionRepository {
   /// 있으면 이 약속이 끝날 때까지 판본 읽기가 기다린다.
   Completer<void>? versionGate;
 
+  /// 판본 id마다 따로 기다리게 한다(다른 판본을 읽는 사이 낡은 읽기가 돌아오는 경우).
+  final versionGates = <String, Completer<void>>{};
+
   /// 현황 읽기가 이 오류로 실패한다(예: 404).
   ProductionFailure? overviewError;
 
@@ -224,6 +227,7 @@ class FakeProductionRepository implements ProductionRepository {
     versionFetchCount++;
     fetchedVersionIds.add(draftId);
     await versionGate?.future;
+    await versionGates[draftId]?.future;
     if (failVersion) throw const ProductionFailure();
     final v = versions[draftId];
     if (v == null) throw const ProductionFailure(notFound: true);

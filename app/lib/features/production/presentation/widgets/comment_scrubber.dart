@@ -76,8 +76,26 @@ class CommentScrubber extends StatelessWidget {
                   child: Semantics(
                     container: true,
                     slider: true,
-                    label: '재생 위치',
+                    label: DraftTexts.scrubberLabel,
                     value: timecode(position.inSeconds),
+                    // 스크린 리더로 5초씩 앞뒤로 옮긴다.
+                    increasedValue: timecode(
+                      math.min(duration.inSeconds, position.inSeconds + 5),
+                    ),
+                    decreasedValue: timecode(
+                      math.max(0, position.inSeconds - 5),
+                    ),
+                    onIncrease: () => onSeek(
+                      Duration(
+                        seconds: math.min(
+                          duration.inSeconds,
+                          position.inSeconds + 5,
+                        ),
+                      ),
+                    ),
+                    onDecrease: () => onSeek(
+                      Duration(seconds: math.max(0, position.inSeconds - 5)),
+                    ),
                     child: GestureDetector(
                       key: const ValueKey('scrubber-track'),
                       behavior: HitTestBehavior.opaque,
