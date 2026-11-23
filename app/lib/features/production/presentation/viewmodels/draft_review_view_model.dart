@@ -7,6 +7,8 @@ import '../../../auth/domain/current_user_provider.dart';
 import '../../../collaboration/domain/collaboration.dart';
 import '../../../collaboration/presentation/collaboration_text.dart'
     show actionFailedMessage;
+import '../../../collaboration/presentation/viewmodels/collaboration_list_view_model.dart';
+import '../../../collaboration/presentation/viewmodels/collaboration_view_model.dart';
 import '../../../onboarding/domain/user_role.dart';
 import '../../../onboarding/presentation/viewmodels/me_view_model.dart';
 import '../../domain/draft_comment.dart';
@@ -360,6 +362,91 @@ class DraftReviewViewModel extends AsyncNotifier<DraftReviewState> {
       _emit((s) => s.copyWith(busy: false, notice: _messageOf(error)));
       return false;
     }
+  }
+
+  // ---- 광고 표시 확인과 게시 승인 ----
+
+  /// 내 쪽 `광고 표시를 확인했어요`를 켜거나 끈다. 서버가 돌려준 판본으로 바꾼다.
+  Future<void> setAd(bool confirmed) async {
+    final s = state.value;
+    final v = s?.version;
+    if (s == null || v == null || s.busy || !v.canConfirmAd) return;
+    _emit((s) => s.copyWith(busy: true, clearNotice: true));
+    try {
+      final updated = await _repo.setAdDisclosure(v.id, confirmed);
+      _emit((s) => s.copyWith(version: updated, busy: false));
+    } catch (error) {
+      _emit((s) => s.copyWith(busy: false, notice: _messageOf(error)));
+    }
+  }
+
+  /// `이 판본(v{n}) 게시 승인`. 지금 보는 판본 번호를 함께 보낸다. 그사이 새 판본이 올라왔으면 옛 판본 상태가 된다.
+  Future<void> approve() async {
+    final s = state.value;
+    final v = s?.version;
+    if (s == null || v == null || s.busy || !v.canApprove) return;
+    _emit((s) => s.copyWith(busy: true, clearNotice: true));
+    try {
+      final updated = await _repo.approve(v.id, v.version);
+      _emit((s) => s.copyWith(version: updated, busy: false));
+      _invalidateCollaboration();
+    } on StaleDraftVersion catch (stale) {
+      _emit(
+        (s) => s.copyWith(
+          busy: false,
+          stale: StaleInfo(
+            latestVersion: stale.latestVersion,
+            latestDraftId: stale.latestDraftId,
+          ),
+        ),
+      );
+    } catch (error) {
+      _emit((s) => s.copyWith(busy: false, notice: _messageOf(error)));
+    }
+  }
+
+  /// 옛 판본 상태의 `판본 v{n} 보기`: 최신 판본으로 간다.
+  Future<void> openLatest() async {
+    final stale = state.value?.stale;
+    if (stale == null) return;
+    await selectVersion(stale.latestDraftId);
+    await _reloadOverview();
+  }
+
+  /// 브랜드의 `수정 한 번 더 허용`. 성공하면 true.
+  Future<bool> allowExtra() async {
+    final s = state.value;
+    final collaborationId = args.collaborationId;
+    if (s == null || collaborationId == null || s.busy) return false;
+    _emit((s) => s.copyWith(busy: true, clearNotice: true));
+    try {
+      final overview = await _repo.allowExtra(collaborationId);
+      _emit((s) => s.copyWith(overview: overview, busy: false));
+      return true;
+    } catch (error) {
+      _emit((s) => s.copyWith(busy: false, notice: _messageOf(error)));
+      return false;
+    }
+  }
+
+  Future<void> _reloadOverview() async {
+    final collaborationId = args.collaborationId;
+    if (collaborationId == null) return;
+    try {
+      final overview = await _repo.fetchOverview(collaborationId);
+      _emit((s) => s.copyWith(overview: overview));
+    } catch (_) {
+      // 현황을 못 읽어도 판본은 그대로 본다.
+    }
+  }
+
+  /// 승인으로 협업이 `APPROVED`가 되므로 07과 협업 목록이 낡지 않게 한다.
+  void _invalidateCollaboration() {
+    final collaborationId = args.collaborationId;
+    if (collaborationId != null) {
+      ref.invalidate(collaborationViewModelProvider(collaborationId));
+    }
+    ref.invalidate(collaborationListViewModelProvider);
   }
 
   static String _messageOf(Object error) => switch (error) {

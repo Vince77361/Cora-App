@@ -500,6 +500,8 @@ class _ProgressBar extends StatelessWidget {
                 Positioned.fill(child: ColoredBox(color: c.progressTrack)),
                 FractionallySizedBox(
                   widthFactor: percent / 100,
+                  heightFactor: 1,
+                  alignment: Alignment.centerLeft,
                   child: ColoredBox(color: c.progressFill),
                 ),
               ],

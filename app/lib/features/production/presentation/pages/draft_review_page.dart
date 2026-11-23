@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,6 +20,8 @@ import '../viewmodels/draft_review_view_model.dart';
 import '../widgets/blog_body_view.dart';
 import '../widgets/comment_composer.dart';
 import '../widgets/comment_list.dart';
+import '../widgets/draft_confirm_sheet.dart';
+import '../widgets/draft_pill_button.dart';
 import '../widgets/draft_video_player.dart';
 import '../widgets/image_pager.dart';
 import '../widgets/version_switcher.dart';
@@ -96,6 +100,12 @@ class DraftReviewPage extends ConsumerWidget {
                   ? _failed(ref, async.error, provider)
                   : const CoraStateView.loading(),
             ),
+            if (state != null && state.version != null && state.stale == null)
+              _BottomBar(
+                args: _args,
+                collaborationId: collaborationId,
+                state: state,
+              ),
           ],
         ),
       ),
@@ -150,6 +160,19 @@ class _Body extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (state.stale != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: CoraStateView(
+                  kind: CoraStateKind.staleVersion,
+                  title: DraftTexts.staleTitle,
+                  description: DraftTexts.staleDescription(
+                    state.stale!.latestVersion,
+                  ),
+                  actionLabel: DraftTexts.staleOpen(state.stale!.latestVersion),
+                  onAction: vm.openLatest,
+                ),
+              ),
             if (arrival != null && arrival!.version == version.version)
               _Banner(text: DraftTexts.uploaded(arrival!.version)),
             if (!version.isLatest)
@@ -176,6 +199,12 @@ class _Body extends ConsumerWidget {
                   style: canvasText(13, FontWeight.w500, c.text, height: 1.45),
                 ),
               ),
+            _VersionActions(
+              args: args,
+              collaborationId: collaborationId,
+              state: state,
+              version: version,
+            ),
           ],
         ),
       ),
@@ -454,5 +483,342 @@ class _Empty extends ConsumerWidget {
                   )
                 : null,
           );
+  }
+}
+
+/// 크리에이터의 `새 버전 올리기`(다 썼으면 꺼지고 안내)와 브랜드의 `수정 한 번 더 허용`(캔버스 밖). 최신 판본이고 아직
+/// 승인 전이며 협업 현황을 알 때만 보인다.
+class _VersionActions extends ConsumerWidget {
+  const _VersionActions({
+    required this.args,
+    required this.collaborationId,
+    required this.state,
+    required this.version,
+  });
+
+  final DraftReviewArgs args;
+  final String? collaborationId;
+  final DraftReviewState state;
+  final DraftVersion version;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final overview = state.overview;
+    final id = collaborationId;
+    if (overview == null || id == null || !version.isLatest) {
+      return const SizedBox.shrink();
+    }
+    if (version.approval.approved) return const SizedBox.shrink();
+    final c = context.colors;
+    final brand =
+        ref.watch(draftViewerRoleProvider) == CollaborationRole.commissioner;
+    if (brand) {
+      if (!overview.canAllowExtra) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        child: DraftPillButton(
+          label: DraftTexts.allowExtra,
+          background: c.subtleAction,
+          foreground: c.onSubtleAction,
+          onTap: state.busy
+              ? null
+              : () async {
+                  final ok = await showDraftConfirmSheet(
+                    context,
+                    message: DraftTexts.allowExtraConfirm,
+                    yes: DraftTexts.allowExtraYes,
+                    no: DraftTexts.allowExtraNo,
+                  );
+                  if (ok == true) {
+                    await ref
+                        .read(draftReviewViewModelProvider(args).notifier)
+                        .allowExtra();
+                  }
+                },
+        ),
+      );
+    }
+    if (!overview.exhausted && !overview.canUpload) {
+      return const SizedBox.shrink();
+    }
+    final canUpload = overview.canUpload && !overview.exhausted;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          if (overview.exhausted)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                DraftTexts.exhausted,
+                style: canvasText(
+                  13,
+                  FontWeight.w500,
+                  c.textSecondary,
+                  height: 1.45,
+                ),
+              ),
+            ),
+          DraftPillButton(
+            label: DraftTexts.newVersion,
+            background: canUpload ? c.subtleAction : c.line,
+            foreground: canUpload ? c.onSubtleAction : c.textSecondary,
+            onTap: canUpload
+                ? () => context.push(AppRoutes.collaborationDraftUpload(id))
+                : null,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 아래 고정 줄(캔버스: `bottom: 0; padding: 4px 16px 28px`, 줄 간격 6): 스위치 `광고 표시를 확인했어요`(옆에 상대 상태)와
+/// 브랜드의 `이 판본(v{n}) 게시 승인`. 크리에이터 자리에는 `브랜드의 게시 승인을 기다리고 있어요.`가 있다. 승인된 뒤에는 양쪽에
+/// 승인 문구가, 크리에이터에게는 링크 제출이 있다. 지난 판본에는 없다.
+class _BottomBar extends ConsumerWidget {
+  const _BottomBar({
+    required this.args,
+    required this.collaborationId,
+    required this.state,
+  });
+
+  final DraftReviewArgs args;
+  final String? collaborationId;
+  final DraftReviewState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final version = state.version!;
+    final approval = version.approval;
+    if (!version.isLatest && !approval.approved) return const SizedBox.shrink();
+    final c = context.colors;
+    final role = ref.watch(draftViewerRoleProvider);
+    final brand = role == CollaborationRole.commissioner;
+    final vm = ref.read(draftReviewViewModelProvider(args).notifier);
+    final bottom = math.max(28.0, MediaQuery.viewPaddingOf(context).bottom);
+    final children = <Widget>[];
+
+    if (approval.approved) {
+      children.add(
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            DraftTexts.approved(version.version, approval.approvedFileCodes),
+            textAlign: TextAlign.center,
+            style: canvasText(15, FontWeight.w500, c.text, height: 1.45),
+          ),
+        ),
+      );
+      if (!brand) {
+        children.add(
+          Text(
+            DraftTexts.submitLinkPrompt,
+            textAlign: TextAlign.center,
+            style: canvasText(13, FontWeight.w400, c.textSecondary),
+          ),
+        );
+        final id = collaborationId;
+        if (id != null) {
+          children.add(
+            DraftPillButton(
+              label: DraftTexts.submitLink,
+              background: c.accent,
+              foreground: c.onAccent,
+              weight: FontWeight.w700,
+              height: 56,
+              fontSize: 16,
+              onTap: () =>
+                  context.push(AppRoutes.creatorCollaborationSubmit(id)),
+            ),
+          );
+        }
+      }
+    } else {
+      final mine = brand
+          ? approval.brandAdConfirmed
+          : approval.creatorAdConfirmed;
+      final other = brand
+          ? approval.creatorAdConfirmed
+          : approval.brandAdConfirmed;
+      if (version.canConfirmAd) {
+        children.add(
+          _AdSwitch(
+            on: mine,
+            status: DraftTexts.adStatus(
+              brand
+                  ? CollaborationRole.creator
+                  : CollaborationRole.commissioner,
+              other,
+            ),
+            onToggle: state.busy ? null : () => vm.setAd(!mine),
+          ),
+        );
+      }
+      if (brand) {
+        final enabled = version.canApprove && !state.busy;
+        if (!version.canApprove) {
+          children.add(
+            Text(
+              DraftTexts.approveBlocked,
+              textAlign: TextAlign.center,
+              style: canvasText(
+                12,
+                FontWeight.w500,
+                c.textSecondary,
+                height: 1.45,
+              ),
+            ),
+          );
+        }
+        children.add(
+          DraftPillButton(
+            label: approveLabel(version.version),
+            background: enabled ? c.accent : c.surface,
+            foreground: enabled ? c.onAccent : c.textSecondary,
+            weight: FontWeight.w700,
+            height: 56,
+            fontSize: 16,
+            onTap: enabled ? vm.approve : null,
+          ),
+        );
+      } else {
+        children.add(
+          Semantics(
+            container: true,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: c.surface,
+                borderRadius: BorderRadius.circular(CoraRadius.pill),
+              ),
+              child: SizedBox(
+                height: 56,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      DraftTexts.waitingApproval,
+                      maxLines: 1,
+                      style: canvasText(16, FontWeight.w500, c.textSecondary),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+    }
+    if (children.isEmpty) return const SizedBox.shrink();
+    return ColoredBox(
+      color: c.background,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 4, 16, bottom),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 6,
+          children: children,
+        ),
+      ),
+    );
+  }
+}
+
+/// `광고 표시를 확인했어요` 스위치 줄(캔버스: 높이 44, 안쪽 0 4, 글자 15, 스위치 48 x 28 알약에 22 손잡이). 옆(글자 아래)에
+/// 상대의 확인 상태가 있다(캔버스 밖).
+class _AdSwitch extends StatelessWidget {
+  const _AdSwitch({
+    required this.on,
+    required this.status,
+    required this.onToggle,
+  });
+
+  final bool on;
+  final String status;
+  final VoidCallback? onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      container: true,
+      button: true,
+      toggled: on,
+      enabled: onToggle != null,
+      label: DraftTexts.adCheck,
+      value: status,
+      onTap: onToggle,
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onToggle,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Row(
+                spacing: 12,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          DraftTexts.adCheck,
+                          style: canvasText(15, FontWeight.w400, c.text),
+                        ),
+                        Text(
+                          status,
+                          style: canvasText(
+                            12,
+                            FontWeight.w400,
+                            c.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(
+                    width: 48,
+                    height: 28,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: on ? c.accent : c.switchTrackOff,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Stack(
+                        children: [
+                          Positioned(
+                            top: 3,
+                            left: on ? 23 : 3,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: c.background,
+                                shape: BoxShape.circle,
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x33000000),
+                                    blurRadius: 3,
+                                    offset: Offset(0, 1),
+                                  ),
+                                ],
+                              ),
+                              child: const SizedBox(width: 22, height: 22),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
