@@ -88,7 +88,8 @@ export function verifyOAuthState(
 
   const payload = parsePayload(body);
   if (payload === null) return malformed();
-  if (now.getTime() >= payload.expiresAt) {
+  // now가 Invalid Date(NaN)여도 열린 채로 통과하지 않게 "아직 안 지났다"가 참일 때만 받는다.
+  if (!(now.getTime() < payload.expiresAt)) {
     return { ok: false, reason: 'EXPIRED' };
   }
   return {
@@ -131,6 +132,7 @@ function parsePayload(body: string): {
   return { creatorId: c, platform: p as ApiMetricPlatform, expiresAt: e };
 }
 
+// 호출하는 쪽은 verifyOAuthState를 통과한 state에만 부른다(이 함수는 state를 검증하지 않고 아무 문자열에도 값을 만든다).
 // PKCE code_verifier. 저장소 없이 state만으로 다시 만들 수 있어서 콜백에서 verifier를 따로 보관하지 않는다.
 // 32바이트 HMAC을 base64url로 쓰면 43자로 RFC 7636의 최소 길이를 채운다.
 export function pkceVerifierFor(key: Buffer, state: string): string {

@@ -172,6 +172,29 @@ describe('createOAuthState and verifyOAuthState', () => {
     });
   });
 
+  it('lets exactly 4096 characters reach the signature check and rejects 4097 as MALFORMED', () => {
+    const at = `${'A'.repeat(4000)}.${'A'.repeat(95)}`;
+    expect(at).toHaveLength(4096);
+    expect(verifyOAuthState(KEY, at, NOW)).toEqual({
+      ok: false,
+      reason: 'BAD_SIGNATURE',
+    });
+    const over = `${at}A`;
+    expect(over).toHaveLength(4097);
+    expect(verifyOAuthState(KEY, over, NOW)).toEqual({
+      ok: false,
+      reason: 'MALFORMED',
+    });
+  });
+
+  it('rejects when now is an Invalid Date instead of passing the expiry check', () => {
+    const state = createOAuthState(KEY, PAYLOAD, NOW);
+    expect(verifyOAuthState(KEY, state, new Date(NaN))).toEqual({
+      ok: false,
+      reason: 'EXPIRED',
+    });
+  });
+
   it('rejects broken base64url as MALFORMED', () => {
     expect(verifyOAuthState(KEY, '!!!@@@.***', NOW)).toEqual({
       ok: false,
@@ -228,6 +251,9 @@ describe('createOAuthState and verifyOAuthState', () => {
     ['a missing key', Buffer.alloc(0)],
     ['a short key', Buffer.alloc(31, 1)],
     ['a long key', Buffer.alloc(33, 1)],
+    ['an undefined key', undefined as unknown as Buffer],
+    ['a null key', null as unknown as Buffer],
+    ['a Uint8Array key', new Uint8Array(32) as unknown as Buffer],
   ])('throws for %s when creating and when verifying', (_name, key) => {
     expect(() => createOAuthState(key, PAYLOAD, NOW)).toThrow(Error);
     const state = createOAuthState(KEY, PAYLOAD, NOW);
