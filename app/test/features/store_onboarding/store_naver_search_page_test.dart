@@ -61,6 +61,45 @@ final _longResults = [
     ),
 ];
 
+/// 검색어 `한그릇`에 실제 응답 모양으로 오는 후보: 이름은 제목 전체, 지점은 `점`으로 끝난 마지막 마디.
+const _partialQueryResults = [
+  NaverPlace(
+    placeKey: 'r1',
+    name: '한그릇 라멘 성수점',
+    category: '라멘',
+    address: '서울 성동구 성수이로 100',
+    branchLabel: '성수점',
+  ),
+  NaverPlace(
+    placeKey: 'r2',
+    name: '한그릇 라멘 합정점',
+    category: '라멘',
+    address: '서울 마포구 양화로 45',
+    branchLabel: '합정점',
+  ),
+  NaverPlace(
+    placeKey: 'r3',
+    name: '한그릇 분식',
+    category: '분식',
+    address: '서울 성동구 아차산로 33',
+  ),
+];
+
+/// 서버가 줄 수 있는 가장 긴 값의 후보(이름 30자 이하, 지점 12자 이하이면서 이름의 끝, 주소 100자,
+/// 괄호 붙은 도로명 주소).
+final _serverLimitResults = [
+  for (var i = 1; i <= 5; i++)
+    NaverPlace(
+      placeKey: 'limit$i',
+      name: '한그릇 라멘 서울숲 크리에이티브 센터 성수동서울숲본점',
+      category: '일식 라멘 전문점',
+      address:
+          '서울특별시 성동구 성수이로 94 (성수동2가) 크리에이티브센터 지하 1층 B101호 아주 긴 상세 주소 안내 문구를 끝까지 이어서 적어 백 글자를 채워 봅니다 아직도 모자라니 조금 더 길게 덧붙입니다 $i'
+              .substring(0, 100),
+      branchLabel: '성수동서울숲본점',
+    ),
+];
+
 bool _enabled(WidgetTester tester, Finder finder) =>
     tester.getSemantics(finder).getSemanticsData().flagsCollection.isEnabled ==
     ui.Tristate.isTrue;
@@ -803,6 +842,212 @@ void main() {
       },
     );
   }
+
+  testWidgets('shows branch pills and the guide for a partial-name search', (
+    tester,
+  ) async {
+    final stores = FakeStoreRepository()..naverPlaces = _partialQueryResults;
+    await _open(tester, stores: stores);
+
+    await _search(tester, name: '한그릇');
+
+    expect(find.text('3곳을 찾았어요'), findsOneWidget);
+    // 같은 이름은 라멘집 둘뿐이다(분식집은 세지 않는다).
+    expect(find.text('같은 이름의 가게가 2곳 있어요. 내 가게를 골라 주세요.'), findsOneWidget);
+    expect(_nameLines(), ['한그릇 라멘', '한그릇 라멘', '한그릇 분식']);
+    expect(find.text('성수점'), findsOneWidget);
+    expect(find.text('합정점'), findsOneWidget);
+  });
+
+  for (final dark in [false, true]) {
+    final mode = dark ? 'dark' : 'light';
+
+    testWidgets('lays out the longest server values without overflow ($mode)', (
+      tester,
+    ) async {
+      _useLargeText(tester);
+      if (dark) _useDark(tester);
+      final stores = FakeStoreRepository()..naverPlaces = _serverLimitResults;
+      await _open(tester, stores: stores);
+      expect(_serverLimitResults.first.name.length, lessThanOrEqualTo(30));
+      expect(
+        _serverLimitResults.first.branchLabel!.length,
+        lessThanOrEqualTo(12),
+      );
+      expect(
+        _serverLimitResults.first.name,
+        endsWith(_serverLimitResults.first.branchLabel!),
+      );
+      expect(_serverLimitResults.first.address.length, 100);
+
+      await _search(tester, name: '한그릇 라멘 서울숲 크리에이티브 센터', area: '성수동2가');
+      expect(find.text('5곳을 찾았어요'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.drag(find.text('5곳을 찾았어요'), const Offset(0, -600));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const ValueKey('storeNaver.result.limit5')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('goes to the store page without calling the server again', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final stores = FakeStoreRepository();
+    await _open(tester, stores: stores);
+    await _search(tester, name: '한그릇 라멘');
+    await tester.tap(find.text('성수점'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('이 가게로 페이지 만들기'));
+    await tester.pumpAndSettle();
+    expect(stores.naverCreates, hasLength(1));
+    final created = stores.store;
+
+    // A3에서 뒤로 와 같은 후보로 다시 누르면 서버를 부르지 않고 A3로 간다(고친 값이 남는다).
+    await tester.tap(find.bySemanticsLabel('뒤로'));
+    await tester.pumpAndSettle();
+    expect(topPath(tester), AppRoutes.storeOnboardingSearch);
+    await tester.tap(find.text('이 가게로 페이지 만들기'));
+    await tester.pumpAndSettle();
+    expect(stores.naverCreates, hasLength(1));
+    expect(stores.store, same(created));
+    expect(topPath(tester), AppRoutes.storeOnboardingPage);
+
+    // 다른 후보를 고르면 다시 만든다.
+    await tester.tap(find.bySemanticsLabel('뒤로'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('합정점'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('이 가게로 페이지 만들기'));
+    await tester.pumpAndSettle();
+    expect(stores.naverCreates, hasLength(2));
+    expect(stores.naverCreates.last.placeKey, sampleNaverPlaces[1].placeKey);
+    semantics.dispose();
+  });
+
+  group('back from the results', () {
+    testWidgets('header back returns to the input and keeps what was typed', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _open(tester);
+      await _search(tester, name: '한그릇 라멘', area: '성수동');
+      expect(find.text('2곳을 찾았어요'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('뒤로'));
+      await tester.pumpAndSettle();
+
+      // 찾기 전체를 떠나지 않고 입력 화면이다.
+      expect(topPath(tester), AppRoutes.storeOnboardingSearch);
+      expect(find.text('네이버에서 내 가게를 찾아요.'), findsOneWidget);
+      expect(find.text('2곳을 찾았어요'), findsNothing);
+      expect(tester.widget<TextField>(_name()).controller!.text, '한그릇 라멘');
+      expect(tester.widget<TextField>(_area()).controller!.text, '성수동');
+      semantics.dispose();
+    });
+
+    testWidgets('system back returns to the input from the empty result too', (
+      tester,
+    ) async {
+      final stores = FakeStoreRepository()..naverPlaces = const [];
+      await _open(tester, stores: stores);
+      await _search(tester, name: '달빛 공방');
+      expect(find.text('찾지 못했어요.'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(topPath(tester), AppRoutes.storeOnboardingSearch);
+      expect(find.text('네이버에서 내 가게를 찾아요.'), findsOneWidget);
+      expect(find.text('찾지 못했어요.'), findsNothing);
+    });
+
+    testWidgets('system back from the results returns to the input', (
+      tester,
+    ) async {
+      await _open(tester);
+      await _search(tester, name: '한그릇 라멘');
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('네이버에서 내 가게를 찾아요.'), findsOneWidget);
+      expect(find.text('2곳을 찾았어요'), findsNothing);
+    });
+
+    testWidgets('both backs are ignored while creating', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final hold = Completer<void>();
+      final stores = FakeStoreRepository()..holdCreateFromNaver = hold;
+      await _open(tester, stores: stores);
+      await _search(tester, name: '한그릇 라멘');
+      await tester.tap(find.text('성수점'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('이 가게로 페이지 만들기'));
+      await tester.pump();
+      expect(find.text('가게 페이지를 만드는 중이에요'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('뒤로'));
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+
+      expect(find.text('가게 페이지를 만드는 중이에요'), findsOneWidget);
+      expect(topPath(tester), AppRoutes.storeOnboardingSearch);
+
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(topPath(tester), AppRoutes.storeOnboardingPage);
+      semantics.dispose();
+    });
+  });
+
+  group('keyboard actions', () {
+    bool hasFocus(WidgetTester tester, Finder field) => tester
+        .widget<EditableText>(
+          find.descendant(of: field, matching: find.byType(EditableText)),
+        )
+        .focusNode
+        .hasFocus;
+
+    testWidgets(
+      'next on the name moves to the area, search on the area searches',
+      (tester) async {
+        final stores = FakeStoreRepository();
+        await _open(tester, stores: stores);
+        await tester.enterText(_name(), '한그릇 라멘');
+        await tester.pump();
+
+        await tester.testTextInput.receiveAction(TextInputAction.next);
+        await tester.pump();
+        expect(hasFocus(tester, _area()), isTrue);
+
+        await tester.enterText(_area(), '성수동');
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pumpAndSettle();
+
+        expect(stores.naverSearches.single, (name: '한그릇 라멘', area: '성수동'));
+        expect(find.text('2곳을 찾았어요'), findsOneWidget);
+      },
+    );
+
+    testWidgets('search on the area does nothing while the name is empty', (
+      tester,
+    ) async {
+      final stores = FakeStoreRepository();
+      await _open(tester, stores: stores);
+      await tester.enterText(_area(), '성수동');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(stores.naverSearches, isEmpty);
+      expect(find.text('네이버에서 내 가게를 찾아요.'), findsOneWidget);
+    });
+  });
 
   testWidgets('lays out on a small phone with large text', (tester) async {
     _useLargeText(tester);

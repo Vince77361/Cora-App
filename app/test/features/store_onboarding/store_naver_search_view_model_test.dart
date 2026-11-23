@@ -195,6 +195,62 @@ void main() {
     expect(_state(c).sameNameCount, 3);
   });
 
+  test(
+    'counts only the branches of one brand when the search was a partial name',
+    () async {
+      // 검색어 `한그릇`에 제목 전체가 이름으로 오는 실제 응답 모양이다.
+      final stores = FakeStoreRepository()
+        ..naverPlaces = const [
+          NaverPlace(
+            placeKey: 'k1',
+            name: '한그릇 라멘 성수점',
+            address: '서울 성동구 성수이로 100',
+            branchLabel: '성수점',
+          ),
+          NaverPlace(
+            placeKey: 'k2',
+            name: '한그릇 라멘 합정점',
+            address: '서울 마포구 양화로 45',
+            branchLabel: '합정점',
+          ),
+          // 지점 라벨이 없는 다른 가게는 세지 않는다.
+          NaverPlace(placeKey: 'k3', name: '한그릇 분식', address: '서울 성동구 아차산로 33'),
+        ];
+      final c = await _open(stores: stores);
+      _vm(c).setName('한그릇');
+      await _vm(c).search();
+
+      expect(_state(c).sameNameCount, 2);
+    },
+  );
+
+  test(
+    'counts a place whose label is not the end of its name by its full name',
+    () async {
+      final stores = FakeStoreRepository()
+        ..naverPlaces = const [
+          NaverPlace(
+            placeKey: 'k1',
+            name: '한그릇 라멘 성수점',
+            address: '서울 성동구 성수이로 100',
+            branchLabel: '성수점',
+          ),
+          // 라벨이 있어도 이름이 그 라벨로 끝나지 않으면 이름 그대로다.
+          NaverPlace(
+            placeKey: 'k2',
+            name: '한그릇 라멘 성수',
+            address: '서울 성동구 성수이로 101',
+            branchLabel: '성수점',
+          ),
+        ];
+      final c = await _open(stores: stores);
+      _vm(c).setName('한그릇');
+      await _vm(c).search();
+
+      expect(_state(c).sameNameCount, 1);
+    },
+  );
+
   test('counts one when every result has a different name', () async {
     final stores = FakeStoreRepository()
       ..naverPlaces = [_place('k1', '한그릇 라멘'), _place('k2', '한그릇 분식')];
@@ -447,4 +503,59 @@ void main() {
     expect(_state(c).area, '성수동');
     expect(_state(c).canSearch, isTrue);
   });
+
+  test(
+    'does not call the server again for the place it just created',
+    () async {
+      final stores = FakeStoreRepository();
+      final c = await _open(stores: stores);
+      c.listen(myStoreViewModelProvider, (_, _) {});
+      await c.read(myStoreViewModelProvider.future);
+      _vm(c).setName('한그릇 라멘');
+      await _vm(c).search();
+      _vm(c).select(sampleNaverPlaces.first.placeKey);
+      expect(await _vm(c).create(), isTrue);
+      expect(stores.naverCreates, hasLength(1));
+
+      // 뒤로 와서 같은 후보로 다시 눌러도 A3에서 고친 값을 덮어쓰지 않는다.
+      final edited = c.read(myStoreViewModelProvider).requireValue;
+      expect(await _vm(c).create(), isTrue);
+      expect(stores.naverCreates, hasLength(1));
+      expect(c.read(myStoreViewModelProvider).requireValue, edited);
+      expect(_state(c).creating, isFalse);
+    },
+  );
+
+  test(
+    'creates again after picking another place or searching again',
+    () async {
+      final stores = FakeStoreRepository();
+      final c = await _open(stores: stores);
+      c.listen(myStoreViewModelProvider, (_, _) {});
+      await c.read(myStoreViewModelProvider.future);
+      _vm(c).setName('한그릇 라멘');
+      await _vm(c).search();
+      _vm(c).select(sampleNaverPlaces.first.placeKey);
+      await _vm(c).create();
+
+      // 다른 후보를 골랐다가 처음 후보로 돌아오면 기억은 이미 지워져 서버가 다시 만든다.
+      _vm(c).select(sampleNaverPlaces[1].placeKey);
+      _vm(c).select(sampleNaverPlaces.first.placeKey);
+      expect(await _vm(c).create(), isTrue);
+      expect(stores.naverCreates, hasLength(2));
+
+      // 다시 찾기(입력으로 돌아감) 뒤에도 같다.
+      _vm(c).reset();
+      await _vm(c).search();
+      _vm(c).select(sampleNaverPlaces.first.placeKey);
+      expect(await _vm(c).create(), isTrue);
+      expect(stores.naverCreates, hasLength(3));
+
+      // 같은 입력으로 다시 찾기만 해도 기억을 지운다.
+      await _vm(c).search();
+      _vm(c).select(sampleNaverPlaces.first.placeKey);
+      expect(await _vm(c).create(), isTrue);
+      expect(stores.naverCreates, hasLength(4));
+    },
+  );
 }

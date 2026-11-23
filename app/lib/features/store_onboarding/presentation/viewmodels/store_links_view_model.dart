@@ -97,7 +97,12 @@ class StoreLinksViewModel extends AsyncNotifier<StoreLinksState> {
   Future<StoreLinksState> build() async {
     // 저장된 가게가 있으면(A3에서 뒤로 왔을 때) 그 링크로 시작한다.
     final store = await ref.read(myStoreViewModelProvider.future);
-    final links = store?.sourceLinks ?? const <SourceLink>[];
+    // 네이버로 찾을 때 서버가 저장한 지도 검색 링크는 사장님이 넣은 링크가 아니다. 입력칸에 채우면 넣은
+    // 적 없는 주소가 보이고, 그대로 분석을 누르면 네이버로 만든 가게를 덮어 주소·장소 표시를 지운다.
+    final links = [
+      for (final link in store?.sourceLinks ?? const <SourceLink>[])
+        if (!link.isNaverFound) link,
+    ];
     return StoreLinksState(
       inputs: {
         for (final link in links) link.kind: SourceLinkKind.display(link.url),
@@ -138,9 +143,12 @@ class StoreLinksViewModel extends AsyncNotifier<StoreLinksState> {
         current.copyWith(
           analyzing: false,
           // 방금 분석한 링크와 요약으로 바꿔, 뒤로 돌아왔을 때 ✓ 요약이 보이게 한다.
-          analyzed:
-              ref.read(myStoreViewModelProvider).value?.sourceLinks ??
-              current.analyzed,
+          analyzed: [
+            for (final link
+                in ref.read(myStoreViewModelProvider).value?.sourceLinks ??
+                    current.analyzed)
+              if (!link.isNaverFound) link,
+          ],
         ),
       );
       return failed

@@ -396,9 +396,24 @@ class FakeStoreRepository implements StoreRepository {
         'address',
         'region',
       ],
+      // 서버(`api/src/stores/stores.service.ts`의 `createFromNaver`와 `saveNaverDraft`)처럼 등록 중 가게를
+      // 덮으면서 공식 검색이 주지 않는 사진·메뉴·영업시간·소개를 비운다.
+      coverPhotoUrl: null,
+      signatureMenu: null,
+      hours: null,
+      intro: null,
       slug: 'store-slug',
       publicUrl: 'cora.page/l/store-slug',
-      sourceLinks: store?.sourceLinks ?? const [],
+      // 서버는 이전 출처 링크를 지우고 네이버 지도 검색 링크 하나만 고정 요약과 함께 저장한다
+      // (`api/src/integrations/place-search/naver-place.mapper.ts`의 `mapLinkOf`: 동네 + 이름).
+      sourceLinks: [
+        SourceLink(
+          kind: SourceLinkKind.naverMap,
+          url:
+              'https://map.naver.com/p/search/${Uri.encodeComponent([if (place.neighborhood != null) place.neighborhood!, place.name].join(' '))}',
+          summary: naverFoundSummary,
+        ),
+      ],
     );
   }
 

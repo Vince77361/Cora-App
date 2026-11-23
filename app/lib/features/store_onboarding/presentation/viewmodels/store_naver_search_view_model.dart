@@ -43,6 +43,7 @@ class StoreNaverSearchState {
     this.selectedKey,
     this.problem,
     this.lastQuery,
+    this.createdKey,
   });
 
   final String name;
@@ -60,6 +61,10 @@ class StoreNaverSearchState {
   /// [results]를 찾을 때 서버에 보낸 값. 만들 때도 입력칸이 아니라 이 값을 보낸다(찾은 뒤에 입력을
   /// 고쳐도 서버가 같은 검색으로 키를 다시 찾을 수 있게).
   final ({String name, String? area})? lastQuery;
+
+  /// 방금 서버에 만든 후보의 키. 같은 후보로 다시 만들기를 누르면 서버를 부르지 않는다(서버는 등록 중
+  /// 가게를 덮어써서, 다음 화면에서 고친 사진·영업시간이 사라진다). 다시 찾거나 다른 후보를 고르면 지운다.
+  final String? createdKey;
 
   bool get canSearch => name.trim().isNotEmpty && !searching && !creating;
 
@@ -90,6 +95,7 @@ class StoreNaverSearchState {
     String? Function()? selectedKey,
     StoreNaverProblem? Function()? problem,
     ({String name, String? area})? Function()? lastQuery,
+    String? Function()? createdKey,
   }) => StoreNaverSearchState(
     name: name ?? this.name,
     area: area ?? this.area,
@@ -99,6 +105,7 @@ class StoreNaverSearchState {
     selectedKey: selectedKey == null ? this.selectedKey : selectedKey(),
     problem: problem == null ? this.problem : problem(),
     lastQuery: lastQuery == null ? this.lastQuery : lastQuery(),
+    createdKey: createdKey == null ? this.createdKey : createdKey(),
   );
 }
 
@@ -138,6 +145,7 @@ class StoreNaverSearchViewModel extends AsyncNotifier<StoreNaverSearchState> {
           results: () => found,
           selectedKey: () => null,
           lastQuery: () => query,
+          createdKey: () => null,
         ),
       );
     } on StoreFailure catch (error) {
@@ -166,7 +174,13 @@ class StoreNaverSearchViewModel extends AsyncNotifier<StoreNaverSearchState> {
       return;
     }
     state = AsyncData(
-      current.copyWith(selectedKey: () => placeKey, problem: () => null),
+      current.copyWith(
+        selectedKey: () => placeKey,
+        problem: () => null,
+        // 다른 후보를 고르면 방금 만든 가게의 기억을 지운다.
+        createdKey: () =>
+            placeKey == current.createdKey ? current.createdKey : null,
+      ),
     );
   }
 
@@ -181,13 +195,17 @@ class StoreNaverSearchViewModel extends AsyncNotifier<StoreNaverSearchState> {
     if (current == null || key == null || query == null || !current.canCreate) {
       return false;
     }
+    // 방금 만든 후보를 다시 고른 것이면 서버를 부르지 않고 그 가게로 간다.
+    if (key == current.createdKey) return true;
     state = AsyncData(current.copyWith(creating: true, problem: () => null));
     try {
       await ref
           .read(myStoreViewModelProvider.notifier)
           .createFromNaver(name: query.name, area: query.area, placeKey: key);
       if (ref.mounted) {
-        state = AsyncData(state.requireValue.copyWith(creating: false));
+        state = AsyncData(
+          state.requireValue.copyWith(creating: false, createdKey: () => key),
+        );
       }
       return true;
     } on StoreFailure catch (error) {
@@ -208,7 +226,11 @@ class StoreNaverSearchViewModel extends AsyncNotifier<StoreNaverSearchState> {
       );
       state = AsyncData(
         problem == StoreNaverProblem.notFound
-            ? base.copyWith(results: () => null, selectedKey: () => null)
+            ? base.copyWith(
+                results: () => null,
+                selectedKey: () => null,
+                createdKey: () => null,
+              )
             : base,
       );
       return false;
@@ -233,6 +255,7 @@ class StoreNaverSearchViewModel extends AsyncNotifier<StoreNaverSearchState> {
         selectedKey: () => null,
         problem: () => null,
         lastQuery: () => null,
+        createdKey: () => null,
       ),
     );
   }

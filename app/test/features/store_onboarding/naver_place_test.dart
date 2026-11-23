@@ -36,5 +36,20 @@ void main() {
     test('keeps the name when the whole name is the branch label', () {
       expect(_place('성수점', branchLabel: '성수점').baseName, '성수점');
     });
+
+    test('drops only the branch word when the search was a partial name', () {
+      // 검색어가 브랜드 이름 일부여도 이름은 제목 전체이고 지점은 `점`으로 끝나는 마지막 마디다.
+      expect(_place('한그릇 라멘 성수점', branchLabel: '성수점').baseName, '한그릇 라멘');
+      expect(_place('한그릇 라멘 합정점', branchLabel: '합정점').baseName, '한그릇 라멘');
+      expect(_place('한그릇 분식').baseName, '한그릇 분식');
+      expect(_place('스타벅스 성수역점', branchLabel: '성수역점').baseName, '스타벅스');
+    });
+
+    test('keeps the whole name when the label is not the end of the name', () {
+      expect(
+        _place('한그릇 라멘 성수점 본관', branchLabel: '성수점').baseName,
+        '한그릇 라멘 성수점 본관',
+      );
+    });
   });
 }

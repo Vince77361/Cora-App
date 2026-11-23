@@ -82,10 +82,12 @@ class SourceLink {
   /// 분석 뒤 서버가 준 요약(예: `사진 12장, 메뉴 8개 찾음`). 분석 전이거나 못 읽었으면 null.
   final String? summary;
 
+  /// 네이버로 가게를 찾을 때 서버가 저장한 지도 검색 링크인지. 사장님이 넣은 링크가 아니다.
+  bool get isNaverFound =>
+      kind == SourceLinkKind.naverMap && summary == naverFoundSummary;
+
   /// 링크를 읽어 채웠다는 뜻의 요약이 있는지. 네이버로 찾은 고정 요약은 읽은 결과가 아니다.
-  bool get wasRead =>
-      summary != null &&
-      !(kind == SourceLinkKind.naverMap && summary == naverFoundSummary);
+  bool get wasRead => summary != null && !isNaverFound;
 
   @override
   bool operator ==(Object other) =>

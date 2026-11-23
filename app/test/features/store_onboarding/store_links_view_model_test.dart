@@ -89,6 +89,42 @@ void main() {
     },
   );
 
+  test(
+    'leaves out the search link the naver step saved but keeps other links',
+    () async {
+      // 서버 `from-naver`가 저장한 지도 검색 링크는 사장님이 넣은 링크가 아니다.
+      final c = await _open(
+        stores: FakeStoreRepository(
+          store: naverStore(
+            sourceLinks: const [
+              SourceLink(
+                kind: SourceLinkKind.naverMap,
+                url: 'https://map.naver.com/p/search/%EC%84%B1%EC%88%98',
+                summary: naverFoundSummary,
+              ),
+              SourceLink(
+                kind: SourceLinkKind.catchtable,
+                url: 'https://app.catchtable.co.kr/abc',
+                summary: '사진 3장 찾음',
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(_state(c).textOf(SourceLinkKind.naverMap), isEmpty);
+      expect(_state(c).summaryOf(SourceLinkKind.naverMap), isNull);
+      expect(_state(c).analyzed.map((l) => l.kind), [
+        SourceLinkKind.catchtable,
+      ]);
+      expect(_state(c).filled, [SourceLinkKind.catchtable]);
+      expect(
+        _state(c).textOf(SourceLinkKind.catchtable),
+        'app.catchtable.co.kr/abc',
+      );
+    },
+  );
+
   test('submit sends normalized urls and reports the outcome', () async {
     final stores = FakeStoreRepository();
     final c = await _open(stores: stores);

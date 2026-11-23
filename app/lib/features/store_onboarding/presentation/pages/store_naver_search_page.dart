@@ -73,15 +73,26 @@ class _StoreNaverSearchPageState extends ConsumerState<StoreNaverSearchPage> {
   // 결과를 보는 동안에도 입력을 남기려고 화면이 들고 있는다(다시 찾기로 돌아오면 그대로다).
   final _name = TextEditingController();
   final _area = TextEditingController();
+  // 이름 칸에서 키보드의 `다음`을 누르면 동네 칸으로 옮겨 간다.
+  final _areaFocus = FocusNode();
 
   @override
   void dispose() {
     _name.dispose();
     _area.dispose();
+    _areaFocus.dispose();
     super.dispose();
   }
 
   void _back() {
+    final state = ref.read(storeNaverSearchViewModelProvider).value;
+    // 만드는 중에는 떠나지 않는다(서버는 가게를 만드는데 화면만 없어지면 다음 진입이 말없이 A3가 된다).
+    if (state?.creating ?? false) return;
+    // 결과(N2·N3)는 같은 라우트의 상태다. 뒤로는 찾기 전체가 아니라 입력 화면으로 돌아간다.
+    if (state?.results != null) {
+      ref.read(storeNaverSearchViewModelProvider.notifier).reset();
+      return;
+    }
     if (context.canPop()) {
       context.pop();
     } else {
@@ -145,108 +156,119 @@ class _StoreNaverSearchPageState extends ConsumerState<StoreNaverSearchPage> {
       StoreNaverProblem.failed => StoreManualPage.createFailed,
       _ => null,
     };
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-          child: Column(
-            children: [
-              CoraStepHeader(
-                pageLabel: '가게 등록',
-                step: 1,
-                total: 3,
-                onBack: _back,
-              ),
-              Expanded(
-                child: SingleChildScrollView(
-                  // 화면이 바뀌면 맨 위에서 다시 시작한다.
-                  key: ValueKey(mode),
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.only(bottom: 24),
-                  child: switch (mode) {
-                    _Mode.input => _InputBody(
-                      name: _name,
-                      area: _area,
-                      enabled: !s.searching,
-                      onName: vm.setName,
-                      onArea: vm.setArea,
-                    ),
-                    _Mode.results => _ResultsBody(
-                      state: s,
-                      // 만드는 중에는 다시 찾거나 다른 후보를 고를 수 없다(뷰모델도 같이 막는다).
-                      onRetry: busy ? null : vm.reset,
-                      onPick: busy ? null : vm.select,
-                    ),
-                    _Mode.empty => _EmptyBody(
-                      state: s,
-                      onRetry: busy ? null : vm.reset,
-                    ),
-                  },
+    return PopScope(
+      // 결과가 있거나 만드는 중이면 시스템 뒤로(안드로이드)도 머리글 뒤로와 같이 [_back]이 맡는다.
+      canPop: s.results == null && !s.creating,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+            child: Column(
+              children: [
+                CoraStepHeader(
+                  pageLabel: '가게 등록',
+                  step: 1,
+                  total: 3,
+                  onBack: _back,
                 ),
-              ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(16, 0, 16, bottom),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (message != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            message,
-                            textAlign: TextAlign.center,
-                            style: CoraTextStyles.meta.copyWith(color: c.text),
-                          ),
-                        ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    // 화면이 바뀌면 맨 위에서 다시 시작한다.
+                    key: ValueKey(mode),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.only(bottom: 24),
+                    child: switch (mode) {
+                      _Mode.input => _InputBody(
+                        name: _name,
+                        area: _area,
+                        areaFocus: _areaFocus,
+                        enabled: !s.searching,
+                        onName: vm.setName,
+                        onArea: vm.setArea,
+                        onSearch: s.canSearch ? _search : null,
                       ),
-                    switch (mode) {
-                      _Mode.input => _PillButton(
-                        key: const ValueKey('storeNaver.primary'),
-                        label: s.searching
-                            ? StoreNaverSearchPage.searchingLabel
-                            : StoreNaverSearchPage.searchLabel,
-                        onPressed: s.canSearch ? _search : null,
+                      _Mode.results => _ResultsBody(
+                        state: s,
+                        // 만드는 중에는 다시 찾거나 다른 후보를 고를 수 없다(뷰모델도 같이 막는다).
+                        onRetry: busy ? null : vm.reset,
+                        onPick: busy ? null : vm.select,
                       ),
-                      _Mode.empty => _PillButton(
-                        key: const ValueKey('storeNaver.primary'),
-                        label: StoreNaverSearchPage.retryLabel,
-                        onPressed: busy ? null : vm.reset,
-                      ),
-                      _Mode.results => _PillButton(
-                        key: const ValueKey('storeNaver.primary'),
-                        label: s.creating
-                            ? StoreNaverSearchPage.creatingLabel
-                            : StoreNaverSearchPage.createLabel,
-                        onPressed: s.canCreate ? _create : null,
+                      _Mode.empty => _EmptyBody(
+                        state: s,
+                        onRetry: busy ? null : vm.reset,
                       ),
                     },
-                    if (results) ...[
-                      // 캔버스 N2: 버튼 아래 12.6, 출처 글은 12 보조색 가운데.
-                      const SizedBox(height: 12.6),
-                      Text(
-                        StoreNaverSearchPage.sourceNote,
-                        textAlign: TextAlign.center,
-                        style: CoraTextStyles.fieldLabel.copyWith(
-                          color: c.textSecondary,
-                        ),
-                      ),
-                    ] else ...[
-                      // 캔버스 N1·N3: 버튼 아래 13.7에서 두 줄 링크가 시작한다.
-                      const SizedBox(height: 13.7),
-                      _SubLinks(
-                        onLinks: s.searching ? null : _openLinks,
-                        onManual: s.searching ? null : _openManual,
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
-            ],
+                Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, bottom),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (message != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              message,
+                              textAlign: TextAlign.center,
+                              style: CoraTextStyles.meta.copyWith(
+                                color: c.text,
+                              ),
+                            ),
+                          ),
+                        ),
+                      switch (mode) {
+                        _Mode.input => _PillButton(
+                          key: const ValueKey('storeNaver.primary'),
+                          label: s.searching
+                              ? StoreNaverSearchPage.searchingLabel
+                              : StoreNaverSearchPage.searchLabel,
+                          onPressed: s.canSearch ? _search : null,
+                        ),
+                        _Mode.empty => _PillButton(
+                          key: const ValueKey('storeNaver.primary'),
+                          label: StoreNaverSearchPage.retryLabel,
+                          onPressed: busy ? null : vm.reset,
+                        ),
+                        _Mode.results => _PillButton(
+                          key: const ValueKey('storeNaver.primary'),
+                          label: s.creating
+                              ? StoreNaverSearchPage.creatingLabel
+                              : StoreNaverSearchPage.createLabel,
+                          onPressed: s.canCreate ? _create : null,
+                        ),
+                      },
+                      if (results) ...[
+                        // 캔버스 N2: 버튼 아래 12.6, 출처 글은 12 보조색 가운데.
+                        const SizedBox(height: 12.6),
+                        Text(
+                          StoreNaverSearchPage.sourceNote,
+                          textAlign: TextAlign.center,
+                          style: CoraTextStyles.fieldLabel.copyWith(
+                            color: c.textSecondary,
+                          ),
+                        ),
+                      ] else ...[
+                        // 캔버스 N1·N3: 버튼 아래 13.7에서 두 줄 링크가 시작한다.
+                        const SizedBox(height: 13.7),
+                        _SubLinks(
+                          onLinks: s.searching ? null : _openLinks,
+                          onManual: s.searching ? null : _openManual,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -273,16 +295,22 @@ class _InputBody extends StatelessWidget {
   const _InputBody({
     required this.name,
     required this.area,
+    required this.areaFocus,
     required this.enabled,
     required this.onName,
     required this.onArea,
+    required this.onSearch,
   });
 
   final TextEditingController name;
   final TextEditingController area;
+  final FocusNode areaFocus;
   final bool enabled;
   final ValueChanged<String> onName;
   final ValueChanged<String> onArea;
+
+  /// 동네 칸에서 키보드의 `찾기`를 눌렀을 때. 찾을 수 없는 상태(이름이 비었거나 찾는 중)면 null이다.
+  final VoidCallback? onSearch;
 
   @override
   Widget build(BuildContext context) {
@@ -327,6 +355,8 @@ class _InputBody extends StatelessWidget {
                 maxLength: 30,
                 enabled: enabled,
                 onChanged: onName,
+                textInputAction: TextInputAction.next,
+                onSubmitted: (_) => areaFocus.requestFocus(),
               ),
               _NaverField(
                 fieldKey: const ValueKey('storeNaver.area'),
@@ -336,6 +366,10 @@ class _InputBody extends StatelessWidget {
                 maxLength: 20,
                 enabled: enabled,
                 onChanged: onArea,
+                focusNode: areaFocus,
+                // 마지막 칸이라 키보드에서 바로 찾을 수 있다. 이름이 비었으면 아무 일도 하지 않는다.
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => onSearch?.call(),
               ),
             ],
           ),
@@ -360,6 +394,9 @@ class _NaverField extends StatelessWidget {
     required this.maxLength,
     required this.enabled,
     required this.onChanged,
+    required this.textInputAction,
+    required this.onSubmitted,
+    this.focusNode,
   });
 
   final Key fieldKey;
@@ -369,6 +406,9 @@ class _NaverField extends StatelessWidget {
   final int maxLength;
   final bool enabled;
   final ValueChanged<String> onChanged;
+  final TextInputAction textInputAction;
+  final ValueChanged<String> onSubmitted;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -403,11 +443,13 @@ class _NaverField extends StatelessWidget {
                   child: TextField(
                     key: fieldKey,
                     controller: controller,
+                    focusNode: focusNode,
                     enabled: enabled,
                     onChanged: onChanged,
+                    onSubmitted: onSubmitted,
                     maxLength: maxLength,
                     maxLines: 1,
-                    textInputAction: TextInputAction.next,
+                    textInputAction: textInputAction,
                     style: value,
                     cursorColor: c.text,
                     buildCounter:

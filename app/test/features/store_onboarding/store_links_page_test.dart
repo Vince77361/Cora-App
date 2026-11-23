@@ -31,6 +31,47 @@ Future<void> _type(
 void main() {
   setUpAll(loadAppFonts);
 
+  testWidgets('opens the link step empty after creating from naver', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final stores = FakeStoreRepository();
+    await pumpStoreApp(tester, stores: stores);
+    // N1 -> 찾기 -> 고르기 -> 만들기(A3) -> 뒤로(N2) -> 다시 찾기(N1) -> 링크로 시작하기.
+    await tester.enterText(
+      find.byKey(const ValueKey('storeNaver.name')),
+      '한그릇 라멘',
+    );
+    await tester.pump();
+    await tester.tap(find.text('네이버에서 찾기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('성수점'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('이 가게로 페이지 만들기'));
+    await tester.pumpAndSettle();
+    expect(topPath(tester), AppRoutes.storeOnboardingPage);
+    // 서버가 네이버 지도 검색 링크를 저장했다.
+    expect(stores.store!.sourceLinks.single.summary, naverFoundSummary);
+    await tester.tap(find.bySemanticsLabel('뒤로'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('다시 찾기').first);
+    await tester.pumpAndSettle();
+    await tester.tapOnText(find.textRange.ofSubstring('링크로 시작하기'));
+    await tester.pumpAndSettle();
+
+    expect(topPath(tester), AppRoutes.storeOnboardingLinks);
+    expect(
+      tester
+          .widget<TextField>(_field(SourceLinkKind.naverMap))
+          .controller!
+          .text,
+      isEmpty,
+    );
+    expect(find.textContaining('네이버 지도에서 찾음'), findsNothing);
+    expect(_createAction(tester), isNull);
+    semantics.dispose();
+  });
+
   testWidgets('shows the canvas copy on the link step', (tester) async {
     final semantics = tester.ensureSemantics();
     await pumpStoreLinksApp(tester);
