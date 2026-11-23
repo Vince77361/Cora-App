@@ -260,4 +260,14 @@ abstract final class CoraTextStyles {
     height: _normal,
     leadingDistribution: _even,
   );
+
+  /// 이름 옆에 붙는 작은 알약 글자(N5 `네이버` 표시). 10px, 500, 줄 높이 normal.
+  static const tag = TextStyle(
+    fontFamily: _family,
+    fontSize: 10,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0,
+    height: _normal,
+    leadingDistribution: _even,
+  );
 }

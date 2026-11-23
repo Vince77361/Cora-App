@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:cora/core/media/photo_picker.dart';
 import 'package:cora/core/theme/cora_theme.dart';
@@ -11,6 +10,7 @@ import 'package:cora/features/store_onboarding/domain/store_repository_provider.
 import 'package:cora/features/store_onboarding/presentation/pages/store_edit_page.dart';
 import 'package:cora/features/store_onboarding/presentation/pages/store_page_preview_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -81,6 +81,38 @@ void main() {
     expect(_text('서울특별시'), findsOneWidget);
   });
 
+  testWidgets('has an address box with the saved address, up to 100 chars', (
+    tester,
+  ) async {
+    await _openEdit(tester, stores: FakeStoreRepository(store: naverStore()));
+
+    expect(_text('주소'), findsOneWidget);
+    expect(_text('서울 성동구 성수이로 100'), findsOneWidget);
+    final field = tester.widget<TextField>(_input('address'));
+    expect(
+      field.inputFormatters!
+          .whereType<LengthLimitingTextInputFormatter>()
+          .single
+          .maxLength,
+      100,
+    );
+  });
+
+  testWidgets('saves a new address and the preview shows it', (tester) async {
+    final stores = FakeStoreRepository(store: naverStore());
+    await _openEdit(tester, stores: stores);
+
+    await tester.enterText(_input('address'), '서울 성동구 아차산로 33');
+    await tester.pump();
+    await tester.tap(_text('저장'));
+    await tester.pumpAndSettle();
+
+    expect(stores.edits.single.address, '서울 성동구 아차산로 33');
+    expect(stores.edits.single.name, isNull);
+    expect(find.byType(StorePagePreviewPage), findsOneWidget);
+    expect(find.text('서울 성동구 아차산로 33'), findsOneWidget);
+  });
+
   testWidgets('saves edits and returns to the preview', (tester) async {
     final stores = FakeStoreRepository(store: sampleStore());
     await _openEdit(tester, stores: stores);
@@ -94,8 +126,9 @@ void main() {
     final edit = stores.edits.single;
     expect(edit.name, '두그릇 라멘');
     expect(edit.hours, '10:00 – 20:00');
-    expect(edit.industry, IndustryCategory.foodCafe);
-    expect(edit.regionSido, '서울특별시');
+    // 건드리지 않은 칸은 보내지 않는다(서버가 보낸 칸의 "네이버" 표시를 빼기 때문이다).
+    expect(edit.industry, isNull);
+    expect(edit.regionSido, isNull);
     expect(edit.coverPhotoPath, isNull);
     expect(find.byType(StoreEditPage), findsNothing);
     expect(find.byType(StorePagePreviewPage), findsOneWidget);

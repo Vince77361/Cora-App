@@ -229,6 +229,8 @@ class _EditFormState extends ConsumerState<_EditForm> {
                           ),
                           box(StoreTextField.regionSigungu, '구·군', 20),
                         ),
+                        // 캔버스에 없는 칸: 네이버로 가져온 전체 주소를 고친다(최대 100자).
+                        box(StoreTextField.address, '주소', 100),
                         box(StoreTextField.signatureMenu, '대표 메뉴', 50),
                         box(StoreTextField.hours, '영업시간', 50),
                         pair(

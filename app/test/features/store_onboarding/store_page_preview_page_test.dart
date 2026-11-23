@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/core/ui/cora_primary_button.dart';
@@ -5,6 +8,7 @@ import 'package:cora/core/ui/cora_secondary_button.dart';
 import 'package:cora/features/store_onboarding/domain/my_store.dart';
 import 'package:cora/features/store_onboarding/presentation/pages/store_edit_page.dart';
 import 'package:cora/features/store_onboarding/presentation/pages/store_page_preview_page.dart';
+import 'package:cora/features/store_onboarding/presentation/widgets/naver_filled_tag.dart';
 import 'package:cora/features/store_onboarding/presentation/widgets/store_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -42,6 +46,43 @@ MyStore _published({String? publicUrl = 'cora.page/l/hangeureut-ramen'}) =>
       step: StoreOnboardingStep.done,
       publicUrl: publicUrl,
     );
+
+const _naverChip = '네이버에서 가져왔어요';
+const _naverNotice = '네이버 지도에서 가져온 칸에는 ‘네이버’ 표시가 붙어요. 고치면 표시가 사라져요.';
+const _photoPrompt = '사진을 올려 주세요';
+
+/// 가게 페이지에 붙은 "네이버" 표시 수.
+Finder _tags() => find.byType(NaverFilledTag);
+
+Finder _addressRow() => find.byKey(const ValueKey('storePage.address'));
+
+/// 391 x 844가 아니라 시안과 같은 390 x 844로 맞추고 네이버로 만든 가게를 연다.
+Future<FakeStoreRepository> _pumpNaver(
+  WidgetTester tester, {
+  MyStore? store,
+}) async {
+  final repo = FakeStoreRepository(store: store ?? naverStore());
+  await pumpStoreApp(tester, stores: repo);
+  useCanvasPhone(tester);
+  await tester.pumpAndSettle();
+  return repo;
+}
+
+/// `SHOTS=1`이면 build/naver_shots/에 화면 전체 그림을 남긴다(눈으로 시안과 대조할 때).
+Future<void> _shot(WidgetTester tester, String name) async {
+  if (Platform.environment['SHOTS'] != '1') return;
+  await tester.runAsync(() async {
+    final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+    final image = await layer.toImage(
+      Offset.zero & const Size(1170, 2532),
+      pixelRatio: 1,
+    );
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    final file = File('build/naver_shots/$name.png');
+    await file.create(recursive: true);
+    await file.writeAsBytes(bytes!.buffer.asUint8List());
+  });
+}
 
 void main() {
   setUpAll(loadAppFonts);
@@ -599,5 +640,410 @@ void main() {
       CoraColors.dark.onPhotoChip,
     );
     expect(CoraColors.dark.onPhotoChip, const Color(0xFF17181C));
+  });
+  group('naver-made store (N5)', () {
+    testWidgets('shows the naver chip, the three tags and the notice only when '
+        'naverFilledFields is not empty', (tester) async {
+      await _pumpNaver(tester);
+
+      expect(find.text(_naverChip), findsOneWidget);
+      expect(find.text('링크에서 자동으로 만들었어요'), findsNothing);
+      // 이름 옆, 업종·동네 줄 옆, 주소 라벨 옆.
+      expect(_tags(), findsNWidgets(3));
+      expect(find.text('네이버'), findsNWidgets(3));
+      expect(find.text(_naverNotice), findsOneWidget);
+    });
+
+    testWidgets('shows the link chip and no naver marks for stores made from '
+        'links', (tester) async {
+      await _pumpPage(tester);
+
+      expect(find.text('링크에서 자동으로 만들었어요'), findsOneWidget);
+      expect(find.text(_naverChip), findsNothing);
+      expect(_tags(), findsNothing);
+      expect(find.text(_naverNotice), findsNothing);
+    });
+
+    testWidgets('puts each tag next to the field that came from naver', (
+      tester,
+    ) async {
+      Finder tagIn(Finder parent) =>
+          find.descendant(of: parent, matching: find.byType(NaverFilledTag));
+      Finder richWith(String text) => find.byWidgetPredicate(
+        (w) => w is RichText && w.text.toPlainText().contains(text),
+      );
+
+      await _pumpNaver(
+        tester,
+        store: naverStore(naverFilledFields: const ['name']),
+      );
+      expect(_tags(), findsOneWidget);
+      expect(tagIn(richWith('한그릇 라멘')), findsOneWidget);
+
+      await _pumpNaver(
+        tester,
+        store: naverStore(naverFilledFields: const ['category']),
+      );
+      expect(_tags(), findsOneWidget);
+      expect(tagIn(richWith('라멘, 성수동2가')), findsOneWidget);
+
+      await _pumpNaver(
+        tester,
+        store: naverStore(naverFilledFields: const ['region']),
+      );
+      expect(_tags(), findsOneWidget);
+      expect(tagIn(richWith('라멘, 성수동2가')), findsOneWidget);
+
+      await _pumpNaver(
+        tester,
+        store: naverStore(naverFilledFields: const ['address']),
+      );
+      expect(_tags(), findsOneWidget);
+      expect(tagIn(_addressRow()), findsOneWidget);
+    });
+
+    testWidgets('shows the chip but no tags when only the industry came from '
+        'naver', (tester) async {
+      await _pumpNaver(
+        tester,
+        store: naverStore(naverFilledFields: const ['industry']),
+      );
+
+      expect(find.text(_naverChip), findsOneWidget);
+      expect(_tags(), findsNothing);
+    });
+
+    testWidgets('shows the address row with its tag and hides it when empty', (
+      tester,
+    ) async {
+      await _pumpNaver(tester);
+
+      expect(_addressRow(), findsOneWidget);
+      expect(
+        find.descendant(
+          of: _addressRow(),
+          matching: find.textContaining('주소', findRichText: true),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('서울 성동구 성수이로 100'), findsOneWidget);
+      // 공개 주소 줄 다음, 항목 칸 위.
+      final row = tester.getRect(_addressRow());
+      expect(row.top, greaterThan(tester.getBottomLeft(find.text('공유')).dy));
+      expect(row.bottom, lessThan(tester.getTopLeft(find.text('대표 메뉴')).dy));
+
+      await _pumpNaver(tester, store: naverStore(address: null));
+      expect(_addressRow(), findsNothing);
+      expect(find.textContaining('주소', findRichText: true), findsNothing);
+
+      await _pumpNaver(tester, store: naverStore(address: '  '));
+      expect(_addressRow(), findsNothing);
+    });
+
+    testWidgets('shows the address row without a tag once it was edited', (
+      tester,
+    ) async {
+      await _pumpNaver(
+        tester,
+        store: naverStore(naverFilledFields: const ['name', 'industry']),
+      );
+
+      expect(_addressRow(), findsOneWidget);
+      expect(
+        find.descendant(
+          of: _addressRow(),
+          matching: find.byType(NaverFilledTag),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('opens the address editor from the address row', (
+      tester,
+    ) async {
+      await _pumpNaver(tester);
+
+      await tester.tap(_addressRow());
+      await tester.pumpAndSettle();
+
+      expect(topPath(tester), AppRoutes.storeOnboardingEdit);
+      final field = tester.widget<TextField>(
+        find.byKey(const ValueKey('storeEdit.address')),
+      );
+      expect(field.focusNode!.hasFocus, isTrue);
+      expect(field.controller!.text, '서울 성동구 성수이로 100');
+    });
+
+    testWidgets('removes the naver tag after the address is edited', (
+      tester,
+    ) async {
+      await _pumpNaver(tester);
+      expect(_tags(), findsNWidgets(3));
+
+      await tester.tap(_addressRow());
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('storeEdit.address')),
+        '서울 성동구 아차산로 33',
+      );
+      await tester.pump();
+      await tester.tap(find.text('저장'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(StorePagePreviewPage), findsOneWidget);
+      expect(find.text('서울 성동구 아차산로 33'), findsOneWidget);
+      // 주소 표시만 사라지고 이름·업종 표시는 남는다.
+      expect(_tags(), findsNWidgets(2));
+      expect(
+        find.descendant(
+          of: _addressRow(),
+          matching: find.byType(NaverFilledTag),
+        ),
+        findsNothing,
+      );
+      // 네이버로 가져온 칸이 아직 남아 있어 알약과 안내 글도 그대로다.
+      expect(find.text(_naverChip), findsOneWidget);
+      expect(find.text(_naverNotice), findsOneWidget);
+    });
+
+    testWidgets('keeps every tag when only another field is edited', (
+      tester,
+    ) async {
+      await _pumpNaver(tester);
+
+      await tester.tap(find.text('영업시간'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('storeEdit.hours')),
+        '10:00 – 20:00',
+      );
+      await tester.pump();
+      await tester.tap(find.text('저장'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('10:00 – 20:00'), findsOneWidget);
+      expect(_tags(), findsNWidgets(3));
+    });
+
+    testWidgets('hides the chip and the notice when every naver mark is gone', (
+      tester,
+    ) async {
+      await _pumpNaver(tester, store: naverStore(naverFilledFields: const []));
+
+      expect(find.text(_naverChip), findsNothing);
+      expect(find.text(_naverNotice), findsNothing);
+      expect(_tags(), findsNothing);
+      // 링크도 읽지 않았으므로 어느 알약도 없다.
+      expect(find.text('링크에서 자동으로 만들었어요'), findsNothing);
+    });
+
+    testWidgets('uses a 232 high cover when the address row is shown', (
+      tester,
+    ) async {
+      await _pumpNaver(tester);
+
+      expect(tester.getSize(find.bySemanticsLabel('가게 대표 사진')).height, 232);
+    });
+  });
+
+  group('cover photo prompt', () {
+    testWidgets('shows a photo prompt when there is no cover photo and opens '
+        'the photo flow', (tester) async {
+      await _pumpNaver(tester);
+
+      expect(find.text(_photoPrompt), findsOneWidget);
+      await tester.tap(find.text(_photoPrompt));
+      await tester.pumpAndSettle();
+
+      expect(topPath(tester), AppRoutes.storeOnboardingEdit);
+      expect(find.byType(StoreEditPage), findsOneWidget);
+      expect(find.text('사진 바꾸기'), findsOneWidget);
+    });
+
+    testWidgets('shows the prompt for a link store without a photo too', (
+      tester,
+    ) async {
+      await _pumpPage(tester);
+
+      expect(find.text(_photoPrompt), findsOneWidget);
+    });
+
+    testWidgets('keeps the photo and shows no prompt when there is a cover '
+        'photo', (tester) async {
+      await _pumpNaver(
+        tester,
+        store: naverStore(coverPhotoUrl: 'https://example.test/cover.jpg'),
+      );
+
+      expect(find.text(_photoPrompt), findsNothing);
+    });
+
+    testWidgets('centers the prompt at 44% of the cover like the canvas', (
+      tester,
+    ) async {
+      await _pumpNaver(tester);
+
+      final cover = tester.getRect(find.bySemanticsLabel('가게 대표 사진'));
+      final label = tester.getRect(find.text(_photoPrompt));
+      // 시안: 카메라 52 + 6 + 글자 18.5 = 76.5 묶음의 가운데가 표지 위에서 44%, 글자는 묶음 맨 아래다.
+      expect(label.top - cover.top, closeTo(121.8, 1));
+      expect(label.center.dx, closeTo(cover.center.dx, 0.5));
+    });
+
+    testWidgets('keeps the prompt readable as a button for screen readers', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpNaver(tester);
+
+      final node = tester.getSemantics(find.bySemanticsLabel(_photoPrompt));
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      semantics.dispose();
+    });
+  });
+
+  group('A3 back from a resumed registration', () {
+    testWidgets(
+      'goes to the naver search first screen when nothing is stacked',
+      (tester) async {
+        await _pumpPage(tester);
+        expect(topPath(tester), AppRoutes.storeOnboardingPage);
+
+        await tester.tap(find.bySemanticsLabel('뒤로').first);
+        await tester.pumpAndSettle();
+
+        expect(topPath(tester), AppRoutes.storeOnboardingSearch);
+      },
+    );
+  });
+
+  group('layout and colors', () {
+    for (final dark in [false, true]) {
+      final mode = dark ? 'dark' : 'light';
+      final colors = dark ? CoraColors.dark : CoraColors.light;
+
+      testWidgets('lays out without overflow at text scale 1.3 ($mode)', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        if (dark) {
+          tester.platformDispatcher.platformBrightnessTestValue =
+              Brightness.dark;
+          addTearDown(
+            tester.platformDispatcher.clearPlatformBrightnessTestValue,
+          );
+        }
+        await _pumpNaver(tester);
+        expect(tester.takeException(), isNull);
+        await _shot(tester, 'n5_${mode}_x13');
+      });
+
+      testWidgets('lays out a long name and a long address without overflow '
+          '($mode)', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        if (dark) {
+          tester.platformDispatcher.platformBrightnessTestValue =
+              Brightness.dark;
+          addTearDown(
+            tester.platformDispatcher.clearPlatformBrightnessTestValue,
+          );
+        }
+        await _pumpNaver(
+          tester,
+          store: naverStore(
+            name: '한그릇 라멘 성수동 본점 이름이 아주아주 길어서 두 줄로 넘어가는 가게',
+            address:
+                '서울특별시 성동구 성수이로 크리에이티브 센터 지하 1층 B101호 아주 긴 도로명 주소가 두 줄을 넘어가는 경우',
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        await tester.drag(
+          find.byType(SingleChildScrollView).first,
+          const Offset(0, -400),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await _shot(tester, 'n5_${mode}_long');
+      });
+
+      testWidgets('paints the tag, prompt and rows with the canvas colors '
+          '($mode)', (tester) async {
+        if (dark) {
+          tester.platformDispatcher.platformBrightnessTestValue =
+              Brightness.dark;
+          addTearDown(
+            tester.platformDispatcher.clearPlatformBrightnessTestValue,
+          );
+        }
+        await _pumpNaver(tester);
+
+        // 태그: 바탕 pill-sel(#E3E5E9 / #33363D), 글자 보조색.
+        final tag = _tags().first;
+        final decoration =
+            tester
+                    .widget<DecoratedBox>(
+                      find
+                          .descendant(
+                            of: tag,
+                            matching: find.byType(DecoratedBox),
+                          )
+                          .first,
+                    )
+                    .decoration
+                as BoxDecoration;
+        expect(
+          decoration.color,
+          dark ? const Color(0xFF33363D) : const Color(0xFFE3E5E9),
+        );
+        expect(decoration.borderRadius, BorderRadius.circular(999));
+        final label = tester.widget<Text>(
+          find.descendant(of: tag, matching: find.text('네이버')),
+        );
+        expect(label.style?.color, colors.textSecondary);
+        expect(label.style?.fontSize, 10);
+        expect(label.style?.fontWeight, FontWeight.w500);
+
+        // 사진 자리: 바탕 surface, 이름은 글자색, 업종 줄은 보조색(사진이 없어서 하얀 글자가 아니다).
+        expect(_textColor(tester, _photoPrompt), colors.textSecondary);
+        expect(
+          tester
+              .renderObject<RenderParagraph>(
+                find.textContaining('한그릇 라멘', findRichText: true).first,
+              )
+              .text
+              .style
+              ?.color,
+          anyOf(colors.text, isNull),
+        );
+        // 주소 칸 바탕은 surface, 라벨은 보조색, 값은 글자색.
+        expect(_textColor(tester, '서울 성동구 성수이로 100'), colors.text);
+        expect(_textColor(tester, _naverNotice), colors.textSecondary);
+      });
+    }
+
+    testWidgets('lays out the tag at 10px with 7 and 1 padding', (
+      tester,
+    ) async {
+      await _pumpNaver(tester);
+
+      final size = tester.getSize(_tags().first);
+      final text = tester.getSize(
+        find.descendant(of: _tags().first, matching: find.text('네이버')),
+      );
+      expect(size.width, text.width + 14);
+      expect(size.height, text.height + 2);
+    });
+
+    testWidgets('renders the canvas N5 for a visual check', (tester) async {
+      if (Platform.environment['SHOTS'] != '1') return;
+      await _pumpNaver(tester);
+      await _shot(tester, 'n5_light');
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      await tester.pumpAndSettle();
+      await _shot(tester, 'n5_dark');
+    });
   });
 }

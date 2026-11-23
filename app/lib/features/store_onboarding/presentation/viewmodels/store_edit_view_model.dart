@@ -21,6 +21,7 @@ enum StoreTextField {
   category,
   neighborhood,
   regionSigungu,
+  address,
   signatureMenu,
   hours,
   seats,
@@ -37,6 +38,9 @@ class StoreEditState {
     required this.industry,
     required this.regionSido,
     required this.coverPhotoUrl,
+    required this.initialValues,
+    required this.initialIndustry,
+    required this.initialRegionSido,
     this.coverPreview,
     this.coverPhotoPath,
     this.uploadingPhoto = false,
@@ -48,6 +52,12 @@ class StoreEditState {
   final Map<StoreTextField, String> values;
   final IndustryCategory industry;
   final String? regionSido;
+
+  /// 화면을 열었을 때의 값. 저장할 때 바뀐 칸만 보내려고 둔다. 서버는 요청에 담긴 칸의 "네이버" 표시를
+  /// 같은 값이어도 빼므로, 건드리지 않은 칸까지 보내면 하나만 고쳐도 표시가 모두 사라진다.
+  final Map<StoreTextField, String> initialValues;
+  final IndustryCategory initialIndustry;
+  final String? initialRegionSido;
 
   /// 지금 가게의 대표 사진 주소.
   final String? coverPhotoUrl;
@@ -63,6 +73,10 @@ class StoreEditState {
   final bool saveFailed;
 
   String valueOf(StoreTextField field) => values[field] ?? '';
+
+  /// 열었을 때와 다른 칸인지(앞뒤 공백만 다른 것은 같은 값으로 본다).
+  bool changed(StoreTextField field) =>
+      valueOf(field).trim() != (initialValues[field] ?? '').trim();
 
   /// 가게 이름은 필수라 비어 있으면 저장할 수 없다.
   bool get canSave =>
@@ -85,6 +99,9 @@ class StoreEditState {
     industry: industry ?? this.industry,
     regionSido: regionSido == null ? this.regionSido : regionSido(),
     coverPhotoUrl: coverPhotoUrl,
+    initialValues: initialValues,
+    initialIndustry: initialIndustry,
+    initialRegionSido: initialRegionSido,
     coverPreview: coverPreview ?? this.coverPreview,
     coverPhotoPath: coverPhotoPath ?? this.coverPhotoPath,
     uploadingPhoto: uploadingPhoto ?? this.uploadingPhoto,
@@ -100,21 +117,26 @@ class StoreEditViewModel extends AsyncNotifier<StoreEditState> {
     final store = await ref.read(myStoreViewModelProvider.future);
     // 가게가 없으면 이 화면에 올 수 없다(링크 입력이 가게를 만든다).
     if (store == null) throw const StoreFailure();
+    final values = {
+      StoreTextField.name: store.name ?? '',
+      StoreTextField.category: store.category ?? '',
+      StoreTextField.neighborhood: store.neighborhood ?? '',
+      StoreTextField.regionSigungu: store.regionSigungu ?? '',
+      StoreTextField.address: store.address ?? '',
+      StoreTextField.signatureMenu: store.signatureMenu ?? '',
+      StoreTextField.hours: store.hours ?? '',
+      StoreTextField.seats: store.seats ?? '',
+      StoreTextField.bestShootingTime: store.bestShootingTime ?? '',
+      StoreTextField.intro: store.intro ?? '',
+    };
     return StoreEditState(
-      values: {
-        StoreTextField.name: store.name ?? '',
-        StoreTextField.category: store.category ?? '',
-        StoreTextField.neighborhood: store.neighborhood ?? '',
-        StoreTextField.regionSigungu: store.regionSigungu ?? '',
-        StoreTextField.signatureMenu: store.signatureMenu ?? '',
-        StoreTextField.hours: store.hours ?? '',
-        StoreTextField.seats: store.seats ?? '',
-        StoreTextField.bestShootingTime: store.bestShootingTime ?? '',
-        StoreTextField.intro: store.intro ?? '',
-      },
+      values: values,
       industry: store.industry,
       regionSido: store.regionSido,
       coverPhotoUrl: store.coverPhotoUrl,
+      initialValues: values,
+      initialIndustry: store.industry,
+      initialRegionSido: store.regionSido,
     );
   }
 
@@ -180,36 +202,53 @@ class StoreEditViewModel extends AsyncNotifier<StoreEditState> {
     );
   }
 
+  /// 보낼 칸이 하나도 없다(아무것도 바꾸지 않고 저장을 눌렀다).
+  static bool _isEmpty(StoreEdit e) =>
+      e.name == null &&
+      e.category == null &&
+      e.industry == null &&
+      e.neighborhood == null &&
+      e.regionSido == null &&
+      e.regionSigungu == null &&
+      e.address == null &&
+      e.signatureMenu == null &&
+      e.hours == null &&
+      e.seats == null &&
+      e.bestShootingTime == null &&
+      e.intro == null &&
+      e.coverPhotoPath == null;
+
   /// 고친 값을 저장한다. 성공하면 true. 실패하면 화면에 남아 값을 그대로 두고 [StoreEditState.saveFailed]가 켜진다.
   Future<bool> save() async {
     final current = state.value;
     if (current == null || !current.canSave) return false;
+    // 바뀐 칸만 보낸다. 비운 칸은 빈 글자로 보내 서버가 지우게 하고, 그대로인 칸은 null로 둬 보내지 않는다.
+    String? sent(StoreTextField field) =>
+        current.changed(field) ? current.valueOf(field).trim() : null;
+    final edit = StoreEdit(
+      name: sent(StoreTextField.name),
+      category: sent(StoreTextField.category),
+      industry: current.industry == current.initialIndustry
+          ? null
+          : current.industry,
+      neighborhood: sent(StoreTextField.neighborhood),
+      regionSido: current.regionSido == current.initialRegionSido
+          ? null
+          : current.regionSido,
+      regionSigungu: sent(StoreTextField.regionSigungu),
+      address: sent(StoreTextField.address),
+      signatureMenu: sent(StoreTextField.signatureMenu),
+      hours: sent(StoreTextField.hours),
+      seats: sent(StoreTextField.seats),
+      bestShootingTime: sent(StoreTextField.bestShootingTime),
+      intro: sent(StoreTextField.intro),
+      coverPhotoPath: current.coverPhotoPath,
+    );
     state = AsyncData(current.copyWith(saving: true, saveFailed: false));
     try {
-      await ref
-          .read(myStoreViewModelProvider.notifier)
-          .saveEdit(
-            StoreEdit(
-              name: current.valueOf(StoreTextField.name).trim(),
-              category: current.valueOf(StoreTextField.category).trim(),
-              industry: current.industry,
-              neighborhood: current.valueOf(StoreTextField.neighborhood).trim(),
-              regionSido: current.regionSido,
-              regionSigungu: current
-                  .valueOf(StoreTextField.regionSigungu)
-                  .trim(),
-              signatureMenu: current
-                  .valueOf(StoreTextField.signatureMenu)
-                  .trim(),
-              hours: current.valueOf(StoreTextField.hours).trim(),
-              seats: current.valueOf(StoreTextField.seats).trim(),
-              bestShootingTime: current
-                  .valueOf(StoreTextField.bestShootingTime)
-                  .trim(),
-              intro: current.valueOf(StoreTextField.intro).trim(),
-              coverPhotoPath: current.coverPhotoPath,
-            ),
-          );
+      if (!_isEmpty(edit)) {
+        await ref.read(myStoreViewModelProvider.notifier).saveEdit(edit);
+      }
       return true;
     } on StoreFailure {
       if (ref.mounted) {

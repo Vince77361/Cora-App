@@ -238,8 +238,10 @@ void main() {
   testWidgets('no summary shows once the link text is changed', (tester) async {
     final stores = FakeStoreRepository(store: sampleStore());
     await pumpStoreApp(tester, stores: stores);
-    // 가게가 있으면 진입이 가게 페이지다. A2는 그 위가 아니라 뒤로 가기로 연다.
+    // 가게가 있으면 진입이 가게 페이지다. 뒤로 가면 등록의 첫 화면(N1)이고, 거기서 링크 입력을 연다.
     await tester.tap(find.bySemanticsLabel('뒤로'));
+    await tester.pumpAndSettle();
+    await tester.tapOnText(find.textRange.ofSubstring('링크로 시작하기'));
     await tester.pumpAndSettle();
     expect(find.text('사진 12장, 메뉴 8개 찾음'), findsOneWidget);
 

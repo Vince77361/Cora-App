@@ -132,4 +132,100 @@ void main() {
     expect(_state(c).photoProblem, StorePhotoProblem.tooLarge);
     expect(uploader.uploadCalls, 0);
   });
+  test('starts with the saved address', () async {
+    final c = await _open(stores: FakeStoreRepository(store: naverStore()));
+
+    expect(_state(c).valueOf(StoreTextField.address), '서울 성동구 성수이로 100');
+  });
+
+  test('sends address and clears it when blank', () async {
+    final stores = FakeStoreRepository(store: naverStore());
+    final c = await _open(stores: stores);
+
+    _vm(c).setText(StoreTextField.address, ' 서울 성동구 아차산로 33 ');
+    expect(await _vm(c).save(), isTrue);
+    expect(stores.edits.last.address, '서울 성동구 아차산로 33');
+    expect(c.read(myStoreViewModelProvider).value?.address, '서울 성동구 아차산로 33');
+
+    final c2 = await _open(stores: stores);
+    _vm(c2).setText(StoreTextField.address, '   ');
+    expect(await _vm(c2).save(), isTrue);
+    // 비우면 빈 글자로 보내 서버가 지우게 한다.
+    expect(stores.edits.last.address, '');
+    expect(c2.read(myStoreViewModelProvider).value?.address, isNull);
+  });
+
+  test(
+    'leaves the address out when the store has none and it stays empty',
+    () async {
+      final stores = FakeStoreRepository(store: sampleStore());
+      final c = await _open(stores: stores);
+      _vm(c).setText(StoreTextField.hours, '10:00 – 20:00');
+
+      expect(await _vm(c).save(), isTrue);
+
+      expect(stores.edits.single.address, isNull);
+    },
+  );
+
+  test('sends only the fields the owner changed', () async {
+    // 서버는 요청에 담긴 칸의 "네이버" 표시를 뺀다(같은 값이어도). 건드리지 않은 칸까지 보내면
+    // 영업시간만 고쳐도 표시가 모두 사라진다.
+    final stores = FakeStoreRepository(store: naverStore());
+    final c = await _open(stores: stores);
+    _vm(c).setText(StoreTextField.hours, '10:00 – 20:00');
+
+    expect(await _vm(c).save(), isTrue);
+
+    final edit = stores.edits.single;
+    expect(edit.hours, '10:00 – 20:00');
+    expect(edit.name, isNull);
+    expect(edit.category, isNull);
+    expect(edit.industry, isNull);
+    expect(edit.neighborhood, isNull);
+    expect(edit.regionSido, isNull);
+    expect(edit.regionSigungu, isNull);
+    expect(edit.address, isNull);
+    expect(edit.signatureMenu, isNull);
+    expect(edit.seats, isNull);
+    expect(edit.intro, isNull);
+    expect(edit.coverPhotoPath, isNull);
+    expect(
+      c.read(myStoreViewModelProvider).value?.naverFilledFields,
+      hasLength(5),
+    );
+  });
+
+  test(
+    'sends nothing when only surrounding spaces differ from the saved values',
+    () async {
+      final stores = FakeStoreRepository(store: naverStore());
+      final c = await _open(stores: stores);
+      _vm(c).setText(StoreTextField.name, ' 한그릇 라멘 ');
+
+      expect(await _vm(c).save(), isTrue);
+
+      // 공백만 다른 것은 바뀐 값이 아니고, 보낼 칸이 없으면 서버를 부르지 않는다.
+      expect(stores.edits, isEmpty);
+      expect(
+        c.read(myStoreViewModelProvider).value?.naverFilledFields,
+        hasLength(5),
+      );
+    },
+  );
+
+  test('drops the naver tag of the edited field only', () async {
+    final stores = FakeStoreRepository(store: naverStore());
+    final c = await _open(stores: stores);
+    _vm(c).setText(StoreTextField.address, '서울 성동구 아차산로 33');
+
+    expect(await _vm(c).save(), isTrue);
+
+    expect(c.read(myStoreViewModelProvider).value?.naverFilledFields, [
+      'name',
+      'category',
+      'industry',
+      'region',
+    ]);
+  });
 }

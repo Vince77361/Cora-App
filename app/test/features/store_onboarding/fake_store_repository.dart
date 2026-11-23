@@ -16,6 +16,8 @@ MyStore sampleStore({
   String? regionSigungu = '성동구',
   String? intro = '진한 국물을 12시간 끓이는 작은 라멘집이에요. 김이 오르는 첫 숟가락 장면을 담아주세요.',
   String? coverPhotoUrl,
+  String? address,
+  List<String> naverFilledFields = const [],
   List<SourceLink>? sourceLinks,
   String? publicUrl = 'cora.page/l/hangeureut-ramen',
   List<String> tags = const ['진한국물', '바좌석', '조용한오후'],
@@ -34,6 +36,8 @@ MyStore sampleStore({
   neighborhood: '성수동',
   regionSido: regionSido,
   regionSigungu: regionSigungu,
+  address: address,
+  naverFilledFields: naverFilledFields,
   coverPhotoUrl: coverPhotoUrl,
   signatureMenu: '돈코츠 라멘 11,000원',
   hours: '11:30 – 21:00',
@@ -110,6 +114,36 @@ MyStore emptyStore({List<SourceLink> links = const []}) => MyStore(
   sourceLinks: links,
 );
 
+/// 네이버로 만든 직후의 가게(N5): 이름·업종·주소·지역을 후보에서 채웠고 항목 칸은 비어 있다.
+/// 링크를 읽지 않았으므로 링크 요약이 없다.
+MyStore naverStore({
+  List<String> naverFilledFields = const [
+    'name',
+    'category',
+    'industry',
+    'address',
+    'region',
+  ],
+  String? name = '한그릇 라멘',
+  String? address = '서울 성동구 성수이로 100',
+  String? coverPhotoUrl,
+}) => MyStore(
+  id: 'store-1',
+  status: StoreStatus.draft,
+  onboardingStep: StoreOnboardingStep.page,
+  industry: IndustryCategory.foodCafe,
+  name: name,
+  category: '라멘',
+  neighborhood: '성수동2가',
+  regionSido: '서울특별시',
+  regionSigungu: '성동구',
+  address: address,
+  naverFilledFields: naverFilledFields,
+  coverPhotoUrl: coverPhotoUrl,
+  slug: 'hangeureut-ramen',
+  publicUrl: 'cora.page/l/hangeureut-ramen',
+);
+
 /// [s]에서 일부만 바꾼 사본(가짜 저장소가 서버의 갱신을 흉내 낼 때 쓴다).
 MyStore _copy(
   MyStore s, {
@@ -130,6 +164,7 @@ MyStore _copy(
   List<String>? customerPhrases,
   String? recruitLine,
   StoreStatus? status,
+  List<String>? naverFilledFields,
   bool replaceTrial = false,
   TrialInfo? trialInfo,
   TrialBannerKind? trialBanner,
@@ -143,8 +178,9 @@ MyStore _copy(
   neighborhood: neighborhood ?? s.neighborhood,
   regionSido: regionSido ?? s.regionSido,
   regionSigungu: regionSigungu ?? s.regionSigungu,
-  address: address ?? s.address,
-  naverFilledFields: s.naverFilledFields,
+  // 서버는 빈 글자 주소를 지운다(null).
+  address: address == null ? s.address : (address.isEmpty ? null : address),
+  naverFilledFields: naverFilledFields ?? s.naverFilledFields,
   coverPhotoUrl: s.coverPhotoUrl,
   signatureMenu: signatureMenu ?? s.signatureMenu,
   hours: hours ?? s.hours,
@@ -166,6 +202,24 @@ MyStore _copy(
 /// 서버가 체험단 줄과 계약 정보를 바꾼 것을 흉내 낸다.
 MyStore withTrial(MyStore s, {TrialInfo? info, TrialBannerKind? banner}) =>
     _copy(s, replaceTrial: true, trialInfo: info, trialBanner: banner);
+
+/// 서버 `removeFilledOnEdit`과 같다: 요청에 담긴 칸이 가리키는 표시를 뺀다. 시·도·구·군·동네는 `region` 한 표시를 나눠 쓴다.
+List<String> _withoutFilled(List<String> filled, StoreEdit edit) {
+  final dropped = <String>{
+    if (edit.name != null) 'name',
+    if (edit.category != null) 'category',
+    if (edit.industry != null) 'industry',
+    if (edit.address != null) 'address',
+    if (edit.neighborhood != null ||
+        edit.regionSido != null ||
+        edit.regionSigungu != null)
+      'region',
+  };
+  return [
+    for (final field in filled)
+      if (!dropped.contains(field)) field,
+  ];
+}
 
 /// 손으로 쓴 가짜 가게 저장소. 서버가 가진 가게를 흉내 내고 실패와 지연을 정한다.
 class FakeStoreRepository implements StoreRepository {
@@ -341,6 +395,8 @@ class FakeStoreRepository implements StoreRepository {
     if (failUpdate) throw const StoreFailure();
     return store = _copy(
       store!,
+      // 서버처럼 보낸 칸의 "네이버" 표시를 뺀다(같은 값으로 다시 저장해도 뺀다).
+      naverFilledFields: _withoutFilled(store!.naverFilledFields, edit),
       industry: edit.industry,
       name: edit.name,
       category: edit.category,

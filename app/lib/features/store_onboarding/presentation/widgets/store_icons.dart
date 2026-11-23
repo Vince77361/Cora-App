@@ -13,6 +13,11 @@ class StoreIconPainter extends CustomPainter {
   /// 사진 바꾸기 카메라(NEditProfile): `M4 8h3l2-3h6l2 3h3v11H4z`와 원, 두께 2.
   const StoreIconPainter.camera(Color color) : this._(_camera, color, 2);
 
+  /// 사진 자리의 카메라(N5Page `camera`): `M4 8h3l1.5-2h7L17 8h3v11H4z`와 반지름 3.4의 원, 두께 2.
+  /// 고치기 화면의 [camera]와 모양이 조금 다르다.
+  const StoreIconPainter.photoCamera(Color color)
+    : this._(_photoCamera, color, 2);
+
   /// 고르기 칸의 아래 화살표.
   const StoreIconPainter.chevronDown(Color color)
     : this._(_chevronDown, color, 2);
@@ -82,6 +87,23 @@ class StoreIconPainter extends CustomPainter {
       paint,
     );
     canvas.drawCircle(Offset(12 * k, 13 * k), 3.5 * k, paint);
+  }
+
+  static void _photoCamera(Canvas canvas, double k, Paint paint) {
+    canvas.drawPath(
+      Path()
+        ..moveTo(4 * k, 8 * k)
+        ..relativeLineTo(3 * k, 0)
+        ..relativeLineTo(1.5 * k, -2 * k)
+        ..relativeLineTo(7 * k, 0)
+        ..lineTo(17 * k, 8 * k)
+        ..relativeLineTo(3 * k, 0)
+        ..relativeLineTo(0, 11 * k)
+        ..lineTo(4 * k, 19 * k)
+        ..close(),
+      paint,
+    );
+    canvas.drawCircle(Offset(12 * k, 13 * k), 3.4 * k, paint);
   }
 
   static void _info(Canvas canvas, double k, Paint paint) {

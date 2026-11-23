@@ -20,6 +20,7 @@ import '../../domain/store_page_copy.dart';
 import '../../domain/store_repository.dart';
 import '../viewmodels/my_store_view_model.dart';
 import '../viewmodels/store_edit_view_model.dart' show StoreTextField;
+import '../widgets/naver_filled_tag.dart';
 import '../widgets/store_icons.dart';
 import '../widgets/tags_edit_sheet.dart';
 import 'store_edit_page.dart';
@@ -37,6 +38,10 @@ class StorePagePreviewPage extends ConsumerStatefulWidget {
   final bool onboarding;
 
   static const autoFilledChip = '링크에서 자동으로 만들었어요';
+  static const naverFilledChip = '네이버에서 가져왔어요';
+  static const photoPrompt = '사진을 올려 주세요';
+  static const addressLabel = '주소';
+  static const naverNotice = '네이버 지도에서 가져온 칸에는 ‘네이버’ 표시가 붙어요. 고치면 표시가 사라져요.';
   static const publicPage = '· 공개 페이지';
   static const share = '공유';
   static const introTitle = '이런 가게가 맞나요? · 탭해서 고치기';
@@ -65,8 +70,10 @@ class _StorePagePreviewPageState extends ConsumerState<StorePagePreviewPage> {
     if (context.canPop()) {
       context.pop();
     } else {
+      // 등록 중에 앱을 다시 켜 이 화면으로 들어오면 쌓인 화면이 없다. 등록의 첫 화면은 네이버에서
+      // 찾기(N1)이고 링크 입력(A2)은 그 아래 링크로 가는 길이라, N1로 돌아간다.
       context.go(
-        widget.onboarding ? AppRoutes.storeOnboardingLinks : AppRoutes.store,
+        widget.onboarding ? AppRoutes.storeOnboardingSearch : AppRoutes.store,
       );
     }
   }
@@ -156,6 +163,7 @@ class _StorePagePreviewPageState extends ConsumerState<StorePagePreviewPage> {
                       child: _Content(
                         store: store,
                         onEditField: _edit,
+                        onPickPhoto: _edit,
                         onEditIntro: () => showTagsEditSheet(context),
                         onShare: () => _share(store),
                       ),
@@ -227,12 +235,16 @@ class _Content extends StatelessWidget {
   const _Content({
     required this.store,
     required this.onEditField,
+    required this.onPickPhoto,
     required this.onEditIntro,
     required this.onShare,
   });
 
   final MyStore store;
   final void Function(StoreTextField field) onEditField;
+
+  /// 사진이 없을 때 사진 자리를 누르면 사진을 올리는 고치기 화면을 연다.
+  final VoidCallback onPickPhoto;
   final VoidCallback onEditIntro;
   final VoidCallback onShare;
 
@@ -240,12 +252,19 @@ class _Content extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final url = store.publicUrl;
+    final address = (store.address ?? '').trim();
+    final naverFilled = store.naverFilledFields;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          child: _Cover(store: store),
+          child: _Cover(
+            store: store,
+            // 주소 칸과 안내 글이 더해지는 N5는 표지를 232로 줄인다(그 밖은 256).
+            height: address.isEmpty ? 256 : 232,
+            onPickPhoto: onPickPhoto,
+          ),
         ),
         if (url != null)
           Padding(
@@ -256,10 +275,27 @@ class _Content extends StatelessWidget {
               onShare: onShare,
             ),
           ),
+        if (address.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: _PlaceRow(
+              address: address,
+              fromNaver: naverFilled.contains('address'),
+              onTap: () => onEditField(StoreTextField.address),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: _Grid(store: store, onEdit: onEditField),
         ),
+        if (naverFilled.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+            child: Text(
+              StorePagePreviewPage.naverNotice,
+              style: CoraTextStyles.legal.copyWith(color: c.textSecondary),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           // 아래 글은 ExcludeSemantics로 가리므로 읽히도록 제목과 내용을 이 노드에 준다.
@@ -397,116 +433,294 @@ class _AddressRow extends StatelessWidget {
   }
 }
 
-/// 사진 위에 얹는 표지(NStorePage): 높이 256, 모서리 28, 아래 160은 어둡게 눕히고, 왼쪽 위에
-/// `링크에서 자동으로 만들었어요` 알약, 왼쪽 아래에 `업종, 동네`와 가게 이름. 높이는 아래 두 버튼이
-/// 세로로 쌓이면서 겹치지 않게 300에서 줄였다(M19G5).
+/// 사진 위에 얹는 표지(NStorePage·N5Page): 모서리 28, 아래 160은 어둡게 눕히고, 왼쪽 위에
+/// `링크에서 자동으로 만들었어요`(네이버로 만든 가게는 `네이버에서 가져왔어요`) 알약, 왼쪽 아래에
+/// `업종, 동네`와 가게 이름. 높이는 [height]다(256, 주소 칸이 더해지면 232). 아래 두 버튼이 세로로
+/// 쌓이면서 겹치지 않게 300에서 줄였다(M19G5).
+///
+/// 사진이 없으면 N5처럼 `surface` 바탕에 카메라와 `사진을 올려 주세요`를 가운데 두고, 글자는 하얀 글자
+/// 대신 `text`·`textSecondary`다(어둡게 눕히는 덮개도 없다). 가져온 칸 옆에는 `네이버` 알약이 붙는다.
 class _Cover extends StatelessWidget {
-  const _Cover({required this.store});
+  const _Cover({
+    required this.store,
+    required this.height,
+    required this.onPickPhoto,
+  });
 
   final MyStore store;
+  final double height;
+  final VoidCallback onPickPhoto;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final line = store.categoryAndNeighborhood;
     final name = (store.name ?? '').trim();
-    return Semantics(
-      container: true,
-      image: true,
-      label: '가게 대표 사진',
-      child: ExcludeSemantics(
-        child: SizedBox(
-          height: 256,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(CoraRadius.xxl),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CoraNetworkPhoto(
-                  url: store.coverPhotoUrl,
-                  // CSS object-position: 50% 45%.
-                  alignment: const Alignment(0, -0.1),
-                  background: c.coverPlaceholder,
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: 160,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          c.photoScrim.withValues(alpha: 0),
-                          c.photoScrim.withValues(alpha: 0.75),
-                        ],
-                      ),
+    final naverFilled = store.naverFilledFields;
+    final hasPhoto = (store.coverPhotoUrl ?? '').isNotEmpty;
+    final chip = naverFilled.isNotEmpty
+        ? StorePagePreviewPage.naverFilledChip
+        : store.wasAutoFilled
+        ? StorePagePreviewPage.autoFilledChip
+        : null;
+    final lineColor = hasPhoto ? c.onPhotoSecondary : c.textSecondary;
+    final nameColor = hasPhoto ? c.onPhoto : c.text;
+    return SizedBox(
+      height: height,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Semantics(
+            container: true,
+            image: true,
+            label: '가게 대표 사진',
+            child: ExcludeSemantics(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(CoraRadius.xxl),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CoraNetworkPhoto(
+                      url: store.coverPhotoUrl,
+                      // CSS object-position: 50% 45%.
+                      alignment: const Alignment(0, -0.1),
+                      // 사진이 없으면 N5처럼 `surface`, 있으면(불러오는 동안) 따뜻한 베이지.
+                      background: hasPhoto ? c.coverPlaceholder : c.surface,
                     ),
-                  ),
-                ),
-                if (store.wasAutoFilled)
-                  Positioned(
-                    left: 14,
-                    top: 14,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: c.photoChip,
-                        borderRadius: BorderRadius.circular(CoraRadius.pill),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
+                    if (hasPhoto)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: 160,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                c.photoScrim.withValues(alpha: 0),
+                                c.photoScrim.withValues(alpha: 0.75),
+                              ],
+                            ),
+                          ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // 알약 바탕이 두 모드 모두 밝은 흰색이라 별도 글자색(#17181C)을 쓴다(DarkM19G5).
-                            StoreIcon(StoreIconPainter.sparkle(c.onPhotoChip)),
-                            const SizedBox(width: 6),
-                            Text(
-                              StorePagePreviewPage.autoFilledChip,
-                              style: CoraTextStyles.caption.copyWith(
-                                color: c.onPhotoChip,
+                      ),
+                    if (chip != null)
+                      Positioned(
+                        left: 14,
+                        top: 14,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: c.photoChip,
+                            borderRadius: BorderRadius.circular(
+                              CoraRadius.pill,
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // 알약 바탕이 두 모드 모두 밝은 흰색이라 별도 글자색(#17181C)을 쓴다(DarkM19G5).
+                                StoreIcon(
+                                  StoreIconPainter.sparkle(c.onPhotoChip),
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    chip,
+                                    style: CoraTextStyles.caption.copyWith(
+                                      color: c.onPhotoChip,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    Positioned(
+                      left: 18,
+                      right: 18,
+                      bottom: 16,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (line != null)
+                            Text.rich(
+                              TextSpan(
+                                text: line,
+                                style: CoraTextStyles.meta.copyWith(
+                                  color: lineColor,
+                                ),
+                                children: [
+                                  if (naverFilled.contains('category') ||
+                                      naverFilled.contains('region'))
+                                    NaverFilledTag.span(),
+                                ],
+                              ),
+                            ),
+                          if (name.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text.rich(
+                              TextSpan(
+                                text: name,
+                                style: CoraTextStyles.title.copyWith(
+                                  letterSpacing: -1.04,
+                                  height: 1.448,
+                                  color: nameColor,
+                                ),
+                                children: [
+                                  if (naverFilled.contains('name'))
+                                    NaverFilledTag.span(),
+                                ],
                               ),
                             ),
                           ],
-                        ),
+                        ],
                       ),
                     ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (!hasPhoto)
+            // N5 `left:50%; top:44%; translate(-50%,-50%)`: 가운데가 표지 높이의 44% 지점이다.
+            Positioned(
+              left: 0,
+              right: 0,
+              top: height * 0.44,
+              child: FractionalTranslation(
+                translation: const Offset(0, -0.5),
+                child: Center(
+                  heightFactor: 1,
+                  child: _PhotoPrompt(onTap: onPickPhoto),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 사진이 없을 때 표지 가운데의 `사진을 올려 주세요`(N5): 52 둥근 카메라 버튼(`pill-sel` 바탕), 6 아래
+/// 13/500 보조색 글자. 누르면 사진을 올리는 고치기 화면이 열린다.
+class _PhotoPrompt extends StatelessWidget {
+  const _PhotoPrompt({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      container: true,
+      button: true,
+      label: StorePagePreviewPage.photoPrompt,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: CoraPressable(
+          onTap: onTap,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: c.notifyTabSelected,
+                  shape: BoxShape.circle,
+                ),
+                child: SizedBox.square(
+                  dimension: 52,
+                  child: Center(
+                    child: StoreIcon(
+                      StoreIconPainter.photoCamera(c.text),
+                      size: 24,
+                    ),
                   ),
-                Positioned(
-                  left: 18,
-                  right: 18,
-                  bottom: 16,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (line != null)
-                        Text(
-                          line,
-                          style: CoraTextStyles.meta.copyWith(
-                            color: c.onPhotoSecondary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                StorePagePreviewPage.photoPrompt,
+                style: CoraTextStyles.label.copyWith(color: c.textSecondary),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 주소 칸(N5): 모서리 18, `surface` 바탕, 안쪽 12/14, 핀 20(보조색)과 10 띄운 라벨 12(보조색)·`네이버`
+/// 알약, 2 아래 값 15/500. 누르면 주소를 고치는 화면이 열린다.
+class _PlaceRow extends StatelessWidget {
+  const _PlaceRow({
+    required this.address,
+    required this.fromNaver,
+    required this.onTap,
+  });
+
+  final String address;
+  final bool fromNaver;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      container: true,
+      button: true,
+      label: StorePagePreviewPage.addressLabel,
+      value: address,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: CoraPressable(
+          key: const ValueKey('storePage.address'),
+          onTap: onTap,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(CoraRadius.lg),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                spacing: 10,
+                children: [
+                  StoreIcon(StoreIconPainter.pin(c.textSecondary), size: 20),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text.rich(
+                          TextSpan(
+                            text: StorePagePreviewPage.addressLabel,
+                            style: CoraTextStyles.fieldLabel.copyWith(
+                              color: c.textSecondary,
+                            ),
+                            children: [if (fromNaver) NaverFilledTag.span()],
                           ),
                         ),
-                      if (name.isNotEmpty) ...[
                         const SizedBox(height: 2),
                         Text(
-                          name,
-                          style: CoraTextStyles.title.copyWith(
-                            letterSpacing: -1.04,
-                            height: 1.448,
-                            color: c.onPhoto,
+                          address,
+                          style: CoraTextStyles.buttonMedium.copyWith(
+                            color: c.text,
                           ),
                         ),
                       ],
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
