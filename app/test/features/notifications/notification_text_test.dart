@@ -190,8 +190,15 @@ void main() {
       expect(locationFor('GUIDE', 'c-1', UserRole.store), isNull);
       expect(locationFor('GUIDE', null, UserRole.brand), isNull);
       expect(locationFor('GUIDE', '', UserRole.creator), isNull);
-      // 초안 검토(14)는 11번 작업이 잇는다. 그 전에는 읽음으로만 바뀐다.
-      expect(locationFor('DRAFT_REVIEW', 'v-1', UserRole.brand), isNull);
+      // 초안 검토(14): 서버는 판본 id를 주고(판본에는 협업 id가 없다), 브랜드와 크리에이터가 판본 id만으로 연다.
+      expect(locationFor('DRAFT_REVIEW', 'v-1', UserRole.brand), '/drafts/v-1');
+      expect(
+        locationFor('DRAFT_REVIEW', 'v-1', UserRole.creator),
+        '/drafts/v-1',
+      );
+      expect(locationFor('DRAFT_REVIEW', 'v-1', UserRole.store), isNull);
+      expect(locationFor('DRAFT_REVIEW', null, UserRole.brand), isNull);
+      expect(locationFor('DRAFT_REVIEW', '', UserRole.creator), isNull);
     });
 
     test('opens the conversation for every role', () {

@@ -14,4 +14,14 @@ abstract final class CoraProductionTokens {
   /// 수 없으므로, 라이트 캔버스의 글자색(`#17181C`, `#5C6068`)을 두 모드에서 함께 쓴다.
   static const onSceneName = Color(0xFF17181C);
   static const onSceneNumber = Color(0xFF5C6068);
+
+  /// 14 초안 검토. 영상 위 고른 댓글 상자의 바탕 `rgba(255,255,255,0.94)`와 그 위 글자(Review #17181C). 다크 캔버스
+  /// (DarkReview)는 같은 흰 상자에 밝은 글자(#F2F3F5)를 얹어 읽을 수 없으므로 두 모드 모두 어두운 글자를 쓴다.
+  static const commentBubble = Color(0xF0FFFFFF);
+  static const onCommentBubble = Color(0xFF17181C);
+
+  /// 14 댓글 목록에서 고른 줄의 바탕(Review·DarkReview 모두 #F3FFD6)과 그 위 글자. 다크 캔버스는 이 연한 바탕에 밝은
+  /// 글자(#F2F3F5)를 얹어 읽을 수 없으므로 두 모드 모두 어두운 글자(라이트 캔버스 #17181C)를 쓴다.
+  static const selectedRow = Color(0xFFF3FFD6);
+  static const onSelectedRow = Color(0xFF17181C);
 }

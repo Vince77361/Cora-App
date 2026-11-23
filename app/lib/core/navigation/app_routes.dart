@@ -224,6 +224,22 @@ abstract final class AppRoutes {
   /// [collaborationDrafts]의 라우트 패턴.
   static const collaborationDraftsPattern = '/collaborations/:id/drafts';
 
+  /// 초안 검토(14)의 한 판본. [collaborationId]를 알 때(07, 올리기 뒤) 쓴다.
+  static String collaborationDraft(String collaborationId, String draftId) =>
+      '/collaborations/${Uri.encodeComponent(collaborationId)}/drafts/${Uri.encodeComponent(draftId)}';
+
+  /// [collaborationDraft]의 라우트 패턴. 올리기 라우트(`drafts/upload`)보다 뒤에 등록한다.
+  static const collaborationDraftPattern =
+      '/collaborations/:id/drafts/:draftId';
+
+  /// 초안 검토(14)를 판본 id만으로 연다. 알림은 판본 id만 알고(서버 판본 모델에 협업 id가 없다), 이 경로는 판본 고르기와
+  /// 새 버전 올리기 없이 그 판본을 보고 댓글·확인·승인을 한다.
+  static String draftReview(String draftId) =>
+      '/drafts/${Uri.encodeComponent(draftId)}';
+
+  /// [draftReview]의 라우트 패턴.
+  static const draftReviewPattern = '/drafts/:draftId';
+
   /// 초안 올리기. 크리에이터가 14의 `초안 올리기`·`새 버전 올리기`에서 연다.
   static String collaborationDraftUpload(String collaborationId) =>
       '/collaborations/${Uri.encodeComponent(collaborationId)}/drafts/upload';

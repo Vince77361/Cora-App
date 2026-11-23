@@ -28,6 +28,8 @@ import '../../features/negotiation/presentation/pages/contract_page.dart';
 import '../../features/negotiation/presentation/pages/collaboration_hub_page.dart';
 import '../../features/negotiation/presentation/pages/draft_terms_page.dart';
 import '../../features/negotiation/presentation/pages/terms_proposal_page.dart';
+import '../../features/production/presentation/draft_arrival.dart';
+import '../../features/production/presentation/pages/draft_review_page.dart';
 import '../../features/production/presentation/pages/draft_upload_page.dart';
 import '../../features/production/presentation/pages/production_guide_page.dart';
 import '../../features/interests/presentation/pages/interests_page.dart';
@@ -254,11 +256,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           key: state.pageKey,
         ),
       ),
-      // 초안 검토(14). 화면은 11번 작업이 만든다. 그 전에는 07의 5단계 줄이 눌려도 죽지 않게 자리 화면을 둔다.
+      // 초안 검토(14): 협업의 최신 판본(초안이 없으면 빈 상태). 올리기를 마친 뒤에는 `extra`로 도착 안내가 온다.
       GoRoute(
         path: AppRoutes.collaborationDraftsPattern,
         pageBuilder: (context, state) => CoraTransitions.push(
-          const CoraComingSoonPage(title: '초안 검토'),
+          DraftReviewPage(
+            collaborationId: state.pathParameters['id']!,
+            arrival: state.extra is DraftArrival
+                ? state.extra! as DraftArrival
+                : null,
+          ),
           key: state.pageKey,
         ),
       ),
@@ -267,6 +274,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.collaborationDraftUploadPattern,
         pageBuilder: (context, state) => CoraTransitions.push(
           DraftUploadPage(collaborationId: state.pathParameters['id']!),
+          key: state.pageKey,
+        ),
+      ),
+      // 초안 검토(14)의 한 판본.
+      GoRoute(
+        path: AppRoutes.collaborationDraftPattern,
+        pageBuilder: (context, state) => CoraTransitions.push(
+          DraftReviewPage(
+            collaborationId: state.pathParameters['id']!,
+            draftId: state.pathParameters['draftId']!,
+          ),
+          key: state.pageKey,
+        ),
+      ),
+      // 알림이 여는 초안 검토(14): 판본 id만으로.
+      GoRoute(
+        path: AppRoutes.draftReviewPattern,
+        pageBuilder: (context, state) => CoraTransitions.push(
+          DraftReviewPage(draftId: state.pathParameters['draftId']!),
           key: state.pageKey,
         ),
       ),
