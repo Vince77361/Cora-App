@@ -238,6 +238,7 @@ describe('NaverPlaceSearchAdapter', () => {
             broken,
             null,
             'text',
+            42,
             item(1),
             item(2),
             item(3),
@@ -257,6 +258,71 @@ describe('NaverPlaceSearchAdapter', () => {
       '서울특별시 성동구 성수이로 4',
       '서울특별시 성동구 성수이로 5',
     ]);
+  });
+
+  it('drops duplicate place keys and still returns up to five distinct places', async () => {
+    const f = new FakeFetch();
+    f.next = () =>
+      Promise.resolve(
+        jsonResponse({
+          items: [
+            item(1),
+            item(1),
+            item(2),
+            { ...item(2), title: '<b>한그릇</b>  라멘 2호점' },
+            item(3),
+            item(4),
+            item(5),
+            item(6),
+          ],
+        }),
+      );
+    const result = await makeAdapter(f).search('한그릇');
+    expect(result.map((c) => c.address)).toEqual([
+      '서울특별시 성동구 성수이로 1',
+      '서울특별시 성동구 성수이로 2',
+      '서울특별시 성동구 성수이로 3',
+      '서울특별시 성동구 성수이로 4',
+      '서울특별시 성동구 성수이로 5',
+    ]);
+    expect(new Set(result.map((c) => c.placeKey)).size).toBe(5);
+  });
+
+  it('keeps the valid items when others in the list are null or numbers', async () => {
+    const f = new FakeFetch();
+    f.next = () =>
+      Promise.resolve(
+        jsonResponse({ items: [null, 7, item(1), 'x', item(2)] }),
+      );
+    await expect(makeAdapter(f).search('한그릇')).resolves.toHaveLength(2);
+  });
+
+  it('rejects a response body larger than the limit', async () => {
+    const f = new FakeFetch();
+    // content-length 없이 실제로 큰 본문(1MB 초과)이 오는 경우도 읽다가 멈춘다.
+    const big = JSON.stringify({
+      items: [{ ...item(1), description: 'x'.repeat(1_100_000) }],
+    });
+    f.next = () => Promise.resolve(new Response(big));
+    const err = await makeAdapter(f)
+      .search('한그릇')
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(PlaceSearchError);
+    expect(loggedText()).toContain('body_too_large');
+  });
+
+  it('rejects a body whose content-length is over the limit without reading it', async () => {
+    const f = new FakeFetch();
+    f.next = () =>
+      Promise.resolve(
+        new Response('{"items":[]}', {
+          headers: { 'content-length': '2000000' },
+        }),
+      );
+    await expect(makeAdapter(f).search('한그릇')).rejects.toBeInstanceOf(
+      PlaceSearchError,
+    );
+    expect(loggedText()).toContain('body_too_large');
   });
 
   it('stops calling naver after the daily budget and resets the next day', async () => {

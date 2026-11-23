@@ -11,6 +11,8 @@ import {
 
 const MAX_RESULTS = 5;
 const TIMEOUT_MS = 5_000;
+// 정상 응답은 5건이라 수 KB다. 이보다 크면 이상한 응답이라 메모리에 올리지 않고 버린다.
+const MAX_BODY_BYTES = 1_000_000;
 // 네이버 검색 API의 하루 한도는 25,000회로 공통이다. 여유를 1,000회 둔다.
 const DEFAULT_DAILY_BUDGET = 24_000;
 
@@ -94,9 +96,10 @@ export class NaverPlaceSearchAdapter extends PlaceSearchPort {
       throw this.fail(`status=${res.status}`, query);
     }
 
+    const text = await this.readBody(res, query);
     let body: unknown;
     try {
-      body = await res.json();
+      body = JSON.parse(text);
     } catch {
       throw this.fail('invalid_json', query);
     }
@@ -106,15 +109,55 @@ export class NaverPlaceSearchAdapter extends PlaceSearchPort {
         : undefined;
     if (!Array.isArray(items)) throw this.fail('invalid_shape', query);
 
+    // 5건 상한과 중복 제거는 여기서 책임진다(네이버가 같은 항목을 두 번 줄 수 있다).
     const candidates: PlaceCandidate[] = [];
+    const seen = new Set<string>();
     for (const item of items) {
-      // 외부 응답이라 객체가 아닌 항목이 섞여도 죽지 않는다.
+      // 외부 응답이라 객체가 아닌 항목(null, 숫자 등)이 섞여도 그 항목만 버린다.
       if (typeof item !== 'object' || item === null) continue;
       const candidate = toCandidate(item as NaverLocalItem, query);
-      if (candidate !== null) candidates.push(candidate);
+      if (candidate === null || seen.has(candidate.placeKey)) continue;
+      seen.add(candidate.placeKey);
+      candidates.push(candidate);
       if (candidates.length === MAX_RESULTS) break;
     }
     return candidates;
+  }
+
+  // 본문을 한도까지만 읽는다. 넘으면 오류다(헤더의 길이를 믿지 않고 실제로 읽은 바이트를 센다).
+  private async readBody(res: Response, query: string): Promise<string> {
+    const declared = Number(res.headers.get('content-length'));
+    if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+      void res.body?.cancel().catch(() => undefined);
+      throw this.fail('body_too_large', query);
+    }
+    if (!res.body) return '';
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > MAX_BODY_BYTES) {
+          void reader.cancel().catch(() => undefined);
+          throw this.fail('body_too_large', query);
+        }
+        chunks.push(value);
+      }
+    } catch (e) {
+      if (e instanceof PlaceSearchError) throw e;
+      // 읽는 도중 끊기거나 시간이 초과된 경우. 원인은 분류만 남긴다.
+      const name = e instanceof Error ? e.name : '';
+      throw this.fail(
+        name === 'TimeoutError' || name === 'AbortError'
+          ? 'timeout'
+          : 'network',
+        query,
+      );
+    }
+    return Buffer.concat(chunks).toString('utf8');
   }
 
   // 호출 전에 센다: 실패한 호출도 네이버 쪽 한도에는 들어가기 때문이다.
