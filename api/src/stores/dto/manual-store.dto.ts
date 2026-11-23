@@ -4,12 +4,17 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   MinLength,
   ValidateNested,
 } from 'class-validator';
 import { SIDO_LIST } from '../../common/regions';
 import type { Sido } from '../../common/regions';
+import {
+  NO_CONTROL_CHARS,
+  NO_CONTROL_CHARS_MESSAGE,
+} from './naver-search-query.dto';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -84,5 +89,6 @@ export class FindBranchesQueryDto {
   @IsString()
   @MinLength(1)
   @MaxLength(30)
+  @Matches(NO_CONTROL_CHARS, { message: NO_CONTROL_CHARS_MESSAGE })
   name!: string;
 }

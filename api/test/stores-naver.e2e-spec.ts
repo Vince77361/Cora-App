@@ -179,9 +179,9 @@ describe('stores naver', () => {
         }),
       ]);
       // 좌표와 장소 키는 응답에 없고 DB에만 있다.
-      expect(Object.keys(store)).not.toEqual(
-        expect.arrayContaining(['latitude', 'longitude', 'naverPlaceKey']),
-      );
+      for (const key of ['latitude', 'longitude', 'naverPlaceKey']) {
+        expect(store).not.toHaveProperty(key);
+      }
       const row = await prisma.store.findFirstOrThrow({
         where: { ownerId: USER_A },
       });
@@ -315,6 +315,27 @@ describe('stores naver', () => {
         .set(auth)
         .send({ address: '가'.repeat(101) })
         .expect(400);
+    });
+
+    it('clears the address, coordinates and its marker when the address is sent blank', async () => {
+      const [first] = await candidates();
+      await fromNaver({ name: '한그릇 라멘', placeKey: first.placeKey }).expect(
+        200,
+      );
+      const res = await request(server)
+        .patch('/stores/me')
+        .set(auth)
+        .send({ address: '' })
+        .expect(200);
+      const store = res.body as StoreBody;
+      expect(store.address).toBeNull();
+      expect(store.naverFilledFields).not.toContain('address');
+      const row = await prisma.store.findFirstOrThrow({
+        where: { ownerId: USER_A },
+      });
+      expect(row.address).toBeNull();
+      expect(row.latitude).toBeNull();
+      expect(row.longitude).toBeNull();
     });
 
     it('clears naver data when the store is re-created from links', async () => {

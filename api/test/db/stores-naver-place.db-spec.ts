@@ -264,6 +264,40 @@ describe('StoresRepository.saveNaverDraft', () => {
     expect(await prisma.storeSourceLink.count()).toBe(0);
   });
 
+  it('lets the link analysis path clear the naver key, markers, address and coordinates', async () => {
+    await repo.saveNaverDraft(OWNER_A, fieldsWith(), link, NOW);
+    const replaced = await repo.replaceDraft(
+      OWNER_A,
+      fieldsWith({
+        address: null,
+        latitude: null,
+        longitude: null,
+        naverPlaceKey: null,
+        naverFilledFields: [],
+      }),
+      [
+        {
+          kind: 'INSTAGRAM',
+          url: 'https://www.instagram.com/hangeureut',
+          summary: null,
+        },
+      ],
+      NOW,
+    );
+    expect(replaced?.address).toBeNull();
+    expect(replaced?.latitude).toBeNull();
+    expect(replaced?.longitude).toBeNull();
+    expect(replaced?.naverPlaceKey).toBeNull();
+    expect(replaced?.naverFilledFields).toEqual([]);
+    const row = await prisma.store.findFirstOrThrow({
+      where: { ownerId: OWNER_A },
+    });
+    expect(row.address).toBeNull();
+    expect(row.latitude).toBeNull();
+    expect(row.naverPlaceKey).toBeNull();
+    expect(row.naverFilledFields).toEqual([]);
+  });
+
   it('lets a manual save clear the naver fields of an earlier naver draft', async () => {
     await repo.saveNaverDraft(OWNER_A, fieldsWith(), link, NOW);
     const manual = await repo.saveManualDraft(

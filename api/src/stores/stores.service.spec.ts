@@ -722,6 +722,58 @@ describe('StoresService', () => {
         'boom',
       );
     });
+
+    it('allows twenty branch lookups a minute per user and answers the next with an empty list without calling naver', async () => {
+      for (let i = 0; i < 20; i++) {
+        await service.findBranches(OWNER, '한그릇 라멘');
+      }
+      expect(places.calls).toHaveLength(20);
+      expect(await service.findBranches(OWNER, '한그릇 라멘')).toEqual([]);
+      expect(places.calls).toHaveLength(20);
+    });
+
+    it('lets the same user look up branches again a minute later', async () => {
+      for (let i = 0; i < 21; i++) {
+        await service.findBranches(OWNER, '한그릇 라멘');
+      }
+      clock.advance(60_000);
+      expect(await service.findBranches(OWNER, '한그릇 라멘')).toHaveLength(2);
+      expect(places.calls).toHaveLength(21);
+    });
+
+    it('does not let one user’s branch lookups affect another user', async () => {
+      for (let i = 0; i < 21; i++) {
+        await service.findBranches(OWNER, '한그릇 라멘');
+      }
+      expect(await service.findBranches(OTHER, '한그릇 라멘')).toHaveLength(2);
+    });
+
+    it('counts branch lookups apart from searching and creating', async () => {
+      for (let i = 0; i < 20; i++) {
+        await service.findBranches(OWNER, '한그릇 라멘');
+      }
+      // 지점 찾기를 한도까지 써도 찾기와 만들기는 막히지 않고, 반대로 찾기를 다 써도 지점 찾기는 막히지 않는다.
+      await expect(
+        service.searchNaver(OWNER, { name: '한그릇' }),
+      ).resolves.toHaveLength(2);
+      clock.advance(60_000);
+      for (let i = 0; i < 10; i++) {
+        await service.searchNaver(OWNER, { name: '한그릇' });
+      }
+      expect(await codeOf(service.searchNaver(OWNER, { name: '한그릇' }))).toBe(
+        'RATE_LIMITED',
+      );
+      expect(await service.findBranches(OWNER, '한그릇 라멘')).toHaveLength(2);
+    });
+
+    it('does not count branch lookups that fail the role check', async () => {
+      users.role = 'CREATOR';
+      for (let i = 0; i < 25; i++) {
+        await codeOf(service.findBranches(OWNER, '한그릇 라멘'));
+      }
+      users.role = 'STORE';
+      expect(await service.findBranches(OWNER, '한그릇 라멘')).toHaveLength(2);
+    });
   });
 
   describe('naver search', () => {
@@ -744,9 +796,9 @@ describe('StoresService', () => {
         },
         expect.objectContaining({ placeKey: place(2).placeKey }),
       ]);
-      expect(Object.keys(found[0])).not.toEqual(
-        expect.arrayContaining(['latitude', 'longitude', 'mapLink']),
-      );
+      for (const key of ['latitude', 'longitude', 'mapLink']) {
+        expect(found[0]).not.toHaveProperty(key);
+      }
       expect(JSON.stringify(found)).not.toContain('industry');
     });
 
@@ -860,9 +912,9 @@ describe('StoresService', () => {
       });
       expect(store.slug).toBe('hangeureut-ramen');
       // 좌표와 장소 키는 응답에 내지 않고 DB에만 둔다.
-      expect(Object.keys(store)).not.toEqual(
-        expect.arrayContaining(['latitude', 'longitude', 'naverPlaceKey']),
-      );
+      for (const key of ['latitude', 'longitude', 'naverPlaceKey']) {
+        expect(store).not.toHaveProperty(key);
+      }
       expect(repo.stores[0]).toMatchObject({
         latitude: 37.5446,
         longitude: 127.0557,
@@ -1467,9 +1519,9 @@ describe('StoresService', () => {
       repo.stores.push(store);
       const detail = await service.getPublished(OTHER, store.id);
       expect(detail.address).toBe('서울 성동구 성수이로 1');
-      expect(Object.keys(detail)).not.toEqual(
-        expect.arrayContaining(['latitude', 'longitude', 'naverPlaceKey']),
-      );
+      for (const key of ['latitude', 'longitude', 'naverPlaceKey']) {
+        expect(detail).not.toHaveProperty(key);
+      }
     });
 
     it('treats a malformed id as not found', async () => {

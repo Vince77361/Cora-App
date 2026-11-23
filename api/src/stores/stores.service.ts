@@ -64,6 +64,8 @@ const EXTENSION_BY_CONTENT_TYPE: Record<string, string | undefined> = {
 
 // 사용자 한 명이 네이버를 부를 수 있는 횟수(설계 4.3).
 const NAVER_CALLS_PER_MINUTE = 10;
+// 직접 입력 화면이 이름을 치는 동안 디바운스로 부르는 지점 찾기는 호출이 잦아 따로, 더 넉넉하게 센다.
+const BRANCH_CALLS_PER_MINUTE = 20;
 const MINUTE_MS = 60_000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -122,10 +124,17 @@ export class StoresService {
       MINUTE_MS,
       clock,
     );
+    // 지점 찾기도 네이버를 부르므로 한 계정이 하루 예산을 태우지 못하게 따로 센다.
+    this.branchLimit = new SlidingWindowLimit(
+      BRANCH_CALLS_PER_MINUTE,
+      MINUTE_MS,
+      clock,
+    );
   }
 
   private readonly searchLimit: SlidingWindowLimit;
   private readonly createLimit: SlidingWindowLimit;
+  private readonly branchLimit: SlidingWindowLimit;
 
   // 링크를 분석해 등록 중인 가게를 만들거나 덮어쓴다. 분석이 실패해도 링크만 저장한 빈 가게로 이어 간다.
   async analyze(
@@ -168,12 +177,13 @@ export class StoresService {
   }
 
   // 가게 이름으로 같은 이름의 지점을 찾는다. 직접 입력 화면이 하나 이하면 지점 줄을 숨긴다.
-  // 네이버에 닿지 못하거나 하루 한도에 닿아도 직접 입력은 이어 가야 하므로 빈 목록이다.
+  // 네이버에 닿지 못하거나 하루 한도·사용자별 분당 한도에 닿아도 직접 입력은 이어 가야 하므로 빈 목록이다.
   async findBranches(
     userId: string,
     name: string,
   ): Promise<StoreBranchModel[]> {
     await this.assertStoreRole(userId);
+    if (!this.branchLimit.tryTake(userId)) return [];
     let found: PlaceCandidate[];
     try {
       found = await this.places.search(name);

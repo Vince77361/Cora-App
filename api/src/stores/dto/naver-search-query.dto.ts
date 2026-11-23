@@ -11,9 +11,9 @@ import {
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
 
-// 이 글자들이 네이버로 나가는 검색어가 되므로 줄바꿈 같은 제어문자는 받지 않는다.
-export const NO_CONTROL_CHARS = /^[^\p{Cc}]*$/u;
-const NO_CONTROL_CHARS_MESSAGE = '입력할 수 없는 글자가 들어 있어요.';
+// 이 글자들이 네이버로 나가는 검색어가 되므로 줄바꿈 같은 제어문자와 줄·문단 구분자(U+2028/2029)는 받지 않는다.
+export const NO_CONTROL_CHARS = /^[^\p{Cc}\p{Zl}\p{Zp}]*$/u;
+export const NO_CONTROL_CHARS_MESSAGE = '입력할 수 없는 글자가 들어 있어요.';
 
 // 네이버에서 가게를 찾을 때 서버가 받는 값. 네이버로 나가는 것은 이 두 값뿐이다.
 export class NaverSearchQueryDto {
