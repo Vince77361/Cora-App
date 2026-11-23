@@ -87,8 +87,8 @@ export function pkceChallengeFor(verifier: string): string;                   //
 ```ts
 // via-sns-metrics.ts
 export const VIA_LEGACY_VIEW_COUNT: readonly SnsPlatform[] = ['INSTAGRAM']; // 3단계에서 비운다
-export function viaSnsMetrics(platform: SnsPlatform | null): platform is ApiMetricPlatform;
-// platform이 null이 아니고 canReadByApi이며 VIA_LEGACY_VIEW_COUNT에 없으면 참.
+export function viaSnsMetrics(platform: SnsPlatform | null): boolean;
+// platform이 null이 아니고 canReadByApi이며 VIA_LEGACY_VIEW_COUNT에 없으면 참. 타입 술어가 아니라 boolean이다(거짓 가지에서 타입이 거짓말을 하는 것을 막는다 — Task 2 검토 Minor 4). 참 가지에서 ApiMetricPlatform이 필요하면 canReadByApi로 다시 좁힌다.
 
 // post-ref-of.ts — 협업의 게시물 해석
 export function postRefOf(c: { platform: SnsPlatform | null; postKey: string | null; submittedUrl: string | null }): PostRef | null;
