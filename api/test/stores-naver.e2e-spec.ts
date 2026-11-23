@@ -95,9 +95,9 @@ describe('stores naver', () => {
       expect(found.length).toBeLessThanOrEqual(5);
       expect(found[0]).toEqual({
         placeKey: expect.stringMatching(/^[0-9a-f]{32}$/) as string,
-        name: '한그릇 라멘',
+        name: '한그릇 라멘 성수점',
         category: '라멘',
-        address: '서울 성동구 성수이로 100',
+        address: '서울특별시 성동구 성수이로 100 (성수동2가)',
         neighborhood: '성수동2가',
         regionSido: '서울특별시',
         regionSigungu: '성동구',
@@ -159,9 +159,9 @@ describe('stores naver', () => {
       const store = res.body as StoreBody;
       expect(store).toMatchObject({
         status: 'DRAFT',
-        name: '한그릇 라멘',
+        name: '한그릇 라멘 성수점',
         industry: 'FOOD_CAFE',
-        address: '서울 성동구 성수이로 100',
+        address: '서울특별시 성동구 성수이로 100 (성수동2가)',
         naverFilledFields: [
           'name',
           'category',

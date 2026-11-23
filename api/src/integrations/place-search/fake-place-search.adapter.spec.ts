@@ -11,19 +11,19 @@ describe('FakePlaceSearchAdapter', () => {
   it('returns the Seongsu and Hapjeong branches for 한그릇 라멘', async () => {
     const result = await adapter.search('한그릇 라멘');
     expect(result.map((c) => [c.name, c.branchLabel])).toEqual([
-      ['한그릇 라멘', '성수점'],
-      ['한그릇 라멘', '합정점'],
+      ['한그릇 라멘 성수점', '성수점'],
+      ['한그릇 라멘 합정점', '합정점'],
     ]);
     expect(result[0]).toMatchObject({
       category: '라멘',
       industry: 'FOOD_CAFE',
-      address: '서울 성동구 성수이로 100',
+      address: '서울특별시 성동구 성수이로 100 (성수동2가)',
       neighborhood: '성수동2가',
       regionSido: '서울특별시',
       regionSigungu: '성동구',
     });
     expect(result[1]).toMatchObject({
-      address: '서울 마포구 양화로 45',
+      address: '서울특별시 마포구 양화로 45 (합정동)',
       neighborhood: '합정동',
       regionSigungu: '마포구',
     });
@@ -33,10 +33,19 @@ describe('FakePlaceSearchAdapter', () => {
   it('matches by part of the sample name', async () => {
     const result = await adapter.search('한그릇');
     expect(result.map((c) => c.name)).toEqual([
-      '한그릇 라멘',
-      '한그릇 라멘',
+      '한그릇 라멘 성수점',
+      '한그릇 라멘 합정점',
       '한그릇 분식',
     ]);
+  });
+
+  it('keeps the tail in the name and the label equal to its last word', async () => {
+    for (const c of await adapter.search('')) {
+      if (c.branchLabel === null) continue;
+      expect(c.name.endsWith(` ${c.branchLabel}`)).toBe(true);
+    }
+    const [bunsik] = await adapter.search('한그릇 분식');
+    expect(bunsik.branchLabel).toBeNull();
   });
 
   it('filters by area', async () => {
@@ -82,11 +91,11 @@ describe('FakePlaceSearchAdapter', () => {
     const [seongsu, hapjeong] = await adapter.search('한그릇 라멘');
     expect(seongsu.mapLink).toBe(
       'https://map.naver.com/p/search/' +
-        encodeURIComponent('성수동2가 한그릇 라멘'),
+        encodeURIComponent('성수동2가 한그릇 라멘 성수점'),
     );
     expect(hapjeong.mapLink).toBe(
       'https://map.naver.com/p/search/' +
-        encodeURIComponent('합정동 한그릇 라멘'),
+        encodeURIComponent('합정동 한그릇 라멘 합정점'),
     );
     expect(seongsu.mapLink).not.toBe(hapjeong.mapLink);
   });

@@ -257,25 +257,48 @@ describe('splitAddress', () => {
 });
 
 describe('branchLabelOf', () => {
-  it('uses the words after the searched name as the branch label', () => {
-    expect(branchLabelOf('한그릇 라멘 성수점', '한그릇 라멘')).toBe('성수점');
+  it('uses the last word of the title when it ends in 점', () => {
+    expect(branchLabelOf('스타벅스 성수역점')).toBe('성수역점');
+    expect(branchLabelOf('한그릇 라멘 성수점')).toBe('성수점');
   });
 
-  it('returns null when the title is the searched name or does not start with it', () => {
-    expect(branchLabelOf('한그릇 라멘', '한그릇 라멘')).toBeNull();
-    expect(branchLabelOf('다른 가게 성수점', '한그릇 라멘')).toBeNull();
+  it('returns null when the last word does not end in 점', () => {
+    expect(branchLabelOf('한그릇 분식')).toBeNull();
+    expect(branchLabelOf('한그릇 라멘 성수')).toBeNull();
   });
 
-  it('cuts the label at 12 characters', () => {
-    expect(branchLabelOf('한그릇 ' + '가'.repeat(20), '한그릇')).toBe(
-      '가'.repeat(12),
+  it('returns null for a one-word name even if it ends in 점', () => {
+    expect(branchLabelOf('한그릇')).toBeNull();
+    expect(branchLabelOf('성수점')).toBeNull();
+  });
+
+  it('returns null instead of cutting when the last word is over 12 characters', () => {
+    expect(branchLabelOf('한그릇 ' + '가'.repeat(12) + '점')).toBeNull();
+    expect(branchLabelOf('한그릇 ' + '가'.repeat(11) + '점')).toBe(
+      '가'.repeat(11) + '점',
     );
   });
 
-  it('trims the end after cutting', () => {
-    expect(branchLabelOf('한그릇 ' + '가'.repeat(11) + ' 나다', '한그릇')).toBe(
-      '가'.repeat(11),
-    );
+  it('does not depend on what the user typed, so the label always equals the end of the name', () => {
+    const title = '스타벅스 성수역점';
+    expect(title.endsWith(branchLabelOf(title) ?? '\u0000')).toBe(true);
+  });
+});
+
+describe('splitAddress with a parenthesized neighborhood', () => {
+  it('reads the neighborhood from a road address token such as (성수동2가)', () => {
+    expect(splitAddress('서울특별시 성동구 성수이로 100 (성수동2가)')).toEqual({
+      regionSido: '서울특별시',
+      regionSigungu: '성동구',
+      neighborhood: '성수동2가',
+    });
+  });
+
+  it('strips the comma and parentheses around the neighborhood', () => {
+    expect(
+      splitAddress('서울특별시 성동구 성수이로 100, 1층 (성수동2가)')
+        .neighborhood,
+    ).toBe('성수동2가');
   });
 });
 
@@ -313,7 +336,7 @@ describe('mapLinkOf', () => {
 
 describe('toCandidate', () => {
   it('maps a full item to a candidate', () => {
-    const candidate = toCandidate(item(), '한그릇 라멘');
+    const candidate = toCandidate(item());
     expect(candidate).toMatchObject({
       placeKey: placeKeyOf(
         '한그릇 라멘 성수점',
@@ -336,30 +359,43 @@ describe('toCandidate', () => {
   });
 
   it('falls back to the jibun address when there is no road address', () => {
-    const candidate = toCandidate(item({ roadAddress: '' }), '한그릇 라멘');
+    const candidate = toCandidate(item({ roadAddress: '' }));
     expect(candidate?.address).toBe('서울특별시 성동구 성수동2가 273-1');
   });
 
   it('splits the road address when the jibun address is empty', () => {
     const candidate = toCandidate(
       item({ address: '', roadAddress: '서울특별시 성동구 성수이로 100' }),
-      '한그릇 라멘',
     );
     expect(candidate?.regionSido).toBe('서울특별시');
     expect(candidate?.regionSigungu).toBe('성동구');
     expect(candidate?.neighborhood).toBeNull();
   });
 
+  it('reads the parenthesized neighborhood of a road address when the jibun address is empty', () => {
+    const candidate = toCandidate(
+      item({
+        address: '',
+        roadAddress: '서울특별시 성동구 성수이로 100 (성수동2가)',
+      }),
+    );
+    expect(candidate?.neighborhood).toBe('성수동2가');
+    expect(candidate?.mapLink).toContain(encodeURIComponent('성수동2가'));
+  });
+
+  it('labels a real-shaped title by its last word whatever the user typed', () => {
+    const candidate = toCandidate(item({ title: '<b>스타벅스</b> 성수역점' }));
+    expect(candidate?.name).toBe('스타벅스 성수역점');
+    expect(candidate?.branchLabel).toBe('성수역점');
+  });
+
   it('returns null when neither name nor address is available', () => {
-    expect(toCandidate(item({ title: '<b></b>' }), 'x')).toBeNull();
-    expect(toCandidate(item({ address: '', roadAddress: '' }), 'x')).toBeNull();
+    expect(toCandidate(item({ title: '<b></b>' }))).toBeNull();
+    expect(toCandidate(item({ address: '', roadAddress: '' }))).toBeNull();
   });
 
   it('keeps empty values empty instead of guessing', () => {
-    const candidate = toCandidate(
-      item({ category: '', mapx: '', mapy: '' }),
-      '한그릇 라멘',
-    );
+    const candidate = toCandidate(item({ category: '', mapx: '', mapy: '' }));
     expect(candidate?.category).toBeNull();
     expect(candidate?.industry).toBeNull();
     expect(candidate?.latitude).toBeNull();
@@ -367,10 +403,10 @@ describe('toCandidate', () => {
   });
 
   it('returns null when the item itself is not an object', () => {
-    expect(toCandidate(null, 'x')).toBeNull();
-    expect(toCandidate(undefined, 'x')).toBeNull();
-    expect(toCandidate('x' as never, 'x')).toBeNull();
-    expect(toCandidate(42 as never, 'x')).toBeNull();
+    expect(toCandidate(null)).toBeNull();
+    expect(toCandidate(undefined)).toBeNull();
+    expect(toCandidate('x' as never)).toBeNull();
+    expect(toCandidate(42 as never)).toBeNull();
   });
 
   it('treats number fields as empty instead of crashing', () => {
@@ -382,14 +418,14 @@ describe('toCandidate', () => {
       mapx: 127,
       mapy: 37,
     } as unknown as NaverLocalItem;
-    expect(toCandidate(broken, 'x')).toBeNull();
+    expect(toCandidate(broken)).toBeNull();
     const partial = {
       ...item(),
       category: 1,
       mapx: 127.05,
       mapy: 37.54,
     } as unknown as NaverLocalItem;
-    const candidate = toCandidate(partial, '한그릇 라멘');
+    const candidate = toCandidate(partial);
     expect(candidate?.category).toBeNull();
     expect(candidate?.industry).toBeNull();
     expect(candidate?.latitude).toBeNull();
@@ -399,12 +435,10 @@ describe('toCandidate', () => {
   it('cuts the address at 100 characters and trims its end', () => {
     const long = toCandidate(
       item({ roadAddress: '서울특별시 성동구 ' + '가'.repeat(200) }),
-      'x',
     );
     expect(long?.address).toHaveLength(100);
     const spaced = toCandidate(
       item({ roadAddress: '가'.repeat(99) + ' 나다' }),
-      'x',
     );
     expect(spaced?.address).toBe('가'.repeat(99));
   });
@@ -412,7 +446,6 @@ describe('toCandidate', () => {
   it('cuts a very long neighborhood at 50 characters', () => {
     const candidate = toCandidate(
       item({ address: '서울특별시 성동구 ' + '가'.repeat(80) + '동 1' }),
-      'x',
     );
     expect(candidate?.neighborhood).toHaveLength(50);
     expect(candidate?.mapLink.length).toBeLessThanOrEqual(500);
@@ -426,7 +459,7 @@ describe('toCandidate', () => {
       title: '한그릇 라멘',
       address: '서울특별시 성동구 성수동2가 1',
     } as unknown as NaverLocalItem;
-    const candidate = toCandidate(broken, '한그릇 라멘');
+    const candidate = toCandidate(broken);
     expect(candidate?.name).toBe('한그릇 라멘');
     expect(candidate?.category).toBeNull();
     expect(candidate?.latitude).toBeNull();

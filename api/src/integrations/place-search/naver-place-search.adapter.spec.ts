@@ -397,6 +397,39 @@ describe('NaverPlaceSearchAdapter', () => {
     expect(warn).toHaveBeenCalledTimes(2);
   });
 
+  it('warns about an authentication failure (401) once per Korean day and still fails every call', async () => {
+    const f = new FakeFetch();
+    f.next = () => Promise.resolve(jsonResponse({ errorCode: '024' }, 401));
+    const clock = new FakeClock(new Date('2026-11-11T03:00:00.000Z'));
+    const adapter = makeAdapter(f, { clock });
+    for (let i = 0; i < 4; i++) {
+      await expect(adapter.search('한그릇')).rejects.toBeInstanceOf(
+        PlaceSearchError,
+      );
+    }
+    expect(f.calls).toHaveLength(4);
+    expect(warn).toHaveBeenCalledTimes(1);
+    // 키 종류(NAVER_SEARCH_API)가 틀렸을 때의 단서를 한 줄에 담는다. 키 값은 담지 않는다.
+    expect(loggedText()).toContain('401');
+    expect(loggedText()).toContain('NAVER_SEARCH_API');
+    expect(loggedText()).not.toContain(CLIENT_SECRET);
+
+    // 한국 날짜가 바뀌면 그날의 한 줄이 다시 남는다.
+    clock.set(new Date('2026-11-11T15:00:00.000Z'));
+    await adapter.search('한그릇').catch(() => undefined);
+    await adapter.search('한그릇').catch(() => undefined);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('still logs other failures on every call', async () => {
+    const f = new FakeFetch();
+    f.next = () => Promise.resolve(jsonResponse({}, 500));
+    const adapter = makeAdapter(f);
+    await adapter.search('한그릇').catch(() => undefined);
+    await adapter.search('한그릇').catch(() => undefined);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
   it('warns about missing keys only once', async () => {
     const f = new FakeFetch();
     const adapter = makeAdapter(f, { clientId: '', clientSecret: '' });

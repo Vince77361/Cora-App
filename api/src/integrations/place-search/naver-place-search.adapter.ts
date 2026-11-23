@@ -48,6 +48,8 @@ export class NaverPlaceSearchAdapter extends PlaceSearchPort {
   private counter = { day: -1, count: 0, warned: false };
   // 키가 빈 채로 부르는 요청마다 같은 줄이 쌓이지 않게 한 번만 남긴다.
   private missingKeysWarned = false;
+  // 키 오류(401)는 모든 검색이 같은 이유로 실패하므로 한국 날짜마다 한 번만 남긴다.
+  private authWarnedDay = -1;
 
   constructor(private readonly options: NaverPlaceSearchOptions) {
     super();
@@ -97,6 +99,7 @@ export class NaverPlaceSearchAdapter extends PlaceSearchPort {
     if (!res.ok) {
       // 응답 본문에는 키나 검색어가 섞일 수 있어 읽지 않고 버린다.
       void res.body?.cancel().catch(() => undefined);
+      if (res.status === 401) throw this.failAuth(query);
       throw this.fail(`status=${res.status}`, query);
     }
 
@@ -118,10 +121,7 @@ export class NaverPlaceSearchAdapter extends PlaceSearchPort {
     const seen = new Set<string>();
     // 외부 응답이라 객체가 아닌 항목(null, 숫자 등)이 섞일 수 있다. toCandidate가 그런 항목은 null로 돌려 이 항목만 버린다.
     for (const item of items as unknown[]) {
-      const candidate = toCandidate(
-        item as NaverLocalItem | null | undefined,
-        query,
-      );
+      const candidate = toCandidate(item as NaverLocalItem | null | undefined);
       if (candidate === null || seen.has(candidate.placeKey)) continue;
       seen.add(candidate.placeKey);
       candidates.push(candidate);
@@ -184,6 +184,17 @@ export class NaverPlaceSearchAdapter extends PlaceSearchPort {
       );
     }
     this.counter.count += 1;
+  }
+
+  // 401은 키가 틀렸거나 키 종류(NAVER_SEARCH_API)가 발급처와 다를 때 난다. 매 검색마다 같은 줄이 쌓이지 않게 그날 한 번만 남긴다.
+  private failAuth(query: string): PlaceSearchError {
+    const day = startOfKstDay(this.clock.now()).getTime();
+    if (this.authWarnedDay === day) return new PlaceSearchError();
+    this.authWarnedDay = day;
+    this.logger.warn(
+      `네이버 지역 검색 실패: status=401 (검색어 ${query.length}자). 키가 틀렸거나 NAVER_SEARCH_API(openapi | apihub)가 키 발급처와 다른지 확인하세요. 오늘은 이 줄을 한 번만 남겨요.`,
+    );
+    return new PlaceSearchError();
   }
 
   // 원인은 분류(상태 코드 등)와 검색어 길이만 로그에 남긴다. 키·검색어·응답 본문은 남기지 않는다.

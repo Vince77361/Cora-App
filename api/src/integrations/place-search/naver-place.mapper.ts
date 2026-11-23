@@ -19,6 +19,7 @@ export type NaverLocalItem = {
 const NAME_MAX = 30;
 const CATEGORY_MAX = 20;
 const NEIGHBORHOOD_MAX = 50;
+// 지점 라벨(이름 끝 마디)의 상한. 넘으면 자르지 않고 라벨을 비운다(자르면 앱의 꼬리 떼기가 어긋난다).
 const BRANCH_LABEL_MAX = 12;
 // 정상 제목은 짧다. 이상하게 긴 응답에서 태그 정규식이 오래 도는 것을 막으려고 먼저 자른다.
 const TITLE_RAW_MAX = 1000;
@@ -206,23 +207,26 @@ export function splitAddress(address: string): SplitAddress {
     next = 2;
   }
 
+  // 도로명 주소의 "(성수동2가)"처럼 괄호나 쉼표가 붙은 토큰도 읽도록 앞뒤 기호를 벗겨 비교한다.
   const found =
-    tokens.slice(next).find((token) => /^.+[읍면동가리]$/.test(token)) ?? null;
+    tokens
+      .slice(next)
+      .map((token) => token.replace(/^[(,]+|[),]+$/g, ''))
+      .find((token) => /^.+[읍면동가리]$/.test(token)) ?? null;
   // 가게 정보의 동네 칸(최대 50자)에 그대로 들어가야 하므로 같은 길이로 자른다.
   const neighborhood =
     found === null ? null : found.slice(0, NEIGHBORHOOD_MAX).trimEnd();
   return { regionSido: sido, regionSigungu: sigungu, neighborhood };
 }
 
-// "한그릇 라멘 성수점"을 "한그릇 라멘"으로 찾았다면 남은 "성수점"이 지점 이름이다.
-// 동네는 후보 줄에 주소로 이미 보이므로 인자로 받지 않는다.
-export function branchLabelOf(title: string, query: string): string | null {
-  const name = collapseSpaces(query);
-  if (name === '' || !title.toLowerCase().startsWith(name.toLowerCase())) {
-    return null;
-  }
-  const rest = title.slice(name.length).trim();
-  return rest === '' ? null : rest.slice(0, BRANCH_LABEL_MAX).trimEnd();
+// 제목이 두 마디 이상이고 마지막 마디가 "점"으로 끝나면 그 마디가 지점 이름이다("한그릇 라멘 성수점" → "성수점").
+// 사용자가 친 검색어와는 상관없다: 일부만 쳐도 라벨이 틀어지지 않고, 앱이 이름 끝에서 떼는 꼬리와 항상 같다.
+// 12자를 넘으면 자르지 않고 null이다. 잘린 라벨은 이름 끝과 달라져 앱이 꼬리를 못 뗀다.
+export function branchLabelOf(title: string): string | null {
+  const words = collapseSpaces(title).split(' ');
+  if (words.length < 2) return null;
+  const last = words[words.length - 1];
+  return last.endsWith('점') && last.length <= BRANCH_LABEL_MAX ? last : null;
 }
 
 // 네이버 지도 검색 주소. 기존 출처 링크 검사(NAVER_MAP)를 통과하는 주소만 만든다.
@@ -237,7 +241,6 @@ export function mapLinkOf(name: string, area: string | null): string {
 // 이름이나 주소를 못 얻으면 쓸 수 없는 후보라 null이다. 항목 자체가 객체가 아니어도(null, 숫자, 문자열) 죽지 않고 null이다.
 export function toCandidate(
   item: NaverLocalItem | null | undefined,
-  query: string,
 ): PlaceCandidate | null {
   if (typeof item !== 'object' || item === null) return null;
   const name = stripTitle(str(item.title));
@@ -261,7 +264,7 @@ export function toCandidate(
     neighborhood: region.neighborhood,
     regionSido: region.regionSido,
     regionSigungu: region.regionSigungu,
-    branchLabel: branchLabelOf(name, query),
+    branchLabel: branchLabelOf(name),
     latitude,
     longitude,
     mapLink: mapLinkOf(name, region.neighborhood),

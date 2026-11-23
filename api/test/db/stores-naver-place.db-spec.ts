@@ -26,11 +26,11 @@ beforeEach(async () => {
 
 function fieldsWith(over: Partial<StoreFields> = {}): StoreFields {
   return {
-    name: '한그릇 라멘',
+    name: '한그릇 라멘 성수점',
     category: '라멘',
     industry: 'FOOD_CAFE',
-    neighborhood: '성수동',
-    regionSido: '서울',
+    neighborhood: '성수동2가',
+    regionSido: '서울특별시',
     regionSigungu: '성동구',
     coverPhotoPath: null,
     signatureMenu: null,
@@ -40,7 +40,7 @@ function fieldsWith(over: Partial<StoreFields> = {}): StoreFields {
     intro: null,
     tags: [],
     customerPhrases: [],
-    address: '서울 성동구 아차산로 1',
+    address: '서울특별시 성동구 아차산로 1 (성수동2가)',
     latitude: 37.54,
     longitude: 127.05,
     naverPlaceKey: KEY,
@@ -179,15 +179,15 @@ describe('StoresRepository.findPublishedByPlaceKey', () => {
 describe('StoresRepository.saveNaverDraft', () => {
   const link = {
     kind: 'NAVER_MAP' as const,
-    url: 'https://map.naver.com/p/search/한그릇%20라멘%20성수동',
+    url: 'https://map.naver.com/p/search/성수동2가%20한그릇%20라멘%20성수점',
     summary: '네이버 지도에서 찾음',
   };
 
   it('creates a draft store with the naver fields and one source link', async () => {
     const saved = await repo.saveNaverDraft(OWNER_A, fieldsWith(), link, NOW);
     expect(saved?.status).toBe('DRAFT');
-    expect(saved?.name).toBe('한그릇 라멘');
-    expect(saved?.address).toBe('서울 성동구 아차산로 1');
+    expect(saved?.name).toBe('한그릇 라멘 성수점');
+    expect(saved?.address).toBe('서울특별시 성동구 아차산로 1 (성수동2가)');
     expect(saved?.latitude).toBeCloseTo(37.54);
     expect(saved?.longitude).toBeCloseTo(127.05);
     expect(saved?.naverPlaceKey).toBe(KEY);
