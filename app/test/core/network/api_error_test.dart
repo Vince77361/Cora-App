@@ -45,6 +45,31 @@ void main() {
       expect(error.latestVersion, 3);
     });
 
+    test('reads the latest draft id of a draft STALE_VERSION body', () {
+      final error = ApiError.from(
+        ApiException(
+          409,
+          _body(
+            'STALE_VERSION',
+            '이전 판본이라 승인할 수 없어요',
+            details: '{"latestVersion":3,"latestDraftId":"draft-3"}',
+          ),
+        ),
+      );
+
+      expect(error.latestVersion, 3);
+      expect(error.latestDraftId, 'draft-3');
+      expect(
+        ApiError.from(
+          ApiException(
+            409,
+            _body('CONFLICT', 'x', details: '{"latestDraftId":"d"}'),
+          ),
+        ).latestDraftId,
+        isNull,
+      );
+    });
+
     test('has no latest version for other errors or a missing number', () {
       expect(
         ApiError.from(ApiException(409, _body('CONFLICT', 'x'))).latestVersion,

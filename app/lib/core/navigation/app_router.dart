@@ -28,6 +28,7 @@ import '../../features/negotiation/presentation/pages/contract_page.dart';
 import '../../features/negotiation/presentation/pages/collaboration_hub_page.dart';
 import '../../features/negotiation/presentation/pages/draft_terms_page.dart';
 import '../../features/negotiation/presentation/pages/terms_proposal_page.dart';
+import '../../features/production/presentation/pages/draft_upload_page.dart';
 import '../../features/production/presentation/pages/production_guide_page.dart';
 import '../../features/interests/presentation/pages/interests_page.dart';
 import '../../features/interests/presentation/viewmodels/interests_view_model.dart'
@@ -258,6 +259,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.collaborationDraftsPattern,
         pageBuilder: (context, state) => CoraTransitions.push(
           const CoraComingSoonPage(title: '초안 검토'),
+          key: state.pageKey,
+        ),
+      ),
+      // 초안 올리기. 판본 id 라우트보다 먼저 있어야 한다.
+      GoRoute(
+        path: AppRoutes.collaborationDraftUploadPattern,
+        pageBuilder: (context, state) => CoraTransitions.push(
+          DraftUploadPage(collaborationId: state.pathParameters['id']!),
           key: state.pageKey,
         ),
       ),

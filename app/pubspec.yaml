@@ -48,6 +48,10 @@ dependencies:
   # A3의 공개 주소 공유(공유 창). 화면은 포트(core/share)만 쓴다.
   share_plus: ^13.3.0
   socket_io_client: ^3.1.6
+  # 14 초안 검토: 서명 주소(1시간)로 영상을 스트리밍 재생하고, 올리기 전에 영상 길이를 메타데이터로 읽는다(제작·검토·회고 계획 11번 작업).
+  video_player: ^2.11.1
+  # 초안 이어 올리기: 연결이 끊기고 돌아오는 순간을 알아 멈췄다가 이어 올린다. 이어 올리기(TUS) 자체는 http로 직접 쓴다.
+  connectivity_plus: ^7.3.1
 
 dev_dependencies:
   flutter_test:

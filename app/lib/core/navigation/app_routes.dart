@@ -224,6 +224,14 @@ abstract final class AppRoutes {
   /// [collaborationDrafts]의 라우트 패턴.
   static const collaborationDraftsPattern = '/collaborations/:id/drafts';
 
+  /// 초안 올리기. 크리에이터가 14의 `초안 올리기`·`새 버전 올리기`에서 연다.
+  static String collaborationDraftUpload(String collaborationId) =>
+      '/collaborations/${Uri.encodeComponent(collaborationId)}/drafts/upload';
+
+  /// [collaborationDraftUpload]의 라우트 패턴. 판본 id 패턴보다 먼저 등록해야 `upload`가 판본 id로 읽히지 않는다.
+  static const collaborationDraftUploadPattern =
+      '/collaborations/:id/drafts/upload';
+
   /// 브랜드의 협업 탭. 진행 중인 브랜드 협업이 하나면 곧바로 07이고, 여럿이면 목록이다.
   static const brandCollaborations = '/brand/collaborations';
 

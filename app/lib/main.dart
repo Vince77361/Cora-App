@@ -46,6 +46,12 @@ import 'features/interests/domain/interests_repository.dart';
 import 'features/negotiation/data/api_negotiation_repository.dart';
 import 'features/negotiation/domain/negotiation_repository.dart';
 import 'features/production/data/api_production_repository.dart';
+import 'features/production/data/image_picker_draft_media_picker.dart';
+import 'features/production/data/supabase_resumable_draft_uploader.dart';
+import 'features/production/data/upload_support.dart';
+import 'features/production/domain/draft_media_picker.dart';
+import 'features/production/domain/draft_upload_session.dart';
+import 'features/production/domain/draft_uploader.dart';
 import 'features/production/domain/production_repository.dart';
 import 'features/principles/data/api_principles_repository.dart';
 import 'features/principles/domain/principles_repository.dart';
@@ -214,6 +220,27 @@ Future<void> main() async {
         productionRepositoryProvider.overrideWith(
           (ref) => ApiProductionRepository(ref.watch(apiClientProvider)),
         ),
+        draftMediaPickerProvider.overrideWith(
+          (ref) => ImagePickerDraftMediaPicker(),
+        ),
+        draftUploadSessionStoreProvider.overrideWith(
+          (ref) => const SharedPreferencesDraftUploadSessionStore(),
+        ),
+        draftUploaderProvider.overrideWith((ref) {
+          final repo = ref.watch(productionRepositoryProvider);
+          // 이어 올리기 토큰은 2시간이면 만료된다. 만료되면 서버에서 새로 받아 같은 파일의 것을 고른다.
+          return SupabaseResumableDraftUploader(
+            client: http.Client(),
+            store: const SharedPreferencesUploadRecordStore(),
+            connectivity: PlusConnectivityMonitor(),
+            reissue: (expired) async {
+              final upload = await repo.reissueTokens(expired.draftId);
+              return upload.targets
+                  .where((t) => t.fileId == expired.fileId)
+                  .firstOrNull;
+            },
+          );
+        }),
         notificationRepositoryProvider.overrideWith(
           (ref) => ApiNotificationRepository(ref.watch(apiClientProvider)),
         ),

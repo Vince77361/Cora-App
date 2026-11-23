@@ -1,8 +1,14 @@
 import 'dart:async';
 
 import 'package:cora/features/collaboration/domain/collaboration.dart';
+import 'package:cora/features/production/domain/draft_comment.dart';
+import 'package:cora/features/production/domain/draft_overview.dart';
+import 'package:cora/features/production/domain/draft_uploader.dart';
+import 'package:cora/features/production/domain/draft_version.dart';
 import 'package:cora/features/production/domain/production_guide.dart';
 import 'package:cora/features/production/domain/production_repository.dart';
+
+import 'draft_fixtures.dart';
 
 const guideCollabId = 'b0b0b0b0-aaaa-bbbb-cccc-000000000013';
 
@@ -130,6 +136,174 @@ class FakeProductionRepository implements ProductionRepository {
     return guide = guide.copyWith(
       canRequestRevision: false,
       revisionRequested: true,
+    );
+  }
+
+  // ---- 초안 ----
+
+  DraftOverview overview = draftOverview();
+
+  /// `fetchVersion`이 돌려주는 판본. 판본 id로 찾는다.
+  final versions = <String, DraftVersion>{'draft-2': draftVersion()};
+
+  /// 읽기(현황·판본)를 실패로 만든다.
+  bool failOverview = false;
+  bool failVersion = false;
+
+  /// 있으면 이 약속이 끝날 때까지 판본 읽기가 기다린다.
+  Completer<void>? versionGate;
+
+  /// 현황 읽기가 이 오류로 실패한다(예: 404).
+  ProductionFailure? overviewError;
+
+  int overviewFetchCount = 0;
+  int versionFetchCount = 0;
+  final fetchedVersionIds = <String>[];
+
+  /// 쓰기(판본 만들기·댓글·광고 표시·승인·허용)를 이 오류로 실패시킨다.
+  Object? failDraftAction;
+
+  /// 승인이 이 값으로 `STALE_VERSION` 실패한다.
+  StaleDraftVersion? staleOnApprove;
+
+  DraftUpload upload = sampleUpload();
+  final createdManifests = <List<PieceManifest>>[];
+  int reissueCount = 0;
+  final completedDrafts = <String>[];
+  final abandonedDrafts = <String>[];
+  final comments = <({String draftId, CommentInput input})>[];
+  final adCalls = <({String draftId, bool confirmed})>[];
+  final approveCalls = <({String draftId, int version})>[];
+  int allowExtraCalls = 0;
+
+  /// 이 판본을 읽는 사람이 브랜드인가(광고 표시를 어느 쪽에 적을지, 댓글 작성자 표시).
+  bool viewerIsBrand = false;
+
+  @override
+  Future<DraftOverview> fetchOverview(String collaborationId) async {
+    overviewFetchCount++;
+    if (overviewError != null) throw overviewError!;
+    if (failOverview) throw const ProductionFailure();
+    return overview;
+  }
+
+  @override
+  Future<DraftUpload> createVersion(
+    String collaborationId,
+    List<PieceManifest> pieces,
+  ) async {
+    final error = failDraftAction;
+    if (error != null) throw error;
+    createdManifests.add(pieces);
+    return upload;
+  }
+
+  @override
+  Future<DraftUpload> reissueTokens(String draftId) async {
+    reissueCount++;
+    final error = failDraftAction;
+    if (error != null) throw error;
+    return upload;
+  }
+
+  @override
+  Future<DraftVersion> complete(String draftId) async {
+    final error = failDraftAction;
+    if (error != null) throw error;
+    completedDrafts.add(draftId);
+    return draftVersion(id: draftId, version: upload.version);
+  }
+
+  @override
+  Future<void> abandon(String draftId) async {
+    abandonedDrafts.add(draftId);
+  }
+
+  @override
+  Future<DraftVersion> fetchVersion(String draftId) async {
+    versionFetchCount++;
+    fetchedVersionIds.add(draftId);
+    await versionGate?.future;
+    if (failVersion) throw const ProductionFailure();
+    final v = versions[draftId];
+    if (v == null) throw const ProductionFailure(notFound: true);
+    return v;
+  }
+
+  @override
+  Future<DraftComment> comment(String draftId, CommentInput input) async {
+    final error = failDraftAction;
+    if (error != null) throw error;
+    comments.add((draftId: draftId, input: input));
+    final made = DraftComment(
+      id: 'new-${comments.length}',
+      authorName: '나',
+      authorRole: viewerIsBrand
+          ? CollaborationRole.commissioner
+          : CollaborationRole.creator,
+      createdAt: DateTime.utc(2026, 11, 23, 5),
+      mine: true,
+      anchor: input.anchor,
+      text: input.text,
+    );
+    final v = versions[draftId];
+    if (v != null) {
+      versions[draftId] = v.copyWith(comments: [...v.comments, made]);
+    }
+    return made;
+  }
+
+  @override
+  Future<DraftVersion> setAdDisclosure(String draftId, bool confirmed) async {
+    final error = failDraftAction;
+    if (error != null) throw error;
+    adCalls.add((draftId: draftId, confirmed: confirmed));
+    final v = versions[draftId]!;
+    final creator = viewerIsBrand ? v.approval.creatorAdConfirmed : confirmed;
+    final brand = viewerIsBrand ? confirmed : v.approval.brandAdConfirmed;
+    return versions[draftId] = draftVersion(
+      id: v.id,
+      version: v.version,
+      pieces: v.pieces,
+      comments: v.comments,
+      creatorAd: creator,
+      brandAd: brand,
+      canApprove: viewerIsBrand && creator && brand,
+    );
+  }
+
+  @override
+  Future<DraftVersion> approve(String draftId, int version) async {
+    approveCalls.add((draftId: draftId, version: version));
+    final stale = staleOnApprove;
+    if (stale != null) throw stale;
+    final error = failDraftAction;
+    if (error != null) throw error;
+    final v = versions[draftId]!;
+    return versions[draftId] = draftVersion(
+      id: v.id,
+      version: v.version,
+      pieces: v.pieces,
+      comments: v.comments,
+      creatorAd: true,
+      brandAd: true,
+      approvedAt: DateTime.utc(2026, 11, 23, 6),
+      approvedCodes: [for (final p in v.pieces) p.fileCode],
+      canComment: false,
+      canConfirmAd: false,
+    );
+  }
+
+  @override
+  Future<DraftOverview> allowExtra(String collaborationId) async {
+    final error = failDraftAction;
+    if (error != null) throw error;
+    allowExtraCalls++;
+    return overview = overview.copyWith(
+      exhausted: false,
+      canAllowExtra: false,
+      canUpload: true,
+      maxVersions: overview.maxVersions + 1,
     );
   }
 }

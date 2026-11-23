@@ -2,6 +2,10 @@ import 'dart:convert';
 
 import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/production/data/api_production_repository.dart';
+import 'package:cora/features/production/domain/draft_comment.dart';
+import 'package:cora/features/production/domain/draft_overview.dart';
+import 'package:cora/features/production/domain/draft_uploader.dart';
+import 'package:cora/features/production/domain/draft_version.dart';
 import 'package:cora/features/production/domain/production_repository.dart';
 import 'package:cora_api/api.dart' as api;
 import 'package:flutter_test/flutter_test.dart';
@@ -113,5 +117,270 @@ void main() {
         isA<ProductionFailure>().having((e) => e.message, 'message', isNull),
       ),
     );
+  });
+
+  group('drafts', () {
+    Map<String, Object?> versionJson({
+      bool latest = true,
+      String blogKind = 'VIDEO',
+    }) => {
+      'id': 'draft-2',
+      'version': 2,
+      'submittedAt': '2026-11-22T04:00:00.000Z',
+      'isLatest': latest,
+      'filesPurged': false,
+      'urlsExpireAt': '2026-11-23T01:00:00.000Z',
+      'pieces': [
+        {
+          'pieceIndex': 1,
+          'kind': blogKind,
+          'fileCode': 'A12',
+          'video': {'durationSec': 30, 'url': 'https://files.test/v2.mp4'},
+          'images': <String?>[],
+          'bodyText': null,
+        },
+      ],
+      'comments': [
+        {
+          'id': 'c1',
+          'authorName': '모아 스튜디오',
+          'authorRole': 'COMMISSIONER',
+          'createdAt': '2026-11-22T05:00:00.000Z',
+          'mine': false,
+          'pieceIndex': 1,
+          'positionKind': blogKind == 'VIDEO' ? 'SECOND' : 'IMAGE',
+          'position': 3,
+          'text': '좋아요',
+        },
+      ],
+      'approval': {
+        'creatorAdConfirmed': true,
+        'brandAdConfirmed': false,
+        'approvedAt': null,
+        'approvedFileCodes': <String>[],
+      },
+      'canComment': true,
+      'canConfirmAd': true,
+      'canApprove': false,
+    };
+
+    test('maps the overview and sorts versions by number', () async {
+      final fake = FakeHttpClient()
+        ..body = jsonEncode({
+          'format': 'CARD_NEWS',
+          'pieces': 1,
+          'maxVersions': 2,
+          'usedVersions': 2,
+          'exhausted': true,
+          'canUpload': false,
+          'canAllowExtra': true,
+          'uploading': {
+            'draftId': 'up-1',
+            'version': 3,
+            'createdAt': '2026-11-22T06:00:00.000Z',
+          },
+          'versions': [
+            {
+              'id': 'd2',
+              'version': 2,
+              'submittedAt': '2026-11-22T04:00:00.000Z',
+              'approvedAt': null,
+              'fileCodes': ['A12'],
+            },
+            {
+              'id': 'd1',
+              'version': 1,
+              'submittedAt': '2026-11-21T04:00:00.000Z',
+              'approvedAt': '2026-11-21T09:00:00.000Z',
+              'fileCodes': ['A07'],
+            },
+          ],
+        });
+
+      final o = await _repo(fake).fetchOverview('col-1');
+
+      expect(fake.requests.single.url.path, '/collaborations/col-1/drafts');
+      expect(o.format, DraftFormat.cardNews);
+      expect((o.exhausted, o.canUpload, o.canAllowExtra), (true, false, true));
+      expect(o.uploading!.draftId, 'up-1');
+      expect(o.versions.map((v) => v.version), [1, 2]);
+      expect(o.latest!.id, 'd2');
+      expect(o.nextVersion, 3);
+    });
+
+    test(
+      'creating a version sends the manifest and maps the upload targets',
+      () async {
+        final fake = FakeHttpClient()
+          ..statusCode = 201
+          ..body = jsonEncode({
+            'draftId': 'up-1',
+            'version': 1,
+            'uploads': [
+              {
+                'fileId': 'f1',
+                'path': 'col/v1/p1/1-abc.mov',
+                'endpoint': 'https://proj.test/storage/v1/upload/resumable',
+                'token': 'tok',
+                'expiresAt': '2026-11-23T02:00:00.000Z',
+              },
+            ],
+          });
+
+        final up = await _repo(fake).createVersion('col-1', const [
+          PieceManifest(
+            pieceIndex: 1,
+            durationSec: 31,
+            files: [
+              FileManifest(contentType: 'video/quicktime', sizeBytes: 999),
+            ],
+          ),
+        ]);
+
+        final req = fake.requests.single as dynamic;
+        expect(req.method, 'POST');
+        expect(req.url.path, '/collaborations/col-1/drafts');
+        final sent = jsonDecode(req.body as String) as Map<String, dynamic>;
+        expect(sent['pieces'][0]['pieceIndex'], 1);
+        expect(sent['pieces'][0]['durationSec'], 31);
+        expect(sent['pieces'][0]['files'][0], {
+          'contentType': 'video/quicktime',
+          'sizeBytes': 999,
+        });
+        final t = up.targets.single;
+        expect(up.draftId, 'up-1');
+        expect(t.draftId, 'up-1');
+        expect(t.fileId, 'f1');
+        expect(t.token, 'tok');
+        expect(t.contentType, 'video/quicktime');
+        expect(t.expiresAt, DateTime.utc(2026, 11, 23, 2));
+      },
+    );
+
+    test(
+      'reads a version with signed urls, comments and the approval state',
+      () async {
+        final fake = FakeHttpClient()..body = jsonEncode(versionJson());
+
+        final v = await _repo(fake).fetchVersion('draft-2');
+
+        expect(fake.requests.single.url.path, '/drafts/draft-2');
+        expect(v.version, 2);
+        expect(v.pieces.single.videoUrl, 'https://files.test/v2.mp4');
+        expect(v.pieces.single.durationSec, 30);
+        expect(v.pieces.single.fileCode, 'A12');
+        expect(v.urlsExpireAt, DateTime.utc(2026, 11, 23, 1));
+        expect(v.approval.creatorAdConfirmed, isTrue);
+        expect(v.comments.single.anchor, const Anchor.second(1, 3));
+        expect(v.comments.single.authorRole, CollaborationRole.commissioner);
+        expect(v.canComment, isTrue);
+      },
+    );
+
+    test(
+      'splits image comments into card news and blog anchors by the piece kind',
+      () async {
+        final card = await _repo(
+          FakeHttpClient()..body = jsonEncode(versionJson(blogKind: 'IMAGES')),
+        ).fetchVersion('d');
+        final blog = await _repo(
+          FakeHttpClient()..body = jsonEncode(versionJson(blogKind: 'BLOG')),
+        ).fetchVersion('d');
+
+        expect(card.comments.single.anchor, const Anchor.cardImage(1, 3));
+        expect(blog.comments.single.anchor, const Anchor.blogImage(1, 3));
+      },
+    );
+
+    test(
+      'comment, ad disclosure, approve and allow-extra hit their endpoints',
+      () async {
+        final fake = FakeHttpClient()..body = jsonEncode(versionJson());
+        final repo = _repo(fake);
+
+        fake.body = jsonEncode((versionJson()['comments']! as List).first);
+        await repo.comment(
+          'draft-2',
+          const CommentInput(anchor: Anchor.second(1, 12), text: '여기요'),
+        );
+        fake.body = jsonEncode(versionJson());
+        await repo.setAdDisclosure('draft-2', true);
+        await repo.approve('draft-2', 2);
+
+        final calls = [
+          for (final r in fake.requests) '${r.method} ${r.url.path}',
+        ];
+        expect(calls, [
+          'POST /drafts/draft-2/comments',
+          'PUT /drafts/draft-2/ad-disclosure',
+          'POST /drafts/draft-2/approve',
+        ]);
+        final comment = jsonDecode(
+          (fake.requests[0] as dynamic).body as String,
+        );
+        expect(comment, {
+          'pieceIndex': 1,
+          'positionKind': 'SECOND',
+          'position': 12,
+          'text': '여기요',
+        });
+        expect(jsonDecode((fake.requests[1] as dynamic).body as String), {
+          'confirmed': true,
+        });
+        expect(jsonDecode((fake.requests[2] as dynamic).body as String), {
+          'version': 2,
+        });
+      },
+    );
+
+    test(
+      'a STALE_VERSION answer becomes StaleDraftVersion with the latest draft',
+      () async {
+        final fake = FakeHttpClient()
+          ..statusCode = 409
+          ..body = jsonEncode({
+            'error': {
+              'code': 'STALE_VERSION',
+              'message': '이전 판본이라 승인할 수 없어요',
+              'details': {'latestVersion': 3, 'latestDraftId': 'draft-3'},
+            },
+          });
+
+        await expectLater(
+          _repo(fake).approve('draft-2', 2),
+          throwsA(
+            isA<StaleDraftVersion>()
+                .having((e) => e.latestVersion, 'latestVersion', 3)
+                .having((e) => e.latestDraftId, 'latestDraftId', 'draft-3'),
+          ),
+        );
+      },
+    );
+
+    test('abandon and reissue use their endpoints', () async {
+      final fake = FakeHttpClient()
+        ..statusCode = 204
+        ..body = '';
+      await _repo(fake).abandon('draft-2');
+      expect(fake.requests.single.method, 'DELETE');
+      expect(fake.requests.single.url.path, '/drafts/draft-2');
+
+      final fake2 = FakeHttpClient()
+        ..body = jsonEncode({
+          'draftId': 'draft-2',
+          'version': 2,
+          'uploads': [],
+        });
+      await _repo(fake2).reissueTokens('draft-2');
+      expect(fake2.requests.single.url.path, '/drafts/draft-2/upload-tokens');
+    });
+
+    test('contentTypeOfPath reads the extension the server chose', () {
+      expect(contentTypeOfPath('c/v1/p1/1-a.mp4'), 'video/mp4');
+      expect(contentTypeOfPath('c/v1/p1/1-a.mov'), 'video/quicktime');
+      expect(contentTypeOfPath('c/v1/p1/1-a.png'), 'image/png');
+      expect(contentTypeOfPath('c/v1/p1/1-a.heic'), 'image/heic');
+      expect(contentTypeOfPath('c/v1/p1/1-a.jpg'), 'image/jpeg');
+    });
   });
 }

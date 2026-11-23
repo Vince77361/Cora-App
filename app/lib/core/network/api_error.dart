@@ -51,6 +51,7 @@ class ApiError {
     required this.code,
     this.message,
     this.latestVersion,
+    this.latestDraftId,
     this.reason,
     this.requestId,
   });
@@ -76,6 +77,9 @@ class ApiError {
   /// 수락하려던 판본이 최신이 아닐 때(`STALE_VERSION`) 서버가 `details.latestVersion`에 담아 보낸 최신
   /// 판본 번호. 그 밖의 오류에는 null이다.
   final int? latestVersion;
+
+  /// 초안의 `STALE_VERSION`에서 서버가 `details.latestDraftId`에 담아 보낸 최신 판본의 id. 그 판본을 열 때 쓴다.
+  final String? latestDraftId;
 
   /// 같은 코드(409 `CONFLICT`)의 오류를 화면이 가를 수 있게 서버가 `details.reason`에 담아 보낸 이유 표지. 없으면 null.
   final String? reason;
@@ -123,6 +127,7 @@ ApiError _fromApiException(ApiException exception) {
     code: body?.code ?? _codeForStatus(status),
     message: body?.message,
     latestVersion: body?.latestVersion,
+    latestDraftId: body?.latestDraftId,
     reason: body?.reason,
     requestId: body?.requestId,
   );
@@ -148,6 +153,7 @@ bool _isNetworkFailure(Object error) =>
   String code,
   String? message,
   int? latestVersion,
+  String? latestDraftId,
   String? reason,
   String? requestId,
 })?
@@ -164,6 +170,7 @@ _serverBody(String? raw) {
     final message = error['message'];
     final details = error['details'];
     final latest = details is Map ? details['latestVersion'] : null;
+    final latestDraftId = details is Map ? details['latestDraftId'] : null;
     final reason = details is Map ? details['reason'] : null;
     final requestId = error['requestId'];
     return (
@@ -171,6 +178,10 @@ _serverBody(String? raw) {
       message: message is String ? message : null,
       latestVersion: code == ApiErrorCode.staleVersion && latest is int
           ? latest
+          : null,
+      latestDraftId:
+          code == ApiErrorCode.staleVersion && latestDraftId is String
+          ? latestDraftId
           : null,
       reason: reason is String ? reason : null,
       // 서버가 정한 모양(영문·숫자·-, 8~64자)만 믿는다. 로그에 이상한 값이 들어가지 않게.
