@@ -3,6 +3,12 @@ import type { PostRef } from './sns-platform';
 // 사용자가 붙여 넣은 게시물 주소를 플랫폼·정규화 키·정규화 주소로 해석한다.
 // 순수 함수라 시각이나 DB를 모른다. 같은 게시물이 어떤 표기로 와도 같은 postKey와 url이 되어야
 // 같은 게시물을 두 번 연결하거나 다른 사람의 게시물로 바꿔치는 일을 막을 수 있다.
+//
+// 정규화 규칙(중복 방지 키의 안정성이 목적이다. 그래서 정규화한 url을 다시 넣어도 같은 결과여야 한다):
+// - 대소문자를 구분하지 않는 값은 소문자로 접는다: 네이버 blogId, 틱톡·스레드의 `@user`(url에서).
+// - 대소문자를 구분하는 값은 그대로 둔다: 인스타그램·스레드의 게시물 코드.
+// - 숫자 id(틱톡 video id, 네이버 logNo)는 앞자리 0을 뗀다. `0123`과 `123`이 다른 게시물로 보이면
+//   같은 게시물이 두 번 연결된다. 전부 0이면 게시물 id가 될 수 없어 null이다.
 const MAX_LENGTH = 2000;
 
 const INSTAGRAM_HOSTS = ['instagram.com', 'www.instagram.com'];
@@ -35,10 +41,21 @@ const NAVER_POST_VIEW_PATHS = ['/PostView.naver', '/PostView.nhn'];
 
 // `new URL`은 `..`를 미리 접어 버려 `/p/x/../abc/`가 `/p/abc/`로 바뀐다.
 // 파싱 전에 원문 경로 부분을 봐야 경로 속임수를 걸러낼 수 있다.
+// 조각이 정확히 `.`인 것(`/p/./abc/`)도 파서가 접어 버리므로 같은 이유로 여기서 거른다.
 function hasUnsafePath(raw: string): boolean {
   if (/[\s\\]/.test(raw)) return true;
   const rawPath = raw.split(/[?#]/, 1)[0];
-  return rawPath.includes('..') || /%2e/i.test(rawPath);
+  return (
+    rawPath.includes('..') ||
+    /%2e/i.test(rawPath) ||
+    /(^|\/)\.(\/|$)/.test(rawPath)
+  );
+}
+
+// 앞자리 0을 뗀 숫자 id. 전부 0이면 null.
+function stripLeadingZeros(digits: string): string | null {
+  const stripped = digits.replace(/^0+/, '');
+  return stripped === '' ? null : stripped;
 }
 
 // 끝 슬래시 하나만 허용하고, 앞쪽 빈 조각을 뺀 경로 조각을 돌려준다.
@@ -66,10 +83,12 @@ function parseTikTok(segments: string[]): PostRef | null {
   if (segments.length !== 3 || video !== 'video') return null;
   if (!user.startsWith('@') || !HANDLE.test(user.slice(1))) return null;
   if (!TIKTOK_ID.test(id)) return null;
+  const videoId = stripLeadingZeros(id);
+  if (videoId === null) return null;
   return {
     platform: 'TIKTOK',
-    postKey: id,
-    url: `https://www.tiktok.com/${user}/video/${id}`,
+    postKey: videoId,
+    url: `https://www.tiktok.com/${user.toLowerCase()}/video/${videoId}`,
   };
 }
 
@@ -87,7 +106,7 @@ function parseThreads(segments: string[]): PostRef | null {
     return {
       platform: 'THREADS',
       postKey: code,
-      url: `https://www.threads.com/${user}/post/${code}`,
+      url: `https://www.threads.com/${user.toLowerCase()}/post/${code}`,
     };
   }
   if (segments.length === 2 && segments[0] === 't' && CODE.test(segments[1])) {
@@ -100,8 +119,16 @@ function parseThreads(segments: string[]): PostRef | null {
   return null;
 }
 
-function naverRef(blogId: string, logNo: string): PostRef | null {
-  if (!NAVER_BLOG_ID.test(blogId) || !NAVER_LOG_NO.test(logNo)) return null;
+// 두 주소 모양(`/{blogId}/{logNo}`, PostView 쿼리)이 같은 규칙을 거치도록 검사를 여기 모은다.
+// 그래야 정규화한 url을 다시 해석해도 같은 결과가 나온다.
+function naverRef(rawBlogId: string, rawLogNo: string): PostRef | null {
+  if (!NAVER_BLOG_ID.test(rawBlogId) || !NAVER_LOG_NO.test(rawLogNo)) {
+    return null;
+  }
+  const blogId = rawBlogId.toLowerCase();
+  if (NAVER_RESERVED_FIRST_SEGMENTS.includes(blogId)) return null;
+  const logNo = stripLeadingZeros(rawLogNo);
+  if (logNo === null) return null;
   return {
     platform: 'NAVER_BLOG',
     postKey: `${blogId}/${logNo}`,
@@ -118,9 +145,7 @@ function parseNaverBlog(parsed: URL, segments: string[]): PostRef | null {
     return naverRef(blogIds[0], logNos[0]);
   }
   if (segments.length !== 2) return null;
-  const [blogId, logNo] = segments;
-  if (NAVER_RESERVED_FIRST_SEGMENTS.includes(blogId.toLowerCase())) return null;
-  return naverRef(blogId, logNo);
+  return naverRef(segments[0], segments[1]);
 }
 
 export function parseSnsPostUrl(url: string): PostRef | null {

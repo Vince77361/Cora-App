@@ -284,6 +284,163 @@ describe('parseSnsPostUrl', () => {
     });
   });
 
+  describe('normalization stability', () => {
+    it.each([
+      [
+        'lowercases the naver blogId',
+        'https://blog.naver.com/MyBlog_1/223',
+        'NAVER_BLOG',
+        'myblog_1/223',
+        'https://blog.naver.com/myblog_1/223',
+      ],
+      [
+        'lowercases the naver blogId in the PostView query',
+        'https://blog.naver.com/PostView.naver?blogId=MyBlog_1&logNo=223',
+        'NAVER_BLOG',
+        'myblog_1/223',
+        'https://blog.naver.com/myblog_1/223',
+      ],
+      [
+        'strips leading zeros from the naver logNo',
+        'https://blog.naver.com/myblog_1/000223',
+        'NAVER_BLOG',
+        'myblog_1/223',
+        'https://blog.naver.com/myblog_1/223',
+      ],
+      [
+        'strips leading zeros from the naver logNo in the PostView query',
+        'https://blog.naver.com/PostView.naver?blogId=myblog_1&logNo=0223',
+        'NAVER_BLOG',
+        'myblog_1/223',
+        'https://blog.naver.com/myblog_1/223',
+      ],
+      [
+        'strips leading zeros from the tiktok video id',
+        'https://www.tiktok.com/@user/video/0123',
+        'TIKTOK',
+        '123',
+        'https://www.tiktok.com/@user/video/123',
+      ],
+      [
+        'lowercases the tiktok user in the url only',
+        'https://www.tiktok.com/@Some.USER/video/123',
+        'TIKTOK',
+        '123',
+        'https://www.tiktok.com/@some.user/video/123',
+      ],
+      [
+        'lowercases the threads user in the url only',
+        'https://www.threads.net/@Some.USER/post/CaBc',
+        'THREADS',
+        'CaBc',
+        'https://www.threads.com/@some.user/post/CaBc',
+      ],
+      [
+        'keeps the case of instagram codes',
+        'https://www.instagram.com/p/CaBc_Dd/',
+        'INSTAGRAM',
+        'CaBc_Dd',
+        'https://www.instagram.com/p/CaBc_Dd/',
+      ],
+    ])('%s', (_name, input, platform, postKey, url) => {
+      expect(parseSnsPostUrl(input)).toEqual({ platform, postKey, url });
+    });
+
+    it('maps case and leading-zero spellings of one post to the same ref', () => {
+      const groups = [
+        [
+          'https://blog.naver.com/MyBlog/0001',
+          'https://blog.naver.com/myblog/1',
+          'https://m.blog.naver.com/PostView.naver?blogId=MYBLOG&logNo=01',
+        ],
+        [
+          'https://www.tiktok.com/@USER/video/0123',
+          'https://tiktok.com/@user/video/123/',
+        ],
+        [
+          'https://threads.net/@USER/post/Cabc',
+          'https://www.threads.com/@user/post/Cabc/',
+        ],
+      ];
+      for (const group of groups) {
+        const refs = group.map(parseSnsPostUrl);
+        expect(refs[0]).not.toBeNull();
+        for (const ref of refs) expect(ref).toEqual(refs[0]);
+      }
+    });
+
+    it.each([
+      [
+        'a naver reserved blogId in the PostView query',
+        'https://blog.naver.com/PostView.naver?blogId=postview&logNo=1',
+      ],
+      [
+        'a naver reserved blogId in the PostView query (mixed case)',
+        'https://blog.naver.com/PostView.naver?blogId=My&logNo=1',
+      ],
+      ['a naver logNo of only zeros', 'https://blog.naver.com/myblog/000'],
+      [
+        'a naver logNo of only zeros in the PostView query',
+        'https://blog.naver.com/PostView.naver?blogId=myblog&logNo=0',
+      ],
+      ['a tiktok id of only zeros', 'https://www.tiktok.com/@user/video/000'],
+      [
+        'a single dot segment in the middle',
+        'https://www.instagram.com/p/./abc/',
+      ],
+      ['a single dot segment at the end', 'https://www.instagram.com/p/abc/.'],
+      [
+        'a single dot segment before a trailing slash',
+        'https://www.instagram.com/p/abc/./',
+      ],
+      ['a single dot segment on naver', 'https://blog.naver.com/myblog/./123'],
+    ])('returns null for %s', (_name, input) => {
+      expect(parseSnsPostUrl(input)).toBeNull();
+    });
+  });
+
+  describe('round trip', () => {
+    it('parses the normalized url of every accepted address back to the same ref', () => {
+      const inputs = [
+        'https://www.instagram.com/reel/Cabc_123-x/',
+        'https://instagram.com/p/DEF456/?igsh=abc#top',
+        'https://www.tiktok.com/@Some.User_1/video/0007301234567890123',
+        'https://tiktok.com/@user/video/123/',
+        'https://www.threads.net/@Some.User/post/Cxyz_9-A/?xmt=1',
+        'https://threads.com/t/Cxyz_9-A/',
+        'https://blog.naver.com/MyBlog_1/00223456789012/?fromRss=true',
+        'https://m.blog.naver.com/PostView.nhn?logNo=0223&blogId=MyBlog_1',
+      ];
+      for (const input of inputs) {
+        const ref = parseSnsPostUrl(input);
+        expect(ref).not.toBeNull();
+        expect(parseSnsPostUrl(ref!.url)).toEqual(ref);
+      }
+    });
+  });
+
+  describe('current behavior kept on purpose', () => {
+    it('accepts the default https port written out, as isAcceptedLink does', () => {
+      // new URL은 :443을 빈 포트로 만든다. 같은 주소라 막을 이유가 없다.
+      expect(parseSnsPostUrl('https://www.instagram.com:443/p/abc/')).toEqual({
+        platform: 'INSTAGRAM',
+        postKey: 'abc',
+        url: 'https://www.instagram.com/p/abc/',
+      });
+    });
+
+    it('ignores dot segments inside the query string on purpose', () => {
+      // 쿼리는 버려지므로 경로 속임수가 될 수 없다. 경로 부분만 검사한다.
+      expect(
+        parseSnsPostUrl('https://www.instagram.com/p/abc/?next=../..#x/..'),
+      ).toEqual({
+        platform: 'INSTAGRAM',
+        postKey: 'abc',
+        url: 'https://www.instagram.com/p/abc/',
+      });
+    });
+  });
+
   describe('compatibility with settlement link rules', () => {
     it.each([
       'https://www.instagram.com/reel/Cabc/',
