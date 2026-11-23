@@ -1,4 +1,5 @@
 import 'package:cora/features/collaboration/domain/collaboration.dart';
+import 'package:cora/features/view_report/domain/view_report.dart';
 
 import '../collaboration/fake_collaboration_repository.dart';
 
@@ -19,6 +20,8 @@ Collaboration brandCollab({
   CampaignBudgetLeft? budget = const CampaignBudgetLeft(left: 150000, over: 0),
   bool withProgress = true,
   String? conversationId,
+  CollaborationStage stage = CollaborationStage.other,
+  ViewReportStatus? viewReportStatus,
 }) => collaboration(
   id: id,
   kind: CollaborationKind.brandContract,
@@ -36,4 +39,6 @@ Collaboration brandCollab({
   securedAmount: securedAmount,
   campaignBudgetLeft: role == CollaborationRole.commissioner ? budget : null,
   conversationId: conversationId,
+  stage: stage,
+  viewReportStatus: viewReportStatus,
 );

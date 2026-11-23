@@ -11,6 +11,7 @@ import 'package:cora/features/negotiation/domain/negotiation_repository.dart';
 import 'package:cora/features/negotiation/presentation/pages/brand_progress_page.dart';
 import 'package:cora/features/proposals/domain/offer_version.dart';
 import 'package:cora/features/proposals/presentation/pages/proposals_page.dart';
+import 'package:cora/features/view_report/domain/view_report.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,6 +76,26 @@ Future<List<String>> _pump(
       ),
       GoRoute(
         path: AppRoutes.brandCollaborations,
+        builder: (context, state) => stub(state),
+      ),
+      GoRoute(
+        path: AppRoutes.collaborationGuidePattern,
+        builder: (context, state) => stub(state),
+      ),
+      GoRoute(
+        path: AppRoutes.collaborationDraftsPattern,
+        builder: (context, state) => stub(state),
+      ),
+      GoRoute(
+        path: '${AppRoutes.creatorCollaborationPattern}/submit',
+        builder: (context, state) => stub(state),
+      ),
+      GoRoute(
+        path: '${AppRoutes.creatorCollaborationPattern}/report',
+        builder: (context, state) => stub(state),
+      ),
+      GoRoute(
+        path: AppRoutes.brandViewReportPattern,
         builder: (context, state) => stub(state),
       ),
       GoRoute(
@@ -540,5 +561,270 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('받은 제안 확인하고 응답하기'), findsOneWidget);
+  });
+
+  group('after the contract', () {
+    Collaboration at(
+      CollaborationStage stage, {
+      CollaborationRole role = CollaborationRole.creator,
+      ViewReportStatus? report,
+    }) {
+      final (done, current) = switch (stage) {
+        CollaborationStage.contracted || CollaborationStage.guided => (3, 4),
+        CollaborationStage.reviewing => (4, 5),
+        CollaborationStage.approved || CollaborationStage.published => (5, 6),
+        _ => (6, null),
+      };
+      return brandCollab(
+        role: role,
+        counterpart: role == CollaborationRole.creator
+            ? '모아 스튜디오'
+            : '서윤의 작은 취향',
+        stage: stage,
+        doneCount: done,
+        current: current,
+        note: null,
+        viewReportStatus: report,
+      );
+    }
+
+    testWidgets('the box shows the action for the stage and role and opens '
+        'its screen', (tester) async {
+      final cases = <(CollaborationStage, CollaborationRole, String, String)>[
+        (
+          CollaborationStage.contracted,
+          CollaborationRole.creator,
+          '기획 방향 정하기',
+          AppRoutes.collaborationGuide(brandCollabId),
+        ),
+        (
+          CollaborationStage.contracted,
+          CollaborationRole.commissioner,
+          '기획 가이드 보기',
+          AppRoutes.collaborationGuide(brandCollabId),
+        ),
+        (
+          CollaborationStage.guided,
+          CollaborationRole.creator,
+          '초안 올리기',
+          AppRoutes.collaborationDrafts(brandCollabId),
+        ),
+        (
+          CollaborationStage.guided,
+          CollaborationRole.commissioner,
+          '기획 가이드 보기',
+          AppRoutes.collaborationGuide(brandCollabId),
+        ),
+        (
+          CollaborationStage.reviewing,
+          CollaborationRole.creator,
+          '초안 검토하기',
+          AppRoutes.collaborationDrafts(brandCollabId),
+        ),
+        (
+          CollaborationStage.reviewing,
+          CollaborationRole.commissioner,
+          '초안 검토하기',
+          AppRoutes.collaborationDrafts(brandCollabId),
+        ),
+        (
+          CollaborationStage.approved,
+          CollaborationRole.creator,
+          '게시 링크 제출하기',
+          AppRoutes.creatorCollaborationSubmit(brandCollabId),
+        ),
+        (
+          CollaborationStage.approved,
+          CollaborationRole.commissioner,
+          '게시 승인한 판본 보기',
+          AppRoutes.collaborationDrafts(brandCollabId),
+        ),
+      ];
+      for (final (stage, role, label, route) in cases) {
+        final opened = await _pump(tester, at(stage, role: role));
+        expect(find.text('지금 할 일'), findsOneWidget, reason: label);
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(opened.last, startsWith(route), reason: label);
+      }
+    });
+
+    testWidgets('a published contract with a view bonus and a calculation '
+        'opens the view evidence', (tester) async {
+      var opened = await _pump(
+        tester,
+        at(CollaborationStage.published, report: ViewReportStatus.unconfirmed),
+      );
+      await tester.tap(find.text('조회 자료 확인하기'));
+      await tester.pumpAndSettle();
+      expect(
+        opened.last,
+        startsWith(AppRoutes.creatorViewReport(brandCollabId)),
+      );
+
+      opened = await _pump(
+        tester,
+        at(
+          CollaborationStage.published,
+          role: CollaborationRole.commissioner,
+          report: ViewReportStatus.disputed,
+        ),
+      );
+      await tester.tap(find.text('조회 자료 확인하기'));
+      await tester.pumpAndSettle();
+      expect(opened.last, startsWith(AppRoutes.brandViewReport(brandCollabId)));
+    });
+
+    testWidgets('the box is hidden when it is nobody\'s turn', (tester) async {
+      // 성과 추가가 꺼져 있다.
+      await _pump(tester, at(CollaborationStage.published));
+      expect(find.text('지금 할 일'), findsNothing);
+      // 켜져 있어도 계산이 아직 없다.
+      await _pump(
+        tester,
+        at(CollaborationStage.published, report: ViewReportStatus.counting),
+      );
+      expect(find.text('지금 할 일'), findsNothing);
+      // 정산이 끝난 뒤의 회고 입구는 12번 작업이 잇는다.
+      await _pump(tester, at(CollaborationStage.settled));
+      expect(find.text('지금 할 일'), findsNothing);
+    });
+
+    testWidgets('the server\'s next action wins before the contract', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        brandCollab(nextAction: CollaborationNextAction.signContract),
+      );
+
+      expect(find.text('계약서 확인하고 동의하기'), findsOneWidget);
+    });
+
+    testWidgets('progress steps 4 to 6 open the guide, drafts and link '
+        'submission', (tester) async {
+      var opened = await _pump(tester, at(CollaborationStage.contracted));
+      await tester.tap(find.text('기획안 검토·제작'));
+      await tester.pumpAndSettle();
+      expect(
+        opened.last,
+        startsWith(AppRoutes.collaborationGuide(brandCollabId)),
+      );
+
+      opened = await _pump(tester, at(CollaborationStage.reviewing));
+      await tester.tap(find.text('광고 표시·초안 검토'));
+      await tester.pumpAndSettle();
+      expect(
+        opened.last,
+        startsWith(AppRoutes.collaborationDrafts(brandCollabId)),
+      );
+
+      opened = await _pump(tester, at(CollaborationStage.approved));
+      await tester.tap(find.text('게시·성과 확인'));
+      await tester.pumpAndSettle();
+      expect(
+        opened.last,
+        startsWith(AppRoutes.creatorCollaborationSubmit(brandCollabId)),
+      );
+    });
+
+    testWidgets('steps that have no screen yet do nothing', (tester) async {
+      // 계약 전에는 4단계 줄도 열리지 않는다.
+      var opened = await _pump(tester, brandCollab());
+      final before = opened.length;
+      await tester.tap(find.text('기획안 검토·제작'));
+      await tester.pumpAndSettle();
+      expect(opened.length, before);
+
+      // 기획 가이드를 보내기 전에는 5단계 줄이 열리지 않는다.
+      opened = await _pump(tester, at(CollaborationStage.contracted));
+      final count = opened.length;
+      await tester.tap(find.text('광고 표시·초안 검토'));
+      await tester.pumpAndSettle();
+      expect(opened.length, count);
+
+      // 6단계 줄은 크리에이터가 승인 뒤에만 연다. 브랜드는 열 곳이 없다.
+      opened = await _pump(
+        tester,
+        at(CollaborationStage.approved, role: CollaborationRole.commissioner),
+      );
+      final brandCount = opened.length;
+      await tester.tap(find.text('게시·성과 확인'));
+      await tester.pumpAndSettle();
+      expect(opened.length, brandCount);
+    });
+
+    testWidgets('shows the contract link once the contract is concluded', (
+      tester,
+    ) async {
+      var opened = await _pump(tester, at(CollaborationStage.guided));
+      expect(find.text('계약서 보기'), findsOneWidget);
+      await tester.tap(find.text('계약서 보기'));
+      await tester.pumpAndSettle();
+      expect(
+        opened.last,
+        startsWith(AppRoutes.collaborationContract(brandCollabId)),
+      );
+
+      await _pump(tester, brandCollab());
+      expect(find.text('계약서 보기'), findsNothing);
+    });
+
+    testWidgets('step 6 shows the view evidence row and opens F4 when the '
+        'view bonus is on', (tester) async {
+      var opened = await _pump(
+        tester,
+        at(CollaborationStage.published, report: ViewReportStatus.unconfirmed),
+      );
+
+      expect(find.text('조회 자료와 보상 계산 확인'), findsOneWidget);
+      expect(find.text('미확인'), findsOneWidget);
+      // 6단계 줄 아래에 놓인다.
+      expect(
+        tester.getTopLeft(find.text('조회 자료와 보상 계산 확인')).dy,
+        greaterThan(tester.getTopLeft(find.text('게시·성과 확인')).dy),
+      );
+      await tester.tap(find.text('조회 자료와 보상 계산 확인'));
+      await tester.pumpAndSettle();
+      expect(
+        opened.last,
+        startsWith(AppRoutes.creatorViewReport(brandCollabId)),
+      );
+
+      opened = await _pump(
+        tester,
+        at(
+          CollaborationStage.published,
+          role: CollaborationRole.commissioner,
+          report: ViewReportStatus.counting,
+        ),
+      );
+      expect(find.text('집계 중'), findsOneWidget);
+      await tester.tap(find.text('조회 자료와 보상 계산 확인'));
+      await tester.pumpAndSettle();
+      expect(opened.last, startsWith(AppRoutes.brandViewReport(brandCollabId)));
+    });
+
+    testWidgets('does not overflow at 1.3x text scale after the contract', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        at(CollaborationStage.published, report: ViewReportStatus.unconfirmed),
+        smallPhoneLargeText: true,
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('조회 자료 확인하기'), findsOneWidget);
+      expect(find.text('계약서 보기'), findsOneWidget);
+    });
+
+    testWidgets('step 6 has no view evidence row when the view bonus is off', (
+      tester,
+    ) async {
+      await _pump(tester, at(CollaborationStage.published));
+
+      expect(find.text('조회 자료와 보상 계산 확인'), findsNothing);
+    });
   });
 }

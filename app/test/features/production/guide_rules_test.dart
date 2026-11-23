@@ -116,6 +116,53 @@ void main() {
     });
   });
 
+  group('progress targets', () {
+    test('send each action to its screen and hold the retro for later', () {
+      expect(targetOfAction(ProgressAction.planGuide), ProgressTarget.guide);
+      expect(targetOfAction(ProgressAction.viewGuide), ProgressTarget.guide);
+      for (final a in [
+        ProgressAction.uploadDraft,
+        ProgressAction.reviewDraft,
+        ProgressAction.viewApprovedDraft,
+      ]) {
+        expect(targetOfAction(a), ProgressTarget.drafts);
+      }
+      expect(
+        targetOfAction(ProgressAction.submitLink),
+        ProgressTarget.submitLink,
+      );
+      expect(
+        targetOfAction(ProgressAction.checkViews),
+        ProgressTarget.viewReport,
+      );
+      expect(targetOfAction(ProgressAction.writeRetro), isNull);
+      expect(targetOfAction(ProgressAction.editRetro), isNull);
+    });
+
+    test('opens steps 4 to 6 only when they have a screen', () {
+      const creator = CollaborationRole.creator;
+      const brand = CollaborationRole.commissioner;
+      expect(
+        stepTarget(CollaborationStage.contracted, creator, 4),
+        ProgressTarget.guide,
+      );
+      expect(stepTarget(CollaborationStage.contracted, creator, 5), isNull);
+      expect(
+        stepTarget(CollaborationStage.guided, brand, 5),
+        ProgressTarget.drafts,
+      );
+      expect(
+        stepTarget(CollaborationStage.approved, creator, 6),
+        ProgressTarget.submitLink,
+      );
+      expect(stepTarget(CollaborationStage.approved, brand, 6), isNull);
+      expect(stepTarget(CollaborationStage.published, creator, 6), isNull);
+      // 계약 전에는 어느 줄도 열리지 않는다. 1~3단계 줄도 그렇다.
+      expect(stepTarget(CollaborationStage.other, creator, 4), isNull);
+      expect(stepTarget(CollaborationStage.approved, creator, 3), isNull);
+    });
+  });
+
   test('writes the agreed version line above the title', () {
     expect(
       guideHeaderLine(2, '출근 전 30초, 오늘의 손목 루틴'),

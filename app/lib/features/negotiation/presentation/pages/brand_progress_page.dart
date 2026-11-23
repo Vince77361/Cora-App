@@ -17,7 +17,11 @@ import '../../../collaboration/presentation/collaboration_text.dart'
     show loadFailedMessage;
 import '../../../collaboration/presentation/viewmodels/collaboration_view_model.dart';
 import '../../../discovery/presentation/widgets/brand_bottom_nav.dart';
+import '../../../production/domain/progress_action.dart';
+import '../../../production/presentation/production_text.dart';
 import '../../../store_browse/presentation/widgets/creator_bottom_nav.dart';
+import '../../../view_report/domain/view_report.dart';
+import '../../../view_report/presentation/widgets/view_report_entry_row.dart';
 import '../terms_text.dart';
 import '../viewmodels/progress_view_model.dart';
 import '../widgets/canvas_text.dart';
@@ -50,6 +54,23 @@ class _BrandProgressPageState extends ConsumerState<BrandProgressPage> {
 
   void _openContract(Collaboration c) {
     context.push(AppRoutes.collaborationContract(c.id));
+  }
+
+  /// 기획 가이드·초안 검토·링크 제출·조회 자료 확인을 연다. 돌아오면 그사이 단계가 바뀌었을 수 있어 협업을 다시 읽는다.
+  Future<void> _openTarget(Collaboration c, ProgressTarget target) async {
+    final location = switch (target) {
+      ProgressTarget.guide => AppRoutes.collaborationGuide(c.id),
+      ProgressTarget.drafts => AppRoutes.collaborationDrafts(c.id),
+      ProgressTarget.submitLink => AppRoutes.creatorCollaborationSubmit(c.id),
+      ProgressTarget.viewReport =>
+        c.role == CollaborationRole.commissioner
+            ? AppRoutes.brandViewReport(c.id)
+            : AppRoutes.creatorViewReport(c.id),
+    };
+    await context.push(location);
+    if (mounted) {
+      ref.invalidate(collaborationViewModelProvider(widget.collaborationId));
+    }
   }
 
   /// 협업 번호가 가게 오퍼의 것이면(알림이나 링크로 잘못 온 경우) 그 화면으로 보낸다. 이 화면은 브랜드 협업만 그린다.
@@ -87,6 +108,9 @@ class _BrandProgressPageState extends ConsumerState<BrandProgressPage> {
                 ProgressHeader(
                   isBrand: c == null ? null : isBrand,
                   onBack: context.canPop() ? () => context.pop() : null,
+                  onOpenContract: c != null && c.contractConcluded
+                      ? () => _openContract(c)
+                      : null,
                 ),
                 Expanded(
                   child: c != null
@@ -94,6 +118,7 @@ class _BrandProgressPageState extends ConsumerState<BrandProgressPage> {
                           collaboration: c,
                           onOpenTerms: _openTerms,
                           onOpenContract: () => _openContract(c),
+                          onOpenTarget: (target) => _openTarget(c, target),
                           onOpenBudget: () =>
                               context.push(AppRoutes.brandProposals),
                         )
@@ -125,18 +150,26 @@ class _BrandProgressPageState extends ConsumerState<BrandProgressPage> {
 }
 
 /// 머리: 왼쪽 로고, 오른쪽 `브랜드 관점`(크리에이터는 `크리에이터 관점`, 캔버스 밖) 알약. 역할을 모르는 동안
-/// ([isBrand]가 null)은 알약을 그리지 않는다.
+/// ([isBrand]가 null)은 알약을 그리지 않는다. 계약이 체결됐으면([onOpenContract]) 그 알약 왼쪽에 `계약서 보기`
+/// 알약이 붙는다(캔버스 밖).
 class ProgressHeader extends StatelessWidget {
-  const ProgressHeader({super.key, required this.isBrand, this.onBack});
+  const ProgressHeader({
+    super.key,
+    required this.isBrand,
+    this.onBack,
+    this.onOpenContract,
+  });
 
   final bool? isBrand;
+
+  /// 계약이 체결된 뒤에만 준다. 있으면 `계약서 보기` 알약이 보인다.
+  final VoidCallback? onOpenContract;
 
   /// 다른 화면 위에 쌓여 열렸을 때만 준다(캔버스 밖). 있으면 로고 앞에 뒤로 가기가 붙는다.
   final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final brand = isBrand;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
@@ -151,23 +184,67 @@ class ProgressHeader extends StatelessWidget {
             ],
           ),
           if (brand != null)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: c.surface,
-                borderRadius: BorderRadius.circular(CoraRadius.pill),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                child: Text(
-                  brand ? TermsTexts.brandPill : TermsTexts.creatorPill,
-                  style: canvasText(12, FontWeight.w500, c.text),
-                ),
+            Flexible(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  if (onOpenContract != null)
+                    Flexible(
+                      child: _HeaderPill(
+                        label: TermsTexts.viewContract,
+                        onTap: onOpenContract,
+                      ),
+                    ),
+                  Flexible(
+                    child: _HeaderPill(
+                      label: brand
+                          ? TermsTexts.brandPill
+                          : TermsTexts.creatorPill,
+                    ),
+                  ),
+                ],
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// 머리 오른쪽 알약: `surface` 바탕, 안쪽 12·6, 글자 12 / 500. [onTap]이 있으면 눌러서 연다.
+class _HeaderPill extends StatelessWidget {
+  const _HeaderPill({required this.label, this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final pill = DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(CoraRadius.pill),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: canvasText(12, FontWeight.w500, c.text),
+        ),
+      ),
+    );
+    if (onTap == null) return pill;
+    return Semantics(
+      container: true,
+      button: true,
+      label: label,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: CoraPressable(onTap: onTap, child: pill),
       ),
     );
   }
@@ -178,12 +255,14 @@ class _Content extends ConsumerWidget {
     required this.collaboration,
     required this.onOpenTerms,
     required this.onOpenContract,
+    required this.onOpenTarget,
     required this.onOpenBudget,
   });
 
   final Collaboration collaboration;
   final VoidCallback onOpenTerms;
   final VoidCallback onOpenContract;
+  final void Function(ProgressTarget target) onOpenTarget;
   final VoidCallback onOpenBudget;
 
   @override
@@ -201,6 +280,22 @@ class _Content extends ConsumerWidget {
         ? creatorName
         : progressPair(creatorName, brandName);
     final action = co.nextAction;
+    // 계약이 체결된 뒤의 지금 할 일은 서버의 nextAction이 아니라 단계와 내 쪽이 정한다(설계 3장). 회고(15)는 12번
+    // 작업이 잇기 전이라 target이 없고, 그동안은 상자를 숨긴다.
+    final reportStatus = co.viewReportStatus;
+    final stageAction = action != null || !co.contractConcluded
+        ? null
+        : progressAction(
+            co.stage,
+            co.role,
+            viewBonus: reportStatus != null,
+            evidenceReady:
+                reportStatus == ViewReportStatus.unconfirmed ||
+                reportStatus == ViewReportStatus.disputed,
+          );
+    final stageTarget = stageAction == null
+        ? null
+        : targetOfAction(stageAction);
     final secured = co.securedAmount;
     final budget = co.campaignBudgetLeft;
     final progress = co.brandProgress;
@@ -246,10 +341,18 @@ class _Content extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
               child: _NextActionBox(
-                action: action,
+                label: nextActionLabel(action),
                 onTap: action == CollaborationNextAction.respondTerms
                     ? onOpenTerms
                     : onOpenContract,
+              ),
+            )
+          else if (stageAction != null && stageTarget != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: _NextActionBox(
+                label: progressActionLabel(stageAction),
+                onTap: () => onOpenTarget(stageTarget),
               ),
             ),
           if (secured != null || budget != null)
@@ -308,6 +411,10 @@ class _Content extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(8, 14, 8, 0),
               child: _Steps(
                 progress: progress,
+                onTapStep: (step) {
+                  final target = stepTarget(co.stage, co.role, step);
+                  return target == null ? null : () => onOpenTarget(target);
+                },
                 // 지금 할 일이 `받은 제안 확인하고 응답하기`이면 "상대의 동의를 기다린다"는 글이 틀리다.
                 showNote: switch (progress.note) {
                   BrandProgressNote.waitingOtherConfirm =>
@@ -317,6 +424,15 @@ class _Content extends ConsumerWidget {
                 },
               ),
             ),
+            // 성과 추가가 켜져 있고 링크를 낸 뒤(협업의 조회 자료 단계가 있을 때)에만 6단계 줄 아래에 보인다.
+            if (reportStatus != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                child: ViewReportEntryRow(
+                  status: reportStatus,
+                  onTap: () => onOpenTarget(ProgressTarget.viewReport),
+                ),
+              ),
           ],
         ],
       ),
@@ -356,17 +472,16 @@ class _Avatar extends StatelessWidget {
   }
 }
 
-/// `지금 할 일` 강조 상자: `accent` 바탕, 오른쪽 화살표.
+/// `지금 할 일` 강조 상자: `accent` 바탕, 오른쪽 화살표. [label]이 그 일의 이름이다.
 class _NextActionBox extends StatelessWidget {
-  const _NextActionBox({required this.action, required this.onTap});
+  const _NextActionBox({required this.label, required this.onTap});
 
-  final CollaborationNextAction action;
+  final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final label = nextActionLabel(action);
     return Semantics(
       container: true,
       button: true,
@@ -505,10 +620,17 @@ class _Bar extends StatelessWidget {
 /// 여섯 줄. 끝난 줄은 초록 동그라미와 체크, 지금 줄은 `surface` 바탕에 라임 동그라미와 번호(보조 글이 붙을 수
 /// 있다), 남은 줄은 `surface` 동그라미와 번호다. 지금 줄만 좌우로 12 더 넓게 깔린다.
 class _Steps extends StatelessWidget {
-  const _Steps({required this.progress, required this.showNote});
+  const _Steps({
+    required this.progress,
+    required this.showNote,
+    required this.onTapStep,
+  });
 
   final BrandProgress progress;
   final bool showNote;
+
+  /// [step](1~6) 줄을 눌렀을 때 할 일. 눌러도 갈 곳이 없으면 null이다.
+  final VoidCallback? Function(int step) onTapStep;
 
   @override
   Widget build(BuildContext context) {
@@ -534,6 +656,7 @@ class _Steps extends StatelessWidget {
                         ? _StepState.now
                         : _StepState.todo),
               note: i + 1 == progress.current && showNote ? note : null,
+              onTap: onTapStep(i + 1),
               last: i == names.length - 1,
               border: c.line,
             ),
@@ -553,12 +676,16 @@ class _StepRow extends StatelessWidget {
     required this.last,
     required this.border,
     this.note,
+    this.onTap,
   });
 
   final int number;
   final String name;
   final _StepState state;
   final String? note;
+
+  /// 줄을 누르면 가는 곳. 없으면 눌리지 않는 줄이다.
+  final VoidCallback? onTap;
   final bool last;
   final Color border;
 
@@ -668,8 +795,14 @@ class _StepRow extends StatelessWidget {
     }
     return Semantics(
       container: true,
+      button: onTap != null,
       label: semantics,
-      child: ExcludeSemantics(child: child),
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: onTap == null
+            ? child
+            : CoraPressable(onTap: onTap, child: child),
+      ),
     );
   }
 }

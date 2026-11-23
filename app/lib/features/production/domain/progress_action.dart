@@ -60,3 +60,59 @@ ProgressAction? progressAction(
     _ => null,
   };
 }
+
+/// 07에서 눌러 가는 곳. 화면 경로는 화면이 정한다(`AppRoutes`).
+enum ProgressTarget {
+  /// 기획 가이드(13).
+  guide,
+
+  /// 초안 검토(14).
+  drafts,
+
+  /// 게시 링크 제출(3번).
+  submitLink,
+
+  /// 조회 자료와 보상 계산 확인(F4).
+  viewReport,
+}
+
+/// `지금 할 일` 상자의 [action]이 가는 곳. 회고(15)는 12번 작업이 잇기 전이라 null이다(상자를 숨긴다).
+ProgressTarget? targetOfAction(ProgressAction action) => switch (action) {
+  ProgressAction.planGuide || ProgressAction.viewGuide => ProgressTarget.guide,
+  ProgressAction.uploadDraft ||
+  ProgressAction.reviewDraft ||
+  ProgressAction.viewApprovedDraft => ProgressTarget.drafts,
+  ProgressAction.submitLink => ProgressTarget.submitLink,
+  ProgressAction.checkViews => ProgressTarget.viewReport,
+  ProgressAction.writeRetro || ProgressAction.editRetro => null,
+};
+
+/// 진행 단계 [step](1~6) 줄을 눌렀을 때 가는 곳. 가는 곳이 없으면 null이다.
+///
+/// 4단계 줄은 계약이 체결된 뒤 기획 가이드를, 5단계 줄은 기획 가이드를 브랜드에 보낸 뒤 초안 검토를 연다. 6단계 줄은
+/// 크리에이터가 게시 승인을 받은 뒤(`APPROVED`)에만 링크 제출을 연다(조회 자료는 그 아래 줄이 연다).
+ProgressTarget? stepTarget(
+  CollaborationStage stage,
+  CollaborationRole role,
+  int step,
+) {
+  final concluded = switch (stage) {
+    CollaborationStage.contracted ||
+    CollaborationStage.guided ||
+    CollaborationStage.reviewing ||
+    CollaborationStage.approved ||
+    CollaborationStage.published ||
+    CollaborationStage.settled => true,
+    _ => false,
+  };
+  if (!concluded) return null;
+  return switch (step) {
+    4 => ProgressTarget.guide,
+    5 when stage != CollaborationStage.contracted => ProgressTarget.drafts,
+    6
+        when stage == CollaborationStage.approved &&
+            role == CollaborationRole.creator =>
+      ProgressTarget.submitLink,
+    _ => null,
+  };
+}

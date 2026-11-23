@@ -197,6 +197,8 @@ abstract final class TermsTexts {
 
   // 07
   static const brandPill = '브랜드 관점';
+  // 07 캔버스 밖: 계약이 체결된 뒤 머리 오른쪽의 계약서 보기
+  static const viewContract = '계약서 보기';
   static const creatorPill = '크리에이터 관점';
   static const heading = '콘텐츠 방향을 함께 잡아요.';
   static const nextAction = '지금 할 일';
