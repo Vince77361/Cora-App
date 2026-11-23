@@ -10,16 +10,19 @@ export interface SnsTokenSet {
 
 // 크리에이터의 SNS 계정 연결 포트. 구현체는 환경 값으로 고른다.
 export abstract class SnsConnectPort {
+  // state는 서버가 서명해 만든 값이고 인가 화면을 거쳐 그대로 돌아와야 한다(로그인 CSRF 방지).
+  // codeChallenge는 PKCE(S256)를 요구하는 플랫폼에만 넘긴다.
   abstract beginConnect(
     platform: ApiMetricPlatform,
     creatorId: string,
+    params: { state: string; codeChallenge?: string },
   ): Promise<{ connectUrl: string }>;
 
   // 인스타그램 개인 계정이면 SnsPersonalAccountError를 던진다.
   abstract completeConnect(
     platform: ApiMetricPlatform,
     creatorId: string,
-    code: string,
+    params: { code: string; codeVerifier?: string },
   ): Promise<{
     externalAccountId: string;
     handle: string;

@@ -25,21 +25,40 @@ describe('FakeSnsConnectAdapter', () => {
       ['THREADS', 'threads'],
       ['TIKTOK', 'tiktok'],
     ] as const)('builds a fake connect url for %s', async (platform, lower) => {
-      await expect(
-        adapter.beginConnect(platform, 'creator-1'),
-      ).resolves.toEqual({
-        connectUrl: `https://fake.cora.invalid/connect/${lower}?creator=creator-1`,
+      const { connectUrl } = await adapter.beginConnect(platform, 'creator-1', {
+        state: 'state-1',
       });
+      const url = new URL(connectUrl);
+      expect(`${url.origin}${url.pathname}`).toBe(
+        `https://fake.cora.invalid/connect/${lower}`,
+      );
+      expect(url.searchParams.get('creator')).toBe('creator-1');
+      expect(url.searchParams.get('state')).toBe('state-1');
+      expect(url.searchParams.has('code_challenge')).toBe(false);
+    });
+
+    it('encodes the state and the code challenge into the connect url', async () => {
+      // state는 점·밑줄·하이픈을 품고, 예약 문자가 섞여도 한 값으로 돌아와야 한다.
+      const state = 'eyJhIjoxfQ.sig-_&x=1 y';
+      const { connectUrl } = await adapter.beginConnect('TIKTOK', 'creator-1', {
+        state,
+        codeChallenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+      });
+      const url = new URL(connectUrl);
+      expect(url.searchParams.get('state')).toBe(state);
+      expect(url.searchParams.get('code_challenge')).toBe(
+        'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+      );
+      expect(url.searchParams.get('code_challenge_method')).toBe('S256');
+      expect(url.searchParams.get('creator')).toBe('creator-1');
     });
   });
 
   describe('completeConnect', () => {
     it('uses the code as the handle for instagram with a 60 day access token and no refresh token', async () => {
-      const result = await adapter.completeConnect(
-        'INSTAGRAM',
-        'creator-1',
-        'haru_cup',
-      );
+      const result = await adapter.completeConnect('INSTAGRAM', 'creator-1', {
+        code: 'haru_cup',
+      });
       expect(result.externalAccountId).toBe('fake-instagram-haru_cup');
       expect(result.handle).toBe('haru_cup');
       expect(result.token).toEqual({
@@ -55,11 +74,9 @@ describe('FakeSnsConnectAdapter', () => {
     });
 
     it('gives threads a 60 day access token and the threads scopes', async () => {
-      const result = await adapter.completeConnect(
-        'THREADS',
-        'creator-1',
-        'haru_cup',
-      );
+      const result = await adapter.completeConnect('THREADS', 'creator-1', {
+        code: 'haru_cup',
+      });
       expect(result.externalAccountId).toBe('fake-threads-haru_cup');
       expect(result.token).toEqual({
         accessToken: 'fake:haru_cup',
@@ -74,11 +91,9 @@ describe('FakeSnsConnectAdapter', () => {
     });
 
     it('gives tiktok a 24 hour access token, a refresh token valid 365 days and the tiktok scopes', async () => {
-      const result = await adapter.completeConnect(
-        'TIKTOK',
-        'creator-1',
-        'haru_cup',
-      );
+      const result = await adapter.completeConnect('TIKTOK', 'creator-1', {
+        code: 'haru_cup',
+      });
       expect(result.externalAccountId).toBe('fake-tiktok-haru_cup');
       expect(result.handle).toBe('haru_cup');
       expect(result.token).toEqual({
@@ -92,16 +107,20 @@ describe('FakeSnsConnectAdapter', () => {
 
     it('throws SnsPersonalAccountError for an instagram personal account', async () => {
       await expect(
-        adapter.completeConnect('INSTAGRAM', 'creator-1', 'personal_me'),
+        adapter.completeConnect('INSTAGRAM', 'creator-1', {
+          code: 'personal_me',
+        }),
       ).rejects.toBeInstanceOf(SnsPersonalAccountError);
     });
 
     it('does not apply the personal scenario to other platforms', async () => {
       await expect(
-        adapter.completeConnect('THREADS', 'creator-1', 'personal_me'),
+        adapter.completeConnect('THREADS', 'creator-1', {
+          code: 'personal_me',
+        }),
       ).resolves.toMatchObject({ handle: 'personal_me' });
       await expect(
-        adapter.completeConnect('TIKTOK', 'creator-1', 'personal_me'),
+        adapter.completeConnect('TIKTOK', 'creator-1', { code: 'personal_me' }),
       ).resolves.toMatchObject({ handle: 'personal_me' });
     });
   });
@@ -109,7 +128,9 @@ describe('FakeSnsConnectAdapter', () => {
   describe('refresh', () => {
     it('extends an instagram token by 60 days from now and keeps it without a refresh token', async () => {
       const issued = (
-        await adapter.completeConnect('INSTAGRAM', 'creator-1', 'haru_cup')
+        await adapter.completeConnect('INSTAGRAM', 'creator-1', {
+          code: 'haru_cup',
+        })
       ).token;
       clock.advance(30 * DAY_MS);
       const refreshed = await adapter.refresh('INSTAGRAM', issued);
@@ -122,7 +143,9 @@ describe('FakeSnsConnectAdapter', () => {
 
     it('extends a threads token by 60 days from now', async () => {
       const issued = (
-        await adapter.completeConnect('THREADS', 'creator-1', 'haru_cup')
+        await adapter.completeConnect('THREADS', 'creator-1', {
+          code: 'haru_cup',
+        })
       ).token;
       clock.advance(10 * DAY_MS);
       const refreshed = await adapter.refresh('THREADS', issued);
@@ -133,7 +156,9 @@ describe('FakeSnsConnectAdapter', () => {
 
     it('hands tiktok a new refresh token different from the old one', async () => {
       const issued = (
-        await adapter.completeConnect('TIKTOK', 'creator-1', 'haru_cup')
+        await adapter.completeConnect('TIKTOK', 'creator-1', {
+          code: 'haru_cup',
+        })
       ).token;
       clock.advance(23 * HOUR_MS);
       const first = await adapter.refresh('TIKTOK', issued);
@@ -149,6 +174,31 @@ describe('FakeSnsConnectAdapter', () => {
       const second = await adapter.refresh('TIKTOK', first);
       expect(second.refreshToken).not.toBe(first.refreshToken);
       expect(second.refreshToken).not.toBe(issued.refreshToken);
+    });
+
+    it('changes the tiktok access token on every refresh so an unsaved new token fails a test', async () => {
+      const issued = (
+        await adapter.completeConnect('TIKTOK', 'creator-1', {
+          code: 'haru_cup',
+        })
+      ).token;
+      const first = await adapter.refresh('TIKTOK', issued);
+      expect(first.accessToken).not.toBe(issued.accessToken);
+      const second = await adapter.refresh('TIKTOK', first);
+      expect(second.accessToken).not.toBe(first.accessToken);
+      expect(second.accessToken).not.toBe(issued.accessToken);
+    });
+
+    it('keeps the instagram and threads access token on refresh', async () => {
+      for (const platform of ['INSTAGRAM', 'THREADS'] as const) {
+        const issued = (
+          await adapter.completeConnect(platform, 'creator-1', {
+            code: 'haru_cup',
+          })
+        ).token;
+        const refreshed = await adapter.refresh(platform, issued);
+        expect(refreshed.accessToken).toBe(issued.accessToken);
+      }
     });
 
     it('throws SnsTokenExpiredError when the access token contains expired', async () => {
@@ -182,11 +232,9 @@ describe('FakeSnsConnectAdapter', () => {
     it.each(['INSTAGRAM', 'THREADS', 'TIKTOK'] as const)(
       'always succeeds for %s',
       async (platform) => {
-        const { token } = await adapter.completeConnect(
-          platform,
-          'creator-1',
-          'haru_cup',
-        );
+        const { token } = await adapter.completeConnect(platform, 'creator-1', {
+          code: 'haru_cup',
+        });
         await expect(adapter.revoke(platform, token)).resolves.toBeUndefined();
         await expect(
           adapter.revoke(platform, { ...token, accessToken: 'fake:expired' }),

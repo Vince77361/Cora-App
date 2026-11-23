@@ -17,9 +17,9 @@ const RATE_LIMIT_RETRY_SECONDS = 60;
 
 // 가짜 지표 읽기. 시나리오는 `${핸들} ${postKey}` 문자열(소문자로 바꿔 찾는다)에서 고른다.
 // 틱톡 id는 숫자뿐이라 틱톡 시나리오는 핸들로 낸다.
-//   expired → 토큰 만료, notmine → 내 게시물 아님(소유 확인만), ratelimited → 호출 한도,
+//   expired → 토큰 만료, notmine → 내 게시물 아님(소유 확인은 거짓, 읽기는 SnsPostNotOwnedError), ratelimited → 호출 한도,
 //   unavailable → 지표 없음, views-<숫자>·likes-<숫자> → 그 값.
-// 우선순위: expired > 플랫폼 불일치 > (소유 확인) notmine / (읽기) ratelimited > unavailable.
+// 우선순위: expired > 플랫폼 불일치·notmine > (읽기) ratelimited > unavailable.
 // 만료는 재연결이 먼저 필요해서 가장 앞이고, 불일치는 다른 시나리오가 틀린 플랫폼에서 새지 않게 그다음이다.
 export class FakePlatformMetricsAdapter extends PlatformMetricsPort {
   constructor(private readonly clock: Clock) {
@@ -44,7 +44,8 @@ export class FakePlatformMetricsAdapter extends PlatformMetricsPort {
     if (scenario.includes('expired')) {
       return Promise.reject(new SnsTokenExpiredError());
     }
-    if (connection.platform !== ref.platform) {
+    // 소유 확인 뒤 게시물이 지워졌거나 소유가 바뀐 경우도 같은 오류다. 플랫폼 불일치와 같은 단계에서 본다.
+    if (connection.platform !== ref.platform || scenario.includes('notmine')) {
       return Promise.reject(new SnsPostNotOwnedError());
     }
     if (scenario.includes('ratelimited')) {
@@ -107,8 +108,9 @@ function scenarioOf(connection: SnsConnection, ref: PostRef): string {
   return `${connection.handle} ${ref.postKey}`.toLowerCase();
 }
 
+// 앞이 영숫자면 걸리지 않는다: `reviews-5`가 views-5로, `dislikes-3`이 likes-3으로 읽히면 안 된다.
 function numberAfter(scenario: string, key: string): number | null {
-  const match = new RegExp(`${key}-(\\d+)`).exec(scenario);
+  const match = new RegExp(`(?:^|[^a-z0-9])${key}-(\\d+)`).exec(scenario);
   return match ? Number(match[1]) : null;
 }
 

@@ -28,9 +28,17 @@ export class FakeSnsConnectAdapter extends SnsConnectPort {
   beginConnect(
     platform: ApiMetricPlatform,
     creatorId: string,
+    params: { state: string; codeChallenge?: string },
   ): Promise<{ connectUrl: string }> {
     // 값이 URL 예약 문자를 품어도 깨지지 않도록 쿼리는 URLSearchParams로 만든다(실제 어댑터도 같게).
-    const query = new URLSearchParams({ creator: creatorId });
+    const query = new URLSearchParams({
+      creator: creatorId,
+      state: params.state,
+    });
+    if (params.codeChallenge !== undefined) {
+      query.set('code_challenge', params.codeChallenge);
+      query.set('code_challenge_method', 'S256');
+    }
     return Promise.resolve({
       connectUrl: `https://fake.cora.invalid/connect/${platform.toLowerCase()}?${query.toString()}`,
     });
@@ -40,13 +48,15 @@ export class FakeSnsConnectAdapter extends SnsConnectPort {
     platform: ApiMetricPlatform,
     // 가짜는 크리에이터를 구분하지 않아 값을 쓰지 않는다.
     _creatorId: string,
-    code: string,
+    // 가짜는 codeVerifier를 검증하지 않는다(서비스가 state로 다시 만들어 넘기는지는 서비스 시험이 본다).
+    params: { code: string; codeVerifier?: string },
   ): Promise<{
     externalAccountId: string;
     handle: string;
     token: SnsTokenSet;
     scopes: string[];
   }> {
+    const { code } = params;
     if (platform === 'INSTAGRAM' && code.toLowerCase().includes('personal')) {
       return Promise.reject(new SnsPersonalAccountError());
     }
@@ -77,13 +87,14 @@ export class FakeSnsConnectAdapter extends SnsConnectPort {
     if (token.refreshToken === null) {
       return Promise.reject(new SnsTokenExpiredError());
     }
-    // 틱톡은 갱신할 때마다 새 refresh token이 오고 옛 것은 즉시 무효다(설계 2.3).
-    // 시각이 같아도 직전 값과 달라지도록 갱신 횟수를 값 끝에 센다.
+    // 틱톡은 갱신할 때마다 새 access token과 refresh token이 오고 옛 refresh token은 즉시 무효다(설계 2.3).
+    // 시각이 같아도 직전 값과 달라지도록 갱신 횟수를 값 끝에 센다. access도 바꾸는 까닭은
+    // 서비스가 새 토큰을 저장하지 않으면 시험이 실패해야 해서다.
     return Promise.resolve(
       this.issue(
         platform,
-        token.accessToken,
-        nextRefreshToken(token.refreshToken),
+        nextCounted(token.accessToken),
+        nextCounted(token.refreshToken),
       ),
     );
   }
@@ -109,8 +120,8 @@ export class FakeSnsConnectAdapter extends SnsConnectPort {
   }
 }
 
-// `fakerefresh:{code}` → `fakerefresh:{code}#1` → `#2` …
-function nextRefreshToken(current: string): string {
+// `fakerefresh:{code}` → `fakerefresh:{code}#1` → `#2` …(access token도 같은 방식)
+function nextCounted(current: string): string {
   const match = /^(.*)#(\d+)$/.exec(current);
   return match ? `${match[1]}#${Number(match[2]) + 1}` : `${current}#1`;
 }

@@ -298,6 +298,59 @@ describe('FakePlatformMetricsAdapter', () => {
       ).rejects.toBeInstanceOf(SnsPostNotOwnedError);
     });
 
+    it('throws SnsPostNotOwnedError for a notmine scenario in the handle or the post key', async () => {
+      await expect(
+        adapter.readMetrics(
+          connection('INSTAGRAM', 'haru_notmine'),
+          instagramRef(),
+        ),
+      ).rejects.toBeInstanceOf(SnsPostNotOwnedError);
+      await expect(
+        adapter.readMetrics(connection('THREADS'), threadsRef('notmine-1')),
+      ).rejects.toBeInstanceOf(SnsPostNotOwnedError);
+    });
+
+    it('applies expired before notmine and notmine before ratelimited and unavailable', async () => {
+      await expect(
+        adapter.readMetrics(
+          connection('INSTAGRAM', 'expired_notmine'),
+          instagramRef(),
+        ),
+      ).rejects.toBeInstanceOf(SnsTokenExpiredError);
+      await expect(
+        adapter.readMetrics(
+          connection('INSTAGRAM', 'notmine_ratelimited_unavailable'),
+          instagramRef(),
+        ),
+      ).rejects.toBeInstanceOf(SnsPostNotOwnedError);
+    });
+
+    it('does not match views-N or likes-N when a longer word ends with them', async () => {
+      const reviews = await adapter.readMetrics(
+        connection('INSTAGRAM', 'reviews-5'),
+        instagramRef(),
+        { submittedAt },
+      );
+      // 시나리오 값이 아니므로 기본값(제출 후 7일 × 600)이어야 한다.
+      expect(reviews.views).toBe(4200);
+      const dislikes = await adapter.readMetrics(
+        connection('INSTAGRAM', 'dislikes-3_views-1000'),
+        instagramRef(),
+      );
+      expect(dislikes.views).toBe(1000);
+      // dislikes-3이 걸렸다면 likes가 3이 된다. 기본값은 views의 3%다.
+      expect(dislikes.likes).toBe(30);
+    });
+
+    it('still matches views-N and likes-N after a separator or at the start', async () => {
+      const metrics = await adapter.readMetrics(
+        connection('INSTAGRAM', 'views-200'),
+        instagramRef('x_likes-9'),
+      );
+      expect(metrics.views).toBe(200);
+      expect(metrics.likes).toBe(9);
+    });
+
     it('applies expired before the other scenarios', async () => {
       await expect(
         adapter.readMetrics(
