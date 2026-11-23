@@ -9,16 +9,11 @@ import {
   SnsTokenExpiredError,
 } from './platform-metrics.port';
 import { PostRef } from './sns-platform';
+import { VIEW_DEFINITIONS } from './view-definitions';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const VIEWS_PER_DAY = 600;
 const RATE_LIMIT_RETRY_SECONDS = 60;
-
-const VIEWS_METRIC_NAME = {
-  INSTAGRAM: 'views',
-  THREADS: 'views',
-  TIKTOK: 'view_count',
-} as const;
 
 // 가짜 지표 읽기. 시나리오는 `${핸들} ${postKey}` 문자열(소문자로 바꿔 찾는다)에서 고른다.
 // 틱톡 id는 숫자뿐이라 틱톡 시나리오는 핸들로 낸다.
@@ -59,6 +54,14 @@ export class FakePlatformMetricsAdapter extends PlatformMetricsPort {
       return Promise.reject(new SnsMetricUnavailableError());
     }
 
+    // 대표 지표 이름은 정의표 한 곳에서만 적는다(가짜와 실제가 어긋나지 않게).
+    const viewsMetricName = VIEW_DEFINITIONS[connection.platform].metricName;
+    if (viewsMetricName === null) {
+      return Promise.reject(
+        new Error(`no view metric defined for ${connection.platform}`),
+      );
+    }
+
     const now = this.clock.now();
     const views =
       numberAfter(scenario, 'views') ?? defaultViews(now, options?.submittedAt);
@@ -68,7 +71,7 @@ export class FakePlatformMetricsAdapter extends PlatformMetricsPort {
 
     const base = {
       views,
-      viewsMetricName: VIEWS_METRIC_NAME[connection.platform],
+      viewsMetricName,
       likes,
       observedAt: now,
     };

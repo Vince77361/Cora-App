@@ -29,8 +29,10 @@ export class FakeSnsConnectAdapter extends SnsConnectPort {
     platform: ApiMetricPlatform,
     creatorId: string,
   ): Promise<{ connectUrl: string }> {
+    // 값이 URL 예약 문자를 품어도 깨지지 않도록 쿼리는 URLSearchParams로 만든다(실제 어댑터도 같게).
+    const query = new URLSearchParams({ creator: creatorId });
     return Promise.resolve({
-      connectUrl: `https://fake.cora.invalid/connect/${platform.toLowerCase()}?creator=${creatorId}`,
+      connectUrl: `https://fake.cora.invalid/connect/${platform.toLowerCase()}?${query.toString()}`,
     });
   }
 

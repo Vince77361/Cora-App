@@ -71,6 +71,18 @@ describe('primaryViewsOf', () => {
     expect(primaryViewsOf('INSTAGRAM', { views: 0 })).toBe(0);
   });
 
+  it('accepts the int4 maximum and rejects anything above it', () => {
+    expect(primaryViewsOf('TIKTOK', { views: 2_147_483_647 })).toBe(
+      2_147_483_647,
+    );
+    expect(primaryViewsOf('TIKTOK', { views: 2_147_483_648 })).toBeNull();
+    expect(primaryViewsOf('TIKTOK', { views: 3e9 })).toBeNull();
+  });
+
+  it('rejects integers that are not safe', () => {
+    expect(primaryViewsOf('TIKTOK', { views: 2 ** 53 + 2 })).toBeNull();
+  });
+
   it.each([
     ['negative', -1],
     ['fractional', 10.5],

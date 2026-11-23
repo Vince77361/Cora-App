@@ -54,14 +54,19 @@ export const VIEW_DEFINITIONS: Record<SnsPlatform, ViewDefinition> = {
   },
 };
 
-// 보상 계산의 입력이 되는 대표 조회수. 자동으로 읽는 플랫폼이 아니거나 값이 정수가 아니면 null이다:
-// 잘못된 값을 0이나 반올림으로 바꾸면 정산 금액이 틀려지므로 "없음"으로 남긴다.
+// view_snapshots.views가 int4라 저장할 수 있는 최댓값이다. 틱톡 view_count는 int64라 이보다 클 수 있고,
+// 그 값을 그대로 넘기면 저장 단계에서 실패해 "읽지 못한 날"로 남지 않으므로 여기서 없음(null)으로 막는다.
+const MAX_VIEWS = 2_147_483_647;
+
+// 보상 계산의 입력이 되는 대표 조회수. 자동으로 읽는 플랫폼이 아니거나 값이 안전한 정수가 아니거나
+// 저장 범위를 넘으면 null이다: 잘못된 값을 0이나 반올림으로 바꾸면 정산 금액이 틀려지므로 "없음"으로 남긴다.
 export function primaryViewsOf(
   platform: SnsPlatform,
   metrics: Pick<PostMetrics, 'views'>,
 ): number | null {
   if (!VIEW_DEFINITIONS[platform].autoReadable) return null;
   const views = metrics.views;
-  if (views === null || !Number.isInteger(views) || views < 0) return null;
+  if (views === null || !Number.isSafeInteger(views)) return null;
+  if (views < 0 || views > MAX_VIEWS) return null;
   return views;
 }

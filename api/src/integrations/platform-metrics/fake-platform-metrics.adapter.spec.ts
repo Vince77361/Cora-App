@@ -10,6 +10,7 @@ import {
   SnsTokenExpiredError,
 } from './platform-metrics.port';
 import { PostRef } from './sns-platform';
+import { VIEW_DEFINITIONS } from './view-definitions';
 
 const NOW = new Date('2026-11-08T05:00:00.000Z');
 const submittedAt = new Date('2026-11-01T00:00:00.000Z');
@@ -184,6 +185,10 @@ describe('FakePlatformMetricsAdapter', () => {
       async (platform, ref, name) => {
         const metrics = await adapter.readMetrics(connection(platform), ref);
         expect(metrics.viewsMetricName).toBe(name);
+        // 정의표와 같은 이름이어야 보상 입력의 출처 추적이 어긋나지 않는다.
+        expect(metrics.viewsMetricName).toBe(
+          VIEW_DEFINITIONS[platform].metricName,
+        );
       },
     );
   });

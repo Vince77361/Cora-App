@@ -141,6 +141,33 @@ describe('parseSnsPostUrl', () => {
       expect(refs[0]).not.toBeNull();
       for (const ref of refs) expect(ref).toEqual(refs[0]);
     });
+
+    // 중복 방지 키는 (platform, postKey)뿐이다. url은 표시용이라 같은 게시물에서도 달라질 수 있다.
+    it.each([
+      [
+        'instagram reel and p',
+        'https://www.instagram.com/reel/Cabc/',
+        'https://www.instagram.com/p/Cabc/',
+      ],
+      [
+        'threads /t/ and /@user/post/',
+        'https://www.threads.com/t/Cabc',
+        'https://www.threads.com/@user/post/Cabc',
+      ],
+      [
+        'tiktok with different handles',
+        'https://www.tiktok.com/@user/video/7345',
+        'https://www.tiktok.com/@other/video/7345',
+      ],
+    ])('keeps one postKey but may differ in url: %s', (_name, a, b) => {
+      const refA = parseSnsPostUrl(a);
+      const refB = parseSnsPostUrl(b);
+      expect(refA).not.toBeNull();
+      expect(refB).not.toBeNull();
+      expect(refA?.platform).toBe(refB?.platform);
+      expect(refA?.postKey).toBe(refB?.postKey);
+      expect(refA?.url).not.toBe(refB?.url);
+    });
   });
 
   describe('rejected addresses', () => {
@@ -441,11 +468,11 @@ describe('parseSnsPostUrl', () => {
     });
   });
 
-  describe('compatibility with settlement link rules', () => {
+  describe('normal instagram reel and p addresses vs settlement link rules', () => {
     it.each([
       'https://www.instagram.com/reel/Cabc/',
       'https://instagram.com/p/Cabc',
-    ])('treats %s as an accepted REELS link too', (url) => {
+    ])('accepts %s as both a post address and a REELS link', (url) => {
       expect(parseSnsPostUrl(url)?.platform).toBe('INSTAGRAM');
       expect(isAcceptedLink('REELS', url)).toBe(true);
     });
@@ -453,11 +480,6 @@ describe('parseSnsPostUrl', () => {
 });
 
 describe('canReadByApi', () => {
-  it.each(SNS_PLATFORMS.map((p) => [p]))('answers for %s', (platform) => {
-    const expected = ['INSTAGRAM', 'THREADS', 'TIKTOK'].includes(platform);
-    expect(canReadByApi(platform)).toBe(expected);
-  });
-
   it('is true only for instagram, threads and tiktok', () => {
     expect(SNS_PLATFORMS.filter((p) => canReadByApi(p)).sort()).toEqual([
       'INSTAGRAM',
