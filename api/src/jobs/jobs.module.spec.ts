@@ -28,6 +28,8 @@ describe('JobsModule', () => {
               INSTAGRAM_ADAPTER: 'fake',
               OPERATOR_ALERT_ADAPTER: 'fake',
               PLACE_SEARCH_ADAPTER: 'fake',
+              PLATFORM_METRICS_ADAPTER: 'fake',
+              SNS_CONNECT_ADAPTER: 'fake',
             }),
           ],
         }),
@@ -69,6 +71,8 @@ describe('JobsModule', () => {
           INSTAGRAM_ADAPTER: 'fake',
           OPERATOR_ALERT_ADAPTER: 'fake',
           PLACE_SEARCH_ADAPTER: 'fake',
+          PLATFORM_METRICS_ADAPTER: 'fake',
+          SNS_CONNECT_ADAPTER: 'fake',
         }),
       ],
     });

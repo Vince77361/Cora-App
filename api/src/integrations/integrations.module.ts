@@ -21,6 +21,10 @@ import { StoreLinkPort } from './store-link/store-link.port';
 import { FakePlaceSearchAdapter } from './place-search/fake-place-search.adapter';
 import { NaverPlaceSearchAdapter } from './place-search/naver-place-search.adapter';
 import { PlaceSearchPort } from './place-search/place-search.port';
+import { FakePlatformMetricsAdapter } from './platform-metrics/fake-platform-metrics.adapter';
+import { FakeSnsConnectAdapter } from './platform-metrics/fake-sns-connect.adapter';
+import { PlatformMetricsPort } from './platform-metrics/platform-metrics.port';
+import { SnsConnectPort } from './platform-metrics/sns-connect.port';
 import { StoragePort } from './storage/storage.port';
 import { SupabaseStorageAdapter } from './storage/supabase-storage.adapter';
 
@@ -164,6 +168,34 @@ import { SupabaseStorageAdapter } from './storage/supabase-storage.adapter';
         });
       },
     },
+    // SNS 지표 읽기·계정 연결. 실제 구현은 3단계가 만든다. 그 전에 real을 고르면 조용히 가짜로 돌지 않고 시작을 거부한다.
+    {
+      provide: PlatformMetricsPort,
+      inject: [ConfigService, Clock],
+      useFactory: (
+        config: ConfigService,
+        clock: Clock,
+      ): PlatformMetricsPort => {
+        const adapter = config.get<string>('PLATFORM_METRICS_ADAPTER');
+        if (adapter === 'fake') return new FakePlatformMetricsAdapter(clock);
+        throw new AppError(
+          'INTERNAL',
+          '실제 SNS 지표·연결 연동은 아직 구현되지 않았어요.',
+        );
+      },
+    },
+    {
+      provide: SnsConnectPort,
+      inject: [ConfigService, Clock],
+      useFactory: (config: ConfigService, clock: Clock): SnsConnectPort => {
+        const adapter = config.get<string>('SNS_CONNECT_ADAPTER');
+        if (adapter === 'fake') return new FakeSnsConnectAdapter(clock);
+        throw new AppError(
+          'INTERNAL',
+          '실제 SNS 지표·연결 연동은 아직 구현되지 않았어요.',
+        );
+      },
+    },
     // Storage는 가짜/실제 전환 대상이 아니다. 개발에서도 원격 Supabase의 실제 Storage를 쓰고,
     // 테스트는 StoragePort를 FakeStoragePort로 override한다.
     {
@@ -187,6 +219,8 @@ import { SupabaseStorageAdapter } from './storage/supabase-storage.adapter';
     InstagramPort,
     OperatorAlertPort,
     PlaceSearchPort,
+    PlatformMetricsPort,
+    SnsConnectPort,
   ],
 })
 export class IntegrationsModule {}

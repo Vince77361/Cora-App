@@ -16,6 +16,9 @@ const env: Env = {
   INSTAGRAM_ADAPTER: 'real',
   OPERATOR_ALERT_ADAPTER: 'real',
   PLACE_SEARCH_ADAPTER: 'real',
+  PLATFORM_METRICS_ADAPTER: 'real',
+  SNS_CONNECT_ADAPTER: 'real',
+  SNS_PLATFORMS_ENABLED: [],
   NAVER_SEARCH_API: 'openapi',
   REDIS_URL: 'redis://redis.internal:6379',
   FEE_RATE_STORE_OFFER: 10,
@@ -92,6 +95,8 @@ describe('assertNoFakesInProduction', () => {
     'INSTAGRAM_ADAPTER',
     'OPERATOR_ALERT_ADAPTER',
     'PLACE_SEARCH_ADAPTER',
+    'PLATFORM_METRICS_ADAPTER',
+    'SNS_CONNECT_ADAPTER',
   ])('throws in production when %s is fake', (key) => {
     expect(() =>
       assertNoFakesInProduction({
@@ -127,6 +132,8 @@ describe('assertNoFakesInProduction', () => {
       INSTAGRAM_ADAPTER: 'real',
       OPERATOR_ALERT_ADAPTER: 'real',
       PLACE_SEARCH_ADAPTER: 'fake',
+      PLATFORM_METRICS_ADAPTER: 'real',
+      SNS_CONNECT_ADAPTER: 'real',
       REDIS_URL: 'redis://redis.internal:6379',
       OPERATOR_EMAIL: 'ops@example.com',
       PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
@@ -153,6 +160,8 @@ describe('assertNoFakesInProduction', () => {
       INSTAGRAM_ADAPTER: 'real',
       OPERATOR_ALERT_ADAPTER: 'real',
       PLACE_SEARCH_ADAPTER: 'real',
+      PLATFORM_METRICS_ADAPTER: 'real',
+      SNS_CONNECT_ADAPTER: 'real',
       NAVER_SEARCH_CLIENT_ID: 'id',
       NAVER_SEARCH_CLIENT_SECRET: 'secret',
       REDIS_URL: 'redis://redis.internal:6379',
@@ -177,5 +186,51 @@ describe('assertNoFakesInProduction', () => {
     expect(() =>
       assertNoFakesInProduction({ ...loaded, NODE_ENV: 'production' }),
     ).toThrow(/PAYOUT_ADAPTER/);
+  });
+
+  it.each(['PLATFORM_METRICS_ADAPTER', 'SNS_CONNECT_ADAPTER'])(
+    'rejects a production environment that explicitly picks a fake %s',
+    (key) => {
+      const loaded = loadEnv({
+        NODE_ENV: 'production',
+        DATABASE_URL: 'postgresql://x',
+        DIRECT_URL: 'postgresql://x',
+        SUPABASE_URL: 'https://x.supabase.co',
+        SUPABASE_SERVICE_ROLE_KEY: 'k',
+        PUSH_ADAPTER: 'real',
+        STORE_LINK_ADAPTER: 'real',
+        CONTENT_DRAFT_ADAPTER: 'real',
+        PAYMENT_ADAPTER: 'real',
+        PAYOUT_ADAPTER: 'real',
+        VIEW_COUNT_ADAPTER: 'real',
+        INSTAGRAM_ADAPTER: 'real',
+        OPERATOR_ALERT_ADAPTER: 'real',
+        PLACE_SEARCH_ADAPTER: 'real',
+        PLATFORM_METRICS_ADAPTER: 'real',
+        SNS_CONNECT_ADAPTER: 'real',
+        [key]: 'fake',
+        NAVER_SEARCH_CLIENT_ID: 'id',
+        NAVER_SEARCH_CLIENT_SECRET: 'secret',
+        REDIS_URL: 'redis://redis.internal:6379',
+        OPERATOR_EMAIL: 'ops@example.com',
+        PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
+        PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
+      });
+      expect(() => assertNoFakesInProduction(loaded)).toThrow(new RegExp(key));
+    },
+  );
+
+  it('keeps the SNS adapters defaulted to fake on the Env object outside production', () => {
+    const loaded = loadEnv({
+      NODE_ENV: 'development',
+      DATABASE_URL: 'postgresql://x',
+      DIRECT_URL: 'postgresql://x',
+      SUPABASE_URL: 'https://x.supabase.co',
+      PUSH_ADAPTER: 'fake',
+      STORE_LINK_ADAPTER: 'fake',
+      CONTENT_DRAFT_ADAPTER: 'fake',
+    });
+    expect(loaded.PLATFORM_METRICS_ADAPTER).toBe('fake');
+    expect(loaded.SNS_CONNECT_ADAPTER).toBe('fake');
   });
 });

@@ -22,6 +22,10 @@ import { StoreLinkPort } from './store-link/store-link.port';
 import { FakePlaceSearchAdapter } from './place-search/fake-place-search.adapter';
 import { NaverPlaceSearchAdapter } from './place-search/naver-place-search.adapter';
 import { PlaceSearchPort } from './place-search/place-search.port';
+import { FakePlatformMetricsAdapter } from './platform-metrics/fake-platform-metrics.adapter';
+import { FakeSnsConnectAdapter } from './platform-metrics/fake-sns-connect.adapter';
+import { PlatformMetricsPort } from './platform-metrics/platform-metrics.port';
+import { SnsConnectPort } from './platform-metrics/sns-connect.port';
 
 async function build(overrides: Record<string, string> = {}) {
   return Test.createTestingModule({
@@ -41,6 +45,8 @@ async function build(overrides: Record<string, string> = {}) {
             INSTAGRAM_ADAPTER: 'fake',
             OPERATOR_ALERT_ADAPTER: 'fake',
             PLACE_SEARCH_ADAPTER: 'fake',
+            PLATFORM_METRICS_ADAPTER: 'fake',
+            SNS_CONNECT_ADAPTER: 'fake',
             PAYMENT_WEBHOOK_SECRET: 'test-secret',
             ...overrides,
           }),
@@ -148,4 +154,31 @@ describe('IntegrationsModule', () => {
       NaverPlaceSearchAdapter,
     );
   });
+
+  it('provides the fake SNS metrics and connect adapters', async () => {
+    const moduleRef = await build();
+    expect(moduleRef.get(PlatformMetricsPort)).toBeInstanceOf(
+      FakePlatformMetricsAdapter,
+    );
+    expect(moduleRef.get(SnsConnectPort)).toBeInstanceOf(FakeSnsConnectAdapter);
+  });
+
+  // 실제 SNS 연동은 3단계가 만든다. 그 전에 real을 고르면 조용히 가짜로 돌지 않고 시작을 거부한다.
+  it.each(['PLATFORM_METRICS_ADAPTER', 'SNS_CONNECT_ADAPTER'])(
+    'fails module compilation with INTERNAL when %s is real',
+    async (key) => {
+      await expect(build({ [key]: 'real' })).rejects.toMatchObject({
+        code: 'INTERNAL',
+      } satisfies Partial<AppError>);
+    },
+  );
+
+  it.each(['PLATFORM_METRICS_ADAPTER', 'SNS_CONNECT_ADAPTER'])(
+    'fails module compilation with INTERNAL when %s is neither fake nor real',
+    async (key) => {
+      await expect(build({ [key]: 'mock' })).rejects.toMatchObject({
+        code: 'INTERNAL',
+      } satisfies Partial<AppError>);
+    },
+  );
 });

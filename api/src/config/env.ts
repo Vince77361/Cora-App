@@ -1,4 +1,8 @@
 import 'reflect-metadata';
+import {
+  KNOWN_SNS_PLATFORMS,
+  parseSnsPlatformsEnabled,
+} from './sns-platforms-enabled';
 import { plainToInstance, Expose, Transform, Type } from 'class-transformer';
 import {
   IsIn,
@@ -23,6 +27,8 @@ const DEV_DEFAULT_ADAPTER_KEYS = [
   'INSTAGRAM_ADAPTER',
   'OPERATOR_ALERT_ADAPTER',
   'PLACE_SEARCH_ADAPTER',
+  'PLATFORM_METRICS_ADAPTER',
+  'SNS_CONNECT_ADAPTER',
 ] as const;
 const BLANK_MEANS_DEFAULT_KEYS = [
   'JOBS_WORKER',
@@ -42,6 +48,13 @@ const isProduction = (env: Env) => env.NODE_ENV === 'production';
 const isProductionOrGiven =
   (key: 'PAYOUT_ACCOUNT_KEY' | 'PAYMENT_WEBHOOK_SECRET') => (env: Env) =>
     isProduction(env) || !!env[key];
+
+// 운영에서 켜 둔 플랫폼이 있으면 토큰을 봉할 키가 반드시 있어야 한다. 값을 적었다면 개발에서도 형식을 검사한다.
+const needsSnsTokenKey = (env: Env) =>
+  !!env.SNS_TOKEN_KEY ||
+  (isProduction(env) &&
+    Array.isArray(env.SNS_PLATFORMS_ENABLED) &&
+    env.SNS_PLATFORMS_ENABLED.length > 0);
 
 const isProductionWithRealPlaceSearch = (env: Env) =>
   isProduction(env) && env.PLACE_SEARCH_ADAPTER === 'real';
@@ -129,6 +142,36 @@ export class Env {
   @Expose()
   @IsIn(['fake', 'real'])
   PLACE_SEARCH_ADAPTER!: 'fake' | 'real';
+
+  // SNS 성과 트래킹: 지표 읽기·계정 연결 어댑터. 개발에서는 값이 없으면 fake다(3단계가 real을 만든다).
+  @Expose()
+  @IsIn(['fake', 'real'])
+  PLATFORM_METRICS_ADAPTER!: 'fake' | 'real';
+
+  @Expose()
+  @IsIn(['fake', 'real'])
+  SNS_CONNECT_ADAPTER!: 'fake' | 'real';
+
+  // 연결·조회수 읽기를 켜 둘 플랫폼(쉼표 구분). 비면 모두 꺼져 캡처 경로로만 간다.
+  // 알 수 없는 이름이 하나라도 있으면 시작을 거부한다(오타가 조용히 "꺼짐"이 되지 않게).
+  @Expose()
+  @Transform(({ value }: { value: unknown }) => parseSnsPlatformsEnabled(value))
+  @IsIn(KNOWN_SNS_PLATFORMS as string[], {
+    each: true,
+    message: 'SNS_PLATFORMS_ENABLED에는 알려진 SNS 플랫폼 이름만 쓸 수 있어요.',
+  })
+  SNS_PLATFORMS_ENABLED: string[] = [];
+
+  // SNS 토큰 AES-256-GCM 키(32바이트 base64). PAYOUT_ACCOUNT_KEY와 다른 값이어야 한다.
+  // 운영에서는 SNS_PLATFORMS_ENABLED가 비어 있지 않으면 필수이고, 값이 있으면 형식을 검사한다.
+  // 없으면 이 키가 필요한 코드가 쓰이는 순간 오류가 난다.
+  @Expose()
+  @ValidateIf(needsSnsTokenKey)
+  @IsString()
+  @Matches(/^[A-Za-z0-9+/]{43}=$/, {
+    message: 'SNS_TOKEN_KEY는 32바이트를 base64로 인코딩한 값이어야 해요.',
+  })
+  SNS_TOKEN_KEY?: string;
 
   // 네이버 검색 API를 어디서 받았는지: 개발자센터 오픈 API(openapi) 또는 NAVER API HUB(apihub). 호출 주소와 헤더 이름이 다르다.
   @Expose()

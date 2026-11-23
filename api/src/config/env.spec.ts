@@ -18,6 +18,8 @@ const NEW_ADAPTERS = [
   'INSTAGRAM_ADAPTER',
   'OPERATOR_ALERT_ADAPTER',
   'PLACE_SEARCH_ADAPTER',
+  'PLATFORM_METRICS_ADAPTER',
+  'SNS_CONNECT_ADAPTER',
 ] as const;
 
 const productionBase = {
@@ -33,6 +35,8 @@ const productionBase = {
   INSTAGRAM_ADAPTER: 'real',
   OPERATOR_ALERT_ADAPTER: 'real',
   PLACE_SEARCH_ADAPTER: 'real',
+  PLATFORM_METRICS_ADAPTER: 'real',
+  SNS_CONNECT_ADAPTER: 'real',
   NAVER_SEARCH_CLIENT_ID: 'naver-id',
   NAVER_SEARCH_CLIENT_SECRET: 'naver-secret',
   REDIS_URL: 'redis://redis.internal:6379',
@@ -359,5 +363,110 @@ describe('loadEnv naver place search settings', () => {
     } catch (e) {
       expect((e as Error).message).not.toContain('super-secret-value');
     }
+  });
+});
+
+describe('loadEnv sns metrics settings', () => {
+  const snsKey = Buffer.alloc(32, 4).toString('base64');
+
+  it('defaults SNS_PLATFORMS_ENABLED to an empty list when missing or blank', () => {
+    expect(loadEnv(valid).SNS_PLATFORMS_ENABLED).toEqual([]);
+    expect(
+      loadEnv({ ...valid, SNS_PLATFORMS_ENABLED: '' }).SNS_PLATFORMS_ENABLED,
+    ).toEqual([]);
+    expect(
+      loadEnv({ ...productionBase, SNS_PLATFORMS_ENABLED: ' ' })
+        .SNS_PLATFORMS_ENABLED,
+    ).toEqual([]);
+  });
+
+  it('parses SNS_PLATFORMS_ENABLED with trimming and without duplicates', () => {
+    // @Expose가 빠지면 loadEnv가 이 키를 버려 켜 둔 플랫폼이 항상 비어 있게 된다.
+    expect(
+      loadEnv({
+        ...valid,
+        SNS_PLATFORMS_ENABLED: ' TIKTOK , THREADS,TIKTOK ',
+      }).SNS_PLATFORMS_ENABLED,
+    ).toEqual(['TIKTOK', 'THREADS']);
+  });
+
+  it('refuses to start when SNS_PLATFORMS_ENABLED names something that is not a platform', () => {
+    expect(() =>
+      loadEnv({ ...valid, SNS_PLATFORMS_ENABLED: 'TIKTOK,MYSPACE' }),
+    ).toThrow(/SNS_PLATFORMS_ENABLED/);
+    expect(() =>
+      loadEnv({ ...valid, SNS_PLATFORMS_ENABLED: 'tiktok' }),
+    ).toThrow(/SNS_PLATFORMS_ENABLED/);
+  });
+
+  it('does not put the offending value into the validation error', () => {
+    try {
+      loadEnv({ ...valid, SNS_PLATFORMS_ENABLED: 'TIKTOK,super-secret-name' });
+      throw new Error('expected loadEnv to throw');
+    } catch (e) {
+      expect((e as Error).message).toMatch(/SNS_PLATFORMS_ENABLED/);
+      expect((e as Error).message).not.toContain('super-secret-name');
+    }
+  });
+
+  it('allows SNS_TOKEN_KEY to be missing outside production', () => {
+    expect(loadEnv(valid).SNS_TOKEN_KEY).toBeUndefined();
+    expect(loadEnv({ ...valid, SNS_TOKEN_KEY: '' }).SNS_TOKEN_KEY).toBe('');
+    expect(
+      loadEnv({
+        ...valid,
+        SNS_PLATFORMS_ENABLED: 'TIKTOK',
+        SNS_TOKEN_KEY: undefined,
+      }).SNS_TOKEN_KEY,
+    ).toBeUndefined();
+  });
+
+  it('keeps SNS_TOKEN_KEY when it is a 32 byte base64 value', () => {
+    expect(loadEnv({ ...valid, SNS_TOKEN_KEY: snsKey }).SNS_TOKEN_KEY).toBe(
+      snsKey,
+    );
+  });
+
+  it.each([
+    'short',
+    Buffer.alloc(16, 1).toString('base64'),
+    'not base64 at all!!',
+  ])('rejects an SNS_TOKEN_KEY that is not 32 bytes of base64 (%s)', (v) => {
+    expect(() => loadEnv({ ...valid, SNS_TOKEN_KEY: v })).toThrow(
+      /SNS_TOKEN_KEY/,
+    );
+    expect(() => loadEnv({ ...productionBase, SNS_TOKEN_KEY: v })).toThrow(
+      /SNS_TOKEN_KEY/,
+    );
+  });
+
+  it('does not put the SNS_TOKEN_KEY value into the validation error', () => {
+    try {
+      loadEnv({ ...valid, SNS_TOKEN_KEY: 'super-secret-key-value' });
+      throw new Error('expected loadEnv to throw');
+    } catch (e) {
+      expect((e as Error).message).not.toContain('super-secret-key-value');
+    }
+  });
+
+  it('requires SNS_TOKEN_KEY in production only when a platform is enabled', () => {
+    expect(() => loadEnv(productionBase)).not.toThrow();
+    expect(() =>
+      loadEnv({ ...productionBase, SNS_PLATFORMS_ENABLED: 'TIKTOK' }),
+    ).toThrow(/SNS_TOKEN_KEY/);
+    expect(() =>
+      loadEnv({
+        ...productionBase,
+        SNS_PLATFORMS_ENABLED: 'TIKTOK',
+        SNS_TOKEN_KEY: '',
+      }),
+    ).toThrow(/SNS_TOKEN_KEY/);
+    expect(
+      loadEnv({
+        ...productionBase,
+        SNS_PLATFORMS_ENABLED: 'TIKTOK',
+        SNS_TOKEN_KEY: snsKey,
+      }).SNS_TOKEN_KEY,
+    ).toBe(snsKey);
   });
 });
