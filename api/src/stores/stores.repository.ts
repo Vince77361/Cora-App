@@ -16,6 +16,32 @@ import { PROPOSAL_POLICY } from '../common/collaboration-policy';
 import { PrismaService } from '../prisma/prisma.service';
 import { numberedSlug, SLUG_MAX_LENGTH } from './slugify';
 
+// 공개하려는 가게의 네이버 장소 키를 이미 다른 가게가 공개해 두었다(부분 유니크 위반).
+// 서비스가 409 PLACE_TAKEN으로 바꾼다.
+export class PlaceTakenError extends Error {
+  constructor() {
+    super('place key already taken by a published store');
+    this.name = 'PlaceTakenError';
+  }
+}
+
+// 공개(publish)는 status·onboarding_step·published_at만 바꾸므로, 새로 어길 수 있는 유일 제약은
+// 공개된 가게끼리의 네이버 장소 키뿐이다. 그래도 대상 정보가 있으면 그것으로 한 번 더 좁힌다.
+function isPlaceKeyViolation(error: unknown): boolean {
+  if (
+    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+    error.code !== 'P2002'
+  ) {
+    return false;
+  }
+  const target: unknown = error.meta?.target;
+  if (target === undefined || target === null) return true;
+  const names = (Array.isArray(target) ? target : [target]).filter(
+    (name): name is string => typeof name === 'string',
+  );
+  return names.some((name) => name.includes('naver_place_key'));
+}
+
 export type StoreWithLinks = Store & { sourceLinks: StoreSourceLink[] };
 
 // 공개 상세: 요청자의 살아 있는 지원(지원 중, 오퍼 받음)과 열린 오퍼가 있으면 한 건씩 함께 읽는다.
@@ -45,6 +71,13 @@ export interface StoreFields {
   intro: string | null;
   tags: string[];
   customerPhrases: string[];
+  // 사업장 주소와 지도 좌표(DB에만 둔다), 네이버 후보의 중복 방지 키와 "네이버에서 가져옴" 칸 목록.
+  // 링크 분석·직접 입력은 이 넷을 비워서(null, []) 덮어쓴다. 다른 방식의 가게로 바뀌기 때문이다.
+  address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  naverPlaceKey: string | null;
+  naverFilledFields: string[];
 }
 
 // 고칠 때 쓰는 항목: 모양 항목 일부와 모집 한 줄. 분석이 덮어쓰는 StoreFields에는 모집 한 줄이 없다.
@@ -113,6 +146,21 @@ export class StoresRepository {
       select: { url: true },
     });
     return link?.url ?? null;
+  }
+
+  // 다른 주인의 공개된 가게 중 같은 네이버 장소 키를 가진 것. 등록 중인 가게와 지워진 가게는 막지 않는다.
+  findPublishedByPlaceKey(
+    placeKey: string,
+    exceptOwnerId: string,
+  ): Promise<Store | null> {
+    return this.prisma.store.findFirst({
+      where: {
+        naverPlaceKey: placeKey,
+        status: 'PUBLISHED',
+        deletedAt: null,
+        ownerId: { not: exceptOwnerId },
+      },
+    });
   }
 
   findPublishedById(storeId: string): Promise<Store | null> {
@@ -221,6 +269,17 @@ export class StoresRepository {
         include: WITH_LINKS,
       });
     });
+  }
+
+  // 네이버로 찾은 가게로 등록 중인 가게를 만들거나 덮어쓴다. 링크는 NAVER_MAP 하나로 통째로 바꾼다.
+  // replaceDraft와 같은 조건부 갱신이라 이미 공개된 가게면 아무것도 바꾸지 않고 null이다.
+  saveNaverDraft(
+    ownerId: string,
+    fields: StoreFields,
+    link: SourceLinkData,
+    now: Date,
+  ): Promise<StoreWithLinks | null> {
+    return this.replaceDraft(ownerId, fields, [link], now);
   }
 
   setTrialInfo(
@@ -369,11 +428,17 @@ export class StoresRepository {
   }
 
   // DRAFT일 때만 공개로 바꾼다. 이미 공개된 가게는 공개 시각을 그대로 둔다.
+  // 같은 네이버 장소 키를 가진 다른 가게가 먼저 공개돼 있으면 부분 유니크가 막아 PlaceTakenError를 던진다.
   async publish(storeId: string, now: Date): Promise<StoreWithLinks> {
-    await this.prisma.store.updateMany({
-      where: { id: storeId, status: 'DRAFT' },
-      data: { status: 'PUBLISHED', onboardingStep: 'DONE', publishedAt: now },
-    });
+    try {
+      await this.prisma.store.updateMany({
+        where: { id: storeId, status: 'DRAFT' },
+        data: { status: 'PUBLISHED', onboardingStep: 'DONE', publishedAt: now },
+      });
+    } catch (error) {
+      if (isPlaceKeyViolation(error)) throw new PlaceTakenError();
+      throw error;
+    }
     return this.prisma.store.findUniqueOrThrow({
       where: { id: storeId },
       include: WITH_LINKS,

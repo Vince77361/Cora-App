@@ -170,6 +170,15 @@ model Store {
   neighborhood               String?
   regionSido                 String?             @map("region_sido")
   regionSigungu              String?             @map("region_sigungu")
+  // 사업장 주소(도로명, 없으면 지번). 네이버로 찾았거나 사장님이 직접 넣는다.
+  address                    String?
+  // 지도 좌표(WGS84). 네이버로 찾았을 때만 채우고 화면·API에는 내지 않는다.
+  latitude                   Float?
+  longitude                  Float?
+  // 네이버 후보의 중복 방지 키(이름·주소의 해시). 공개된 가게끼리 부분 유니크다(마이그레이션 SQL, Prisma 모델에는 못 적는다).
+  naverPlaceKey              String?             @map("naver_place_key")
+  // "네이버에서 가져옴" 표시 칸: name, category, industry, address, region. 사장님이 고치면 뺀다.
+  naverFilledFields          String[]            @default([]) @map("naver_filled_fields")
   coverPhotoPath             String?             @map("cover_photo_path")
   signatureMenu              String?             @map("signature_menu")
   hours                      String?

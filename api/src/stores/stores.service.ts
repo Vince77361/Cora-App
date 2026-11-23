@@ -175,6 +175,12 @@ export class StoresService {
       intro: null,
       tags: [],
       customerPhrases: [],
+      // 직접 입력은 네이버로 찾은 가게의 주소·좌표·키·표시를 비운다.
+      address: null,
+      latitude: null,
+      longitude: null,
+      naverPlaceKey: null,
+      naverFilledFields: [],
     });
     if (!saved) throw this.alreadyPublished();
     return this.toMyStore(await this.ensureSlug(saved));
@@ -542,6 +548,12 @@ export class StoresService {
         STORE_PAGE_POLICY.phrasesMax,
         STORE_PAGE_POLICY.phraseLength,
       ),
+      // 링크 분석은 네이버로 찾은 가게의 주소·좌표·키·표시를 비운다.
+      address: null,
+      latitude: null,
+      longitude: null,
+      naverPlaceKey: null,
+      naverFilledFields: [],
     };
   }
 
