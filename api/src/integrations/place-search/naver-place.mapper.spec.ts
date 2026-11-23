@@ -42,6 +42,20 @@ describe('stripTitle', () => {
     expect(stripTitle('가'.repeat(40))).toBe('가'.repeat(30));
   });
 
+  it('trims the end after cutting at 30 characters', () => {
+    expect(stripTitle('가'.repeat(29) + ' 나다')).toBe('가'.repeat(29));
+  });
+
+  it('removes control characters such as NUL', () => {
+    expect(stripTitle('한그릇\u0000 라멘\u0007')).toBe('한그릇 라멘');
+  });
+
+  it('finishes quickly on a huge title full of unclosed tags', () => {
+    const started = Date.now();
+    expect(stripTitle('<'.repeat(60000))).toBeDefined();
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
   it('does not decode entities twice', () => {
     expect(stripTitle('a &amp;lt; b')).toBe('a &lt; b');
   });
@@ -124,6 +138,25 @@ describe('parseCoordinate', () => {
       latitude: null,
       longitude: null,
     });
+  });
+
+  it('keeps the edges of the Korean range and drops just outside it', () => {
+    for (const [lng, lat] of [
+      ['124.0', '33.0'],
+      ['132.0', '39.0'],
+      ['124.0', '39.0'],
+      ['132.0', '33.0'],
+    ]) {
+      expect(parseCoordinate(lng, lat)).toEqual({
+        latitude: Number(lat),
+        longitude: Number(lng),
+      });
+    }
+    const none = { latitude: null, longitude: null };
+    expect(parseCoordinate('127.0', '32.99')).toEqual(none);
+    expect(parseCoordinate('127.0', '39.01')).toEqual(none);
+    expect(parseCoordinate('123.99', '37.0')).toEqual(none);
+    expect(parseCoordinate('132.01', '37.0')).toEqual(none);
   });
 
   it('drops both values when either is not a number', () => {
@@ -225,19 +258,23 @@ describe('splitAddress', () => {
 
 describe('branchLabelOf', () => {
   it('uses the words after the searched name as the branch label', () => {
-    expect(
-      branchLabelOf('한그릇 라멘 성수점', '한그릇 라멘', '성수동2가'),
-    ).toBe('성수점');
+    expect(branchLabelOf('한그릇 라멘 성수점', '한그릇 라멘')).toBe('성수점');
   });
 
   it('returns null when the title is the searched name or does not start with it', () => {
-    expect(branchLabelOf('한그릇 라멘', '한그릇 라멘', '성수동2가')).toBeNull();
-    expect(branchLabelOf('다른 가게 성수점', '한그릇 라멘', null)).toBeNull();
+    expect(branchLabelOf('한그릇 라멘', '한그릇 라멘')).toBeNull();
+    expect(branchLabelOf('다른 가게 성수점', '한그릇 라멘')).toBeNull();
   });
 
   it('cuts the label at 12 characters', () => {
-    expect(branchLabelOf('한그릇 ' + '가'.repeat(20), '한그릇', null)).toBe(
+    expect(branchLabelOf('한그릇 ' + '가'.repeat(20), '한그릇')).toBe(
       '가'.repeat(12),
+    );
+  });
+
+  it('trims the end after cutting', () => {
+    expect(branchLabelOf('한그릇 ' + '가'.repeat(11) + ' 나다', '한그릇')).toBe(
+      '가'.repeat(11),
     );
   });
 });
@@ -259,6 +296,16 @@ describe('mapLinkOf', () => {
 
   it('stays within 500 characters for the longest name and area', () => {
     const link = mapLinkOf('가'.repeat(30), '나'.repeat(20));
+    expect(link.length).toBeLessThanOrEqual(500);
+    expect(isValidSourceLinkUrl('NAVER_MAP', link)).toBe(true);
+  });
+
+  it('drops the area when name plus area would exceed 500 characters', () => {
+    const name = '가'.repeat(30);
+    const link = mapLinkOf(name, '나'.repeat(50));
+    expect(link).toBe(
+      'https://map.naver.com/p/search/' + encodeURIComponent(name),
+    );
     expect(link.length).toBeLessThanOrEqual(500);
     expect(isValidSourceLinkUrl('NAVER_MAP', link)).toBe(true);
   });
@@ -317,6 +364,61 @@ describe('toCandidate', () => {
     expect(candidate?.industry).toBeNull();
     expect(candidate?.latitude).toBeNull();
     expect(candidate?.longitude).toBeNull();
+  });
+
+  it('returns null when the item itself is not an object', () => {
+    expect(toCandidate(null, 'x')).toBeNull();
+    expect(toCandidate(undefined, 'x')).toBeNull();
+    expect(toCandidate('x' as never, 'x')).toBeNull();
+    expect(toCandidate(42 as never, 'x')).toBeNull();
+  });
+
+  it('treats number fields as empty instead of crashing', () => {
+    const broken = {
+      title: 123,
+      address: 456,
+      roadAddress: 789,
+      category: 1,
+      mapx: 127,
+      mapy: 37,
+    } as unknown as NaverLocalItem;
+    expect(toCandidate(broken, 'x')).toBeNull();
+    const partial = {
+      ...item(),
+      category: 1,
+      mapx: 127.05,
+      mapy: 37.54,
+    } as unknown as NaverLocalItem;
+    const candidate = toCandidate(partial, '한그릇 라멘');
+    expect(candidate?.category).toBeNull();
+    expect(candidate?.industry).toBeNull();
+    expect(candidate?.latitude).toBeNull();
+    expect(candidate?.longitude).toBeNull();
+  });
+
+  it('cuts the address at 100 characters and trims its end', () => {
+    const long = toCandidate(
+      item({ roadAddress: '서울특별시 성동구 ' + '가'.repeat(200) }),
+      'x',
+    );
+    expect(long?.address).toHaveLength(100);
+    const spaced = toCandidate(
+      item({ roadAddress: '가'.repeat(99) + ' 나다' }),
+      'x',
+    );
+    expect(spaced?.address).toBe('가'.repeat(99));
+  });
+
+  it('cuts a very long neighborhood at 50 characters', () => {
+    const candidate = toCandidate(
+      item({ address: '서울특별시 성동구 ' + '가'.repeat(80) + '동 1' }),
+      'x',
+    );
+    expect(candidate?.neighborhood).toHaveLength(50);
+    expect(candidate?.mapLink.length).toBeLessThanOrEqual(500);
+    expect(isValidSourceLinkUrl('NAVER_MAP', candidate?.mapLink ?? '')).toBe(
+      true,
+    );
   });
 
   it('survives fields that are missing or not strings', () => {

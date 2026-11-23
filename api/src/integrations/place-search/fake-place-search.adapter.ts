@@ -104,7 +104,8 @@ export class FakePlaceSearchAdapter extends PlaceSearchPort {
       .map((sample) => ({
         ...sample,
         placeKey: placeKeyOf(sample.name, sample.address),
-        mapLink: mapLinkOf(sample.name, area?.trim() || null),
+        // 실제 매핑처럼 사용자가 친 동네가 아니라 후보의 동네를 쓴다(지점마다 링크가 달라진다).
+        mapLink: mapLinkOf(sample.name, sample.neighborhood),
       }));
     return Promise.resolve(found);
   }

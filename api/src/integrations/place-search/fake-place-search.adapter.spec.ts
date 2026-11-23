@@ -78,9 +78,16 @@ describe('FakePlaceSearchAdapter', () => {
     await expect(adapter.search('없는 가게')).resolves.toEqual([]);
   });
 
-  it('never returns more than five items', async () => {
-    const result = await adapter.search('');
-    expect(result.length).toBeGreaterThan(0);
-    expect(result.length).toBeLessThanOrEqual(5);
+  it('gives each branch its own map link even without an area', async () => {
+    const [seongsu, hapjeong] = await adapter.search('한그릇 라멘');
+    expect(seongsu.mapLink).toBe(
+      'https://map.naver.com/p/search/' +
+        encodeURIComponent('성수동2가 한그릇 라멘'),
+    );
+    expect(hapjeong.mapLink).toBe(
+      'https://map.naver.com/p/search/' +
+        encodeURIComponent('합정동 한그릇 라멘'),
+    );
+    expect(seongsu.mapLink).not.toBe(hapjeong.mapLink);
   });
 });

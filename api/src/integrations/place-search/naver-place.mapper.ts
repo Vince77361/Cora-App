@@ -18,7 +18,10 @@ export type NaverLocalItem = {
 
 const NAME_MAX = 30;
 const CATEGORY_MAX = 20;
+const NEIGHBORHOOD_MAX = 50;
 const BRANCH_LABEL_MAX = 12;
+// 정상 제목은 짧다. 이상하게 긴 응답에서 태그 정규식이 오래 도는 것을 막으려고 먼저 자른다.
+const TITLE_RAW_MAX = 1000;
 const ADDRESS_MAX = 100;
 const MAP_LINK_MAX = 500;
 const MAP_SEARCH_URL = 'https://map.naver.com/p/search/';
@@ -61,24 +64,31 @@ function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
+// 공백을 하나로 모으고 제어문자를 지운다. NUL(\u0000)이 섞이면 Postgres 저장에서 터지기 때문이다.
 function collapseSpaces(value: string): string {
-  return value.replace(/\s+/g, ' ').trim();
+  return (
+    value
+      .replace(/\s+/g, ' ')
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u001f\u007f]/g, '')
+      .trim()
+  );
 }
 
 // 제목의 태그(<b>)를 지우고 기본 글자 엔티티를 푼다. 한 번에 바꿔서 "&amp;lt;"가 "<"까지 풀리지 않게 한다.
 export function stripTitle(title: string): string {
-  const withoutTags = title.replace(/<[^>]*>/g, '');
+  const withoutTags = title.slice(0, TITLE_RAW_MAX).replace(/<[^>]*>/g, '');
   const decoded = withoutTags.replace(
     /&(?:amp|lt|gt|quot|#39|apos);/g,
     (entity) => ENTITIES[entity] ?? entity,
   );
-  return collapseSpaces(decoded).slice(0, NAME_MAX);
+  return collapseSpaces(decoded).slice(0, NAME_MAX).trimEnd();
 }
 
 // "음식점>일식>라멘" → "라멘". 비면 null.
 export function displayCategory(category: string): string | null {
-  const last = category.split('>').pop()?.trim() ?? '';
-  return last === '' ? null : last.slice(0, CATEGORY_MAX);
+  const last = collapseSpaces(category.split('>').pop() ?? '');
+  return last === '' ? null : last.slice(0, CATEGORY_MAX).trimEnd();
 }
 
 const INDUSTRY_RULES: readonly (readonly [
@@ -196,25 +206,23 @@ export function splitAddress(address: string): SplitAddress {
     next = 2;
   }
 
-  const neighborhood =
+  const found =
     tokens.slice(next).find((token) => /^.+[읍면동가리]$/.test(token)) ?? null;
+  // 가게 정보의 동네 칸(최대 50자)에 그대로 들어가야 하므로 같은 길이로 자른다.
+  const neighborhood =
+    found === null ? null : found.slice(0, NEIGHBORHOOD_MAX).trimEnd();
   return { regionSido: sido, regionSigungu: sigungu, neighborhood };
 }
 
 // "한그릇 라멘 성수점"을 "한그릇 라멘"으로 찾았다면 남은 "성수점"이 지점 이름이다.
-// 동네는 후보 줄에 주소로 이미 보이므로 여기서 쓰지 않는다(_neighborhood는 인터페이스 자리만 둔다).
-export function branchLabelOf(
-  title: string,
-  query: string,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  _neighborhood: string | null,
-): string | null {
+// 동네는 후보 줄에 주소로 이미 보이므로 인자로 받지 않는다.
+export function branchLabelOf(title: string, query: string): string | null {
   const name = collapseSpaces(query);
   if (name === '' || !title.toLowerCase().startsWith(name.toLowerCase())) {
     return null;
   }
   const rest = title.slice(name.length).trim();
-  return rest === '' ? null : rest.slice(0, BRANCH_LABEL_MAX);
+  return rest === '' ? null : rest.slice(0, BRANCH_LABEL_MAX).trimEnd();
 }
 
 // 네이버 지도 검색 주소. 기존 출처 링크 검사(NAVER_MAP)를 통과하는 주소만 만든다.
@@ -226,15 +234,16 @@ export function mapLinkOf(name: string, area: string | null): string {
   return `${MAP_SEARCH_URL}${encodeURIComponent(name)}`.slice(0, MAP_LINK_MAX);
 }
 
-// 이름이나 주소를 못 얻으면 쓸 수 없는 후보라 null이다.
+// 이름이나 주소를 못 얻으면 쓸 수 없는 후보라 null이다. 항목 자체가 객체가 아니어도(null, 숫자, 문자열) 죽지 않고 null이다.
 export function toCandidate(
-  item: NaverLocalItem,
+  item: NaverLocalItem | null | undefined,
   query: string,
 ): PlaceCandidate | null {
+  if (typeof item !== 'object' || item === null) return null;
   const name = stripTitle(str(item.title));
   const jibun = collapseSpaces(str(item.address));
   const road = collapseSpaces(str(item.roadAddress));
-  const address = (road !== '' ? road : jibun).slice(0, ADDRESS_MAX);
+  const address = (road !== '' ? road : jibun).slice(0, ADDRESS_MAX).trimEnd();
   if (name === '' || address === '') return null;
 
   const rawCategory = str(item.category);
@@ -252,7 +261,7 @@ export function toCandidate(
     neighborhood: region.neighborhood,
     regionSido: region.regionSido,
     regionSigungu: region.regionSigungu,
-    branchLabel: branchLabelOf(name, query, region.neighborhood),
+    branchLabel: branchLabelOf(name, query),
     latitude,
     longitude,
     mapLink: mapLinkOf(name, region.neighborhood),

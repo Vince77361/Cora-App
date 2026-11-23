@@ -29,5 +29,6 @@ export class PlaceSearchError extends Error {
 // 장소 검색 포트. 구현체는 IntegrationsModule이 PLACE_SEARCH_ADAPTER 값으로 고른다.
 export abstract class PlaceSearchPort {
   // 가게 이름(과 동네)으로 후보를 찾는다. 최대 5건, 없으면 빈 목록이다.
+  // 5건 상한과 placeKey 중복 제거는 구현체(네이버 어댑터)의 책임이다. toCandidate는 강제하지 않는다.
   abstract search(query: string, area?: string): Promise<PlaceCandidate[]>;
 }
