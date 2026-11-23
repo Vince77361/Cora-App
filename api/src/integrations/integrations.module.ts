@@ -18,6 +18,9 @@ import { FakePushAdapter } from './push/fake-push.adapter';
 import { PushPort } from './push/push.port';
 import { FakeStoreLinkAdapter } from './store-link/fake-store-link.adapter';
 import { StoreLinkPort } from './store-link/store-link.port';
+import { FakePlaceSearchAdapter } from './place-search/fake-place-search.adapter';
+import { NaverPlaceSearchAdapter } from './place-search/naver-place-search.adapter';
+import { PlaceSearchPort } from './place-search/place-search.port';
 import { StoragePort } from './storage/storage.port';
 import { SupabaseStorageAdapter } from './storage/supabase-storage.adapter';
 
@@ -124,6 +127,43 @@ import { SupabaseStorageAdapter } from './storage/supabase-storage.adapter';
         );
       },
     },
+    // 네이버 지역 검색. real이면 키가 있어야 한다. 운영에서 키가 비면 시작을 거부하고(loadEnv도 막는다),
+    // 개발에서는 비어도 시작하되 검색할 때 오류가 난다.
+    {
+      provide: PlaceSearchPort,
+      inject: [ConfigService, Clock],
+      useFactory: (config: ConfigService, clock: Clock): PlaceSearchPort => {
+        const adapter = config.get<string>('PLACE_SEARCH_ADAPTER');
+        if (adapter === 'fake') return new FakePlaceSearchAdapter();
+        if (adapter !== 'real') {
+          throw new AppError(
+            'INTERNAL',
+            'PLACE_SEARCH_ADAPTER는 fake 또는 real이어야 해요.',
+          );
+        }
+        const clientId = config.get<string>('NAVER_SEARCH_CLIENT_ID') ?? '';
+        const clientSecret =
+          config.get<string>('NAVER_SEARCH_CLIENT_SECRET') ?? '';
+        if (
+          config.get<string>('NODE_ENV') === 'production' &&
+          (clientId === '' || clientSecret === '')
+        ) {
+          throw new AppError(
+            'INTERNAL',
+            '네이버 검색 키(NAVER_SEARCH_CLIENT_ID, NAVER_SEARCH_CLIENT_SECRET)가 필요해요.',
+          );
+        }
+        return new NaverPlaceSearchAdapter({
+          clientId,
+          clientSecret,
+          api:
+            config.get<string>('NAVER_SEARCH_API') === 'apihub'
+              ? 'apihub'
+              : 'openapi',
+          clock,
+        });
+      },
+    },
     // Storage는 가짜/실제 전환 대상이 아니다. 개발에서도 원격 Supabase의 실제 Storage를 쓰고,
     // 테스트는 StoragePort를 FakeStoragePort로 override한다.
     {
@@ -146,6 +186,7 @@ import { SupabaseStorageAdapter } from './storage/supabase-storage.adapter';
     ViewCountPort,
     InstagramPort,
     OperatorAlertPort,
+    PlaceSearchPort,
   ],
 })
 export class IntegrationsModule {}

@@ -15,6 +15,8 @@ const env: Env = {
   VIEW_COUNT_ADAPTER: 'real',
   INSTAGRAM_ADAPTER: 'real',
   OPERATOR_ALERT_ADAPTER: 'real',
+  PLACE_SEARCH_ADAPTER: 'real',
+  NAVER_SEARCH_API: 'openapi',
   REDIS_URL: 'redis://redis.internal:6379',
   FEE_RATE_STORE_OFFER: 10,
   FEE_RATE_BID: 10,
@@ -89,6 +91,7 @@ describe('assertNoFakesInProduction', () => {
     'VIEW_COUNT_ADAPTER',
     'INSTAGRAM_ADAPTER',
     'OPERATOR_ALERT_ADAPTER',
+    'PLACE_SEARCH_ADAPTER',
   ])('throws in production when %s is fake', (key) => {
     expect(() =>
       assertNoFakesInProduction({
@@ -108,6 +111,32 @@ describe('assertNoFakesInProduction', () => {
     expect(() => assertNoFakesInProduction(withExtra)).toThrow(/FOO_ADAPTER/);
   });
 
+  it('rejects fake place search in production', () => {
+    const loaded = loadEnv({
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgresql://x',
+      DIRECT_URL: 'postgresql://x',
+      SUPABASE_URL: 'https://x.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: 'k',
+      PUSH_ADAPTER: 'real',
+      STORE_LINK_ADAPTER: 'real',
+      CONTENT_DRAFT_ADAPTER: 'real',
+      PAYMENT_ADAPTER: 'real',
+      PAYOUT_ADAPTER: 'real',
+      VIEW_COUNT_ADAPTER: 'real',
+      INSTAGRAM_ADAPTER: 'real',
+      OPERATOR_ALERT_ADAPTER: 'real',
+      PLACE_SEARCH_ADAPTER: 'fake',
+      REDIS_URL: 'redis://redis.internal:6379',
+      OPERATOR_EMAIL: 'ops@example.com',
+      PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
+      PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
+    });
+    expect(() => assertNoFakesInProduction(loaded)).toThrow(
+      /PLACE_SEARCH_ADAPTER/,
+    );
+  });
+
   it('refuses a production environment that explicitly picks a fake payment adapter', () => {
     const loaded = loadEnv({
       NODE_ENV: 'production',
@@ -123,6 +152,9 @@ describe('assertNoFakesInProduction', () => {
       VIEW_COUNT_ADAPTER: 'real',
       INSTAGRAM_ADAPTER: 'real',
       OPERATOR_ALERT_ADAPTER: 'real',
+      PLACE_SEARCH_ADAPTER: 'real',
+      NAVER_SEARCH_CLIENT_ID: 'id',
+      NAVER_SEARCH_CLIENT_SECRET: 'secret',
       REDIS_URL: 'redis://redis.internal:6379',
       OPERATOR_EMAIL: 'ops@example.com',
       PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),

@@ -17,6 +17,7 @@ const NEW_ADAPTERS = [
   'VIEW_COUNT_ADAPTER',
   'INSTAGRAM_ADAPTER',
   'OPERATOR_ALERT_ADAPTER',
+  'PLACE_SEARCH_ADAPTER',
 ] as const;
 
 const productionBase = {
@@ -31,6 +32,9 @@ const productionBase = {
   VIEW_COUNT_ADAPTER: 'real',
   INSTAGRAM_ADAPTER: 'real',
   OPERATOR_ALERT_ADAPTER: 'real',
+  PLACE_SEARCH_ADAPTER: 'real',
+  NAVER_SEARCH_CLIENT_ID: 'naver-id',
+  NAVER_SEARCH_CLIENT_SECRET: 'naver-secret',
   REDIS_URL: 'redis://redis.internal:6379',
   OPERATOR_EMAIL: 'ops@example.com',
   PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
@@ -291,5 +295,67 @@ describe('loadEnv payment, payout and queue settings', () => {
     expect(() => loadEnv({ ...valid, TRUST_PROXY_HOPS: '-1' })).toThrow(
       /TRUST_PROXY_HOPS/,
     );
+  });
+});
+
+describe('loadEnv naver place search settings', () => {
+  it('requires naver search keys in production when the place search adapter is real', () => {
+    for (const key of [
+      'NAVER_SEARCH_CLIENT_ID',
+      'NAVER_SEARCH_CLIENT_SECRET',
+    ]) {
+      expect(() => loadEnv({ ...productionBase, [key]: undefined })).toThrow(
+        new RegExp(key),
+      );
+      expect(() => loadEnv({ ...productionBase, [key]: '' })).toThrow(
+        new RegExp(key),
+      );
+    }
+    expect(() => loadEnv(productionBase)).not.toThrow();
+  });
+
+  it('does not require naver search keys outside production, even with the real adapter', () => {
+    const env = loadEnv({ ...valid, PLACE_SEARCH_ADAPTER: 'real' });
+    expect(env.PLACE_SEARCH_ADAPTER).toBe('real');
+    expect(env.NAVER_SEARCH_CLIENT_ID).toBeUndefined();
+    expect(env.NAVER_SEARCH_CLIENT_SECRET).toBeUndefined();
+  });
+
+  it('keeps the naver search keys when they are set', () => {
+    // @Expose가 빠지면 loadEnv가 이 키를 버려 키가 항상 비어 있게 된다.
+    const env = loadEnv({
+      ...valid,
+      NAVER_SEARCH_CLIENT_ID: 'id',
+      NAVER_SEARCH_CLIENT_SECRET: 'secret',
+    });
+    expect(env.NAVER_SEARCH_CLIENT_ID).toBe('id');
+    expect(env.NAVER_SEARCH_CLIENT_SECRET).toBe('secret');
+  });
+
+  it('defaults NAVER_SEARCH_API to openapi and accepts only openapi or apihub', () => {
+    expect(loadEnv(valid).NAVER_SEARCH_API).toBe('openapi');
+    expect(loadEnv({ ...valid, NAVER_SEARCH_API: '' }).NAVER_SEARCH_API).toBe(
+      'openapi',
+    );
+    expect(
+      loadEnv({ ...valid, NAVER_SEARCH_API: 'apihub' }).NAVER_SEARCH_API,
+    ).toBe('apihub');
+    expect(() => loadEnv({ ...valid, NAVER_SEARCH_API: 'other' })).toThrow(
+      /NAVER_SEARCH_API/,
+    );
+  });
+
+  it('does not put the key values into the validation error', () => {
+    // 잘못된 설정 오류 메시지가 로그로 나가므로 값이 섞이면 안 된다.
+    try {
+      loadEnv({
+        ...productionBase,
+        NAVER_SEARCH_API: 'bogus',
+        NAVER_SEARCH_CLIENT_SECRET: 'super-secret-value',
+      });
+      throw new Error('should have thrown');
+    } catch (e) {
+      expect((e as Error).message).not.toContain('super-secret-value');
+    }
   });
 });

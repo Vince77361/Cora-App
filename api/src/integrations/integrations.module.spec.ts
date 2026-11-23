@@ -19,6 +19,9 @@ import { FakeOperatorAlertAdapter } from './operator-alert/fake-operator-alert.a
 import { OperatorAlertPort } from './operator-alert/operator-alert.port';
 import { FakeStoreLinkAdapter } from './store-link/fake-store-link.adapter';
 import { StoreLinkPort } from './store-link/store-link.port';
+import { FakePlaceSearchAdapter } from './place-search/fake-place-search.adapter';
+import { NaverPlaceSearchAdapter } from './place-search/naver-place-search.adapter';
+import { PlaceSearchPort } from './place-search/place-search.port';
 
 async function build(overrides: Record<string, string> = {}) {
   return Test.createTestingModule({
@@ -37,6 +40,7 @@ async function build(overrides: Record<string, string> = {}) {
             VIEW_COUNT_ADAPTER: 'fake',
             INSTAGRAM_ADAPTER: 'fake',
             OPERATOR_ALERT_ADAPTER: 'fake',
+            PLACE_SEARCH_ADAPTER: 'fake',
             PAYMENT_WEBHOOK_SECRET: 'test-secret',
             ...overrides,
           }),
@@ -99,5 +103,49 @@ describe('IntegrationsModule', () => {
     await expect(build({ [key]: 'real' })).rejects.toMatchObject({
       code: 'INTERNAL',
     } satisfies Partial<AppError>);
+  });
+
+  it('uses the fake place search adapter by default', async () => {
+    const moduleRef = await build();
+    expect(moduleRef.get(PlaceSearchPort)).toBeInstanceOf(
+      FakePlaceSearchAdapter,
+    );
+  });
+
+  it('uses the naver adapter when PLACE_SEARCH_ADAPTER is real and the keys are set', async () => {
+    const moduleRef = await build({
+      PLACE_SEARCH_ADAPTER: 'real',
+      NAVER_SEARCH_CLIENT_ID: 'id',
+      NAVER_SEARCH_CLIENT_SECRET: 'secret',
+    });
+    expect(moduleRef.get(PlaceSearchPort)).toBeInstanceOf(
+      NaverPlaceSearchAdapter,
+    );
+  });
+
+  // 운영에서 키 없이 real이면 조용히 동작하지 않는 어댑터로 시작하지 않고 시작을 거부한다.
+  it('refuses to start with real but without keys', async () => {
+    await expect(
+      build({ NODE_ENV: 'production', PLACE_SEARCH_ADAPTER: 'real' }),
+    ).rejects.toMatchObject({ code: 'INTERNAL' } satisfies Partial<AppError>);
+    await expect(
+      build({
+        NODE_ENV: 'production',
+        PLACE_SEARCH_ADAPTER: 'real',
+        NAVER_SEARCH_CLIENT_ID: 'id',
+        NAVER_SEARCH_CLIENT_SECRET: '',
+      }),
+    ).rejects.toMatchObject({ code: 'INTERNAL' } satisfies Partial<AppError>);
+  });
+
+  // 개발에서는 키가 비어도 서버가 시작하고, 검색할 때 PlaceSearchError가 난다.
+  it('starts in development with real but without keys', async () => {
+    const moduleRef = await build({
+      NODE_ENV: 'development',
+      PLACE_SEARCH_ADAPTER: 'real',
+    });
+    expect(moduleRef.get(PlaceSearchPort)).toBeInstanceOf(
+      NaverPlaceSearchAdapter,
+    );
   });
 });

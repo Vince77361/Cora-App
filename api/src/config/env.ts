@@ -22,6 +22,7 @@ const DEV_DEFAULT_ADAPTER_KEYS = [
   'VIEW_COUNT_ADAPTER',
   'INSTAGRAM_ADAPTER',
   'OPERATOR_ALERT_ADAPTER',
+  'PLACE_SEARCH_ADAPTER',
 ] as const;
 const BLANK_MEANS_DEFAULT_KEYS = [
   'JOBS_WORKER',
@@ -32,6 +33,7 @@ const BLANK_MEANS_DEFAULT_KEYS = [
   'TRUST_PROXY_HOPS',
   'RATE_LIMIT_IP_PER_MIN',
   'RATE_LIMIT_USER_PER_MIN',
+  'NAVER_SEARCH_API',
 ] as const;
 const DEV_DEFAULT_REDIS_URL = 'redis://127.0.0.1:6379';
 
@@ -40,6 +42,9 @@ const isProduction = (env: Env) => env.NODE_ENV === 'production';
 const isProductionOrGiven =
   (key: 'PAYOUT_ACCOUNT_KEY' | 'PAYMENT_WEBHOOK_SECRET') => (env: Env) =>
     isProduction(env) || !!env[key];
+
+const isProductionWithRealPlaceSearch = (env: Env) =>
+  isProduction(env) && env.PLACE_SEARCH_ADAPTER === 'real';
 
 export class Env {
   @Expose()
@@ -119,6 +124,30 @@ export class Env {
   @Expose()
   @IsIn(['fake', 'real'])
   OPERATOR_ALERT_ADAPTER!: 'fake' | 'real';
+
+  // 네이버 지역 검색으로 가게를 찾는 어댑터. 개발에서는 값이 없으면 fake다.
+  @Expose()
+  @IsIn(['fake', 'real'])
+  PLACE_SEARCH_ADAPTER!: 'fake' | 'real';
+
+  // 네이버 검색 API를 어디서 받았는지: 개발자센터 오픈 API(openapi) 또는 NAVER API HUB(apihub). 호출 주소와 헤더 이름이 다르다.
+  @Expose()
+  @IsIn(['openapi', 'apihub'])
+  NAVER_SEARCH_API: 'openapi' | 'apihub' = 'openapi';
+
+  // 네이버 검색 API 키. 운영에서 PLACE_SEARCH_ADAPTER=real이면 필수라 비면 시작을 거부한다.
+  // 개발에서 real인데 비면 서버는 시작하고, 검색할 때 오류가 난다(PAYOUT_ACCOUNT_KEY와 같은 방식). 로그·응답에 넣지 않는다.
+  @Expose()
+  @ValidateIf(isProductionWithRealPlaceSearch)
+  @IsString()
+  @IsNotEmpty()
+  NAVER_SEARCH_CLIENT_ID?: string;
+
+  @Expose()
+  @ValidateIf(isProductionWithRealPlaceSearch)
+  @IsString()
+  @IsNotEmpty()
+  NAVER_SEARCH_CLIENT_SECRET?: string;
 
   // 작업 큐(BullMQ)가 쓰는 Redis. 운영이 아니면 로컬 Docker Redis가 기본이다.
   @Expose()
