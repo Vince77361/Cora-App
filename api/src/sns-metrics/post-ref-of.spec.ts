@@ -102,4 +102,27 @@ describe('postRefOf', () => {
       url: 'https://www.instagram.com/p/Abc123/',
     });
   });
+
+  it('prefers the stored platform and postKey over a submitted url of another platform', () => {
+    expect(
+      postRefOf({
+        platform: 'TIKTOK',
+        postKey: '999',
+        submittedUrl: 'https://www.instagram.com/p/Abc123/',
+      }),
+    ).toEqual({
+      platform: 'TIKTOK',
+      postKey: '999',
+      url: 'https://www.instagram.com/p/Abc123/',
+    });
+  });
+
+  it('handles an empty submitted url', () => {
+    expect(
+      postRefOf({ platform: 'TIKTOK', postKey: '999', submittedUrl: '' }),
+    ).toEqual({ platform: 'TIKTOK', postKey: '999', url: '' });
+    expect(
+      postRefOf({ platform: null, postKey: null, submittedUrl: '' }),
+    ).toBeNull();
+  });
 });

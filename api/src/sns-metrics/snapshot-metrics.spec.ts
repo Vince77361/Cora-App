@@ -217,6 +217,14 @@ describe('parseSnapshotMetrics', () => {
     expect(parsed?.anomalies).toEqual(['DAILY_JUMP', 'VIEWS_DECREASED']);
   });
 
+  it('removes duplicate anomaly flags', () => {
+    const parsed = parseSnapshotMetrics({
+      ...valid,
+      anomalies: ['DAILY_JUMP', 'DAILY_JUMP'],
+    });
+    expect(parsed?.anomalies).toEqual(['DAILY_JUMP']);
+  });
+
   it('never leaves an undefined key that would vanish in JSON', () => {
     const parsed = parseSnapshotMetrics(valid);
     expect(parsed).not.toBeNull();

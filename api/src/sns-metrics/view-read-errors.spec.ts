@@ -133,13 +133,19 @@ describe('mapReadFailure', () => {
     ) as SnsReadFailedError;
     expect(named.originalName).toBe('GraphApiError');
 
-    const sneaky = new Error('x');
-    sneaky.name = 'access_token=SECRET';
-    const sanitized = thrownBy(() =>
-      mapReadFailure(sneaky, { finalAttempt: false }),
-    ) as SnsReadFailedError;
-    expect(sanitized.originalName).toBeUndefined();
-    expect(JSON.stringify(sanitized)).not.toContain('SECRET');
+    // 이름 자리에 토큰이 든 경우: 기호가 든 것과 영숫자뿐인 것 모두 버려져야 한다.
+    for (const tokenName of [
+      'access_token=SECRET',
+      'ya29SECRETtoken0123456789',
+    ]) {
+      const sneaky = new Error('x');
+      sneaky.name = tokenName;
+      const sanitized = thrownBy(() =>
+        mapReadFailure(sneaky, { finalAttempt: false }),
+      ) as SnsReadFailedError;
+      expect(sanitized.originalName).toBeUndefined();
+      expect(JSON.stringify(sanitized)).not.toContain('SECRET');
+    }
   });
 
   it('recognizes platform errors by name when instanceof is lost', () => {

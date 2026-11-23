@@ -10,9 +10,9 @@ import {
 
 export type SnsReadFailedKind = 'RATE_LIMITED' | 'UNKNOWN';
 
-// 원래 오류의 name은 로그에 종류를 남기려고만 담는다. 이름 자리에 토큰 같은 값이 들어간 오류를
-// 막으려고 클래스 이름 모양일 때만 받는다.
-const SAFE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+// 원래 오류의 name은 로그에 종류를 남기려고만 담는다. 이름 자리에 토큰 같은 값이 들어간 오류를 막으려고
+// 클래스 이름 모양(대문자로 시작하고 Error·Exception으로 끝남)일 때만 받는다. 영숫자뿐인 토큰도 이 접미사 때문에 걸러진다.
+const SAFE_NAME = /^[A-Z][A-Za-z0-9]{0,47}(Error|Exception)$/;
 
 // 큐가 다시 시도하게 던지는 오류. 스케줄러가 e.message를 그대로 로그에 남기므로 메시지는 종류 이름뿐이다:
 // 원래 오류의 메시지에는 URL 쿼리(access_token=)나 응답 본문이 들어 있을 수 있다. cause도 달지 않는다.
