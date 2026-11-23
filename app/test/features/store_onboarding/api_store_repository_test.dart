@@ -6,6 +6,7 @@ import 'package:cora/features/store_onboarding/data/api_store_repository.dart';
 import 'package:cora/features/store_onboarding/domain/content_draft.dart';
 import 'package:cora/features/store_onboarding/domain/content_draft_repository.dart';
 import 'package:cora/features/store_onboarding/domain/my_store.dart';
+import 'package:cora/features/store_onboarding/domain/naver_place.dart';
 import 'package:cora/features/store_onboarding/domain/source_link.dart';
 import 'package:cora/features/store_onboarding/domain/store_repository.dart';
 import 'package:cora_api/api.dart' as api;
@@ -15,54 +16,54 @@ import 'package:http/http.dart' as http;
 
 import '../../support/fake_http_client.dart';
 
-String _storeJson({String status = 'DRAFT', String step = 'PAGE'}) =>
-    jsonEncode({
-      'id': 'store-1',
-      'status': status,
-      'onboardingStep': step,
-      'name': '한그릇 라멘',
-      'category': '라멘집',
-      'industry': 'BEAUTY',
-      'neighborhood': '성수동',
-      'regionSido': '서울특별시',
-      'regionSigungu': '성동구',
-      'address': null,
-      'naverFilledFields': <String>[],
-      'coverPhotoUrl': 'https://example.test/cover.jpg',
-      'signatureMenu': null,
-      'hours': '11:30 – 21:00',
-      'seats': null,
-      'bestShootingTime': null,
-      'intro': '소개',
-      'slug': 'hangeureut-ramen',
-      'publicUrl': 'cora.page/l/hangeureut-ramen',
-      'tags': ['진한국물'],
-      'customerPhrases': ['국물이 진해요'],
-      'recruitLine': null,
-      'trialInfo': null,
-      'trialBanner': null,
-      'defaultTerms': {
-        'format': 'CARD_NEWS',
-        'pieces': 1,
-        'voucherName': '식사권',
-        'voucherValue': 40000,
-        'voucherPeople': 2,
-        'fixedCash': 0,
-        'viewRatePerThousand': 10000,
-        'perViewCap': 100000,
-        'usageRights': 'STORE_REPOST_3M',
-        'maxCashBurden': 100000,
-        'settlementMethod': 'PER_VIEW',
-      },
-      'sourceLinks': [
-        {'kind': 'NAVER_MAP', 'url': 'https://naver.me/abc', 'summary': '찾음'},
-        {
-          'kind': 'INSTAGRAM',
-          'url': 'https://instagram.com/a',
-          'summary': null,
-        },
-      ],
-    });
+String _storeJson({
+  String status = 'DRAFT',
+  String step = 'PAGE',
+  String? address,
+  List<String> naverFilledFields = const [],
+}) => jsonEncode({
+  'id': 'store-1',
+  'status': status,
+  'onboardingStep': step,
+  'name': '한그릇 라멘',
+  'category': '라멘집',
+  'industry': 'BEAUTY',
+  'neighborhood': '성수동',
+  'regionSido': '서울특별시',
+  'regionSigungu': '성동구',
+  'address': address,
+  'naverFilledFields': naverFilledFields,
+  'coverPhotoUrl': 'https://example.test/cover.jpg',
+  'signatureMenu': null,
+  'hours': '11:30 – 21:00',
+  'seats': null,
+  'bestShootingTime': null,
+  'intro': '소개',
+  'slug': 'hangeureut-ramen',
+  'publicUrl': 'cora.page/l/hangeureut-ramen',
+  'tags': ['진한국물'],
+  'customerPhrases': ['국물이 진해요'],
+  'recruitLine': null,
+  'trialInfo': null,
+  'trialBanner': null,
+  'defaultTerms': {
+    'format': 'CARD_NEWS',
+    'pieces': 1,
+    'voucherName': '식사권',
+    'voucherValue': 40000,
+    'voucherPeople': 2,
+    'fixedCash': 0,
+    'viewRatePerThousand': 10000,
+    'perViewCap': 100000,
+    'usageRights': 'STORE_REPOST_3M',
+    'maxCashBurden': 100000,
+    'settlementMethod': 'PER_VIEW',
+  },
+  'sourceLinks': [
+    {'kind': 'NAVER_MAP', 'url': 'https://naver.me/abc', 'summary': '찾음'},
+    {'kind': 'INSTAGRAM', 'url': 'https://instagram.com/a', 'summary': null},
+  ],
+});
 
 ApiStoreRepository _stores(FakeHttpClient fake) => ApiStoreRepository(
   api.ApiClient(basePath: 'http://127.0.0.1:3000')..client = fake,
@@ -233,6 +234,186 @@ void main() {
       expect(branches.single.label, '성수점');
       expect(branches.single.shownPlace, '성수동2가');
       expect(branches.single.regionSigungu, '성동구');
+    });
+
+    test('maps a search response to NaverPlace', () async {
+      final fake = FakeHttpClient()
+        ..body = jsonEncode([
+          {
+            'placeKey': 'a' * 32,
+            'name': '한그릇 라멘',
+            'category': '라멘',
+            'address': '서울 성동구 성수이로 100',
+            'neighborhood': '성수동2가',
+            'regionSido': '서울특별시',
+            'regionSigungu': '성동구',
+            'branchLabel': '성수점',
+          },
+          {
+            'placeKey': 'b' * 32,
+            'name': '한그릇 라멘',
+            'category': null,
+            'address': '서울 마포구 양화로 45',
+            'neighborhood': null,
+            'regionSido': null,
+            'regionSigungu': null,
+            'branchLabel': null,
+          },
+        ]);
+
+      final places = await _stores(
+        fake,
+      ).searchNaverPlaces('한그릇 라멘', area: '성수동');
+
+      final request = fake.requests.single;
+      expect(request.method, 'GET');
+      expect(request.url.path, '/stores/me/naver-search');
+      expect(request.url.queryParameters, {'name': '한그릇 라멘', 'area': '성수동'});
+      expect(places, hasLength(2));
+      expect(
+        places.first,
+        NaverPlace(
+          placeKey: 'a' * 32,
+          name: '한그릇 라멘',
+          category: '라멘',
+          address: '서울 성동구 성수이로 100',
+          neighborhood: '성수동2가',
+          regionSido: '서울특별시',
+          regionSigungu: '성동구',
+          branchLabel: '성수점',
+        ),
+      );
+      expect(places.last.category, isNull);
+      expect(places.last.branchLabel, isNull);
+    });
+
+    test('searchNaverPlaces leaves the area out when none is given', () async {
+      final fake = FakeHttpClient()..body = '[]';
+
+      final places = await _stores(fake).searchNaverPlaces('한그릇 라멘');
+
+      expect(places, isEmpty);
+      expect(fake.requests.single.url.queryParameters, {'name': '한그릇 라멘'});
+    });
+
+    test(
+      'searchNaverPlaces throws a rate-limited StoreFailure on 429',
+      () async {
+        final fake = FakeHttpClient()
+          ..statusCode = 429
+          ..body = '{"error":{"code":"RATE_LIMITED","message":"x"}}';
+
+        await expectLater(
+          _stores(fake).searchNaverPlaces('한그릇 라멘'),
+          throwsA(
+            isA<StoreFailure>().having((e) => e.isRateLimited, 'rate', true),
+          ),
+        );
+      },
+    );
+
+    test('createFromNaver posts the name, area and place key', () async {
+      final fake = FakeHttpClient()
+        ..body = _storeJson(
+          address: '서울 성동구 성수이로 100',
+          naverFilledFields: ['name', 'address'],
+        );
+
+      final store = await _stores(
+        fake,
+      ).createFromNaver(name: '한그릇 라멘', area: '성수동', placeKey: 'a' * 32);
+
+      final request = fake.requests.single;
+      expect(request.method, 'POST');
+      expect(request.url.path, '/stores/me/from-naver');
+      expect(_bodyOf(request), {
+        'name': '한그릇 라멘',
+        'area': '성수동',
+        'placeKey': 'a' * 32,
+      });
+      expect(store.name, '한그릇 라멘');
+    });
+
+    test('maps address and naverFilledFields into MyStore', () async {
+      final fake = FakeHttpClient()
+        ..body = _storeJson(
+          address: '서울 성동구 성수이로 100',
+          naverFilledFields: ['name', 'category', 'address'],
+        );
+
+      final store = (await _stores(fake).fetchMine())!;
+
+      expect(store.address, '서울 성동구 성수이로 100');
+      expect(store.naverFilledFields, ['name', 'category', 'address']);
+    });
+
+    test(
+      'a store without a naver lookup has no address and no filled fields',
+      () async {
+        final fake = FakeHttpClient()..body = _storeJson();
+
+        final store = (await _stores(fake).fetchMine())!;
+
+        expect(store.address, isNull);
+        expect(store.naverFilledFields, isEmpty);
+      },
+    );
+
+    test(
+      'throws StoreFailure with isPlaceTaken for a PLACE_TAKEN conflict',
+      () async {
+        final fake = FakeHttpClient()
+          ..statusCode = 409
+          ..body =
+              '{"error":{"code":"CONFLICT","message":"x","details":{"reason":"PLACE_TAKEN"}}}';
+
+        await expectLater(
+          _stores(fake).createFromNaver(name: '한그릇 라멘', placeKey: 'a' * 32),
+          throwsA(
+            isA<StoreFailure>()
+                .having((e) => e.isPlaceTaken, 'placeTaken', true)
+                .having((e) => e.isNotFound, 'notFound', false),
+          ),
+        );
+      },
+    );
+
+    test('a 409 without the PLACE_TAKEN reason is a plain conflict', () async {
+      final fake = FakeHttpClient()
+        ..statusCode = 409
+        ..body = '{"error":{"code":"CONFLICT","message":"x","details":null}}';
+
+      await expectLater(
+        _stores(fake).createFromNaver(name: '한그릇 라멘', placeKey: 'a' * 32),
+        throwsA(
+          isA<StoreFailure>()
+              .having((e) => e.isConflict, 'conflict', true)
+              .having((e) => e.isPlaceTaken, 'placeTaken', false),
+        ),
+      );
+    });
+
+    test('throws StoreFailure with isNotFound when the key is gone', () async {
+      final fake = FakeHttpClient()
+        ..statusCode = 404
+        ..body = _notFound;
+
+      await expectLater(
+        _stores(fake).createFromNaver(name: '한그릇 라멘', placeKey: 'a' * 32),
+        throwsA(
+          isA<StoreFailure>()
+              .having((e) => e.isNotFound, 'notFound', true)
+              .having((e) => e.isPlaceTaken, 'placeTaken', false),
+        ),
+      );
+    });
+
+    test('update sends the address when given', () async {
+      final fake = FakeHttpClient()..body = _storeJson();
+
+      await _stores(fake).update(const StoreEdit(address: '서울 성동구 성수이로 100'));
+
+      expect(_bodyOf(fake.requests.single), {'address': '서울 성동구 성수이로 100'});
     });
 
     test(

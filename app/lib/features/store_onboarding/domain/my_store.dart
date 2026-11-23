@@ -42,6 +42,8 @@ class MyStore {
     this.neighborhood,
     this.regionSido,
     this.regionSigungu,
+    this.address,
+    this.naverFilledFields = const [],
     this.coverPhotoUrl,
     this.signatureMenu,
     this.hours,
@@ -70,6 +72,13 @@ class MyStore {
   final String? neighborhood;
   final String? regionSido;
   final String? regionSigungu;
+
+  /// 전체 주소. 네이버로 찾은 가게에만 있다(없으면 null).
+  final String? address;
+
+  /// 네이버에서 가져온 칸(`name`, `category`, `industry`, `address`, `region`). 사장님이 고치면
+  /// 서버가 뺀다. 링크·직접 입력으로 만든 가게는 빈 목록이다.
+  final List<String> naverFilledFields;
   final String? coverPhotoUrl;
   final String? signatureMenu;
   final String? hours;
@@ -134,6 +143,7 @@ class StoreEdit {
     this.neighborhood,
     this.regionSido,
     this.regionSigungu,
+    this.address,
     this.signatureMenu,
     this.hours,
     this.seats,
@@ -151,6 +161,9 @@ class StoreEdit {
   final String? neighborhood;
   final String? regionSido;
   final String? regionSigungu;
+
+  /// 전체 주소. 빈 글자는 지운다는 뜻이다.
+  final String? address;
   final String? signatureMenu;
   final String? hours;
   final String? seats;

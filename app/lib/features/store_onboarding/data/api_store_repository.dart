@@ -6,8 +6,12 @@ import '../../offer_terms/data/offer_terms_from_wire.dart';
 import '../../offer_terms/domain/offer_terms.dart';
 import '../../trial_compare/domain/trial_info.dart';
 import '../domain/my_store.dart';
+import '../domain/naver_place.dart';
 import '../domain/source_link.dart';
 import '../domain/store_repository.dart';
+
+/// 서버가 409의 `details.reason`에 담는 표지: 고른 장소를 다른 계정이 이미 공개했다.
+const _placeTakenReason = 'PLACE_TAKEN';
 
 /// 생성된 API 클라이언트(`cora_api`)로 내 가게를 주고받는다. 생성된 타입은 여기서 도메인 타입으로
 /// 바꾸고, 이 파일 밖으로 내보내지 않는다.
@@ -86,6 +90,36 @@ class ApiStoreRepository implements StoreRepository {
   });
 
   @override
+  Future<List<NaverPlace>> searchNaverPlaces(String name, {String? area}) =>
+      _guard(() async {
+        final places = await _stores.searchNaverPlaces(name, area: area);
+        return [
+          for (final p in places ?? const <api.NaverPlaceCandidateModel>[])
+            NaverPlace(
+              placeKey: p.placeKey,
+              name: p.name,
+              category: p.category,
+              address: p.address,
+              neighborhood: p.neighborhood,
+              regionSido: p.regionSido,
+              regionSigungu: p.regionSigungu,
+              branchLabel: p.branchLabel,
+            ),
+        ];
+      });
+
+  @override
+  Future<MyStore> createFromNaver({
+    required String name,
+    String? area,
+    required String placeKey,
+  }) => _guardStore(
+    () => _stores.createMyStoreFromNaver(
+      api.CreateFromNaverDto(name: name, area: area, placeKey: placeKey),
+    ),
+  );
+
+  @override
   Future<MyStore> update(StoreEdit edit) =>
       _guardStore(() => _stores.updateMyStore(_PartialUpdate(edit)));
 
@@ -150,6 +184,8 @@ class ApiStoreRepository implements StoreRepository {
     return StoreFailure(
       isConflict: parsed.isConflict,
       isRateLimited: parsed.isRateLimited,
+      isNotFound: parsed.isNotFound,
+      isPlaceTaken: parsed.isConflict && parsed.reason == _placeTakenReason,
     );
   }
 }
@@ -172,6 +208,7 @@ class _PartialUpdate extends api.UpdateStoreDto {
       'neighborhood': ?e.neighborhood,
       'regionSido': ?e.regionSido,
       'regionSigungu': ?e.regionSigungu,
+      'address': ?e.address,
       'signatureMenu': ?e.signatureMenu,
       'hours': ?e.hours,
       'seats': ?e.seats,
@@ -203,6 +240,8 @@ MyStore _toStore(api.MyStoreModel m) => MyStore(
   neighborhood: m.neighborhood,
   regionSido: m.regionSido,
   regionSigungu: m.regionSigungu,
+  address: m.address,
+  naverFilledFields: m.naverFilledFields,
   coverPhotoUrl: m.coverPhotoUrl,
   signatureMenu: m.signatureMenu,
   hours: m.hours,

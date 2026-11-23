@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/store_onboarding/domain/my_store.dart';
+import 'package:cora/features/store_onboarding/domain/naver_place.dart';
 import 'package:cora/features/store_onboarding/domain/source_link.dart';
 import 'package:cora/features/store_onboarding/domain/store_repository.dart';
 import 'package:cora/features/trial_compare/domain/trial_info.dart';
@@ -76,6 +77,30 @@ const sampleBranches = [
   ),
 ];
 
+/// 네이버 검색 후보 견본(`한그릇 라멘` 성수점·합정점).
+const sampleNaverPlaces = [
+  NaverPlace(
+    placeKey: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    name: '한그릇 라멘',
+    category: '라멘',
+    address: '서울 성동구 성수이로 100',
+    neighborhood: '성수동2가',
+    regionSido: '서울특별시',
+    regionSigungu: '성동구',
+    branchLabel: '성수점',
+  ),
+  NaverPlace(
+    placeKey: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    name: '한그릇 라멘',
+    category: '라멘',
+    address: '서울 마포구 양화로 45',
+    neighborhood: '합정동',
+    regionSido: '서울특별시',
+    regionSigungu: '마포구',
+    branchLabel: '합정점',
+  ),
+];
+
 /// 링크를 읽지 못해 만들어진 빈 가게(링크만 있고 요약이 없다).
 MyStore emptyStore({List<SourceLink> links = const []}) => MyStore(
   id: 'store-1',
@@ -95,6 +120,7 @@ MyStore _copy(
   String? neighborhood,
   String? regionSido,
   String? regionSigungu,
+  String? address,
   String? signatureMenu,
   String? hours,
   String? seats,
@@ -117,6 +143,8 @@ MyStore _copy(
   neighborhood: neighborhood ?? s.neighborhood,
   regionSido: regionSido ?? s.regionSido,
   regionSigungu: regionSigungu ?? s.regionSigungu,
+  address: address ?? s.address,
+  naverFilledFields: s.naverFilledFields,
   coverPhotoUrl: s.coverPhotoUrl,
   signatureMenu: signatureMenu ?? s.signatureMenu,
   hours: hours ?? s.hours,
@@ -171,6 +199,27 @@ class FakeStoreRepository implements StoreRepository {
   final branchLookups = <String>[];
   bool failManual = false;
   bool failBranches = false;
+
+  /// [searchNaverPlaces]가 돌려줄 후보. 캔버스의 견본 두 곳이 기본이다.
+  List<NaverPlace> naverPlaces = sampleNaverPlaces;
+
+  /// 설정하면 [searchNaverPlaces]가 이 Completer가 끝날 때까지 기다린다(찾는 중 상태 확인용).
+  Completer<void>? holdNaverSearch;
+
+  /// true이면 [searchNaverPlaces]가 [naverSearchFailure]를 던진다.
+  bool failNaverSearch = false;
+  StoreFailure naverSearchFailure = const StoreFailure();
+
+  /// 설정하면 [createFromNaver]가 이 Completer가 끝날 때까지 기다린다(만드는 중 상태 확인용).
+  Completer<void>? holdCreateFromNaver;
+
+  /// 설정하면 [createFromNaver]가 이 실패를 던진다(`StoreFailure(isPlaceTaken: true)`,
+  /// `StoreFailure(isNotFound: true)`, `StoreFailure()` 등).
+  StoreFailure? createFromNaverFailure;
+
+  /// 찾기·만들기 호출 기록.
+  final naverSearches = <({String name, String? area})>[];
+  final naverCreates = <({String name, String? area, String placeKey})>[];
   final advanced = <StoreOnboardingStep>[];
   final terms = <OfferTerms>[];
   int publishCalls = 0;
@@ -236,6 +285,57 @@ class FakeStoreRepository implements StoreRepository {
   }
 
   @override
+  Future<List<NaverPlace>> searchNaverPlaces(
+    String name, {
+    String? area,
+  }) async {
+    naverSearches.add((name: name, area: area));
+    final hold = holdNaverSearch;
+    if (hold != null) await hold.future;
+    if (failNaverSearch) throw naverSearchFailure;
+    return naverPlaces;
+  }
+
+  /// 서버가 고른 후보로 등록 중인 가게를 만든 것을 흉내 낸다(이름·업종·주소·지역을 후보에서 채우고
+  /// 네이버로 채운 칸에 표시한다). 후보에 없는 키면 404처럼 [StoreFailure.isNotFound]다.
+  @override
+  Future<MyStore> createFromNaver({
+    required String name,
+    String? area,
+    required String placeKey,
+  }) async {
+    naverCreates.add((name: name, area: area, placeKey: placeKey));
+    final hold = holdCreateFromNaver;
+    if (hold != null) await hold.future;
+    final failure = createFromNaverFailure;
+    if (failure != null) throw failure;
+    final place = naverPlaces.where((p) => p.placeKey == placeKey).firstOrNull;
+    if (place == null) throw const StoreFailure(isNotFound: true);
+    return store = MyStore(
+      id: 'store-1',
+      status: StoreStatus.draft,
+      onboardingStep: StoreOnboardingStep.page,
+      industry: IndustryCategory.foodCafe,
+      name: place.name,
+      category: place.category,
+      neighborhood: place.neighborhood,
+      regionSido: place.regionSido,
+      regionSigungu: place.regionSigungu,
+      address: place.address,
+      naverFilledFields: const [
+        'name',
+        'category',
+        'industry',
+        'address',
+        'region',
+      ],
+      slug: 'store-slug',
+      publicUrl: 'cora.page/l/store-slug',
+      sourceLinks: store?.sourceLinks ?? const [],
+    );
+  }
+
+  @override
   Future<MyStore> update(StoreEdit edit) async {
     edits.add(edit);
     if (failUpdate) throw const StoreFailure();
@@ -247,6 +347,7 @@ class FakeStoreRepository implements StoreRepository {
       neighborhood: edit.neighborhood,
       regionSido: edit.regionSido,
       regionSigungu: edit.regionSigungu,
+      address: edit.address,
       signatureMenu: edit.signatureMenu,
       hours: edit.hours,
       seats: edit.seats,
