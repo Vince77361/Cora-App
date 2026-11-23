@@ -19,6 +19,8 @@ function brand(over: Partial<Collaboration> = {}): Collaboration {
     submitDueAt: null,
     submittedUrl: null,
     submittedAt: null,
+    platform: null,
+    postKey: null,
     countingEndsAt: null,
     haltedReason: null,
     stageBeforeHalt: null,

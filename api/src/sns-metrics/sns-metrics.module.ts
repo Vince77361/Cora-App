@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SecretBox } from '../common/crypto/secret-box';
 import { IntegrationsModule } from '../integrations/integrations.module';
+import { SnsConnectionsReader } from './sns-connections.reader';
+import { SnsConnectionsRepository } from './sns-connections.repository';
 import { SnsMetricsService } from './sns-metrics.service';
 import { SNS_SECRET_BOX } from './sns-secret-box';
 
@@ -16,11 +18,16 @@ export const snsSecretBoxProvider = {
     new SecretBox(config.get<string>('SNS_TOKEN_KEY')),
 };
 
-// SnsConnectionsReader의 provider는 여기서 연결하지 않았다: 구현(SnsConnectionsRepository)은 3번 작업이 만든다.
-// 3번이 끝난 뒤 `{ provide: SnsConnectionsReader, useExisting: SnsConnectionsRepository }`를 더한다(5번 작업이 모듈을 가져다 쓰기 전).
+// 서비스는 읽기 면(SnsConnectionsReader)만 알고, 구현은 Prisma 저장소 하나다(useExisting이라 인스턴스도 하나).
+// PrismaService는 전역 PrismaModule이 제공하므로 따로 import하지 않는다.
 @Module({
   imports: [IntegrationsModule],
-  providers: [SnsMetricsService, snsSecretBoxProvider],
+  providers: [
+    SnsMetricsService,
+    snsSecretBoxProvider,
+    SnsConnectionsRepository,
+    { provide: SnsConnectionsReader, useExisting: SnsConnectionsRepository },
+  ],
   exports: [SnsMetricsService],
 })
 export class SnsMetricsModule {}

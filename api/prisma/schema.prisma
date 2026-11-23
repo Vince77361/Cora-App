@@ -36,6 +36,7 @@ model User {
   creatorCollaborations      Collaboration[]      @relation("CollaborationCreator")
   payoutAccount              PayoutAccount?
   instagramConnection        InstagramConnection?
+  snsConnections             SnsConnection[]
   cancelRequests             CancelRequest[]
   notifications              Notification[]
   notificationSetting        NotificationSetting?
@@ -557,6 +558,10 @@ model Collaboration {
   submitDueAt           DateTime?           @map("submit_due_at") @db.Timestamptz(3)
   submittedUrl          String?             @map("submitted_url")
   submittedAt           DateTime?           @map("submitted_at") @db.Timestamptz(3)
+  // 링크를 제출할 때 기록하는 게시물 식별(parseSnsPostUrl 결과). 옛 협업은 null이고, 코드는 null이면 submittedUrl을 그때그때 해석한다.
+  // (platform, post_key)는 유일 제약이 아니다: 같은 게시물 재사용 금지는 2단계에서 정한다.
+  platform              SnsPlatform?
+  postKey               String?             @map("post_key")
   countingEndsAt        DateTime?           @map("counting_ends_at") @db.Timestamptz(3)
   haltedReason          String?             @map("halted_reason")
   stageBeforeHalt       CollaborationStage? @map("stage_before_halt")
@@ -605,6 +610,7 @@ model Collaboration {
   @@index([commissionerId, stage])
   @@index([stage, countingEndsAt])
   @@index([campaignId])
+  @@index([platform, postKey])
   @@map("collaborations")
 }
 
@@ -662,6 +668,8 @@ model ViewSnapshot {
   collaborationId String    @map("collaboration_id") @db.Uuid
   takenAt         DateTime  @map("taken_at") @db.Timestamptz(3)
   views           Int?
+  // API로 읽은 지표 전체(SnapshotMetrics 직렬화). 캡처·옛 길로 읽은 스냅샷은 null이다.
+  metrics         Json?
   dayIndex        Int       @map("day_index")
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -842,6 +850,69 @@ model InstagramConnection {
   creator User @relation(fields: [creatorId], references: [id])
 
   @@map("instagram_connections")
+}
+
+// 0단계 sns-platform.ts의 TS 유니온과 같은 이름·같은 순서다.
+enum SnsPlatform {
+  INSTAGRAM
+  NAVER_BLOG
+  TIKTOK
+  THREADS
+  YOUTUBE
+  TISTORY
+
+  @@map("sns_platform")
+}
+
+enum SnsConnectionStatus {
+  ACTIVE
+  NEEDS_RECONNECT
+  REVOKED
+
+  @@map("sns_connection_status")
+}
+
+// 크리에이터가 연결한 SNS 계정. 지우지 않고 status로 다룬다: 해제·삭제 요청도 토큰만 지우고 REVOKED로 두며,
+// 정산 증빙인 view_snapshots는 그대로 남는다. 토큰은 SNS_TOKEN_KEY로 봉한 값만 저장한다.
+model SnsConnection {
+  id                String              @id @default(uuid()) @db.Uuid
+  creatorId         String              @map("creator_id") @db.Uuid
+  platform          SnsPlatform
+  externalAccountId String              @map("external_account_id")
+  // 소문자로 맞춘 값(인스타그램 연결과 같은 규칙). 맞추는 일은 서비스가 한다.
+  handle            String
+  scopes            String[]            @default([])
+  accessTokenEnc    String?             @map("access_token_enc")
+  refreshTokenEnc   String?             @map("refresh_token_enc")
+  accessExpiresAt   DateTime?           @map("access_expires_at") @db.Timestamptz(3)
+  refreshExpiresAt  DateTime?           @map("refresh_expires_at") @db.Timestamptz(3)
+  status            SnsConnectionStatus @default(ACTIVE)
+  lastReadAt        DateTime?           @map("last_read_at") @db.Timestamptz(3)
+  lastErrorCode     String?             @map("last_error_code")
+  consentedAt       DateTime            @map("consented_at") @db.Timestamptz(3)
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt         DateTime?           @map("deleted_at") @db.Timestamptz(3)
+
+  creator User @relation(fields: [creatorId], references: [id])
+
+  @@unique([creatorId, platform])
+  @@unique([platform, externalAccountId])
+  @@map("sns_connections")
+}
+
+// Meta 데이터 삭제 콜백의 confirmation_code로 처리 상태를 조회하게 한다(2단계가 쓴다).
+model SnsDataDeletionRequest {
+  id                String      @id @default(uuid()) @db.Uuid
+  platform          SnsPlatform
+  externalAccountId String      @map("external_account_id")
+  confirmationCode  String      @unique @map("confirmation_code")
+  completedAt       DateTime?   @map("completed_at") @db.Timestamptz(3)
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt         DateTime?   @map("deleted_at") @db.Timestamptz(3)
+
+  @@map("sns_data_deletion_requests")
 }
 
 model CancelRequest {

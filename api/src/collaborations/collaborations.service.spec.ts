@@ -206,6 +206,8 @@ function collaboration(over: Partial<Collaboration> = {}): Collaboration {
     submitDueAt: new Date(T0.getTime() + 14 * DAY),
     submittedUrl: null,
     submittedAt: null,
+    platform: null,
+    postKey: null,
     countingEndsAt: null,
     haltedReason: null,
     stageBeforeHalt: null,

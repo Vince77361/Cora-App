@@ -1,6 +1,17 @@
 import { ConfigService } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
+import { Clock } from '../common/clock';
 import { SecretBox } from '../common/crypto/secret-box';
-import { snsSecretBoxProvider, SNS_SECRET_BOX } from './sns-metrics.module';
+import { PlatformMetricsPort } from '../integrations/platform-metrics';
+import { PrismaService } from '../prisma/prisma.service';
+import { SnsConnectionsReader } from './sns-connections.reader';
+import { SnsConnectionsRepository } from './sns-connections.repository';
+import { SnsMetricsService } from './sns-metrics.service';
+import {
+  SnsMetricsModule,
+  snsSecretBoxProvider,
+  SNS_SECRET_BOX,
+} from './sns-metrics.module';
 
 function boxFor(values: Record<string, string | undefined>): SecretBox {
   const config = {
@@ -30,5 +41,43 @@ describe('snsSecretBoxProvider', () => {
   it('is not configured when SNS_TOKEN_KEY is missing, even if PAYOUT_ACCOUNT_KEY is set', () => {
     expect(boxFor({ PAYOUT_ACCOUNT_KEY: payout }).isConfigured()).toBe(false);
     expect(boxFor({ SNS_TOKEN_KEY: '' }).isConfigured()).toBe(false);
+  });
+});
+
+describe('SnsMetricsModule wiring', () => {
+  // 모듈 전체(IntegrationsModule 등)를 띄우지 않고, 모듈이 선언한 providers만 가짜 이웃과 함께 조립한다.
+  async function assemble() {
+    const declared = Reflect.getMetadata(
+      'providers',
+      SnsMetricsModule,
+    ) as unknown[];
+    const config = {
+      get: (key: string) =>
+        key === 'SNS_TOKEN_KEY' ? Buffer.alloc(32, 1).toString('base64') : '',
+    };
+    return Test.createTestingModule({
+      providers: [
+        ...(declared as never[]),
+        { provide: ConfigService, useValue: config },
+        { provide: PrismaService, useValue: { snsConnection: {} } },
+        { provide: PlatformMetricsPort, useValue: {} },
+        { provide: Clock, useValue: { now: () => new Date() } },
+      ],
+    }).compile();
+  }
+
+  it('resolves SnsMetricsService with the repository behind SnsConnectionsReader', async () => {
+    const moduleRef = await assemble();
+    const reader = moduleRef.get(SnsConnectionsReader);
+    expect(reader).toBeInstanceOf(SnsConnectionsRepository);
+    // useExisting이라 저장소는 하나뿐이다.
+    expect(moduleRef.get(SnsConnectionsRepository)).toBe(reader);
+    expect(moduleRef.get(SnsMetricsService)).toBeInstanceOf(SnsMetricsService);
+  });
+
+  it('exports only SnsMetricsService', () => {
+    expect(Reflect.getMetadata('exports', SnsMetricsModule)).toEqual([
+      SnsMetricsService,
+    ]);
   });
 });

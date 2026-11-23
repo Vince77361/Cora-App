@@ -124,6 +124,8 @@ function collaboration(over: Partial<Collaboration> = {}): Collaboration {
     submitDueAt: null,
     submittedUrl: 'https://www.instagram.com/reel/C8abc123/',
     submittedAt: SUBMITTED,
+    platform: null,
+    postKey: null,
     countingEndsAt: ENDS,
     haltedReason: null,
     stageBeforeHalt: null,
