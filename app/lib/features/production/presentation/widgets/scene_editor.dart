@@ -136,6 +136,7 @@ class _SceneEditorState extends State<SceneEditor> {
     final scene = widget.scenes[index];
     final card = _SceneCard(
       index: index,
+      tone: _toneOf(scene),
       name: scene.name,
       controller: widget.editable ? _controllers[scene.id] : null,
       height: _cardHeight,
@@ -187,6 +188,7 @@ class _SceneEditorState extends State<SceneEditor> {
                     width: _feedbackWidth(context),
                     child: _SceneCard(
                       index: index,
+                      tone: _toneOf(scene),
                       name: scene.name,
                       controller: null,
                       height: _cardHeight,
@@ -204,6 +206,10 @@ class _SceneEditorState extends State<SceneEditor> {
                   right: 0,
                   child: _RemoveButton(
                     onTap: () => widget.onRemove?.call(index),
+                    // 밝은 바탕 카드는 라이트 글자색을, 나머지는 `surface` 위의 보조색을 쓴다.
+                    color: _toneOf(scene) == _SceneTone.plain
+                        ? context.colors.textSecondary
+                        : CoraProductionTokens.onSceneNumber,
                   ),
                 ),
             ],
@@ -220,11 +226,21 @@ class _SceneEditorState extends State<SceneEditor> {
   }
 }
 
-/// 카드 하나. 처음 두 장은 캔버스의 `세안`·`옷 고르기` 모양(따뜻한 바탕과 동그라미, 차가운 바탕과 사람 모양)이고
-/// 나머지는 `surface` 바탕이다(캔버스의 세 번째 카드가 얹은 사진은 실제 장면에 없다).
+/// 카드 바탕의 모양. 캔버스의 `세안`(따뜻한 바탕과 동그라미)·`옷 고르기`(차가운 바탕과 사람 모양) 카드와 같은
+/// 모양이 처음 두 장면에 붙고, 나머지는 `surface` 바탕이다(캔버스의 세 번째 카드가 얹은 사진은 실제 장면에 없다).
+/// 장면 번호표(`SceneDraft.id`)로 정하므로 순서를 바꿔도 모양이 장면을 따라간다.
+enum _SceneTone { warm, cool, plain }
+
+_SceneTone _toneOf(SceneDraft scene) => switch (scene.id) {
+  0 => _SceneTone.warm,
+  1 => _SceneTone.cool,
+  _ => _SceneTone.plain,
+};
+
 class _SceneCard extends StatelessWidget {
   const _SceneCard({
     required this.index,
+    required this.tone,
     required this.name,
     required this.controller,
     required this.height,
@@ -233,6 +249,7 @@ class _SceneCard extends StatelessWidget {
   });
 
   final int index;
+  final _SceneTone tone;
   final String name;
 
   /// 있으면 이름이 입력 칸이다. 없으면 읽기 전용 글자다.
@@ -244,8 +261,8 @@ class _SceneCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final warm = index == 0;
-    final cool = index == 1;
+    final warm = tone == _SceneTone.warm;
+    final cool = tone == _SceneTone.cool;
     final onLight = warm || cool;
     final background = warm
         ? CoraProductionTokens.sceneWarm
@@ -343,8 +360,17 @@ class _SceneCard extends StatelessWidget {
                             ),
                             FilteringTextInputFormatter.deny(RegExp(r'[\r\n]')),
                           ],
-                          decoration: const InputDecoration.collapsed(
-                            hintText: null,
+                          // 앱 테마의 입력 칸 바탕·테두리가 얹히지 않게 모두 끈다(캔버스는 글자만 있다).
+                          decoration: const InputDecoration(
+                            isCollapsed: true,
+                            filled: false,
+                            contentPadding: EdgeInsets.zero,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            disabledBorder: InputBorder.none,
+                            errorBorder: InputBorder.none,
+                            focusedErrorBorder: InputBorder.none,
                           ),
                         ),
                 ),
@@ -376,9 +402,10 @@ class _DragFeedback extends StatelessWidget {
 
 /// 카드 오른쪽 위 `×`(캔버스 밖): 눌림 범위 44, 모양은 14.
 class _RemoveButton extends StatelessWidget {
-  const _RemoveButton({required this.onTap});
+  const _RemoveButton({required this.onTap, required this.color});
 
   final VoidCallback onTap;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -391,13 +418,13 @@ class _RemoveButton extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: const SizedBox(
+          child: SizedBox(
             width: 36,
             height: 36,
             child: Center(
               child: CustomPaint(
-                size: Size.square(12),
-                painter: _CrossPainter(),
+                size: const Size.square(10),
+                painter: _CrossPainter(color),
               ),
             ),
           ),
@@ -408,21 +435,23 @@ class _RemoveButton extends StatelessWidget {
 }
 
 class _CrossPainter extends CustomPainter {
-  const _CrossPainter();
+  const _CrossPainter(this.color);
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = CoraProductionTokens.onSceneNumber
+      ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
+      ..strokeWidth = 1.8
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(Offset.zero, Offset(size.width, size.height), paint);
     canvas.drawLine(Offset(size.width, 0), Offset(0, size.height), paint);
   }
 
   @override
-  bool shouldRepaint(_CrossPainter old) => false;
+  bool shouldRepaint(_CrossPainter old) => old.color != color;
 }
 
 /// `장면 더하기`(캔버스 밖): `surface` 알약, 글자 14 / 500.
