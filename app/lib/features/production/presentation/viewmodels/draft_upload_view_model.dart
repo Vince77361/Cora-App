@@ -417,17 +417,26 @@ class DraftUploadViewModel extends AsyncNotifier<DraftUploadState> {
     if (_disposed || s == null || s.started) return;
     _files = session.files;
     _done = {...session.done};
-    final total = <String, int>{
-      for (final e in session.files.entries)
-        e.key: await File(e.value).length(),
-    };
+    final total = <String, int>{};
+    try {
+      for (final e in session.files.entries) {
+        total[e.key] = await File(e.value).length();
+      }
+    } on FileSystemException {
+      // 있는지 본 뒤에 파일이 사라졌다. 이어 올릴 수 없으니 세션을 버리고 새로 올리게 둔다.
+      await _sessions.clear(stored.draftId);
+      return;
+    }
     if (!ref.mounted) return;
     state = AsyncData(
       s.copyWith(
         phase: UploadPhase.uploading,
         draftId: stored.draftId,
         version: stored.version,
-        sent: {for (final id in total.keys) id: 0},
+        // 이미 끝난 파일은 보낸 바이트를 전체로 잡아 진행률이 실제보다 낮게 보이지 않는다.
+        sent: {
+          for (final id in total.keys) id: _done.contains(id) ? total[id]! : 0,
+        },
         total: total,
       ),
     );

@@ -92,12 +92,17 @@ class InMemoryDraftUploadSessionStore implements DraftUploadSessionStore {
 class InMemoryUploadRecordStore implements UploadRecordStore {
   final records = <String, UploadRecord>{};
 
+  /// 쓰기가 이만큼 걸린다(느린 저장소에서 취소와 쓰기가 겹치는 경우).
+  Duration writeDelay = Duration.zero;
+
   @override
   Future<UploadRecord?> read(String fileId) async => records[fileId];
 
   @override
-  Future<void> write(String fileId, UploadRecord record) async =>
-      records[fileId] = record;
+  Future<void> write(String fileId, UploadRecord record) async {
+    if (writeDelay > Duration.zero) await Future<void>.delayed(writeDelay);
+    records[fileId] = record;
+  }
 
   @override
   Future<void> clear(String fileId) async => records.remove(fileId);

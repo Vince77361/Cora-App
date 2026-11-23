@@ -297,6 +297,9 @@ void main() {
       await _until(() => rig.uploader.started.isNotEmpty);
 
       expect(rig.uploader.started.map((s) => s.target.fileId), ['file-2']);
+    // 이미 끝난 파일은 보낸 바이트가 전체로 잡혀 진행률이 실제보다 낮게 보이지 않는다.
+    expect(rig.state.sent['file-1'], 3);
+    expect(rig.state.percent, 60);
     },
   );
 

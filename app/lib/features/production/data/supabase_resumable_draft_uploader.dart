@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -37,9 +38,12 @@ class SupabaseResumableDraftUploader implements DraftUploader {
     required ConnectivityMonitor connectivity,
     required TokenReissuer reissue,
     this.chunkSize = defaultChunkSize,
-    this.requestTimeout = const Duration(seconds: 60),
+    this.requestTimeout = const Duration(seconds: 30),
     this.retryInterval = const Duration(seconds: 10),
     this.maxServerRetries = 5,
+    this.minBytesPerSecond = 32 * 1024,
+    this.maxTokenRetries = 2,
+    this.maxMismatches = 3,
   }) : _client = client,
        _store = store,
        _connectivity = connectivity,
@@ -56,6 +60,9 @@ class SupabaseResumableDraftUploader implements DraftUploader {
   final ConnectivityMonitor _connectivity;
   final TokenReissuer _reissue;
   final int chunkSize;
+
+  /// 요청 하나에 주는 기본 제한시간. 조각을 보내는 요청에는 조각 크기를 [minBytesPerSecond]로 나눈 시간을 더한다
+  /// (6MB가 느린 회선에서 끝내 안 끝나는 일이 없게).
   final Duration requestTimeout;
 
   /// 연결이 그대로인데 요청이 실패했을 때(서버 쪽 일시 오류) 다시 해 보기 전에 기다리는 시간.
@@ -63,6 +70,15 @@ class SupabaseResumableDraftUploader implements DraftUploader {
 
   /// 서버가 5xx로 연달아 답할 때 포기하기까지 횟수.
   final int maxServerRetries;
+
+  /// 조각 하나에 줄 제한시간을 정하는 최소 속도(바이트/초). 기본 32KiB/s라 6MB 조각은 30초 + 192초를 받는다.
+  final int minBytesPerSecond;
+
+  /// 진행 없이 토큰을 새로 받는 연속 횟수의 한도. 새 토큰도 거절되면(헤더 가정이 틀린 경우) 여기서 멈춘다.
+  final int maxTokenRetries;
+
+  /// 진행 없이 위치가 어긋나는 연속 횟수의 한도.
+  final int maxMismatches;
 
   final _jobs = <String, _Job>{};
 
@@ -118,6 +134,8 @@ class SupabaseResumableDraftUploader implements DraftUploader {
       var offset = record?.offset ?? 0;
       var restarts = 0;
       var serverFailures = 0;
+      var tokenRetries = 0;
+      var mismatches = 0;
       // 같은 멈춤 알림을 연달아 내보내지 않는다(연결이 안 돌아오는 동안 다시 해 보는 바퀴마다).
       var paused = false;
       yield progress(offset, total, UploadState.running);
@@ -127,10 +145,15 @@ class SupabaseResumableDraftUploader implements DraftUploader {
           if (!await _connectivity.isOnline()) throw const _Offline();
           var active = url;
           if (active == null) {
-            active = await _guard<String>(job, _create(target, total));
+            active = await _guard<String>(
+              job,
+              (abort) => _create(target, total, abort),
+            );
             url = active;
             offset = 0;
-            await _store.write(
+            tokenRetries = 0;
+            await _persist(
+              job,
               fileId,
               UploadRecord(url: active, totalBytes: total, offset: 0),
             );
@@ -138,10 +161,14 @@ class SupabaseResumableDraftUploader implements DraftUploader {
             yield progress(0, total, UploadState.running);
           } else {
             // 이어 올릴 때는 늘 서버가 가진 위치부터다(보낸 조각이 닿았는지 모를 수 있다).
-            final serverOffset = await _guard<int>(job, _head(active, target));
+            final serverOffset = await _guard<int>(
+              job,
+              (abort) => _head(active!, target, abort),
+            );
             if (serverOffset != offset) {
               offset = serverOffset;
-              await _store.write(
+              await _persist(
+                job,
                 fileId,
                 UploadRecord(url: active, totalBytes: total, offset: offset),
               );
@@ -155,12 +182,18 @@ class SupabaseResumableDraftUploader implements DraftUploader {
                 ? total - offset
                 : chunkSize;
             final chunk = await _read(file, offset, length);
+            final sentFrom = offset;
             offset = await _guard<int>(
               job,
-              _patch(active, target, offset, chunk),
+              (abort) => _patch(active!, target, sentFrom, chunk, abort),
+              bytes: chunk.length,
             );
+            // 위치가 앞으로 갔다: 진행이다. 연속 실패 셈을 모두 되돌린다.
             serverFailures = 0;
-            await _store.write(
+            tokenRetries = 0;
+            mismatches = 0;
+            await _persist(
+              job,
               fileId,
               UploadRecord(url: active, totalBytes: total, offset: offset),
             );
@@ -178,6 +211,12 @@ class SupabaseResumableDraftUploader implements DraftUploader {
           }
           await _waitForConnection(job);
         } on _TokenExpired {
+          // 진행 없이 연달아 거절되면 새 토큰도 소용없다(헤더 가정이 틀렸거나 토큰이 경로와 맞지 않음).
+          if (tokenRetries >= maxTokenRetries) {
+            yield progress(offset, total, UploadState.failed);
+            return;
+          }
+          tokenRetries++;
           final fresh = await _reissueOrNull(target);
           if (fresh == null) {
             yield progress(offset, total, UploadState.failed);
@@ -196,7 +235,13 @@ class SupabaseResumableDraftUploader implements DraftUploader {
           paused = false;
           yield progress(0, total, UploadState.running);
         } on _OffsetMismatch {
-          // 보낸 위치가 서버와 어긋났다. 다음 바퀴의 HEAD가 서버의 위치로 맞춘다.
+          // 보낸 위치가 서버와 어긋났다. 다음 바퀴의 HEAD가 서버의 위치로 맞추지만, 진행 없이 되풀이되면 포기하고 그
+          // 사이에는 쉰다(바쁜 루프가 아니게).
+          if (++mismatches > maxMismatches) {
+            yield progress(offset, total, UploadState.failed);
+            return;
+          }
+          await _waitForConnection(job, retryOnly: true);
         } on _ServerTrouble {
           if (++serverFailures > maxServerRetries) {
             yield progress(offset, total, UploadState.failed);
@@ -226,27 +271,44 @@ class SupabaseResumableDraftUploader implements DraftUploader {
     }
   }
 
-  /// 요청 하나를 연결 끊김·취소와 겨룬다. 끊기면 [_Offline]을 던져 위에서 일시 정지로 바꾼다.
-  Future<T> _guard<T>(_Job job, Future<T> request) async {
-    final guarded = request.timeout(
-      requestTimeout,
-      onTimeout: () => throw const _Offline(),
-    );
+  /// 요청 하나를 제한시간·연결 끊김·취소와 겨룬다. 끊기면 [_Offline]을 던져 위에서 일시 정지로 바꾼다. 포기한 요청은
+  /// `abort` 신호로 실제로 끊는다(`http`의 `AbortableRequest`): 끊지 않으면 앞 요청이 서버에서 계속 돌아 다음 요청과
+  /// 겹친다. [bytes]는 보내는 바이트로, 제한시간에 크기만큼 더한다.
+  Future<T> _guard<T>(
+    _Job job,
+    Future<T> Function(Future<void> abort) request, {
+    int bytes = 0,
+  }) async {
+    final abort = Completer<void>();
+    final limit =
+        requestTimeout +
+        Duration(milliseconds: bytes * 1000 ~/ math.max(1, minBytesPerSecond));
     try {
+      final guarded = request(
+        abort.future,
+      ).timeout(limit, onTimeout: () => throw const _Offline());
       return await Future.any<T>([
         guarded,
         job.offlineSignal.future.then<T>((_) => throw const _Offline()),
         job.cancelSignal.future.then<T>((_) => throw const _Cancelled()),
       ]);
-    } on SocketException {
-      throw const _Offline();
-    } on http.ClientException {
-      throw const _Offline();
-    } on TimeoutException {
-      throw const _Offline();
-    } on HandshakeException {
-      throw const _Offline();
+    } catch (error) {
+      if (!abort.isCompleted) abort.complete();
+      if (error is SocketException ||
+          error is http.ClientException ||
+          error is TimeoutException ||
+          error is HandshakeException) {
+        throw const _Offline();
+      }
+      rethrow;
     }
+  }
+
+  /// 기록을 쓴다. 취소됐으면 쓰지 않고, 쓰는 사이 취소됐으면 남은 기록을 지운다.
+  Future<void> _persist(_Job job, String fileId, UploadRecord record) async {
+    if (job.cancelled) return;
+    await _store.write(fileId, record);
+    if (job.cancelled) await _store.clear(fileId);
   }
 
   /// 연결이 돌아오거나 [retryInterval]이 지나기를 기다린다. [retryOnly]면 연결 알림은 보지 않고 시간만 기다린다.
@@ -281,29 +343,41 @@ class SupabaseResumableDraftUploader implements DraftUploader {
     'x-signature': target.token,
   };
 
-  /// 응답 상태를 우리 판단으로 바꾼다. **가정**: 만료·권한 없음은 401/403, 올리기를 모름은 404/410, 위치 어긋남은 409.
+  /// 응답 상태를 우리 판단으로 바꾼다. **가정**: 만료·권한 없음은 401/403, 올리기를 모름은 404/410, 위치 어긋남은 409, 서버 일시 문제는 408/423/429/5xx.
   void _statusKind(http.BaseResponse r) {
     final s = r.statusCode;
     if (s >= 200 && s < 300) return;
     if (s == 401 || s == 403) throw const _TokenExpired();
     if (s == 404 || s == 410) throw const _UploadGone();
     if (s == 409) throw const _OffsetMismatch();
-    if (s == 429 || s >= 500) throw const _ServerTrouble();
+    // 408(요청 시간 초과), 423(같은 올리기가 아직 처리 중), 429, 5xx는 서버 쪽 일시 문제다.
+    if (s == 408 || s == 423 || s == 429 || s >= 500) {
+      throw const _ServerTrouble();
+    }
     throw const _Rejected();
   }
 
-  Future<String> _create(UploadTarget target, int total) async {
-    final request = http.Request('POST', Uri.parse(target.endpoint))
-      ..headers.addAll({
-        ..._headers(target),
-        'Upload-Length': '$total',
-        'Upload-Metadata': _metadata({
-          'bucketName': bucket,
-          'objectName': target.path,
-          'contentType': target.contentType,
-          'cacheControl': '3600',
-        }),
-      });
+  Future<String> _create(
+    UploadTarget target,
+    int total,
+    Future<void> abort,
+  ) async {
+    final request =
+        http.AbortableRequest(
+            'POST',
+            Uri.parse(target.endpoint),
+            abortTrigger: abort,
+          )
+          ..headers.addAll({
+            ..._headers(target),
+            'Upload-Length': '$total',
+            'Upload-Metadata': _metadata({
+              'bucketName': bucket,
+              'objectName': target.path,
+              'contentType': target.contentType,
+              'cacheControl': '3600',
+            }),
+          });
     final response = await _client.send(request);
     await response.stream.drain<void>();
     try {
@@ -311,15 +385,29 @@ class SupabaseResumableDraftUploader implements DraftUploader {
     } on _UploadGone {
       // 만들기에서 404/410은 주소가 틀렸다는 뜻이라 되풀이해도 소용없다.
       throw const _Rejected();
+    } on _OffsetMismatch {
+      // 만들기의 409는 같은 객체가 이미 있다는 뜻이다. 되풀이해도 소용없다.
+      throw const _Rejected();
     }
     final location = response.headers['location'];
     if (location == null || location.isEmpty) throw const _Rejected();
-    return Uri.parse(target.endpoint).resolve(location).toString();
+    final endpoint = Uri.parse(target.endpoint);
+    final resolved = endpoint.resolve(location);
+    // 서명 토큰을 다른 곳으로 보내지 않는다: 올리기 주소는 만들기 주소와 같은 출처여야 한다.
+    if (resolved.scheme != endpoint.scheme ||
+        resolved.host != endpoint.host ||
+        resolved.port != endpoint.port) {
+      throw const _Rejected();
+    }
+    return resolved.toString();
   }
 
-  Future<int> _head(String url, UploadTarget target) async {
-    final request = http.Request('HEAD', Uri.parse(url))
-      ..headers.addAll(_headers(target));
+  Future<int> _head(String url, UploadTarget target, Future<void> abort) async {
+    final request = http.AbortableRequest(
+      'HEAD',
+      Uri.parse(url),
+      abortTrigger: abort,
+    )..headers.addAll(_headers(target));
     final response = await _client.send(request);
     await response.stream.drain<void>();
     _statusKind(response);
@@ -333,20 +421,22 @@ class SupabaseResumableDraftUploader implements DraftUploader {
     UploadTarget target,
     int offset,
     Uint8List chunk,
+    Future<void> abort,
   ) async {
-    final request = http.Request('PATCH', Uri.parse(url))
-      ..headers.addAll({
-        ..._headers(target),
-        'Content-Type': 'application/offset+octet-stream',
-        'Upload-Offset': '$offset',
-      })
-      ..bodyBytes = chunk;
+    final request =
+        http.AbortableRequest('PATCH', Uri.parse(url), abortTrigger: abort)
+          ..headers.addAll({
+            ..._headers(target),
+            'Content-Type': 'application/offset+octet-stream',
+            'Upload-Offset': '$offset',
+          })
+          ..bodyBytes = chunk;
     final response = await _client.send(request);
     await response.stream.drain<void>();
     _statusKind(response);
     final next = int.tryParse(response.headers['upload-offset'] ?? '');
-    // 서버가 새 위치를 안 주면 보낸 만큼 받았다고 보지 않고 다음 바퀴의 HEAD로 확인한다.
-    if (next == null) throw const _OffsetMismatch();
+    // 서버가 새 위치를 안 주거나 위치가 앞으로 가지 않았으면 받았다고 보지 않고 어긋남으로 센다(다음 바퀴의 HEAD가 확인).
+    if (next == null || next <= offset) throw const _OffsetMismatch();
     return next;
   }
 
