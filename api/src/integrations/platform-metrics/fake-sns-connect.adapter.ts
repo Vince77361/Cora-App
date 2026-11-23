@@ -1,0 +1,114 @@
+import { Clock } from '../../common/clock';
+import {
+  SnsPersonalAccountError,
+  SnsTokenExpiredError,
+} from './platform-metrics.port';
+import { SnsConnectPort, SnsTokenSet } from './sns-connect.port';
+import { ApiMetricPlatform } from './sns-platform';
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+const ACCESS_PREFIX = 'fake:';
+const REFRESH_PREFIX = 'fakerefresh:';
+
+// 설계 5.4의 최소 권한 목록. 지표 읽기에 필요한 것만 요청한다.
+const SCOPES: Record<ApiMetricPlatform, string[]> = {
+  INSTAGRAM: ['instagram_business_basic', 'instagram_business_manage_insights'],
+  THREADS: ['threads_basic', 'threads_manage_insights'],
+  TIKTOK: ['user.info.basic', 'video.list'],
+};
+
+// 가짜 SNS 계정 연결: 사용자가 입력한 코드가 그대로 계정 아이디가 된다(기존 가짜 인스타그램과 같다).
+// 인스타그램 코드에 personal이 들어 있으면 개인 계정을, 토큰에 expired가 들어 있으면 만료를 흉내 낸다.
+export class FakeSnsConnectAdapter extends SnsConnectPort {
+  constructor(private readonly clock: Clock) {
+    super();
+  }
+
+  beginConnect(
+    platform: ApiMetricPlatform,
+    creatorId: string,
+  ): Promise<{ connectUrl: string }> {
+    return Promise.resolve({
+      connectUrl: `https://fake.cora.invalid/connect/${platform.toLowerCase()}?creator=${creatorId}`,
+    });
+  }
+
+  completeConnect(
+    platform: ApiMetricPlatform,
+    // 가짜는 크리에이터를 구분하지 않아 값을 쓰지 않는다.
+    _creatorId: string,
+    code: string,
+  ): Promise<{
+    externalAccountId: string;
+    handle: string;
+    token: SnsTokenSet;
+    scopes: string[];
+  }> {
+    if (platform === 'INSTAGRAM' && code.toLowerCase().includes('personal')) {
+      return Promise.reject(new SnsPersonalAccountError());
+    }
+    return Promise.resolve({
+      externalAccountId: `fake-${platform.toLowerCase()}-${code}`,
+      handle: code,
+      token: this.issue(
+        platform,
+        `${ACCESS_PREFIX}${code}`,
+        platform === 'TIKTOK' ? `${REFRESH_PREFIX}${code}` : null,
+      ),
+      scopes: [...SCOPES[platform]],
+    });
+  }
+
+  refresh(
+    platform: ApiMetricPlatform,
+    token: SnsTokenSet,
+  ): Promise<SnsTokenSet> {
+    if (token.accessToken.toLowerCase().includes('expired')) {
+      return Promise.reject(new SnsTokenExpiredError());
+    }
+    if (platform !== 'TIKTOK') {
+      // 인스타그램·스레드 장기 토큰은 같은 토큰의 만료만 60일 뒤로 늘어난다.
+      return Promise.resolve(this.issue(platform, token.accessToken, null));
+    }
+    // 틱톡은 갱신 토큰 없이는 갱신할 수 없다(이미 만료된 연결과 같다).
+    if (token.refreshToken === null) {
+      return Promise.reject(new SnsTokenExpiredError());
+    }
+    // 틱톡은 갱신할 때마다 새 refresh token이 오고 옛 것은 즉시 무효다(설계 2.3).
+    // 시각이 같아도 직전 값과 달라지도록 갱신 횟수를 값 끝에 센다.
+    return Promise.resolve(
+      this.issue(
+        platform,
+        token.accessToken,
+        nextRefreshToken(token.refreshToken),
+      ),
+    );
+  }
+
+  // 가짜는 아무것도 지울 게 없어 항상 성공한다.
+  revoke(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  private issue(
+    platform: ApiMetricPlatform,
+    accessToken: string,
+    refreshToken: string | null,
+  ): SnsTokenSet {
+    const now = this.clock.now().getTime();
+    const tiktok = platform === 'TIKTOK';
+    return {
+      accessToken,
+      refreshToken,
+      accessExpiresAt: new Date(now + (tiktok ? DAY_MS : 60 * DAY_MS)),
+      refreshExpiresAt: tiktok ? new Date(now + 365 * DAY_MS) : null,
+    };
+  }
+}
+
+// `fakerefresh:{code}` → `fakerefresh:{code}#1` → `#2` …
+function nextRefreshToken(current: string): string {
+  const match = /^(.*)#(\d+)$/.exec(current);
+  return match ? `${match[1]}#${Number(match[2]) + 1}` : `${current}#1`;
+}
