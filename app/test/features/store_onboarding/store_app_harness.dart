@@ -17,7 +17,7 @@ import 'fake_content_draft_repository.dart';
 import 'fake_store_repository.dart';
 
 /// 로그인한 가게 사장님으로 실제 [CoraApp]을 띄운다. 첫 화면은 진입 규칙이 고른다(가게가 없으면
-/// 링크 입력, 등록 중이면 저장된 단계, 공개됐으면 사장님 홈).
+/// 네이버에서 내 가게 찾기, 등록 중이면 저장된 단계, 공개됐으면 사장님 홈).
 Future<void> pumpStoreApp(
   WidgetTester tester, {
   FakeStoreRepository? stores,
@@ -46,6 +46,29 @@ Future<void> pumpStoreApp(
       shareLauncherProvider.overrideWithValue(share ?? FakeShareLauncher()),
     ],
   );
+}
+
+/// 가게가 없는 사장님이 네이버 찾기(N1) 아래 `링크로 시작하기`로 링크 입력(A2)을 연 상태로 띄운다.
+Future<void> pumpStoreLinksApp(
+  WidgetTester tester, {
+  FakeStoreRepository? stores,
+  FakeContentDraftRepository? drafts,
+  FakeServerConfigRepository? config,
+  FakePhotoPicker? picker,
+  FakePhotoUploader? uploader,
+  FakeShareLauncher? share,
+}) async {
+  await pumpStoreApp(
+    tester,
+    stores: stores,
+    drafts: drafts,
+    config: config,
+    picker: picker,
+    uploader: uploader,
+    share: share,
+  );
+  await tester.tapOnText(find.textRange.ofSubstring('링크로 시작하기'));
+  await tester.pumpAndSettle();
 }
 
 /// 쌓인 화면 가운데 맨 위 화면의 경로. `push`한 화면은 `currentPath`(아래 화면의 주소)에 나오지

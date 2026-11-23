@@ -28,7 +28,7 @@ Future<void> _openManual(
   FakePhotoPicker? picker,
   FakePhotoUploader? uploader,
 }) async {
-  await pumpStoreApp(
+  await pumpStoreLinksApp(
     tester,
     stores: stores ?? FakeStoreRepository(),
     picker: picker,
@@ -66,7 +66,7 @@ void main() {
     tester,
   ) async {
     final stores = FakeStoreRepository()..analysisFails = true;
-    await pumpStoreApp(tester, stores: stores);
+    await pumpStoreLinksApp(tester, stores: stores);
     await tester.enterText(
       find.byKey(ValueKey('storeLinks.${SourceLinkKind.naverMap.name}')),
       'naver.me/fail',

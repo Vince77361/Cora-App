@@ -10,7 +10,7 @@ import 'app_routes.dart';
 /// 고른 직후, 그리고 자기 역할의 홈(`/store`, `/creator`)을 열 때 라우터가 부른다.
 ///
 /// 규칙(설계 2번 계획):
-/// - 가게: 가게가 없으면 `/store/onboarding/links`, 초안(`DRAFT`)이면 진행 단계에 따라
+/// - 가게: 가게가 없으면 `/store/onboarding/search`, 초안(`DRAFT`)이면 진행 단계에 따라
 ///   `/store/onboarding/page`(PAGE)·`/store/onboarding/drafts`(DRAFTS)·`/store/onboarding/terms`
 ///   (TERMS), 공개됐으면 `/store`.
 /// - 크리에이터: 프로필이 없으면 `/creator/profile/setup`, 있으면 `/creator`.

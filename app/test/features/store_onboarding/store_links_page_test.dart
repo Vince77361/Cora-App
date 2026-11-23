@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/load_app_fonts.dart';
-import '../../support/pump_cora_app.dart';
 import 'fake_store_repository.dart';
 import 'store_app_harness.dart';
 
@@ -34,9 +33,9 @@ void main() {
 
   testWidgets('shows the canvas copy on the link step', (tester) async {
     final semantics = tester.ensureSemantics();
-    await pumpStoreApp(tester);
+    await pumpStoreLinksApp(tester);
 
-    expect(currentPath(tester), AppRoutes.storeOnboardingLinks);
+    expect(topPath(tester), AppRoutes.storeOnboardingLinks);
     expect(find.byType(StoreLinksPage), findsOneWidget);
     expect(find.text('가게 등록'), findsNothing);
     expect(find.bySemanticsLabel(RegExp('^가게 등록')), findsOneWidget);
@@ -66,7 +65,7 @@ void main() {
   testWidgets(
     'A2 shows the four link fields in canvas order and the new wording',
     (tester) async {
-      await pumpStoreApp(tester);
+      await pumpStoreLinksApp(tester);
 
       final labels = [
         '네이버 지도',
@@ -85,7 +84,7 @@ void main() {
   );
 
   testWidgets('A2 enables the button with a single link', (tester) async {
-    await pumpStoreApp(tester);
+    await pumpStoreLinksApp(tester);
     expect(_createAction(tester), isNull);
 
     await _type(tester, SourceLinkKind.catchtable, 'app.catchtable.co.kr/abc');
@@ -95,7 +94,7 @@ void main() {
 
   testWidgets('A2 accepts a naver blog url as a review post', (tester) async {
     final stores = FakeStoreRepository();
-    await pumpStoreApp(tester, stores: stores);
+    await pumpStoreLinksApp(tester, stores: stores);
 
     await _type(tester, SourceLinkKind.reviewPost, 'blog.naver.com/shop/123');
     expect(_createAction(tester), isNotNull);
@@ -111,7 +110,7 @@ void main() {
   });
 
   testWidgets('A2 rejects a review post on another host', (tester) async {
-    await pumpStoreApp(tester);
+    await pumpStoreLinksApp(tester);
 
     await _type(tester, SourceLinkKind.reviewPost, 'https://example.com/post');
     await tester.testTextInput.receiveAction(TextInputAction.next);
@@ -124,7 +123,7 @@ void main() {
   testWidgets('create button is disabled until one link is entered', (
     tester,
   ) async {
-    await pumpStoreApp(tester);
+    await pumpStoreLinksApp(tester);
     expect(_createAction(tester), isNull);
 
     await _type(tester, SourceLinkKind.naverMap, 'naver.me/abc');
@@ -133,7 +132,7 @@ void main() {
   });
 
   testWidgets('shows a hint under a link on the wrong host', (tester) async {
-    await pumpStoreApp(tester);
+    await pumpStoreLinksApp(tester);
 
     await _type(tester, SourceLinkKind.naverMap, 'https://example.com/shop');
     // 입력 칸을 떠나면(다음 칸으로) 안내가 나온다. 입력하는 도중에는 깜빡이지 않는다.
@@ -150,7 +149,7 @@ void main() {
   });
 
   testWidgets('hints use the service name of each field', (tester) async {
-    await pumpStoreApp(tester);
+    await pumpStoreLinksApp(tester);
 
     await _type(tester, SourceLinkKind.catchtable, 'https://naver.me/abc');
     await tester.testTextInput.receiveAction(TextInputAction.next);
@@ -165,7 +164,7 @@ void main() {
 
   testWidgets('goes to the store page after analysis', (tester) async {
     final stores = FakeStoreRepository();
-    await pumpStoreApp(tester, stores: stores);
+    await pumpStoreLinksApp(tester, stores: stores);
 
     await _type(tester, SourceLinkKind.naverMap, 'naver.me/abc');
     await tester.tap(find.text('가게 페이지 만들기'));
@@ -183,7 +182,7 @@ void main() {
     tester,
   ) async {
     final stores = FakeStoreRepository()..holdAnalyze = Completer<void>();
-    await pumpStoreApp(tester, stores: stores);
+    await pumpStoreLinksApp(tester, stores: stores);
 
     await _type(tester, SourceLinkKind.naverMap, 'naver.me/abc');
     await tester.tap(find.text('가게 페이지 만들기'));
@@ -205,7 +204,7 @@ void main() {
     tester,
   ) async {
     final stores = FakeStoreRepository()..failAnalyze = true;
-    await pumpStoreApp(tester, stores: stores);
+    await pumpStoreLinksApp(tester, stores: stores);
     await _type(tester, SourceLinkKind.naverMap, 'naver.me/abc');
 
     await tester.tap(find.text('가게 페이지 만들기'));
@@ -223,7 +222,7 @@ void main() {
   testWidgets('shows the found summary when coming back from the page', (
     tester,
   ) async {
-    await pumpStoreApp(tester, stores: FakeStoreRepository());
+    await pumpStoreLinksApp(tester, stores: FakeStoreRepository());
     await _type(tester, SourceLinkKind.naverMap, 'naver.me/abc');
     await tester.tap(find.text('가게 페이지 만들기'));
     await tester.pumpAndSettle();
@@ -266,7 +265,7 @@ void main() {
       return found!;
     }
 
-    await pumpStoreApp(tester);
+    await pumpStoreLinksApp(tester);
     expect(link().style?.decoration, TextDecoration.underline);
     expect(link().style?.decorationColor, CoraColors.light.text);
     expect(CoraColors.light.text, const Color(0xFF17181C));
@@ -295,7 +294,7 @@ void main() {
                 as BoxDecoration)
             .color;
 
-    await pumpStoreApp(tester);
+    await pumpStoreLinksApp(tester);
     expect(boxColor(), CoraColors.light.surface);
 
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;

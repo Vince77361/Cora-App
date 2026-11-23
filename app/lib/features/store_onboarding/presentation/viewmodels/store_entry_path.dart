@@ -6,7 +6,7 @@ import 'my_store_view_model.dart';
 
 /// 가게 사장님이 앱에 들어올 때 처음 보여 줄 경로. 역할별 진입(`roleEntryResolverProvider`)이 부른다.
 ///
-/// - 가게가 없으면 링크 입력(A2).
+/// - 가게가 없으면 네이버에서 내 가게 찾기(N1). 링크 입력(A2)과 직접 입력(F7)은 N1 아래 링크로 간다.
 /// - 등록 중이면 저장된 단계(`onboardingStep`)의 화면에서 이어 간다.
 /// - 공개됐으면 사장님 홈.
 Future<String> storeEntryPath(Ref ref) async {
@@ -15,7 +15,7 @@ Future<String> storeEntryPath(Ref ref) async {
     ref.invalidate(myStoreViewModelProvider);
   }
   final store = await ref.read(myStoreViewModelProvider.future);
-  if (store == null) return AppRoutes.storeOnboardingLinks;
+  if (store == null) return AppRoutes.storeOnboardingSearch;
   if (store.isPublished) return AppRoutes.store;
   return switch (store.onboardingStep) {
     StoreOnboardingStep.page => AppRoutes.storeOnboardingPage,

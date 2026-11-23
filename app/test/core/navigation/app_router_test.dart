@@ -4,6 +4,7 @@ import 'package:cora/core/navigation/cora_transitions.dart';
 import 'package:cora/core/navigation/role_entry.dart';
 import 'package:cora/core/ui/cora_coming_soon_page.dart';
 import 'package:cora/features/store_onboarding/presentation/pages/store_links_page.dart';
+import 'package:cora/features/store_onboarding/presentation/pages/store_naver_search_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:cora/features/auth/presentation/pages/login_page.dart';
@@ -218,9 +219,9 @@ void main() {
     routerOf(tester).go(AppRoutes.creatorOffers);
     await tester.pumpAndSettle();
 
-    // 가게가 없는 사장님의 진입은 링크 입력(A2)이다.
-    expect(currentPath(tester), AppRoutes.storeOnboardingLinks);
-    expect(find.byType(StoreLinksPage), findsOneWidget);
+    // 가게가 없는 사장님의 진입은 네이버에서 내 가게 찾기(N1)다.
+    expect(currentPath(tester), AppRoutes.storeOnboardingSearch);
+    expect(find.byType(StoreNaverSearchPage), findsOneWidget);
   });
 
   testWidgets('sends a user without a role from a home to /role', (
@@ -388,14 +389,14 @@ void main() {
     }
 
     testWidgets(
-      'the default resolver sends a store without a saved store to the links step',
+      'the default resolver sends a store without a saved store to the naver search step',
       (tester) async {
         final container = ProviderContainer();
         addTearDown(container.dispose);
         final ref = container.read(Provider((ref) => ref));
         expect(
           await defaultRoleEntryResolver(ref, UserRole.store),
-          AppRoutes.storeOnboardingLinks,
+          AppRoutes.storeOnboardingSearch,
         );
       },
     );
@@ -590,8 +591,11 @@ void main() {
       await tester.tap(find.text('가게 링크로 시작하기'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(StoreLinksPage), findsOneWidget);
-      expect(pushedDuration(tester, StoreLinksPage), CoraMotion.pushDuration);
+      expect(find.byType(StoreNaverSearchPage), findsOneWidget);
+      expect(
+        pushedDuration(tester, StoreNaverSearchPage),
+        CoraMotion.pushDuration,
+      );
     });
 
     testWidgets('a cold start shows the entry screen with a fade', (
@@ -604,8 +608,11 @@ void main() {
         me: FakeMeRepository(role: UserRole.store),
       );
 
-      expect(find.byType(StoreLinksPage), findsOneWidget);
-      expect(pushedDuration(tester, StoreLinksPage), CoraMotion.fadeDuration);
+      expect(find.byType(StoreNaverSearchPage), findsOneWidget);
+      expect(
+        pushedDuration(tester, StoreNaverSearchPage),
+        CoraMotion.fadeDuration,
+      );
     });
 
     testWidgets('signing in shows the entry screen with a fade', (

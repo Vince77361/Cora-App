@@ -26,6 +26,8 @@ abstract final class AppRoutes {
   static const creator = '/creator';
 
   // 가게 사장님 흐름
+  /// 네이버에서 내 가게 찾기(N1~N4). 가게가 없는 사장님의 등록 첫 화면이다. A2(링크)·F7(직접 입력)은 이 위에 쌓인다.
+  static const storeOnboardingSearch = '/store/onboarding/search';
   static const storeOnboardingLinks = '/store/onboarding/links';
   static const storeOnboardingPage = '/store/onboarding/page';
   static const storeOnboardingEdit = '/store/onboarding/edit';

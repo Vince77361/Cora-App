@@ -17,10 +17,10 @@ Future<String> _entry(ProviderContainer container) => container.read(
 )(container.read(_refProvider), UserRole.store);
 
 void main() {
-  test('resumes at the links step when no store exists', () async {
+  test('sends a user without a store to the naver search screen', () async {
     final container = storeContainer();
 
-    expect(await _entry(container), AppRoutes.storeOnboardingLinks);
+    expect(await _entry(container), AppRoutes.storeOnboardingSearch);
   });
 
   test('resumes at the page step for a draft store saved at PAGE', () async {

@@ -82,6 +82,7 @@ import '../../features/store_onboarding/presentation/pages/recruit_terms_page.da
 import '../../features/store_onboarding/presentation/pages/store_edit_page.dart';
 import '../../features/store_onboarding/presentation/pages/store_manual_page.dart';
 import '../../features/store_onboarding/presentation/pages/store_links_page.dart';
+import '../../features/store_onboarding/presentation/pages/store_naver_search_page.dart';
 import '../../features/store_onboarding/presentation/pages/store_page_preview_page.dart';
 import '../config/app_config.dart';
 import '../config/app_config_provider.dart';
@@ -403,6 +404,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.store,
         pageBuilder: (context, state) =>
             _entryPage(state, const StoreHomePage()),
+      ),
+      GoRoute(
+        path: AppRoutes.storeOnboardingSearch,
+        pageBuilder: (context, state) =>
+            _entryPage(state, const StoreNaverSearchPage()),
       ),
       GoRoute(
         path: AppRoutes.storeOnboardingLinks,

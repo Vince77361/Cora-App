@@ -26,6 +26,17 @@ class StoreIconPainter extends CustomPainter {
   /// 사진 올리기 버튼의 더하기(NStoreManual): `M12 5v14M5 12h14`, 두께 2.
   const StoreIconPainter.plus(Color color) : this._(_plus, color, 2);
 
+  /// N1 안내 상자의 동그라미 느낌표(N1Search `info`): 반지름 9의 원과 `M12 11v5M12 8h.01`, 두께 2.
+  /// NStoreManual의 [info]와 점·막대 위치가 다르다.
+  const StoreIconPainter.noteInfo(Color color) : this._(_noteInfo, color, 2);
+
+  /// 결과 줄 앞의 위치 핀(N2Results `pin`): `M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z`와
+  /// 반지름 2.4의 원, 두께 2.
+  const StoreIconPainter.pin(Color color) : this._(_pin, color, 2);
+
+  /// 돋보기(N2Results `search`): 반지름 6.5의 원과 `M16 16l4.5 4.5`, 두께 2.
+  const StoreIconPainter.search(Color color) : this._(_search, color, 2);
+
   final void Function(Canvas canvas, double k, Paint paint) _draw;
   final Color color;
   final double width;
@@ -77,6 +88,35 @@ class StoreIconPainter extends CustomPainter {
     canvas.drawCircle(Offset(12 * k, 12 * k), 9 * k, paint);
     canvas.drawLine(Offset(12 * k, 7 * k), Offset(12 * k, 13 * k), paint);
     canvas.drawLine(Offset(12 * k, 16.5 * k), Offset(12 * k, 17 * k), paint);
+  }
+
+  static void _noteInfo(Canvas canvas, double k, Paint paint) {
+    canvas.drawCircle(Offset(12 * k, 12 * k), 9 * k, paint);
+    canvas.drawLine(Offset(12 * k, 11 * k), Offset(12 * k, 16 * k), paint);
+    // `h.01`은 둥근 끝으로 찍히는 점이다.
+    canvas.drawLine(Offset(12 * k, 8 * k), Offset(12.01 * k, 8 * k), paint);
+  }
+
+  static void _pin(Canvas canvas, double k, Paint paint) {
+    canvas.drawPath(
+      Path()
+        ..moveTo(12 * k, 21 * k)
+        ..cubicTo(12 * k, 21 * k, 5 * k, 14.8 * k, 5 * k, 9.5 * k)
+        ..arcToPoint(
+          Offset(19 * k, 9.5 * k),
+          radius: Radius.circular(7 * k),
+          clockwise: true,
+        )
+        ..cubicTo(19 * k, 14.8 * k, 12 * k, 21 * k, 12 * k, 21 * k)
+        ..close(),
+      paint,
+    );
+    canvas.drawCircle(Offset(12 * k, 9.5 * k), 2.4 * k, paint);
+  }
+
+  static void _search(Canvas canvas, double k, Paint paint) {
+    canvas.drawCircle(Offset(11 * k, 11 * k), 6.5 * k, paint);
+    canvas.drawLine(Offset(16 * k, 16 * k), Offset(20.5 * k, 20.5 * k), paint);
   }
 
   static void _plus(Canvas canvas, double k, Paint paint) {

@@ -16,7 +16,7 @@ import 'package:cora/features/onboarding/domain/user_role.dart';
 import 'package:cora/features/onboarding/presentation/pages/role_home_placeholder_page.dart';
 import 'package:cora/features/discovery/presentation/pages/brand_discovery_page.dart';
 import 'package:cora/features/onboarding/presentation/pages/role_select_page.dart';
-import 'package:cora/features/store_onboarding/presentation/pages/store_links_page.dart';
+import 'package:cora/features/store_onboarding/presentation/pages/store_naver_search_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -209,7 +209,7 @@ void main() {
 
     me.holdSave!.complete();
     await tester.pumpAndSettle();
-    expect(find.byType(StoreLinksPage), findsOneWidget);
+    expect(find.byType(StoreNaverSearchPage), findsOneWidget);
   });
 
   testWidgets('shows an error with retry when the server is unreachable', (
@@ -363,8 +363,8 @@ void main() {
     }
     await tester.pumpAndSettle();
 
-    expect(find.byType(StoreLinksPage), findsOneWidget);
-    expect(currentPath(tester), AppRoutes.storeOnboardingLinks);
+    expect(find.byType(StoreNaverSearchPage), findsOneWidget);
+    expect(currentPath(tester), AppRoutes.storeOnboardingSearch);
     expect(me.fetchCalls, 1);
   });
 

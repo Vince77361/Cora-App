@@ -42,6 +42,14 @@ class MyStoreViewModel extends AsyncNotifier<MyStore?> {
   Future<void> createManually(ManualStore store) =>
       _apply(_repo.createManually(store));
 
+  /// 네이버 검색에서 고른 후보로 등록 중인 가게를 만든다. 서버가 [placeKey]로 다시 찾아 확인한다.
+  Future<void> createFromNaver({
+    required String name,
+    String? area,
+    required String placeKey,
+  }) =>
+      _apply(_repo.createFromNaver(name: name, area: area, placeKey: placeKey));
+
   Future<void> saveEdit(StoreEdit edit) => _apply(_repo.update(edit));
 
   Future<void> advance(StoreOnboardingStep step) => _apply(_repo.advance(step));
