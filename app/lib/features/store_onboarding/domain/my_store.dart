@@ -108,7 +108,8 @@ class MyStore {
   bool get isPublished => status == StoreStatus.published;
 
   /// 링크를 읽어 채운 가게인지. 읽지 못한 분석은 링크 요약이 하나도 없다(서버는 읽었을 때만 요약을 저장한다).
-  bool get wasAutoFilled => sourceLinks.any((link) => link.summary != null);
+  /// 네이버로 찾은 가게의 `네이버 지도에서 찾음` 요약은 링크를 읽은 것이 아니라서 세지 않는다.
+  bool get wasAutoFilled => sourceLinks.any((link) => link.wasRead);
 
   /// 이름이 비어 있지 않은지. 가게 이름만 필수다.
   bool get hasName => (name ?? '').trim().isNotEmpty;
@@ -133,8 +134,8 @@ class MyStore {
   }
 }
 
-/// 가게 정보 고치기 요청. 화면이 모든 항목의 지금 값을 보낸다(비운 항목은 빈 글자, 지운다는 뜻).
-/// 서버는 빠진 항목은 그대로 두므로 사진만 바꿀 때처럼 일부만 보낼 수도 있다.
+/// 가게 정보 고치기 요청. 화면이 바뀐 칸만 보낸다(비운 칸은 빈 글자, 지운다는 뜻).
+/// 서버는 빠진 항목은 그대로 두고, 담긴 칸의 "네이버" 표시는 같은 값이어도 뺀다.
 class StoreEdit {
   const StoreEdit({
     this.name,
@@ -178,6 +179,25 @@ class StoreEdit {
   final List<String>? tags;
   final List<String>? customerPhrases;
   final String? recruitLine;
+
+  /// 보낼 칸이 하나도 없다(아무것도 바꾸지 않았다). 칸을 더하면 여기에도 더한다.
+  bool get isEmpty =>
+      name == null &&
+      category == null &&
+      industry == null &&
+      neighborhood == null &&
+      regionSido == null &&
+      regionSigungu == null &&
+      address == null &&
+      signatureMenu == null &&
+      hours == null &&
+      seats == null &&
+      bestShootingTime == null &&
+      intro == null &&
+      coverPhotoPath == null &&
+      tags == null &&
+      customerPhrases == null &&
+      recruitLine == null;
 }
 
 /// 같은 이름의 가게 중 하나(F7 지점 고르기). 서버가 지점 이름과 동네·지역을 준다.

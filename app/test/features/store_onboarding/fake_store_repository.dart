@@ -128,6 +128,7 @@ MyStore naverStore({
   String? name = '한그릇 라멘',
   String? address = '서울 성동구 성수이로 100',
   String? coverPhotoUrl,
+  List<SourceLink>? sourceLinks,
 }) => MyStore(
   id: 'store-1',
   status: StoreStatus.draft,
@@ -141,6 +142,16 @@ MyStore naverStore({
   address: address,
   naverFilledFields: naverFilledFields,
   coverPhotoUrl: coverPhotoUrl,
+  // 서버 `from-naver`는 지도 링크를 이 고정 요약과 함께 저장한다(링크를 읽은 것이 아니다).
+  sourceLinks:
+      sourceLinks ??
+      const [
+        SourceLink(
+          kind: SourceLinkKind.naverMap,
+          url: 'https://map.naver.com/p/entry/place/1',
+          summary: naverFoundSummary,
+        ),
+      ],
   slug: 'hangeureut-ramen',
   publicUrl: 'cora.page/l/hangeureut-ramen',
 );
@@ -204,7 +215,8 @@ MyStore _copy(
 MyStore withTrial(MyStore s, {TrialInfo? info, TrialBannerKind? banner}) =>
     _copy(s, replaceTrial: true, trialInfo: info, trialBanner: banner);
 
-/// 서버 `removeFilledOnEdit`과 같다: 요청에 담긴 칸이 가리키는 표시를 뺀다. 시·도·구·군·동네는 `region` 한 표시를 나눠 쓴다.
+/// 서버 `api/src/stores/naver-fill.ts`의 `removeFilledOnEdit`과 같은 규칙이다(그쪽을 바꾸면 여기도 맞출 것).
+/// 요청에 담긴 칸이 가리키는 표시를 뺀다. 시·도·구·군·동네는 `region` 한 표시를 나눠 쓴다.
 List<String> _withoutFilled(List<String> filled, StoreEdit edit) {
   final dropped = <String>{
     if (edit.name != null) 'name',

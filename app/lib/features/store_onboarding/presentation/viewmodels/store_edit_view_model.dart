@@ -84,6 +84,20 @@ class StoreEditState {
       !saving &&
       !uploadingPhoto;
 
+  /// 저장에 성공한 뒤의 상태. 지금 값을 기준값으로 삼고, 이미 보낸 사진 위치는 비운다.
+  StoreEditState savedAsBaseline() => StoreEditState(
+    values: values,
+    industry: industry,
+    regionSido: regionSido,
+    coverPhotoUrl: coverPhotoUrl,
+    initialValues: values,
+    initialIndustry: industry,
+    initialRegionSido: regionSido,
+    coverPreview: coverPreview,
+    uploadingPhoto: uploadingPhoto,
+    photoProblem: photoProblem,
+  );
+
   StoreEditState copyWith({
     Map<StoreTextField, String>? values,
     IndustryCategory? industry,
@@ -202,22 +216,6 @@ class StoreEditViewModel extends AsyncNotifier<StoreEditState> {
     );
   }
 
-  /// 보낼 칸이 하나도 없다(아무것도 바꾸지 않고 저장을 눌렀다).
-  static bool _isEmpty(StoreEdit e) =>
-      e.name == null &&
-      e.category == null &&
-      e.industry == null &&
-      e.neighborhood == null &&
-      e.regionSido == null &&
-      e.regionSigungu == null &&
-      e.address == null &&
-      e.signatureMenu == null &&
-      e.hours == null &&
-      e.seats == null &&
-      e.bestShootingTime == null &&
-      e.intro == null &&
-      e.coverPhotoPath == null;
-
   /// 고친 값을 저장한다. 성공하면 true. 실패하면 화면에 남아 값을 그대로 두고 [StoreEditState.saveFailed]가 켜진다.
   Future<bool> save() async {
     final current = state.value;
@@ -244,10 +242,14 @@ class StoreEditViewModel extends AsyncNotifier<StoreEditState> {
       intro: sent(StoreTextField.intro),
       coverPhotoPath: current.coverPhotoPath,
     );
+    // 보낼 칸이 없으면 서버를 부르지 않는다. saving을 켜기 전에 돌려보내 상태가 남지 않게 한다.
+    if (edit.isEmpty) return true;
     state = AsyncData(current.copyWith(saving: true, saveFailed: false));
     try {
-      if (!_isEmpty(edit)) {
-        await ref.read(myStoreViewModelProvider.notifier).saveEdit(edit);
+      await ref.read(myStoreViewModelProvider.notifier).saveEdit(edit);
+      // 화면이 남아 있으면 방금 저장한 값이 새 기준이다. 그래야 다시 원래 값으로 바꾼 칸도 보내진다.
+      if (ref.mounted) {
+        state = AsyncData((state.value ?? current).savedAsBaseline());
       }
       return true;
     } on StoreFailure {

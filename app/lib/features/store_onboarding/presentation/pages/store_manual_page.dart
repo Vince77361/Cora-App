@@ -68,7 +68,7 @@ class _StoreManualPageState extends ConsumerState<StoreManualPage> {
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go(AppRoutes.storeOnboardingLinks);
+      context.go(AppRoutes.storeOnboardingSearch);
     }
   }
 

@@ -228,4 +228,119 @@ void main() {
       'region',
     ]);
   });
+
+  test('sends nothing for a field changed and then put back', () async {
+    final stores = FakeStoreRepository(store: naverStore());
+    final c = await _open(stores: stores);
+    _vm(c).setText(StoreTextField.address, '서울 성동구 아차산로 33');
+    _vm(c).setText(StoreTextField.address, '서울 성동구 성수이로 100');
+    _vm(c).setIndustry(IndustryCategory.beauty);
+    _vm(c).setIndustry(IndustryCategory.foodCafe);
+    _vm(c).setRegionSido('부산광역시');
+    _vm(c).setRegionSido('서울특별시');
+
+    expect(await _vm(c).save(), isTrue);
+
+    expect(stores.edits, isEmpty);
+    expect(_state(c).saving, isFalse);
+  });
+
+  test(
+    'takes the saved values as the new baseline for the next save',
+    () async {
+      final stores = FakeStoreRepository(store: naverStore());
+      final c = await _open(stores: stores);
+      _vm(c).setText(StoreTextField.hours, '10:00 – 20:00');
+      expect(await _vm(c).save(), isTrue);
+      expect(stores.edits.single.hours, '10:00 – 20:00');
+
+      // 같은 화면에서 저장 뒤 열 때의 값으로 되돌리면 그것도 바뀐 값이라 보낸다.
+      _vm(c).setText(StoreTextField.hours, '11:30 – 21:00');
+      expect(await _vm(c).save(), isTrue);
+      expect(stores.edits, hasLength(2));
+      expect(stores.edits.last.hours, '11:30 – 21:00');
+
+      // 아무것도 안 바꾸고 다시 저장하면 보내지 않는다.
+      expect(await _vm(c).save(), isTrue);
+      expect(stores.edits, hasLength(2));
+      expect(_state(c).saving, isFalse);
+    },
+  );
+
+  test('does not resend an uploaded cover photo after it was saved', () async {
+    final stores = FakeStoreRepository(store: naverStore());
+    final c = await _open(
+      stores: stores,
+      picker: FakePhotoPicker(
+        next: PickedPhoto(bytes: Uint8List(4), contentType: 'image/jpeg'),
+      ),
+    );
+    await _vm(c).changePhoto();
+    expect(await _vm(c).save(), isTrue);
+    expect(stores.edits.single.coverPhotoPath, isNotNull);
+
+    expect(await _vm(c).save(), isTrue);
+
+    expect(stores.edits, hasLength(1));
+  });
+
+  test('sends blank text for cleared category and neighborhood and drops '
+      'their naver marks', () async {
+    final stores = FakeStoreRepository(store: naverStore());
+    final c = await _open(stores: stores);
+    _vm(c).setText(StoreTextField.category, '  ');
+    _vm(c).setText(StoreTextField.neighborhood, '');
+
+    expect(await _vm(c).save(), isTrue);
+
+    final edit = stores.edits.single;
+    expect(edit.category, '');
+    expect(edit.neighborhood, '');
+    expect(edit.name, isNull);
+    expect(c.read(myStoreViewModelProvider).value?.naverFilledFields, [
+      'name',
+      'industry',
+      'address',
+    ]);
+    expect(
+      c.read(myStoreViewModelProvider).value?.categoryAndNeighborhood,
+      isNull,
+    );
+  });
+
+  test('sends only the industry and drops only its naver mark', () async {
+    final stores = FakeStoreRepository(store: naverStore());
+    final c = await _open(stores: stores);
+    _vm(c).setIndustry(IndustryCategory.beauty);
+
+    expect(await _vm(c).save(), isTrue);
+
+    final edit = stores.edits.single;
+    expect(edit.industry, IndustryCategory.beauty);
+    expect(edit.category, isNull);
+    expect(edit.neighborhood, isNull);
+    expect(edit.regionSido, isNull);
+    expect(c.read(myStoreViewModelProvider).value?.naverFilledFields, [
+      'name',
+      'category',
+      'address',
+      'region',
+    ]);
+  });
+
+  test('drops the region mark when only the province changes', () async {
+    final stores = FakeStoreRepository(store: naverStore());
+    final c = await _open(stores: stores);
+    _vm(c).setRegionSido('부산광역시');
+
+    expect(await _vm(c).save(), isTrue);
+
+    expect(stores.edits.single.regionSido, '부산광역시');
+    expect(c.read(myStoreViewModelProvider).value?.naverFilledFields, [
+      'name',
+      'category',
+      'industry',
+      'address',
+    ]);
+  });
 }

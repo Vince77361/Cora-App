@@ -67,6 +67,11 @@ enum SourceLinkKind {
       url.startsWith('https://') ? url.substring('https://'.length) : url;
 }
 
+/// 네이버로 가게를 찾을 때 서버가 `NAVER_MAP` 링크에 붙이는 고정 요약.
+/// 서버 `api/src/stores/stores.service.ts`(`createFromNaver`)의 문구와 같은 값이다. 링크를 읽은 결과가
+/// 아니라 "네이버로 찾았다"는 표시라서 "링크에서 자동으로 만들었어요" 판단에 세지 않는다.
+const naverFoundSummary = '네이버 지도에서 찾음';
+
 /// 사장님이 넣은 링크 하나, 그리고 서버가 분석해 요약한 문구.
 class SourceLink {
   const SourceLink({required this.kind, required this.url, this.summary});
@@ -76,6 +81,11 @@ class SourceLink {
 
   /// 분석 뒤 서버가 준 요약(예: `사진 12장, 메뉴 8개 찾음`). 분석 전이거나 못 읽었으면 null.
   final String? summary;
+
+  /// 링크를 읽어 채웠다는 뜻의 요약이 있는지. 네이버로 찾은 고정 요약은 읽은 결과가 아니다.
+  bool get wasRead =>
+      summary != null &&
+      !(kind == SourceLinkKind.naverMap && summary == naverFoundSummary);
 
   @override
   bool operator ==(Object other) =>

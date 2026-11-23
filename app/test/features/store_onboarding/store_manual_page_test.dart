@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_photos.dart';
 import '../../support/load_app_fonts.dart';
+import '../../support/pump_cora_app.dart';
 import 'fake_store_repository.dart';
 import 'store_app_harness.dart';
 
@@ -110,6 +111,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(topPath(tester), AppRoutes.storeOnboardingLinks);
   });
+
+  testWidgets(
+    'F7 back goes to the naver search first screen when nothing is stacked',
+    (tester) async {
+      await pumpStoreApp(tester);
+      // 쌓인 화면 없이 F7로 들어온다(`go`).
+      routerOf(tester).go(AppRoutes.storeOnboardingManual);
+      await tester.pumpAndSettle();
+      expect(topPath(tester), AppRoutes.storeOnboardingManual);
+
+      await tester.tap(find.bySemanticsLabel('뒤로'));
+      await tester.pumpAndSettle();
+
+      expect(topPath(tester), AppRoutes.storeOnboardingSearch);
+    },
+  );
 
   testWidgets('F7 selects the first branch by default', (tester) async {
     final stores = FakeStoreRepository();

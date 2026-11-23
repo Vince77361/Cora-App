@@ -472,7 +472,8 @@ class _Cover extends StatelessWidget {
         children: [
           Semantics(
             container: true,
-            image: true,
+            // 사진이 없을 때는 이미지가 아니다(바탕색뿐).
+            image: hasPhoto,
             label: '가게 대표 사진',
             child: ExcludeSemantics(
               child: ClipRRect(
@@ -506,105 +507,179 @@ class _Cover extends StatelessWidget {
                           ),
                         ),
                       ),
-                    if (chip != null)
-                      Positioned(
-                        left: 14,
-                        top: 14,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: c.photoChip,
-                            borderRadius: BorderRadius.circular(
-                              CoraRadius.pill,
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                // 알약 바탕이 두 모드 모두 밝은 흰색이라 별도 글자색(#17181C)을 쓴다(DarkM19G5).
-                                StoreIcon(
-                                  StoreIconPainter.sparkle(c.onPhotoChip),
-                                ),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    chip,
-                                    style: CoraTextStyles.caption.copyWith(
-                                      color: c.onPhotoChip,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    Positioned(
-                      left: 18,
-                      right: 18,
-                      bottom: 16,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (line != null)
-                            Text.rich(
-                              TextSpan(
-                                text: line,
-                                style: CoraTextStyles.meta.copyWith(
-                                  color: lineColor,
-                                ),
-                                children: [
-                                  if (naverFilled.contains('category') ||
-                                      naverFilled.contains('region'))
-                                    NaverFilledTag.span(),
-                                ],
-                              ),
-                            ),
-                          if (name.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text.rich(
-                              TextSpan(
-                                text: name,
-                                style: CoraTextStyles.title.copyWith(
-                                  letterSpacing: -1.04,
-                                  height: 1.448,
-                                  color: nameColor,
-                                ),
-                                children: [
-                                  if (naverFilled.contains('name'))
-                                    NaverFilledTag.span(),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
                   ],
                 ),
               ),
             ),
           ),
-          if (!hasPhoto)
-            // N5 `left:50%; top:44%; translate(-50%,-50%)`: 가운데가 표지 높이의 44% 지점이다.
-            Positioned(
-              left: 0,
-              right: 0,
-              top: height * 0.44,
-              child: FractionalTranslation(
-                translation: const Offset(0, -0.5),
-                child: Center(
-                  heightFactor: 1,
-                  child: _PhotoPrompt(onTap: onPickPhoto),
+          // 알약·이름 묶음·사진 자리는 서로 크기를 알아야 겹치지 않아 한 레이아웃에서 놓는다.
+          Positioned.fill(
+            child: CustomMultiChildLayout(
+              delegate: _CoverLayout(
+                hasChip: chip != null,
+                hasPrompt: !hasPhoto,
+                promptCenter: height * 0.44,
+              ),
+              children: [
+                if (chip != null)
+                  LayoutId(
+                    id: _CoverSlot.chip,
+                    child: ExcludeSemantics(child: _CoverChip(label: chip)),
+                  ),
+                LayoutId(
+                  id: _CoverSlot.name,
+                  child: ExcludeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (line != null)
+                          Text.rich(
+                            TextSpan(
+                              text: line,
+                              style: CoraTextStyles.meta.copyWith(
+                                color: lineColor,
+                              ),
+                              children: [
+                                if (naverFilled.contains('category') ||
+                                    naverFilled.contains('region'))
+                                  NaverFilledTag.span(),
+                              ],
+                            ),
+                          ),
+                        if (name.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text.rich(
+                            TextSpan(
+                              text: name,
+                              style: CoraTextStyles.title.copyWith(
+                                letterSpacing: -1.04,
+                                height: 1.448,
+                                color: nameColor,
+                              ),
+                              children: [
+                                if (naverFilled.contains('name'))
+                                  NaverFilledTag.span(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
+                if (!hasPhoto)
+                  LayoutId(
+                    id: _CoverSlot.prompt,
+                    child: _PhotoPrompt(onTap: onPickPhoto),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+enum _CoverSlot { chip, name, prompt }
+
+/// 표지 위 세 조각의 자리. 알약은 왼쪽 위 14·14, 이름 묶음은 왼쪽 아래(좌우 18, 아래 16)다.
+/// 사진 자리는 N5처럼 가운데가 표지 높이의 44% 지점에 오되, 이름 묶음(이름이 길어 줄이 늘거나 글자를
+/// 키우면 위로 자란다)과 알약에 닿지 않도록 그 사이의 남은 공간 안으로만 놓는다. 남은 공간에 카메라와
+/// 글자가 다 안 들어가면 글자를 빼고 카메라만, 카메라도 안 들어가면 사진 자리를 놓지 않는다(고치기
+/// 화면의 사진 칸으로 올릴 수 있다).
+class _CoverLayout extends MultiChildLayoutDelegate {
+  _CoverLayout({
+    required this.hasChip,
+    required this.hasPrompt,
+    required this.promptCenter,
+  });
+
+  final bool hasChip;
+  final bool hasPrompt;
+
+  /// 사진 자리 가운데의 시안 위치(표지 높이의 44%).
+  final double promptCenter;
+
+  static const _gap = 6.0;
+
+  @override
+  void performLayout(Size size) {
+    var minTop = 0.0;
+    if (hasChip) {
+      final chip = layoutChild(
+        _CoverSlot.chip,
+        BoxConstraints(maxWidth: size.width - 28, maxHeight: size.height),
+      );
+      positionChild(_CoverSlot.chip, const Offset(14, 14));
+      minTop = 14 + chip.height + _gap;
+    }
+    final name = layoutChild(
+      _CoverSlot.name,
+      BoxConstraints(
+        minWidth: size.width - 36,
+        maxWidth: size.width - 36,
+        maxHeight: size.height,
+      ),
+    );
+    final nameTop = size.height - 16 - name.height;
+    positionChild(_CoverSlot.name, Offset(18, nameTop));
+    if (!hasPrompt) return;
+    // 알약 아래부터 이름 묶음 위까지가 사진 자리가 놓일 수 있는 공간이다.
+    final room = nameTop - _gap - minTop;
+    final prompt = layoutChild(
+      _CoverSlot.prompt,
+      BoxConstraints(maxWidth: size.width, maxHeight: room < 0 ? 0 : room),
+    );
+    final desired = promptCenter - prompt.height / 2;
+    final top = math.max(
+      minTop,
+      math.min(desired, nameTop - _gap - prompt.height),
+    );
+    positionChild(
+      _CoverSlot.prompt,
+      Offset((size.width - prompt.width) / 2, top),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_CoverLayout old) =>
+      old.hasChip != hasChip ||
+      old.hasPrompt != hasPrompt ||
+      old.promptCenter != promptCenter;
+}
+
+/// 표지 왼쪽 위의 알약(`링크에서 자동으로 만들었어요`·`네이버에서 가져왔어요`).
+class _CoverChip extends StatelessWidget {
+  const _CoverChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.photoChip,
+        borderRadius: BorderRadius.circular(CoraRadius.pill),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 알약 바탕이 두 모드 모두 밝은 흰색이라 별도 글자색(#17181C)을 쓴다(DarkM19G5).
+            StoreIcon(StoreIconPainter.sparkle(c.onPhotoChip)),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                style: CoraTextStyles.caption.copyWith(color: c.onPhotoChip),
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -617,44 +692,58 @@ class _PhotoPrompt extends StatelessWidget {
 
   final VoidCallback onTap;
 
+  static const _camera = 52.0;
+  static const _space = 6.0;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
-      container: true,
-      button: true,
-      label: StorePagePreviewPage.photoPrompt,
-      onTap: onTap,
-      child: ExcludeSemantics(
-        child: CoraPressable(
+    final style = CoraTextStyles.label.copyWith(color: c.textSecondary);
+    final textHeight =
+        MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 이름이 길어 위의 남은 공간이 좁으면 글자를 빼고 카메라만, 카메라도 안 들어가면 놓지 않는다.
+        final room = constraints.maxHeight;
+        if (room < _camera) return const SizedBox.shrink();
+        final showText = room >= _camera + _space + textHeight;
+        return Semantics(
+          container: true,
+          button: true,
+          label: StorePagePreviewPage.photoPrompt,
           onTap: onTap,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: c.notifyTabSelected,
-                  shape: BoxShape.circle,
-                ),
-                child: SizedBox.square(
-                  dimension: 52,
-                  child: Center(
-                    child: StoreIcon(
-                      StoreIconPainter.photoCamera(c.text),
-                      size: 24,
+          child: ExcludeSemantics(
+            child: CoraPressable(
+              key: const ValueKey('storePage.photoPrompt'),
+              onTap: onTap,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: c.notifyTabSelected,
+                      shape: BoxShape.circle,
+                    ),
+                    child: SizedBox.square(
+                      dimension: _camera,
+                      child: Center(
+                        child: StoreIcon(
+                          StoreIconPainter.photoCamera(c.text),
+                          size: 24,
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  if (showText) ...[
+                    const SizedBox(height: _space),
+                    Text(StorePagePreviewPage.photoPrompt, style: style),
+                  ],
+                ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                StorePagePreviewPage.photoPrompt,
-                style: CoraTextStyles.label.copyWith(color: c.textSecondary),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -679,7 +768,8 @@ class _PlaceRow extends StatelessWidget {
       container: true,
       button: true,
       label: StorePagePreviewPage.addressLabel,
-      value: address,
+      // 시각의 `네이버` 알약은 ExcludeSemantics 안이라 값에 넣어 읽히게 한다.
+      value: fromNaver ? '$address, 네이버에서 가져옴' : address,
       onTap: onTap,
       child: ExcludeSemantics(
         child: CoraPressable(

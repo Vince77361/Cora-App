@@ -6,6 +6,7 @@ import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/core/ui/cora_primary_button.dart';
 import 'package:cora/core/ui/cora_secondary_button.dart';
 import 'package:cora/features/store_onboarding/domain/my_store.dart';
+import 'package:cora/features/store_onboarding/domain/source_link.dart';
 import 'package:cora/features/store_onboarding/presentation/pages/store_edit_page.dart';
 import 'package:cora/features/store_onboarding/presentation/pages/store_page_preview_page.dart';
 import 'package:cora/features/store_onboarding/presentation/widgets/naver_filled_tag.dart';
@@ -758,6 +759,23 @@ void main() {
       );
     });
 
+    testWidgets('reads the naver mark in the address row to screen readers', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpNaver(tester);
+      String value() => tester.getSemantics(_addressRow()).value;
+
+      expect(value(), '서울 성동구 성수이로 100, 네이버에서 가져옴');
+
+      await _pumpNaver(
+        tester,
+        store: naverStore(naverFilledFields: const ['name']),
+      );
+      expect(value(), '서울 성동구 성수이로 100');
+      semantics.dispose();
+    });
+
     testWidgets('opens the address editor from the address row', (
       tester,
     ) async {
@@ -806,6 +824,27 @@ void main() {
       expect(find.text(_naverNotice), findsOneWidget);
     });
 
+    testWidgets('goes back to a 256 high cover without the address row after '
+        'the address is cleared', (tester) async {
+      await _pumpNaver(tester);
+      expect(tester.getSize(find.bySemanticsLabel('가게 대표 사진')).height, 232);
+
+      await tester.tap(_addressRow());
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('storeEdit.address')),
+        '',
+      );
+      await tester.pump();
+      await tester.tap(find.text('저장'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(StorePagePreviewPage), findsOneWidget);
+      expect(_addressRow(), findsNothing);
+      expect(tester.getSize(find.bySemanticsLabel('가게 대표 사진')).height, 256);
+      expect(_tags(), findsNWidgets(2));
+    });
+
     testWidgets('keeps every tag when only another field is edited', (
       tester,
     ) async {
@@ -833,8 +872,53 @@ void main() {
       expect(find.text(_naverChip), findsNothing);
       expect(find.text(_naverNotice), findsNothing);
       expect(_tags(), findsNothing);
-      // 링크도 읽지 않았으므로 어느 알약도 없다.
+      // 서버는 네이버로 찾은 가게의 지도 링크를 `네이버 지도에서 찾음` 요약과 함께 저장한다. 사장님이
+      // 링크를 넣은 것이 아니므로 `링크에서 자동으로 만들었어요`가 뜨면 거짓이다.
+      expect(naverStore().sourceLinks.single.summary, naverFoundSummary);
       expect(find.text('링크에서 자동으로 만들었어요'), findsNothing);
+    });
+
+    testWidgets('still shows the link chip when another link was read besides '
+        'the naver map one', (tester) async {
+      await _pumpNaver(
+        tester,
+        store: naverStore(
+          naverFilledFields: const [],
+          sourceLinks: const [
+            SourceLink(
+              kind: SourceLinkKind.naverMap,
+              url: 'https://map.naver.com/p/entry/place/1',
+              summary: naverFoundSummary,
+            ),
+            SourceLink(
+              kind: SourceLinkKind.instagram,
+              url: 'https://instagram.com/ramen',
+              summary: '게시물 9개 찾음',
+            ),
+          ],
+        ),
+      );
+
+      expect(find.text('링크에서 자동으로 만들었어요'), findsOneWidget);
+    });
+
+    testWidgets('shows the link chip for a link store whose naver map link was '
+        'read', (tester) async {
+      await _pumpNaver(
+        tester,
+        store: naverStore(
+          naverFilledFields: const [],
+          sourceLinks: const [
+            SourceLink(
+              kind: SourceLinkKind.naverMap,
+              url: 'https://naver.me/abc',
+              summary: '사진 12장, 메뉴 8개 찾음',
+            ),
+          ],
+        ),
+      );
+
+      expect(find.text('링크에서 자동으로 만들었어요'), findsOneWidget);
     });
 
     testWidgets('uses a 232 high cover when the address row is shown', (
@@ -888,6 +972,83 @@ void main() {
       // 시안: 카메라 52 + 6 + 글자 18.5 = 76.5 묶음의 가운데가 표지 위에서 44%, 글자는 묶음 맨 아래다.
       expect(label.top - cover.top, closeTo(121.8, 1));
       expect(label.center.dx, closeTo(cover.center.dx, 0.5));
+    });
+
+    // 이름이 길어 두 줄 이상이거나 글자가 크면 남은 공간이 줄어든다. 그때도 사진 자리는 알약·업종 줄·이름과
+    // 겹치지 않고, 공간이 모자라면 글자를 빼고 카메라만(그것도 안 되면 통째로) 뺀다.
+    final promptCases = <(double, String, String)>[
+      // (글자 배율, 이름, 기대: full = 카메라와 글자, camera = 카메라만, none = 없음)
+      (1.0, '한그릇 라멘', 'full'),
+      (1.0, '한그릇라멘성수동본점이다', 'full'),
+      (1.0, '한그릇 라멘 성수동 본점 이름이 아주 길어서 두줄이에요', 'camera'),
+      (1.0, '한그릇라멘성수동본점이름이아주길어서세줄넘게이어져요오오오오', 'none'),
+      (1.3, '한그릇 라멘', 'camera'),
+      (1.3, '한그릇라멘성수동본점이다', 'none'),
+      (1.3, '한그릇라멘성수동본점이름이아주길어서세줄넘게이어져요오오오오', 'none'),
+    ];
+    for (final (scale, name, shown) in promptCases) {
+      testWidgets('keeps the prompt clear of the name and the line for a '
+          '${name.length} letter name at text scale $scale ($shown)', (
+        tester,
+      ) async {
+        expect(name.length, lessThanOrEqualTo(30));
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await _pumpNaver(tester, store: naverStore(name: name));
+        expect(tester.takeException(), isNull);
+
+        final cover = tester.getRect(find.bySemanticsLabel('가게 대표 사진'));
+        final nameRect = tester.getRect(
+          find.textContaining(name, findRichText: true),
+        );
+        final lineRect = tester.getRect(
+          find.textContaining('라멘, 성수동2가', findRichText: true),
+        );
+        final chipRect = tester.getRect(find.text(_naverChip));
+        final prompt = find.byKey(const ValueKey('storePage.photoPrompt'));
+
+        expect(prompt.evaluate().isNotEmpty, shown != 'none');
+        expect(find.text(_photoPrompt).evaluate().isNotEmpty, shown == 'full');
+        if (shown == 'none') return;
+        final rect = tester.getRect(prompt);
+        expect(
+          rect.overlaps(nameRect),
+          isFalse,
+          reason: '$rect vs name $nameRect',
+        );
+        expect(
+          rect.overlaps(lineRect),
+          isFalse,
+          reason: '$rect vs line $lineRect',
+        );
+        expect(
+          rect.overlaps(chipRect),
+          isFalse,
+          reason: '$rect vs chip $chipRect',
+        );
+        expect(rect.top, greaterThanOrEqualTo(cover.top));
+        expect(rect.center.dx, closeTo(cover.center.dx, 0.5));
+      });
+    }
+
+    testWidgets('is not announced as a photo while there is no cover photo', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpNaver(tester);
+      bool isImage() => tester
+          .getSemantics(find.bySemanticsLabel('가게 대표 사진'))
+          .flagsCollection
+          .isImage;
+
+      expect(isImage(), isFalse);
+
+      await _pumpNaver(
+        tester,
+        store: naverStore(coverPhotoUrl: 'https://example.test/cover.jpg'),
+      );
+      expect(isImage(), isTrue);
+      semantics.dispose();
     });
 
     testWidgets('keeps the prompt readable as a button for screen readers', (
@@ -953,7 +1114,7 @@ void main() {
         await _pumpNaver(
           tester,
           store: naverStore(
-            name: '한그릇 라멘 성수동 본점 이름이 아주아주 길어서 두 줄로 넘어가는 가게',
+            name: '한그릇 라멘 성수동 본점 이름이 아주 길어서 두줄이에요',
             address:
                 '서울특별시 성동구 성수이로 크리에이티브 센터 지하 1층 B101호 아주 긴 도로명 주소가 두 줄을 넘어가는 경우',
           ),
@@ -1007,15 +1168,26 @@ void main() {
 
         // 사진 자리: 바탕 surface, 이름은 글자색, 업종 줄은 보조색(사진이 없어서 하얀 글자가 아니다).
         expect(_textColor(tester, _photoPrompt), colors.textSecondary);
+        // `Text.rich`는 바깥에 기본 글자 모양을 한 겹 더 씌우므로, 글자가 시작하는 곳의 조각이 가진 색을 본다.
+        Color? spanColor(Finder finder) => tester
+            .renderObject<RenderParagraph>(finder.first)
+            .text
+            .getSpanForPosition(const TextPosition(offset: 0))
+            ?.style
+            ?.color;
+        Finder rich(String text) =>
+            find.textContaining(text, findRichText: true);
+        expect(spanColor(rich('한그릇 라멘')), colors.text);
+        expect(spanColor(rich('라멘, 성수동2가')), colors.textSecondary);
+        // 주소 라벨(`주소`, 뒤의 알약은 따로 그린다)은 보조색이다.
         expect(
-          tester
-              .renderObject<RenderParagraph>(
-                find.textContaining('한그릇 라멘', findRichText: true).first,
-              )
-              .text
-              .style
-              ?.color,
-          anyOf(colors.text, isNull),
+          spanColor(
+            find.descendant(
+              of: _addressRow(),
+              matching: find.textContaining('주소', findRichText: true),
+            ),
+          ),
+          colors.textSecondary,
         );
         // 주소 칸 바탕은 surface, 라벨은 보조색, 값은 글자색.
         expect(_textColor(tester, '서울 성동구 성수이로 100'), colors.text);
