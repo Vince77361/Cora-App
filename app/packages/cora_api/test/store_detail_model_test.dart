@@ -16,6 +16,12 @@ void main() {
   // final instance = StoreDetailModel();
 
   group('test StoreDetailModel', () {
+    // 사업장 주소.
+    // String address
+    test('to test the property `address`', () async {
+      // TODO
+    });
+
     // String bestShootingTime
     test('to test the property `bestShootingTime`', () async {
       // TODO

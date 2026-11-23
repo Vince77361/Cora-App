@@ -11,6 +11,7 @@ Method | HTTP request | Description
 ------------- | ------------- | -------------
 [**advanceMyStoreOnboarding**](StoresApi.md#advancemystoreonboarding) | **POST** /stores/me/onboarding-step | 
 [**analyzeMyStoreLinks**](StoresApi.md#analyzemystorelinks) | **POST** /stores/me/analyze | 
+[**createMyStoreFromNaver**](StoresApi.md#createmystorefromnaver) | **POST** /stores/me/from-naver | 
 [**createMyStoreManually**](StoresApi.md#createmystoremanually) | **POST** /stores/me/manual | 
 [**deleteMyStoreTrialInfo**](StoresApi.md#deletemystoretrialinfo) | **DELETE** /stores/me/trial-info | 
 [**findMyStoreBranches**](StoresApi.md#findmystorebranches) | **GET** /stores/me/branches | 
@@ -20,6 +21,7 @@ Method | HTTP request | Description
 [**markMyStoreTrialHintSeen**](StoresApi.md#markmystoretrialhintseen) | **POST** /stores/me/trial-info/hint-seen | 
 [**publishMyStore**](StoresApi.md#publishmystore) | **POST** /stores/me/publish | 
 [**putMyStoreTrialInfo**](StoresApi.md#putmystoretrialinfo) | **PUT** /stores/me/trial-info | 
+[**searchNaverPlaces**](StoresApi.md#searchnaverplaces) | **GET** /stores/me/naver-search | 
 [**setMyStoreDefaultTerms**](StoresApi.md#setmystoredefaultterms) | **PUT** /stores/me/default-terms | 
 [**snoozeMyStoreTrialCompare**](StoresApi.md#snoozemystoretrialcompare) | **POST** /stores/me/trial-info/snooze | 
 [**updateMyStore**](StoresApi.md#updatemystore) | **PATCH** /stores/me | 
@@ -107,6 +109,55 @@ Name | Type | Description  | Notes
 ### Return type
 
 [**AnalyzeStoreLinksResultModel**](AnalyzeStoreLinksResultModel.md)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **createMyStoreFromNaver**
+> MyStoreModel createMyStoreFromNaver(createFromNaverDto)
+
+
+
+고른 후보(placeKey)로 등록 중인 가게를 만든다. 서버가 다시 찾아 확인한다. 다른 계정이 이미 공개한 가게면 409(details.reason=PLACE_TAKEN).
+
+### Example
+```dart
+import 'package:cora_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearer
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearer').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearer').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = StoresApi();
+final createFromNaverDto = CreateFromNaverDto(); // CreateFromNaverDto | 
+
+try {
+    final result = api_instance.createMyStoreFromNaver(createFromNaverDto);
+    print(result);
+} catch (e) {
+    print('Exception when calling StoresApi->createMyStoreFromNaver: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **createFromNaverDto** | [**CreateFromNaverDto**](CreateFromNaverDto.md)|  | 
+
+### Return type
+
+[**MyStoreModel**](MyStoreModel.md)
 
 ### Authorization
 
@@ -516,6 +567,57 @@ Name | Type | Description  | Notes
 ### HTTP request headers
 
  - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **searchNaverPlaces**
+> List<NaverPlaceCandidateModel> searchNaverPlaces(name, area)
+
+
+
+네이버 지역 검색으로 가게 후보를 최대 5곳 찾는다. 사용자당 분당 10회, 넘으면 429.
+
+### Example
+```dart
+import 'package:cora_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearer
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearer').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearer').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = StoresApi();
+final name = name_example; // String | 가게 이름.
+final area = area_example; // String | 동네(선택). 같은 이름이 많을 때 좁힌다.
+
+try {
+    final result = api_instance.searchNaverPlaces(name, area);
+    print(result);
+} catch (e) {
+    print('Exception when calling StoresApi->searchNaverPlaces: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **name** | **String**| 가게 이름. | 
+ **area** | **String**| 동네(선택). 같은 이름이 많을 때 좁힌다. | [optional] 
+
+### Return type
+
+[**List<NaverPlaceCandidateModel>**](NaverPlaceCandidateModel.md)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
  - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)

@@ -8,6 +8,7 @@ import 'package:cora_api/api.dart';
 ## Properties
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
+**address** | **String** | 사업장 주소. 빈 문자열이면 지운다. 고치면 지도 좌표도 지운다. | [optional] 
 **bestShootingTime** | **String** |  | [optional] 
 **category** | **String** | 표시용 업종(예: 라멘집). | [optional] 
 **coverPhotoPath** | **String** |  | [optional] 

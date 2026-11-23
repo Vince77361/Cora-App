@@ -330,6 +330,8 @@ class ApiClient {
           return CreateDraftCommentDto.fromJson(value);
         case 'CreateDraftVersionDto':
           return CreateDraftVersionDto.fromJson(value);
+        case 'CreateFromNaverDto':
+          return CreateFromNaverDto.fromJson(value);
         case 'CreatePaymentDto':
           return CreatePaymentDto.fromJson(value);
         case 'CreatePhotoUploadDto':
@@ -458,6 +460,8 @@ class ApiClient {
           return MyOpenOfferModel.fromJson(value);
         case 'MyStoreModel':
           return MyStoreModel.fromJson(value);
+        case 'NaverPlaceCandidateModel':
+          return NaverPlaceCandidateModel.fromJson(value);
         case 'NotRequired':
           return NotRequiredTypeTransformer().decode(value);
         case 'NotificationActorModel':

@@ -15,6 +15,8 @@ process.env.PAYOUT_ADAPTER = 'fake';
 process.env.VIEW_COUNT_ADAPTER = 'fake';
 process.env.INSTAGRAM_ADAPTER = 'fake';
 process.env.OPERATOR_ALERT_ADAPTER = 'fake';
+// 개발 .env에 real과 키가 들어 있어도 e2e가 진짜 네이버를 부르거나 하루 한도를 쓰지 않게 고정한다.
+process.env.PLACE_SEARCH_ADAPTER = 'fake';
 // 테스트가 쓰는 값. 실제 비밀값이 아니다.
 process.env.PAYMENT_WEBHOOK_SECRET = 'test-payment-webhook-secret-0123456789';
 process.env.PAYOUT_ACCOUNT_KEY = Buffer.alloc(32, 7).toString('base64');

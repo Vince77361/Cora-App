@@ -75,6 +75,7 @@ doc/CreateCampaignDto.md
 doc/CreateCreatorSeriesDto.md
 doc/CreateDraftCommentDto.md
 doc/CreateDraftVersionDto.md
+doc/CreateFromNaverDto.md
 doc/CreatePaymentDto.md
 doc/CreatePhotoUploadDto.md
 doc/CreateReportDto.md
@@ -145,6 +146,7 @@ doc/MutedModel.md
 doc/MyApplicationStatus.md
 doc/MyOpenOfferModel.md
 doc/MyStoreModel.md
+doc/NaverPlaceCandidateModel.md
 doc/NotRequired.md
 doc/NotificationActorModel.md
 doc/NotificationGlyph.md
@@ -400,6 +402,7 @@ lib/model/create_campaign_dto.dart
 lib/model/create_creator_series_dto.dart
 lib/model/create_draft_comment_dto.dart
 lib/model/create_draft_version_dto.dart
+lib/model/create_from_naver_dto.dart
 lib/model/create_payment_dto.dart
 lib/model/create_photo_upload_dto.dart
 lib/model/create_report_dto.dart
@@ -464,6 +467,7 @@ lib/model/muted_model.dart
 lib/model/my_application_status.dart
 lib/model/my_open_offer_model.dart
 lib/model/my_store_model.dart
+lib/model/naver_place_candidate_model.dart
 lib/model/not_required.dart
 lib/model/notification_actor_model.dart
 lib/model/notification_glyph.dart
@@ -667,6 +671,7 @@ test/create_campaign_dto_test.dart
 test/create_creator_series_dto_test.dart
 test/create_draft_comment_dto_test.dart
 test/create_draft_version_dto_test.dart
+test/create_from_naver_dto_test.dart
 test/create_payment_dto_test.dart
 test/create_photo_upload_dto_test.dart
 test/create_report_dto_test.dart
@@ -737,6 +742,7 @@ test/muted_model_test.dart
 test/my_application_status_test.dart
 test/my_open_offer_model_test.dart
 test/my_store_model_test.dart
+test/naver_place_candidate_model_test.dart
 test/not_required_test.dart
 test/notification_actor_model_test.dart
 test/notification_glyph_test.dart

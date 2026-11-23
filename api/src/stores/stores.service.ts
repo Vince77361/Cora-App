@@ -3,9 +3,15 @@ import { Injectable } from '@nestjs/common';
 import { Store, StoreOnboardingStep } from '@prisma/client';
 import { Clock } from '../common/clock';
 import { STORE_PAGE_POLICY } from '../common/collaboration-policy';
+import { RATE_LIMITED_MESSAGE } from '../common/errors/all-exceptions.filter';
 import { AppError } from '../common/errors/app-error';
 import { SIDO_LIST } from '../common/regions';
 import { CreatorsService } from '../creators/creators.service';
+import {
+  PlaceSearchPort,
+  PlaceCandidate,
+  PlaceSearchError,
+} from '../integrations/place-search/place-search.port';
 import { StoragePort } from '../integrations/storage/storage.port';
 import {
   SourceLinkInput,
@@ -17,6 +23,9 @@ import { UploadsService } from '../uploads/uploads.service';
 import { UsersService } from '../users/users.service';
 import { VisibilityService } from '../visibility/visibility.service';
 import { AdvanceStep } from './dto/advance-onboarding.dto';
+import { CreateFromNaverDto } from './dto/create-from-naver.dto';
+import { NaverPlaceCandidateModel } from './dto/naver-place-candidate.model';
+import { NaverSearchQueryDto } from './dto/naver-search-query.dto';
 import {
   AnalyzeStoreLinksResultModel,
   MyStoreModel,
@@ -29,11 +38,14 @@ import { StoreCardSource } from './dto/store-card-source';
 import { StoreDetailModel, StoreSummaryModel } from './dto/store-public.model';
 import { TrialInfoDto } from './dto/trial-info.dto';
 import { UpdateStoreDto } from './dto/update-store.dto';
+import { filledFieldsFor, removeFilledOnEdit } from './naver-fill';
+import { SlidingWindowLimit } from './naver-search-limit';
 import { buildTerms, hasAnyRewardElement, termsModelOf } from './reward-terms';
 import { instagramHandleOf } from './source-link-rules';
 import { slugify } from './slugify';
 import { trialBannerOf } from './trial-banner';
 import {
+  PlaceTakenError,
   StoreFields,
   StoresRepository,
   StoreUpdateData,
@@ -49,6 +61,10 @@ const EXTENSION_BY_CONTENT_TYPE: Record<string, string | undefined> = {
   'image/png': 'png',
   'image/heic': 'heic',
 };
+
+// 사용자 한 명이 네이버를 부를 수 있는 횟수(설계 4.3).
+const NAVER_CALLS_PER_MINUTE = 10;
+const MINUTE_MS = 60_000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -90,10 +106,26 @@ export class StoresService {
     private readonly uploads: UploadsService,
     private readonly storage: StoragePort,
     private readonly storeLink: StoreLinkPort,
+    private readonly places: PlaceSearchPort,
     private readonly creators: CreatorsService,
     private readonly visibility: VisibilityService,
     private readonly clock: Clock,
-  ) {}
+  ) {
+    // 찾기와 만들기(다시 찾는다)는 각각 분당 10회로 따로 센다. 찾기를 한도까지 써도 고른 뒤 만들기는 막히지 않게 하려는 것이다.
+    this.searchLimit = new SlidingWindowLimit(
+      NAVER_CALLS_PER_MINUTE,
+      MINUTE_MS,
+      clock,
+    );
+    this.createLimit = new SlidingWindowLimit(
+      NAVER_CALLS_PER_MINUTE,
+      MINUTE_MS,
+      clock,
+    );
+  }
+
+  private readonly searchLimit: SlidingWindowLimit;
+  private readonly createLimit: SlidingWindowLimit;
 
   // 링크를 분석해 등록 중인 가게를 만들거나 덮어쓴다. 분석이 실패해도 링크만 저장한 빈 가게로 이어 간다.
   async analyze(
@@ -136,12 +168,107 @@ export class StoresService {
   }
 
   // 가게 이름으로 같은 이름의 지점을 찾는다. 직접 입력 화면이 하나 이하면 지점 줄을 숨긴다.
+  // 네이버에 닿지 못하거나 하루 한도에 닿아도 직접 입력은 이어 가야 하므로 빈 목록이다.
   async findBranches(
     userId: string,
     name: string,
   ): Promise<StoreBranchModel[]> {
     await this.assertStoreRole(userId);
-    return this.storeLink.findBranches(name);
+    let found: PlaceCandidate[];
+    try {
+      found = await this.places.search(name);
+    } catch (error) {
+      if (
+        error instanceof PlaceSearchError ||
+        (error instanceof AppError && error.code === 'RATE_LIMITED')
+      ) {
+        return [];
+      }
+      throw error;
+    }
+    return found.map((place) => ({
+      label: place.branchLabel ?? place.neighborhood ?? '본점',
+      address: place.address,
+      neighborhood: place.neighborhood,
+      regionSido: place.regionSido,
+      regionSigungu: place.regionSigungu,
+    }));
+  }
+
+  // 네이버에서 가게 후보를 찾는다. 후보는 저장하지 않는다. 업종 분류·좌표·지도 링크는 응답에 내지 않는다.
+  async searchNaver(
+    userId: string,
+    dto: NaverSearchQueryDto,
+  ): Promise<NaverPlaceCandidateModel[]> {
+    await this.assertStoreRole(userId);
+    const found = await this.searchPlaces(this.searchLimit, userId, dto);
+    return found.map((place) => ({
+      placeKey: place.placeKey,
+      name: place.name,
+      category: place.category,
+      address: place.address,
+      neighborhood: place.neighborhood,
+      regionSido: place.regionSido,
+      regionSigungu: place.regionSigungu,
+      branchLabel: place.branchLabel,
+    }));
+  }
+
+  // 고른 후보로 등록 중인 가게를 만들거나 덮어쓴다. 클라이언트가 보낸 이름·주소는 믿지 않고,
+  // 같은 이름·동네로 다시 검색해 placeKey가 같은 후보를 찾아 그 값으로 저장한다.
+  async createFromNaver(
+    userId: string,
+    dto: CreateFromNaverDto,
+  ): Promise<MyStoreModel> {
+    await this.assertStoreRole(userId);
+    if (
+      (await this.stores.findActiveByOwnerId(userId))?.status === 'PUBLISHED'
+    ) {
+      throw this.alreadyPublished();
+    }
+    const found = await this.searchPlaces(this.createLimit, userId, dto);
+    const chosen = found.find((place) => place.placeKey === dto.placeKey);
+    if (!chosen) {
+      throw new AppError('NOT_FOUND', '가게를 다시 찾아 주세요.');
+    }
+    // 다른 계정이 이미 공개한 가게면 막는다. 등록 중인 가게끼리는 서로 막지 않는다(공개할 때 막는다).
+    if (await this.stores.findPublishedByPlaceKey(chosen.placeKey, userId)) {
+      throw this.placeTaken();
+    }
+    const saved = await this.stores.saveNaverDraft(
+      userId,
+      {
+        name: chosen.name,
+        category: chosen.category,
+        // 추측하지 못하면 기본값이다(공통 모델 3장). 이때 industry는 "가져옴" 표시에 넣지 않는다.
+        industry: chosen.industry ?? 'FOOD_CAFE',
+        neighborhood: chosen.neighborhood,
+        regionSido: chosen.regionSido,
+        regionSigungu: chosen.regionSigungu,
+        // 공식 검색은 사진·메뉴·영업시간·좌석·소개를 주지 않는다. 사장님이 채운다.
+        coverPhotoPath: null,
+        signatureMenu: null,
+        hours: null,
+        seats: null,
+        bestShootingTime: null,
+        intro: null,
+        tags: [],
+        customerPhrases: [],
+        address: chosen.address,
+        latitude: chosen.latitude,
+        longitude: chosen.longitude,
+        naverPlaceKey: chosen.placeKey,
+        naverFilledFields: filledFieldsFor(chosen),
+      },
+      {
+        kind: 'NAVER_MAP',
+        url: chosen.mapLink,
+        summary: '네이버 지도에서 찾음',
+      },
+      this.clock.now(),
+    );
+    if (!saved) throw this.alreadyPublished();
+    return this.toMyStore(await this.ensureSlug(saved));
   }
 
   // 링크 없이 직접 넣은 정보로 등록 중인 가게를 만들거나 덮어쓴다. 이미 저장된 링크는 남긴다.
@@ -236,6 +363,16 @@ export class StoresService {
       // 남의 사진이나 임의 경로를 끼워 넣지 못하게 저장 전에 소유자를 확인한다.
       if (path) this.uploads.assertOwnedPath(userId, path, 'STORE_COVER');
       data.coverPhotoPath = path;
+    }
+    if (input.address !== undefined) {
+      data.address = blankToNull(input.address);
+      // 주소를 고치면 좌표는 낡은 값이라 믿지 않고 비운다.
+      data.latitude = null;
+      data.longitude = null;
+    }
+    const filled = removeFilledOnEdit(store.naverFilledFields, data);
+    if (filled.length !== store.naverFilledFields.length) {
+      data.naverFilledFields = filled;
     }
     // 이름이 처음 생기는 수정이면 여기서 주소 이름이 만들어진다.
     return this.toMyStore(
@@ -335,9 +472,15 @@ export class StoresService {
     if (!store.regionSido) {
       throw new AppError('CONFLICT', '가게가 있는 시·도를 골라 주세요.');
     }
-    return this.toMyStore(
-      await this.stores.publish(store.id, this.clock.now()),
-    );
+    try {
+      return this.toMyStore(
+        await this.stores.publish(store.id, this.clock.now()),
+      );
+    } catch (error) {
+      // 찾을 때는 비어 있었는데 공개하기 전에 다른 계정이 먼저 공개했다(부분 유니크가 막았다).
+      if (error instanceof PlaceTakenError) throw this.placeTaken();
+      throw error;
+    }
   }
 
   // 공개된 가게 목록. 내 가게는 빠지고, 내가 피하는 업종의 가게도 빠진다.
@@ -399,6 +542,8 @@ export class StoresService {
     const open = store.offers[0];
     return {
       ...this.toSummary(store),
+      // 사업장 주소는 공개 정보다. 좌표와 장소 키는 내지 않는다.
+      address: store.address,
       signatureMenu: store.signatureMenu,
       hours: store.hours,
       seats: store.seats,
@@ -508,6 +653,37 @@ export class StoresService {
     return this.stores.assignSlug(store.id, slugify(store.name));
   }
 
+  // 앱이 details.reason으로 알아보고 "이미 등록된 가게" 시트를 보인다. 누가 가졌는지는 알려 주지 않는다.
+  private placeTaken(): AppError {
+    return new AppError('CONFLICT', '이미 Cora에 등록된 가게예요.', {
+      reason: 'PLACE_TAKEN',
+    });
+  }
+
+  // 사용자별 한도를 지킨 뒤 네이버를 부른다. 한도를 넘으면 네이버를 부르지 않는다.
+  // 네이버 오류의 원인(응답, 키, 검색어)은 어댑터가 이미 걸러 냈고 여기서는 고정 문구로만 바꾼다.
+  private async searchPlaces(
+    limit: SlidingWindowLimit,
+    userId: string,
+    dto: { name: string; area?: string },
+  ): Promise<PlaceCandidate[]> {
+    if (!limit.tryTake(userId)) {
+      throw new AppError('RATE_LIMITED', RATE_LIMITED_MESSAGE);
+    }
+    try {
+      return await this.places.search(
+        dto.name,
+        blankToNull(dto.area) ?? undefined,
+      );
+    } catch (error) {
+      if (error instanceof PlaceSearchError) {
+        throw new AppError('INTERNAL', '네이버에 연결하지 못했어요.');
+      }
+      // 하루 한도(RATE_LIMITED)는 그대로 올린다. 앱이 같은 문구로 보인다.
+      throw error;
+    }
+  }
+
   private alreadyPublished(): AppError {
     return new AppError('CONFLICT', '이미 공개한 가게는 다시 만들 수 없어요.');
   }
@@ -602,6 +778,8 @@ export class StoresService {
       neighborhood: store.neighborhood,
       regionSido: store.regionSido,
       regionSigungu: store.regionSigungu,
+      address: store.address,
+      naverFilledFields: store.naverFilledFields,
       coverPhotoUrl: this.coverUrl(store.coverPhotoPath),
       signatureMenu: store.signatureMenu,
       hours: store.hours,

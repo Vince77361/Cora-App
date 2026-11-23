@@ -26,6 +26,8 @@ String _storeJson({String status = 'DRAFT', String step = 'PAGE'}) =>
       'neighborhood': '성수동',
       'regionSido': '서울특별시',
       'regionSigungu': '성동구',
+      'address': null,
+      'naverFilledFields': <String>[],
       'coverPhotoUrl': 'https://example.test/cover.jpg',
       'signatureMenu': null,
       'hours': '11:30 – 21:00',

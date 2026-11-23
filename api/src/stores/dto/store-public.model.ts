@@ -50,6 +50,9 @@ export class MyOpenOfferModel {
 }
 
 export class StoreDetailModel extends StoreSummaryModel {
+  @ApiProperty({ type: String, nullable: true, description: '사업장 주소.' })
+  address!: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   signatureMenu!: string | null;
 

@@ -8,6 +8,7 @@ import 'package:cora_api/api.dart';
 ## Properties
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
+**address** | **String** | 사업장 주소. | 
 **bestShootingTime** | **String** |  | 
 **category** | **String** |  | 
 **coverPhotoUrl** | **String** |  | 
@@ -18,6 +19,7 @@ Name | Type | Description | Notes
 **industry** | [**IndustryCategory**](IndustryCategory.md) |  | 
 **intro** | **String** |  | 
 **name** | **String** |  | 
+**naverFilledFields** | **List<String>** | 네이버에서 가져온 칸(name, category, industry, address, region). 사장님이 고치면 빠진다. 링크·직접 입력으로 만든 가게는 빈 목록이다. | [default to const []]
 **neighborhood** | **String** |  | 
 **onboardingStep** | [**StoreOnboardingStep**](StoreOnboardingStep.md) |  | 
 **publicUrl** | **String** | 공개 주소(cora.page/l/{slug}). 주소 이름이 없으면 null. | 

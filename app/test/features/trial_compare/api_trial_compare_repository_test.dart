@@ -27,6 +27,8 @@ String _storeJson({Map<String, dynamic>? trialInfo, String? trialBanner}) =>
       'neighborhood': null,
       'regionSido': null,
       'regionSigungu': null,
+      'address': null,
+      'naverFilledFields': <String>[],
       'coverPhotoUrl': null,
       'signatureMenu': null,
       'hours': null,

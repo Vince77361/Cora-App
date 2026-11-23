@@ -16,6 +16,12 @@ void main() {
   // final instance = MyStoreModel();
 
   group('test MyStoreModel', () {
+    // 사업장 주소.
+    // String address
+    test('to test the property `address`', () async {
+      // TODO
+    });
+
     // String bestShootingTime
     test('to test the property `bestShootingTime`', () async {
       // TODO
@@ -64,6 +70,12 @@ void main() {
 
     // String name
     test('to test the property `name`', () async {
+      // TODO
+    });
+
+    // 네이버에서 가져온 칸(name, category, industry, address, region). 사장님이 고치면 빠진다. 링크·직접 입력으로 만든 가게는 빈 목록이다.
+    // List<String> naverFilledFields (default value: const [])
+    test('to test the property `naverFilledFields`', () async {
       // TODO
     });
 

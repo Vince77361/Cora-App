@@ -32,6 +32,15 @@ void main() {
 
     //
     //
+    // 고른 후보(placeKey)로 등록 중인 가게를 만든다. 서버가 다시 찾아 확인한다. 다른 계정이 이미 공개한 가게면 409(details.reason=PLACE_TAKEN).
+    //
+    //Future<MyStoreModel> createMyStoreFromNaver(CreateFromNaverDto createFromNaverDto) async
+    test('test createMyStoreFromNaver', () async {
+      // TODO
+    });
+
+    //
+    //
     //Future<MyStoreModel> createMyStoreManually(ManualStoreDto manualStoreDto) async
     test('test createMyStoreManually', () async {
       // TODO
@@ -90,6 +99,15 @@ void main() {
     //
     //Future<MyStoreModel> putMyStoreTrialInfo(TrialInfoDto trialInfoDto) async
     test('test putMyStoreTrialInfo', () async {
+      // TODO
+    });
+
+    //
+    //
+    // 네이버 지역 검색으로 가게 후보를 최대 5곳 찾는다. 사용자당 분당 10회, 넘으면 429.
+    //
+    //Future<List<NaverPlaceCandidateModel>> searchNaverPlaces(String name, { String area }) async
+    test('test searchNaverPlaces', () async {
       // TODO
     });
 

@@ -61,26 +61,6 @@ describe('FakeStoreLinkAdapter', () => {
     ]);
   });
 
-  it('returns two branches for the sample store and none for another name', async () => {
-    expect(await adapter.findBranches('한그릇 라멘')).toEqual([
-      {
-        label: '성수점',
-        address: '서울 성동구 성수이로 100',
-        neighborhood: '성수동2가',
-        regionSido: '서울특별시',
-        regionSigungu: '성동구',
-      },
-      {
-        label: '합정점',
-        address: '서울 마포구 양화로 45',
-        neighborhood: '합정동',
-        regionSido: '서울특별시',
-        regionSigungu: '마포구',
-      },
-    ]);
-    expect(await adapter.findBranches('다른 가게')).toEqual([]);
-  });
-
   it('throws StoreLinkAnalysisError when the url contains "fail"', async () => {
     await expect(
       adapter.analyze([

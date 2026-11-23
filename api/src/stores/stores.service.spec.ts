@@ -10,8 +10,12 @@ import { AppError } from '../common/errors/app-error';
 import { CreatorsService } from '../creators/creators.service';
 import type { CreatorSummaryModel } from '../creators/dto/creator-profile.model';
 import {
+  PlaceCandidate,
+  PlaceSearchError,
+  PlaceSearchPort,
+} from '../integrations/place-search/place-search.port';
+import {
   SourceLinkInput,
-  StoreBranch,
   StoreLinkAnalysisError,
   StoreLinkPort,
   StoreLinkResult,
@@ -22,7 +26,7 @@ import { FakeClock } from '../../test/support/fake-clock';
 import { FakeVisibility } from '../../test/support/fake-visibility';
 import { FakeStoragePort } from '../../test/support/fake-storage.port';
 import { numberedSlug } from './slugify';
-import { StoresRepository } from './stores.repository';
+import { PlaceTakenError, StoresRepository } from './stores.repository';
 import type {
   PublishedStoreDetail,
   StoreFields,
@@ -208,6 +212,34 @@ class FakeStoresRepository extends StoresRepository {
     return Promise.resolve(store);
   }
 
+  findPublishedByPlaceKey(
+    placeKey: string,
+    exceptOwnerId: string,
+  ): Promise<Store | null> {
+    return Promise.resolve(
+      this.stores.find(
+        (s) =>
+          s.naverPlaceKey === placeKey &&
+          s.status === 'PUBLISHED' &&
+          !s.deletedAt &&
+          s.ownerId !== exceptOwnerId,
+      ) ?? null,
+    );
+  }
+
+  saveNaverDraft(
+    ownerId: string,
+    fields: StoreFields,
+    link: {
+      kind: StoreSourceLink['kind'];
+      url: string;
+      summary: string | null;
+    },
+    now: Date,
+  ): Promise<StoreWithLinks | null> {
+    return this.replaceDraft(ownerId, fields, [link], now);
+  }
+
   // 유일 제약 재시도는 DB 테스트가 확인한다. 여기서는 겹치면 번호를 붙이는 규칙만 흉내 낸다.
   assignSlug(storeId: string, base: string): Promise<StoreWithLinks> {
     const store = this.byId(storeId);
@@ -248,6 +280,20 @@ class FakeStoresRepository extends StoresRepository {
 
   publish(storeId: string, now: Date): Promise<StoreWithLinks> {
     const store = this.byId(storeId);
+    // 공개된 가게끼리 장소 키가 유일한 DB 제약을 흉내 낸다.
+    if (
+      store.status === 'DRAFT' &&
+      store.naverPlaceKey !== null &&
+      this.stores.some(
+        (s) =>
+          s.id !== store.id &&
+          s.status === 'PUBLISHED' &&
+          !s.deletedAt &&
+          s.naverPlaceKey === store.naverPlaceKey,
+      )
+    ) {
+      return Promise.reject(new PlaceTakenError());
+    }
     if (store.status === 'DRAFT') {
       Object.assign(store, {
         status: 'PUBLISHED',
@@ -326,18 +372,44 @@ class FakeStoreLinkPort extends StoreLinkPort {
     ],
   };
 
-  branches: StoreBranch[] = [];
-
-  findBranches(): Promise<StoreBranch[]> {
-    return Promise.resolve(this.branches);
-  }
-
   analyze(): Promise<StoreLinkResult> {
     this.calls += 1;
     return this.failWith
       ? Promise.reject(this.failWith)
       : Promise.resolve(this.result);
   }
+}
+
+// 손으로 쓴 장소 검색. 받은 검색어를 기록하고, 정해 둔 후보나 오류를 돌려준다.
+class FakePlaceSearchPort extends PlaceSearchPort {
+  calls: { query: string; area?: string }[] = [];
+  results: PlaceCandidate[] = [place(1), place(2)];
+  failWith: Error | null = null;
+
+  search(query: string, area?: string): Promise<PlaceCandidate[]> {
+    this.calls.push({ query, area });
+    return this.failWith
+      ? Promise.reject(this.failWith)
+      : Promise.resolve(this.results);
+  }
+}
+
+function place(n: number, over: Partial<PlaceCandidate> = {}): PlaceCandidate {
+  return {
+    placeKey: String(n).repeat(32).slice(0, 32),
+    name: '한그릇 라멘',
+    category: '라멘',
+    industry: 'FOOD_CAFE',
+    address: `서울 성동구 성수이로 ${n}`,
+    neighborhood: '성수동2가',
+    regionSido: '서울특별시',
+    regionSigungu: '성동구',
+    branchLabel: n === 1 ? '성수점' : null,
+    latitude: 37.5446,
+    longitude: 127.0557,
+    mapLink: `https://map.naver.com/p/search/place-${n}`,
+    ...over,
+  };
 }
 
 function makeStore(over: Partial<StoreWithLinks> = {}): StoreWithLinks {
@@ -404,6 +476,7 @@ describe('StoresService', () => {
   let users: FakeUsersService;
   let creators: FakeCreatorsService;
   let link: FakeStoreLinkPort;
+  let places: FakePlaceSearchPort;
   let storage: FakeStoragePort;
   let clock: FakeClock;
   let visibility: FakeVisibility;
@@ -414,6 +487,7 @@ describe('StoresService', () => {
     users = new FakeUsersService();
     creators = new FakeCreatorsService();
     link = new FakeStoreLinkPort();
+    places = new FakePlaceSearchPort();
     storage = new FakeStoragePort();
     clock = new FakeClock();
     visibility = new FakeVisibility();
@@ -423,6 +497,7 @@ describe('StoresService', () => {
       new RealRulesUploads(),
       storage,
       link,
+      places,
       creators,
       visibility,
       clock,
@@ -601,24 +676,439 @@ describe('StoresService', () => {
       ).toBe('CONFLICT');
     });
 
-    it('asks the link port for branches and needs the STORE role', async () => {
-      link.branches = [
+    it('finds branches through the place search port and needs the STORE role', async () => {
+      places.results = [place(1), place(2)];
+      expect(await service.findBranches(OWNER, '한그릇 라멘')).toEqual([
         {
           label: '성수점',
-          address: '서울 성동구',
+          address: '서울 성동구 성수이로 1',
           neighborhood: '성수동2가',
           regionSido: '서울특별시',
           regionSigungu: '성동구',
         },
-      ];
-      expect(await service.findBranches(OWNER, '한그릇 라멘')).toHaveLength(1);
+        {
+          // 지점 이름이 없으면 동네로 부른다.
+          label: '성수동2가',
+          address: '서울 성동구 성수이로 2',
+          neighborhood: '성수동2가',
+          regionSido: '서울특별시',
+          regionSigungu: '성동구',
+        },
+      ]);
+      expect(places.calls).toEqual([{ query: '한그릇 라멘', area: undefined }]);
       users.role = 'CREATOR';
       expect(await codeOf(service.findBranches(OWNER, '한그릇 라멘'))).toBe(
         'FORBIDDEN',
       );
     });
+
+    it('labels a branch 본점 when it has neither a branch label nor a neighborhood', async () => {
+      places.results = [
+        place(1, { branchLabel: null, neighborhood: null, regionSido: null }),
+      ];
+      const [branch] = await service.findBranches(OWNER, '한그릇 라멘');
+      expect(branch.label).toBe('본점');
+    });
+
+    it('returns no branches when the place search fails or hits its limit', async () => {
+      places.failWith = new PlaceSearchError();
+      expect(await service.findBranches(OWNER, '한그릇 라멘')).toEqual([]);
+      // F7은 못 찾아도 직접 입력을 이어 가야 하므로 하루 한도도 빈 목록이다.
+      places.failWith = new AppError('RATE_LIMITED', '한도');
+      expect(await service.findBranches(OWNER, '한그릇 라멘')).toEqual([]);
+      // 그 밖의 오류는 우리 쪽 문제라 숨기지 않는다.
+      places.failWith = new Error('boom');
+      await expect(service.findBranches(OWNER, '한그릇 라멘')).rejects.toThrow(
+        'boom',
+      );
+    });
   });
 
+  describe('naver search', () => {
+    it('returns candidates without industry, coordinates or map links', async () => {
+      const found = await service.searchNaver(OWNER, {
+        name: '한그릇 라멘',
+        area: '성수동',
+      });
+      expect(places.calls).toEqual([{ query: '한그릇 라멘', area: '성수동' }]);
+      expect(found).toEqual([
+        {
+          placeKey: place(1).placeKey,
+          name: '한그릇 라멘',
+          category: '라멘',
+          address: '서울 성동구 성수이로 1',
+          neighborhood: '성수동2가',
+          regionSido: '서울특별시',
+          regionSigungu: '성동구',
+          branchLabel: '성수점',
+        },
+        expect.objectContaining({ placeKey: place(2).placeKey }),
+      ]);
+      expect(Object.keys(found[0])).not.toEqual(
+        expect.arrayContaining(['latitude', 'longitude', 'mapLink']),
+      );
+      expect(JSON.stringify(found)).not.toContain('industry');
+    });
+
+    it('treats a blank area as no area', async () => {
+      await service.searchNaver(OWNER, { name: '한그릇', area: '  ' });
+      expect(places.calls[0].area).toBeUndefined();
+    });
+
+    it('rejects non-store roles without calling naver', async () => {
+      users.role = 'CREATOR';
+      expect(await codeOf(service.searchNaver(OWNER, { name: '한그릇' }))).toBe(
+        'FORBIDDEN',
+      );
+      expect(places.calls).toHaveLength(0);
+    });
+
+    it('turns PlaceSearchError into a generic naver connection error', async () => {
+      places.failWith = new PlaceSearchError();
+      const err = (await service
+        .searchNaver(OWNER, { name: '비밀가게' })
+        .catch((e: unknown) => e)) as AppError;
+      expect(err).toBeInstanceOf(AppError);
+      expect(err).toMatchObject({
+        code: 'INTERNAL',
+        message: '네이버에 연결하지 못했어요.',
+      });
+      expect(String(err.message)).not.toContain('비밀가게');
+    });
+
+    it('passes the daily budget error through as RATE_LIMITED', async () => {
+      places.failWith = new AppError('RATE_LIMITED', '오늘은 더 할 수 없어요.');
+      expect(await codeOf(service.searchNaver(OWNER, { name: '한그릇' }))).toBe(
+        'RATE_LIMITED',
+      );
+    });
+
+    it('lets other errors bubble up', async () => {
+      places.failWith = new Error('boom');
+      await expect(
+        service.searchNaver(OWNER, { name: '한그릇' }),
+      ).rejects.toThrow('boom');
+    });
+
+    it('allows ten searches a minute per user and blocks the eleventh without calling naver', async () => {
+      for (let i = 0; i < 10; i++) {
+        await service.searchNaver(OWNER, { name: '한그릇' });
+      }
+      const err = await service
+        .searchNaver(OWNER, { name: '한그릇' })
+        .catch((e: unknown) => e as AppError);
+      expect(err).toMatchObject({ code: 'RATE_LIMITED' });
+      expect(places.calls).toHaveLength(10);
+      // 다른 사용자는 영향이 없다.
+      repo.stores.push(makeStore({ ownerId: OTHER }));
+      await service.searchNaver(OTHER, { name: '한그릇' });
+      expect(places.calls).toHaveLength(11);
+    });
+
+    it('lets the same user search again a minute later', async () => {
+      for (let i = 0; i < 10; i++) {
+        await service.searchNaver(OWNER, { name: '한그릇' });
+      }
+      expect(await codeOf(service.searchNaver(OWNER, { name: '한그릇' }))).toBe(
+        'RATE_LIMITED',
+      );
+      clock.advance(60_000);
+      await expect(
+        service.searchNaver(OWNER, { name: '한그릇' }),
+      ).resolves.toHaveLength(2);
+    });
+
+    it('does not count requests that fail the role check', async () => {
+      users.role = 'CREATOR';
+      for (let i = 0; i < 12; i++) {
+        await codeOf(service.searchNaver(OWNER, { name: '한그릇' }));
+      }
+      users.role = 'STORE';
+      await expect(
+        service.searchNaver(OWNER, { name: '한그릇' }),
+      ).resolves.toHaveLength(2);
+    });
+  });
+
+  describe('create from naver', () => {
+    const input = (n = 1) => ({
+      name: '한그릇 라멘',
+      area: '성수동',
+      placeKey: place(n).placeKey,
+    });
+
+    it('creates a draft store from a naver candidate with filled fields marked', async () => {
+      const store = await service.createFromNaver(OWNER, input());
+      expect(places.calls).toEqual([{ query: '한그릇 라멘', area: '성수동' }]);
+      expect(store).toMatchObject({
+        status: 'DRAFT',
+        onboardingStep: 'PAGE',
+        name: '한그릇 라멘',
+        category: '라멘',
+        industry: 'FOOD_CAFE',
+        neighborhood: '성수동2가',
+        regionSido: '서울특별시',
+        regionSigungu: '성동구',
+        address: '서울 성동구 성수이로 1',
+        naverFilledFields: [
+          'name',
+          'category',
+          'industry',
+          'address',
+          'region',
+        ],
+      });
+      expect(store.slug).toBe('hangeureut-ramen');
+      // 좌표와 장소 키는 응답에 내지 않고 DB에만 둔다.
+      expect(Object.keys(store)).not.toEqual(
+        expect.arrayContaining(['latitude', 'longitude', 'naverPlaceKey']),
+      );
+      expect(repo.stores[0]).toMatchObject({
+        latitude: 37.5446,
+        longitude: 127.0557,
+        naverPlaceKey: place(1).placeKey,
+      });
+    });
+
+    it('defaults the industry to FOOD_CAFE without marking it filled when the guess is null', async () => {
+      places.results = [place(1, { industry: null, category: null })];
+      const store = await service.createFromNaver(OWNER, input());
+      expect(store.industry).toBe('FOOD_CAFE');
+      expect(store.naverFilledFields).toEqual(['name', 'address', 'region']);
+    });
+
+    it('does not fill photo, menu, hours, seats or intro', async () => {
+      const store = await service.createFromNaver(OWNER, input());
+      expect(store).toMatchObject({
+        coverPhotoUrl: null,
+        signatureMenu: null,
+        hours: null,
+        seats: null,
+        bestShootingTime: null,
+        intro: null,
+        tags: [],
+        customerPhrases: [],
+      });
+      expect(storage.uploaded).toHaveLength(0);
+    });
+
+    it('stores one NAVER_MAP source link built from the search', async () => {
+      const store = await service.createFromNaver(OWNER, input());
+      expect(store.sourceLinks).toEqual([
+        {
+          kind: 'NAVER_MAP',
+          url: place(1).mapLink,
+          summary: '네이버 지도에서 찾음',
+        },
+      ]);
+    });
+
+    it('re-searches and rejects a placeKey that is not in the results', async () => {
+      const err = await service
+        .createFromNaver(OWNER, { ...input(), placeKey: 'f'.repeat(32) })
+        .catch((e: unknown) => e as AppError);
+      expect(err).toMatchObject({
+        code: 'NOT_FOUND',
+        message: '가게를 다시 찾아 주세요.',
+      });
+      expect(places.calls).toHaveLength(1);
+      expect(repo.stores).toHaveLength(0);
+    });
+
+    it('uses the searched candidate, never client-supplied values', async () => {
+      // 클라이언트가 보낼 수 있는 것은 이름, 동네, 키뿐이라 후보 값은 항상 검색 결과에서 온다.
+      places.results = [place(1, { name: '진짜 이름' })];
+      const store = await service.createFromNaver(OWNER, {
+        ...input(),
+        name: '가짜 이름',
+      });
+      expect(store.name).toBe('진짜 이름');
+    });
+
+    it('rejects a place already published by another account with reason PLACE_TAKEN', async () => {
+      repo.stores.push(
+        makeStore({
+          ownerId: OTHER,
+          status: 'PUBLISHED',
+          name: '먼저 공개한 가게',
+          naverPlaceKey: place(1).placeKey,
+        }),
+      );
+      const err = (await service
+        .createFromNaver(OWNER, input())
+        .catch((e: unknown) => e)) as AppError;
+      expect(err).toMatchObject({
+        code: 'CONFLICT',
+        message: '이미 Cora에 등록된 가게예요.',
+        details: { reason: 'PLACE_TAKEN' },
+      });
+      // 누가 가졌는지 알려 주지 않는다.
+      expect(JSON.stringify(err.details)).not.toContain('먼저 공개한 가게');
+      expect(repo.stores.filter((s) => s.ownerId === OWNER)).toHaveLength(0);
+    });
+
+    it('allows a place that only another draft holds', async () => {
+      repo.stores.push(
+        makeStore({ ownerId: OTHER, naverPlaceKey: place(1).placeKey }),
+      );
+      const store = await service.createFromNaver(OWNER, input());
+      expect(store.name).toBe('한그릇 라멘');
+    });
+
+    it('does not overwrite an already published store', async () => {
+      repo.stores.push(makeStore({ status: 'PUBLISHED', name: '공개 가게' }));
+      const err = await service
+        .createFromNaver(OWNER, input())
+        .catch((e: unknown) => e as AppError);
+      expect(err).toMatchObject({
+        code: 'CONFLICT',
+        message: '이미 공개한 가게는 다시 만들 수 없어요.',
+      });
+      expect(repo.stores[0].name).toBe('공개 가게');
+      expect(places.calls).toHaveLength(0);
+    });
+
+    it('turns a lost race with a publish into a 409 and keeps the store', async () => {
+      const published = makeStore({ status: 'PUBLISHED', name: '공개 가게' });
+      jest.spyOn(repo, 'findActiveByOwnerId').mockResolvedValueOnce(null);
+      repo.stores.push(published);
+      expect(await codeOf(service.createFromNaver(OWNER, input()))).toBe(
+        'CONFLICT',
+      );
+      expect(published.name).toBe('공개 가게');
+    });
+
+    it('overwrites a draft made earlier from links', async () => {
+      await service.analyze(OWNER, LINKS);
+      const store = await service.createFromNaver(OWNER, input());
+      expect(repo.stores).toHaveLength(1);
+      expect(store.sourceLinks.map((l) => l.kind)).toEqual(['NAVER_MAP']);
+      expect(store.tags).toEqual([]);
+      expect(store.signatureMenu).toBeNull();
+    });
+
+    it('turns PlaceSearchError into a generic naver connection error', async () => {
+      places.failWith = new PlaceSearchError();
+      expect(
+        await service.createFromNaver(OWNER, input()).catch((e: unknown) => e),
+      ).toMatchObject({
+        code: 'INTERNAL',
+        message: '네이버에 연결하지 못했어요.',
+      });
+      expect(repo.stores).toHaveLength(0);
+    });
+
+    it('passes the daily budget error through as RATE_LIMITED', async () => {
+      places.failWith = new AppError('RATE_LIMITED', '오늘은 더 할 수 없어요.');
+      expect(await codeOf(service.createFromNaver(OWNER, input()))).toBe(
+        'RATE_LIMITED',
+      );
+    });
+
+    it('rejects non-store roles', async () => {
+      users.role = 'CREATOR';
+      expect(await codeOf(service.createFromNaver(OWNER, input()))).toBe(
+        'FORBIDDEN',
+      );
+      expect(places.calls).toHaveLength(0);
+    });
+
+    it('limits creations to ten a minute per user, counted apart from searches', async () => {
+      for (let i = 0; i < 10; i++) {
+        await service.searchNaver(OWNER, { name: '한그릇' });
+      }
+      // 찾기를 한도까지 써도 고른 뒤 만들기는 막히지 않는다.
+      await service.createFromNaver(OWNER, input());
+      for (let i = 0; i < 9; i++) {
+        await service.createFromNaver(OWNER, input()).catch(() => undefined);
+      }
+      expect(await codeOf(service.createFromNaver(OWNER, input()))).toBe(
+        'RATE_LIMITED',
+      );
+    });
+  });
+
+  describe('clearing naver data', () => {
+    it('clears naver data when the store is re-created from links or manually', async () => {
+      await service.createFromNaver(OWNER, {
+        name: '한그릇 라멘',
+        placeKey: place(1).placeKey,
+      });
+      await service.analyze(OWNER, LINKS);
+      expect(repo.stores[0]).toMatchObject({
+        address: null,
+        latitude: null,
+        longitude: null,
+        naverPlaceKey: null,
+        naverFilledFields: [],
+      });
+
+      await service.createFromNaver(OWNER, {
+        name: '한그릇 라멘',
+        placeKey: place(1).placeKey,
+      });
+      const manual = await service.createManually(OWNER, { name: '직접 입력' });
+      expect(manual).toMatchObject({ address: null, naverFilledFields: [] });
+      expect(repo.stores[0]).toMatchObject({
+        latitude: null,
+        longitude: null,
+        naverPlaceKey: null,
+      });
+    });
+  });
+
+  describe('editing a naver store', () => {
+    beforeEach(async () => {
+      await service.createFromNaver(OWNER, {
+        name: '한그릇 라멘',
+        placeKey: place(1).placeKey,
+      });
+    });
+
+    it('drops the marker of each edited field', async () => {
+      const store = await service.update(OWNER, {
+        name: '새 이름',
+        neighborhood: '합정동',
+      });
+      expect(store.naverFilledFields).toEqual([
+        'category',
+        'industry',
+        'address',
+      ]);
+    });
+
+    it('keeps the markers when other fields are edited', async () => {
+      const store = await service.update(OWNER, { hours: '11시' });
+      expect(store.naverFilledFields).toEqual([
+        'name',
+        'category',
+        'industry',
+        'address',
+        'region',
+      ]);
+    });
+
+    it('drops naver markers and coordinates when the address is edited', async () => {
+      const store = await service.update(OWNER, {
+        address: '  서울 마포구 1  ',
+      });
+      expect(store.address).toBe('서울 마포구 1');
+      expect(store.naverFilledFields).not.toContain('address');
+      expect(repo.stores[0]).toMatchObject({ latitude: null, longitude: null });
+      // 장소 키는 가게가 어느 네이버 장소인지를 말하므로 남는다.
+      expect(repo.stores[0].naverPlaceKey).toBe(place(1).placeKey);
+    });
+
+    it('clears the address with a blank value', async () => {
+      const store = await service.update(OWNER, { address: '   ' });
+      expect(store.address).toBeNull();
+    });
+
+    it('keeps the coordinates when the address is not edited', async () => {
+      await service.update(OWNER, { name: '새 이름' });
+      expect(repo.stores[0]).toMatchObject({ latitude: 37.5446 });
+    });
+  });
   describe('trial info', () => {
     beforeEach(async () => {
       await service.analyze(OWNER, LINKS);
@@ -903,6 +1393,43 @@ describe('StoresService', () => {
       expect((await service.publish(OWNER)).status).toBe('PUBLISHED');
     });
 
+    it('maps a PlaceTakenError at publish to PLACE_TAKEN', async () => {
+      await service.createFromNaver(OWNER, {
+        name: '한그릇 라멘',
+        placeKey: place(1).placeKey,
+      });
+      await service.setDefaultTerms(OWNER, {
+        format: 'REELS',
+        reward: { voucher: {} },
+      });
+      // 찾을 때는 비어 있었는데 공개하기 전에 다른 계정이 먼저 공개한 경우.
+      repo.stores.push(
+        makeStore({
+          ownerId: OTHER,
+          status: 'PUBLISHED',
+          naverPlaceKey: place(1).placeKey,
+        }),
+      );
+      const err = await service.publish(OWNER).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(AppError);
+      expect(err).toMatchObject({
+        code: 'CONFLICT',
+        message: '이미 Cora에 등록된 가게예요.',
+        details: { reason: 'PLACE_TAKEN' },
+      });
+      expect(repo.stores[0].status).toBe('DRAFT');
+    });
+
+    it('lets other publish errors bubble up', async () => {
+      await service.analyze(OWNER, LINKS);
+      await service.setDefaultTerms(OWNER, {
+        format: 'REELS',
+        reward: { voucher: {} },
+      });
+      jest.spyOn(repo, 'publish').mockRejectedValueOnce(new Error('boom'));
+      await expect(service.publish(OWNER)).rejects.toThrow('boom');
+    });
+
     it('publishes with the clock time and does nothing the second time', async () => {
       await service.analyze(OWNER, LINKS);
       await service.setDefaultTerms(OWNER, {
@@ -923,6 +1450,28 @@ describe('StoresService', () => {
   });
 
   describe('public reads', () => {
+    it('shows the address on the public detail but never coordinates or the place key', async () => {
+      const store = makeStore({
+        ownerId: OWNER,
+        status: 'PUBLISHED',
+        name: '한그릇 라멘',
+        address: '서울 성동구 성수이로 1',
+        latitude: 37.5,
+        longitude: 127.0,
+        naverPlaceKey: place(1).placeKey,
+        defaultFormat: 'REELS',
+        defaultVoucherName: '식사권',
+        defaultVoucherValue: 40000,
+        defaultVoucherPeople: 2,
+      });
+      repo.stores.push(store);
+      const detail = await service.getPublished(OTHER, store.id);
+      expect(detail.address).toBe('서울 성동구 성수이로 1');
+      expect(Object.keys(detail)).not.toEqual(
+        expect.arrayContaining(['latitude', 'longitude', 'naverPlaceKey']),
+      );
+    });
+
     it('treats a malformed id as not found', async () => {
       expect(await codeOf(service.getPublished(OTHER, 'not-a-uuid'))).toBe(
         'NOT_FOUND',

@@ -16,6 +16,12 @@ void main() {
   // final instance = UpdateStoreDto();
 
   group('test UpdateStoreDto', () {
+    // 사업장 주소. 빈 문자열이면 지운다. 고치면 지도 좌표도 지운다.
+    // String address
+    test('to test the property `address`', () async {
+      // TODO
+    });
+
     // String bestShootingTime
     test('to test the property `bestShootingTime`', () async {
       // TODO

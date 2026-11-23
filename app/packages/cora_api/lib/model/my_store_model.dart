@@ -13,6 +13,7 @@ part of cora_api;
 class MyStoreModel {
   /// Returns a new [MyStoreModel] instance.
   MyStoreModel({
+    required this.address,
     required this.bestShootingTime,
     required this.category,
     required this.coverPhotoUrl,
@@ -23,6 +24,7 @@ class MyStoreModel {
     required this.industry,
     required this.intro,
     required this.name,
+    this.naverFilledFields = const [],
     required this.neighborhood,
     required this.onboardingStep,
     required this.publicUrl,
@@ -38,6 +40,9 @@ class MyStoreModel {
     required this.trialBanner,
     required this.trialInfo,
   });
+
+  /// 사업장 주소.
+  String? address;
 
   String? bestShootingTime;
 
@@ -59,6 +64,9 @@ class MyStoreModel {
   String? intro;
 
   String? name;
+
+  /// 네이버에서 가져온 칸(name, category, industry, address, region). 사장님이 고치면 빠진다. 링크·직접 입력으로 만든 가게는 빈 목록이다.
+  List<String> naverFilledFields;
 
   String? neighborhood;
 
@@ -96,6 +104,7 @@ class MyStoreModel {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is MyStoreModel &&
+          other.address == address &&
           other.bestShootingTime == bestShootingTime &&
           other.category == category &&
           other.coverPhotoUrl == coverPhotoUrl &&
@@ -106,6 +115,7 @@ class MyStoreModel {
           other.industry == industry &&
           other.intro == intro &&
           other.name == name &&
+          _deepEquality.equals(other.naverFilledFields, naverFilledFields) &&
           other.neighborhood == neighborhood &&
           other.onboardingStep == onboardingStep &&
           other.publicUrl == publicUrl &&
@@ -124,6 +134,7 @@ class MyStoreModel {
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
+      (address == null ? 0 : address!.hashCode) +
       (bestShootingTime == null ? 0 : bestShootingTime!.hashCode) +
       (category == null ? 0 : category!.hashCode) +
       (coverPhotoUrl == null ? 0 : coverPhotoUrl!.hashCode) +
@@ -134,6 +145,7 @@ class MyStoreModel {
       (industry.hashCode) +
       (intro == null ? 0 : intro!.hashCode) +
       (name == null ? 0 : name!.hashCode) +
+      (naverFilledFields.hashCode) +
       (neighborhood == null ? 0 : neighborhood!.hashCode) +
       (onboardingStep.hashCode) +
       (publicUrl == null ? 0 : publicUrl!.hashCode) +
@@ -151,10 +163,15 @@ class MyStoreModel {
 
   @override
   String toString() =>
-      'MyStoreModel[bestShootingTime=$bestShootingTime, category=$category, coverPhotoUrl=$coverPhotoUrl, customerPhrases=$customerPhrases, defaultTerms=$defaultTerms, hours=$hours, id=$id, industry=$industry, intro=$intro, name=$name, neighborhood=$neighborhood, onboardingStep=$onboardingStep, publicUrl=$publicUrl, recruitLine=$recruitLine, regionSido=$regionSido, regionSigungu=$regionSigungu, seats=$seats, signatureMenu=$signatureMenu, slug=$slug, sourceLinks=$sourceLinks, status=$status, tags=$tags, trialBanner=$trialBanner, trialInfo=$trialInfo]';
+      'MyStoreModel[address=$address, bestShootingTime=$bestShootingTime, category=$category, coverPhotoUrl=$coverPhotoUrl, customerPhrases=$customerPhrases, defaultTerms=$defaultTerms, hours=$hours, id=$id, industry=$industry, intro=$intro, name=$name, naverFilledFields=$naverFilledFields, neighborhood=$neighborhood, onboardingStep=$onboardingStep, publicUrl=$publicUrl, recruitLine=$recruitLine, regionSido=$regionSido, regionSigungu=$regionSigungu, seats=$seats, signatureMenu=$signatureMenu, slug=$slug, sourceLinks=$sourceLinks, status=$status, tags=$tags, trialBanner=$trialBanner, trialInfo=$trialInfo]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
+    if (this.address != null) {
+      json[r'address'] = this.address;
+    } else {
+      json[r'address'] = null;
+    }
     if (this.bestShootingTime != null) {
       json[r'bestShootingTime'] = this.bestShootingTime;
     } else {
@@ -193,6 +210,7 @@ class MyStoreModel {
     } else {
       json[r'name'] = null;
     }
+    json[r'naverFilledFields'] = this.naverFilledFields;
     if (this.neighborhood != null) {
       json[r'neighborhood'] = this.neighborhood;
     } else {
@@ -261,6 +279,8 @@ class MyStoreModel {
       // Note 1: the values aren't checked for validity beyond being non-null.
       // Note 2: this code is stripped in release mode!
       assert(() {
+        assert(json.containsKey(r'address'),
+            'Required key "MyStoreModel[address]" is missing from JSON.');
         assert(json.containsKey(r'bestShootingTime'),
             'Required key "MyStoreModel[bestShootingTime]" is missing from JSON.');
         assert(json.containsKey(r'category'),
@@ -287,6 +307,10 @@ class MyStoreModel {
             'Required key "MyStoreModel[intro]" is missing from JSON.');
         assert(json.containsKey(r'name'),
             'Required key "MyStoreModel[name]" is missing from JSON.');
+        assert(json.containsKey(r'naverFilledFields'),
+            'Required key "MyStoreModel[naverFilledFields]" is missing from JSON.');
+        assert(json[r'naverFilledFields'] != null,
+            'Required key "MyStoreModel[naverFilledFields]" has a null value in JSON.');
         assert(json.containsKey(r'neighborhood'),
             'Required key "MyStoreModel[neighborhood]" is missing from JSON.');
         assert(json.containsKey(r'onboardingStep'),
@@ -327,6 +351,7 @@ class MyStoreModel {
       }());
 
       return MyStoreModel(
+        address: mapValueOfType<String>(json, r'address'),
         bestShootingTime: mapValueOfType<String>(json, r'bestShootingTime'),
         category: mapValueOfType<String>(json, r'category'),
         coverPhotoUrl: mapValueOfType<String>(json, r'coverPhotoUrl'),
@@ -341,6 +366,11 @@ class MyStoreModel {
         industry: IndustryCategory.fromJson(json[r'industry'])!,
         intro: mapValueOfType<String>(json, r'intro'),
         name: mapValueOfType<String>(json, r'name'),
+        naverFilledFields: json[r'naverFilledFields'] is Iterable
+            ? (json[r'naverFilledFields'] as Iterable)
+                .cast<String>()
+                .toList(growable: false)
+            : const [],
         neighborhood: mapValueOfType<String>(json, r'neighborhood'),
         onboardingStep: StoreOnboardingStep.fromJson(json[r'onboardingStep'])!,
         publicUrl: mapValueOfType<String>(json, r'publicUrl'),
@@ -413,6 +443,7 @@ class MyStoreModel {
 
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
+    'address',
     'bestShootingTime',
     'category',
     'coverPhotoUrl',
@@ -423,6 +454,7 @@ class MyStoreModel {
     'industry',
     'intro',
     'name',
+    'naverFilledFields',
     'neighborhood',
     'onboardingStep',
     'publicUrl',

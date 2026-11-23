@@ -20,6 +20,9 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import type { AuthUser } from '../auth/current-user.decorator';
 import { AdvanceOnboardingDto } from './dto/advance-onboarding.dto';
 import { AnalyzeLinksDto } from './dto/analyze-links.dto';
+import { CreateFromNaverDto } from './dto/create-from-naver.dto';
+import { NaverPlaceCandidateModel } from './dto/naver-place-candidate.model';
+import { NaverSearchQueryDto } from './dto/naver-search-query.dto';
 import { FindBranchesQueryDto, ManualStoreDto } from './dto/manual-store.dto';
 import {
   AnalyzeStoreLinksResultModel,
@@ -58,6 +61,35 @@ export class StoresController {
     @Body() dto: ManualStoreDto,
   ): Promise<MyStoreModel> {
     return this.stores.createManually(user.userId, dto);
+  }
+
+  @Get('me/naver-search')
+  @ApiOperation({
+    operationId: 'searchNaverPlaces',
+    description:
+      '네이버 지역 검색으로 가게 후보를 최대 5곳 찾는다. 사용자당 분당 10회, 넘으면 429.',
+  })
+  @ApiOkResponse({ type: [NaverPlaceCandidateModel] })
+  searchNaver(
+    @CurrentUser() user: AuthUser,
+    @Query() query: NaverSearchQueryDto,
+  ): Promise<NaverPlaceCandidateModel[]> {
+    return this.stores.searchNaver(user.userId, query);
+  }
+
+  @Post('me/from-naver')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'createMyStoreFromNaver',
+    description:
+      '고른 후보(placeKey)로 등록 중인 가게를 만든다. 서버가 다시 찾아 확인한다. 다른 계정이 이미 공개한 가게면 409(details.reason=PLACE_TAKEN).',
+  })
+  @ApiOkResponse({ type: MyStoreModel })
+  createFromNaver(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateFromNaverDto,
+  ): Promise<MyStoreModel> {
+    return this.stores.createFromNaver(user.userId, dto);
   }
 
   @Get('me/branches')

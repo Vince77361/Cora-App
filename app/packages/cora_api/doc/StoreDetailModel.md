@@ -8,6 +8,7 @@ import 'package:cora_api/api.dart';
 ## Properties
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
+**address** | **String** | 사업장 주소. | 
 **bestShootingTime** | **String** |  | 
 **category** | **String** |  | 
 **coverPhotoUrl** | **String** |  | 

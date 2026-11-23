@@ -13,6 +13,7 @@ part of cora_api;
 class UpdateStoreDto {
   /// Returns a new [UpdateStoreDto] instance.
   UpdateStoreDto({
+    this.address,
     this.bestShootingTime,
     this.category,
     this.coverPhotoPath,
@@ -29,6 +30,15 @@ class UpdateStoreDto {
     this.signatureMenu,
     this.tags = const [],
   });
+
+  /// 사업장 주소. 빈 문자열이면 지운다. 고치면 지도 좌표도 지운다.
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  String? address;
 
   ///
   /// Please note: This property should have been non-nullable! Since the specification file
@@ -149,6 +159,7 @@ class UpdateStoreDto {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is UpdateStoreDto &&
+          other.address == address &&
           other.bestShootingTime == bestShootingTime &&
           other.category == category &&
           other.coverPhotoPath == coverPhotoPath &&
@@ -168,6 +179,7 @@ class UpdateStoreDto {
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
+      (address == null ? 0 : address!.hashCode) +
       (bestShootingTime == null ? 0 : bestShootingTime!.hashCode) +
       (category == null ? 0 : category!.hashCode) +
       (coverPhotoPath == null ? 0 : coverPhotoPath!.hashCode) +
@@ -186,10 +198,15 @@ class UpdateStoreDto {
 
   @override
   String toString() =>
-      'UpdateStoreDto[bestShootingTime=$bestShootingTime, category=$category, coverPhotoPath=$coverPhotoPath, customerPhrases=$customerPhrases, hours=$hours, industry=$industry, intro=$intro, name=$name, neighborhood=$neighborhood, recruitLine=$recruitLine, regionSido=$regionSido, regionSigungu=$regionSigungu, seats=$seats, signatureMenu=$signatureMenu, tags=$tags]';
+      'UpdateStoreDto[address=$address, bestShootingTime=$bestShootingTime, category=$category, coverPhotoPath=$coverPhotoPath, customerPhrases=$customerPhrases, hours=$hours, industry=$industry, intro=$intro, name=$name, neighborhood=$neighborhood, recruitLine=$recruitLine, regionSido=$regionSido, regionSigungu=$regionSigungu, seats=$seats, signatureMenu=$signatureMenu, tags=$tags]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
+    if (this.address != null) {
+      json[r'address'] = this.address;
+    } else {
+      json[r'address'] = null;
+    }
     if (this.bestShootingTime != null) {
       json[r'bestShootingTime'] = this.bestShootingTime;
     } else {
@@ -275,6 +292,7 @@ class UpdateStoreDto {
       }());
 
       return UpdateStoreDto(
+        address: mapValueOfType<String>(json, r'address'),
         bestShootingTime: mapValueOfType<String>(json, r'bestShootingTime'),
         category: mapValueOfType<String>(json, r'category'),
         coverPhotoPath: mapValueOfType<String>(json, r'coverPhotoPath'),

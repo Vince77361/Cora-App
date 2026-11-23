@@ -13,6 +13,7 @@ part of cora_api;
 class StoreDetailModel {
   /// Returns a new [StoreDetailModel] instance.
   StoreDetailModel({
+    required this.address,
     required this.bestShootingTime,
     required this.category,
     required this.coverPhotoUrl,
@@ -30,6 +31,9 @@ class StoreDetailModel {
     required this.seats,
     required this.signatureMenu,
   });
+
+  /// 사업장 주소.
+  String? address;
 
   String? bestShootingTime;
 
@@ -69,6 +73,7 @@ class StoreDetailModel {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is StoreDetailModel &&
+          other.address == address &&
           other.bestShootingTime == bestShootingTime &&
           other.category == category &&
           other.coverPhotoUrl == coverPhotoUrl &&
@@ -89,6 +94,7 @@ class StoreDetailModel {
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
+      (address == null ? 0 : address!.hashCode) +
       (bestShootingTime == null ? 0 : bestShootingTime!.hashCode) +
       (category == null ? 0 : category!.hashCode) +
       (coverPhotoUrl == null ? 0 : coverPhotoUrl!.hashCode) +
@@ -108,10 +114,15 @@ class StoreDetailModel {
 
   @override
   String toString() =>
-      'StoreDetailModel[bestShootingTime=$bestShootingTime, category=$category, coverPhotoUrl=$coverPhotoUrl, defaultTerms=$defaultTerms, hours=$hours, id=$id, industry=$industry, intro=$intro, myApplicationStatus=$myApplicationStatus, myOpenOffer=$myOpenOffer, name=$name, neighborhood=$neighborhood, regionSido=$regionSido, regionSigungu=$regionSigungu, seats=$seats, signatureMenu=$signatureMenu]';
+      'StoreDetailModel[address=$address, bestShootingTime=$bestShootingTime, category=$category, coverPhotoUrl=$coverPhotoUrl, defaultTerms=$defaultTerms, hours=$hours, id=$id, industry=$industry, intro=$intro, myApplicationStatus=$myApplicationStatus, myOpenOffer=$myOpenOffer, name=$name, neighborhood=$neighborhood, regionSido=$regionSido, regionSigungu=$regionSigungu, seats=$seats, signatureMenu=$signatureMenu]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
+    if (this.address != null) {
+      json[r'address'] = this.address;
+    } else {
+      json[r'address'] = null;
+    }
     if (this.bestShootingTime != null) {
       json[r'bestShootingTime'] = this.bestShootingTime;
     } else {
@@ -186,6 +197,8 @@ class StoreDetailModel {
       // Note 1: the values aren't checked for validity beyond being non-null.
       // Note 2: this code is stripped in release mode!
       assert(() {
+        assert(json.containsKey(r'address'),
+            'Required key "StoreDetailModel[address]" is missing from JSON.');
         assert(json.containsKey(r'bestShootingTime'),
             'Required key "StoreDetailModel[bestShootingTime]" is missing from JSON.');
         assert(json.containsKey(r'category'),
@@ -232,6 +245,7 @@ class StoreDetailModel {
       }());
 
       return StoreDetailModel(
+        address: mapValueOfType<String>(json, r'address'),
         bestShootingTime: mapValueOfType<String>(json, r'bestShootingTime'),
         category: mapValueOfType<String>(json, r'category'),
         coverPhotoUrl: mapValueOfType<String>(json, r'coverPhotoUrl'),
@@ -305,6 +319,7 @@ class StoreDetailModel {
 
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
+    'address',
     'bestShootingTime',
     'category',
     'coverPhotoUrl',

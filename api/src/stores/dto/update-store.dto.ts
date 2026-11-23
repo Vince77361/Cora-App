@@ -84,6 +84,18 @@ export class UpdateStoreDto {
   @MaxLength(50)
   neighborhood?: string;
 
+  @ApiProperty({
+    required: false,
+    maxLength: 100,
+    description:
+      '사업장 주소. 빈 문자열이면 지운다. 고치면 지도 좌표도 지운다.',
+  })
+  @Optional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  address?: string;
+
   // 한글 값이라 enum으로 노출하면 Dart 생성기가 열거형 이름을 만들지 못한다. 문자열로 두고 서버가 검증한다.
   @ApiProperty({
     required: false,

@@ -64,6 +64,16 @@ export class MyStoreModel {
   @ApiProperty({ type: String, nullable: true })
   regionSigungu!: string | null;
 
+  @ApiProperty({ type: String, nullable: true, description: '사업장 주소.' })
+  address!: string | null;
+
+  @ApiProperty({
+    type: [String],
+    description:
+      '네이버에서 가져온 칸(name, category, industry, address, region). 사장님이 고치면 빠진다. 링크·직접 입력으로 만든 가게는 빈 목록이다.',
+  })
+  naverFilledFields!: string[];
+
   @ApiProperty({ type: String, nullable: true })
   coverPhotoUrl!: string | null;
 

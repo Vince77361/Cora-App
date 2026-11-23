@@ -25,15 +25,6 @@ export type StoreLinkResult = {
   linkSummaries: { kind: SourceLinkKind; summary: string }[];
 };
 
-// 같은 이름의 지점 하나. 직접 입력 화면이 지점을 고르게 하는 데 쓴다.
-export type StoreBranch = {
-  label: string;
-  address: string;
-  neighborhood: string | null;
-  regionSido: string | null;
-  regionSigungu: string | null;
-};
-
 // 링크를 읽지 못했을 때 던진다. 호출한 쪽(가게 서비스)이 잡아서 사용자용 오류로 바꾼다.
 export class StoreLinkAnalysisError extends Error {
   constructor(message = '링크를 분석하지 못했어요.') {
@@ -45,6 +36,4 @@ export class StoreLinkAnalysisError extends Error {
 // 가게 링크 분석 포트. 구현체는 IntegrationsModule이 STORE_LINK_ADAPTER 값으로 고른다.
 export abstract class StoreLinkPort {
   abstract analyze(links: SourceLinkInput[]): Promise<StoreLinkResult>;
-  // 가게 이름으로 같은 이름의 지점을 찾는다. 없으면 빈 목록이다.
-  abstract findBranches(name: string): Promise<StoreBranch[]>;
 }

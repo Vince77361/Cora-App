@@ -20,6 +20,7 @@ String _detail({Map<String, Object?>? myOpenOffer}) => jsonEncode({
   'neighborhood': '성수동',
   'regionSido': '서울특별시',
   'regionSigungu': '성동구',
+  'address': null,
   'coverPhotoUrl': null,
   'intro': null,
   'bestShootingTime': null,

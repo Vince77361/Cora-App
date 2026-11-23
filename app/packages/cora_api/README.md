@@ -164,6 +164,7 @@ Class | Method | HTTP request | Description
 *StoreResultApi* | [**getStoreResult**](doc//StoreResultApi.md#getstoreresult) | **GET** /collaborations/{id}/result | 사장님의 7일 결과(G1). 끝난 협업의 지급·환불과 평소 조회수 대비 배수를 돌려준다.
 *StoresApi* | [**advanceMyStoreOnboarding**](doc//StoresApi.md#advancemystoreonboarding) | **POST** /stores/me/onboarding-step | 
 *StoresApi* | [**analyzeMyStoreLinks**](doc//StoresApi.md#analyzemystorelinks) | **POST** /stores/me/analyze | 
+*StoresApi* | [**createMyStoreFromNaver**](doc//StoresApi.md#createmystorefromnaver) | **POST** /stores/me/from-naver | 
 *StoresApi* | [**createMyStoreManually**](doc//StoresApi.md#createmystoremanually) | **POST** /stores/me/manual | 
 *StoresApi* | [**deleteMyStoreTrialInfo**](doc//StoresApi.md#deletemystoretrialinfo) | **DELETE** /stores/me/trial-info | 
 *StoresApi* | [**findMyStoreBranches**](doc//StoresApi.md#findmystorebranches) | **GET** /stores/me/branches | 
@@ -173,6 +174,7 @@ Class | Method | HTTP request | Description
 *StoresApi* | [**markMyStoreTrialHintSeen**](doc//StoresApi.md#markmystoretrialhintseen) | **POST** /stores/me/trial-info/hint-seen | 
 *StoresApi* | [**publishMyStore**](doc//StoresApi.md#publishmystore) | **POST** /stores/me/publish | 
 *StoresApi* | [**putMyStoreTrialInfo**](doc//StoresApi.md#putmystoretrialinfo) | **PUT** /stores/me/trial-info | 
+*StoresApi* | [**searchNaverPlaces**](doc//StoresApi.md#searchnaverplaces) | **GET** /stores/me/naver-search | 
 *StoresApi* | [**setMyStoreDefaultTerms**](doc//StoresApi.md#setmystoredefaultterms) | **PUT** /stores/me/default-terms | 
 *StoresApi* | [**snoozeMyStoreTrialCompare**](doc//StoresApi.md#snoozemystoretrialcompare) | **POST** /stores/me/trial-info/snooze | 
 *StoresApi* | [**updateMyStore**](doc//StoresApi.md#updatemystore) | **PATCH** /stores/me | 
@@ -256,6 +258,7 @@ Class | Method | HTTP request | Description
  - [CreateCreatorSeriesDto](doc//CreateCreatorSeriesDto.md)
  - [CreateDraftCommentDto](doc//CreateDraftCommentDto.md)
  - [CreateDraftVersionDto](doc//CreateDraftVersionDto.md)
+ - [CreateFromNaverDto](doc//CreateFromNaverDto.md)
  - [CreatePaymentDto](doc//CreatePaymentDto.md)
  - [CreatePhotoUploadDto](doc//CreatePhotoUploadDto.md)
  - [CreateReportDto](doc//CreateReportDto.md)
@@ -320,6 +323,7 @@ Class | Method | HTTP request | Description
  - [MyApplicationStatus](doc//MyApplicationStatus.md)
  - [MyOpenOfferModel](doc//MyOpenOfferModel.md)
  - [MyStoreModel](doc//MyStoreModel.md)
+ - [NaverPlaceCandidateModel](doc//NaverPlaceCandidateModel.md)
  - [NotRequired](doc//NotRequired.md)
  - [NotificationActorModel](doc//NotificationActorModel.md)
  - [NotificationGlyph](doc//NotificationGlyph.md)
