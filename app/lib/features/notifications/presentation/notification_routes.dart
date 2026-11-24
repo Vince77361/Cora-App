@@ -57,8 +57,8 @@ String? locationFor(String targetKind, String? targetId, UserRole role) {
       if (id == null) return null;
       return role == UserRole.store ? null : AppRoutes.collaborationGuide(id);
     case 'DRAFT_REVIEW':
-      // 초안 검토(14): 초안이 올라왔다, 댓글이 달렸다, 승인됐다, 수정이 허용됐다. 서버는 판본 id를 준다(판본에는 협업 id가
-      // 없어 협업 경로를 만들 수 없다). 브랜드와 크리에이터가 판본 id만으로 연다.
+      // 초안 검토(14): 초안이 올라왔다, 댓글이 달렸다, 승인됐다, 수정이 허용됐다. 서버는 판본 id를 준다. 브랜드와 크리에이터가
+      // 판본 id만으로 열고, 화면이 판본이 알려 주는 협업 id로 협업 현황을 읽는다.
       if (id == null) return null;
       return role == UserRole.store ? null : AppRoutes.draftReview(id);
     case 'STORE_RESULT':

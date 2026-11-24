@@ -11,7 +11,6 @@ import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../negotiation/presentation/widgets/canvas_text.dart';
-import '../../../onboarding/domain/user_role.dart';
 import '../../domain/keep_entry.dart';
 import '../keep_text.dart';
 import '../proposal_launcher.dart';
@@ -31,6 +30,9 @@ class KeepListPage extends ConsumerStatefulWidget {
 
 class _KeepListPageState extends ConsumerState<KeepListPage> {
   KeepTab _tab = KeepTab.all;
+
+  /// 제안 화면이 열려 있는 동안. 닫기 전에 다시 누르면 같은 화면이 한 번 더 쌓이므로 막는다.
+  bool _proposalOpen = false;
 
   KeepListViewModel _vm(KeepTab tab) =>
       ref.read(keepListViewModelProvider(tab).notifier);
@@ -67,20 +69,32 @@ class _KeepListPageState extends ConsumerState<KeepListPage> {
     final launcher = ref.read(proposalLauncherProvider);
     switch (action.kind) {
       case NextActionKind.sendOffer:
-        await launcher.openOffer(
-          context,
-          creatorId: action.targetId,
-          creatorName: entry.counterpart.name,
-          photoUrl: entry.counterpart.photoUrl,
-        );
+        if (_proposalOpen) return;
+        _proposalOpen = true;
+        try {
+          await launcher.openOffer(
+            context,
+            creatorId: action.targetId,
+            creatorName: entry.counterpart.name,
+            photoUrl: entry.counterpart.photoUrl,
+          );
+        } finally {
+          _proposalOpen = false;
+        }
         if (mounted) ref.invalidate(keepListViewModelProvider);
       case NextActionKind.likeCreator:
-        await launcher.openBrandProposal(
-          context,
-          creatorId: action.targetId,
-          creatorName: entry.counterpart.name,
-          photoUrl: entry.counterpart.photoUrl,
-        );
+        if (_proposalOpen) return;
+        _proposalOpen = true;
+        try {
+          await launcher.openBrandProposal(
+            context,
+            creatorId: action.targetId,
+            creatorName: entry.counterpart.name,
+            photoUrl: entry.counterpart.photoUrl,
+          );
+        } finally {
+          _proposalOpen = false;
+        }
         if (mounted) ref.invalidate(keepListViewModelProvider);
       case NextActionKind.applyStore || NextActionKind.likeCampaign:
         final message = await _vm(_tab).sendNextAction(entry);
@@ -91,7 +105,8 @@ class _KeepListPageState extends ConsumerState<KeepListPage> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final role = ref.watch(keepViewerRoleProvider) ?? UserRole.brand;
+    // 내 정보를 읽는 중에는 역할을 모른다. 브랜드용 제목이 잠깐 보였다 바뀌지 않게 읽는 동안은 제목을 비운다.
+    final role = ref.watch(keepViewerRoleProvider);
     final provider = keepListViewModelProvider(_tab);
     final async = ref.watch(provider);
     final state = async.value;
@@ -114,7 +129,7 @@ class _KeepListPageState extends ConsumerState<KeepListPage> {
                         Semantics(
                           header: true,
                           child: Text(
-                            keepTitle(role),
+                            role == null ? '' : keepTitle(role),
                             style: canvasText(
                               26,
                               FontWeight.w900,

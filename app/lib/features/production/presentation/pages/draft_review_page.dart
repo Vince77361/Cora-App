@@ -28,7 +28,8 @@ import '../widgets/image_pager.dart';
 import '../widgets/version_switcher.dart';
 
 /// 14 초안 검토(Review / DarkReview): 영상(카드뉴스는 사진, 블로그는 글), 재생 막대 위 댓글 표시, 고른 댓글, 댓글 목록,
-/// 댓글 입력. 양쪽이 쓴다. [collaborationId]는 07에서 올 때만 있고, 알림은 [draftId]만으로 연다.
+/// 댓글 입력. 양쪽이 쓴다. [collaborationId]는 07에서 올 때만 있고, 알림은 [draftId]만으로 연다(그 판본이 속한 협업은
+/// 판본을 읽어 안다).
 class DraftReviewPage extends ConsumerWidget {
   const DraftReviewPage({
     super.key,
@@ -64,6 +65,8 @@ class DraftReviewPage extends ConsumerWidget {
     final piece = state?.piece;
     final version = state?.version;
     final overview = state?.overview;
+    // 알림처럼 판본 id만으로 열었으면 판본이 알려 준 협업 id를 쓴다.
+    final collabId = state?.collaborationId ?? collaborationId;
     final title = piece != null && version != null
         ? reviewTitle(piece.kind, version.version, piece.fileCode)
         : null;
@@ -93,7 +96,7 @@ class DraftReviewPage extends ConsumerWidget {
               child: state != null
                   ? _Body(
                       args: _args,
-                      collaborationId: collaborationId,
+                      collaborationId: collabId,
                       state: state,
                       arrival: arrival,
                     )
@@ -102,11 +105,7 @@ class DraftReviewPage extends ConsumerWidget {
                   : const CoraStateView.loading(),
             ),
             if (state != null && state.version != null && state.stale == null)
-              _BottomBar(
-                args: _args,
-                collaborationId: collaborationId,
-                state: state,
-              ),
+              _BottomBar(args: _args, collaborationId: collabId, state: state),
           ],
         ),
       ),
@@ -617,7 +616,6 @@ class _BottomBar extends ConsumerWidget {
           ),
         ),
       );
-      // 협업을 모르는 진입(알림)에서는 누를 버튼이 없으니 안내도 두지 않는다(행동 없는 안내 방지).
       final id = collaborationId;
       if (!brand && id != null) {
         children

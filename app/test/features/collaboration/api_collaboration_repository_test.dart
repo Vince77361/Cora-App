@@ -97,6 +97,33 @@ void main() {
     expect(c.payoutStatus, PayoutStatus.none);
   });
 
+  test(
+    'fetch maps the retrospective flags and defaults them to false',
+    () async {
+      final off = FakeHttpClient()..body = jsonEncode(_json(stage: 'SETTLED'));
+      final c0 = await _repo(off).fetch('col-1');
+      expect((c0.canWriteRetrospective, c0.hasMyRetrospective), (false, false));
+
+      final on = FakeHttpClient()
+        ..body = jsonEncode({
+          ..._json(stage: 'SETTLED'),
+          'canWriteRetrospective': true,
+          'hasMyRetrospective': false,
+        });
+      final c1 = await _repo(on).fetch('col-1');
+      expect((c1.canWriteRetrospective, c1.hasMyRetrospective), (true, false));
+
+      final done = FakeHttpClient()
+        ..body = jsonEncode({
+          ..._json(stage: 'SETTLED'),
+          'canWriteRetrospective': true,
+          'hasMyRetrospective': true,
+        });
+      final c2 = await _repo(done).fetch('col-1');
+      expect((c2.canWriteRetrospective, c2.hasMyRetrospective), (true, true));
+    },
+  );
+
   test('fetch maps a brand contract without a terms copy', () async {
     final fake = FakeHttpClient()
       ..body = jsonEncode({

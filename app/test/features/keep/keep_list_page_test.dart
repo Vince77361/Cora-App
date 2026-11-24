@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/core/theme/cora_theme.dart';
 import 'package:cora/core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
@@ -489,5 +491,85 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('보관함'), findsOneWidget);
+  });
+
+  testWidgets('shows no role title while the role is still being read', (
+    tester,
+  ) async {
+    await pumpKeep(tester, roleLoading: true);
+
+    expect(find.text('다시 만나고 싶은 브랜드'), findsNothing);
+    expect(find.text('다시 만나고 싶은 크리에이터'), findsNothing);
+    expect(find.text('보관함'), findsOneWidget);
+    expect(find.text('모아 스튜디오'), findsOneWidget);
+  });
+
+  testWidgets(
+    'a second tap on the offer button does not stack another screen',
+    (tester) async {
+      final launcher = FakeProposalLauncher()..gate = Completer<void>();
+      final env = await pumpKeep(
+        tester,
+        role: UserRole.store,
+        launcher: launcher,
+        repo: FakeKeepRepository(
+          entries: [
+            keepEntry(
+              counterpartKind: CounterpartKind.creator,
+              nextAction: const NextAction(
+                kind: NextActionKind.sendOffer,
+                targetId: 'creator-7',
+              ),
+            ),
+          ],
+        ),
+      );
+
+      await tester.ensureVisible(find.text('오퍼 보내기'));
+      await tester.tap(find.text('오퍼 보내기'));
+      await tester.pump();
+      await tester.tap(find.text('오퍼 보내기'));
+      await tester.pump();
+      expect(env.launcher.calls, hasLength(1));
+
+      // 제안 화면을 닫고 돌아오면 다시 누를 수 있다.
+      launcher.gate!.complete();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('오퍼 보내기'));
+      await tester.pumpAndSettle();
+      expect(env.launcher.calls, hasLength(2));
+    },
+  );
+
+  testWidgets('a second tap on the like button does not stack another screen', (
+    tester,
+  ) async {
+    final launcher = FakeProposalLauncher()..gate = Completer<void>();
+    final env = await pumpKeep(
+      tester,
+      role: UserRole.brand,
+      launcher: launcher,
+      repo: FakeKeepRepository(
+        entries: [
+          keepEntry(
+            counterpartKind: CounterpartKind.creator,
+            nextAction: const NextAction(
+              kind: NextActionKind.likeCreator,
+              targetId: 'creator-8',
+            ),
+          ),
+        ],
+      ),
+    );
+
+    await tester.ensureVisible(find.text('관심 보내기'));
+    await tester.tap(find.text('관심 보내기'));
+    await tester.pump();
+    await tester.tap(find.text('관심 보내기'));
+    await tester.pump();
+
+    expect(env.launcher.calls, hasLength(1));
+    launcher.gate!.complete();
+    await tester.pumpAndSettle();
   });
 }

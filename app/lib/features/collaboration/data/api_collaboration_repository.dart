@@ -169,6 +169,8 @@ class ApiCollaborationRepository implements CollaborationRepository {
     submittedUrl: m.submittedUrl,
     canCancel: m.canCancel,
     canRequestCancel: m.canRequestCancel,
+    canWriteRetrospective: m.canWriteRetrospective,
+    hasMyRetrospective: m.hasMyRetrospective,
     cancelRequest: m.cancelRequest == null
         ? null
         : CancelRequest(

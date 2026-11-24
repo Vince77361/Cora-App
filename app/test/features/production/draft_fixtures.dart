@@ -83,6 +83,7 @@ DraftPiece blogPiece({int index = 1, String code = 'C03', int photos = 2}) =>
 
 DraftVersion draftVersion({
   String id = 'draft-2',
+  String collaborationId = draftCollabId,
   int version = 2,
   bool isLatest = true,
   bool filesPurged = false,
@@ -98,6 +99,7 @@ DraftVersion draftVersion({
   bool canApprove = false,
 }) => DraftVersion(
   id: id,
+  collaborationId: collaborationId,
   version: version,
   submittedAt: DateTime.utc(2026, 11, 22, 4),
   isLatest: isLatest,

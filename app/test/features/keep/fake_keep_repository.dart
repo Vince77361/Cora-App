@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cora/features/keep/domain/keep_entry.dart';
 import 'package:cora/features/keep/domain/keep_repository.dart';
 import 'package:cora/features/keep/presentation/proposal_launcher.dart';
@@ -146,6 +148,9 @@ class FakeKeepRepository implements KeepRepository {
 
 /// 제안 화면을 열지 않고 어디를 어떤 받는 사람으로 열려 했는지만 기록하는 가짜.
 class FakeProposalLauncher implements ProposalLauncher {
+  /// 설정하면 제안 화면을 여는 호출이 이 약속이 끝날 때까지 돌아오지 않는다(제안 화면이 열려 있는 동안).
+  Completer<void>? gate;
+
   final opened = <String>[];
   final calls = <({String kind, String id, String? name, String? photoUrl})>[];
 
@@ -163,6 +168,7 @@ class FakeProposalLauncher implements ProposalLauncher {
       name: creatorName,
       photoUrl: photoUrl,
     ));
+    await gate?.future;
   }
 
   @override
@@ -179,6 +185,7 @@ class FakeProposalLauncher implements ProposalLauncher {
       name: creatorName,
       photoUrl: photoUrl,
     ));
+    await gate?.future;
   }
 
   @override

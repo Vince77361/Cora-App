@@ -160,6 +160,10 @@ class FakeProductionRepository implements ProductionRepository {
   ProductionFailure? overviewError;
 
   int overviewFetchCount = 0;
+
+  /// 현황을 읽은 협업 id들(알림 진입이 판본의 협업 id로 읽는지 보려고).
+  final fetchedOverviewIds = <String>[];
+  final allowExtraIds = <String>[];
   int versionFetchCount = 0;
   final fetchedVersionIds = <String>[];
 
@@ -185,6 +189,7 @@ class FakeProductionRepository implements ProductionRepository {
   @override
   Future<DraftOverview> fetchOverview(String collaborationId) async {
     overviewFetchCount++;
+    fetchedOverviewIds.add(collaborationId);
     if (overviewError != null) throw overviewError!;
     if (failOverview) throw const ProductionFailure();
     return overview;
@@ -267,6 +272,7 @@ class FakeProductionRepository implements ProductionRepository {
     final brand = viewerIsBrand ? confirmed : v.approval.brandAdConfirmed;
     return versions[draftId] = draftVersion(
       id: v.id,
+      collaborationId: v.collaborationId,
       version: v.version,
       pieces: v.pieces,
       comments: v.comments,
@@ -286,6 +292,7 @@ class FakeProductionRepository implements ProductionRepository {
     final v = versions[draftId]!;
     return versions[draftId] = draftVersion(
       id: v.id,
+      collaborationId: v.collaborationId,
       version: v.version,
       pieces: v.pieces,
       comments: v.comments,
@@ -303,6 +310,7 @@ class FakeProductionRepository implements ProductionRepository {
     final error = failDraftAction;
     if (error != null) throw error;
     allowExtraCalls++;
+    allowExtraIds.add(collaborationId);
     return overview = overview.copyWith(
       exhausted: false,
       canAllowExtra: false,

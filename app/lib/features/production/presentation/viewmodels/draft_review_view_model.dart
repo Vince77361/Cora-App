@@ -26,8 +26,8 @@ final draftViewerRoleProvider = Provider<CollaborationRole?>((ref) {
   };
 });
 
-/// 14를 여는 방법. 협업 id는 07에서 올 때만 있고, 알림은 판본 id만 안다(서버 판본 모델에 협업 id가 없다).
-/// 판본 id가 없으면 그 협업의 최신 판본(없으면 빈 상태)이다.
+/// 14를 여는 방법. 협업 id는 07에서 올 때만 있고, 알림은 판본 id만 안다. 판본 id만으로 열면 판본이 알려 주는 협업 id로
+/// 현황을 읽는다([DraftReviewState.collaborationId]). 판본 id가 없으면 그 협업의 최신 판본(없으면 빈 상태)이다.
 class DraftReviewArgs {
   const DraftReviewArgs({this.collaborationId, this.draftId})
     : assert(collaborationId != null || draftId != null);
@@ -64,6 +64,7 @@ class DraftReviewState {
   const DraftReviewState({
     required this.overview,
     required this.version,
+    this.collaborationId,
     this.pieceIndex = 1,
     this.second = 0,
     this.image = 1,
@@ -81,6 +82,9 @@ class DraftReviewState {
 
   /// 보고 있는 판본. 아직 초안이 없으면 null(빈 상태).
   final DraftVersion? version;
+
+  /// 이 초안이 속한 협업. 07에서 왔으면 그 협업이고, 알림처럼 판본 id만으로 왔으면 판본이 알려 준 협업이다.
+  final String? collaborationId;
   final int pieceIndex;
 
   /// 영상을 멈춘 시각(초).
@@ -150,6 +154,7 @@ class DraftReviewState {
   }) => DraftReviewState(
     overview: overview ?? this.overview,
     version: version ?? this.version,
+    collaborationId: collaborationId,
     pieceIndex: pieceIndex ?? this.pieceIndex,
     second: second ?? this.second,
     image: image ?? this.image,
@@ -184,13 +189,17 @@ class DraftReviewViewModel extends AsyncNotifier<DraftReviewState> {
   /// 재생 오류로 서명 주소를 이미 한 번 새로 받았다(다시 받아도 안 되면 오류를 보인다).
   bool _refreshedForError = false;
 
+  /// 이 초안이 속한 협업. 판본 id만으로 열었으면 판본을 읽은 뒤에야 안다.
+  String? get _collaborationId =>
+      state.value?.collaborationId ?? args.collaborationId;
+
   @override
   Future<DraftReviewState> build() async {
     ref.watch(currentUserIdProvider);
     ref.onDispose(() => _refreshTimer?.cancel());
     DraftOverview? overview;
+    var collaborationId = args.collaborationId;
     try {
-      final collaborationId = args.collaborationId;
       if (collaborationId != null && args.draftId == null) {
         overview = await _repo.fetchOverview(collaborationId);
       } else if (collaborationId != null) {
@@ -201,13 +210,25 @@ class DraftReviewViewModel extends AsyncNotifier<DraftReviewState> {
       }
       final id = args.draftId ?? overview?.latest?.id;
       if (id == null) {
-        return DraftReviewState(overview: overview, version: null);
+        return DraftReviewState(
+          overview: overview,
+          version: null,
+          collaborationId: collaborationId,
+        );
       }
       final version = await _repo.fetchVersion(id);
+      if (collaborationId == null) {
+        // 알림은 판본 id만 안다. 판본이 알려 주는 협업의 현황을 읽어 07에서 온 것과 같게 만든다.
+        collaborationId = version.collaborationId;
+        overview = await _repo
+            .fetchOverview(collaborationId)
+            .then<DraftOverview?>((o) => o, onError: (_) => null);
+      }
       _scheduleRefresh(version);
       return DraftReviewState(
         overview: overview,
         version: version,
+        collaborationId: collaborationId,
         selectedCommentId: _firstComment(version, 1),
       );
     } catch (error) {
@@ -290,6 +311,7 @@ class DraftReviewViewModel extends AsyncNotifier<DraftReviewState> {
         (s) => DraftReviewState(
           overview: s.overview,
           version: v,
+          collaborationId: s.collaborationId,
           selectedCommentId: _firstComment(v, 1),
         ),
       );
@@ -418,7 +440,7 @@ class DraftReviewViewModel extends AsyncNotifier<DraftReviewState> {
   /// 브랜드의 `수정 한 번 더 허용`. 성공하면 true.
   Future<bool> allowExtra() async {
     final s = state.value;
-    final collaborationId = args.collaborationId;
+    final collaborationId = _collaborationId;
     if (s == null || collaborationId == null || s.busy) return false;
     _emit((s) => s.copyWith(busy: true, clearNotice: true));
     try {
@@ -432,7 +454,7 @@ class DraftReviewViewModel extends AsyncNotifier<DraftReviewState> {
   }
 
   Future<void> _reloadOverview() async {
-    final collaborationId = args.collaborationId;
+    final collaborationId = _collaborationId;
     if (collaborationId == null) return;
     try {
       final overview = await _repo.fetchOverview(collaborationId);
@@ -444,7 +466,7 @@ class DraftReviewViewModel extends AsyncNotifier<DraftReviewState> {
 
   /// 승인으로 협업이 `APPROVED`가 되므로 07과 협업 목록이 낡지 않게 한다.
   void _invalidateCollaboration() {
-    final collaborationId = args.collaborationId;
+    final collaborationId = _collaborationId;
     if (collaborationId != null) {
       ref.invalidate(collaborationViewModelProvider(collaborationId));
     }

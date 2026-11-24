@@ -50,6 +50,7 @@ class DraftApproval {
 class DraftVersion {
   const DraftVersion({
     required this.id,
+    required this.collaborationId,
     required this.version,
     required this.submittedAt,
     required this.isLatest,
@@ -64,6 +65,10 @@ class DraftVersion {
   });
 
   final String id;
+
+  /// 이 판본이 속한 협업. 알림은 판본 id만 알려 주므로, 이 값으로 협업 현황을 읽어 판본 고르기·새 버전·수정 허용·링크
+  /// 제출을 켠다.
+  final String collaborationId;
   final int version;
   final DateTime submittedAt;
   final bool isLatest;
@@ -89,6 +94,7 @@ class DraftVersion {
 
   DraftVersion copyWith({List<DraftComment>? comments}) => DraftVersion(
     id: id,
+    collaborationId: collaborationId,
     version: version,
     submittedAt: submittedAt,
     isLatest: isLatest,

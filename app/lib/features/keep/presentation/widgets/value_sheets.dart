@@ -44,11 +44,23 @@ class AvailableDateSheet extends StatefulWidget {
 }
 
 class _AvailableDateSheetState extends State<AvailableDateSheet> {
-  late DateTime _picked = _clamped(widget.initial ?? widget.today);
+  /// 사용자가 달력에서 고른 날. 안 골랐으면 null이고, 그때 `저장`은 처음 값을 그대로 돌려준다(지난 날짜도 오늘로 바꾸지
+  /// 않는다).
+  DateTime? _chosen;
 
-  DateTime _clamped(DateTime date) {
-    final day = DateTime(date.year, date.month, date.day);
+  /// 달력이 처음 보여 줄 날. 달력은 오늘보다 앞을 보여 주지 못해 지난 값은 오늘로 보이게만 한다.
+  DateTime get _shown {
+    final base = widget.initial ?? widget.today;
+    final day = DateTime(base.year, base.month, base.day);
     return day.isBefore(widget.today) ? widget.today : day;
+  }
+
+  /// `저장`이 돌려줄 값.
+  DateTime get _result {
+    final initial = widget.initial;
+    if (_chosen != null) return _chosen!;
+    if (initial == null) return _shown;
+    return DateTime(initial.year, initial.month, initial.day);
   }
 
   @override
@@ -57,14 +69,14 @@ class _AvailableDateSheetState extends State<AvailableDateSheet> {
       title: widget.title,
       fields: [
         CalendarDatePicker(
-          initialDate: _picked,
+          initialDate: _shown,
           firstDate: widget.today,
           lastDate: DateTime(
             widget.today.year + 2,
             widget.today.month,
             widget.today.day,
           ),
-          onDateChanged: (date) => _picked = date,
+          onDateChanged: (date) => _chosen = date,
         ),
       ],
       actions: [
@@ -72,7 +84,7 @@ class _AvailableDateSheetState extends State<AvailableDateSheet> {
           label: KeepTexts.editSave,
           look: CoraPrimaryButtonLook.accent,
           onPressed: () =>
-              Navigator.of(context).pop<({DateTime? date})>((date: _picked)),
+              Navigator.of(context).pop<({DateTime? date})>((date: _result)),
         ),
         if (widget.initial != null)
           CoraSecondaryButton(

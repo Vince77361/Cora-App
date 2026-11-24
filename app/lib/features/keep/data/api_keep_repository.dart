@@ -1,0 +1,159 @@
+import 'package:cora_api/api.dart' as api;
+
+import '../../../core/network/api_error.dart';
+import '../domain/keep_entry.dart';
+import '../domain/keep_repository.dart';
+
+/// 생성된 API 클라이언트(`cora_api`)로 보관함(끝난 협업 줄)을 읽고 고친다. 생성된 타입은 이 파일 밖으로 내보내지 않는다.
+class ApiKeepRepository implements KeepRepository {
+  ApiKeepRepository(api.ApiClient client) : _api = api.KeepApi(client);
+
+  final api.KeepApi _api;
+
+  @override
+  Future<List<KeepEntry>> fetch(KeepTab tab) => _guard(() async {
+    final rows = await _api.listKeepEntries(
+      tab: switch (tab) {
+        KeepTab.all => api.KeepEntriesTab.all,
+        KeepTab.completed => api.KeepEntriesTab.completed,
+        KeepTab.dropped => api.KeepEntriesTab.dropped,
+      },
+    );
+    if (rows == null) throw const KeepFailure();
+    return [for (final m in rows) _fromModel(m)];
+  });
+
+  @override
+  Future<KeepEntry> update(
+    String id, {
+    DateTime? availableFrom,
+    int? hopeFee,
+    bool clearAvailableFrom = false,
+    bool clearHopeFee = false,
+  }) => _guard(() async {
+    final m = await _api.updateKeepEntry(
+      id,
+      _PartialUpdate(
+        availableFrom: clearAvailableFrom ? null : availableFrom,
+        hopeFee: clearHopeFee ? null : hopeFee,
+        sendAvailableFrom: clearAvailableFrom || availableFrom != null,
+        sendHopeFee: clearHopeFee || hopeFee != null,
+      ),
+    );
+    if (m == null) throw const KeepFailure();
+    return _fromModel(m);
+  });
+
+  @override
+  Future<({String conversationId, String text})> makeGreeting(String id) =>
+      _guard(() async {
+        final m = await _api.createReconnectGreeting(id);
+        if (m == null) throw const KeepFailure();
+        return (conversationId: m.conversationId, text: m.text);
+      });
+
+  /// 어떤 실패든 [KeepFailure] 하나로 모은다. 서버 문구는 4xx일 때만 담는다: 5xx 본문에는 내부 사정이 섞일 수 있어
+  /// 화면에 보이지 않는다.
+  static Future<T> _guard<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on KeepFailure {
+      rethrow;
+    } catch (error) {
+      final e = ApiError.from(error);
+      final status = e.status;
+      throw KeepFailure(
+        notFound: e.isNotFound,
+        conflict: e.isConflict,
+        rateLimited: e.isRateLimited,
+        message: status != null && status >= 400 && status < 500
+            ? e.message
+            : null,
+      );
+    }
+  }
+
+  static KeepEntry _fromModel(api.KeepEntryModel m) => KeepEntry(
+    id: m.id,
+    collaborationId: m.collaborationId,
+    conversationId: m.conversationId,
+    kind: m.kind == api.KeepKind.COMPLETED
+        ? KeepKind.completed
+        : KeepKind.dropped,
+    dropReason: switch (m.dropReason) {
+      api.KeepDropReason.SCHEDULE => KeepDropReason.schedule,
+      api.KeepDropReason.BUDGET => KeepDropReason.budget,
+      api.KeepDropReason.DIRECTION => KeepDropReason.direction,
+      api.KeepDropReason.OTHER => KeepDropReason.other,
+      api.KeepDropReason.ENDED_BY_OTHER => KeepDropReason.endedByOther,
+      api.KeepDropReason.CANCELLED_IN_PROGRESS =>
+        KeepDropReason.cancelledInProgress,
+      api.KeepDropReason.MISSED_DEADLINE => KeepDropReason.missedDeadline,
+      api.KeepDropReason.HALTED_REFUND => KeepDropReason.haltedRefund,
+      null => null,
+    },
+    hasRetrospective: m.hasRetrospective,
+    wantAgain: m.wantAgain,
+    counterpart: KeepCounterpart(
+      userId: m.counterpart.userId,
+      kind: switch (m.counterpart.kind) {
+        api.KeepCounterpartKind.STORE => CounterpartKind.store,
+        api.KeepCounterpartKind.BRAND => CounterpartKind.brand,
+        api.KeepCounterpartKind.CREATOR => CounterpartKind.creator,
+      },
+      name: m.counterpart.name,
+      photoUrl: m.counterpart.photoUrl,
+    ),
+    contextLabel: m.contextLabel,
+    // 서버의 `YYYY-MM-DD`는 날짜만 있는 값이다. 시각 없이 그 날의 `DateTime`으로 둔다.
+    availableFrom: m.availableFrom == null
+        ? null
+        : DateTime(
+            m.availableFrom!.year,
+            m.availableFrom!.month,
+            m.availableFrom!.day,
+          ),
+    hopeFee: m.hopeFee,
+    endedAt: m.endedAt,
+    hasContract: m.hasContract,
+    canMakeGreeting: m.canMakeGreeting,
+    nextAction: m.nextAction == null
+        ? null
+        : NextAction(
+            kind: switch (m.nextAction!.kind) {
+              api.KeepNextActionKind.SEND_OFFER => NextActionKind.sendOffer,
+              api.KeepNextActionKind.LIKE_CREATOR => NextActionKind.likeCreator,
+              api.KeepNextActionKind.APPLY_STORE => NextActionKind.applyStore,
+              api.KeepNextActionKind.LIKE_CAMPAIGN =>
+                NextActionKind.likeCampaign,
+            },
+            targetId: m.nextAction!.targetId,
+          ),
+  );
+}
+
+/// 서버 PATCH는 보낸 칸만 바꾸고 `null`이면 비운다. 생성된 [api.UpdateKeepEntryDto]는 값이 없는 칸도 `null`로 보내
+/// 지워 버리므로, 바꾸려는 칸만 본문에 담는다.
+class _PartialUpdate extends api.UpdateKeepEntryDto {
+  _PartialUpdate({
+    super.availableFrom,
+    super.hopeFee,
+    required this.sendAvailableFrom,
+    required this.sendHopeFee,
+  });
+
+  final bool sendAvailableFrom;
+  final bool sendHopeFee;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    if (sendAvailableFrom)
+      'availableFrom': availableFrom == null ? null : _date(availableFrom!),
+    if (sendHopeFee) 'hopeFee': hopeFee,
+  };
+
+  static String _date(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+}

@@ -462,13 +462,13 @@ void main() {
   });
 
   testWidgets(
-    'opens the version of the id alone without reading the overview',
+    'opens the version of the id alone and reads the status of its collaboration',
     (tester) async {
       final rig = await pumpReview(tester, path: '/drafts/draft-2');
 
-      expect(rig.repo.overviewFetchCount, 0);
+      expect(rig.repo.fetchedOverviewIds, [draftCollabId]);
       expect(find.text('영상 v2 · 파일 #A12 검토'), findsOneWidget);
-      expect(find.bySemanticsLabel('판본 고르기'), findsNothing);
+      expect(find.bySemanticsLabel('판본 고르기'), findsOneWidget);
     },
   );
 
@@ -593,7 +593,7 @@ void main() {
     );
 
     testWidgets(
-      'hides the link prompt when there is no collaboration to open',
+      'offers the link submission from the version alone once approved',
       (tester) async {
         final rig = ReviewRig();
         rig.repo.versions['draft-2'] = draftVersion(
@@ -607,8 +607,10 @@ void main() {
         await pumpReview(tester, rig: rig, path: '/drafts/draft-2');
 
         expect(find.text('판본 v2 · 파일 #A12의 게시가 승인됐어요.'), findsOneWidget);
-        expect(find.text('게시하고 링크를 제출해 주세요.'), findsNothing);
-        expect(find.text('게시 링크 제출하기'), findsNothing);
+        expect(find.text('게시하고 링크를 제출해 주세요.'), findsOneWidget);
+        await tester.tap(find.text('게시 링크 제출하기'));
+        await tester.pumpAndSettle();
+        expect(find.text('submit-page'), findsOneWidget);
       },
     );
 

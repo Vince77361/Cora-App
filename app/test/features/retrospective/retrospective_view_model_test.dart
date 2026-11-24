@@ -4,6 +4,8 @@ import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/collaboration/domain/collaboration_repository.dart';
 import 'package:cora/features/collaboration/presentation/viewmodels/collaboration_view_model.dart';
 import 'package:cora/features/keep/domain/keep_entry.dart';
+import 'package:cora/features/keep/domain/keep_repository.dart';
+import 'package:cora/features/keep/presentation/viewmodels/keep_list_view_model.dart';
 import 'package:cora/features/retrospective/domain/retro_chip.dart';
 import 'package:cora/features/retrospective/domain/retrospective.dart';
 import 'package:cora/features/retrospective/domain/retrospective_repository.dart';
@@ -12,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../collaboration/fake_collaboration_repository.dart';
+import '../keep/fake_keep_repository.dart';
 import 'fake_retrospective_repository.dart';
 import 'retro_harness.dart';
 
@@ -216,4 +219,41 @@ void main() {
       expect(after, isNot(before));
     },
   );
+
+  test('saving refreshes a keep list that stays open below', () async {
+    final keep = FakeKeepRepository(
+      entries: [keepEntry(hasRetrospective: false, wantAgain: null)],
+    );
+    final fake = FakeRetrospectiveRepository();
+    final container = ProviderContainer(
+      overrides: [
+        retrospectiveRepositoryProvider.overrideWithValue(fake),
+        keepRepositoryProvider.overrideWithValue(keep),
+        collaborationRepositoryProvider.overrideWithValue(
+          FakeCollaborationRepository(done: [settledCollaboration()]),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(keepListViewModelProvider(KeepTab.all), (_, _) {});
+    container.listen(retrospectiveViewModelProvider(retroCollabId), (_, _) {});
+    final before = await container.read(
+      keepListViewModelProvider(KeepTab.all).future,
+    );
+    expect(before.entries.single.hasRetrospective, isFalse);
+    await container.read(retrospectiveViewModelProvider(retroCollabId).future);
+
+    // 서버는 회고를 저장하며 보관함 줄의 값을 덮어쓴다.
+    keep.entries = [keepEntry(hasRetrospective: true, wantAgain: true)];
+    await container
+        .read(retrospectiveViewModelProvider(retroCollabId).notifier)
+        .makeNewProposal();
+    final after = await container.read(
+      keepListViewModelProvider(KeepTab.all).future,
+    );
+
+    expect(keep.fetchedTabs, [KeepTab.all, KeepTab.all]);
+    expect(after.entries.single.hasRetrospective, isTrue);
+    expect(after.entries.single.wantAgain, isTrue);
+  });
 }

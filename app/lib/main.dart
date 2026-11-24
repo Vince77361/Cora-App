@@ -57,6 +57,8 @@ import 'features/principles/data/api_principles_repository.dart';
 import 'features/principles/domain/principles_repository.dart';
 import 'features/instagram_connect/data/api_instagram_repository.dart';
 import 'features/instagram_connect/domain/instagram_repository.dart';
+import 'features/keep/data/api_keep_repository.dart';
+import 'features/keep/domain/keep_repository.dart';
 import 'features/notification_settings/data/api_notification_settings_repository.dart';
 import 'features/notification_settings/domain/notification_settings_repository.dart';
 import 'features/notifications/data/api_notification_repository.dart';
@@ -82,6 +84,8 @@ import 'features/proposals/data/api_proposal_repository.dart';
 import 'features/proposals/domain/counter_proposal_repository.dart';
 import 'features/proposals/domain/proposal_repository.dart';
 import 'features/store_browse/data/api_store_browse_repository.dart';
+import 'features/retrospective/data/api_retrospective_repository.dart';
+import 'features/retrospective/domain/retrospective_repository.dart';
 import 'features/store_browse/domain/store_browse_repository.dart';
 import 'features/store_home/data/api_store_home_repository.dart';
 import 'features/store_home/domain/store_home_repository.dart';
@@ -219,6 +223,12 @@ Future<void> main() async {
         ),
         productionRepositoryProvider.overrideWith(
           (ref) => ApiProductionRepository(ref.watch(apiClientProvider)),
+        ),
+        retrospectiveRepositoryProvider.overrideWith(
+          (ref) => ApiRetrospectiveRepository(ref.watch(apiClientProvider)),
+        ),
+        keepRepositoryProvider.overrideWith(
+          (ref) => ApiKeepRepository(ref.watch(apiClientProvider)),
         ),
         draftMediaPickerProvider.overrideWith(
           (ref) => ImagePickerDraftMediaPicker(),

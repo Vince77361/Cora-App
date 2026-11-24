@@ -49,6 +49,9 @@ Future<KeepEnv> pumpKeep(
   WidgetTester tester, {
   FakeKeepRepository? repo,
   UserRole role = UserRole.creator,
+
+  /// 내 정보를 아직 읽는 중이라 역할을 모른다.
+  bool roleLoading = false,
   FakeProposalLauncher? launcher,
   FakeChatRepository? chat,
   ThemeData? theme,
@@ -107,7 +110,7 @@ Future<KeepEnv> pumpKeep(
       key: UniqueKey(),
       overrides: [
         keepRepositoryProvider.overrideWithValue(fakeRepo),
-        keepViewerRoleProvider.overrideWithValue(role),
+        keepViewerRoleProvider.overrideWithValue(roleLoading ? null : role),
         proposalLauncherProvider.overrideWithValue(fakeLauncher),
         chatRepositoryProvider.overrideWithValue(fakeChat),
         realtimeConnectionProvider.overrideWithValue(FakeRealtimeConnection()),

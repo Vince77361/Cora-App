@@ -246,6 +246,7 @@ class ApiProductionRepository implements ProductionRepository {
     };
     return DraftVersion(
       id: m.id,
+      collaborationId: m.collaborationId,
       version: m.version,
       submittedAt: m.submittedAt,
       isLatest: m.isLatest,

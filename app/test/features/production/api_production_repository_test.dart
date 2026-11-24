@@ -267,6 +267,8 @@ void main() {
 
         expect(fake.requests.single.url.path, '/drafts/draft-2');
         expect(v.version, 2);
+        // 알림이 판본 id만 알려 줄 때 협업 현황을 읽을 수 있게 서버가 협업 id를 함께 준다.
+        expect(v.collaborationId, 'c-1');
         expect(v.pieces.single.videoUrl, 'https://files.test/v2.mp4');
         expect(v.pieces.single.durationSec, 30);
         expect(v.pieces.single.fileCode, 'A12');
