@@ -129,6 +129,8 @@ Map<String, Object?> _collaboration({
   'extraRevisionsAllowed': 0,
   'guideShared': false,
   'latestDraftVersion': null,
+  'canWriteRetrospective': false,
+  'hasMyRetrospective': false,
   'cancelRequest': null,
   'counterpart': role == 'COMMISSIONER'
       ? {'name': '서윤의 작은 취향', 'photoUrl': 'https://x/creator.jpg'}

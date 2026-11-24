@@ -169,6 +169,12 @@ String parameterToString(dynamic value) {
   if (value is MyApplicationStatus) {
     return MyApplicationStatusTypeTransformer().encode(value).toString();
   }
+  if (value is NewProposalRecipientKind) {
+    return NewProposalRecipientKindTypeTransformer().encode(value).toString();
+  }
+  if (value is NewProposalScreen) {
+    return NewProposalScreenTypeTransformer().encode(value).toString();
+  }
   if (value is NotRequired) {
     return NotRequiredTypeTransformer().encode(value).toString();
   }
@@ -231,6 +237,9 @@ String parameterToString(dynamic value) {
   }
   if (value is ReportTargetKind) {
     return ReportTargetKindTypeTransformer().encode(value).toString();
+  }
+  if (value is RetroChip) {
+    return RetroChipTypeTransformer().encode(value).toString();
   }
   if (value is RevisionScope) {
     return RevisionScopeTypeTransformer().encode(value).toString();

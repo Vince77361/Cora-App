@@ -13,6 +13,7 @@ Name | Type | Description | Notes
 **campaignBudgetLeft** | [**CampaignBudgetLeftModel**](CampaignBudgetLeftModel.md) | 남은 캠페인 예산. 그 캠페인의 브랜드에게만 채우고 크리에이터와 가게 오퍼에는 null. | 
 **canCancel** | **bool** | 크리에이터가 지금 협업을 그만둘 수 있으면 true(링크를 제출하기 전). | 
 **canRequestCancel** | **bool** | 사장님이 지금 취소 요청을 보낼 수 있으면 true. | 
+**canWriteRetrospective** | **bool** | 지금 내가 회고를 남기거나 고칠 수 있다(정산이 끝난 협업). 나만 보는 회고라 상대의 값은 어디에도 없다. | 
 **cancelRequest** | [**CancelRequestModel**](CancelRequestModel.md) | 답을 기다리는 취소 요청. | 
 **contractStatus** | [**ContractProgress**](ContractProgress.md) | NONE: 계약 동의 전, AWAITING_BRAND: 크리에이터가 동의해 브랜드 결제 대기, CONCLUDED: 체결. | 
 **conversationId** | **String** | 이 협업의 대화방. 방이 없으면 null. | 
@@ -24,6 +25,7 @@ Name | Type | Description | Notes
 **expectedRefund** | **int** | 예상 환급액(원). 집계 중일 때 사장님에게만 숫자다. | 
 **extraRevisionsAllowed** | **int** | 브랜드가 더 허용한 수정 횟수. 기본 0. | 
 **guideShared** | **bool** | 기획 방향 검토 요청을 한 번이라도 했다(나만 보는 초안 저장은 아니다). 브랜드 계약만 true가 될 수 있다. | 
+**hasMyRetrospective** | **bool** | 내가 이 협업에 회고를 남겼다. 요청한 사람 기준이다. | 
 **id** | **String** |  | 
 **kind** | [**CollaborationKind**](CollaborationKind.md) |  | 
 **latestDraftVersion** | **int** | 가장 최근에 제출한 초안 판본 번호. 제출한 초안이 없거나 가게 오퍼면 null. | 

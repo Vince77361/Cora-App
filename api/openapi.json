@@ -788,6 +788,10 @@
             "description": "사장님이 지금 취소 요청을 보낼 수 있으면 true.",
             "type": "boolean"
           },
+          "canWriteRetrospective": {
+            "description": "지금 내가 회고를 남기거나 고칠 수 있다(정산이 끝난 협업). 나만 보는 회고라 상대의 값은 어디에도 없다.",
+            "type": "boolean"
+          },
           "cancelRequest": {
             "allOf": [
               {
@@ -846,6 +850,10 @@
           },
           "guideShared": {
             "description": "기획 방향 검토 요청을 한 번이라도 했다(나만 보는 초안 저장은 아니다). 브랜드 계약만 true가 될 수 있다.",
+            "type": "boolean"
+          },
+          "hasMyRetrospective": {
+            "description": "내가 이 협업에 회고를 남겼다. 요청한 사람 기준이다.",
             "type": "boolean"
           },
           "id": {
@@ -1001,7 +1009,9 @@
           "contractStatus",
           "extraRevisionsAllowed",
           "guideShared",
-          "latestDraftVersion"
+          "latestDraftVersion",
+          "canWriteRetrospective",
+          "hasMyRetrospective"
         ],
         "type": "object"
       },
@@ -3970,6 +3980,60 @@
         ],
         "type": "object"
       },
+      "NewProposalRecipientKind": {
+        "enum": [
+          "CREATOR",
+          "BRAND",
+          "STORE"
+        ],
+        "type": "string"
+      },
+      "NewProposalScreen": {
+        "description": "F1: 제안 만들기, F6: 가게에 내 방식으로 제안, KEEP: 보관함에서 관심 보내기(크리에이터가 브랜드에게).",
+        "enum": [
+          "F1",
+          "F6",
+          "KEEP"
+        ],
+        "type": "string"
+      },
+      "NewProposalTargetModel": {
+        "properties": {
+          "campaignId": {
+            "description": "브랜드 쪽 제안에 채울 캠페인. 없으면 null.",
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "recipientId": {
+            "description": "받는 사람의 id: 크리에이터와 브랜드는 사용자, 가게는 가게의 id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "recipientKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NewProposalRecipientKind"
+              }
+            ]
+          },
+          "screen": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NewProposalScreen"
+              }
+            ],
+            "description": "F1: 제안 만들기, F6: 가게에 내 방식으로 제안, KEEP: 보관함에서 관심 보내기(크리에이터가 브랜드에게)."
+          }
+        },
+        "required": [
+          "screen",
+          "recipientKind",
+          "recipientId",
+          "campaignId"
+        ],
+        "type": "object"
+      },
       "NotRequired": {
         "description": "요구하지 않는 것.",
         "enum": [
@@ -5624,6 +5688,90 @@
         ],
         "type": "string"
       },
+      "RetroChip": {
+        "enum": [
+          "FREEDOM",
+          "FAST_FEEDBACK",
+          "ACCURATE_INFO",
+          "PAYMENT_PROMISE",
+          "DELIVERY",
+          "TRIAL_PERIOD",
+          "REVISION_COUNT",
+          "CREATOR_RESPONSE_SPEED",
+          "QUALITY",
+          "ON_SCHEDULE",
+          "COMMUNICATION",
+          "UNDERSTANDING",
+          "SCHEDULE",
+          "REVISION_PROCESS",
+          "COMMISSIONER_RESPONSE_SPEED",
+          "TERMS"
+        ],
+        "type": "string"
+      },
+      "RetrospectiveModel": {
+        "properties": {
+          "changePoints": {
+            "items": {
+              "$ref": "#/components/schemas/RetroChip"
+            },
+            "type": "array"
+          },
+          "collaborationId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "counterpartName": {
+            "description": "상대 이름: 크리에이터에게는 가게나 브랜드 이름, 맡긴 쪽에게는 크리에이터의 활동 이름.",
+            "type": "string"
+          },
+          "goodPoints": {
+            "items": {
+              "$ref": "#/components/schemas/RetroChip"
+            },
+            "type": "array"
+          },
+          "newProposal": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NewProposalTargetModel"
+              }
+            ],
+            "description": "\"새 제안 만들기\"가 열 곳. 보관함의 \"다음 걸음\"과 같은 규칙으로 정한다: 상대가 보이지 않거나(차단 등) 열린 오퍼·지원·끝나지 않은 협업이 있거나 진행 중인 캠페인이 없으면 null이다.",
+            "nullable": true,
+            "type": "object"
+          },
+          "nextAvailableFrom": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          },
+          "nextHopeFee": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "wantAgain": {
+            "description": "\"새 제안 만들기\"면 true, \"이번만 할래요\"면 false.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "collaborationId",
+          "counterpartName",
+          "goodPoints",
+          "changePoints",
+          "nextAvailableFrom",
+          "nextHopeFee",
+          "wantAgain",
+          "updatedAt",
+          "newProposal"
+        ],
+        "type": "object"
+      },
       "RevisionScope": {
         "enum": [
           "NONE",
@@ -5743,6 +5891,47 @@
           "max",
           "step",
           "default"
+        ],
+        "type": "object"
+      },
+      "SaveRetrospectiveDto": {
+        "properties": {
+          "changePoints": {
+            "description": "다음엔 바꾸고 싶은 점. 내 역할의 \"바꾸고 싶은 점\" 항목만 고를 수 있다.",
+            "items": {
+              "$ref": "#/components/schemas/RetroChip"
+            },
+            "type": "array"
+          },
+          "goodPoints": {
+            "description": "잘 맞았던 점. 내 역할의 \"잘 맞았던 점\" 항목만 고를 수 있다.",
+            "items": {
+              "$ref": "#/components/schemas/RetroChip"
+            },
+            "type": "array"
+          },
+          "nextAvailableFrom": {
+            "description": "다음에 가능한 날(YYYY-MM-DD). 한국 날짜로 오늘 이후여야 한다. 이미 저장돼 있는 값과 같으면 지난 날짜여도 그대로 둘 수 있다.",
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          },
+          "nextHopeFee": {
+            "description": "다음 희망 제작비(원). 1만 원 단위.",
+            "maximum": 10000000,
+            "minimum": 10000,
+            "nullable": true,
+            "type": "integer"
+          },
+          "wantAgain": {
+            "description": "\"새 제안 만들기\"면 true, \"이번만 할래요\"면 false. 두 버튼이 각각 회고를 저장한다.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "goodPoints",
+          "changePoints",
+          "wantAgain"
         ],
         "type": "object"
       },
@@ -8773,6 +8962,86 @@
         "summary": "사장님의 7일 결과(G1). 끝난 협업의 지급·환불과 평소 조회수 대비 배수를 돌려준다.",
         "tags": [
           "StoreResult"
+        ]
+      }
+    },
+    "/collaborations/{id}/retrospective": {
+      "get": {
+        "operationId": "getMyRetrospective",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetrospectiveModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "내가 쓴 회고(나만 보는 기록). 아직 쓰지 않았거나, 당사자가 아니거나, 상대의 것만 있으면 404.",
+        "tags": [
+          "Retrospectives"
+        ]
+      },
+      "put": {
+        "operationId": "saveMyRetrospective",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRetrospectiveDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetrospectiveModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "내 회고를 저장하거나 고친다(당사자만, 정산이 끝난 협업만 — 아니면 409). 내 역할의 항목이 아니면 400. 내 보관함 줄의 가능한 날·희망 제작비·다시 만날지를 회고 값으로 덮어쓴다. 응답의 newProposal이 \"새 제안 만들기\"가 열 곳이다.",
+        "tags": [
+          "Retrospectives"
         ]
       }
     },

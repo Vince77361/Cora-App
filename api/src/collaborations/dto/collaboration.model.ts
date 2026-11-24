@@ -386,4 +386,15 @@ export class CollaborationModel {
       '가장 최근에 제출한 초안 판본 번호. 제출한 초안이 없거나 가게 오퍼면 null.',
   })
   latestDraftVersion!: number | null;
+
+  @ApiProperty({
+    description:
+      '지금 내가 회고를 남기거나 고칠 수 있다(정산이 끝난 협업). 나만 보는 회고라 상대의 값은 어디에도 없다.',
+  })
+  canWriteRetrospective!: boolean;
+
+  @ApiProperty({
+    description: '내가 이 협업에 회고를 남겼다. 요청한 사람 기준이다.',
+  })
+  hasMyRetrospective!: boolean;
 }

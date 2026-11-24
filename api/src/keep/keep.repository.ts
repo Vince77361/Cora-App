@@ -9,6 +9,23 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
+// 끝난 단계. 이 단계의 협업은 "끝나지 않은 협업"으로 세지 않는다.
+const END_STAGES: CollaborationStage[] = [
+  'SETTLED',
+  'REFUNDED',
+  'CANCELLED',
+  'DROPPED',
+];
+
+// 맡기는 쪽(사장님·브랜드)과 크리에이터 두 사람. 협업·오퍼·지원이 모두 이 두 사람 사이의 것이다.
+export interface PartyPair {
+  commissionerId: string;
+  creatorId: string;
+}
+
+export const partyKey = (pair: PartyPair): string =>
+  `${pair.commissionerId}:${pair.creatorId}`;
+
 // 끝난 협업의 줄을 만드는 데 필요한 칸만 읽는다.
 export interface EndedCollaborationRow {
   id: string;
@@ -87,5 +104,51 @@ export class KeepRepository {
       },
     });
     return count > 0;
+  }
+
+  // 두 사람 사이에 아직 끝나지 않은 일이 있는 쌍(partyKey)을 돌려준다: 끝나지 않은 협업, 답을 기다리는 오퍼(SENT),
+  // 답을 기다리는 지원(APPLIED). "다음 걸음"을 보여 줄지 정하는 데 쓰고, 읽기만 한다.
+  // 오퍼·지원·가게는 다른 모듈의 표라 이 저장소가 직접 읽는다(R10).
+  async openRelations(pairs: PartyPair[]): Promise<Set<string>> {
+    const unique = [
+      ...new Map(pairs.map((pair) => [partyKey(pair), pair])).values(),
+    ];
+    if (unique.length === 0) return new Set();
+    const storeSide = unique.map((p) => ({
+      creatorId: p.creatorId,
+      store: { ownerId: p.commissionerId },
+    }));
+    const [collaborations, offers, applications] = await Promise.all([
+      this.prisma.collaboration.findMany({
+        where: {
+          deletedAt: null,
+          stage: { notIn: END_STAGES },
+          OR: unique.map((p) => ({
+            commissionerId: p.commissionerId,
+            creatorId: p.creatorId,
+          })),
+        },
+        select: { commissionerId: true, creatorId: true },
+      }),
+      this.prisma.offer.findMany({
+        where: { deletedAt: null, status: 'SENT', OR: storeSide },
+        select: { creatorId: true, store: { select: { ownerId: true } } },
+      }),
+      this.prisma.application.findMany({
+        where: { deletedAt: null, status: 'APPLIED', OR: storeSide },
+        select: { creatorId: true, store: { select: { ownerId: true } } },
+      }),
+    ]);
+    const open = new Set<string>();
+    for (const row of collaborations) open.add(partyKey(row));
+    for (const row of [...offers, ...applications]) {
+      open.add(
+        partyKey({
+          commissionerId: row.store.ownerId,
+          creatorId: row.creatorId,
+        }),
+      );
+    }
+    return open;
   }
 }

@@ -83,6 +83,8 @@ interface Context {
   // 브랜드 협업의 제작 진행: 기획 방향 검토 요청을 한 협업과 협업마다 최근 제출 판본 번호.
   guideShared: Set<string>;
   latestDrafts: Map<string, number>;
+  // 내가 회고를 남긴 협업(요청한 사람 기준이다).
+  myRetrospectives: Set<string>;
 }
 
 // 협업을 당사자에게 보여 주고(목록·상세), 결제 뒤에 그만두는(크리에이터의 취소, 사장님의 취소 요청과 동의) 서비스.
@@ -627,14 +629,19 @@ export class CollaborationsService {
     const brandIds = rows
       .filter((r) => r.kind === 'BRAND_CONTRACT')
       .map((r) => r.id);
-    const [guideShared, latestDrafts] = await Promise.all([
+    const [guideShared, latestDrafts, myRetrospectives] = await Promise.all([
       this.collaborations.mapGuideShared(brandIds),
       this.collaborations.mapLatestDraftVersions(brandIds),
+      this.collaborations.mapMyRetrospectives(
+        rows.filter((r) => r.stage === 'SETTLED').map((r) => r.id),
+        userId,
+      ),
     ]);
     const context: Context = {
       ...brandContext,
       guideShared,
       latestDrafts,
+      myRetrospectives,
       conversationIds,
       contractProgress,
       concludedTerms,
@@ -756,6 +763,8 @@ export class CollaborationsService {
       extraRevisionsAllowed: row.extraRevisionsAllowed,
       guideShared: false,
       latestDraftVersion: null,
+      canWriteRetrospective: row.stage === 'SETTLED',
+      hasMyRetrospective: c.myRetrospectives.has(row.id),
     };
   }
 
@@ -879,6 +888,8 @@ export class CollaborationsService {
       extraRevisionsAllowed: row.extraRevisionsAllowed,
       guideShared: c.guideShared.has(row.id),
       latestDraftVersion: c.latestDrafts.get(row.id) ?? null,
+      canWriteRetrospective: row.stage === 'SETTLED',
+      hasMyRetrospective: c.myRetrospectives.has(row.id),
     };
   }
 

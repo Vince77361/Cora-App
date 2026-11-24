@@ -46,6 +46,12 @@ void main() {
       // TODO
     });
 
+    // 지금 내가 회고를 남기거나 고칠 수 있다(정산이 끝난 협업). 나만 보는 회고라 상대의 값은 어디에도 없다.
+    // bool canWriteRetrospective
+    test('to test the property `canWriteRetrospective`', () async {
+      // TODO
+    });
+
     // 답을 기다리는 취소 요청.
     // CancelRequestModel cancelRequest
     test('to test the property `cancelRequest`', () async {
@@ -108,6 +114,12 @@ void main() {
     // 기획 방향 검토 요청을 한 번이라도 했다(나만 보는 초안 저장은 아니다). 브랜드 계약만 true가 될 수 있다.
     // bool guideShared
     test('to test the property `guideShared`', () async {
+      // TODO
+    });
+
+    // 내가 이 협업에 회고를 남겼다. 요청한 사람 기준이다.
+    // bool hasMyRetrospective
+    test('to test the property `hasMyRetrospective`', () async {
       // TODO
     });
 

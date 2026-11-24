@@ -462,6 +462,12 @@ class ApiClient {
           return MyStoreModel.fromJson(value);
         case 'NaverPlaceCandidateModel':
           return NaverPlaceCandidateModel.fromJson(value);
+        case 'NewProposalRecipientKind':
+          return NewProposalRecipientKindTypeTransformer().decode(value);
+        case 'NewProposalScreen':
+          return NewProposalScreenTypeTransformer().decode(value);
+        case 'NewProposalTargetModel':
+          return NewProposalTargetModel.fromJson(value);
         case 'NotRequired':
           return NotRequiredTypeTransformer().decode(value);
         case 'NotificationActorModel':
@@ -576,6 +582,10 @@ class ApiClient {
           return ReportReasonTypeTransformer().decode(value);
         case 'ReportTargetKind':
           return ReportTargetKindTypeTransformer().decode(value);
+        case 'RetroChip':
+          return RetroChipTypeTransformer().decode(value);
+        case 'RetrospectiveModel':
+          return RetrospectiveModel.fromJson(value);
         case 'RevisionScope':
           return RevisionScopeTypeTransformer().decode(value);
         case 'RewardConfigModel':
@@ -586,6 +596,8 @@ class ApiClient {
           return RewardPerformanceDto.fromJson(value);
         case 'RewardRangeModel':
           return RewardRangeModel.fromJson(value);
+        case 'SaveRetrospectiveDto':
+          return SaveRetrospectiveDto.fromJson(value);
         case 'SavedDecision':
           return SavedDecisionTypeTransformer().decode(value);
         case 'SendMessageDto':

@@ -145,6 +145,13 @@ export class CampaignsService {
     return row;
   }
 
+  // 그 브랜드의 진행 중인 캠페인. 없으면 null이다(requireMyActive와 달리 던지지 않는다). 보관함의 "다음 걸음"이 쓴다.
+  async findActiveByBrand(brandId: string): Promise<Campaign | null> {
+    return UUID.test(brandId)
+      ? this.campaigns.findActiveByBrand(brandId)
+      : null;
+  }
+
   // 마감한 캠페인도 읽는다(이미 이어진 협업의 조건 화면이 캠페인을 본다). 없으면 null.
   async getById(id: string): Promise<Campaign | null> {
     return UUID.test(id) ? this.campaigns.findById(id) : null;

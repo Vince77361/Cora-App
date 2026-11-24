@@ -18,6 +18,7 @@ class CollaborationModel {
     required this.campaignBudgetLeft,
     required this.canCancel,
     required this.canRequestCancel,
+    required this.canWriteRetrospective,
     required this.cancelRequest,
     required this.contractStatus,
     required this.conversationId,
@@ -29,6 +30,7 @@ class CollaborationModel {
     required this.expectedRefund,
     required this.extraRevisionsAllowed,
     required this.guideShared,
+    required this.hasMyRetrospective,
     required this.id,
     required this.kind,
     required this.latestDraftVersion,
@@ -63,6 +65,9 @@ class CollaborationModel {
   /// 사장님이 지금 취소 요청을 보낼 수 있으면 true.
   bool canRequestCancel;
 
+  /// 지금 내가 회고를 남기거나 고칠 수 있다(정산이 끝난 협업). 나만 보는 회고라 상대의 값은 어디에도 없다.
+  bool canWriteRetrospective;
+
   /// 답을 기다리는 취소 요청.
   CancelRequestModel? cancelRequest;
 
@@ -94,6 +99,9 @@ class CollaborationModel {
 
   /// 기획 방향 검토 요청을 한 번이라도 했다(나만 보는 초안 저장은 아니다). 브랜드 계약만 true가 될 수 있다.
   bool guideShared;
+
+  /// 내가 이 협업에 회고를 남겼다. 요청한 사람 기준이다.
+  bool hasMyRetrospective;
 
   String id;
 
@@ -151,6 +159,7 @@ class CollaborationModel {
           other.campaignBudgetLeft == campaignBudgetLeft &&
           other.canCancel == canCancel &&
           other.canRequestCancel == canRequestCancel &&
+          other.canWriteRetrospective == canWriteRetrospective &&
           other.cancelRequest == cancelRequest &&
           other.contractStatus == contractStatus &&
           other.conversationId == conversationId &&
@@ -162,6 +171,7 @@ class CollaborationModel {
           other.expectedRefund == expectedRefund &&
           other.extraRevisionsAllowed == extraRevisionsAllowed &&
           other.guideShared == guideShared &&
+          other.hasMyRetrospective == hasMyRetrospective &&
           other.id == id &&
           other.kind == kind &&
           other.latestDraftVersion == latestDraftVersion &&
@@ -188,6 +198,7 @@ class CollaborationModel {
       (campaignBudgetLeft == null ? 0 : campaignBudgetLeft!.hashCode) +
       (canCancel.hashCode) +
       (canRequestCancel.hashCode) +
+      (canWriteRetrospective.hashCode) +
       (cancelRequest == null ? 0 : cancelRequest!.hashCode) +
       (contractStatus.hashCode) +
       (conversationId == null ? 0 : conversationId!.hashCode) +
@@ -199,6 +210,7 @@ class CollaborationModel {
       (expectedRefund == null ? 0 : expectedRefund!.hashCode) +
       (extraRevisionsAllowed.hashCode) +
       (guideShared.hashCode) +
+      (hasMyRetrospective.hashCode) +
       (id.hashCode) +
       (kind.hashCode) +
       (latestDraftVersion == null ? 0 : latestDraftVersion!.hashCode) +
@@ -219,7 +231,7 @@ class CollaborationModel {
 
   @override
   String toString() =>
-      'CollaborationModel[brandProgress=$brandProgress, campaign=$campaign, campaignBudgetLeft=$campaignBudgetLeft, canCancel=$canCancel, canRequestCancel=$canRequestCancel, cancelRequest=$cancelRequest, contractStatus=$contractStatus, conversationId=$conversationId, counterpart=$counterpart, countingEndsAt=$countingEndsAt, currentViews=$currentViews, earnedSoFar=$earnedSoFar, escrowAmount=$escrowAmount, expectedRefund=$expectedRefund, extraRevisionsAllowed=$extraRevisionsAllowed, guideShared=$guideShared, id=$id, kind=$kind, latestDraftVersion=$latestDraftVersion, nextAction=$nextAction, payoutScheduledFor=$payoutScheduledFor, payoutStatus=$payoutStatus, role=$role, securedAmount=$securedAmount, settlement=$settlement, stage=$stage, steps=$steps, store=$store, submitDueAt=$submitDueAt, submittedUrl=$submittedUrl, terms=$terms, title=$title, viewReportStatus=$viewReportStatus]';
+      'CollaborationModel[brandProgress=$brandProgress, campaign=$campaign, campaignBudgetLeft=$campaignBudgetLeft, canCancel=$canCancel, canRequestCancel=$canRequestCancel, canWriteRetrospective=$canWriteRetrospective, cancelRequest=$cancelRequest, contractStatus=$contractStatus, conversationId=$conversationId, counterpart=$counterpart, countingEndsAt=$countingEndsAt, currentViews=$currentViews, earnedSoFar=$earnedSoFar, escrowAmount=$escrowAmount, expectedRefund=$expectedRefund, extraRevisionsAllowed=$extraRevisionsAllowed, guideShared=$guideShared, hasMyRetrospective=$hasMyRetrospective, id=$id, kind=$kind, latestDraftVersion=$latestDraftVersion, nextAction=$nextAction, payoutScheduledFor=$payoutScheduledFor, payoutStatus=$payoutStatus, role=$role, securedAmount=$securedAmount, settlement=$settlement, stage=$stage, steps=$steps, store=$store, submitDueAt=$submitDueAt, submittedUrl=$submittedUrl, terms=$terms, title=$title, viewReportStatus=$viewReportStatus]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -240,6 +252,7 @@ class CollaborationModel {
     }
     json[r'canCancel'] = this.canCancel;
     json[r'canRequestCancel'] = this.canRequestCancel;
+    json[r'canWriteRetrospective'] = this.canWriteRetrospective;
     if (this.cancelRequest != null) {
       json[r'cancelRequest'] = this.cancelRequest;
     } else {
@@ -275,6 +288,7 @@ class CollaborationModel {
     }
     json[r'extraRevisionsAllowed'] = this.extraRevisionsAllowed;
     json[r'guideShared'] = this.guideShared;
+    json[r'hasMyRetrospective'] = this.hasMyRetrospective;
     json[r'id'] = this.id;
     json[r'kind'] = this.kind;
     if (this.latestDraftVersion != null) {
@@ -361,6 +375,10 @@ class CollaborationModel {
             'Required key "CollaborationModel[canRequestCancel]" is missing from JSON.');
         assert(json[r'canRequestCancel'] != null,
             'Required key "CollaborationModel[canRequestCancel]" has a null value in JSON.');
+        assert(json.containsKey(r'canWriteRetrospective'),
+            'Required key "CollaborationModel[canWriteRetrospective]" is missing from JSON.');
+        assert(json[r'canWriteRetrospective'] != null,
+            'Required key "CollaborationModel[canWriteRetrospective]" has a null value in JSON.');
         assert(json.containsKey(r'cancelRequest'),
             'Required key "CollaborationModel[cancelRequest]" is missing from JSON.');
         assert(json.containsKey(r'contractStatus'),
@@ -393,6 +411,10 @@ class CollaborationModel {
             'Required key "CollaborationModel[guideShared]" is missing from JSON.');
         assert(json[r'guideShared'] != null,
             'Required key "CollaborationModel[guideShared]" has a null value in JSON.');
+        assert(json.containsKey(r'hasMyRetrospective'),
+            'Required key "CollaborationModel[hasMyRetrospective]" is missing from JSON.');
+        assert(json[r'hasMyRetrospective'] != null,
+            'Required key "CollaborationModel[hasMyRetrospective]" has a null value in JSON.');
         assert(json.containsKey(r'id'),
             'Required key "CollaborationModel[id]" is missing from JSON.');
         assert(json[r'id'] != null,
@@ -451,6 +473,8 @@ class CollaborationModel {
             CampaignBudgetLeftModel.fromJson(json[r'campaignBudgetLeft']),
         canCancel: mapValueOfType<bool>(json, r'canCancel')!,
         canRequestCancel: mapValueOfType<bool>(json, r'canRequestCancel')!,
+        canWriteRetrospective:
+            mapValueOfType<bool>(json, r'canWriteRetrospective')!,
         cancelRequest: CancelRequestModel.fromJson(json[r'cancelRequest']),
         contractStatus: ContractProgress.fromJson(json[r'contractStatus'])!,
         conversationId: mapValueOfType<String>(json, r'conversationId'),
@@ -464,6 +488,7 @@ class CollaborationModel {
         extraRevisionsAllowed:
             mapValueOfType<int>(json, r'extraRevisionsAllowed')!,
         guideShared: mapValueOfType<bool>(json, r'guideShared')!,
+        hasMyRetrospective: mapValueOfType<bool>(json, r'hasMyRetrospective')!,
         id: mapValueOfType<String>(json, r'id')!,
         kind: CollaborationKind.fromJson(json[r'kind'])!,
         latestDraftVersion: mapValueOfType<int>(json, r'latestDraftVersion'),
@@ -543,6 +568,7 @@ class CollaborationModel {
     'campaignBudgetLeft',
     'canCancel',
     'canRequestCancel',
+    'canWriteRetrospective',
     'cancelRequest',
     'contractStatus',
     'conversationId',
@@ -554,6 +580,7 @@ class CollaborationModel {
     'expectedRefund',
     'extraRevisionsAllowed',
     'guideShared',
+    'hasMyRetrospective',
     'id',
     'kind',
     'latestDraftVersion',

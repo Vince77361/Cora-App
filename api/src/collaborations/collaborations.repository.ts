@@ -173,6 +173,20 @@ export class CollaborationsRepository {
     return new Set(rows.map((r) => r.collaborationId));
   }
 
+  // 내가 회고를 남긴 협업. 회고는 나만 보는 기록이라 작성자 id를 걸어 읽는다(상대의 회고는 읽지 않는다).
+  // 회고 표는 다른 모듈의 것이라 이 저장소가 직접 읽는다(R10).
+  async mapMyRetrospectives(
+    collaborationIds: string[],
+    authorId: string,
+  ): Promise<Set<string>> {
+    if (collaborationIds.length === 0) return new Set();
+    const rows = await this.prisma.retrospective.findMany({
+      where: { collaborationId: { in: collaborationIds }, authorId },
+      select: { collaborationId: true },
+    });
+    return new Set(rows.map((r) => r.collaborationId));
+  }
+
   // 브랜드 협업마다 가장 최근 제출 판본 번호. 제출된 판본이 없는 협업은 맵에 없다.
   async mapLatestDraftVersions(
     collaborationIds: string[],

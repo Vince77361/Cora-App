@@ -27,6 +27,7 @@ import { PayoutAccountsModule } from './payout-accounts/payout-accounts.module';
 import { PrinciplesModule } from './principles/principles.module';
 import { ProductionModule } from './production/production.module';
 import { RecommendationsModule } from './recommendations/recommendations.module';
+import { RetrospectivesModule } from './retrospectives/retrospectives.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { SafetyModule } from './safety/safety.module';
@@ -70,6 +71,7 @@ import { WalletModule } from './wallet/wallet.module';
     CollaborationsApiModule,
     ContractsModule,
     ProductionModule,
+    RetrospectivesModule,
     RealtimeModule,
     ConversationsModule,
     SafetyModule,
