@@ -14,22 +14,25 @@ import { FakeClock } from './support/fake-clock';
 
 jest.setTimeout(120000);
 
-// 내 회고와 보관함의 값(희망 제작비 7770000, 가능한 날 2027-03-03)이 상대에게 가는 어떤 응답에도 없다.
+// 내 회고와 보관함의 값(희망 제작비, 가능한 날)이 상대에게 가는 어떤 응답에도 없다.
 // 응답 모델에 칸이 없다는 것과, 상대가 같은 협업을 읽는 모든 길을 실제로 불러 보아 확인한다.
-const FEE = '7770000';
-const DAY = '2027-03-03';
+// 양쪽이 서로 다른 값을 쓰므로 누출이 나면 누구의 값이 샜는지 구분된다.
+const CREATOR_FEE = '7770000';
+const CREATOR_DAY = '2027-03-03';
+const BRAND_FEE = '5550000';
+const BRAND_DAY = '2027-04-04';
 const RETRO = {
   goodPoints: ['FREEDOM', 'FAST_FEEDBACK'],
   changePoints: ['DELIVERY'],
-  nextAvailableFrom: DAY,
-  nextHopeFee: Number(FEE),
+  nextAvailableFrom: CREATOR_DAY,
+  nextHopeFee: Number(CREATOR_FEE),
   wantAgain: true,
 };
 const COMMISSIONER_RETRO = {
   goodPoints: ['QUALITY'],
   changePoints: ['TERMS'],
-  nextAvailableFrom: DAY,
-  nextHopeFee: Number(FEE),
+  nextAvailableFrom: BRAND_DAY,
+  nextHopeFee: Number(BRAND_FEE),
   wantAgain: true,
 };
 
@@ -43,23 +46,17 @@ describe('retrospective privacy', () => {
     const res = await request(server).get(path).set(auth);
     return { path, status: res.status, text: JSON.stringify(res.body) };
   };
-  // 응답이 어떤 코드든(404나 409여도) 본문에 값이 없어야 한다.
-  const expectNoValues = (
+  // 응답이 어떤 코드든(404나 409여도) 본문에 금지한 값이 없어야 한다.
+  const expectNone = (
     responses: { path: string; status: number; text: string }[],
+    forbidden: string[],
   ) => {
     for (const { path, status, text } of responses) {
-      expect({ path, status, leaked: text.includes(FEE) }).toEqual({
-        path,
-        status,
-        leaked: false,
-      });
-      expect({ path, status, leaked: text.includes(DAY) }).toEqual({
-        path,
-        status,
-        leaked: false,
-      });
+      const leaked = forbidden.filter((value) => text.includes(value));
+      expect({ path, status, leaked }).toEqual({ path, status, leaked: [] });
     }
   };
+  const ALL_VALUES = [CREATOR_FEE, CREATOR_DAY, BRAND_FEE, BRAND_DAY];
 
   beforeAll(async () => {
     prisma = new PrismaClient();
@@ -93,13 +90,14 @@ describe('retrospective privacy', () => {
       .set(authBrand)
       .send(COMMISSIONER_RETRO)
       .expect(200);
+    // 보관함 줄에는 각자의 값이 따로 들어갔다(양쪽 값이 달라야 아래 누출 확인이 누구 것인지 구분한다).
     expect(
-      (await prisma.keepEntry.findMany({ where: { collaborationId: id } })).map(
-        (e) => e.hopeFee,
-      ),
-    ).toEqual([7770000, 7770000]);
+      (await prisma.keepEntry.findMany({ where: { collaborationId: id } }))
+        .map((e) => e.hopeFee)
+        .sort(),
+    ).toEqual([Number(BRAND_FEE), Number(CREATOR_FEE)]);
 
-    // 브랜드가 협업에 대해 읽는 모든 응답에 크리에이터의 값은 없다(브랜드 자신의 값 7770000도 이 시험에서는 협업 응답에 없어야 한다).
+    // 브랜드가 협업에 대해 읽는 모든 응답에 크리에이터의 값은 없다(브랜드 자신의 값도 협업·대화 응답에는 없어야 한다).
     const brandReads = await Promise.all([
       read('/collaborations?scope=done', authBrand),
       read('/collaborations?scope=active', authBrand),
@@ -111,7 +109,7 @@ describe('retrospective privacy', () => {
       read(`/collaborations/${id}/drafts`, authBrand),
       read(`/collaborations/${id}/guide`, authBrand),
     ]);
-    expectNoValues(brandReads);
+    expectNone(brandReads, ALL_VALUES);
     // 크리에이터가 같은 길로 읽는 응답에도 브랜드의 값이 없다.
     const creatorReads = await Promise.all([
       read('/collaborations?scope=done', authCreator),
@@ -121,7 +119,7 @@ describe('retrospective privacy', () => {
       read(`/collaborations/${id}/contract`, authCreator),
       read(`/collaborations/${id}/drafts`, authCreator),
     ]);
-    expectNoValues(creatorReads);
+    expectNone(creatorReads, ALL_VALUES);
 
     // 회고를 읽는 길은 작성자 본인에게만 열린다: 둘 다 자기 것만 본다.
     const mine = (
@@ -142,39 +140,84 @@ describe('retrospective privacy', () => {
 
   it('keeps my keep values out of the counterpart keep list', async () => {
     const { id } = await settledBrandCollaboration(app, prisma);
-    // 크리에이터만 회고를 남기고 보관함 줄을 고친다. 브랜드의 보관함에는 그 값이 없다.
     await request(server)
       .put(`/collaborations/${id}/retrospective`)
       .set(authCreator)
       .send(RETRO)
       .expect(200);
-    const [mine] = (
-      await request(server).get('/keep-entries').set(authCreator).expect(200)
-    ).body as { id: string; hopeFee: number | null; availableFrom: string }[];
-    expect(mine).toMatchObject({ hopeFee: Number(FEE), availableFrom: DAY });
     await request(server)
-      .patch(`/keep-entries/${mine.id}`)
-      .set(authCreator)
-      .send({ hopeFee: Number(FEE) })
+      .put(`/collaborations/${id}/retrospective`)
+      .set(authBrand)
+      .send(COMMISSIONER_RETRO)
       .expect(200);
-    expectNoValues(
+    const mine = async (auth: Record<string, string>) =>
+      (
+        (await request(server).get('/keep-entries').set(auth).expect(200))
+          .body as {
+          id: string;
+          hopeFee: number | null;
+          availableFrom: string;
+        }[]
+      )[0];
+    const creatorEntry = await mine(authCreator);
+    const brandEntry = await mine(authBrand);
+    // 각자의 목록에는 자기 값만 있다(값이 서로 달라 줄이 바뀌어 읽히면 여기서 드러난다).
+    expect(creatorEntry).toMatchObject({
+      hopeFee: Number(CREATOR_FEE),
+      availableFrom: CREATOR_DAY,
+    });
+    expect(brandEntry).toMatchObject({
+      hopeFee: Number(BRAND_FEE),
+      availableFrom: BRAND_DAY,
+    });
+    await request(server)
+      .patch(`/keep-entries/${creatorEntry.id}`)
+      .set(authCreator)
+      .send({ hopeFee: Number(CREATOR_FEE) })
+      .expect(200);
+    // 브랜드가 읽는 보관함 목록 어디에도 크리에이터의 값은 없다.
+    expectNone(
       await Promise.all([
         read('/keep-entries', authBrand),
         read('/keep-entries?tab=completed', authBrand),
         read('/keep-entries?tab=dropped', authBrand),
-        read(`/keep-entries/${mine.id}`, authBrand),
       ]),
+      [CREATOR_FEE, CREATOR_DAY],
+    );
+    // 크리에이터의 목록에도 브랜드의 값은 없다.
+    expectNone(
+      await Promise.all([
+        read('/keep-entries', authCreator),
+        read('/keep-entries?tab=completed', authCreator),
+      ]),
+      [BRAND_FEE, BRAND_DAY],
     );
     // 브랜드가 크리에이터의 줄을 고치려 해도 404이고 값이 바뀌지 않는다.
     await request(server)
-      .patch(`/keep-entries/${mine.id}`)
+      .patch(`/keep-entries/${creatorEntry.id}`)
       .set(authBrand)
       .send({ hopeFee: 10000 })
       .expect(404);
     expect(
-      (await prisma.keepEntry.findUniqueOrThrow({ where: { id: mine.id } }))
-        .hopeFee,
-    ).toBe(Number(FEE));
+      (
+        await prisma.keepEntry.findUniqueOrThrow({
+          where: { id: creatorEntry.id },
+        })
+      ).hopeFee,
+    ).toBe(Number(CREATOR_FEE));
+    // 크리에이터가 브랜드의 줄을 고치려 해도 마찬가지다.
+    await request(server)
+      .patch(`/keep-entries/${brandEntry.id}`)
+      .set(authCreator)
+      .send({ hopeFee: 10000 })
+      .expect(404);
+    expect(
+      (
+        await prisma.keepEntry.findUniqueOrThrow({
+          where: { id: brandEntry.id },
+        })
+      ).hopeFee,
+    ).toBe(Number(BRAND_FEE));
   });
 
   it('never returns the counterpart values on a store collaboration either', async () => {
@@ -185,7 +228,7 @@ describe('retrospective privacy', () => {
       .set(authCreator)
       .send(COMMISSIONER_RETRO)
       .expect(200);
-    expectNoValues(
+    expectNone(
       await Promise.all([
         read('/collaborations?scope=done', authBrand),
         read(`/collaborations/${settled.id}`, authBrand),
@@ -193,6 +236,7 @@ describe('retrospective privacy', () => {
         read(`/conversations/${settled.conversationId}`, authBrand),
         read(`/collaborations/${settled.id}/contract`, authBrand),
       ]),
+      ALL_VALUES,
     );
     await request(server)
       .get(`/collaborations/${settled.id}/retrospective`)

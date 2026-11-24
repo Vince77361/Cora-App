@@ -68,9 +68,14 @@ describe('SupabaseStorageAdapter against the dev Supabase drafts bucket', () => 
   it('stops serving a read url once its ttl has passed', async () => {
     const path = await plant('short.mp4');
     const readUrl = await adapter.signedReadUrl('drafts', path, 1);
-    await new Promise((resolve) => setTimeout(resolve, 2500));
-    const response = await fetch(readUrl);
-    expect(response.status).toBeGreaterThanOrEqual(400);
+    // 고정으로 오래 기다리지 않고 거절될 때까지 짧게 다시 본다(만료 직후 원격 시계 차이를 견디도록 최대 10초).
+    const deadline = Date.now() + 10_000;
+    let status = 200;
+    while (status < 400 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      status = (await fetch(readUrl)).status;
+    }
+    expect(status).toBeGreaterThanOrEqual(400);
   });
 
   it('returns the real size and content type from stat', async () => {
