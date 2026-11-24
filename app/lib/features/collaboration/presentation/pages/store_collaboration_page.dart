@@ -14,6 +14,7 @@ import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_secondary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../offer_terms/presentation/offer_terms_text.dart';
+import '../../../retrospective/presentation/retro_text.dart';
 import '../../../view_report/presentation/widgets/view_report_entry_row.dart';
 import '../../domain/collaboration.dart';
 import '../collaboration_text.dart';
@@ -104,6 +105,16 @@ class _StoreCollaborationPageState
   void _openResult(Collaboration c) =>
       context.push(AppRoutes.storeResult(c.id));
 
+  /// 회고(15)를 연다. 돌아오면 `회고 고치기`로 바뀌었을 수 있어 협업을 다시 읽는다.
+  Future<void> _openRetrospective() async {
+    await context.push<void>(
+      AppRoutes.collaborationRetrospective(widget.collaborationId),
+    );
+    if (mounted) {
+      ref.invalidate(collaborationViewModelProvider(widget.collaborationId));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -150,6 +161,7 @@ class _StoreCollaborationPageState
                     onOpenReport: () => context.push(
                       AppRoutes.storeViewReport(widget.collaborationId),
                     ),
+                    onOpenRetrospective: _openRetrospective,
                   ),
                 ),
                 AsyncError() => CoraStateView.loadFailed(
@@ -199,12 +211,14 @@ class _Content extends StatelessWidget {
     required this.onViewContent,
     required this.onSeeResult,
     required this.onOpenReport,
+    required this.onOpenRetrospective,
   });
 
   final Collaboration collaboration;
   final VoidCallback onViewContent;
   final VoidCallback onSeeResult;
   final VoidCallback onOpenReport;
+  final VoidCallback onOpenRetrospective;
 
   /// 7일 결과(G1)가 있는 협업이다: 정산이 끝났고, 식사권만 있던 협업이 아니며(서버는 404), 게시 링크가 있다.
   bool get _hasResult =>
@@ -265,6 +279,17 @@ class _Content extends StatelessWidget {
             child: CoraSecondaryButton(
               label: StoreCollaborationPage.seeResult,
               onPressed: onSeeResult,
+            ),
+          ),
+        // 정산이 끝난 뒤 나만 보는 회고를 남긴다(15). 이미 남겼으면 고친다.
+        if (collaboration.canWriteRetrospective)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: CoraSecondaryButton(
+              label: RetroTexts.openLabel(
+                hasMine: collaboration.hasMyRetrospective,
+              ),
+              onPressed: onOpenRetrospective,
             ),
           ),
       ],

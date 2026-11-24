@@ -60,6 +60,8 @@ Collaboration collaboration({
   CampaignBudgetLeft? campaignBudgetLeft,
   CollaborationNextAction? nextAction,
   String? conversationId,
+  bool canWriteRetrospective = false,
+  bool hasMyRetrospective = false,
 }) => Collaboration(
   id: id,
   kind: kind,
@@ -100,6 +102,8 @@ Collaboration collaboration({
   settlement: settlement,
   viewReportStatus: viewReportStatus,
   conversationId: conversationId,
+  canWriteRetrospective: canWriteRetrospective,
+  hasMyRetrospective: hasMyRetrospective,
 );
 
 /// 사장님이 취소를 요청한 뒤의 협업(서버처럼 요청이 생기고 다시 요청할 수 없다).

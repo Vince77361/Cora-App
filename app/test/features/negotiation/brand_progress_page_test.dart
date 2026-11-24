@@ -87,6 +87,10 @@ Future<List<String>> _pump(
         builder: (context, state) => stub(state),
       ),
       GoRoute(
+        path: AppRoutes.collaborationRetrospectivePattern,
+        builder: (context, state) => stub(state),
+      ),
+      GoRoute(
         path: '${AppRoutes.creatorCollaborationPattern}/submit',
         builder: (context, state) => stub(state),
       ),
@@ -685,9 +689,55 @@ void main() {
         at(CollaborationStage.published, report: ViewReportStatus.counting),
       );
       expect(find.text('지금 할 일'), findsNothing);
-      // 정산이 끝난 뒤의 회고 입구는 12번 작업이 잇는다.
+      // 정산이 끝나도 서버가 내가 회고를 쓸 수 있다고 알리기 전에는 숨긴다.
       await _pump(tester, at(CollaborationStage.settled));
       expect(find.text('지금 할 일'), findsNothing);
+    });
+
+    testWidgets('a settled contract offers to leave a retrospective and opens '
+        '15', (tester) async {
+      for (final role in CollaborationRole.values) {
+        final opened = await _pump(
+          tester,
+          brandCollab(
+            role: role,
+            stage: CollaborationStage.settled,
+            doneCount: 6,
+            current: null,
+            note: null,
+            canWriteRetrospective: true,
+          ),
+        );
+        expect(find.text('지금 할 일'), findsOneWidget);
+        expect(find.text('회고 남기기'), findsOneWidget);
+        expect(find.text('회고 고치기'), findsNothing);
+
+        await tester.tap(find.text('회고 남기기'));
+        await tester.pumpAndSettle();
+        expect(
+          opened.last,
+          startsWith(AppRoutes.collaborationRetrospective(brandCollabId)),
+        );
+      }
+    });
+
+    testWidgets('a settled contract with my retrospective says to edit it', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        brandCollab(
+          stage: CollaborationStage.settled,
+          doneCount: 6,
+          current: null,
+          note: null,
+          canWriteRetrospective: true,
+          hasMyRetrospective: true,
+        ),
+      );
+
+      expect(find.text('회고 고치기'), findsOneWidget);
+      expect(find.text('회고 남기기'), findsNothing);
     });
 
     testWidgets('the server\'s next action wins before the contract', (

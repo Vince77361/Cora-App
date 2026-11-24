@@ -250,6 +250,25 @@ abstract final class AppRoutes {
   static const collaborationDraftUploadPattern =
       '/collaborations/:id/drafts/upload';
 
+  /// 나만 보는 회고(15). 정산이 끝난 협업의 `회고 남기기`·`회고 고치기`가 연다(가게 협업과 브랜드 협업 모두).
+  static String collaborationRetrospective(String collaborationId) =>
+      '/collaborations/${Uri.encodeComponent(collaborationId)}/retrospective';
+
+  /// [collaborationRetrospective]의 라우트 패턴.
+  static const collaborationRetrospectivePattern =
+      '/collaborations/:id/retrospective';
+
+  /// 보관함(D5). 끝난 협업과 무산된 상대의 줄이다. 사장님은 `내 가게`의 `보관함`, 브랜드·크리에이터는 프로필 메뉴의
+  /// `보관함`이 연다. 스와이프로 저장한 후보를 모은 저장함과는 다른 것이다.
+  static const keep = '/keep';
+
+  /// 브랜드·크리에이터 하단 메뉴의 `프로필`이 여는 메뉴(보관함 줄이 있다). 계정·설정 계획이 프로필 화면을 만들면
+  /// 이 줄들을 그 화면으로 옮긴다.
+  static const profile = '/profile';
+
+  /// 브랜드 하단 메뉴의 `프로필`. 계정·설정 계획이 만들기 전까지 역할 다시 고르기와 로그아웃만 있는 자리 화면이다.
+  static const brandProfile = '/brand/profile';
+
   /// 브랜드의 협업 탭. 진행 중인 브랜드 협업이 하나면 곧바로 07이고, 여럿이면 목록이다.
   static const brandCollaborations = '/brand/collaborations';
 
@@ -264,9 +283,6 @@ abstract final class AppRoutes {
   /// 07의 `남은 캠페인 예산`이 여는 제안함 자리 화면. 브랜드의 제안함(F3)은 5번 계획이 채우므로 그때까지
   /// F8의 빈 상태만 보인다.
   static const brandProposals = '/brand/proposals';
-
-  /// 브랜드 하단 메뉴의 `프로필`. 계정·설정 계획이 만들기 전까지 역할 다시 고르기와 로그아웃만 있는 자리 화면이다.
-  static const brandProfile = '/brand/profile';
 
   /// 아직 만들지 않은 브랜드 쪽 화면(대화와 프로필 등).
   static String brandComingSoon(String title) =>

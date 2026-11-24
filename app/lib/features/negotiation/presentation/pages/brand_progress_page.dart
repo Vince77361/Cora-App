@@ -66,6 +66,9 @@ class _BrandProgressPageState extends ConsumerState<BrandProgressPage> {
         c.role == CollaborationRole.commissioner
             ? AppRoutes.brandViewReport(c.id)
             : AppRoutes.creatorViewReport(c.id),
+      ProgressTarget.retrospective => AppRoutes.collaborationRetrospective(
+        c.id,
+      ),
     };
     await context.push(location);
     if (mounted) {
@@ -280,8 +283,8 @@ class _Content extends ConsumerWidget {
         ? creatorName
         : progressPair(creatorName, brandName);
     final action = co.nextAction;
-    // 계약이 체결된 뒤의 지금 할 일은 서버의 nextAction이 아니라 단계와 내 쪽이 정한다(설계 3장). 회고(15)는 12번
-    // 작업이 잇기 전이라 target이 없고, 그동안은 상자를 숨긴다.
+    // 계약이 체결된 뒤의 지금 할 일은 서버의 nextAction이 아니라 단계와 내 쪽이 정한다(설계 3장). 정산이 끝난 뒤의
+    // 회고(15)는 서버가 내가 쓸 수 있다고 알릴 때(`canWriteRetrospective`)만 상자가 선다.
     final reportStatus = co.viewReportStatus;
     final stageAction = action != null || !co.contractConcluded
         ? null
@@ -292,8 +295,13 @@ class _Content extends ConsumerWidget {
             evidenceReady:
                 reportStatus == ViewReportStatus.unconfirmed ||
                 reportStatus == ViewReportStatus.disputed,
+            hasRetro: co.hasMyRetrospective,
           );
-    final stageTarget = stageAction == null
+    final isRetro =
+        stageAction == ProgressAction.writeRetro ||
+        stageAction == ProgressAction.editRetro;
+    final stageTarget =
+        stageAction == null || (isRetro && !co.canWriteRetrospective)
         ? null
         : targetOfAction(stageAction);
     final secured = co.securedAmount;

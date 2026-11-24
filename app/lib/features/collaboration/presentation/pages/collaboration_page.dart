@@ -17,6 +17,7 @@ import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_secondary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../offer_terms/presentation/offer_terms_text.dart';
+import '../../../retrospective/presentation/retro_text.dart';
 import '../../../view_report/presentation/widgets/view_report_entry_row.dart';
 import '../../domain/collaboration.dart';
 import '../collaboration_text.dart';
@@ -88,6 +89,16 @@ class _CollaborationPageState extends ConsumerState<CollaborationPage> {
     _vm.showNotice(mailFailedMessage);
   }
 
+  /// 회고(15)를 연다. 돌아오면 `회고 고치기`로 바뀌었을 수 있어 협업을 다시 읽는다.
+  Future<void> _openRetrospective() async {
+    await context.push<void>(
+      AppRoutes.collaborationRetrospective(widget.collaborationId),
+    );
+    if (mounted) {
+      ref.invalidate(collaborationViewModelProvider(widget.collaborationId));
+    }
+  }
+
   Future<void> _acceptCancel(String requestId) async {
     final done = await _vm.acceptCancel(requestId);
     if (mounted && done) _leave();
@@ -147,6 +158,7 @@ class _CollaborationPageState extends ConsumerState<CollaborationPage> {
                     onOpenReport: () => context.push(
                       AppRoutes.creatorViewReport(widget.collaborationId),
                     ),
+                    onOpenRetrospective: () => _openRetrospective(),
                   ),
                 ),
                 AsyncError() => CoraStateView.loadFailed(
@@ -215,6 +227,7 @@ class _Content extends StatelessWidget {
     required this.onAcceptCancel,
     required this.onShowVoucher,
     required this.onOpenReport,
+    required this.onOpenRetrospective,
   });
 
   final Collaboration collaboration;
@@ -222,6 +235,7 @@ class _Content extends StatelessWidget {
   final ValueChanged<String> onAcceptCancel;
   final VoidCallback onShowVoucher;
   final VoidCallback onOpenReport;
+  final VoidCallback onOpenRetrospective;
 
   @override
   Widget build(BuildContext context) {
@@ -271,6 +285,17 @@ class _Content extends StatelessWidget {
             child: CoraSecondaryButton(
               label: CollaborationPage.showVoucher,
               onPressed: onShowVoucher,
+            ),
+          ),
+        // 정산이 끝난 뒤 나만 보는 회고를 남긴다(15). 이미 남겼으면 고친다.
+        if (collaboration.canWriteRetrospective)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: CoraSecondaryButton(
+              label: RetroTexts.openLabel(
+                hasMine: collaboration.hasMyRetrospective,
+              ),
+              onPressed: onOpenRetrospective,
             ),
           ),
       ],

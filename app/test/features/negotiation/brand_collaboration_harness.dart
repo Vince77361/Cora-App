@@ -22,6 +22,8 @@ Collaboration brandCollab({
   String? conversationId,
   CollaborationStage stage = CollaborationStage.other,
   ViewReportStatus? viewReportStatus,
+  bool canWriteRetrospective = false,
+  bool hasMyRetrospective = false,
 }) => collaboration(
   id: id,
   kind: CollaborationKind.brandContract,
@@ -41,4 +43,6 @@ Collaboration brandCollab({
   conversationId: conversationId,
   stage: stage,
   viewReportStatus: viewReportStatus,
+  canWriteRetrospective: canWriteRetrospective,
+  hasMyRetrospective: hasMyRetrospective,
 );

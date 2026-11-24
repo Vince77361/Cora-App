@@ -22,6 +22,7 @@ import '../../features/discovery/presentation/pages/brand_discovery_page.dart';
 import '../../features/discovery/presentation/pages/campaign_detail_page.dart';
 import '../../features/discovery/presentation/pages/creator_discovery_page.dart';
 import '../../features/interests/presentation/pages/compare_page.dart';
+import '../../features/retrospective/presentation/pages/retrospective_page.dart';
 import '../../features/negotiation/presentation/pages/agreement_page.dart';
 import '../../features/negotiation/presentation/pages/brand_progress_page.dart';
 import '../../features/negotiation/presentation/pages/contract_page.dart';
@@ -196,6 +197,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.brandProfile,
         pageBuilder: (context, state) =>
             _entryPage(state, const RoleHomePlaceholderPage(title: '프로필')),
+      ),
+      // 회고(15). 가게 협업과 브랜드 협업이 함께 쓴다(협업 화면의 `회고 남기기`·`회고 고치기`가 연다).
+      GoRoute(
+        path: AppRoutes.collaborationRetrospectivePattern,
+        pageBuilder: (context, state) => CoraTransitions.push(
+          RetrospectivePage(collaborationId: state.pathParameters['id']!),
+          key: state.pageKey,
+        ),
       ),
       // 관심·보류(03)와 서로 관심(05, `?match=`로 시트를 연다). 하단 메뉴의 `관심` 탭이라 제자리에서 바뀐다.
       GoRoute(

@@ -140,6 +140,8 @@ class Collaboration {
     this.expectedRefund,
     this.viewReportStatus,
     this.conversationId,
+    this.canWriteRetrospective = false,
+    this.hasMyRetrospective = false,
   });
 
   final String id;
@@ -218,6 +220,13 @@ class Collaboration {
 
   /// 이 협업의 대화방 번호. 방이 없으면 null. 실시간 알림이 어느 협업의 것인지 가릴 때 쓴다.
   final String? conversationId;
+
+  /// 정산이 끝나 내가 회고(15)를 남길 수 있다. 서버가 요청한 사람 기준으로 계산한다. 서버 값을 채우는 매핑이 생기기
+  /// 전에는 늘 false라서 `회고 남기기`가 보이지 않는다.
+  final bool canWriteRetrospective;
+
+  /// 내가 이미 이 협업의 회고를 남겼다(`회고 고치기`). 상대의 회고는 알 수 없다.
+  final bool hasMyRetrospective;
 
   /// 협업 번호의 앞 8자리. 식사권 화면과 문의 메일 제목에 쓴다.
   String get shortId => id.length <= 8 ? id : id.substring(0, 8);

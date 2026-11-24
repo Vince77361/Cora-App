@@ -74,17 +74,21 @@ enum ProgressTarget {
 
   /// 조회 자료와 보상 계산 확인(F4).
   viewReport,
+
+  /// 나만 보는 회고(15).
+  retrospective,
 }
 
-/// `지금 할 일` 상자의 [action]이 가는 곳. 회고(15)는 12번 작업이 잇기 전이라 null이다(상자를 숨긴다).
-ProgressTarget? targetOfAction(ProgressAction action) => switch (action) {
+/// `지금 할 일` 상자의 [action]이 가는 곳.
+ProgressTarget targetOfAction(ProgressAction action) => switch (action) {
   ProgressAction.planGuide || ProgressAction.viewGuide => ProgressTarget.guide,
   ProgressAction.uploadDraft ||
   ProgressAction.reviewDraft ||
   ProgressAction.viewApprovedDraft => ProgressTarget.drafts,
   ProgressAction.submitLink => ProgressTarget.submitLink,
   ProgressAction.checkViews => ProgressTarget.viewReport,
-  ProgressAction.writeRetro || ProgressAction.editRetro => null,
+  ProgressAction.writeRetro ||
+  ProgressAction.editRetro => ProgressTarget.retrospective,
 };
 
 /// 진행 단계 [step](1~6) 줄을 눌렀을 때 가는 곳. 가는 곳이 없으면 null이다.

@@ -117,7 +117,7 @@ void main() {
   });
 
   group('progress targets', () {
-    test('send each action to its screen and hold the retro for later', () {
+    test('send each action to its screen, the retro to its own screen', () {
       expect(targetOfAction(ProgressAction.planGuide), ProgressTarget.guide);
       expect(targetOfAction(ProgressAction.viewGuide), ProgressTarget.guide);
       for (final a in [
@@ -135,8 +135,14 @@ void main() {
         targetOfAction(ProgressAction.checkViews),
         ProgressTarget.viewReport,
       );
-      expect(targetOfAction(ProgressAction.writeRetro), isNull);
-      expect(targetOfAction(ProgressAction.editRetro), isNull);
+      expect(
+        targetOfAction(ProgressAction.writeRetro),
+        ProgressTarget.retrospective,
+      );
+      expect(
+        targetOfAction(ProgressAction.editRetro),
+        ProgressTarget.retrospective,
+      );
     });
 
     test('opens steps 4 to 6 only when they have a screen', () {
