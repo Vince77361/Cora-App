@@ -125,6 +125,7 @@ void main() {
       String blogKind = 'VIDEO',
     }) => {
       'id': 'draft-2',
+      'collaborationId': 'c-1',
       'version': 2,
       'submittedAt': '2026-11-22T04:00:00.000Z',
       'isLatest': latest,

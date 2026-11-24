@@ -746,6 +746,7 @@ describe('DraftsService complete and read', () => {
     expect(t.state.approvals).toEqual([id]);
     expect(model).toMatchObject({
       id,
+      collaborationId: COLLAB,
       version: 1,
       filesPurged: false,
       isLatest: true,

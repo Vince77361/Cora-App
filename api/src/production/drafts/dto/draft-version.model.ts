@@ -68,6 +68,13 @@ export class DraftVersionModel {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      '이 판본이 속한 협업. 알림으로 판본을 바로 열었을 때 앱이 협업 현황(단계, 허용 횟수)을 읽는 데 쓴다.',
+  })
+  collaborationId!: string;
+
   @ApiProperty({ type: 'integer' })
   version!: number;
 

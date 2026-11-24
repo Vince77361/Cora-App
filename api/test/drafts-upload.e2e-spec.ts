@@ -40,6 +40,7 @@ interface UploadBody {
 }
 interface VersionBody {
   id: string;
+  collaborationId: string;
   comments: { position: number | null; text: string; mine: boolean }[];
   version: number;
   urlsExpireAt: string | null;
@@ -374,6 +375,7 @@ describe('draft upload', () => {
     const res = await complete(made.draftId).expect(200);
     expect(res.body).toMatchObject({
       id: made.draftId,
+      collaborationId: id,
       version: 1,
       filesPurged: false,
       isLatest: true,

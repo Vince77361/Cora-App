@@ -39,6 +39,12 @@ void main() {
       // TODO
     });
 
+    // 이 판본이 속한 협업. 알림으로 판본을 바로 열었을 때 앱이 협업 현황(단계, 허용 횟수)을 읽는 데 쓴다.
+    // String collaborationId
+    test('to test the property `collaborationId`', () async {
+      // TODO
+    });
+
     // List<DraftCommentModel> comments (default value: const [])
     test('to test the property `comments`', () async {
       // TODO

@@ -2826,6 +2826,11 @@
             "description": "지금 내 광고 표시 확인을 바꿀 수 있다.",
             "type": "boolean"
           },
+          "collaborationId": {
+            "description": "이 판본이 속한 협업. 알림으로 판본을 바로 열었을 때 앱이 협업 현황(단계, 허용 횟수)을 읽는 데 쓴다.",
+            "format": "uuid",
+            "type": "string"
+          },
           "comments": {
             "items": {
               "$ref": "#/components/schemas/DraftCommentModel"
@@ -2866,6 +2871,7 @@
         },
         "required": [
           "id",
+          "collaborationId",
           "version",
           "submittedAt",
           "filesPurged",

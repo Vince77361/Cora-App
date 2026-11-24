@@ -17,6 +17,7 @@ class DraftVersionModel {
     required this.canApprove,
     required this.canComment,
     required this.canConfirmAd,
+    required this.collaborationId,
     this.comments = const [],
     required this.filesPurged,
     required this.id,
@@ -37,6 +38,9 @@ class DraftVersionModel {
 
   /// 지금 내 광고 표시 확인을 바꿀 수 있다.
   bool canConfirmAd;
+
+  /// 이 판본이 속한 협업. 알림으로 판본을 바로 열었을 때 앱이 협업 현황(단계, 허용 횟수)을 읽는 데 쓴다.
+  String collaborationId;
 
   List<DraftCommentModel> comments;
 
@@ -65,6 +69,7 @@ class DraftVersionModel {
           other.canApprove == canApprove &&
           other.canComment == canComment &&
           other.canConfirmAd == canConfirmAd &&
+          other.collaborationId == collaborationId &&
           _deepEquality.equals(other.comments, comments) &&
           other.filesPurged == filesPurged &&
           other.id == id &&
@@ -81,6 +86,7 @@ class DraftVersionModel {
       (canApprove.hashCode) +
       (canComment.hashCode) +
       (canConfirmAd.hashCode) +
+      (collaborationId.hashCode) +
       (comments.hashCode) +
       (filesPurged.hashCode) +
       (id.hashCode) +
@@ -92,7 +98,7 @@ class DraftVersionModel {
 
   @override
   String toString() =>
-      'DraftVersionModel[approval=$approval, canApprove=$canApprove, canComment=$canComment, canConfirmAd=$canConfirmAd, comments=$comments, filesPurged=$filesPurged, id=$id, isLatest=$isLatest, pieces=$pieces, submittedAt=$submittedAt, urlsExpireAt=$urlsExpireAt, version=$version]';
+      'DraftVersionModel[approval=$approval, canApprove=$canApprove, canComment=$canComment, canConfirmAd=$canConfirmAd, collaborationId=$collaborationId, comments=$comments, filesPurged=$filesPurged, id=$id, isLatest=$isLatest, pieces=$pieces, submittedAt=$submittedAt, urlsExpireAt=$urlsExpireAt, version=$version]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -100,6 +106,7 @@ class DraftVersionModel {
     json[r'canApprove'] = this.canApprove;
     json[r'canComment'] = this.canComment;
     json[r'canConfirmAd'] = this.canConfirmAd;
+    json[r'collaborationId'] = this.collaborationId;
     json[r'comments'] = this.comments;
     json[r'filesPurged'] = this.filesPurged;
     json[r'id'] = this.id;
@@ -142,6 +149,10 @@ class DraftVersionModel {
             'Required key "DraftVersionModel[canConfirmAd]" is missing from JSON.');
         assert(json[r'canConfirmAd'] != null,
             'Required key "DraftVersionModel[canConfirmAd]" has a null value in JSON.');
+        assert(json.containsKey(r'collaborationId'),
+            'Required key "DraftVersionModel[collaborationId]" is missing from JSON.');
+        assert(json[r'collaborationId'] != null,
+            'Required key "DraftVersionModel[collaborationId]" has a null value in JSON.');
         assert(json.containsKey(r'comments'),
             'Required key "DraftVersionModel[comments]" is missing from JSON.');
         assert(json[r'comments'] != null,
@@ -180,6 +191,7 @@ class DraftVersionModel {
         canApprove: mapValueOfType<bool>(json, r'canApprove')!,
         canComment: mapValueOfType<bool>(json, r'canComment')!,
         canConfirmAd: mapValueOfType<bool>(json, r'canConfirmAd')!,
+        collaborationId: mapValueOfType<String>(json, r'collaborationId')!,
         comments: DraftCommentModel.listFromJson(json[r'comments']),
         filesPurged: mapValueOfType<bool>(json, r'filesPurged')!,
         id: mapValueOfType<String>(json, r'id')!,
@@ -248,6 +260,7 @@ class DraftVersionModel {
     'canApprove',
     'canComment',
     'canConfirmAd',
+    'collaborationId',
     'comments',
     'filesPurged',
     'id',

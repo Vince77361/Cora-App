@@ -695,6 +695,7 @@ export class DraftsService {
       !!approval?.creatorAdConfirmedAt && !!approval?.brandAdConfirmedAt;
     return {
       id: draft.id,
+      collaborationId: draft.collaborationId,
       version: draft.version,
       submittedAt: (draft.submittedAt ?? draft.createdAt).toISOString(),
       filesPurged: purged,

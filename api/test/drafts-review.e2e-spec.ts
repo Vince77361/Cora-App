@@ -46,6 +46,7 @@ interface CommentBody {
 }
 interface VersionBody {
   id: string;
+  collaborationId: string;
   version: number;
   isLatest: boolean;
   filesPurged: boolean;
@@ -184,6 +185,9 @@ describe('draft review: comments, ad disclosure, approval and extra revisions', 
       .body as VersionBody;
     const seenByBrand = (await getVersion(draftId, authBrand).expect(200))
       .body as VersionBody;
+    // 알림으로 판본을 바로 열어도 협업 현황을 읽을 수 있게 양쪽 모두 협업 id가 실린다.
+    expect(seenByCreator.collaborationId).toBe(id);
+    expect(seenByBrand.collaborationId).toBe(id);
     expect(seenByCreator.comments.map((c) => [c.position, c.mine])).toEqual([
       [3, true],
       [9, false],
