@@ -12,7 +12,8 @@ export const DRAFT_CLEANUP_DAYS = 90;
 export const draftCleanupJobKey = (collaborationId: string): string =>
   `draft-cleanup:${collaborationId}`;
 
-// 협업이 끝나는 모든 길이 부르는 한 곳. 양쪽 보관함 줄을 규칙대로 만들고, 브랜드 계약의 초안 파일 정리 작업을 올린다.
+// 협업이 끝나는 모든 길이 부르는 한 곳. 양쪽 보관함 줄을 규칙대로 만든다(onEnded, 종료 트랜잭션 안).
+// 브랜드 계약의 초안 파일 정리 작업은 커밋 뒤에 따로 올린다(scheduleDraftCleanupAfterEnd).
 @Injectable()
 export class CollaborationEndingsService {
   private readonly logger = new Logger(CollaborationEndingsService.name);
@@ -57,26 +58,28 @@ export class CollaborationEndingsService {
       })),
       tx,
     );
-
-    if (row.kind === 'BRAND_CONTRACT') {
-      await this.scheduleDraftCleanup(row.id, now, tx);
-    }
   }
 
-  // 초안 파일 정리 작업을 끝난 날 + 90일에 올린다. 같은 키라 몇 번 불러도 한 번만 올라간다.
-  // 작업을 올리지 못해도 협업을 끝내는 일(돈이 움직이는 트랜잭션)을 막지 않는다: 오류를 남기고 넘어간다.
-  // 트랜잭션 안에서 부르면 커밋보다 먼저 올라가지만, 작업은 90일 뒤에 돌고 처리기가 끝난 협업인지 다시 본다.
-  private async scheduleDraftCleanup(
-    collaborationId: string,
-    now: Date,
-    tx?: Prisma.TransactionClient,
-  ): Promise<void> {
-    if (!(await this.repository.hasLiveDraft(collaborationId, tx))) return;
+  // 초안 파일 정리 작업을 지금 + 90일에 올린다. 브랜드 계약의 종료가 커밋된 뒤에, 트랜잭션 밖에서 부른다.
+  // onEnded 안(돈이 움직이는 트랜잭션)에서 올리지 않는 이유: Redis(BullMQ)가 느리면 5초 제한을 넘겨 정산 전체가 롤백되고,
+  // 롤백되면 끝나지 않은 협업의 파일을 90일 뒤에 지우는 고아 작업이 남는다.
+  // 지금도 끝 단계인 브랜드 계약이고 살아 있는 초안이 있을 때만 올린다. 같은 키라 몇 번 불러도 한 번만 올라간다.
+  // 올리지 못해도 던지지 않는다(돈 길을 막지 않는다): 오류 이름만 남기고 넘어간다. 작업이 도는 날 처리기가 끝난 지 90일인지 다시 본다.
+  async scheduleDraftCleanupAfterEnd(collaborationId: string): Promise<void> {
     try {
+      const row = await this.repository.findCollaboration(collaborationId);
+      if (
+        !row ||
+        row.kind !== 'BRAND_CONTRACT' ||
+        !isEndStage(row.kind, row.stage)
+      ) {
+        return;
+      }
+      if (!(await this.repository.hasLiveDraft(collaborationId))) return;
       await this.jobs.schedule(
         'draft-file-cleanup',
         { collaborationId },
-        new Date(now.getTime() + DRAFT_CLEANUP_DAYS * DAY_MS),
+        new Date(this.clock.now().getTime() + DRAFT_CLEANUP_DAYS * DAY_MS),
         draftCleanupJobKey(collaborationId),
       );
     } catch (error) {

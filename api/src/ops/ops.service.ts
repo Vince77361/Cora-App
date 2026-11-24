@@ -407,6 +407,8 @@ export class OpsService {
     await this.afterCommit(warnings, '작업 취소', () =>
       this.cancelJobs(collaborationId),
     );
+    // 환급으로 끝난 브랜드 계약의 초안 파일 정리 작업은 커밋 뒤에 올린다(올리지 못해도 던지지 않는다).
+    await this.endings.scheduleDraftCleanupAfterEnd(collaborationId);
     if (refundId) await this.sendRefund(refundId, warnings);
     return {
       lines: [

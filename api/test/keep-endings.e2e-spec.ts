@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, Logger } from '@nestjs/common';
 import {
   CollaborationStage,
   ContentFormat,
@@ -8,7 +8,9 @@ import {
 import request from 'supertest';
 import { scheduleSubmissionDeadlineJobs } from '../src/collaborations/collaboration-jobs';
 import { Clock } from '../src/common/clock';
+import { CollaborationEndingsService } from '../src/keep/collaboration-endings.service';
 import { KeepRepository } from '../src/keep/keep.repository';
+import { LedgerService } from '../src/ledger/ledger.service';
 import { OperatorAlertPort } from '../src/integrations/operator-alert/operator-alert.port';
 import { JobScheduler } from '../src/jobs/job-scheduler';
 import { OpsRunner } from '../src/ops/ops.runner';
@@ -388,8 +390,8 @@ describe('keep entries when a collaboration ends', () => {
   });
 
   describe('settlement', () => {
-    it('creates completed entries for both sides when a per-view collaboration settles', async () => {
-      // 돈이 있는 가게 협업: 링크 제출 7일 뒤 정산 작업이 끝낸다.
+    it('creates completed entries for both sides when a fixed cash store collaboration settles after its counting period', async () => {
+      // 돈이 있는 가게 협업(고정 현금만): 링크 제출 7일 뒤 정산 작업이 끝낸다. 조회수 정산의 가게 쪽은 브랜드 계약 시험이 지난다.
       const { collaborationId } = await seedStore({ method: 'FIXED' });
       await submit(collaborationId, REEL, authA).expect(200);
       expect(await entriesOf(collaborationId)).toEqual([]);
@@ -558,7 +560,7 @@ describe('keep entries when a collaboration ends', () => {
       ]);
     });
 
-    it('creates entries once when the settle job runs twice', async () => {
+    it('keeps the same two entries when the settle jobs run again after the contract settled', async () => {
       const id = await approvedContract({ payoutDays: 14 });
       await submit(id, REEL).expect(200);
       await runDays(0, 14);
@@ -571,6 +573,68 @@ describe('keep entries when a collaboration ends', () => {
       const after = await entriesOf(id);
       expect(after).toHaveLength(2);
       expect(after.map((e) => e.id)).toEqual(before.map((e) => e.id));
+    });
+
+    it('does not touch the existing rows when the ending is reported again directly', async () => {
+      const id = await approvedContract({ payoutDays: 14 });
+      await submit(id, REEL).expect(200);
+      await runDays(0, 14);
+      // 줄을 지우고 onEnded를 직접 두 번 부른다: 처음은 두 줄을 넣고, 두 번째는 진짜 ON CONFLICT DO NOTHING 경로로 0줄을 넣는다.
+      await prisma.keepEntry.deleteMany({ where: { collaborationId: id } });
+      const insert = jest.spyOn(app.get(KeepRepository), 'insertEntries');
+      const endings = app.get(CollaborationEndingsService);
+      await endings.onEnded(id);
+      const first = await entriesOf(id);
+      expect(first).toHaveLength(2);
+      await expect(endings.onEnded(id)).resolves.toBeUndefined();
+      const second = await entriesOf(id);
+      const inserted = insert.mock.results.map(
+        (r) => r.value as Promise<number>,
+      );
+      insert.mockRestore();
+
+      expect(second.map((e) => e.id)).toEqual(first.map((e) => e.id));
+      await expect(Promise.all(inserted)).resolves.toEqual([2, 0]);
+    });
+
+    it('rolls the stage, settlement, ledger and payout back together when the entries cannot be created', async () => {
+      const id = await approvedContract({ payoutDays: 14 });
+      await submit(id, REEL).expect(200);
+      await runDays(0, 13);
+      clock.set(new Date(NOON.getTime() + 14 * DAY));
+      const failing = jest
+        .spyOn(app.get(KeepRepository), 'insertEntries')
+        .mockRejectedValueOnce(new Error('보관함 저장 실패'));
+      await expect(
+        app.get(SettlementsService).settleFixed(id, `settle:${id}`),
+      ).rejects.toThrow('보관함 저장 실패');
+      failing.mockRestore();
+
+      // 줄 하나가 없다고 돈만 움직이거나 단계만 끝난 협업이 남지 않는다.
+      expect((await collaborationOf(id)).stage).toBe('PUBLISHED');
+      expect(await entriesOf(id)).toEqual([]);
+      expect(
+        await prisma.settlement.count({ where: { collaborationId: id } }),
+      ).toBe(0);
+      expect(
+        await prisma.ledgerEntry.count({
+          where: { collaborationId: id, idempotencyKey: `settle:${id}` },
+        }),
+      ).toBe(0);
+      expect(
+        await prisma.payout.count({ where: { collaborationId: id } }),
+      ).toBe(0);
+
+      // 다시 돌면(큐의 재시도) 그대로 정산되고 줄이 생긴다.
+      await app.get(SettlementsService).settleFixed(id, `settle:${id}`);
+      expect((await collaborationOf(id)).stage).toBe('SETTLED');
+      expect(await entriesOf(id)).toHaveLength(2);
+      expect(
+        await prisma.settlement.count({ where: { collaborationId: id } }),
+      ).toBe(1);
+      expect(
+        await prisma.payout.count({ where: { collaborationId: id } }),
+      ).toBe(1);
     });
   });
 
@@ -714,7 +778,7 @@ describe('keep entries when a collaboration ends', () => {
       expect(await prisma.keepEntry.count()).toBe(0);
     });
 
-    it('creates nothing for a declined message request or a block', async () => {
+    it('creates nothing for a declined message request', async () => {
       // 메시지 요청 거절(INQUIRY → DROPPED, REQUEST_DECLINED).
       const campaignId = await brandAndCreator();
       await decide(authA, {
@@ -786,7 +850,7 @@ describe('keep entries when a collaboration ends', () => {
   });
 
   describe('dropping a negotiation', () => {
-    it('shows the reason only to the side that dropped the negotiation', async () => {
+    it('stores the drop reason only on the side that dropped the negotiation', async () => {
       const id = await matched();
       await request(server)
         .post(`/collaborations/${id}/drop`)
@@ -919,7 +983,7 @@ describe('keep entries when a collaboration ends', () => {
       expect(jobsOf(`draft-cleanup:${none}`)).toHaveLength(0);
     });
 
-    it('registers the cleanup once even when the ending is reported twice', async () => {
+    it('registers the cleanup once when the settle jobs run again after the contract settled', async () => {
       const id = await approvedContract({ payoutDays: 14 });
       await prisma.draftVersion.create({
         data: {
@@ -934,6 +998,132 @@ describe('keep entries when a collaboration ends', () => {
       await app.get(SettlementsService).settleFixed(id, `settle:${id}`);
       expect(jobsOf(`draft-cleanup:${id}`)).toHaveLength(1);
       expect(await entriesOf(id)).toHaveLength(2);
+    });
+
+    // 초안이 있는 브랜드 계약을 14일째 정산 직전까지 진행한다.
+    async function draftedContractBeforePayout(): Promise<string> {
+      const id = await approvedContract({ payoutDays: 14 });
+      await prisma.draftVersion.create({
+        data: {
+          collaborationId: id,
+          version: 1,
+          status: 'SUBMITTED',
+          submittedAt: NOON,
+        },
+      });
+      await submit(id, REEL).expect(200);
+      await runDays(0, 13);
+      return id;
+    }
+
+    it('registers the cleanup only after the settlement has been committed', async () => {
+      const id = await draftedContractBeforePayout();
+      // 등록하는 순간 다른 연결(이 시험의 prisma)에서 읽은 단계: 커밋 전이면 아직 PUBLISHED로 보인다.
+      const stagesSeen: string[] = [];
+      const original = scheduler.schedule.bind(scheduler);
+      const spy = jest
+        .spyOn(scheduler, 'schedule')
+        .mockImplementation(async (...args: Parameters<typeof original>) => {
+          if (args[0] === 'draft-file-cleanup') {
+            stagesSeen.push((await collaborationOf(id)).stage);
+          }
+          await original(...args);
+        });
+      await runDays(14, 14);
+      spy.mockRestore();
+
+      expect(stagesSeen).toEqual(['SETTLED']);
+      expect(jobsOf(`draft-cleanup:${id}`)).toHaveLength(1);
+    });
+
+    it('leaves no cleanup job behind when the settlement is rolled back', async () => {
+      const id = await draftedContractBeforePayout();
+      clock.set(new Date(NOON.getTime() + 14 * DAY));
+      // 보관함 줄을 만든 다음 장부에서 실패해 정산 전체가 되돌아간다.
+      const failing = jest
+        .spyOn(app.get(LedgerService), 'post')
+        .mockRejectedValueOnce(new Error('장부 저장 실패'));
+      await expect(
+        app.get(SettlementsService).settleFixed(id, `settle:${id}`),
+      ).rejects.toThrow('장부 저장 실패');
+      failing.mockRestore();
+
+      expect((await collaborationOf(id)).stage).toBe('PUBLISHED');
+      expect(await entriesOf(id)).toEqual([]);
+      expect(jobsOf(`draft-cleanup:${id}`)).toEqual([]);
+    });
+
+    it('still settles and schedules the payout when the cleanup job cannot be scheduled', async () => {
+      const id = await draftedContractBeforePayout();
+      const original = scheduler.schedule.bind(scheduler);
+      const spy = jest
+        .spyOn(scheduler, 'schedule')
+        .mockImplementation((...args: Parameters<typeof original>) =>
+          args[0] === 'draft-file-cleanup'
+            ? Promise.reject(new Error('Redis 장애'))
+            : original(...args),
+        );
+      const quiet = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      await runDays(14, 14);
+      spy.mockRestore();
+      quiet.mockRestore();
+
+      expect((await collaborationOf(id)).stage).toBe('SETTLED');
+      expect(await entriesOf(id)).toHaveLength(2);
+      expect(
+        await prisma.payout.count({ where: { collaborationId: id } }),
+      ).toBe(1);
+      expect(jobsOf(`draft-cleanup:${id}`)).toEqual([]);
+    });
+
+    it('registers the cleanup when an operator force refunds a halted brand contract with a draft', async () => {
+      const id = await approvedContract({ performance: true, payoutDays: 14 });
+      await prisma.draftVersion.create({
+        data: {
+          collaborationId: id,
+          version: 1,
+          status: 'SUBMITTED',
+          submittedAt: NOON,
+        },
+      });
+      await submit(id, REEL_12500).expect(200);
+      await runDays(0, 2);
+      await ops('halt', '--collaboration', id);
+      expect(jobsOf(`draft-cleanup:${id}`)).toEqual([]);
+
+      const refunded = await ops('force-refund', '--collaboration', id);
+      expect(refunded.exitCode).toBe(0);
+      expect((await collaborationOf(id)).stage).toBe('REFUNDED');
+      expect(jobsOf(`draft-cleanup:${id}`)).toEqual([
+        expect.objectContaining({
+          name: 'draft-file-cleanup',
+          runAt: new Date(clock.now().getTime() + 90 * DAY),
+          status: 'pending',
+        }),
+      ]);
+    });
+
+    it('registers the cleanup when an operator forces a payout on a halted brand contract with a draft', async () => {
+      const id = await approvedContract({ performance: true, payoutDays: 14 });
+      await prisma.draftVersion.create({
+        data: { collaborationId: id, version: 1, status: 'UPLOADING' },
+      });
+      await submit(id, REEL_12500).expect(200);
+      await runDays(0, 2);
+      await ops('halt', '--collaboration', id);
+
+      const paid = await ops(
+        'force-payout',
+        '--collaboration',
+        id,
+        '--amount',
+        '10000',
+      );
+      expect(paid.exitCode).toBe(0);
+      expect((await collaborationOf(id)).stage).toBe('SETTLED');
+      expect(jobsOf(`draft-cleanup:${id}`)).toHaveLength(1);
     });
   });
 });

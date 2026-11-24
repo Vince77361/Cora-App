@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Collaboration, Settlement } from '@prisma/client';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { Clock } from '../common/clock';
+import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import {
   ViewCountPort,
   ViewCountUnavailableError,
@@ -29,6 +30,7 @@ export class SettlementFinishService {
     private readonly refunds: RefundsService,
     private readonly stores: StoresService,
     private readonly clock: Clock,
+    private readonly endings: CollaborationEndingsService,
   ) {}
 
   // 협업 id로 이어서 한다. 협업이나 정산 행이 없거나 정산이 확인 완료(CONFIRMED)가 아니면 아무 일도 하지 않는다
@@ -79,6 +81,8 @@ export class SettlementFinishService {
   // 브랜드 계약의 정산이 커밋된 뒤의 단계: 지급 작업 등록, 크리에이터 알림, 남은 상한의 PG 환급(성과 추가가 있을 때만 환급 행이 있다).
   // 사장님용 7일 결과(G1)는 브랜드 계약에 없어서 가게 쪽 단계(평소 조회수, 결과 알림)는 거치지 않는다.
   // 브랜드의 알림은 송금이 끝난 뒤 지급 작업이 보낸다(성과 추가가 있었으면 돌려받는 금액도 함께 알린다).
+  // 초안 파일 정리 작업(90일 뒤)도 여기서 올린다: 정산 트랜잭션은 이미 커밋됐고, 브랜드 계약의 정산이 끝나는 모든 길(작업, 사장님·자동 확인,
+  // 운영 명령)이 이 단계를 지나며, 커밋 뒤에 죽어 다시 돌아도 이어서 하는 단계라서다. 올리지 못해도 던지지 않는다(같은 키라 다시 불러도 한 번).
   async finishBrand(
     collaboration: Collaboration,
     settlement: Settlement,
@@ -88,6 +92,7 @@ export class SettlementFinishService {
       refund: settleRefundKey(collaboration.id),
     },
   ): Promise<void> {
+    await this.endings.scheduleDraftCleanupAfterEnd(collaboration.id);
     await this.schedulePayoutAndNotifyCreator(
       collaboration,
       settlement,
