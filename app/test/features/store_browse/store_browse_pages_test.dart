@@ -103,15 +103,19 @@ void main() {
       expect(find.text('준비 중이에요.'), findsNothing);
     });
 
-    testWidgets('the profile menu item opens the featured posts screen', (
-      tester,
-    ) async {
+    testWidgets('the profile menu item opens the profile menu', (tester) async {
       await pumpCreatorApp(tester);
       await tester.tap(_navItem('프로필'));
       await tester.pumpAndSettle();
-      expect(topPath(tester), AppRoutes.creatorFeaturedPosts);
+      expect(topPath(tester), AppRoutes.profile);
+      // 보관함과 대표 게시물이 있는 메뉴다.
+      expect(find.text('보관함'), findsOneWidget);
       expect(find.text('대표 게시물'), findsOneWidget);
       expect(find.text('준비 중이에요.'), findsNothing);
+
+      await tester.tap(find.text('대표 게시물'));
+      await tester.pumpAndSettle();
+      expect(topPath(tester), AppRoutes.creatorFeaturedPosts);
     });
 
     testWidgets('the interests menu item opens the interests screen', (

@@ -22,6 +22,8 @@ import '../../features/discovery/presentation/pages/brand_discovery_page.dart';
 import '../../features/discovery/presentation/pages/campaign_detail_page.dart';
 import '../../features/discovery/presentation/pages/creator_discovery_page.dart';
 import '../../features/interests/presentation/pages/compare_page.dart';
+import '../../features/keep/presentation/pages/keep_list_page.dart';
+import '../../features/keep/presentation/pages/profile_menu_page.dart';
 import '../../features/retrospective/presentation/pages/retrospective_page.dart';
 import '../../features/negotiation/presentation/pages/agreement_page.dart';
 import '../../features/negotiation/presentation/pages/brand_progress_page.dart';
@@ -45,7 +47,6 @@ import '../../features/onboarding/domain/me.dart';
 import '../../features/principles/presentation/pages/principles_page.dart';
 import '../../features/payment/presentation/pages/fake_checkout_page.dart';
 import '../../features/payment/presentation/pages/store_payment_page.dart';
-import '../../features/onboarding/presentation/pages/role_home_placeholder_page.dart';
 import '../../features/onboarding/presentation/pages/role_select_page.dart';
 import '../../features/onboarding/presentation/viewmodels/me_view_model.dart';
 import '../../features/featured_posts/presentation/pages/featured_post_compose_page.dart';
@@ -192,11 +193,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           key: state.pageKey,
         ),
       ),
-      // 하단 메뉴의 `프로필`은 계정·설정 계획이 만든다. 그때까지 역할 다시 고르기와 로그아웃이 있는 자리 화면이다.
+      // 하단 메뉴의 `프로필`(브랜드·크리에이터)은 계정·설정 계획이 만든다. 그때까지 보관함과 역할 다시 고르기,
+      // 로그아웃이 있는 메뉴다. 보관함(D5)은 사장님의 `내 가게`도 연다. 두 역할이 함께 쓰는 경로라 역할 홈 밖에 있다.
       GoRoute(
-        path: AppRoutes.brandProfile,
+        path: AppRoutes.profile,
         pageBuilder: (context, state) =>
-            _entryPage(state, const RoleHomePlaceholderPage(title: '프로필')),
+            CoraTransitions.push(const ProfileMenuPage(), key: state.pageKey),
+      ),
+      GoRoute(
+        path: AppRoutes.keep,
+        pageBuilder: (context, state) =>
+            CoraTransitions.push(const KeepListPage(), key: state.pageKey),
       ),
       // 회고(15). 가게 협업과 브랜드 협업이 함께 쓴다(협업 화면의 `회고 남기기`·`회고 고치기`가 연다).
       GoRoute(
@@ -377,7 +384,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.chatPattern,
         pageBuilder: (context, state) => CoraTransitions.push(
-          ChatThreadPage(conversationId: state.pathParameters['id']!),
+          ChatThreadPage(
+            conversationId: state.pathParameters['id']!,
+            // 보관함의 `재협업 메시지 만들기`가 인사 글을 `extra`로 넘긴다. 입력란에 넣을 뿐 보내지 않는다.
+            prefill: state.extra is String ? state.extra! as String : null,
+          ),
           key: state.pageKey,
         ),
       ),

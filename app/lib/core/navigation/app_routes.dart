@@ -266,9 +266,6 @@ abstract final class AppRoutes {
   /// 이 줄들을 그 화면으로 옮긴다.
   static const profile = '/profile';
 
-  /// 브랜드 하단 메뉴의 `프로필`. 계정·설정 계획이 만들기 전까지 역할 다시 고르기와 로그아웃만 있는 자리 화면이다.
-  static const brandProfile = '/brand/profile';
-
   /// 브랜드의 협업 탭. 진행 중인 브랜드 협업이 하나면 곧바로 07이고, 여럿이면 목록이다.
   static const brandCollaborations = '/brand/collaborations';
 

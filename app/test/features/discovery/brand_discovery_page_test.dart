@@ -52,7 +52,7 @@ Future<List<String>> _pump(
         builder: (context, state) => stub(state),
       ),
       GoRoute(
-        path: AppRoutes.brandProfile,
+        path: AppRoutes.profile,
         builder: (context, state) => stub(state),
       ),
       GoRoute(path: '/notifications', builder: (context, state) => stub(state)),

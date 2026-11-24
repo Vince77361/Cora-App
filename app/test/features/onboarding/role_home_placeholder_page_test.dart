@@ -1,7 +1,7 @@
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/features/auth/presentation/pages/login_page.dart';
 import 'package:cora/features/onboarding/domain/user_role.dart';
-import 'package:cora/features/onboarding/presentation/pages/role_home_placeholder_page.dart';
+import 'package:cora/features/keep/presentation/pages/profile_menu_page.dart';
 import 'package:cora/features/onboarding/presentation/pages/role_select_page.dart';
 import 'package:cora/features/store_onboarding/presentation/pages/store_naver_search_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,22 +14,26 @@ FakeAuthRepository _signedIn() =>
     FakeAuthRepository(session: FakeAuthRepository.signedInSession);
 
 void main() {
-  testWidgets('the brand profile menu opens the placeholder', (tester) async {
-    usePhone(tester);
-    await pumpCoraApp(
-      tester,
-      auth: _signedIn(),
-      me: FakeMeRepository(role: UserRole.brand),
-    );
-    expect(currentPath(tester), AppRoutes.brand);
+  testWidgets(
+    'the brand profile menu opens the profile menu with the keep box',
+    (tester) async {
+      usePhone(tester);
+      await pumpCoraApp(
+        tester,
+        auth: _signedIn(),
+        me: FakeMeRepository(role: UserRole.brand),
+      );
+      expect(currentPath(tester), AppRoutes.brand);
 
-    await openBrandProfile(tester);
+      await openBrandProfile(tester);
 
-    expect(find.text('프로필'), findsOneWidget);
-    expect(find.byType(RoleHomePlaceholderPage), findsOneWidget);
-    expect(find.text('역할 다시 고르기'), findsOneWidget);
-    expect(find.text('로그아웃'), findsOneWidget);
-  });
+      expect(find.text('프로필'), findsOneWidget);
+      expect(find.byType(ProfileMenuPage), findsOneWidget);
+      expect(find.text('보관함'), findsOneWidget);
+      expect(find.text('역할 다시 고르기'), findsOneWidget);
+      expect(find.text('로그아웃'), findsOneWidget);
+    },
+  );
 
   testWidgets('re-picking a role starts from the current role and saves', (
     tester,

@@ -14,6 +14,8 @@ import 'package:cora/core/ui/cora_state_view.dart';
 import 'package:cora/features/applicant_picks/domain/applicant_pick.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/offers/presentation/pages/send_offer_page.dart';
+import 'package:cora/features/keep/domain/keep_repository.dart';
+import 'package:cora/features/keep/presentation/pages/keep_list_page.dart';
 import 'package:cora/features/store_home/domain/applicant.dart';
 import 'package:cora/features/store_home/presentation/pages/store_applicants_page.dart';
 import 'package:cora/features/store_home/presentation/pages/store_home_page.dart';
@@ -29,6 +31,7 @@ import '../../support/fake_clock.dart';
 import '../applicant_picks/fake_applicant_picks_repository.dart';
 import '../notifications/fake_notification_repository.dart';
 import '../store_onboarding/fake_store_repository.dart';
+import '../keep/fake_keep_repository.dart';
 import 'fake_store_home_repository.dart';
 import 'store_home_harness.dart';
 
@@ -482,14 +485,36 @@ void main() {
       expect(find.text('한그릇 라멘'), findsOneWidget);
     });
 
-    testWidgets('archive and settings are placeholders', (tester) async {
-      await pumpStoreHome(tester);
+    testWidgets('the store owner opens the keep list from my store', (
+      tester,
+    ) async {
+      await pumpStoreHome(
+        tester,
+        overrides: [
+          keepRepositoryProvider.overrideWithValue(FakeKeepRepository()),
+        ],
+      );
       await tester.tap(find.bySemanticsLabel('내 가게'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('보관함'));
       await tester.pumpAndSettle();
-      expect(topPath(tester), AppRoutes.storeComingSoon('보관함'));
+
+      expect(topPath(tester), AppRoutes.keep);
+      expect(find.byType(KeepListPage), findsOneWidget);
+      // 사장님은 크리에이터를 다시 만난다.
+      expect(find.text('다시 만나고 싶은 크리에이터'), findsOneWidget);
+      expect(find.text('모아 스튜디오'), findsOneWidget);
+    });
+
+    testWidgets('settings is a placeholder', (tester) async {
+      await pumpStoreHome(tester);
+      await tester.tap(find.bySemanticsLabel('내 가게'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('설정'));
+      await tester.pumpAndSettle();
+      expect(topPath(tester), AppRoutes.storeComingSoon('설정'));
     });
 
     testWidgets('signing out leaves for the login screen', (tester) async {

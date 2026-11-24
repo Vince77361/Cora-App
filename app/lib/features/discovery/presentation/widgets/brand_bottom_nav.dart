@@ -7,9 +7,8 @@ import '../../../../core/ui/cora_bottom_nav.dart';
 /// 브랜드 화면의 하단 메뉴. 항목은 크리에이터 메뉴와 같은 다섯 개(발견, 관심, 대화, 협업, 프로필)이고
 /// 캔버스 아이콘도 같다. 발견은 제자리에서 바뀐다.
 ///
-/// 발견·관심(03)·대화(목록)·협업(브랜드의 협업 탭, 하나면 07)은 제자리에서 바뀐다. 프로필은 역할 다시
-/// 고르기와 로그아웃만 있는 자리 화면이다(계정을 바꿔 가며 확인할
-/// 수 있게).
+/// 발견·관심(03)·대화(목록)·협업(브랜드의 협업 탭, 하나면 07)은 제자리에서 바뀐다. 프로필은 보관함과 역할 다시
+/// 고르기, 로그아웃이 있는 메뉴다(계정을 바꿔 가며 확인할 수 있게).
 class BrandBottomNav extends StatelessWidget {
   const BrandBottomNav({
     super.key,
@@ -39,7 +38,7 @@ class BrandBottomNav extends StatelessWidget {
     }
     context.push(
       index == CoraCreatorNavItems.profile
-          ? AppRoutes.brandProfile
+          ? AppRoutes.profile
           : AppRoutes.brandComingSoon(CoraCreatorNavItems.items[index].label),
       extra: AppRoutes.stacked,
     );

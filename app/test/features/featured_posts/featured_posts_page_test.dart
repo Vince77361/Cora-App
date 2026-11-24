@@ -447,7 +447,9 @@ void main() {
     },
   );
 
-  testWidgets('opens from the profile tab of the creator menu', (tester) async {
+  testWidgets('opens from the profile menu of the creator menu', (
+    tester,
+  ) async {
     await pumpCreatorApp(
       tester,
       overrides: [
@@ -458,6 +460,12 @@ void main() {
     );
 
     await tester.tap(find.text('프로필'));
+    await tester.pumpAndSettle();
+    // 프로필 탭은 메뉴를 열고, 대표 게시물은 그 안의 줄이다(보관함 줄도 함께 있다).
+    expect(topPath(tester), AppRoutes.profile);
+    expect(find.text('보관함'), findsOneWidget);
+
+    await tester.tap(find.text('대표 게시물'));
     await tester.pumpAndSettle();
 
     expect(topPath(tester), AppRoutes.creatorFeaturedPosts);

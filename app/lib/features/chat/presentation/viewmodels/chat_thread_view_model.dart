@@ -57,6 +57,14 @@ bool _hasGap(List<ChatMessage> messages) {
   return false;
 }
 
+/// 입력란에 넣어 줄 글. [serial]이 바뀔 때마다 입력란이 [text]로 바뀐다(같은 글을 다시 넣어도 새로 넣는다).
+class DraftPrefill {
+  const DraftPrefill(this.text, this.serial);
+
+  final String text;
+  final int serial;
+}
+
 class ChatThreadState {
   const ChatThreadState({
     required this.detail,
@@ -67,6 +75,8 @@ class ChatThreadState {
     this.liking = false,
     this.likeSent = false,
     this.notice,
+    this.prefill,
+    this.replaceDraftWith,
   });
 
   final ConversationDetail detail;
@@ -86,6 +96,12 @@ class ChatThreadState {
   /// 방금 한 일이 실패했을 때 입력란 위에 보일 문구.
   final String? notice;
 
+  /// 입력란에 넣을 글(재협업 인사 글 등). 보내지는 않는다.
+  final DraftPrefill? prefill;
+
+  /// 입력 중인 글이 있어 덮어써도 되는지 묻는 중인 새 글. 화면이 확인 시트를 띄운다.
+  final String? replaceDraftWith;
+
   bool get isEmpty => messages.isEmpty && pending.isEmpty;
 
   ChatThreadState copyWith({
@@ -98,6 +114,9 @@ class ChatThreadState {
     bool? likeSent,
     String? notice,
     bool clearNotice = false,
+    DraftPrefill? prefill,
+    String? replaceDraftWith,
+    bool clearReplaceDraft = false,
   }) => ChatThreadState(
     detail: detail ?? this.detail,
     messages: messages ?? this.messages,
@@ -107,6 +126,10 @@ class ChatThreadState {
     liking: liking ?? this.liking,
     likeSent: likeSent ?? this.likeSent,
     notice: clearNotice ? null : (notice ?? this.notice),
+    prefill: prefill ?? this.prefill,
+    replaceDraftWith: clearReplaceDraft
+        ? null
+        : (replaceDraftWith ?? this.replaceDraftWith),
   );
 }
 
@@ -138,6 +161,13 @@ class ChatThreadViewModel extends AsyncNotifier<ChatThreadState> {
   /// 콘텐츠 카드를 보내다 실패해도 다시 누르면 같은 값으로 보내서 카드가 두 번 가지 않게 한다.
   String? _cardClientId;
 
+  /// 입력란에 지금 적혀 있는 글(입력란이 알려 준다). 글을 넣기 전에 입력 중인 글이 있는지 가르는 데 쓴다.
+  String _composerText = '';
+  int _prefillSerial = 0;
+
+  /// 처음 읽는 동안 들어온 입력란 채우기 요청. 다 읽은 뒤 적용한다.
+  String? _queuedPrefill;
+
   @override
   Future<ChatThreadState> build() async {
     ref.watch(currentUserIdProvider);
@@ -164,10 +194,58 @@ class ChatThreadViewModel extends AsyncNotifier<ChatThreadState> {
       if (_hasGap(messages)) unawaited(_catchUp());
       _maybeMarkRead();
     });
+    final queued = _queuedPrefill;
+    _queuedPrefill = null;
+    if (queued != null) _composerText = queued;
     return ChatThreadState(
       detail: detail,
       messages: messages,
       hasOlder: page.length >= chatPageSize,
+      prefill: queued == null ? null : DraftPrefill(queued, ++_prefillSerial),
+    );
+  }
+
+  /// 입력란의 글이 바뀌었다(입력란이 알린다).
+  void composerChanged(String text) => _composerText = text;
+
+  /// 입력란에 [text]를 넣는다. 보내지 않는다. 입력 중인 글이 있으면 덮어쓰기 전에 묻기 위해
+  /// [ChatThreadState.replaceDraftWith]로 두고, 화면이 확인(`confirmReplaceDraft`)이나 취소(`cancelReplaceDraft`)를
+  /// 알려 준다. 방을 아직 읽는 중이면 읽은 뒤에 넣는다.
+  void prefillDraft(String text) {
+    final current = state.value;
+    if (current == null) {
+      _queuedPrefill = text;
+      return;
+    }
+    if (_composerText.trim().isNotEmpty) {
+      state = AsyncData(current.copyWith(replaceDraftWith: text));
+      return;
+    }
+    _applyPrefill(current, text);
+  }
+
+  /// 확인 시트의 `바꾸기`: 입력 중인 글을 새 글로 바꾼다.
+  void confirmReplaceDraft() {
+    final current = state.value;
+    final text = current?.replaceDraftWith;
+    if (current == null || text == null) return;
+    _applyPrefill(current, text);
+  }
+
+  /// 확인 시트의 `취소`: 입력 중인 글을 그대로 둔다.
+  void cancelReplaceDraft() {
+    final current = state.value;
+    if (current == null || current.replaceDraftWith == null) return;
+    state = AsyncData(current.copyWith(clearReplaceDraft: true));
+  }
+
+  void _applyPrefill(ChatThreadState current, String text) {
+    _composerText = text;
+    state = AsyncData(
+      current.copyWith(
+        prefill: DraftPrefill(text, ++_prefillSerial),
+        clearReplaceDraft: true,
+      ),
     );
   }
 

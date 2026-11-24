@@ -123,7 +123,7 @@ Future<({List<String> opened, FakeInterestsRepository repo})> _pump(
         builder: (context, state) => stub(state),
       ),
       GoRoute(
-        path: AppRoutes.brandProfile,
+        path: AppRoutes.profile,
         builder: (context, state) => stub(state),
       ),
       GoRoute(
@@ -722,7 +722,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(env.opened, ['/brand/profile']);
+    expect(env.opened, ['/profile']);
   });
 
   group('the match query', () {

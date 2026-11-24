@@ -8,6 +8,8 @@ import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../keep/presentation/keep_text.dart' show KeepTexts;
+import '../../../production/presentation/widgets/draft_confirm_sheet.dart';
 import '../../domain/conversation.dart';
 import '../../domain/message.dart';
 import '../chat_text.dart';
@@ -28,9 +30,12 @@ import '../widgets/thread_menu_sheet.dart';
 /// D3 대화방(NChatThread / DarkNChatThread). 위에서부터 머리, 조건 요약 상자, 메시지(아래에서부터 쌓이고 위로 끝까지
 /// 올리면 이전 50개), 입력 줄이다. 소켓이 새 메시지를 밀어 주고, 끊겼다 붙으면 빠진 번호를 서버에서 받아 메운다.
 class ChatThreadPage extends ConsumerStatefulWidget {
-  const ChatThreadPage({super.key, required this.conversationId});
+  const ChatThreadPage({super.key, required this.conversationId, this.prefill});
 
   final String conversationId;
+
+  /// 방을 열면서 입력란에 넣어 줄 글(보관함의 재협업 인사 글). 보내지는 않는다.
+  final String? prefill;
 
   @override
   ConsumerState<ChatThreadPage> createState() => _ChatThreadPageState();
@@ -55,8 +60,27 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
     _scroll.addListener(_onScroll);
     // 화면이 앞에 있는 동안만 읽음으로 알린다.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _vm.setVisible(true);
+      if (!mounted) return;
+      _vm.setVisible(true);
+      final prefill = widget.prefill;
+      if (prefill != null) _vm.prefillDraft(prefill);
     });
+  }
+
+  /// 입력 중인 글이 있는데 새 글을 넣으라고 했을 때 묻는다.
+  Future<void> _askReplaceDraft() async {
+    final replace = await showDraftConfirmSheet(
+      context,
+      message: KeepTexts.replaceDraftTitle,
+      yes: KeepTexts.replaceDraft,
+      no: KeepTexts.cancel,
+    );
+    if (!mounted) return;
+    if (replace == true) {
+      _vm.confirmReplaceDraft();
+    } else {
+      _vm.cancelReplaceDraft();
+    }
   }
 
   @override
@@ -160,6 +184,15 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(chatThreadViewModelProvider(widget.conversationId));
+    ref.listen(chatThreadViewModelProvider(widget.conversationId), (
+      previous,
+      next,
+    ) {
+      if (next.value?.replaceDraftWith != null &&
+          previous?.value?.replaceDraftWith == null) {
+        _askReplaceDraft();
+      }
+    });
     final c = context.colors;
     return Scaffold(
       backgroundColor: c.background,
@@ -228,6 +261,9 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
                       : null,
                   notice: state.notice,
                   onChanged: _vm.clearNotice,
+                  onTextChanged: _vm.composerChanged,
+                  prefillText: state.prefill?.text,
+                  prefillSerial: state.prefill?.serial ?? 0,
                   onSend: (text) {
                     _vm.send(text);
                     _toBottom();

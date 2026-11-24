@@ -103,7 +103,10 @@ class StoreMePage extends ConsumerWidget {
                       label: trialInfo,
                       onTap: () => context.push(AppRoutes.storeTrialInfo),
                     ),
-                    _Row(label: archive, onTap: () => comingSoon(archive)),
+                    _Row(
+                      label: archive,
+                      onTap: () => context.push(AppRoutes.keep),
+                    ),
                     _Row(label: settings, onTap: () => comingSoon(settings)),
                     _Row(
                       label: signOut,

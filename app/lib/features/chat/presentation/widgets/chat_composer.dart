@@ -21,6 +21,9 @@ class ChatComposer extends StatefulWidget {
     this.notice,
     this.closedText,
     this.onChanged,
+    this.onTextChanged,
+    this.prefillText,
+    this.prefillSerial = 0,
   });
 
   final ValueChanged<String> onSend;
@@ -36,12 +39,40 @@ class ChatComposer extends StatefulWidget {
   /// 글이 바뀔 때(실패 문구를 지우는 데 쓴다).
   final VoidCallback? onChanged;
 
+  /// 글이 바뀔 때 바뀐 글을 받는다(보내서 비워진 경우도 포함한다).
+  final ValueChanged<String>? onTextChanged;
+
+  /// 입력란에 넣어 줄 글. [prefillSerial]이 바뀔 때마다 입력란이 이 글로 바뀐다(처음부터 있으면 처음에 넣는다).
+  final String? prefillText;
+  final int prefillSerial;
+
   @override
   State<ChatComposer> createState() => _ChatComposerState();
 }
 
 class _ChatComposerState extends State<ChatComposer> {
   final _controller = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _applyPrefill();
+  }
+
+  @override
+  void didUpdateWidget(ChatComposer old) {
+    super.didUpdateWidget(old);
+    if (widget.prefillSerial != old.prefillSerial) _applyPrefill();
+  }
+
+  void _applyPrefill() {
+    final text = widget.prefillText;
+    if (text == null || widget.prefillSerial == 0) return;
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
 
   @override
   void dispose() {
@@ -56,6 +87,7 @@ class _ChatComposerState extends State<ChatComposer> {
     if (text.trim().isEmpty || _tooLong) return;
     widget.onSend(text);
     _controller.clear();
+    widget.onTextChanged?.call('');
   }
 
   @override
@@ -150,9 +182,10 @@ class _ChatComposerState extends State<ChatComposer> {
                   label: ChatTexts.composerLabel,
                   child: TextField(
                     controller: _controller,
-                    onChanged: (_) {
+                    onChanged: (text) {
                       setState(() {});
                       widget.onChanged?.call();
+                      widget.onTextChanged?.call(text);
                     },
                     keyboardType: TextInputType.multiline,
                     textInputAction: TextInputAction.newline,

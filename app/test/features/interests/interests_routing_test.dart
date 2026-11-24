@@ -220,9 +220,7 @@ void main() {
     expect(find.text('후보 비교'), findsOneWidget);
   });
 
-  testWidgets('the brand profile menu still opens the placeholder profile', (
-    tester,
-  ) async {
+  testWidgets('the brand profile menu opens the profile menu', (tester) async {
     await _pumpBrand(tester);
     await tester.tap(_navLabel('관심'));
     await tester.pumpAndSettle();
@@ -230,6 +228,6 @@ void main() {
     await tester.tap(_navLabel('프로필'));
     await tester.pumpAndSettle();
 
-    expect(topPath(tester), AppRoutes.brandProfile);
+    expect(topPath(tester), AppRoutes.profile);
   });
 }
