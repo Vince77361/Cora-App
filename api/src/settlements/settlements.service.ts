@@ -652,13 +652,6 @@ export class SettlementsService {
     }
   }
 
-  private async readViews(
-    collaboration: Collaboration,
-    context?: JobRunContext,
-  ): Promise<number | null> {
-    return (await this.readViewsWithMetrics(collaboration, context)).views;
-  }
-
   // 조회수와, 새 길(SNS 공식 API)로 읽었다면 보조 지표를 함께 돌려준다. 읽지 못하면 views는 null이다(0이 아니다).
   // 인스타그램·블로그·platform이 없는 옛 협업은 지금까지의 길(viewCount) 그대로이고 metrics는 null이다.
   private async readViewsWithMetrics(

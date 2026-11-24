@@ -27,10 +27,14 @@ class FixedClock extends Clock {
 class FakeRepository extends SettlementsRepository {
   snapshots = new Map<number, { views: number | null }>();
   created: NewSnapshot[] = [];
+  failFindFor = new Set<number>();
   constructor() {
     super(null as never);
   }
   findSnapshot(_collaborationId: string, dayIndex: number) {
+    if (this.failFindFor.has(dayIndex)) {
+      return Promise.reject(new Error('db down'));
+    }
     const row = this.snapshots.get(dayIndex);
     return Promise.resolve((row ?? null) as never);
   }
@@ -187,6 +191,46 @@ describe('SettlementsService.ensureSnapshot with SNS metrics', () => {
 
     expect(repository.created[0].metrics).toMatchObject({
       anomalies: ['VIEWS_DECREASED'],
+    });
+  });
+
+  it('still saves the snapshot and compares nothing when the previous day views are null', async () => {
+    const { service, snsMetrics, repository } = build();
+    repository.snapshots.set(1, { views: null });
+    snsMetrics.outcome = {
+      kind: 'VIEWS',
+      views: 15000,
+      metrics: metricsOf({ views: 15000, likes: 900 }),
+    };
+
+    await service.ensureSnapshot(collaboration(), 2);
+
+    expect(repository.created).toHaveLength(1);
+    expect(repository.created[0]).toMatchObject({
+      dayIndex: 2,
+      views: 15000,
+      metrics: { anomalies: [] },
+    });
+  });
+
+  it('still saves the snapshot with null metrics when reading the previous day throws', async () => {
+    const { service, snsMetrics, repository } = build();
+    repository.failFindFor.add(1);
+    snsMetrics.outcome = {
+      kind: 'VIEWS',
+      views: 15000,
+      metrics: metricsOf({ views: 15000, likes: 900 }),
+    };
+
+    await expect(service.ensureSnapshot(collaboration(), 2)).resolves.toBe(
+      undefined,
+    );
+
+    expect(repository.created).toHaveLength(1);
+    expect(repository.created[0]).toMatchObject({
+      dayIndex: 2,
+      views: 15000,
+      metrics: null,
     });
   });
 

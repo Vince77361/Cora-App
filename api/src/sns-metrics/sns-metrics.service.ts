@@ -95,7 +95,17 @@ export class SnsMetricsService {
     if (this.isUnusable(connection)) {
       return this.unreadable(collaboration, apiRef, 'TOKEN_EXPIRED');
     }
-    const portConnection = this.openConnection(connection);
+    let portConnection: SnsConnection;
+    try {
+      portConnection = this.openConnection(connection);
+    } catch (error) {
+      // 마지막 시도에서 던지면 그날 스냅샷이 비어 정산이 멈춘다. 못 읽은 날로 돌려주고, 설정 오류는
+      // openConnection의 error 로그로 드러난다. 재시도가 남았으면 던져 큐가 다시 시도하게 한다.
+      if (ctx.finalAttempt && error instanceof SnsReadFailedError) {
+        return { kind: 'UNREADABLE', reason: 'NO_VALUE' };
+      }
+      throw error;
+    }
     try {
       const metrics = await this.metrics.readMetrics(
         portConnection,
@@ -154,7 +164,8 @@ export class SnsMetricsService {
   }
 
   // 복호화한 토큰은 포트로 넘기는 객체에만 담긴다. 열 수 없으면(키 없음·변조·다른 키) 운영 설정 오류라
-  // "연결 없음"으로 삼키지 않고 던진다. SecretBox의 오류 메시지는 전파하지 않고 종류만 남긴다.
+  // "연결 없음"으로 삼키지 않고 error 로그를 남기고 던진다(readViews는 마지막 시도에서만 못 읽은 날로 바꾼다).
+  // SecretBox의 오류 메시지는 전파하지 않고 종류만 남긴다.
   private openConnection(connection: ActiveSnsConnection): SnsConnection {
     let accessToken: string;
     try {

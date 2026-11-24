@@ -152,7 +152,8 @@ export class Env {
   @IsIn(['fake', 'real'])
   SNS_CONNECT_ADAPTER!: 'fake' | 'real';
 
-  // 연결·조회수 읽기를 켜 둘 플랫폼(쉼표 구분). 비면 모두 꺼져 캡처 경로로만 간다.
+  // 연결·조회수 읽기를 켜 둘 플랫폼(쉼표 구분). 2단계가 이 게이트를 읽기·제출 경로에 연결한다.
+  // 1단계에서는 운영의 SNS_TOKEN_KEY 필수 조건에만 쓰고, 비어 있어도 읽기 경로는 막지 않는다.
   // 알 수 없는 이름이 하나라도 있으면 시작을 거부한다(오타가 조용히 "꺼짐"이 되지 않게).
   @Expose()
   @Transform(({ value }: { value: unknown }) => parseSnsPlatformsEnabled(value))

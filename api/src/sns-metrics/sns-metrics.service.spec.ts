@@ -570,19 +570,34 @@ describe('SnsMetricsService.readViews', () => {
   });
 
   describe('decryption failures', () => {
-    it('throws SnsReadFailedError UNKNOWN instead of NO_CONNECTION when the token cannot be opened', async () => {
+    it('throws SnsReadFailedError UNKNOWN instead of NO_CONNECTION when the token cannot be opened and retries remain', async () => {
       const { service, port, connect } = setup();
       connect({ accessTokenEnc: new SecretBox(OTHER_KEY).seal(TOKEN) });
-      // 마지막 시도여도 설정 오류는 조용히 "못 읽음"으로 삼키지 않는다.
-      for (const finalAttempt of [false, true]) {
-        const error = await rejection(
-          service.readViews(collaboration(), { finalAttempt }),
-        );
-        expect(error).toBeInstanceOf(SnsReadFailedError);
-        expect(error).toMatchObject({ kind: 'UNKNOWN' });
-        expectNoLeak(TOKEN, error);
-      }
+      // 재시도가 남았으면 던져 큐가 다시 시도하게 한다(설정 오류가 재시도 실패 로그로 드러난다).
+      const error = await rejection(
+        service.readViews(collaboration(), { finalAttempt: false }),
+      );
+      expect(error).toBeInstanceOf(SnsReadFailedError);
+      expect(error).toMatchObject({ kind: 'UNKNOWN' });
+      expectNoLeak(TOKEN, error);
       expect(port.readCalls).toHaveLength(0);
+    });
+
+    it('returns UNREADABLE NO_VALUE on the final attempt when the token cannot be opened, without leaking the token', async () => {
+      const sealed = new SecretBox(OTHER_KEY).seal(TOKEN);
+      const { service, port, connect } = setup();
+      connect({ accessTokenEnc: sealed });
+      // 마지막 시도에서 던지면 그날 스냅샷이 비어 정산이 막히므로 못 읽은 날로 돌려주고, 오류 로그로 드러낸다.
+      const outcome = await service.readViews(collaboration(), {
+        finalAttempt: true,
+      });
+      expect(outcome).toEqual({ kind: 'UNREADABLE', reason: 'NO_VALUE' });
+      expect(port.readCalls).toHaveLength(0);
+      expect(logged.some((line) => line.includes('kind=UNKNOWN'))).toBe(true);
+      for (const secret of [TOKEN, sealed, KEY, OTHER_KEY]) {
+        expectNoLeak(secret);
+        expect(JSON.stringify(outcome)).not.toContain(secret);
+      }
     });
 
     it('throws SnsReadFailedError UNKNOWN when no token key is configured and does not forward the key message', async () => {

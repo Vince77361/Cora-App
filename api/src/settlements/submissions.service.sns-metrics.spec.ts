@@ -40,6 +40,7 @@ function build(kind: 'STORE_OFFER' | 'BRAND_CONTRACT' = 'STORE_OFFER') {
     owned: true,
     ownership: 'owned' as OwnershipResult,
     connected: true,
+    failSchedule: false,
   };
   const target = {
     id: COLLAB,
@@ -103,7 +104,10 @@ function build(kind: 'STORE_OFFER' | 'BRAND_CONTRACT' = 'STORE_OFFER') {
     viewCount as never,
     snsMetrics as never,
     {
-      schedule: () => Promise.resolve(),
+      schedule: () =>
+        state.failSchedule
+          ? Promise.reject(new Error('queue down'))
+          : Promise.resolve(),
       cancel: () => Promise.resolve(),
     },
     { notify: () => Promise.resolve() } as never,
@@ -270,5 +274,30 @@ describe('SubmissionsService.submitBrand records the post and picks the ownershi
     await service.submit(CREATOR, COLLAB, UNPARSEABLE_URL);
 
     expect(advances[0].patch).toMatchObject({ platform: null, postKey: null });
+  });
+});
+
+describe('SubmissionsService.submit undo', () => {
+  it('clears platform and postKey together with the link when scheduling fails after the post was recorded', async () => {
+    const { service, advances, state } = build();
+    state.failSchedule = true;
+
+    await expect(service.submit(CREATOR, COLLAB, TIKTOK_URL)).rejects.toThrow(
+      'queue down',
+    );
+
+    expect(advances).toHaveLength(2);
+    expect(advances[0].patch).toMatchObject({
+      platform: 'TIKTOK',
+      postKey: '7123456789',
+    });
+    expect(advances[1]).toMatchObject({ from: 'COUNTING', to: 'FUNDED' });
+    expect(advances[1].patch).toEqual({
+      submittedUrl: null,
+      submittedAt: null,
+      platform: null,
+      postKey: null,
+      countingEndsAt: null,
+    });
   });
 });
