@@ -216,6 +216,31 @@ describe('draft deadline reminders and file cleanup', () => {
       expect(pushesTo(OTHER, DUE_TEXT)).toHaveLength(1);
     });
 
+    it('warns the operator when the contract copy exists but cannot be read, and stays quiet when there is no copy', async () => {
+      const { id } = await contracted();
+      await ops('halt', '--collaboration', id);
+      // 사본이 깨져 있으면 초안 기한 알림을 다시 올리지 못한 사실을 운영자가 알아야 한다.
+      await prisma.contract.updateMany({
+        where: { collaborationId: id },
+        data: { termsSnapshot: { broken: true } },
+      });
+      const warned = await ops('resume', '--collaboration', id);
+      expect(warned.exitCode).toBe(1);
+      expect(warned.output.join('\n')).toContain(
+        '경고: 초안 기한 알림을 다시 올리지 못했어요',
+      );
+      // 협업은 다시 열렸다(알림 하나 때문에 재개를 되돌리지 않는다).
+      expect(await stageOf(id)).toBe('CONTRACTED');
+
+      // 체결된 사본이 아예 없는 협업(신고 시험 데이터 등)은 조용히 넘어간다.
+      await ops('halt', '--collaboration', id);
+      await prisma.contract.updateMany({
+        where: { collaborationId: id },
+        data: { status: 'VOIDED' },
+      });
+      expect((await ops('resume', '--collaboration', id)).exitCode).toBe(0);
+    });
+
     it('does not register the reminder again when the contract is resumed to a later stage', async () => {
       const { id } = await guided();
       await submit(id);
@@ -257,6 +282,63 @@ describe('draft deadline reminders and file cleanup', () => {
         draftId: made.draftId,
       });
       expect(pushesTo(USER_A, REMIND_TEXT)).toHaveLength(1);
+    });
+
+    it('registers the brand reminder again when a halted collaboration is resumed to REVIEWING', async () => {
+      const { id } = await guided();
+      const made = await submit(id);
+      await ops('halt', '--collaboration', id);
+      push.sent.length = 0;
+      // 멈춰 있는 동안 알림 시각이 지나면 처리기가 건너뛰어 작업이 끝난다(알림은 가지 않는다).
+      clock.set(new Date(REMIND_AT.getTime() + 60 * 60 * 1000));
+      await scheduler.runDue(clock.now());
+      expect(pushesTo(USER_A, REMIND_TEXT)).toHaveLength(0);
+
+      expect((await ops('resume', '--collaboration', id)).exitCode).toBe(0);
+      expect(await stageOf(id)).toBe('REVIEWING');
+      // 시각이 이미 지났으니 다시 올린 작업이 바로 돌고, 같은 작업이 또 돌아도 알림은 한 번이다.
+      await scheduler.runDue(clock.now());
+      expect(pushesTo(USER_A, REMIND_TEXT)).toHaveLength(1);
+      expect(pushesTo(USER_A, REMIND_TEXT)[0].data).toMatchObject({
+        targetId: made.draftId,
+      });
+      await scheduler.registry.run('draft-brand-reminder', {
+        collaborationId: id,
+        draftId: made.draftId,
+      });
+      expect(pushesTo(USER_A, REMIND_TEXT)).toHaveLength(1);
+    });
+
+    it('does not remind the brand after a resume when the brand already reacted', async () => {
+      const { id } = await guided();
+      const made = await submit(id);
+      await comment(made.draftId).expect(201);
+      await ops('halt', '--collaboration', id);
+      await ops('resume', '--collaboration', id);
+      push.sent.length = 0;
+      clock.set(new Date(REMIND_AT.getTime() + 60 * 60 * 1000));
+      await scheduler.runDue(clock.now());
+      expect(pushesTo(USER_A, REMIND_TEXT)).toHaveLength(0);
+    });
+
+    it('registers the brand reminder only for the latest submitted version on resume', async () => {
+      const { id } = await guided({ revisionScope: 'DRAFT_1' });
+      const v1 = await submit(id);
+      const v2 = await submit(id);
+      await ops('halt', '--collaboration', id);
+      clock.set(new Date(REMIND_AT.getTime() + 60 * 60 * 1000));
+      await scheduler.runDue(clock.now());
+      await ops('resume', '--collaboration', id);
+      push.sent.length = 0;
+      await scheduler.runDue(clock.now());
+      const sent = pushesTo(USER_A).filter((p) => p.body.includes('확인을'));
+      expect(sent).toHaveLength(1);
+      expect(sent[0].data).toMatchObject({ targetId: v2.draftId });
+      expect(
+        jobsOf(`draft-react:${v1.draftId}`).every(
+          (j) => j.status !== 'pending',
+        ),
+      ).toBe(true);
     });
 
     it('does not remind the brand after a brand comment', async () => {

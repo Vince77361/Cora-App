@@ -491,6 +491,24 @@ export class DraftsService {
     return this.overview(userId, collaborationId);
   }
 
+  // 운영이 멈춘 협업을 검토 중(REVIEWING)으로 다시 열었을 때 브랜드 반응 알림을 다시 올린다.
+  // 멈춘 동안 알림 시각이 지나면 처리기가 건너뛰어 작업이 끝나 버리므로, 최신 제출 판본의 작업을 같은 키로 다시 올린다.
+  // 시각이 이미 지났으면 바로 돈다. 반응이 있었거나 최신이 아니면 처리기가 알아서 건너뛰고, 알림은 판본마다 한 번이다.
+  async rescheduleBrandReminder(collaborationId: string): Promise<void> {
+    const latest = await this.drafts.latestSubmitted(collaborationId);
+    if (!latest) return;
+    const draft = await this.drafts.findById(latest.id);
+    if (!draft?.submittedAt) return;
+    const now = this.clock.now();
+    const runAt = draftBrandReminderRunAt(draft.submittedAt);
+    await this.jobs.schedule(
+      'draft-brand-reminder',
+      { collaborationId, draftId: draft.id },
+      new Date(Math.max(now.getTime(), runAt.getTime())),
+      reactJobKey(draft.id),
+    );
+  }
+
   // 승인 뒤의 일: 반응 알림 작업 취소와 크리에이터 알림. 이미 커밋됐으니 어느 쪽이 실패해도 승인은 그대로다(3번 R22).
   private async afterApproved(
     collaboration: Collaboration,

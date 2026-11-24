@@ -50,8 +50,8 @@ import { DraftDueReminderHandler } from './jobs/draft-due-reminder.handler';
     DraftBrandReminderHandler,
     DraftFileCleanupHandler,
   ],
-  // 초안 올리기(Task 5)가 방향 수정 요청이 걸려 있는지 묻는다.
-  exports: [GuidesService],
+  // 초안 올리기가 방향 수정 요청이 걸려 있는지 묻고(GuidesService), 운영 재개가 브랜드 반응 알림을 다시 올린다(DraftsService).
+  exports: [GuidesService, DraftsService],
 })
 export class ProductionModule implements OnModuleInit {
   constructor(

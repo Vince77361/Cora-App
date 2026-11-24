@@ -25,6 +25,11 @@ export class JobHandlerRegistry {
     this.handlers.set(name, handler);
   }
 
+  // 등록된 작업 이름. 모든 JOB_NAMES에 처리기가 있는지 시험이 확인하는 데 쓴다.
+  registeredNames(): JobName[] {
+    return [...this.handlers.keys()];
+  }
+
   async run(
     name: JobName,
     payload: JobPayload,

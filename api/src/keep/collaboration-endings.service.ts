@@ -1,13 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { CollaborationStage, Prisma } from '@prisma/client';
 import { Clock } from '../common/clock';
+import { DRAFT_CLEANUP_DAYS, isEndStage } from '../common/collaboration-end';
 import { JobScheduler } from '../jobs/job-scheduler';
-import { isEndStage, keepEntriesFor } from './keep-rules';
+import { keepEntriesFor } from './keep-rules';
 import { KeepRepository } from './keep.repository';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-// 초안 파일은 협업이 끝난 뒤 이만큼 지나면 지운다. 댓글과 기록, 파일 번호는 남긴다.
-export const DRAFT_CLEANUP_DAYS = 90;
 
 export const draftCleanupJobKey = (collaborationId: string): string =>
   `draft-cleanup:${collaborationId}`;

@@ -21,6 +21,7 @@ import { Clock } from '../common/clock';
 import { kstMidnightOfDay } from '../common/kst';
 import { JobScheduler } from '../jobs/job-scheduler';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
+import { DraftsService } from '../production/drafts/drafts.service';
 import {
   postingsForFullRefund,
   postingsForPaymentApproved,
@@ -106,6 +107,7 @@ export class OpsService {
     private readonly viewReport: ViewReportService,
     private readonly safety: SafetyService,
     private readonly endings: CollaborationEndingsService,
+    private readonly drafts: DraftsService,
   ) {}
 
   // 돈을 보관 중인 협업을 멈춘다. 등록된 정산·집계·제출 기한 작업을 취소한다.
@@ -209,7 +211,7 @@ export class OpsService {
       });
     } else if (collaboration.kind === 'BRAND_CONTRACT') {
       await this.afterCommit(warnings, '브랜드 계약 작업 등록', () =>
-        this.rescheduleBrand(collaboration, to, now),
+        this.rescheduleBrand(collaboration, to, now, warnings),
       );
     }
     return { lines: [`협업을 다시 열었어요. (HALTED → ${to})`], warnings };
@@ -226,6 +228,7 @@ export class OpsService {
     c: Collaboration,
     to: CollaborationStage,
     now: Date,
+    warnings: string[],
   ): Promise<void> {
     if (BRAND_BEFORE_LINK_STAGES.includes(to)) {
       const key = brandHaltJobKey(c.id);
@@ -239,10 +242,15 @@ export class OpsService {
       // 초안을 올리기 전 단계로 돌아가면 크리에이터 기한 알림도 다시 올린다(멈추면서 지웠다). 같은 키라 이미 올라가 있으면 그대로이고,
       // 시각이 지났으면 바로 돌며, 알림은 협업마다 한 번이라 이미 보냈다면 다시 보내지 않는다.
       if (to === 'CONTRACTED' || to === 'GUIDED') {
-        const startDate = await this.concludedStartDate(c.id);
+        const startDate = await this.concludedStartDate(c.id, warnings);
         if (startDate) {
           await scheduleDraftDueReminder(this.jobs, c.id, startDate);
         }
+      }
+      // 검토 중으로 돌아가면 브랜드 반응 알림도 다시 올린다(멈춘 동안 시각이 지나 작업이 끝났을 수 있다).
+      // 승인(APPROVED)은 반응 알림이 필요 없다: 승인할 때 지웠고 처리기도 승인된 판본은 건너뛴다.
+      if (to === 'REVIEWING') {
+        await this.drafts.rescheduleBrandReminder(c.id);
       }
       return;
     }
@@ -263,16 +271,24 @@ export class OpsService {
     );
   }
 
-  // 체결된 계약 사본의 제작 시작일. 사본이 없거나 읽을 수 없으면 null이다: 초안 기한 알림 하나 때문에 재개를 실패로 만들지 않는다.
+  // 체결된 계약 사본의 제작 시작일. 사본이 아예 없으면 null이다(신고 시험 데이터처럼 계약이 없는 협업): 알림 하나 때문에 재개를 막지 않는다.
+  // 사본이 있는데 읽을 수 없으면 null을 돌려주되 운영자에게 경고를 남긴다: 알림이 다시 안 올라갔다는 사실을 모르면 안 된다.
   private async concludedStartDate(
     collaborationId: string,
+    warnings: string[],
   ): Promise<string | null> {
     try {
-      const { startDate } =
-        await this.settlements.brandTermsOf(collaborationId);
-      kstMidnightOfDay(startDate);
-      return startDate;
-    } catch {
+      const terms = await this.settlements.brandTermsOrNull(collaborationId);
+      if (!terms) return null;
+      kstMidnightOfDay(terms.startDate);
+      return terms.startDate;
+    } catch (error) {
+      this.logger.error(
+        `계약 사본의 제작 시작일을 읽지 못했어요: ${describe(error)}`,
+      );
+      warnings.push(
+        `초안 기한 알림을 다시 올리지 못했어요(계약 사본의 제작 시작일을 읽을 수 없어요). 계약 사본을 확인해 주세요.`,
+      );
       return null;
     }
   }

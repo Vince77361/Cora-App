@@ -94,19 +94,6 @@ export function keepEntriesFor(c: EndedCollaboration): KeepEntryPlan[] {
   return [];
 }
 
-// kind는 쓰지 않는다. 끝 단계 넷은 종류와 무관하지만 호출하는 쪽이 줄 규칙(keepEntriesFor)과 같은 모양으로 부르게 맞춘 시그니처다.
-export function isEndStage(
-  _kind: CollaborationKind,
-  stage: CollaborationStage,
-): boolean {
-  return (
-    stage === 'SETTLED' ||
-    stage === 'DROPPED' ||
-    stage === 'CANCELLED' ||
-    stage === 'REFUNDED'
-  );
-}
-
 export type KeepTab = 'ALL' | 'COMPLETED' | 'DROPPED';
 
 // 줄이 보이는 탭. "이번만 할래요"(wantAgain false)로 저장한 완료는 전체에서 빠진다.

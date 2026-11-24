@@ -217,6 +217,13 @@ export class SettlementsService {
     );
   }
 
+  // 체결된 사본이 아예 없으면 null이고, 있는데 읽을 수 없으면 던진다. 운영이 "사본 없음"과 "사본 깨짐"을 구별해 다루려는 것이다.
+  async brandTermsOrNull(collaborationId: string) {
+    const raw =
+      await this.repository.findConcludedContractSnapshot(collaborationId);
+    return raw === null ? null : readSnapshot(raw);
+  }
+
   // settle-fixed 작업: 성과 추가가 없는 브랜드 계약을 링크를 낸 날 + 지급 조건(7·14일)에 정산한다. 제작비 전액을 지급하고 환급은 없다.
   // 조회수는 읽지 않는다(finalViews = null). 같은 작업이 몇 번 돌아도 정산·장부·지급 행은 한 번이다(장부 키 'settle:' + 협업 id).
   // 커밋(정산 행, 장부, 단계, 지급 행)은 한 트랜잭션이고 그 뒤 단계(지급 작업 등록, 알림)는 정산 행을 보고 이어서 한다:

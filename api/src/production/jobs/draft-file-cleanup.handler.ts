@@ -1,14 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { CollaborationsRepository } from '../../collaborations/collaborations.repository';
 import { Clock } from '../../common/clock';
+import { DRAFT_CLEANUP_DAYS, isEndStage } from '../../common/collaboration-end';
 import {
   DRAFTS_BUCKET,
   StoragePort,
 } from '../../integrations/storage/storage.port';
 import { JobScheduler } from '../../jobs/job-scheduler';
 import type { JobPayload } from '../../jobs/job-scheduler';
-import { DRAFT_CLEANUP_DAYS } from '../../keep/collaboration-endings.service';
-import { isEndStage } from '../../keep/keep-rules';
 import { DraftsRepository } from '../drafts/drafts.repository';
 import { collaborationIdOf } from './draft-job-payload';
 

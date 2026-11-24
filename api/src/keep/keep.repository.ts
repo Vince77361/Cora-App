@@ -120,6 +120,7 @@ export class KeepRepository {
   }
 
   // 올리는 중이거나 제출을 마친 초안이 있는가(버려진 초안은 파일이 남지 않으니 센 것이 아니다).
+  // 초안 표는 제작 모듈의 것이라 이 저장소가 직접 센다(R10). DraftVersionStatus에 파일이 남는 새 상태가 생기면 이 목록도 같이 본다.
   async hasLiveDraft(
     collaborationId: string,
     tx?: Prisma.TransactionClient,

@@ -26,12 +26,25 @@ function build(
     now?: Date;
     versions?: VersionRow[];
     removeFails?: boolean;
+    // 이 경로가 든 삭제만 한 번 실패한다(두 번째 판본에서 끊기는 부분 실패).
+    failOncePath?: string;
   } = {},
 ) {
   const clock = new FakeClock(opts.now ?? AFTER_90);
   const storage = new FakeStoragePort(clock);
   if (opts.removeFails) {
     storage.remove = () => Promise.reject(new Error('storage down'));
+  }
+  let failLeft = opts.failOncePath ? 1 : 0;
+  if (opts.failOncePath) {
+    const remove = storage.remove.bind(storage);
+    storage.remove = (bucket, paths) => {
+      if (failLeft > 0 && paths.includes(opts.failOncePath as string)) {
+        failLeft -= 1;
+        return Promise.reject(new Error('storage down'));
+      }
+      return remove(bucket, paths);
+    };
   }
   const jobs = new FakeJobScheduler(new JobHandlerRegistry());
   const versions = opts.versions ?? [
@@ -116,6 +129,22 @@ describe('DraftFileCleanupHandler', () => {
     const t = build({ removeFails: true });
     await expect(t.handler.run(payload)).rejects.toThrow('storage down');
     expect(t.versions.every((v) => v.filesPurgedAt === null)).toBe(true);
+  });
+
+  it('keeps the versions it purged when a later version fails, and only the failed one is removed on the retry', async () => {
+    const t = build({ failOncePath: 'c1/v2/b.mp4' });
+    await expect(t.handler.run(payload)).rejects.toThrow('storage down');
+    // 첫 판본은 지우고 찍혔고, 둘째는 지우지 못해 찍히지 않았다.
+    expect(t.purged).toEqual(['v1']);
+    expect(t.versions[1].filesPurgedAt).toBeNull();
+
+    await t.handler.run(payload);
+    // 다시 돌 때 이미 찍힌 첫 판본은 건드리지 않고 둘째만 지운다.
+    expect(t.purged).toEqual(['v1', 'v2']);
+    expect(t.storage.removed).toEqual([
+      { bucket: 'drafts', paths: ['c1/v1/a.mp4'] },
+      { bucket: 'drafts', paths: ['c1/v2/b.mp4', 'c1/v2/c.jpg'] },
+    ]);
   });
 
   it.each<CollaborationStage>([

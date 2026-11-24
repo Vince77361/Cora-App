@@ -42,13 +42,22 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-function endsCollaborations(source: string): boolean {
+// 끝 단계로 옮기는 호출의 수. 파일 하나에 종료 길이 여럿이면 onEnded도 그만큼 있어야 한다.
+function endSiteCount(source: string): number {
   const lines = source.split('\n');
-  return lines.some(
+  return lines.filter(
     (line, i) =>
       CALL.test(line) &&
       lines.slice(i, i + 9).some((nearby) => END_STAGE.test(nearby)),
-  );
+  ).length;
+}
+
+function endsCollaborations(source: string): boolean {
+  return endSiteCount(source) > 0;
+}
+
+function onEndedCount(source: string): number {
+  return source.split('.onEnded(').length - 1;
 }
 
 describe('collaboration ending sites', () => {
@@ -86,6 +95,25 @@ describe('collaboration ending sites', () => {
   });
 });
 
+describe('collaboration ending sites, per call', () => {
+  const sites = sourceFiles(SRC).filter(
+    (path) => !path.includes(`${join('src', 'keep')}`),
+  );
+
+  it('calls onEnded at least as many times as a file has end-stage moves', () => {
+    // 파일에 종료 지점이 둘 이상인데 하나만 onEnded를 부르는 퇴행을 잡는다(저장소를 우회한 쓰기는 못 본다).
+    const short = sites
+      .map((path) => ({ path, source: readFileSync(path, 'utf8') }))
+      .filter(({ source }) => endSiteCount(source) > onEndedCount(source))
+      .map(({ path, source }) => [
+        path.slice(SRC.length + 1),
+        endSiteCount(source),
+        onEndedCount(source),
+      ]);
+    expect(short).toEqual([]);
+  });
+});
+
 describe('draft cleanup registration after an ending', () => {
   const sites = sourceFiles(SRC).filter(
     (path) => !path.includes(`${join('src', 'keep')}`),
@@ -114,6 +142,37 @@ describe('draft cleanup registration after an ending', () => {
         ),
     );
     expect(missing).toEqual([]);
+  });
+
+  // 정산 길의 파일은 직접 올리지 않고 정산 마무리 단계(SettlementFinishService)에 맡긴다.
+  // 그 단계를 부르는 호출이 사라지면 등록이 조용히 빠지므로 호출 자체와 마무리 단계의 연결을 본다.
+  const DELEGATES: Record<string, RegExp> = {
+    'settlements/settlements.service.ts': /finisher\.finish(Brand|Of)?\(/,
+    'settlements/view-report.service.ts': /finisher\.finishOf\(/,
+  };
+
+  it('keeps the calls that hand a settlement over to the finish step', () => {
+    const missing = Object.entries(DELEGATES)
+      .filter(
+        ([file, call]) => !call.test(readFileSync(join(SRC, file), 'utf8')),
+      )
+      .map(([file]) => file);
+    expect(missing).toEqual([]);
+  });
+
+  it('registers the cleanup from the first line of finishBrand and routes brand contracts there', () => {
+    const source = readFileSync(
+      join(SRC, 'settlements', 'settlement-finish.service.ts'),
+      'utf8',
+    );
+    const finishBrand = source.slice(source.indexOf('async finishBrand('));
+    const firstCall = finishBrand
+      .split('\n')
+      .find((line) => line.includes('await '));
+    expect(firstCall).toContain('scheduleDraftCleanupAfterEnd(');
+    expect(source).toMatch(
+      /kind === 'BRAND_CONTRACT'\) \{\s*await this\.finishBrand\(/,
+    );
   });
 
   it('never registers the cleanup job from inside onEnded', () => {

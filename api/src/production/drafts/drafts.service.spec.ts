@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { Collaboration, CollaborationStage, Prisma } from '@prisma/client';
 import { FakeClock } from '../../../test/support/fake-clock';
 import { FakeStoragePort } from '../../../test/support/fake-storage.port';
+import { draftBrandReminderRunAt } from '../../collaborations/collaboration-jobs';
 import { AppError } from '../../common/errors/app-error';
 import { DraftsService } from './drafts.service';
 import type { DraftWithParts } from './drafts.repository';
@@ -1504,6 +1505,32 @@ describe('DraftsService approve and allow-extra', () => {
       1,
     );
     expect(t.state.notified).toEqual([]);
+  });
+
+  it('registers the brand reminder again for the latest submitted version only, never earlier than now', async () => {
+    const t = reviewing({ submitted: 2 });
+    const [v1, v2] = t.state.rows;
+    t.state.scheduled.length = 0;
+    await t.service.rescheduleBrandReminder(COLLAB);
+    // 제출(NOW) 3일 뒤 날짜의 한국 10:00. 이미 지났다면 지금으로 올린다.
+    const runAt = new Date(
+      Math.max(NOW.getTime(), draftBrandReminderRunAt(NOW).getTime()),
+    );
+    expect(t.state.scheduled).toEqual([
+      {
+        name: 'draft-brand-reminder',
+        payload: { collaborationId: COLLAB, draftId: v2.id },
+        runAt,
+        jobKey: `draft-react:${v2.id}`,
+      },
+    ]);
+    expect(t.state.scheduled.some((j) => j.jobKey.includes(v1.id))).toBe(false);
+  });
+
+  it('registers nothing when no version was submitted', async () => {
+    const t = build({ stage: 'REVIEWING' });
+    await t.service.rescheduleBrandReminder(COLLAB);
+    expect(t.state.scheduled).toEqual([]);
   });
 
   it('lets only one of two simultaneous allow-extra requests through', async () => {

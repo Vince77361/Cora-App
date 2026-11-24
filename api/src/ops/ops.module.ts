@@ -4,6 +4,7 @@ import { JobsModule } from '../jobs/jobs.module';
 import { KeepModule } from '../keep/keep.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { PaymentsModule } from '../payments/payments.module';
+import { ProductionModule } from '../production/production.module';
 import { SafetyModule } from '../safety/safety.module';
 import { SettlementsModule } from '../settlements/settlements.module';
 import { OpsRepository } from './ops.repository';
@@ -19,6 +20,7 @@ import { OpsService } from './ops.service';
     JobsModule,
     LedgerModule,
     PaymentsModule,
+    ProductionModule,
     SafetyModule,
     SettlementsModule,
   ],

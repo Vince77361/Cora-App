@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { JobHandlerRegistry } from '../src/jobs/job-handler-registry';
+import { JOB_NAMES } from '../src/jobs/job-names';
 import {
   CollaborationJobPayload,
   JobScheduler,
@@ -43,6 +44,12 @@ describe('job queue in the test app', () => {
     expect(ran).toEqual([]);
     await fake.runDue(at);
     expect(ran).toEqual(['c1']);
+  });
+
+  it('has a handler for every job name, so no queued job fails with NoJobHandlerError', () => {
+    // 이름만 더하고 처리기를 안 만들면 운영에서 그 작업이 때가 됐을 때 NoJobHandlerError로 실패한다.
+    const registered = app.get(JobHandlerRegistry).registeredNames();
+    expect([...registered].sort()).toEqual([...JOB_NAMES].sort());
   });
 
   it('wires the fake payment adapter with the test webhook secret', () => {
