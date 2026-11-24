@@ -364,6 +364,39 @@ void main() {
     expect(rig.playback.latest.position, const Duration(seconds: 12));
   });
 
+  testWidgets('swapping the url keeps showing the watched second while the '
+      'new player settles', (tester) async {
+    final rig = ReviewRig();
+    rig.repo.versions['draft-2'] = draftVersion(
+      urlsExpireAt: rig.clock.current.add(const Duration(minutes: 10)),
+    );
+    await pumpReview(tester, rig: rig);
+    rig.playback.latest.advanceTo(const Duration(seconds: 12));
+    await tester.pump();
+    expect(find.text('0:12'), findsOneWidget);
+
+    // 새 재생기는 열린 뒤에도 보던 위치로 가는 동안 위치가 0이다.
+    rig.playback.seekGate = Completer<void>();
+    rig.repo.versions['draft-2'] = draftVersion(
+      urlsExpireAt: rig.clock.current.add(const Duration(minutes: 70)),
+      pieces: [videoPiece(url: 'https://files.test/v2-fresh.mp4')],
+    );
+    await tester.pump(const Duration(minutes: 5, seconds: 1));
+    await tester.pump();
+    await tester.pump();
+    expect(rig.playback.urls.last, 'https://files.test/v2-fresh.mp4');
+    expect(rig.playback.latest.position, Duration.zero);
+
+    // 잠깐이라도 0:00으로 돌아가 보이면 안 된다.
+    expect(find.text('0:00'), findsNothing);
+    expect(find.text('0:12'), findsOneWidget);
+
+    rig.playback.seekGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('0:12'), findsOneWidget);
+    expect(rig.playback.latest.position, const Duration(seconds: 12));
+  });
+
   testWidgets(
     'refreshes the urls once when playback fails and then shows the video error',
     (tester) async {

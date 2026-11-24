@@ -186,6 +186,10 @@ class DraftReviewViewModel extends AsyncNotifier<DraftReviewState> {
 
   Timer? _refreshTimer;
 
+  /// 현황을 읽을 때마다 올라간다. 느린 읽기가 그 사이에 들어온 새 현황(다시 읽기·수정 허용)을 낡은 응답으로 덮지 않게
+  /// 응답이 돌아왔을 때 내 번호가 아직 최신인 때만 쓴다.
+  int _overviewSeq = 0;
+
   /// 재생 오류로 서명 주소를 이미 한 번 새로 받았다(다시 받아도 안 되면 오류를 보인다).
   bool _refreshedForError = false;
 
@@ -218,11 +222,10 @@ class DraftReviewViewModel extends AsyncNotifier<DraftReviewState> {
       }
       final version = await _repo.fetchVersion(id);
       if (collaborationId == null) {
-        // 알림은 판본 id만 안다. 판본이 알려 주는 협업의 현황을 읽어 07에서 온 것과 같게 만든다.
+        // 알림은 판본 id만 안다. 판본이 알려 주는 협업이 곧 이 초안의 협업이다. 현황은 판본을 먼저 내보낸 뒤에 이어서
+        // 읽어 채운다(현황 응답이 느리거나 실패해도 판본 화면이 늦거나 막히지 않게).
         collaborationId = version.collaborationId;
-        overview = await _repo
-            .fetchOverview(collaborationId)
-            .then<DraftOverview?>((o) => o, onError: (_) => null);
+        unawaited(_loadOverviewAfterBuild());
       }
       _scheduleRefresh(version);
       return DraftReviewState(
@@ -237,6 +240,17 @@ class DraftReviewViewModel extends AsyncNotifier<DraftReviewState> {
       }
       throw DraftLoadError(overview?.format);
     }
+  }
+
+  /// 알림 진입에서 판본을 내보낸 뒤 협업 현황을 읽어 채운다. 못 읽어도 판본은 그대로 본다.
+  Future<void> _loadOverviewAfterBuild() async {
+    try {
+      // 상태가 자리 잡은 뒤에야 현황을 채울 수 있다.
+      await future;
+    } catch (_) {
+      return;
+    }
+    await _reloadOverview();
   }
 
   static String? _firstComment(DraftVersion v, int pieceIndex) {
@@ -426,6 +440,12 @@ class DraftReviewViewModel extends AsyncNotifier<DraftReviewState> {
       );
     } catch (error) {
       _emit((s) => s.copyWith(busy: false, notice: _messageOf(error)));
+      // 그사이 상태가 바뀌었다(예: 다른 판본이 이미 승인돼 `STALE_VERSION`이 아니라 `이미 승인` 문구로 거절됨).
+      // 문구는 그대로 두고 판본·현황을 새로 읽어 낡은 승인 버튼이 남지 않게 한다.
+      if (error is ProductionFailure && error.conflict) {
+        await refreshUrls();
+        await _reloadOverview();
+      }
     }
   }
 
@@ -445,6 +465,7 @@ class DraftReviewViewModel extends AsyncNotifier<DraftReviewState> {
     _emit((s) => s.copyWith(busy: true, clearNotice: true));
     try {
       final overview = await _repo.allowExtra(collaborationId);
+      _overviewSeq++;
       _emit((s) => s.copyWith(overview: overview, busy: false));
       return true;
     } catch (error) {
@@ -456,8 +477,10 @@ class DraftReviewViewModel extends AsyncNotifier<DraftReviewState> {
   Future<void> _reloadOverview() async {
     final collaborationId = _collaborationId;
     if (collaborationId == null) return;
+    final seq = ++_overviewSeq;
     try {
       final overview = await _repo.fetchOverview(collaborationId);
+      if (seq != _overviewSeq) return;
       _emit((s) => s.copyWith(overview: overview));
     } catch (_) {
       // 현황을 못 읽어도 판본은 그대로 본다.

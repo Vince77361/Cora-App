@@ -47,11 +47,13 @@ class DraftReviewPage extends ConsumerWidget {
   DraftReviewArgs get _args =>
       DraftReviewArgs(collaborationId: collaborationId, draftId: draftId);
 
-  void _leave(BuildContext context) {
+  /// 돌아갈 곳이 없으면(알림으로 바로 열었을 때) 이 초안의 협업 진행 화면으로 간다. 협업 id는 인자에 있거나, 알림
+  /// 진입이면 판본이 알려 준 값([collabId])이다. 아직 모르면 시작 화면이다.
+  void _leave(BuildContext context, String? collabId) {
     if (context.canPop()) {
       context.pop();
-    } else if (collaborationId != null) {
-      context.go(AppRoutes.collaborationProgress(collaborationId!));
+    } else if (collabId != null) {
+      context.go(AppRoutes.collaborationProgress(collabId));
     } else {
       context.go(AppRoutes.splash);
     }
@@ -78,7 +80,7 @@ class DraftReviewPage extends ConsumerWidget {
           children: [
             CoraPageHeader(
               title: title,
-              onBack: () => _leave(context),
+              onBack: () => _leave(context, collabId),
               trailing:
                   overview != null &&
                       overview.versions.length > 1 &&

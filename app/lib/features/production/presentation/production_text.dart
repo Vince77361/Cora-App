@@ -56,6 +56,9 @@ abstract final class GuideTexts {
   static const moveEarlier = '앞으로 옮기기';
   static const moveLater = '뒤로 옮기기';
 
+  /// 장면 이름 입력 칸의 보조 기술용 이름(화면에는 안 보임).
+  static String sceneNameLabel(int number) => '장면 $number 이름';
+
   /// 새로 더한 장면의 처음 이름. 비워 두면 보낼 수 없어 번호를 붙여 준다.
   static String newSceneName(int number) => '장면 $number';
 }

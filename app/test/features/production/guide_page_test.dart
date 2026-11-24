@@ -8,6 +8,7 @@ import 'package:cora/features/production/presentation/pages/production_guide_pag
 import 'package:cora/features/production/presentation/widgets/scene_editor.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -121,6 +122,87 @@ void main() {
 
     expect(_fieldTexts(tester), ['주얼리 착용']);
     expect(find.bySemanticsLabel('장면 빼기'), findsNothing);
+  });
+
+  testWidgets('the remove button reacts within a 44 point touch area', (
+    tester,
+  ) async {
+    await _pump(tester, FakeProductionRepository());
+
+    // 보이는 `×`는 작지만 카드 오른쪽 위 모서리에서 40 안쪽(36 밖, 44 안)을 눌러도 장면이 빠진다.
+    final corner = tester.getTopRight(find.byKey(SceneEditor.slotKey(0)));
+    await tester.tapAt(corner + const Offset(-40, 22));
+    await tester.pumpAndSettle();
+
+    expect(_fieldTexts(tester), ['옷 고르기', '주얼리 착용']);
+  });
+
+  testWidgets('each scene name field is named for screen readers', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, FakeProductionRepository());
+
+    for (final n in [1, 2, 3]) {
+      final node = tester.getSemantics(find.byType(TextField).at(n - 1));
+      expect(node.label, contains('장면 $n 이름'));
+    }
+    handle.dispose();
+  });
+
+  testWidgets('a scene card offers move actions for assistive technology', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, FakeProductionRepository());
+
+    List<String> actionLabels(int index) {
+      // 옮기기 동작은 장면 이름 입력 칸의 의미 노드에 합쳐진다.
+      final data = tester
+          .getSemantics(find.byType(TextField).at(index))
+          .getSemanticsData();
+      return [
+        for (final id in data.customSemanticsActionIds ?? <int>[])
+          CustomSemanticsAction.getAction(id)!.label!,
+      ];
+    }
+
+    expect(actionLabels(0), unorderedEquals(['뒤로 옮기기']));
+    expect(actionLabels(1), unorderedEquals(['앞으로 옮기기', '뒤로 옮기기']));
+    expect(actionLabels(2), unorderedEquals(['앞으로 옮기기']));
+
+    // 둘째 장면을 앞으로 옮기면 순서가 바뀐다.
+    final node = tester.getSemantics(find.byType(TextField).at(1));
+    final data = node.getSemanticsData();
+    final earlier = data.customSemanticsActionIds!.firstWhere(
+      (id) => CustomSemanticsAction.getAction(id)!.label == '앞으로 옮기기',
+    );
+    tester.platformDispatcher.onSemanticsActionEvent!(
+      SemanticsActionEvent(
+        type: SemanticsAction.customAction,
+        viewId: tester.view.viewId,
+        nodeId: node.id,
+        arguments: earlier,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(_fieldTexts(tester), ['옷 고르기', '세안', '주얼리 착용']);
+    handle.dispose();
+  });
+
+  testWidgets('the revision confirmation is a small bottom sheet', (
+    tester,
+  ) async {
+    await _pump(tester, FakeProductionRepository(guide: brandGuide()));
+
+    await tester.tap(find.text('방향 수정 요청'));
+    await tester.pumpAndSettle();
+
+    final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+    final sheet = tester.getSize(find.byType(BottomSheet));
+    expect(sheet.height, lessThan(screen.height / 2));
+    expect(tester.getBottomLeft(find.byType(BottomSheet)).dy, screen.height);
   });
 
   testWidgets('reorders scenes by dragging', (tester) async {

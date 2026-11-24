@@ -246,6 +246,35 @@ void main() {
     expect(find.text('이미 게시를 승인했어요.'), findsOneWidget);
   });
 
+  testWidgets('an approval refused as already approved refreshes the screen '
+      'to the latest state', (tester) async {
+    final rig = _rigWith(
+      draftVersion(creatorAd: true, brandAd: true, canApprove: true),
+    );
+    rig.repo.failDraftAction = const ProductionFailure(
+      conflict: true,
+      message: '이미 게시를 승인했어요.',
+    );
+    await pumpReview(tester, rig: rig, role: _brand);
+    expect(_approve, findsOneWidget);
+    final versionReads = rig.repo.versionFetchCount;
+    final overviewReads = rig.repo.overviewFetchCount;
+
+    // 그사이 다른 판본이 승인돼 이 판본은 이제 지난 판본이다. 서버는 `STALE_VERSION`이 아니라 `이미 승인` 문구를 준다.
+    rig.repo.versions['draft-2'] = draftVersion(
+      isLatest: false,
+      canApprove: false,
+    );
+    await tester.tap(_approve);
+    await tester.pumpAndSettle();
+
+    // 문구는 그대로 보이고, 낡은 승인 버튼은 최신 상태로 맞춰져 사라진다.
+    expect(find.text('이미 게시를 승인했어요.'), findsOneWidget);
+    expect(rig.repo.versionFetchCount, versionReads + 1);
+    expect(rig.repo.overviewFetchCount, overviewReads + 1);
+    expect(_approve, findsNothing);
+  });
+
   testWidgets('older versions have no switch and no approve button', (
     tester,
   ) async {

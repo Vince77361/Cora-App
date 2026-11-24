@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cora/features/production/presentation/widgets/draft_playback.dart';
 import 'package:flutter/material.dart';
 
@@ -14,6 +16,9 @@ class FakePlayback extends DraftPlayback {
   String? _error;
   bool disposed = false;
   final seeks = <Duration>[];
+
+  /// 있으면 이 약속이 끝날 때까지 `seekTo`가 위치를 옮기지 않는다(새 재생기가 자리 잡는 사이를 보려고).
+  Completer<void>? seekGate;
 
   @override
   bool get ready => _ready;
@@ -46,6 +51,7 @@ class FakePlayback extends DraftPlayback {
   @override
   Future<void> seekTo(Duration to) async {
     seeks.add(to);
+    await seekGate?.future;
     _position = to;
     notifyListeners();
   }
@@ -76,8 +82,11 @@ class FakePlayback extends DraftPlayback {
 class PlaybackLog {
   final made = <FakePlayback>[];
 
+  /// 이 뒤에 만들어지는 재생기들의 `seekGate`.
+  Completer<void>? seekGate;
+
   FakePlayback create(String url) {
-    final p = FakePlayback(url);
+    final p = FakePlayback(url)..seekGate = seekGate;
     made.add(p);
     return p;
   }

@@ -316,4 +316,13 @@ void main() {
       );
     });
   });
+  // `_PartialUpdate`는 생성된 DTO의 `toJson`을 덮어써 칸을 직접 고른다. 서버가 PATCH 칸을 더하면 생성 DTO가 바뀌는데,
+  // 그때 이 덮어쓰기가 새 칸을 조용히 빼 버리지 않게 칸 목록을 고정한다. 이 시험이 깨지면 `_PartialUpdate`에 그 칸을 더한다.
+  test('the generated update dto still has exactly the two fields the '
+      'partial update knows', () {
+    expect(api.UpdateKeepEntryDto().toJson().keys.toSet(), {
+      'availableFrom',
+      'hopeFee',
+    });
+  });
 }

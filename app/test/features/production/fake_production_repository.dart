@@ -161,6 +161,9 @@ class FakeProductionRepository implements ProductionRepository {
 
   int overviewFetchCount = 0;
 
+  /// 있으면 이 약속이 끝날 때까지 현황 읽기가 기다린다. 읽기가 시작된 때의 현황 값을 돌려준다(늦게 온 낡은 응답을 만들려고).
+  Completer<void>? overviewGate;
+
   /// 현황을 읽은 협업 id들(알림 진입이 판본의 협업 id로 읽는지 보려고).
   final fetchedOverviewIds = <String>[];
   final allowExtraIds = <String>[];
@@ -192,7 +195,9 @@ class FakeProductionRepository implements ProductionRepository {
     fetchedOverviewIds.add(collaborationId);
     if (overviewError != null) throw overviewError!;
     if (failOverview) throw const ProductionFailure();
-    return overview;
+    final value = overview;
+    await overviewGate?.future;
+    return value;
   }
 
   @override

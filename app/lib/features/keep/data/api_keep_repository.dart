@@ -133,7 +133,8 @@ class ApiKeepRepository implements KeepRepository {
 }
 
 /// 서버 PATCH는 보낸 칸만 바꾸고 `null`이면 비운다. 생성된 [api.UpdateKeepEntryDto]는 값이 없는 칸도 `null`로 보내
-/// 지워 버리므로, 바꾸려는 칸만 본문에 담는다.
+/// 지워 버리므로, 바꾸려는 칸만 본문에 담는다. 생성 DTO에 칸이 더해지면 여기도 고쳐야 한다(칸 목록을 고정하는 시험이
+/// `api_keep_repository_test.dart`에 있어 깨져서 알려 준다).
 class _PartialUpdate extends api.UpdateKeepEntryDto {
   _PartialUpdate({
     super.availableFrom,

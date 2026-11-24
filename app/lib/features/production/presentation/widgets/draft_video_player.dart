@@ -55,6 +55,12 @@ class _DraftVideoSectionState extends ConsumerState<DraftVideoSection> {
   bool _errorReported = false;
   int _lastSecond = 0;
 
+  /// 새 재생기가 열려 그 위치로 가는 동안 보이던 위치(없으면 재생기의 위치를 그대로 쓴다). 새 재생기는 열린 직후
+  /// 위치가 0이라 그대로 그리면 잠깐 `0:00`으로 보이고 입력란 힌트도 0초로 돌아간다.
+  Duration? _resumeAt;
+
+  Duration get _shownPosition => _resumeAt ?? _playback.position;
+
   @override
   void initState() {
     super.initState();
@@ -67,13 +73,22 @@ class _DraftVideoSectionState extends ConsumerState<DraftVideoSection> {
 
   /// 재생기를 열고 [startAt]으로 간다. [playAfter]면 이어서 재생한다. 그 사이 주소가 또 바뀌었으면 손을 떼고 둔다.
   void _start(DraftPlayback p, Duration startAt, bool playAfter) {
+    _resumeAt = startAt > Duration.zero ? startAt : null;
     unawaited(() async {
       // 빌드 도중에 재생기가 알리면 상태를 바꿀 수 없으니 한 박자 쉬고 시작한다.
       await Future<void>.value();
       if (!mounted || !identical(p, _playback)) return;
-      await p.initialize();
+      try {
+        await p.initialize();
+        if (!mounted || !identical(p, _playback)) return;
+        if (startAt > Duration.zero) await p.seekTo(startAt);
+      } finally {
+        // 가야 할 위치에 닿았다(또는 못 갔다). 이제부터는 재생기가 말하는 위치를 따른다.
+        if (mounted && identical(p, _playback) && _resumeAt != null) {
+          setState(() => _resumeAt = null);
+        }
+      }
       if (!mounted || !identical(p, _playback)) return;
-      if (startAt > Duration.zero) await p.seekTo(startAt);
       if (playAfter) await p.play();
     }());
   }
@@ -82,7 +97,7 @@ class _DraftVideoSectionState extends ConsumerState<DraftVideoSection> {
   void didUpdateWidget(DraftVideoSection old) {
     super.didUpdateWidget(old);
     if (old.url != widget.url) {
-      final position = _playback.position;
+      final position = _shownPosition;
       final playing = _playback.playing;
       final previous = _playback;
       previous.removeListener(_onChange);
@@ -97,6 +112,8 @@ class _DraftVideoSectionState extends ConsumerState<DraftVideoSection> {
   void _onChange() {
     if (!mounted) return;
     setState(() {});
+    // 보던 위치로 가는 중에 재생기가 알리는 0초는 사용자가 옮긴 위치가 아니다.
+    if (_resumeAt != null) return;
     final second = _playback.position.inSeconds;
     if (second != _lastSecond) {
       _lastSecond = second;
@@ -131,6 +148,7 @@ class _DraftVideoSectionState extends ConsumerState<DraftVideoSection> {
 
   /// 그 초로 가서 멈춘다.
   Future<void> _seekToSecond(int second) async {
+    _resumeAt = null;
     await _playback.pause();
     await _playback.seekTo(Duration(seconds: second));
     _lastSecond = second;
@@ -202,7 +220,7 @@ class _DraftVideoSectionState extends ConsumerState<DraftVideoSection> {
                 top: 12,
                 child: IgnorePointer(
                   child: Text(
-                    timecode(_playback.position.inSeconds),
+                    timecode(_shownPosition.inSeconds),
                     style: canvasText(14, FontWeight.w500, c.onPhoto).copyWith(
                       shadows: const [
                         Shadow(
@@ -249,10 +267,11 @@ class _DraftVideoSectionState extends ConsumerState<DraftVideoSection> {
         ),
         CommentScrubber(
           duration: _duration,
-          position: _playback.position,
+          position: _shownPosition,
           marks: _marks(),
           selectedSecond: selected?.anchor.position,
           onSeek: (d) {
+            _resumeAt = null;
             unawaited(_playback.seekTo(d));
             _lastSecond = d.inSeconds;
             widget.onSecond(d.inSeconds);

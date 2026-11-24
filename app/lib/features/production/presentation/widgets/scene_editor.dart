@@ -347,30 +347,36 @@ class _SceneCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: nameStyle,
                         )
-                      : TextField(
-                          controller: controller,
-                          onChanged: onRename,
-                          maxLines: 1,
-                          style: nameStyle,
-                          cursorColor: nameColor,
-                          textInputAction: TextInputAction.done,
-                          inputFormatters: [
-                            LengthLimitingTextInputFormatter(
-                              sceneNameMaxLength,
+                      : Semantics(
+                          // 번호 글자는 의미에서 빠져 있어 입력 칸이 "장면 1 이름"으로 읽힌다.
+                          label: GuideTexts.sceneNameLabel(index + 1),
+                          child: TextField(
+                            controller: controller,
+                            onChanged: onRename,
+                            maxLines: 1,
+                            style: nameStyle,
+                            cursorColor: nameColor,
+                            textInputAction: TextInputAction.done,
+                            inputFormatters: [
+                              LengthLimitingTextInputFormatter(
+                                sceneNameMaxLength,
+                              ),
+                              FilteringTextInputFormatter.deny(
+                                RegExp(r'[\r\n]'),
+                              ),
+                            ],
+                            // 앱 테마의 입력 칸 바탕·테두리가 얹히지 않게 모두 끈다(캔버스는 글자만 있다).
+                            decoration: const InputDecoration(
+                              isCollapsed: true,
+                              filled: false,
+                              contentPadding: EdgeInsets.zero,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              disabledBorder: InputBorder.none,
+                              errorBorder: InputBorder.none,
+                              focusedErrorBorder: InputBorder.none,
                             ),
-                            FilteringTextInputFormatter.deny(RegExp(r'[\r\n]')),
-                          ],
-                          // 앱 테마의 입력 칸 바탕·테두리가 얹히지 않게 모두 끈다(캔버스는 글자만 있다).
-                          decoration: const InputDecoration(
-                            isCollapsed: true,
-                            filled: false,
-                            contentPadding: EdgeInsets.zero,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            disabledBorder: InputBorder.none,
-                            errorBorder: InputBorder.none,
-                            focusedErrorBorder: InputBorder.none,
                           ),
                         ),
                 ),
@@ -418,13 +424,18 @@ class _RemoveButton extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
+          // 보이는 `×`는 10이지만 눌림 범위는 44다(카드 모서리 안쪽으로 겹쳐도 됨).
           child: SizedBox(
-            width: 36,
-            height: 36,
-            child: Center(
-              child: CustomPaint(
-                size: const Size.square(10),
-                painter: _CrossPainter(color),
+            width: 44,
+            height: 44,
+            // 눌림 범위만 키웠으므로 `×`는 예전 36 칸의 가운데(모서리에서 18) 그대로 둔다.
+            child: Padding(
+              padding: const EdgeInsets.only(left: 8, bottom: 8),
+              child: Center(
+                child: CustomPaint(
+                  size: const Size.square(10),
+                  painter: _CrossPainter(color),
+                ),
               ),
             ),
           ),

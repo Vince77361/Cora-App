@@ -137,6 +137,39 @@ void main() {
     expect(_state(c).busy, isFalse);
   });
 
+  test('a 409 refreshes the guide so the stale buttons are updated', () async {
+    final repo = FakeProductionRepository()
+      ..failAction = const ProductionFailure(
+        conflict: true,
+        message: '이미 검토를 요청한 방향이에요.',
+      );
+    final (c, _) = await _open(repo: repo);
+    _vm(c).renameScene(0, '아침 세안');
+    expect(_state(c).guide.canEdit, isTrue);
+    final before = repo.fetchCount;
+    // 그사이 서버에서는 검토 요청이 들어가 가이드가 잠겼다.
+    repo.guide = creatorGuide(canEdit: false);
+
+    expect(await _vm(c).saveDraft(), isFalse);
+
+    expect(repo.fetchCount, before + 1);
+    expect(_state(c).guide.canEdit, isFalse);
+    expect(_state(c).notice, '이미 검토를 요청한 방향이에요.');
+    // 고치던 장면 이름은 그대로 둔다.
+    expect(_names(c).first, '아침 세안');
+  });
+
+  test('a non-409 failure does not refetch the guide', () async {
+    final repo = FakeProductionRepository()
+      ..failAction = const ProductionFailure();
+    final (c, _) = await _open(repo: repo);
+    final before = repo.fetchCount;
+
+    expect(await _vm(c).saveDraft(), isFalse);
+
+    expect(repo.fetchCount, before);
+  });
+
   test('a failed save without server text shows the general text', () async {
     final repo = FakeProductionRepository()
       ..failAction = const ProductionFailure();
