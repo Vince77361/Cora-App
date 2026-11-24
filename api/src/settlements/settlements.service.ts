@@ -27,12 +27,17 @@ import {
 import { hasViewPay } from '../stores/reward-terms';
 import { InstagramService } from '../instagram/instagram.service';
 import { OperatorAlertPort } from '../integrations/operator-alert/operator-alert.port';
+import { canReadByApi, PostMetrics } from '../integrations/platform-metrics';
 import {
   ViewCountPort,
   ViewCountUnavailableError,
 } from '../integrations/view-count/view-count.port';
 import { JobRunContext, JobScheduler } from '../jobs/job-scheduler';
 import { NotificationsService } from '../notifications/notifications.service';
+import { postRefOf } from '../sns-metrics/post-ref-of';
+import { buildSnapshotMetrics } from '../sns-metrics/snapshot-metrics';
+import { SnsMetricsService } from '../sns-metrics/sns-metrics.service';
+import { viaSnsMetrics } from '../sns-metrics/via-sns-metrics';
 import {
   evidenceHaltJobKey,
   forcePayoutKey,
@@ -68,6 +73,7 @@ export class SettlementsService {
     private readonly collaborations: CollaborationsRepository,
     private readonly instagram: InstagramService,
     private readonly viewCount: ViewCountPort,
+    private readonly snsMetrics: SnsMetricsService,
     private readonly jobs: JobScheduler,
     private readonly operatorAlert: OperatorAlertPort,
     private readonly notifications: NotificationsService,
@@ -486,13 +492,47 @@ export class SettlementsService {
       dayIndex,
     );
     if (existing) return;
-    const views = await this.readViews(collaboration, context);
+    const { views, metrics } = await this.readViewsWithMetrics(
+      collaboration,
+      context,
+    );
     await this.repository.createSnapshotIfAbsent({
       collaborationId: collaboration.id,
       dayIndex,
       views,
+      metrics: await this.snapshotMetricsOf(collaboration, dayIndex, metrics),
       takenAt: this.clock.now(),
     });
+  }
+
+  // 보조 지표와 이상치 표시. 정보용이라 만들다 실패해도 스냅샷(조회수)과 정산을 막지 않는다: 삼키고 null로 둔다.
+  // 새 길로 읽지 않은 날(metrics가 null)은 열도 null이다.
+  private async snapshotMetricsOf(
+    collaboration: Collaboration,
+    dayIndex: number,
+    metrics: PostMetrics | null,
+  ): Promise<Prisma.InputJsonObject | null> {
+    if (metrics === null) return null;
+    try {
+      const platform = postRefOf(collaboration)?.platform;
+      if (platform === undefined || !canReadByApi(platform)) return null;
+      // 직전 날 줄이 없거나 읽지 못한 날(null)이면 하루 사이 변화는 판정하지 않는다.
+      const previous =
+        dayIndex > 0
+          ? await this.repository.findSnapshot(collaboration.id, dayIndex - 1)
+          : null;
+      // 인터페이스는 Prisma의 JSON 입력 타입(인덱스 시그니처)에 바로 대입되지 않아 같은 값을 객체로 펼친다.
+      return {
+        ...buildSnapshotMetrics(platform, metrics, {
+          previousViews: previous?.views ?? null,
+        }),
+      };
+    } catch (error) {
+      this.logger.warn(
+        `스냅샷의 보조 지표를 만들지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
+      );
+      return null;
+    }
   }
 
   // 조회수를 연속 3일 읽지 못했는가. 날마다의 스냅샷 작업과 마지막 날의 정산 작업이 같은 규칙(unreadable-rule)을 쓴다:
@@ -612,8 +652,41 @@ export class SettlementsService {
     }
   }
 
-  // 연결된 인스타그램 계정이 없으면 읽을 수 없다(수락 조건과 해제 제한이 있어 보통은 있다). 0회가 아니라 읽기 실패다.
   private async readViews(
+    collaboration: Collaboration,
+    context?: JobRunContext,
+  ): Promise<number | null> {
+    return (await this.readViewsWithMetrics(collaboration, context)).views;
+  }
+
+  // 조회수와, 새 길(SNS 공식 API)로 읽었다면 보조 지표를 함께 돌려준다. 읽지 못하면 views는 null이다(0이 아니다).
+  // 인스타그램·블로그·platform이 없는 옛 협업은 지금까지의 길(viewCount) 그대로이고 metrics는 null이다.
+  private async readViewsWithMetrics(
+    collaboration: Collaboration,
+    context?: JobRunContext,
+  ): Promise<{ views: number | null; metrics: PostMetrics | null }> {
+    if (!collaboration.submittedUrl || !collaboration.submittedAt) {
+      return { views: null, metrics: null };
+    }
+    // 제출 때 저장한 platform을 믿고, 없는 옛 행은 주소를 해석한다(postRefOf). url은 읽기 호출에 쓰지 않는다.
+    const platform = postRefOf(collaboration)?.platform ?? null;
+    if (viaSnsMetrics(platform)) {
+      const outcome = await this.snsMetrics.readViews(collaboration, {
+        finalAttempt: context?.finalAttempt ?? false,
+      });
+      // 던진 SnsReadFailedError는 그대로 올라가 큐가 다시 시도한다. 못 읽은 날은 옛 규칙처럼 null이다.
+      return outcome.kind === 'VIEWS'
+        ? { views: outcome.views, metrics: outcome.metrics }
+        : { views: null, metrics: null };
+    }
+    return {
+      views: await this.readViewsLegacy(collaboration, context),
+      metrics: null,
+    };
+  }
+
+  // 연결된 인스타그램 계정이 없으면 읽을 수 없다(수락 조건과 해제 제한이 있어 보통은 있다). 0회가 아니라 읽기 실패다.
+  private async readViewsLegacy(
     collaboration: Collaboration,
     context?: JobRunContext,
   ): Promise<number | null> {

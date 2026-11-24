@@ -18,6 +18,8 @@ export interface NewSnapshot {
   collaborationId: string;
   dayIndex: number;
   views: number | null;
+  // API로 읽은 보조 지표(SnsMetrics 직렬화). 캡처·옛 길로 읽은 날은 null이다.
+  metrics?: Prisma.InputJsonValue | null;
   takenAt: Date;
 }
 
@@ -112,7 +114,8 @@ export class SettlementsRepository {
   // (collaborationId, dayIndex) 유일 제약이 같은 날의 두 번째 줄을 막는다. 예외 없이 건너뛴다.
   async createSnapshotIfAbsent(row: NewSnapshot): Promise<boolean> {
     const { count } = await this.prisma.viewSnapshot.createMany({
-      data: row,
+      // Json? 열에 null을 직접 쓰면 Prisma가 거절한다(DbNull·JsonNull 구분). undefined면 열을 비워 DB NULL이 된다.
+      data: { ...row, metrics: row.metrics ?? undefined },
       skipDuplicates: true,
     });
     return count === 1;

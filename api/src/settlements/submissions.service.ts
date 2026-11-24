@@ -9,9 +9,12 @@ import { readSnapshot } from '../contracts/contract-snapshot';
 import { AppError } from '../common/errors/app-error';
 import { CreatorsService } from '../creators/creators.service';
 import { InstagramService } from '../instagram/instagram.service';
+import { parseSnsPostUrl, PostRef } from '../integrations/platform-metrics';
 import { ViewCountPort } from '../integrations/view-count/view-count.port';
 import { JobScheduler } from '../jobs/job-scheduler';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SnsMetricsService } from '../sns-metrics/sns-metrics.service';
+import { viaSnsMetrics } from '../sns-metrics/via-sns-metrics';
 import { readTerms } from '../stores/reward-terms';
 import { UsersService } from '../users/users.service';
 import {
@@ -43,6 +46,7 @@ export class SubmissionsService {
     private readonly creators: CreatorsService,
     private readonly instagram: InstagramService,
     private readonly viewCount: ViewCountPort,
+    private readonly snsMetrics: SnsMetricsService,
     private readonly jobs: JobScheduler,
     private readonly notifications: NotificationsService,
     private readonly clock: Clock,
@@ -83,15 +87,10 @@ export class SubmissionsService {
     if (!isAcceptedLink(format, url)) {
       throw new AppError('VALIDATION_FAILED', '링크 형식을 확인해 주세요.');
     }
+    // 해석하지 못한 주소는 platform·postKey를 비우고 제출은 막지 않는다(링크 형식 검사는 위에서 끝났다).
+    const post = parseSnsPostUrl(url);
     // 연결된 계정(프로필 칸이 아니다)의 게시물이어야 한다. 쇼츠 같은 곳은 연결이 없어도 된다.
-    const connection = await this.instagram.getConnection(userId);
-    if (
-      !(await this.viewCount.isOwnedBy(url, {
-        instagramHandle: connection?.handle ?? null,
-      }))
-    ) {
-      throw new AppError('CONFLICT', '내 계정의 게시물만 제출할 수 있어요.');
-    }
+    await this.assertOwnPost(userId, url, post);
 
     const now = this.clock.now();
     // 낼 돈이 없는 오퍼(NONE)만 제출로 바로 끝난다. 돈이 있으면 측정 기간(7일)이 끝나는 날 정산한다.
@@ -106,6 +105,8 @@ export class SubmissionsService {
     const patch = {
       submittedUrl: url,
       submittedAt: now,
+      platform: post?.platform ?? null,
+      postKey: post?.postKey ?? null,
       ...(counted ? { countingEndsAt } : {}),
     };
     const moved = counted
@@ -152,17 +153,9 @@ export class SubmissionsService {
     if (!isAcceptedLink(snapshot.format, url)) {
       throw new AppError('VALIDATION_FAILED', '링크 형식을 확인해 주세요.');
     }
+    const post = parseSnsPostUrl(url);
     if (snapshot.performance) {
-      const connection = await this.instagram.getConnection(
-        collaboration.creatorId,
-      );
-      if (
-        !(await this.viewCount.isOwnedBy(url, {
-          instagramHandle: connection?.handle ?? null,
-        }))
-      ) {
-        throw new AppError('CONFLICT', '내 계정의 게시물만 제출할 수 있어요.');
-      }
+      await this.assertOwnPost(collaboration.creatorId, url, post);
     }
 
     const now = this.clock.now();
@@ -174,7 +167,13 @@ export class SubmissionsService {
       collaboration.id,
       'APPROVED',
       'PUBLISHED',
-      { submittedUrl: url, submittedAt: now, countingEndsAt },
+      {
+        submittedUrl: url,
+        submittedAt: now,
+        platform: post?.platform ?? null,
+        postKey: post?.postKey ?? null,
+        countingEndsAt,
+      },
     );
     if (!moved) throw this.notSubmittable();
 
@@ -208,6 +207,32 @@ export class SubmissionsService {
     }
     await this.cancelBrandHaltCheck(collaboration.id);
     await this.notifySubmitted(collaboration);
+  }
+
+  // 내 계정의 게시물인지 본다. 공식 API로 읽는 플랫폼(인스타그램은 아직 옛 길)은 연결 계정으로 확인하고,
+  // 그 밖(인스타그램·블로그·해석 불가)은 지금까지의 조회수 포트로 확인한다. 연결이 없거나 내 것이 아니면 같은 문구의 409다.
+  private async assertOwnPost(
+    creatorId: string,
+    url: string,
+    post: PostRef | null,
+  ): Promise<void> {
+    if (post !== null && viaSnsMetrics(post.platform)) {
+      const ownership = await this.snsMetrics.verifyOwned(creatorId, post);
+      if (ownership !== 'owned') throw this.notOwnPost();
+      return;
+    }
+    const connection = await this.instagram.getConnection(creatorId);
+    if (
+      !(await this.viewCount.isOwnedBy(url, {
+        instagramHandle: connection?.handle ?? null,
+      }))
+    ) {
+      throw this.notOwnPost();
+    }
+  }
+
+  private notOwnPost(): AppError {
+    return new AppError('CONFLICT', '내 계정의 게시물만 제출할 수 있어요.');
   }
 
   // 링크가 올라왔으니 60일 점검은 필요 없다. 지우지 못해도 처리기가 단계를 보고 아무 일도 하지 않는다.
@@ -299,7 +324,13 @@ export class SubmissionsService {
         collaborationId,
         from,
         to,
-        { submittedUrl: null, submittedAt: null, countingEndsAt: null },
+        {
+          submittedUrl: null,
+          submittedAt: null,
+          platform: null,
+          postKey: null,
+          countingEndsAt: null,
+        },
       );
       // 그사이 단계가 바뀌었다면(멈춤 등) 0행이다. 던지지 않으니 기록을 남긴다.
       if (!reverted) {

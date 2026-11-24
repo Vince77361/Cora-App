@@ -7,6 +7,7 @@ import {
   Payment,
   Prisma,
   SettlementMethod,
+  SnsPlatform,
 } from '@prisma/client';
 import { Clock } from '../common/clock';
 import { PrismaService } from '../prisma/prisma.service';
@@ -22,6 +23,9 @@ export interface CollaborationPatch {
   submitDueAt?: Date | null;
   submittedUrl?: string | null;
   submittedAt?: Date | null;
+  // 제출한 링크가 가리키는 게시물(SNS 지표 읽기가 쓴다). 해석하지 못한 주소는 둘 다 null이다.
+  platform?: SnsPlatform | null;
+  postKey?: string | null;
   countingEndsAt?: Date | null;
   haltedReason?: string | null;
   stageBeforeHalt?: CollaborationStage | null;

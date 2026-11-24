@@ -10,6 +10,7 @@ import { LedgerModule } from '../ledger/ledger.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { PayoutAccountsModule } from '../payout-accounts/payout-accounts.module';
+import { SnsMetricsModule } from '../sns-metrics/sns-metrics.module';
 import { StoresModule } from '../stores/stores.module';
 import { UploadsModule } from '../uploads/uploads.module';
 import { UsersModule } from '../users/users.module';
@@ -40,6 +41,7 @@ import { ViewReportService } from './view-report.service';
     NotificationsModule,
     IntegrationsModule,
     InstagramModule,
+    SnsMetricsModule,
     CreatorsModule,
     UsersModule,
     LedgerModule,
