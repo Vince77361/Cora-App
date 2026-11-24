@@ -248,6 +248,59 @@ describe('draft upload', () => {
     expect(await prisma.draftVersion.count()).toBe(0);
   });
 
+  it('answers 404 for a store collaboration on every draft path and stores nothing', async () => {
+    const { id } = await guided();
+    const made = (await create(id).expect(201)).body as UploadBody;
+    uploaded(made);
+    await prisma.collaboration.update({
+      where: { id },
+      data: { kind: 'STORE_OFFER' },
+    });
+    for (const call of [
+      () => create(id),
+      () => overview(id),
+      () => overview(id, authBrand),
+      () => complete(made.draftId),
+      () =>
+        request(server)
+          .post(`/drafts/${made.draftId}/upload-tokens`)
+          .set(authCreator),
+      () => request(server).delete(`/drafts/${made.draftId}`).set(authCreator),
+    ]) {
+      expect(codeOf(await call().expect(404))).toBe('NOT_FOUND');
+    }
+    // 올리는 중이던 판본도 그대로다(가게 협업 경로가 판본을 건드리지 못한다).
+    expect(
+      (
+        await prisma.draftVersion.findUniqueOrThrow({
+          where: { id: made.draftId },
+        })
+      ).status,
+    ).toBe('UPLOADING');
+    expect(await prisma.draftVersion.count()).toBe(1);
+  });
+
+  it('keeps one uploading version when two creates run at the same time', async () => {
+    const { id } = await guided();
+    const results = await Promise.all([create(id), create(id)]);
+    // 협업 잠금이 둘을 한 줄로 세운다: 뒤에 온 쪽이 앞의 올리는 중 판본을 버리고 새로 만든다.
+    expect(results.map((r) => r.status)).toEqual([201, 201]);
+    const rows = await prisma.draftVersion.findMany({
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(rows.map((r) => [r.version, r.status]).sort()).toEqual([
+      [1, 'ABANDONED'],
+      [1, 'UPLOADING'],
+    ]);
+    const live = rows.find((r) => r.status === 'UPLOADING');
+    expect(
+      ((await overview(id).expect(200)).body as OverviewBody).uploading
+        ?.draftId,
+    ).toBe(live?.id);
+    // 버려진 판본의 파일은 지워졌고 남은 파일은 살아 있는 판본의 것뿐이다.
+    expect(await prisma.draftFile.count()).toBe(2);
+  });
+
   it('reissues tokens for an uploading version and abandons it on request', async () => {
     const { id } = await guided({ revisionScope: 'DRAFT_1' });
     const made = (await create(id).expect(201)).body as UploadBody;

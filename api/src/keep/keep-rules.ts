@@ -28,6 +28,14 @@ export type KeepEntryPlan = {
   dropReason: KeepDropReason | null;
 };
 
+// 그만두는 사람이 고른 사유 넷. 이 넷만 KeepDropReason과 값이 같아 그대로 줄에 옮길 수 있다.
+const CHOSEN_REASONS = ['SCHEDULE', 'BUDGET', 'DIRECTION', 'OTHER'] as const;
+type ChosenReason = (typeof CHOSEN_REASONS)[number];
+
+function isChosenReason(reason: DropReason): reason is ChosenReason {
+  return (CHOSEN_REASONS as readonly DropReason[]).includes(reason);
+}
+
 // 협업이 끝났을 때 양쪽에 만들 줄. 만들 것이 없으면 빈 배열이다.
 export function keepEntriesFor(c: EndedCollaboration): KeepEntryPlan[] {
   const both = (
@@ -54,14 +62,13 @@ export function keepEntriesFor(c: EndedCollaboration): KeepEntryPlan[] {
     if (c.stage === 'REFUNDED') return both('DROPPED', 'HALTED_REFUND');
     if (c.stage !== 'DROPPED') return [];
     // 메시지 요청 거절과 차단은 협업이 아니라 거절이라 남기지 않는다. 문의 단계에서 그만둔 것도 같다.
-    const chosen: DropReason[] = ['SCHEDULE', 'BUDGET', 'DIRECTION', 'OTHER'];
-    if (c.dropReason === null || !chosen.includes(c.dropReason)) return [];
+    const reason = c.dropReason;
+    if (reason === null || !isChosenReason(reason)) return [];
     if (c.stageBeforeHalt === 'INQUIRY') return [];
     // 누가 그만뒀는지 모르면 사유를 누구 줄에 둘지 정할 수 없어 아무것도 만들지 않는다.
     if (c.droppedById !== c.commissionerId && c.droppedById !== c.creatorId) {
       return [];
     }
-    const reason = c.dropReason as KeepDropReason;
     return [
       {
         ownerId: c.commissionerId,
@@ -87,6 +94,7 @@ export function keepEntriesFor(c: EndedCollaboration): KeepEntryPlan[] {
   return [];
 }
 
+// kind는 쓰지 않는다. 끝 단계 넷은 종류와 무관하지만 호출하는 쪽이 줄 규칙(keepEntriesFor)과 같은 모양으로 부르게 맞춘 시그니처다.
 export function isEndStage(
   _kind: CollaborationKind,
   stage: CollaborationStage,
@@ -130,7 +138,7 @@ export type NextStepInput = {
 };
 
 // 보관함 줄의 "다음 걸음". 상대가 보이지 않거나(차단 등) 열린 오퍼·지원·끝나지 않은 협업이 있으면 없다.
-export function nextActionFor(input: NextStepInput): NextAction | null {
+export function nextStepFor(input: NextStepInput): NextAction | null {
   if (!input.visible || input.hasOpenRelation) return null;
   switch (input.ownerRole) {
     case 'STORE':
@@ -170,7 +178,7 @@ export type NewProposalTarget = {
 // 회고의 "새 제안 만들기"가 여는 곳. 다음 걸음이 없으면 없다.
 // 크리에이터가 브랜드에게 내는 제안을 저장하는 규칙이 4번 설계에 없어서 F1을 열지 않고 보관함의 "관심 보내기"로 잇는다.
 export function newProposalFor(input: NextStepInput): NewProposalTarget | null {
-  const next = nextActionFor(input);
+  const next = nextStepFor(input);
   if (!next) return null;
   switch (next.kind) {
     case 'SEND_OFFER':

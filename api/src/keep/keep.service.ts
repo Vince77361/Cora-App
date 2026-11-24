@@ -7,7 +7,7 @@ import { KeepEntryModel, ReconnectGreetingModel } from './dto/keep-entry.model';
 import { KeepTabQuery } from './dto/keep-entries-query.dto';
 import { UpdateKeepEntryDto } from './dto/update-keep-entry.dto';
 import { KeepContextService } from './keep-context.service';
-import { KeepTab, keepTabOf, nextActionFor } from './keep-rules';
+import { KeepTab, keepTabOf, nextStepFor } from './keep-rules';
 import { assertHopeFee, dayString, parseAvailableFrom } from './keep-values';
 import { KeepEntryWithCollaboration, KeepRepository } from './keep.repository';
 
@@ -180,7 +180,7 @@ export class KeepService {
         this.logger.warn(`보관함 줄의 대화방을 찾지 못했어요: ${row.id}`);
         continue;
       }
-      const next = context.step ? nextActionFor(context.step) : null;
+      const next = context.step ? nextStepFor(context.step) : null;
       models.push({
         id: row.id,
         collaborationId: row.collaborationId,

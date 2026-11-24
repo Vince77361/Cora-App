@@ -12,7 +12,7 @@ import {
 
 const MAX_INT = 2_147_483_647;
 
-// 댓글 한 개. 위치가 그 편 안에 있는지, 글자 수가 300자(보이는 글자)인지는 서비스가 본다.
+// 댓글 한 개. 위치가 그 편 안에 있는지, 글자 수가 300자(코드 포인트 기준)인지는 서비스가 본다.
 export class CreateDraftCommentDto {
   @ApiProperty({ type: 'integer', minimum: 1, maximum: 3 })
   @IsInt()
@@ -42,7 +42,7 @@ export class CreateDraftCommentDto {
 
   @ApiProperty({ minLength: 1, maxLength: 300 })
   @IsString()
-  // 요청 크기를 막는 넉넉한 한도다. 300자(보이는 글자) 한도와 문구는 서비스가 맡는다.
+  // 요청 크기를 막는 넉넉한 한도다. 300자(코드 포인트 기준) 한도와 문구는 서비스가 맡는다.
   @MaxLength(1200)
   text!: string;
 }

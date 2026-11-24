@@ -1059,7 +1059,21 @@ describe('DraftsService comments, ad disclosure and the review view', () => {
     expect(t.state.comments).toHaveLength(1);
   });
 
-  it('counts the 300 characters by visible characters so an emoji is one', async () => {
+  it('rejects control characters such as NUL with 400 but keeps line breaks and tabs', async () => {
+    const t = reviewing();
+    const draftId = t.state.rows[0].id;
+    // NUL은 Postgres text에 들어가지 않아 500이 되므로 서비스에서 먼저 400으로 막는다.
+    for (const bad of ['끝\u0000 컷', '\u0007벨', '지움\u007f']) {
+      expect(
+        (await refusal(t.service.comment(CREATOR, draftId, at(1, bad)))).code,
+      ).toBe('VALIDATION_FAILED');
+    }
+    expect(t.state.comments).toHaveLength(0);
+    await t.service.comment(CREATOR, draftId, at(1, '첫 줄\n둘째\t줄\r\n셋째'));
+    expect(t.state.comments).toHaveLength(1);
+  });
+
+  it('counts the 300 characters by code points so a plain emoji is one', async () => {
     const t = reviewing();
     await t.service.comment(
       CREATOR,
@@ -1354,6 +1368,21 @@ describe('DraftsService approve and allow-extra', () => {
     expect(t.state.stage).toBe('REVIEWING');
   });
 
+  it('tells a brand viewing an older version that the post is already approved once a newer version was approved', async () => {
+    // 최신 판본이 승인된 뒤 옛 판본 화면의 승인은 STALE_VERSION이 아니라 "이미 승인" 문구다.
+    // 단계 검사가 최신 여부 검사보다 먼저이고, 앱은 이 409를 받으면 판본·현황을 다시 읽는다.
+    const t = reviewing({ submitted: 2 });
+    const [v1, v2] = t.state.rows;
+    await confirmBoth(t, v2.id);
+    await t.service.approve(BRAND, v2.id, 2);
+    v1.approval!.creatorAdConfirmedAt = NOW;
+    v1.approval!.brandAdConfirmedAt = NOW;
+    expect(await refusal(t.service.approve(BRAND, v1.id, 1))).toMatchObject({
+      code: 'CONFLICT',
+      message: '이미 게시를 승인했어요.',
+    });
+  });
+
   it('answers 403 to the creator, 404 to strangers and store collaborations, and 409 once approved', async () => {
     const t = reviewing();
     const draft = t.state.rows[0];
@@ -1451,6 +1480,29 @@ describe('DraftsService approve and allow-extra', () => {
       'NOT_FOUND',
     );
     expect(t.state.extra).toBe(0);
+    expect(t.state.notified).toEqual([]);
+  });
+
+  it('skips the extra-allowed push when there is no submitted version to open', async () => {
+    // 제출된 판본이 없으면 열 화면이 없다. 협업 id를 판본 id인 척 싣지 않고 알림을 건너뛴다.
+    const t = reviewing({ scope: 'GUIDE_1' });
+    t.state.notified.length = 0;
+    const service = t.service as unknown as {
+      notifyExtraAllowed: (
+        collaboration: Collaboration,
+        latestDraftId: string | undefined,
+        allowed: number,
+      ) => Promise<void>;
+    };
+    await service.notifyExtraAllowed(
+      {
+        id: COLLAB,
+        creatorId: CREATOR,
+        commissionerId: BRAND,
+      } as Collaboration,
+      undefined,
+      1,
+    );
     expect(t.state.notified).toEqual([]);
   });
 

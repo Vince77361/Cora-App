@@ -155,6 +155,16 @@ describe('newFileCode', () => {
     expect(newFileCode(() => 0.99999, new Set())).toBe('Z99');
   });
 
+  it('never builds an undefined letter even when random returns exactly 1', () => {
+    // 계약은 0 이상 1 미만이지만 안전망으로 마지막 칸에 눌러 담는다.
+    expect(newFileCode(() => 1, new Set())).toBe('Z99');
+    const taken = new Set(['Z99']);
+    // 직접 뽑기가 모두 Z99에 걸리면 남은 칸에서 고르는데, 거기서도 1이면 마지막 남은 칸이어야 한다.
+    const code = newFileCode(() => 1, taken);
+    expect(code).toMatch(/^[A-HJ-NP-Z][0-9]{2}$/);
+    expect(taken.has(code)).toBe(false);
+  });
+
   it('draws again when the file code is already taken in the collaboration', () => {
     const draws = [0, 0, 0.5];
     const code = newFileCode(() => draws.shift() ?? 0, new Set(['A00']));
@@ -312,6 +322,50 @@ describe('validateManifest', () => {
     );
   });
 
+  it('rejects a file size that is zero, negative, fractional or not a number', () => {
+    for (const sizeBytes of [
+      0,
+      -1,
+      1.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+    ]) {
+      expectValidation(
+        () =>
+          validateManifest('SHORTS', 1, [
+            video({ files: [{ contentType: 'video/mp4', sizeBytes }] }),
+          ]),
+        '파일 크기를 알 수 없어요.',
+      );
+      expectValidation(
+        () =>
+          validateManifest('CARD_NEWS', 1, [
+            {
+              pieceIndex: 1,
+              files: [{ contentType: 'image/jpeg', sizeBytes }],
+            },
+          ]),
+        '파일 크기를 알 수 없어요.',
+      );
+    }
+  });
+
+  it('accepts an image of exactly 5MB and ten photos on a blog piece', () => {
+    expect(() =>
+      validateManifest('CARD_NEWS', 1, [
+        {
+          pieceIndex: 1,
+          files: [{ contentType: 'image/png', sizeBytes: 5 * MB }],
+        },
+      ]),
+    ).not.toThrow();
+    expect(() =>
+      validateManifest('BLOG', 1, [
+        { pieceIndex: 1, bodyText: '본문', files: images(10).files },
+      ]),
+    ).not.toThrow();
+  });
+
   it('rejects a piece count different from the contract', () => {
     expectValidation(() => validateManifest('SHORTS', 2, [video()]));
     expectValidation(() =>
@@ -373,6 +427,9 @@ describe('validateAnchor', () => {
     ).not.toThrow();
     expectValidation(() =>
       validateAnchor(blog, { positionKind: 'IMAGE', position: 3 }),
+    );
+    expectValidation(() =>
+      validateAnchor(blog, { positionKind: 'IMAGE', position: 0 }),
     );
     expectValidation(() =>
       validateAnchor(blog, { positionKind: 'BODY', position: 1 }),

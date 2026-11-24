@@ -69,7 +69,12 @@ export const READ_URL_TTL_SEC = 3600;
 export const NOT_FOUND_MESSAGE = '협업을 찾을 수 없어요.';
 export const DRAFT_NOT_FOUND_MESSAGE = '초안을 찾을 수 없어요.';
 export const COMMENT_TOO_LONG_MESSAGE = '300자까지 남길 수 있어요.';
+// 코드 포인트 기준이다: 보통 이모지는 한 글자지만 가족·국기 같은 결합 이모지는 여러 글자로 센다.
 export const MAX_COMMENT_CHARS = 300;
+export const COMMENT_BAD_CHAR_MESSAGE = '댓글에 쓸 수 없는 글자가 들어 있어요.';
+// 줄바꿈(\n \r)과 탭을 뺀 제어 문자. NUL이 섞이면 Postgres 저장에서 500이 되므로 400으로 먼저 막는다.
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 // 판본이 최신이 아니거나 게시가 승인된 뒤에 댓글·광고 표시 확인을 막는 문구. 승인 전의 다른 단계는 공통 문구다.
 const REVIEW_REFUSALS = {
   comment: {
@@ -298,6 +303,9 @@ export class DraftsService {
     if (text.length === 0) {
       throw new AppError('VALIDATION_FAILED', '댓글을 입력해 주세요.');
     }
+    if (CONTROL_CHARS.test(text)) {
+      throw new AppError('VALIDATION_FAILED', COMMENT_BAD_CHAR_MESSAGE);
+    }
     if (Array.from(text).length > MAX_COMMENT_CHARS) {
       throw new AppError('VALIDATION_FAILED', COMMENT_TOO_LONG_MESSAGE);
     }
@@ -516,6 +524,8 @@ export class DraftsService {
     latestDraftId: string | undefined,
     allowed: number,
   ): Promise<void> {
+    // 제출된 판본이 없으면 알림이 열 화면이 없다. 협업 id를 판본 id 자리에 싣지 않고 건너뛴다.
+    if (!latestDraftId) return;
     try {
       const actor = (await this.brands.getActor(
         collaboration.commissionerId,
@@ -529,7 +539,7 @@ export class DraftsService {
         role: 'CREATOR',
         kind: 'DRAFT_EXTRA_ALLOWED',
         actor,
-        target: { kind: 'DRAFT_REVIEW', id: latestDraftId ?? collaboration.id },
+        target: { kind: 'DRAFT_REVIEW', id: latestDraftId },
         dedupeKey: `draft-extra:${collaboration.id}:${allowed}`,
       });
     } catch (error) {

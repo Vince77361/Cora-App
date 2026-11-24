@@ -7,7 +7,10 @@ import { Clock } from '../../common/clock';
 import { AppError } from '../../common/errors/app-error';
 import { ContractsService } from '../../contracts/contracts.service';
 import { CreatorsService } from '../../creators/creators.service';
-import { ContentDraftPort } from '../../integrations/content-draft/content-draft.port';
+import {
+  ContentDraftPort,
+  ContentDraftUnavailableError,
+} from '../../integrations/content-draft/content-draft.port';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { PrinciplesService } from '../../principles/principles.service';
 import { TermsVersionModel } from '../../terms/dto/terms-version.model';
@@ -25,13 +28,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NOT_EDITABLE = '기획 방향을 더 고칠 수 없어요.';
 // 장면을 만들지 못했을 때(AI 장애) 크리에이터가 바로 고칠 수 있게 두는 평범한 세 장면.
 const FALLBACK_SCENES = ['도입', '제품 사용', '마무리'];
-// 계약이 맺어지기 전(또는 맺어지지 못하고 끝난) 단계: 가이드가 아직 없다.
+// 계약이 맺어지기 전 단계: 가이드가 아직 없다. 계약 뒤에 그만둔 협업(DROPPED)은 여기 넣지 않는다.
+// 계약이 있었는지는 concludedTerms가 답하고, 있었다면 멈춘(HALTED)·끝난 협업처럼 읽기만 된다.
 const BEFORE_CONTRACT: CollaborationStage[] = [
   'INQUIRY',
   'MATCHED',
   'NEGOTIATING',
   'AGREED',
-  'DROPPED',
 ];
 
 interface Context {
@@ -66,7 +69,12 @@ export class GuidesService {
     const ctx = await this.context(userId, collaborationId);
     let row = await this.guides.find(ctx.collaboration.id);
     // 크리에이터가 처음 읽을 때만 행을 만든다. 브랜드가 읽는 것은 행을 만들지도, 장면을 생성하지도 않는다.
-    if (!row && ctx.role === 'CREATOR') {
+    // 고칠 수 있는 첫 단계(CONTRACTED)에서만 만든다. 그만둔 협업을 열었다고 AI를 부르지 않는다.
+    if (
+      !row &&
+      ctx.role === 'CREATOR' &&
+      ctx.collaboration.stage === 'CONTRACTED'
+    ) {
       await this.ensureRow(ctx, true);
       row = await this.guides.find(ctx.collaboration.id);
     }
@@ -259,13 +267,19 @@ export class GuidesService {
   }
 
   // 두 열: 캠페인의 꼭 담을 것 + 고정 두 줄, 크리에이터의 협업 원칙 + 고정 두 줄.
-  private async columns(collaboration: Collaboration) {
+  private async columns(collaboration: Collaboration): Promise<{
+    mustInclude: string[];
+    brandDecides: string[];
+    creatorDecides: string[];
+  }> {
     const campaign = collaboration.campaignId
       ? await this.campaigns.getById(collaboration.campaignId)
       : null;
     const principles = await this.principles.find(collaboration.creatorId);
+    const mustInclude = campaign?.mustInclude ?? [];
     return {
-      brandDecides: brandDecides(campaign?.mustInclude ?? []),
+      mustInclude,
+      brandDecides: brandDecides(mustInclude),
       creatorDecides: creatorDecides(principles),
     };
   }
@@ -284,13 +298,12 @@ export class GuidesService {
           title: terms.title,
           format: terms.format,
           brandName: brand?.name ?? '브랜드',
-          mustInclude: cols.brandDecides.slice(0, -2),
+          mustInclude: cols.mustInclude,
         });
       } catch (error) {
-        // 외부 AI 장애는 읽기를 막지 않는다. 이름만 남긴다.
-        this.logger.warn(
-          `장면을 만들지 못해 기본 장면을 써요: ${error instanceof Error ? error.name : 'unknown'}`,
-        );
+        // 외부 AI 장애(ContentDraftUnavailableError)만 읽기를 막지 않는다. 프로그램 오류는 가리지 않고 던진다.
+        if (!(error instanceof ContentDraftUnavailableError)) throw error;
+        this.logger.warn(`장면을 만들지 못해 기본 장면을 써요: ${error.name}`);
         scenes = [...FALLBACK_SCENES];
       }
     }

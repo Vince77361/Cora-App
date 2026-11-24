@@ -621,6 +621,76 @@ describe('draft review: comments, ad disclosure, approval and extra revisions', 
     }
   });
 
+  it('rejects a comment with a NUL or other control character with 400 and stores nothing', async () => {
+    const { id } = await guided();
+    const { made } = await submit(id);
+    for (const text of ['끝\u0000 컷', '\u0007벨', '지움\u007f']) {
+      const res = await comment(made.draftId, at(1, text)).expect(400);
+      expect(messageOf(res)).toBe('댓글에 쓸 수 없는 글자가 들어 있어요.');
+    }
+    expect(await prisma.draftComment.count()).toBe(0);
+    // 줄바꿈과 탭은 그대로 저장된다.
+    await comment(made.draftId, at(1, '첫 줄\n둘째\t줄')).expect(201);
+    expect(await prisma.draftComment.count()).toBe(1);
+  });
+
+  it('lets a comment and the approval race without a comment landing after the approval', async () => {
+    const { id } = await guided();
+    const { made } = await submit(id);
+    await confirmBoth(made.draftId);
+    const [commented, approved] = await Promise.all([
+      comment(made.draftId, at(2, '마지막 한마디'), authBrand),
+      approve(made.draftId, 1),
+    ]);
+    // 승인은 어느 쪽이 먼저여도 성공한다. 댓글은 승인보다 먼저면 남고, 늦으면 409로 거절된다.
+    expect(approved.status).toBe(200);
+    expect([201, 409]).toContain(commented.status);
+    expect(await prisma.draftComment.count()).toBe(
+      commented.status === 201 ? 1 : 0,
+    );
+    if (commented.status === 409) {
+      expect(messageOf(commented)).toBe(
+        '게시가 승인된 뒤에는 댓글을 남길 수 없어요.',
+      );
+    }
+    expect(await stageOf(id)).toBe('APPROVED');
+    // 승인이 끝난 뒤에는 어느 쪽도 댓글을 더 달 수 없다.
+    await comment(made.draftId, at(3), authBrand).expect(409);
+  });
+
+  it('never leaves an approval whose ad confirmation was switched off at the same time', async () => {
+    const { id } = await guided();
+    const { made } = await submit(id);
+    await confirmBoth(made.draftId);
+    const [switchedOff, approved] = await Promise.all([
+      disclosure(made.draftId, false),
+      approve(made.draftId, 1),
+    ]);
+    const row = await prisma.draftApproval.findUniqueOrThrow({
+      where: { draftVersionId: made.draftId },
+    });
+    if (approved.status === 200) {
+      // 승인이 먼저: 해제는 거절되고 확인 시각은 그대로 남는다.
+      expect(switchedOff.status).toBe(409);
+      expect(messageOf(switchedOff)).toBe(
+        '게시가 승인된 뒤에는 광고 표시 확인을 바꿀 수 없어요.',
+      );
+      expect(row.approvedAt).not.toBeNull();
+      expect(row.creatorAdConfirmedAt).not.toBeNull();
+      expect(await stageOf(id)).toBe('APPROVED');
+    } else {
+      // 해제가 먼저: 양쪽 확인이 아니라서 승인이 거절된다.
+      expect(approved.status).toBe(409);
+      expect(switchedOff.status).toBe(200);
+      expect(messageOf(approved)).toBe(
+        '양쪽이 광고 표시를 확인해야 게시를 승인할 수 있어요.',
+      );
+      expect(row.approvedAt).toBeNull();
+      expect(row.creatorAdConfirmedAt).toBeNull();
+      expect(await stageOf(id)).toBe('REVIEWING');
+    }
+  });
+
   it('refuses approval and allow-extra from the creator', async () => {
     const { id } = await guided({ revisionScope: 'GUIDE_1' });
     const { made } = await submit(id);

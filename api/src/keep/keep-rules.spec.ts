@@ -5,7 +5,7 @@ import {
   keepEntriesFor,
   keepTabOf,
   newProposalFor,
-  nextActionFor,
+  nextStepFor,
 } from './keep-rules';
 
 const STORE_USER = 'u-store';
@@ -188,6 +188,32 @@ describe('keepEntriesFor', () => {
     ]);
   });
 
+  it('creates nothing for a dropped store collaboration or a cancelled brand collaboration', () => {
+    // 규칙에 없는 조합은 줄을 만들지 않는다(공통 모델 12장은 이 경우를 말하지 않는다).
+    expect(
+      keepEntriesFor(
+        ended({
+          kind: 'STORE_OFFER',
+          stage: 'DROPPED',
+          commissionerId: STORE_USER,
+          dropReason: 'SCHEDULE',
+          droppedById: STORE_USER,
+        }),
+      ),
+    ).toEqual([]);
+    expect(
+      keepEntriesFor(
+        ended({
+          kind: 'BRAND_CONTRACT',
+          stage: 'CANCELLED',
+          fundedAt: new Date('2026-12-01'),
+          dropReason: 'SCHEDULE',
+          droppedById: CREATOR,
+        }),
+      ),
+    ).toEqual([]);
+  });
+
   it('creates nothing for stages that are not an end', () => {
     const stages: CollaborationStage[] = [
       'FUNDED',
@@ -247,7 +273,7 @@ describe('keepTabOf', () => {
   });
 });
 
-type Input = Parameters<typeof nextActionFor>[0];
+type Input = Parameters<typeof nextStepFor>[0];
 
 function input(over: Partial<Input>): Input {
   return {
@@ -264,14 +290,14 @@ function input(over: Partial<Input>): Input {
   };
 }
 
-describe('nextActionFor', () => {
+describe('nextStepFor', () => {
   it('offers the next step by role and hides it for the same campaign', () => {
-    expect(nextActionFor(input({ ownerRole: 'STORE' }))).toEqual({
+    expect(nextStepFor(input({ ownerRole: 'STORE' }))).toEqual({
       kind: 'SEND_OFFER',
       targetId: CREATOR,
     });
     expect(
-      nextActionFor(
+      nextStepFor(
         input({
           ownerRole: 'BRAND',
           myActiveCampaignId: 'c-new',
@@ -281,7 +307,7 @@ describe('nextActionFor', () => {
     ).toEqual({ kind: 'LIKE_CREATOR', targetId: CREATOR });
     // 이 줄의 캠페인과 같으면 다시 보낼 것이 없다.
     expect(
-      nextActionFor(
+      nextStepFor(
         input({
           ownerRole: 'BRAND',
           myActiveCampaignId: 'c-old',
@@ -290,9 +316,9 @@ describe('nextActionFor', () => {
       ),
     ).toBeNull();
     // 진행 중 캠페인이 없는 브랜드.
-    expect(nextActionFor(input({ ownerRole: 'BRAND' }))).toBeNull();
+    expect(nextStepFor(input({ ownerRole: 'BRAND' }))).toBeNull();
     expect(
-      nextActionFor(
+      nextStepFor(
         input({
           ownerRole: 'CREATOR',
           counterpartKind: 'STORE',
@@ -302,7 +328,7 @@ describe('nextActionFor', () => {
       ),
     ).toEqual({ kind: 'APPLY_STORE', targetId: 'store-1' });
     expect(
-      nextActionFor(
+      nextStepFor(
         input({
           ownerRole: 'CREATOR',
           counterpartKind: 'BRAND',
@@ -313,7 +339,7 @@ describe('nextActionFor', () => {
       ),
     ).toEqual({ kind: 'LIKE_CAMPAIGN', targetId: 'c-new' });
     expect(
-      nextActionFor(
+      nextStepFor(
         input({
           ownerRole: 'CREATOR',
           counterpartKind: 'BRAND',
@@ -327,7 +353,7 @@ describe('nextActionFor', () => {
 
   it('gives nothing to a creator when the store is not published', () => {
     expect(
-      nextActionFor(
+      nextStepFor(
         input({
           ownerRole: 'CREATOR',
           counterpartKind: 'STORE',
@@ -339,16 +365,16 @@ describe('nextActionFor', () => {
   });
 
   it('gives nothing when blocked or when an offer or collaboration is still open', () => {
-    expect(nextActionFor(input({ visible: false }))).toBeNull();
-    expect(nextActionFor(input({ hasOpenRelation: true }))).toBeNull();
+    expect(nextStepFor(input({ visible: false }))).toBeNull();
+    expect(nextStepFor(input({ hasOpenRelation: true }))).toBeNull();
   });
 
   it('gives nothing when the role and the counterpart do not fit', () => {
     expect(
-      nextActionFor(input({ ownerRole: 'STORE', counterpartKind: 'BRAND' })),
+      nextStepFor(input({ ownerRole: 'STORE', counterpartKind: 'BRAND' })),
     ).toBeNull();
     expect(
-      nextActionFor(
+      nextStepFor(
         input({
           ownerRole: 'CREATOR',
           counterpartKind: 'CREATOR',

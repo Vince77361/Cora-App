@@ -20,6 +20,7 @@ function build(
     row?: Partial<ProductionGuide> | null;
     scope?: 'NONE' | 'GUIDE_1' | 'DRAFT_1' | 'DRAFT_2';
     generate?: () => Promise<string[]>;
+    concluded?: boolean;
     notifyFails?: boolean;
     advance?: boolean;
     share?: boolean;
@@ -51,6 +52,7 @@ function build(
   const calls: string[] = [];
   const notified: Record<string, unknown>[] = [];
   let generated = 0;
+  const generatedInputs: Record<string, unknown>[] = [];
   const repository = {
     find: () => Promise.resolve(state.row),
     createIfAbsent: (data: Partial<ProductionGuide>) => {
@@ -125,12 +127,16 @@ function build(
     collaborations as never,
     {
       concludedTerms: () =>
-        Promise.resolve({
-          version: 2,
-          title: '손목 루틴',
-          format: 'REELS',
-          revisionScope: opts.scope ?? 'GUIDE_1',
-        }),
+        Promise.resolve(
+          opts.concluded === false
+            ? null
+            : {
+                version: 2,
+                title: '손목 루틴',
+                format: 'REELS',
+                revisionScope: opts.scope ?? 'GUIDE_1',
+              },
+        ),
     } as never,
     {
       getById: () => Promise.resolve({ mustInclude: ['로고가 보이게'] }),
@@ -149,8 +155,9 @@ function build(
         }),
     } as never,
     {
-      generateGuideScenes: () => {
+      generateGuideScenes: (input: Record<string, unknown>) => {
         generated += 1;
+        generatedInputs.push(input);
         return (
           opts.generate ?? (() => Promise.resolve(['세안', '옷', '착용']))
         )();
@@ -166,7 +173,14 @@ function build(
     } as never,
     { now: () => NOW },
   );
-  return { service, state, calls, notified, generated: () => generated };
+  return {
+    service,
+    state,
+    calls,
+    notified,
+    generated: () => generated,
+    generatedInputs,
+  };
 }
 
 describe('GuidesService', () => {
@@ -200,6 +214,39 @@ describe('GuidesService', () => {
       '제품 사용',
       '마무리',
     ]);
+  });
+
+  it('hands the generator only the campaign must-include lines, not the fixed brand lines', async () => {
+    const t = build();
+    await t.service.get(CREATOR, COLLAB);
+    expect(t.generatedInputs).toHaveLength(1);
+    expect(t.generatedInputs[0].mustInclude).toEqual(['로고가 보이게']);
+  });
+
+  it('lets a programming error through instead of hiding it behind the fallback scenes', async () => {
+    const t = build({
+      generate: () => Promise.reject(new TypeError('boom')),
+    });
+    await expect(t.service.get(CREATOR, COLLAB)).rejects.toThrow('boom');
+    // 행도 만들어지지 않는다(다음 읽기가 다시 시도한다).
+    expect(t.calls).toEqual([]);
+  });
+
+  it('keeps a dropped collaboration readable once the contract was concluded and never generates scenes for it', async () => {
+    const t = build({ stage: 'DROPPED' });
+    const model = await t.service.get(CREATOR, COLLAB);
+    expect(model.scenes).toEqual([]);
+    expect(model.canEdit).toBe(false);
+    expect(t.generated()).toBe(0);
+    expect(t.calls).toEqual([]);
+  });
+
+  it('refuses a dropped collaboration that never concluded a contract with the contract-first message', async () => {
+    const t = build({ stage: 'DROPPED', concluded: false });
+    await expect(t.service.get(BRAND, COLLAB)).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: '계약이 맺어진 뒤에 기획 방향을 정리할 수 있어요.',
+    });
   });
 
   it('saves a private draft without touching the stage or sending anything', async () => {

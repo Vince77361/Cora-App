@@ -89,12 +89,17 @@ function fileCodeAt(n: number): string {
 }
 
 // random은 0 이상 1 미만을 돌려주는 함수를 주입받는다(시험에서 고정한다).
+// 계약을 어긴 1이 와도 글자가 undefined인 번호가 나가지 않게 마지막 칸으로 누른다.
+function pick(random: () => number, size: number): number {
+  return Math.min(Math.floor(random() * size), size - 1);
+}
+
 export function newFileCode(
   random: () => number,
   taken: ReadonlySet<string>,
 ): string {
   for (let i = 0; i < FILE_CODE_RANDOM_TRIES; i += 1) {
-    const code = fileCodeAt(Math.floor(random() * FILE_CODE_COUNT));
+    const code = fileCodeAt(pick(random, FILE_CODE_COUNT));
     if (!taken.has(code)) return code;
   }
   const free: string[] = [];
@@ -105,7 +110,7 @@ export function newFileCode(
   if (free.length === 0) {
     throw new AppError('CONFLICT', '파일 번호를 더 만들 수 없어요.');
   }
-  return free[Math.floor(random() * free.length)];
+  return free[pick(random, free.length)];
 }
 
 export function pieceKindFor(format: ContentFormat): DraftPieceKind {
@@ -141,6 +146,13 @@ function invalid(message: string): AppError {
   return new AppError('VALIDATION_FAILED', message);
 }
 
+// 선언한 크기는 안전망으로 한 번 더 본다(DTO가 걸러도 이 함수만 쓰이는 길이 있을 수 있다).
+function validSize(sizeBytes: number): boolean {
+  return Number.isInteger(sizeBytes) && sizeBytes > 0;
+}
+
+const UNKNOWN_SIZE = '파일 크기를 알 수 없어요.';
+
 function validateImages(files: PieceManifest['files']): void {
   if (files.length > MAX_IMAGES_PER_PIECE) {
     throw invalid(`사진은 ${MAX_IMAGES_PER_PIECE}장까지 올릴 수 있어요.`);
@@ -149,6 +161,7 @@ function validateImages(files: PieceManifest['files']): void {
     if (!IMAGE_CONTENT_TYPES.includes(f.contentType)) {
       throw invalid('JPG, PNG, HEIC 사진만 올릴 수 있어요.');
     }
+    if (!validSize(f.sizeBytes)) throw invalid(UNKNOWN_SIZE);
     if (f.sizeBytes > MAX_IMAGE_BYTES) {
       throw invalid('5MB가 넘는 사진은 올릴 수 없어요.');
     }
@@ -179,6 +192,7 @@ export function validateManifest(
       if (!VIDEO_CONTENT_TYPES.includes(file.contentType)) {
         throw invalid('MP4나 MOV 영상만 올릴 수 있어요.');
       }
+      if (!validSize(file.sizeBytes)) throw invalid(UNKNOWN_SIZE);
       if (file.sizeBytes > MAX_VIDEO_BYTES) {
         throw invalid('300MB가 넘는 영상은 올릴 수 없어요.');
       }
@@ -202,7 +216,7 @@ export function validateManifest(
       if (body.trim().length === 0) {
         throw invalid('본문을 입력해 주세요.');
       }
-      // 글자 수는 보이는 글자(코드 포인트) 기준이다. 이모지가 둘로 세어지지 않게 한다.
+      // 글자 수는 코드 포인트 기준이다(UTF-16 길이로 세면 이모지가 둘로 세어진다). 결합 문자는 여러 글자로 센다.
       if (Array.from(body).length > MAX_BLOG_BODY_CHARS) {
         throw invalid('본문은 5,000자까지 쓸 수 있어요.');
       }

@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
+import { CollaborationsRepository } from '../src/collaborations/collaborations.repository';
 import { Clock } from '../src/common/clock';
 import { ContentDraftPort } from '../src/integrations/content-draft/content-draft.port';
 import { PushPort } from '../src/integrations/push/push.port';
@@ -187,6 +188,25 @@ describe('production guide', () => {
     }
   });
 
+  it('keeps a dropped collaboration readable after the contract and refuses every write', async () => {
+    const { id } = await contracted();
+    await prisma.collaboration.update({
+      where: { id },
+      data: { stage: 'DROPPED', dropReason: 'SCHEDULE', droppedById: USER_A },
+    });
+    for (const auth of [authCreator, authBrand]) {
+      expect(guideOf(await read(id, auth).expect(200)).canEdit).toBe(false);
+    }
+    // 그만둔 협업을 열었다고 장면을 만들거나 행을 남기지 않는다.
+    expect(await prisma.productionGuide.count()).toBe(0);
+    for (const res of [
+      await save(id, ['세안']).expect(409),
+      await requestReview(id, ['세안']).expect(409),
+    ]) {
+      expect(messageOf(res)).toBe(NOT_EDITABLE);
+    }
+  });
+
   it('keeps the stage and sends nothing on a private draft save', async () => {
     const { id } = await contracted();
     clock.set(new Date(NOON.getTime() + 60_000));
@@ -308,6 +328,30 @@ describe('production guide', () => {
       expect(codeOf(await requestReview(id, scenes).expect(400))).toBe(
         'VALIDATION_FAILED',
       );
+    }
+    // 모르는 필드는 400이다(작업본·사본을 몰래 바꾸는 길이 없다).
+    for (const extra of [
+      { scenes: ['세안'], sharedScenes: ['몰래 바꾼 사본'] },
+      { scenes: ['세안'], shareCount: 0 },
+    ]) {
+      expect(
+        codeOf(
+          await request(server)
+            .put(`/collaborations/${id}/guide`)
+            .set(authCreator)
+            .send(extra)
+            .expect(400),
+        ),
+      ).toBe('VALIDATION_FAILED');
+      expect(
+        codeOf(
+          await request(server)
+            .post(`/collaborations/${id}/guide/review-request`)
+            .set(authCreator)
+            .send(extra)
+            .expect(400),
+        ),
+      ).toBe('VALIDATION_FAILED');
     }
     // 5개와 20자는 된다(경계).
     await save(id, ['가'.repeat(20), '2', '3', '4', '5']).expect(200);
@@ -520,6 +564,49 @@ describe('production guide', () => {
     ]);
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
     expect(push.sent.filter((p) => p.userId !== USER_A)).toHaveLength(1);
+  });
+
+  // 읽은 뒤 다른 전이(멈춤)가 끼어든 경합을 흉내 낸다: advance가 불리기 직전에 단계를 바꾼다.
+  const haltBeforeAdvance = (id: string, to: 'HALTED') => {
+    const repository = app.get(CollaborationsRepository);
+    const original = repository.advance.bind(repository);
+    return jest
+      .spyOn(repository, 'advance')
+      .mockImplementationOnce(async (...args) => {
+        await prisma.collaboration.update({
+          where: { id },
+          data: { stage: to },
+        });
+        return original(...args);
+      });
+  };
+
+  it('rolls the first review request back when the stage changes under it', async () => {
+    const { id } = await contracted();
+    await read(id).expect(200);
+    haltBeforeAdvance(id, 'HALTED');
+    const res = await requestReview(id, ['세안']).expect(409);
+    expect(messageOf(res)).toBe(NOT_EDITABLE);
+    // 사본과 횟수가 함께 되돌아간다(반쯤 검토 요청된 상태가 남지 않는다).
+    expect(await prisma.productionGuide.findFirstOrThrow()).toMatchObject({
+      shareCount: 0,
+      sharedAt: null,
+      sharedScenes: [],
+    });
+    expect(await stageOf(id)).toBe('HALTED');
+    expect(push.sent.filter((p) => p.userId === USER_A)).toHaveLength(0);
+  });
+
+  it('rolls the revision request back when the stage changes under it', async () => {
+    const { id } = await contracted({ revisionScope: 'GUIDE_1' });
+    await requestReview(id, ['세안']).expect(200);
+    push.sent.length = 0;
+    haltBeforeAdvance(id, 'HALTED');
+    await requestRevision(id).expect(409);
+    expect(
+      (await prisma.productionGuide.findFirstOrThrow()).revisionRequestedAt,
+    ).toBeNull();
+    expect(push.sent).toHaveLength(0);
   });
 
   it('does not fail the request when the push cannot be sent', async () => {
