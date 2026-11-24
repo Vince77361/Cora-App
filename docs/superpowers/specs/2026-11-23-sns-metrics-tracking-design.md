@@ -239,8 +239,9 @@ export abstract class PlatformMetricsPort {
 
 // 계정 연결(OAuth). InstagramPort의 연결 부분을 일반화한다.
 export abstract class SnsConnectPort {
-  abstract beginConnect(platform: SnsPlatform, creatorId: string): Promise<{ connectUrl: string }>;
-  abstract completeConnect(platform: SnsPlatform, creatorId: string, code: string):
+  // 1단계에서 OAuth state·PKCE 인자를 더했다(1단계 설계 5장): state는 서버가 서명한 값, codeChallenge는 PKCE가 필요한 플랫폼만.
+  abstract beginConnect(platform: SnsPlatform, creatorId: string, params: { state: string; codeChallenge?: string }): Promise<{ connectUrl: string }>;
+  abstract completeConnect(platform: SnsPlatform, creatorId: string, params: { code: string; codeVerifier?: string }):
     Promise<{ externalAccountId: string; handle: string; token: SnsTokenSet; scopes: string[] }>;
   abstract refresh(platform: SnsPlatform, token: SnsTokenSet): Promise<SnsTokenSet>;
   abstract revoke(platform: SnsPlatform, token: SnsTokenSet): Promise<void>;
@@ -283,7 +284,9 @@ export abstract class SnsConnectPort {
 - `ViewSnapshot`: `views`는 대표 조회수 그대로. 보조 지표와 지표 이름은 `metrics`(JSON)에 더한다. 정산은 `pickFinalViews`를 그대로 쓴다.
 - `ViewEvidence`: 지금 협업당 한 번, `statedViews`와 파일 경로. 블로그가 정상 경로가 되면 캡처의 **요건**을 정한다 — 글별 통계 화면(제목·누적 조회수·날짜가 보이게), 측정 기간이 끝난 뒤 3일 안에 찍은 것(지금의 `evidenceWaitDays`). 누적 조회수라 측정 기간(7일) 이후 며칠치가 섞여 들어가는 것은 **허용 오차로 받아들인다(D1에 포함)**.
 
-### 5.6 데이터 모델 변경안 (마이그레이션은 DB 허락 뒤)
+### 5.6 데이터 모델 변경안 (1단계에서 적용함)
+
+**1단계 결과(2026-11-23 적용, 마이그레이션 `20261123140000_sns_connections`):** 아래 모델을 그대로 만들었고 실제와 다른 곳은 이 장 끝의 "1단계에서 달라진 점"에 모았다. 개발 DB의 `public`과 시험용 `cora_test`에 적용했고 모두 additive(열·표·enum·인덱스 추가만, DROP 없음, `content_format` 변경 없음)다. 새 표 둘에 RLS를 켰고 정책은 없다.
 
 CLAUDE.md 규칙: 새 테이블은 RLS를 켜고 정책을 만들지 않는다(앱은 NestJS API로만 읽고 쓴다). 마이그레이션의 직접 SQL에 `public.`을 쓰지 않는다. JSON 키 camelCase, DB snake_case. 모든 테이블에 `id`·`created_at`·`updated_at`·`deleted_at`(기존 패턴).
 
@@ -313,7 +316,7 @@ model SnsConnection {
   platform          SnsPlatform
   externalAccountId String              @map("external_account_id")
   handle            String
-  scopes            String[]
+  scopes            String[]            @default([])
   accessTokenEnc    String?             @map("access_token_enc")
   refreshTokenEnc   String?             @map("refresh_token_enc")
   accessExpiresAt   DateTime?           @map("access_expires_at") @db.Timestamptz(3)
@@ -325,6 +328,8 @@ model SnsConnection {
   createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt         DateTime?           @map("deleted_at") @db.Timestamptz(3)
+
+  creator User @relation(fields: [creatorId], references: [id])
 
   @@unique([creatorId, platform])
   @@unique([platform, externalAccountId])
@@ -346,10 +351,17 @@ model SnsDataDeletionRequest {
 ```
 
 - 기존 표 변경(모두 null 허용·기본값이 있어 옛 행이 그대로 유효):
-  - `collaborations`: `platform SnsPlatform?`, `post_key String?` — 링크 제출 때 채운다. 옛 협업은 null이고 코드는 null이면 인스타로 본다.
-  - `view_snapshots`: `metrics Json?`(보조 지표와 `viewsMetricName`).
-  - `content_format` enum: `TIKTOK_VIDEO`, `THREADS_POST` 추가(D3).
+  - `collaborations`: `platform SnsPlatform?`, `post_key String?`, 인덱스 `(platform, post_key)`(**유일 제약 아님**) — 링크 제출 때 채운다. 옛 협업은 null이고, 코드는 null이면 `submittedUrl`을 그때그때 해석한다(`postRefOf`; 인스타로 간주하지 않는다. 해석이 안 되면 `null`이라 옛 길 그대로 읽는다).
+  - `view_snapshots`: `metrics Json?`(보조 지표와 `viewsMetricName`, 이상치 플래그. 모양은 `SnapshotMetrics` v1). 새 길(공식 API)로 읽은 날만 채우고 캡처·옛 길로 읽은 날은 null이다.
+  - `content_format` enum: **1단계에서 바꾸지 않았다.** `TIKTOK_VIDEO`, `THREADS_POST` 추가(D3)는 공개 API·앱이 같이 바뀌는 2·4단계로 미뤘다(1단계 설계 Ruling 1).
 - `instagram_connections`는 1·2단계에서 건드리지 않는다(다른 세션의 앱 `instagram_connect`와 협업 쪽 코드가 쓴다). 합치는 것은 인스타그램 실제 연동을 만드는 단계에서 하고, 합칠 때 옛 표의 행을 마이그레이션으로 옮긴다.
+
+**1단계에서 달라진 점(실제 코드·마이그레이션 기준):**
+- `SnsConnection.scopes`에 `@default([])`를 달았다(기존 `String[]` 열과 같은 규칙, 저장소 밖에서 만든 행이 null 배열이 되지 않게). `User.snsConnections` 역관계와 `creator` FK(`ON DELETE RESTRICT`)가 있다.
+- `(platform, external_account_id)` 유일 인덱스는 부분 인덱스가 아니라 해제(`REVOKED`)·`deleted_at`이 있는 행도 센다. 그래서 한 계정을 한 번 연결한 뒤에는 다른 크리에이터가 같은 계정을 연결할 수 없다. 2단계가 해제·재연결 규칙을 정할 때 다시 본다.
+- 저장소 `SnsConnectionsRepository.markStatus('REVOKED')`는 토큰을 지우지 않는다. "삭제 요청이면 토큰을 즉시 지운다"(5.4)는 2단계 서비스가 토큰을 null로 쓰는 메서드를 더해야 한다.
+- `findByAccount`는 봉한 토큰 두 개를 포함한 행 전체를 돌려준다(호출처 없음). 2단계가 쓸 때 필요한 열만 고른다.
+- 1단계는 `instagram_connections`를 건드리지 않았다. 인스타그램의 조회수는 아직 옛 `ViewCountPort` 길로 읽는다(`VIA_LEGACY_VIEW_COUNT = ['INSTAGRAM']`, 3단계에서 비움).
 
 ### 5.7 환경 키 이름 (값은 소유자만, `.env.example`에 이름만)
 
@@ -415,7 +427,7 @@ SNS_OAUTH_REDIRECT_BASE_URL=
 11. **광고 표시는 안내와 자기 확인만 한다.** API로 검증하지 않는다(읽는 필드가 없음).
 12. **이상치는 표시만, 자동 차단 없음.** 상한이 1차 방어.
 13. **어댑터 환경 키 `PLATFORM_METRICS_ADAPTER`, `SNS_CONNECT_ADAPTER`.** 운영에서 fake면 시작을 거부(기존 규칙).
-14. **`ViewCountPort`는 유지하고 구현을 플랫폼 라우터로 바꾼다.** 정산·협업 쪽 서비스 변경을 최소화한다.
+14. **`ViewCountPort`는 유지하고 구현을 플랫폼 라우터로 바꾼다.** 정산·협업 쪽 서비스 변경을 최소화한다. *(1단계에서 달라짐: 래퍼 어댑터를 만들지 않고, `SettlementsService.readViews`·`SubmissionsService`가 `viaSnsMetrics(platform)`으로 새 길(`SnsMetricsService`)과 옛 길(`ViewCountPort`)을 가른다. 인스타그램·네이버 블로그·`platform` null은 옛 길 그대로. 3단계에서 인스타그램을 새 길로 옮길 때 옛 길을 걷어 낸다.)*
 15. **인스타그램 로그인 방식은 Instagram Login.** (Facebook Login은 크리에이터에게 페이지를 요구하고, 파트너십 라벨 게시처럼 Facebook Login에서만 되는 기능은 Cora가 쓰지 않는다.)
 
 ---
@@ -442,11 +454,13 @@ SNS_OAUTH_REDIRECT_BASE_URL=
 | 단계 | 내용 | 규모 | 선행 조건 |
 |---|---|---|---|
 | **0 (월요일 목표)** | 서버 순수 코드 + 시험(DB 불필요): `SnsPlatform`·`PostRef`·`PostMetrics` 타입, `parseSnsPostUrl`(4개 플랫폼 정식 URL) + `link-rules` 확장 시험, `PlatformMetricsPort`·`SnsConnectPort` 추상 클래스와 오류 종류, `FakePlatformMetricsAdapter`·`FakeSnsConnectAdapter`(시나리오 문법), 지표 정규화(`primaryViewsOf`, 플랫폼별 정의 상수, 이상치 판정 함수), `.env.example`에 키 이름 | S~M, 약 하루(조율 세션 허락 뒤) | 허락. DB·앱 영역은 건드리지 않음 |
-| 1 | DB 마이그레이션(5.6) + 저장소 + `ViewCountPort` 래퍼(`PlatformViewCountAdapter`) + `collaborations.platform` 채우기 + 스냅샷 `metrics` 저장 + `needsInstagram` → `needsConnection(format, connections)` 일반화 + 형식 `TIKTOK_VIDEO`·`THREADS_POST` | M, 2~3일 | `cora_test` DB 사용 허락(디스크 부족 53100 해결). 6번 계획·협업 쪽 세션과 파일 겹침 확인 |
-| 2 | 연결 관리: `sns_connections`, 갱신·상태 작업, Meta·TikTok 해제·삭제 콜백 엔드포인트, 암호화 저장 | M, 2~3일 | 1단계 |
-| 3 | 실제 어댑터: 인스타(Instagram Login), 스레드, 틱톡. 하나씩 켠다(`SNS_PLATFORMS_ENABLED`) | 각 M, 코드 약 2일씩 + **심사 대기**(Meta 공식 "일주일 내", Business Verification 기간 불명, 틱톡 며칠~2주) | 소유자의 8장 준비물, 틱톡은 **앱 출시 후** |
+| **1 (완료 2026-11-23~25)** | **실제로 한 것(서버만, 공개 API·앱 불변):** DB 마이그레이션(5.6)과 `SnsConnectionsRepository`, OAuth `state`·PKCE(포트 시그니처 + `oauth-state.ts`), `SnsMetricsModule`·`SnsMetricsService`(`verifyOwned`·`readViews`, 토큰은 `SNS_TOKEN_KEY` 전용 `SecretBox`), 오류 매핑·스냅샷 `metrics`·길 선택 순수 함수, 제출 때 `collaborations.platform`·`post_key` 기록, 틱톡·스레드의 읽기 경로를 정산 `readViews`에 연결하고 스냅샷에 `metrics`(보조 지표·이상치) 저장, 환경 키 4개와 어댑터 등록. **하지 않은 것(뒤 단계로):** `ViewCountPort` 래퍼(대신 `viaSnsMetrics` 분기, Ruling 14 참고), `needsInstagram` → `needsConnection` 일반화(`offers/offer-rules.ts` 그대로), 형식 `TIKTOK_VIDEO`·`THREADS_POST`(2·4단계), 같은 게시물 재사용 금지(2단계), 인스타그램의 새 길 전환(3단계) | M | `cora_test` DB 사용 허락(조율 세션). 허락과 마이그레이션 적용은 2026-11-23, 전체 e2e 확인은 11-25 |
+| 2 | 연결 관리: 연결·해제 엔드포인트, **갱신·상태 작업**(`NEEDS_RECONNECT` 전이, `REVOKED` 때 토큰 null 쓰기), Meta·TikTok 해제·삭제 콜백, `SNS_PLATFORMS_ENABLED` 게이트, 새 형식·링크 규칙·재사용 금지·`verifyOwned` 오류의 409/503 매핑(`sns_connections` 표·암호화 저장소·state/PKCE는 1단계에서 끝) | M, 2~3일 | 1단계 |
+| 3 | 실제 어댑터: 인스타(Instagram Login), 스레드, 틱톡. 하나씩 켠다(`SNS_PLATFORMS_ENABLED`). 인스타그램은 이때 `instagram_connections`를 `sns_connections`로 옮기고 `VIA_LEGACY_VIEW_COUNT`를 비우며 e2e 주소를 `reel/views-N/` 모양으로 옮긴다 | 각 M, 코드 약 2일씩 + **심사 대기**(Meta 공식 "일주일 내", Business Verification 기간 불명, 틱톡 며칠~2주) | 소유자의 8장 준비물, 틱톡은 **앱 출시 후** |
 | 4 | 앱 화면(연결 일반화, 형식 고르기, 링크 제출 안내, F4 문구, 재연결) | L, 캔버스 선행 | 소유자의 캔버스 문구 |
 | 5 | 네이버 블로그 캡처 흐름(D1에 따른 확정 주체, 캡처 요건 안내 문구, 운영 명령 또는 사장님 확인) | S~M | D1 결정, 캔버스 문구 |
+
+**1단계 시험 결과(2026-11-25 확인):** 단위 `yarn jest`(api/) 147 suites 2106 통과, `yarn test:db` 22 suites 236 통과(새 `sns-metrics.db-spec.ts` 포함), `yarn test:e2e` 52 suites 전부 통과(suite 하나씩 순차 실행, 새 `sns-metrics.e2e-spec.ts` 7). `git diff --stat -- api/openapi.json`은 비어 있다. 운영 배포는 3단계 실제 어댑터 전까지 못 한다(운영에서 두 `*_ADAPTER` 키는 `fake`면 가드가, `real`이면 DI 팩토리가 시작을 거부한다).
 
 **월요일(오늘)까지 현실적으로 끝낼 수 있는 것:** 이 설계 문서와 소유자 결정 목록. 구현은 0단계까지(허락 뒤 약 하루).
 **끝낼 수 없는 것:** 실제 API 호출(Meta·TikTok 심사 전에는 일반 크리에이터 연결 불가, 개발 모드는 역할 있는 계정만), DB 변경(허락과 DB 상태 대기), 앱 화면(캔버스 문구 대기), 틱톡(앱스토어 출시 선행), 모든 법률 확인.
@@ -466,14 +480,16 @@ SNS_OAUTH_REDIRECT_BASE_URL=
 
 ## 11. 0단계 구현 뒤 1단계 계획에 반드시 넣을 것 (2026-11-23 최종 검토)
 
+*(1단계 결과: 아래 9개 중 1~4·7·9는 1단계에서 처리했고, 5·6·8은 일부만 처리했다. 처리 범위는 각 항목에 적었다. 상세와 새로 생긴 과제는 1단계 설계 11장과 `.superpowers/sdd/2026-11-23-sns-metrics-tracking/owner-decisions.md`.)*
+
 0단계(포트·가짜 구현·URL 해석·정규화·시험 — 계획 `docs/superpowers/plans/2026-11-23-sns-metrics-tracking.md`)는 Critical·Important 없이 검토를 통과했다. 아래는 **0단계에서 고치지 않았지만 1단계(DB·정산 연결) 계획에 적어야 할 것**이다(검토 원문: `.superpowers/sdd/2026-11-23-sns-metrics-tracking/final-review.md`).
 
-1. **[막힘] 기존 e2e 시나리오.** 지금 e2e는 `?views=4320`, `?views=unavailable`처럼 주소 쿼리로 시나리오를 싣는데(20곳 이상), `parseSnsPostUrl`은 쿼리를 버린다. 인스타그램을 1단계 동안 기존 `FakeViewCountAdapter`로 보내거나, e2e 주소를 `reel/views-4320/` 모양으로 옮긴다(`test/*.e2e-spec.ts`는 다른 세션과 겹치는지 확인). `submittedUrl`에 원문을 둘지 정규화 url을 둘지도 함께 정한다.
-2. **[막힘] `ViewCountPort` 인자로는 `SnsConnection`을 못 만든다.** `isOwnedBy(url, {instagramHandle})`에는 토큰·`externalAccountId`가 없고 `instagram_connections`에 ig-user-id 열이 없다. 포트 인자를 connections로 넓히거나(Ruling 14의 2단계 일을 당김), 인스타그램은 옛 경로를 유지한다. 가게 평소 조회수 `readAccountAverage`는 새 포트에 대응이 없어 래퍼가 옛 어댑터로 넘긴다.
-3. **[막힘·보안] OAuth `state`(CSRF)와 PKCE.** `SnsConnectPort`에 서버가 만든 `state`를 돌려받아 대조할 길과 틱톡 `code_verifier`를 넘길 자리가 없다. 연결 엔드포인트 전에 `beginConnect(platform, creatorId, state, codeChallenge?)`·`completeConnect(platform, creatorId, code, codeVerifier?)`로 고친다(기존 `InstagramPort`도 같은 모양이라 함께 점검).
-4. **[막힘] 오류 → 기존 정산 처리 표.** `SnsMetricUnavailableError`·`views === null`·`primaryViewsOf` null → `ViewCountUnavailableError`(그날 null). `SnsTokenExpiredError` → 같은 오류로 바꿔 3일 캡처 규칙을 태운다(연결 상태 `NEEDS_RECONNECT`는 2단계). `SnsRateLimitedError` → 다시 던져 BullMQ가 재시도(`retryAfterSeconds`는 현 스케줄러가 못 쓴다 — 하루 1회라 무시하되 그렇다고 적는다). 제출 뒤 `SnsPostNotOwnedError`(게시물 삭제·소유 변경)는 설계에 처리가 없다 — 우선 "못 읽음"으로 보내고 소유자 질문으로 남긴다.
-5. **`isAcceptedLink`와 `parseSnsPostUrl`의 불일치:** `m.blog.naver.com`은 parse만 받고, `reel/abc/extra`·블로그 홈은 link-rules만 받는다. 형식이 인스타·틱톡·스레드·네이버일 때는 parse가 기준(null이면 "링크 형식을 확인해 주세요."), 티스토리·쇼츠는 옛 규칙. 호출 쪽이 `trim()`한 뒤 넘긴다.
-6. **`collaborations.post_key`:** 유일성은 `(platform, post_key)`(url은 표시용 — 같은 게시물도 표기가 남는다). 같은 게시물을 다른 협업에 재사용하는 것을 막을지는 소유자 질문. 틱톡 id는 19자리 이상이라 문자열 열. 사장님 화면에 보일 틱톡 url의 `@user`는 사용자가 붙인 값이라 연결 계정 handle로 다시 만든다.
-7. **`ViewSnapshot.metrics`(JSON) 모양:** `observedAt`은 JSON에서 문자열이 되므로 빼거나 ISO로 명시, `views`는 열이 있으니 중복하지 않는다. 읽기·쓰기 함수와 시험. `primaryViewsOf`는 int4 범위(2,147,483,647)를 넘는 값을 null로 본다(0단계 수정 반영).
-8. **모듈 등록·환경 검증:** `PLATFORM_METRICS_ADAPTER`·`SNS_CONNECT_ADAPTER`를 `config/env.ts`와 `assert-no-fakes`에 더하고 `.env.example` 주석을 풀지 정한다. `SNS_PLATFORMS_ENABLED`로 막는 곳은 서비스(parse는 네 플랫폼을 다 받는다). 네이버 블로그는 연결이 없으니 `canReadByApi`로 먼저 가르고 `verifyOwnership`을 부르지 않는다. 다른 모듈이 `integrations/platform-metrics/*`를 직접 import하지 않도록 공개 지점(barrel 또는 `common/`)과 Prisma enum `SnsPlatform`과의 이름 충돌 규칙을 정한다. 3단계의 실제 구현은 플랫폼별 어댑터를 묶는 라우터가 `PlatformMetricsPort`를 구현한다.
-9. **토큰·로그:** 복호화한 `accessToken`을 BullMQ 작업 데이터(Redis)에 넣지 않는다(작업에는 `collaborationId`만). 스케줄러가 `e.message`를 그대로 로그에 남기므로 실제 어댑터 오류 메시지에 응답 본문·URL 쿼리(`access_token=`)·토큰을 싣지 않는 규칙과 시험을 둔다. Instagram Login의 앱 자격(Instagram app ID/secret)이 Meta 앱 ID와 다를 수 있다는 점은 3단계에서 문서로 확인해 `.env.example` 주석에 적는다. 이상치 함수(`detectViewAnomalies`)는 소수 `usualViews`에 `Error`를 던지므로 호출부가 반올림하고 정산을 막지 않게 try/catch로 감싼다. 가짜 틱톡 refresh가 access token을 바꾸지 않는 점(원자적 저장 시험 때 보강), `readMetrics`의 `notmine` 처리, 시나리오 정규식의 단어 경계는 필요해질 때 고친다.
+1. **[막힘] 기존 e2e 시나리오.** 지금 e2e는 `?views=4320`, `?views=unavailable`처럼 주소 쿼리로 시나리오를 싣는데(20곳 이상), `parseSnsPostUrl`은 쿼리를 버린다. 인스타그램을 1단계 동안 기존 `FakeViewCountAdapter`로 보내거나, e2e 주소를 `reel/views-4320/` 모양으로 옮긴다(`test/*.e2e-spec.ts`는 다른 세션과 겹치는지 확인). `submittedUrl`에 원문을 둘지 정규화 url을 둘지도 함께 정한다. **(1단계에서 처리: 인스타그램은 옛 `FakeViewCountAdapter` 길을 유지하고 기존 e2e를 한 줄도 바꾸지 않음. `submittedUrl`은 trim한 원문 그대로.)**
+2. **[막힘] `ViewCountPort` 인자로는 `SnsConnection`을 못 만든다.** `isOwnedBy(url, {instagramHandle})`에는 토큰·`externalAccountId`가 없고 `instagram_connections`에 ig-user-id 열이 없다. 포트 인자를 connections로 넓히거나(Ruling 14의 2단계 일을 당김), 인스타그램은 옛 경로를 유지한다. 가게 평소 조회수 `readAccountAverage`는 새 포트에 대응이 없어 래퍼가 옛 어댑터로 넘긴다. **(1단계에서 처리: 인스타그램은 옛 경로 유지. `readAccountAverage`도 옛 어댑터 그대로.)**
+3. **[막힘·보안] OAuth `state`(CSRF)와 PKCE.** `SnsConnectPort`에 서버가 만든 `state`를 돌려받아 대조할 길과 틱톡 `code_verifier`를 넘길 자리가 없다. 연결 엔드포인트 전에 `beginConnect(platform, creatorId, state, codeChallenge?)`·`completeConnect(platform, creatorId, code, codeVerifier?)`로 고친다(기존 `InstagramPort`도 같은 모양이라 함께 점검). **(1단계에서 처리: `SnsConnectPort` 시그니처에 `{ state, codeChallenge? }`·`{ code, codeVerifier? }`를 더했고 서명된 `state`·PKCE는 `api/src/sns-metrics/oauth-state.ts`. 기존 `InstagramPort`는 고치지 않았다 — 3단계에서 합친다.)**
+4. **[막힘] 오류 → 기존 정산 처리 표.** `SnsMetricUnavailableError`·`views === null`·`primaryViewsOf` null → `ViewCountUnavailableError`(그날 null). `SnsTokenExpiredError` → 같은 오류로 바꿔 3일 캡처 규칙을 태운다(연결 상태 `NEEDS_RECONNECT`는 2단계). `SnsRateLimitedError` → 다시 던져 BullMQ가 재시도(`retryAfterSeconds`는 현 스케줄러가 못 쓴다 — 하루 1회라 무시하되 그렇다고 적는다). 제출 뒤 `SnsPostNotOwnedError`(게시물 삭제·소유 변경)는 설계에 처리가 없다 — 우선 "못 읽음"으로 보내고 소유자 질문으로 남긴다. **(1단계에서 처리: `view-read-errors.ts`와 `SnsMetricsService`. `SnsPostNotOwnedError`는 "못 읽음"으로 보내고 알림은 만들지 않았다 — 소유자 확인거리 E3.)**
+5. **`isAcceptedLink`와 `parseSnsPostUrl`의 불일치:** `m.blog.naver.com`은 parse만 받고, `reel/abc/extra`·블로그 홈은 link-rules만 받는다. 형식이 인스타·틱톡·스레드·네이버일 때는 parse가 기준(null이면 "링크 형식을 확인해 주세요."), 티스토리·쇼츠는 옛 규칙. 호출 쪽이 `trim()`한 뒤 넘긴다. **(1단계에서 일부 처리: 제출은 `isAcceptedLink`가 먼저이고 `parseSnsPostUrl`은 `platform`·`post_key`를 얻는 데만 쓴다. parse가 null이어도 제출을 막지 않고 두 열을 null로 둔다. parse를 기준으로 바꾸는 것은 새 형식과 함께 2단계, 정리는 3단계.)**
+6. **`collaborations.post_key`:** 유일성은 `(platform, post_key)`(url은 표시용 — 같은 게시물도 표기가 남는다). 같은 게시물을 다른 협업에 재사용하는 것을 막을지는 소유자 질문. 틱톡 id는 19자리 이상이라 문자열 열. 사장님 화면에 보일 틱톡 url의 `@user`는 사용자가 붙인 값이라 연결 계정 handle로 다시 만든다. **(1단계에서 일부 처리: 열과 `(platform, post_key)` 평범한 인덱스만 만들었다. 유일 제약·재사용 금지와 틱톡 url의 handle 재구성은 하지 않았다 — 2단계.)**
+7. **`ViewSnapshot.metrics`(JSON) 모양:** `observedAt`은 JSON에서 문자열이 되므로 빼거나 ISO로 명시, `views`는 열이 있으니 중복하지 않는다. 읽기·쓰기 함수와 시험. `primaryViewsOf`는 int4 범위(2,147,483,647)를 넘는 값을 null로 본다(0단계 수정 반영). **(1단계에서 처리: `snapshot-metrics.ts`의 `buildSnapshotMetrics`·`parseSnapshotMetrics`. `observedAt`·`views`는 넣지 않는다.)**
+8. **모듈 등록·환경 검증:** `PLATFORM_METRICS_ADAPTER`·`SNS_CONNECT_ADAPTER`를 `config/env.ts`와 `assert-no-fakes`에 더하고 `.env.example` 주석을 풀지 정한다. `SNS_PLATFORMS_ENABLED`로 막는 곳은 서비스(parse는 네 플랫폼을 다 받는다). 네이버 블로그는 연결이 없으니 `canReadByApi`로 먼저 가르고 `verifyOwnership`을 부르지 않는다. 다른 모듈이 `integrations/platform-metrics/*`를 직접 import하지 않도록 공개 지점(barrel 또는 `common/`)과 Prisma enum `SnsPlatform`과의 이름 충돌 규칙을 정한다. 3단계의 실제 구현은 플랫폼별 어댑터를 묶는 라우터가 `PlatformMetricsPort`를 구현한다. **(1단계에서 일부 처리: 두 `*_ADAPTER`·`SNS_PLATFORMS_ENABLED`·`SNS_TOKEN_KEY`를 `config/env.ts`에, 어댑터를 `integrations.module.ts`에 등록했고 barrel `index.ts`와 `PrismaSnsPlatform` 별칭 규칙을 정했다. `.env.example`의 키는 주석 상태 그대로(개발 기본값은 코드가 채움). `SNS_PLATFORMS_ENABLED`는 시작 때 검증만 하고 서비스가 아직 읽어 막지 않는다 — 2단계 게이트. 인스타그램·블로그의 `canReadByApi` 가르기는 `viaSnsMetrics`.)**
+9. **토큰·로그:** 복호화한 `accessToken`을 BullMQ 작업 데이터(Redis)에 넣지 않는다(작업에는 `collaborationId`만). 스케줄러가 `e.message`를 그대로 로그에 남기므로 실제 어댑터 오류 메시지에 응답 본문·URL 쿼리(`access_token=`)·토큰을 싣지 않는 규칙과 시험을 둔다. Instagram Login의 앱 자격(Instagram app ID/secret)이 Meta 앱 ID와 다를 수 있다는 점은 3단계에서 문서로 확인해 `.env.example` 주석에 적는다. 이상치 함수(`detectViewAnomalies`)는 소수 `usualViews`에 `Error`를 던지므로 호출부가 반올림하고 정산을 막지 않게 try/catch로 감싼다. 가짜 틱톡 refresh가 access token을 바꾸지 않는 점(원자적 저장 시험 때 보강), `readMetrics`의 `notmine` 처리, 시나리오 정규식의 단어 경계는 필요해질 때 고친다. **(1단계에서 처리: 토큰은 `SnsMetricsService` 함수 안에서만 복호화하고 작업 데이터에는 `collaborationId`만, 오류는 종류 이름만 싣는 `SnsReadFailedError`, 이상치는 try/catch로 감싸 정산을 막지 않음. 가짜 틱톡 refresh의 access 변경·`notmine`·시나리오 단어 경계도 반영. `usualViews`는 스냅샷 시점에 넣지 않아 반올림 문제는 3단계 `SPIKE_VS_USUAL`로 넘어감.)**
