@@ -127,6 +127,9 @@ Class | Method | HTTP request | Description
 *InstagramApi* | [**getInstagramConnection**](doc//InstagramApi.md#getinstagramconnection) | **GET** /instagram/connection | 
 *InstagramApi* | [**importInstagramPosts**](doc//InstagramApi.md#importinstagramposts) | **POST** /instagram/posts/import | 고른 게시물의 파일을 서버로 복사하고 대표 게시물 초안을 돌려준다(저장은 PUT /creators/me/featured-posts)
 *InstagramApi* | [**listInstagramPosts**](doc//InstagramApi.md#listinstagramposts) | **GET** /instagram/posts | 연동한 인스타그램 계정의 게시물 목록(연동이 없으면 404)
+*KeepApi* | [**createReconnectGreeting**](doc//KeepApi.md#createreconnectgreeting) | **POST** /keep-entries/{id}/greeting | 재협업 인사 글을 만든다. 글만 돌려주고 메시지는 보내지 않는다(대화방 입력란에 넣고 보내기는 본인이 누른다). 대화방이 닫혔으면 409, 하루(한국 날짜) 10번을 넘으면 429, 글을 만들지 못하면 409.
+*KeepApi* | [**listKeepEntries**](doc//KeepApi.md#listkeepentries) | **GET** /keep-entries | 내 보관함(끝난 협업). 내 줄만, 끝난 지 최근인 것부터. tab으로 전체·완료한 협업·무산된 상대를 거른다.
+*KeepApi* | [**updateKeepEntry**](doc//KeepApi.md#updatekeepentry) | **PATCH** /keep-entries/{id} | 내 보관함 줄의 다음에 가능한 날과 희망 제작비를 고친다(완료한 줄도 된다). 남의 줄은 404.
 *NotificationSettingsApi* | [**getNotificationSettings**](doc//NotificationSettingsApi.md#getnotificationsettings) | **GET** /me/notification-settings | 
 *NotificationSettingsApi* | [**putNotificationSettings**](doc//NotificationSettingsApi.md#putnotificationsettings) | **PUT** /me/notification-settings | 
 *NotificationsApi* | [**countUnreadNotifications**](doc//NotificationsApi.md#countunreadnotifications) | **GET** /notifications/unread-count | 
@@ -313,6 +316,14 @@ Class | Method | HTTP request | Description
  - [InterestCardModel](doc//InterestCardModel.md)
  - [InterestState](doc//InterestState.md)
  - [InterestTab](doc//InterestTab.md)
+ - [KeepCounterpartKind](doc//KeepCounterpartKind.md)
+ - [KeepCounterpartModel](doc//KeepCounterpartModel.md)
+ - [KeepDropReason](doc//KeepDropReason.md)
+ - [KeepEntriesTab](doc//KeepEntriesTab.md)
+ - [KeepEntryModel](doc//KeepEntryModel.md)
+ - [KeepKind](doc//KeepKind.md)
+ - [KeepNextActionKind](doc//KeepNextActionKind.md)
+ - [KeepNextActionModel](doc//KeepNextActionModel.md)
  - [ManualBranchDto](doc//ManualBranchDto.md)
  - [ManualStoreDto](doc//ManualStoreDto.md)
  - [MarkReadDto](doc//MarkReadDto.md)
@@ -382,6 +393,7 @@ Class | Method | HTTP request | Description
  - [RecommendedApplicantModel](doc//RecommendedApplicantModel.md)
  - [RecommendedApplicantsModel](doc//RecommendedApplicantsModel.md)
  - [RecommendedSource](doc//RecommendedSource.md)
+ - [ReconnectGreetingModel](doc//ReconnectGreetingModel.md)
  - [ReplaceFeaturedPostsDto](doc//ReplaceFeaturedPostsDto.md)
  - [ReportCreatedModel](doc//ReportCreatedModel.md)
  - [ReportReason](doc//ReportReason.md)
@@ -439,6 +451,7 @@ Class | Method | HTTP request | Description
  - [UndoneDecisionModel](doc//UndoneDecisionModel.md)
  - [UnreadCountModel](doc//UnreadCountModel.md)
  - [UpdateCampaignDto](doc//UpdateCampaignDto.md)
+ - [UpdateKeepEntryDto](doc//UpdateKeepEntryDto.md)
  - [UpdateNotificationSettingsDto](doc//UpdateNotificationSettingsDto.md)
  - [UpdateRoleDto](doc//UpdateRoleDto.md)
  - [UpdateStoreDto](doc//UpdateStoreDto.md)

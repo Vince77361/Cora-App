@@ -140,6 +140,43 @@ describe('retrospective privacy', () => {
     expect(theirs.goodPoints).toEqual(['QUALITY']);
   });
 
+  it('keeps my keep values out of the counterpart keep list', async () => {
+    const { id } = await settledBrandCollaboration(app, prisma);
+    // 크리에이터만 회고를 남기고 보관함 줄을 고친다. 브랜드의 보관함에는 그 값이 없다.
+    await request(server)
+      .put(`/collaborations/${id}/retrospective`)
+      .set(authCreator)
+      .send(RETRO)
+      .expect(200);
+    const [mine] = (
+      await request(server).get('/keep-entries').set(authCreator).expect(200)
+    ).body as { id: string; hopeFee: number | null; availableFrom: string }[];
+    expect(mine).toMatchObject({ hopeFee: Number(FEE), availableFrom: DAY });
+    await request(server)
+      .patch(`/keep-entries/${mine.id}`)
+      .set(authCreator)
+      .send({ hopeFee: Number(FEE) })
+      .expect(200);
+    expectNoValues(
+      await Promise.all([
+        read('/keep-entries', authBrand),
+        read('/keep-entries?tab=completed', authBrand),
+        read('/keep-entries?tab=dropped', authBrand),
+        read(`/keep-entries/${mine.id}`, authBrand),
+      ]),
+    );
+    // 브랜드가 크리에이터의 줄을 고치려 해도 404이고 값이 바뀌지 않는다.
+    await request(server)
+      .patch(`/keep-entries/${mine.id}`)
+      .set(authBrand)
+      .send({ hopeFee: 10000 })
+      .expect(404);
+    expect(
+      (await prisma.keepEntry.findUniqueOrThrow({ where: { id: mine.id } }))
+        .hopeFee,
+    ).toBe(Number(FEE));
+  });
+
   it('never returns the counterpart values on a store collaboration either', async () => {
     const settled = await settledStoreCollaboration(app, prisma);
     // 사장님(user-b)만 회고를 남긴다. 크리에이터(user-a)에게는 아무 값도 가지 않는다.

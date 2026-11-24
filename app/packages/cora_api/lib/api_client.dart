@@ -436,6 +436,22 @@ class ApiClient {
           return InterestStateTypeTransformer().decode(value);
         case 'InterestTab':
           return InterestTabTypeTransformer().decode(value);
+        case 'KeepCounterpartKind':
+          return KeepCounterpartKindTypeTransformer().decode(value);
+        case 'KeepCounterpartModel':
+          return KeepCounterpartModel.fromJson(value);
+        case 'KeepDropReason':
+          return KeepDropReasonTypeTransformer().decode(value);
+        case 'KeepEntriesTab':
+          return KeepEntriesTabTypeTransformer().decode(value);
+        case 'KeepEntryModel':
+          return KeepEntryModel.fromJson(value);
+        case 'KeepKind':
+          return KeepKindTypeTransformer().decode(value);
+        case 'KeepNextActionKind':
+          return KeepNextActionKindTypeTransformer().decode(value);
+        case 'KeepNextActionModel':
+          return KeepNextActionModel.fromJson(value);
         case 'ManualBranchDto':
           return ManualBranchDto.fromJson(value);
         case 'ManualStoreDto':
@@ -574,6 +590,8 @@ class ApiClient {
           return RecommendedApplicantsModel.fromJson(value);
         case 'RecommendedSource':
           return RecommendedSourceTypeTransformer().decode(value);
+        case 'ReconnectGreetingModel':
+          return ReconnectGreetingModel.fromJson(value);
         case 'ReplaceFeaturedPostsDto':
           return ReplaceFeaturedPostsDto.fromJson(value);
         case 'ReportCreatedModel':
@@ -688,6 +706,8 @@ class ApiClient {
           return UnreadCountModel.fromJson(value);
         case 'UpdateCampaignDto':
           return UpdateCampaignDto.fromJson(value);
+        case 'UpdateKeepEntryDto':
+          return UpdateKeepEntryDto.fromJson(value);
         case 'UpdateNotificationSettingsDto':
           return UpdateNotificationSettingsDto.fromJson(value);
         case 'UpdateRoleDto':

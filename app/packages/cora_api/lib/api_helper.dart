@@ -160,6 +160,21 @@ String parameterToString(dynamic value) {
   if (value is InterestTab) {
     return InterestTabTypeTransformer().encode(value).toString();
   }
+  if (value is KeepCounterpartKind) {
+    return KeepCounterpartKindTypeTransformer().encode(value).toString();
+  }
+  if (value is KeepDropReason) {
+    return KeepDropReasonTypeTransformer().encode(value).toString();
+  }
+  if (value is KeepEntriesTab) {
+    return KeepEntriesTabTypeTransformer().encode(value).toString();
+  }
+  if (value is KeepKind) {
+    return KeepKindTypeTransformer().encode(value).toString();
+  }
+  if (value is KeepNextActionKind) {
+    return KeepNextActionKindTypeTransformer().encode(value).toString();
+  }
   if (value is MatchReason) {
     return MatchReasonTypeTransformer().encode(value).toString();
   }

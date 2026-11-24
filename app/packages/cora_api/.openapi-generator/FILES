@@ -134,6 +134,15 @@ doc/InstagramPostModel.md
 doc/InterestCardModel.md
 doc/InterestState.md
 doc/InterestTab.md
+doc/KeepApi.md
+doc/KeepCounterpartKind.md
+doc/KeepCounterpartModel.md
+doc/KeepDropReason.md
+doc/KeepEntriesTab.md
+doc/KeepEntryModel.md
+doc/KeepKind.md
+doc/KeepNextActionKind.md
+doc/KeepNextActionModel.md
 doc/ManualBranchDto.md
 doc/ManualStoreDto.md
 doc/MarkReadDto.md
@@ -212,6 +221,7 @@ doc/RecommendationsApi.md
 doc/RecommendedApplicantModel.md
 doc/RecommendedApplicantsModel.md
 doc/RecommendedSource.md
+doc/ReconnectGreetingModel.md
 doc/ReplaceFeaturedPostsDto.md
 doc/ReportCreatedModel.md
 doc/ReportReason.md
@@ -276,6 +286,7 @@ doc/TrialSideModel.md
 doc/UndoneDecisionModel.md
 doc/UnreadCountModel.md
 doc/UpdateCampaignDto.md
+doc/UpdateKeepEntryDto.md
 doc/UpdateNotificationSettingsDto.md
 doc/UpdateRoleDto.md
 doc/UpdateStoreDto.md
@@ -319,6 +330,7 @@ lib/api/drafts_api.dart
 lib/api/guides_api.dart
 lib/api/health_api.dart
 lib/api/instagram_api.dart
+lib/api/keep_api.dart
 lib/api/notification_settings_api.dart
 lib/api/notifications_api.dart
 lib/api/offers_api.dart
@@ -463,6 +475,14 @@ lib/model/instagram_post_model.dart
 lib/model/interest_card_model.dart
 lib/model/interest_state.dart
 lib/model/interest_tab.dart
+lib/model/keep_counterpart_kind.dart
+lib/model/keep_counterpart_model.dart
+lib/model/keep_drop_reason.dart
+lib/model/keep_entries_tab.dart
+lib/model/keep_entry_model.dart
+lib/model/keep_kind.dart
+lib/model/keep_next_action_kind.dart
+lib/model/keep_next_action_model.dart
 lib/model/manual_branch_dto.dart
 lib/model/manual_store_dto.dart
 lib/model/mark_read_dto.dart
@@ -532,6 +552,7 @@ lib/model/received_offer_tab.dart
 lib/model/recommended_applicant_model.dart
 lib/model/recommended_applicants_model.dart
 lib/model/recommended_source.dart
+lib/model/reconnect_greeting_model.dart
 lib/model/replace_featured_posts_dto.dart
 lib/model/report_created_model.dart
 lib/model/report_reason.dart
@@ -589,6 +610,7 @@ lib/model/trial_side_model.dart
 lib/model/undone_decision_model.dart
 lib/model/unread_count_model.dart
 lib/model/update_campaign_dto.dart
+lib/model/update_keep_entry_dto.dart
 lib/model/update_notification_settings_dto.dart
 lib/model/update_role_dto.dart
 lib/model/update_store_dto.dart
@@ -744,6 +766,15 @@ test/instagram_post_model_test.dart
 test/interest_card_model_test.dart
 test/interest_state_test.dart
 test/interest_tab_test.dart
+test/keep_api_test.dart
+test/keep_counterpart_kind_test.dart
+test/keep_counterpart_model_test.dart
+test/keep_drop_reason_test.dart
+test/keep_entries_tab_test.dart
+test/keep_entry_model_test.dart
+test/keep_kind_test.dart
+test/keep_next_action_kind_test.dart
+test/keep_next_action_model_test.dart
 test/manual_branch_dto_test.dart
 test/manual_store_dto_test.dart
 test/mark_read_dto_test.dart
@@ -822,6 +853,7 @@ test/recommendations_api_test.dart
 test/recommended_applicant_model_test.dart
 test/recommended_applicants_model_test.dart
 test/recommended_source_test.dart
+test/reconnect_greeting_model_test.dart
 test/replace_featured_posts_dto_test.dart
 test/report_created_model_test.dart
 test/report_reason_test.dart
@@ -886,6 +918,7 @@ test/trial_side_model_test.dart
 test/undone_decision_model_test.dart
 test/unread_count_model_test.dart
 test/update_campaign_dto_test.dart
+test/update_keep_entry_dto_test.dart
 test/update_notification_settings_dto_test.dart
 test/update_role_dto_test.dart
 test/update_store_dto_test.dart

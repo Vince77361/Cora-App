@@ -3540,6 +3540,209 @@
         ],
         "type": "string"
       },
+      "KeepCounterpartKind": {
+        "description": "상대가 가게(사장님), 브랜드, 크리에이터 중 누구인가. 크리에이터의 줄이면 STORE 또는 BRAND, 맡긴 쪽의 줄이면 CREATOR.",
+        "enum": [
+          "STORE",
+          "BRAND",
+          "CREATOR"
+        ],
+        "type": "string"
+      },
+      "KeepCounterpartModel": {
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KeepCounterpartKind"
+              }
+            ],
+            "description": "상대가 가게(사장님), 브랜드, 크리에이터 중 누구인가. 크리에이터의 줄이면 STORE 또는 BRAND, 맡긴 쪽의 줄이면 CREATOR."
+          },
+          "name": {
+            "description": "가게 이름, 브랜드 이름, 크리에이터의 활동 이름. 프로필이 지워졌으면 역할 이름.",
+            "type": "string"
+          },
+          "photoUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "userId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "kind",
+          "name",
+          "photoUrl"
+        ],
+        "type": "object"
+      },
+      "KeepDropReason": {
+        "description": "무산 사유. 그만둔 본인의 줄에만 고른 사유가 있고 상대의 줄은 ENDED_BY_OTHER다. 완료한 협업이면 null.",
+        "enum": [
+          "SCHEDULE",
+          "BUDGET",
+          "DIRECTION",
+          "OTHER",
+          "ENDED_BY_OTHER",
+          "CANCELLED_IN_PROGRESS",
+          "MISSED_DEADLINE",
+          "HALTED_REFUND"
+        ],
+        "type": "string"
+      },
+      "KeepEntriesTab": {
+        "enum": [
+          "all",
+          "completed",
+          "dropped"
+        ],
+        "type": "string"
+      },
+      "KeepEntryModel": {
+        "properties": {
+          "availableFrom": {
+            "description": "다음에 가능한 날(YYYY-MM-DD).",
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          },
+          "canMakeGreeting": {
+            "description": "재협업 메시지를 만들 수 있다. 대화방이 닫혔으면(차단 등) false.",
+            "type": "boolean"
+          },
+          "collaborationId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "contextLabel": {
+            "description": "어떤 협업이었는지 한 줄(캠페인 한 줄, 가게 협업은 가게 이름). 상태 문구에는 쓰지 않는다.",
+            "type": "string"
+          },
+          "conversationId": {
+            "description": "그 협업의 대화방.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "counterpart": {
+            "$ref": "#/components/schemas/KeepCounterpartModel"
+          },
+          "dropReason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KeepDropReason"
+              }
+            ],
+            "description": "무산 사유. 그만둔 본인의 줄에만 고른 사유가 있고 상대의 줄은 ENDED_BY_OTHER다. 완료한 협업이면 null.",
+            "nullable": true
+          },
+          "endedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "hasContract": {
+            "description": "체결된 계약이 있어 \"계약 보기\"를 열 수 있다.",
+            "type": "boolean"
+          },
+          "hasRetrospective": {
+            "description": "내가 이 협업에 회고를 남겼다.",
+            "type": "boolean"
+          },
+          "hopeFee": {
+            "description": "희망 제작비(원). 1만 원 단위.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KeepKind"
+              }
+            ],
+            "description": "COMPLETED: 완료한 협업, DROPPED: 무산된 상대."
+          },
+          "nextAction": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KeepNextActionModel"
+              }
+            ],
+            "description": "줄에서 바로 할 수 있는 다음 걸음. 상대가 보이지 않거나(차단 등) 열린 오퍼·지원·끝나지 않은 협업이 있거나 진행 중인 캠페인이 없으면 null.",
+            "nullable": true,
+            "type": "object"
+          },
+          "wantAgain": {
+            "description": "회고에서 고른 답. \"새 제안 만들기\"면 true, \"이번만 할래요\"면 false, 회고가 없으면 null.",
+            "nullable": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "collaborationId",
+          "kind",
+          "dropReason",
+          "hasRetrospective",
+          "wantAgain",
+          "counterpart",
+          "contextLabel",
+          "availableFrom",
+          "hopeFee",
+          "endedAt",
+          "hasContract",
+          "conversationId",
+          "canMakeGreeting",
+          "nextAction"
+        ],
+        "type": "object"
+      },
+      "KeepKind": {
+        "description": "COMPLETED: 완료한 협업, DROPPED: 무산된 상대.",
+        "enum": [
+          "COMPLETED",
+          "DROPPED"
+        ],
+        "type": "string"
+      },
+      "KeepNextActionKind": {
+        "description": "SEND_OFFER: 사장님이 오퍼 보내기, LIKE_CREATOR: 브랜드가 관심 보내기, APPLY_STORE: 크리에이터가 가게에 지원하기, LIKE_CAMPAIGN: 크리에이터가 브랜드의 진행 중인 캠페인에 관심 보내기.",
+        "enum": [
+          "SEND_OFFER",
+          "LIKE_CREATOR",
+          "APPLY_STORE",
+          "LIKE_CAMPAIGN"
+        ],
+        "type": "string"
+      },
+      "KeepNextActionModel": {
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KeepNextActionKind"
+              }
+            ],
+            "description": "SEND_OFFER: 사장님이 오퍼 보내기, LIKE_CREATOR: 브랜드가 관심 보내기, APPLY_STORE: 크리에이터가 가게에 지원하기, LIKE_CAMPAIGN: 크리에이터가 브랜드의 진행 중인 캠페인에 관심 보내기."
+          },
+          "targetId": {
+            "description": "SEND_OFFER·LIKE_CREATOR는 크리에이터, APPLY_STORE는 가게, LIKE_CAMPAIGN은 캠페인의 id.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "targetId"
+        ],
+        "type": "object"
+      },
       "ManualBranchDto": {
         "properties": {
           "label": {
@@ -5643,6 +5846,23 @@
         ],
         "type": "string"
       },
+      "ReconnectGreetingModel": {
+        "properties": {
+          "conversationId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "text": {
+            "description": "대화방 입력란에 넣을 인사 글(300자 이내). 서버는 이 글을 보내지 않는다. 무산 사유는 들어가지 않는다.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversationId",
+          "text"
+        ],
+        "type": "object"
+      },
       "ReplaceFeaturedPostsDto": {
         "properties": {
           "items": {
@@ -7207,6 +7427,24 @@
                 "$ref": "#/components/schemas/ProductTrialDays"
               }
             ]
+          }
+        },
+        "type": "object"
+      },
+      "UpdateKeepEntryDto": {
+        "properties": {
+          "availableFrom": {
+            "description": "다음에 가능한 날(YYYY-MM-DD). 한국 날짜로 오늘 이후여야 한다. 이미 저장돼 있는 값과 같으면 지난 날짜여도 그대로 둘 수 있다.",
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          },
+          "hopeFee": {
+            "description": "희망 제작비(원). 1만 원 단위.",
+            "maximum": 10000000,
+            "minimum": 10000,
+            "nullable": true,
+            "type": "integer"
           }
         },
         "type": "object"
@@ -10929,6 +11167,128 @@
         "summary": "고른 게시물의 파일을 서버로 복사하고 대표 게시물 초안을 돌려준다(저장은 PUT /creators/me/featured-posts)",
         "tags": [
           "Instagram"
+        ]
+      }
+    },
+    "/keep-entries": {
+      "get": {
+        "operationId": "listKeepEntries",
+        "parameters": [
+          {
+            "description": "all(기본): 이번만 할래요를 고른 완료 줄을 뺀 전체, completed: 완료한 협업, dropped: 무산된 상대.",
+            "in": "query",
+            "name": "tab",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/KeepEntriesTab"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/KeepEntryModel"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "내 보관함(끝난 협업). 내 줄만, 끝난 지 최근인 것부터. tab으로 전체·완료한 협업·무산된 상대를 거른다.",
+        "tags": [
+          "Keep"
+        ]
+      }
+    },
+    "/keep-entries/{id}": {
+      "patch": {
+        "operationId": "updateKeepEntry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKeepEntryDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepEntryModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "내 보관함 줄의 다음에 가능한 날과 희망 제작비를 고친다(완료한 줄도 된다). 남의 줄은 404.",
+        "tags": [
+          "Keep"
+        ]
+      }
+    },
+    "/keep-entries/{id}/greeting": {
+      "post": {
+        "operationId": "createReconnectGreeting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconnectGreetingModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "재협업 인사 글을 만든다. 글만 돌려주고 메시지는 보내지 않는다(대화방 입력란에 넣고 보내기는 본인이 누른다). 대화방이 닫혔으면 409, 하루(한국 날짜) 10번을 넘으면 429, 글을 만들지 못하면 409.",
+        "tags": [
+          "Keep"
         ]
       }
     },
