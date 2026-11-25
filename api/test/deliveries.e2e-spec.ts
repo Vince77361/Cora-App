@@ -369,10 +369,19 @@ describe('delivery confirmation', () => {
         confirm(s.collaborationId),
         deliveries.autoConfirm(s.collaborationId),
       ]);
-      // 어느 쪽이 이겨도 사장님에게는 확인된 결과를 보여 준다(200). 진 쪽은 아무것도 만들지 않는다.
-      expect(res.status).toBe(200);
+      // 이긴 쪽은 하나뿐이다. 누가 이겼는지는 타이밍이 정하므로 응답이 아니라 상태로 본다:
+      // 사장님이 이기면 200 + COMMISSIONER, 자동 확인이 이기면 사장님은 409 + AUTO다.
+      expect([200, 409]).toContain(res.status);
       expect(['confirmed', 'skipped']).toContain(auto);
-      expect((await rowOf(s.collaborationId))?.status).toBe('CONFIRMED');
+      const row = await rowOf(s.collaborationId);
+      expect(row?.status).toBe('CONFIRMED');
+      if (res.status === 200) {
+        expect(row?.confirmedBy).toBe('COMMISSIONER');
+        expect(auto).toBe('skipped');
+      } else {
+        expect(row?.confirmedBy).toBe('AUTO');
+        expect(auto).toBe('confirmed');
+      }
       expect((await collaborationOf(s.collaborationId)).stage).toBe('SETTLED');
       expect(await entriesOf(s.collaborationId)).toHaveLength(2);
       expect(

@@ -104,13 +104,10 @@ export class DeliveriesService {
       collaborationId,
       'COMMISSIONER',
     );
-    if (outcome === 'confirmed') {
-      await this.afterConfirmed(collaborationId, 'COMMISSIONER');
-      return;
-    }
-    // 자동 확인이 먼저 이겼다면 원하던 결과이니 성공으로 둔다. 그 밖(멈춤 등)이면 409다.
-    const after = await this.repository.find(collaborationId);
-    if (after?.status !== 'CONFIRMED') throw this.cannotConfirm();
+    // 자동 확인이 먼저 이겼거나 그사이 멈췄다면 진 쪽이다. 읽은 시점에 따라 응답이 달라지지 않게
+    // 진 쪽은 항상 409다(이미 확인된 뒤의 두 번째 누름과 같다).
+    if (outcome === 'lost') throw this.cannotConfirm();
+    await this.afterConfirmed(collaborationId, 'COMMISSIONER');
   }
 
   // delivery-auto-confirm 작업과 정산 관문·읽을 때 확인이 부르는 같은 길(confirmed_by = AUTO).
