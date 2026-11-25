@@ -229,7 +229,7 @@ Ruling: 병렬 실행을 기본으로 허용하지 않고 `migrate dev`를 금�
 **Interfaces (설계 4장 W3~W6·W8):**
 - `GET /admin/api/todo` → 묶음 여섯(멈춘 협업, 미처리 신고, `DISPUTED` 정산, `UNCONFIRMED`+`CAPTURE` 정산, 실패·지급일 지난 지급, `PENDING`·`FAILED` 환급) 각각 `{ count, items(최대 20) }`.
 - `GET /admin/api/collaborations?stage=&q=&cursor=` → 50개씩. 칸: `id, kind, stage, stageLabel, title(가게·캠페인 이름), escrowAmount, dueAt, updatedAt`. `q`는 uuid 앞부분 일치만(다른 검색 없음).
-- `GET /admin/api/collaborations/:id` → `{ row, showLines: string[], audit: AuditRow[], conversationId | null }`. `showLines`는 `OpsRunner.execute`(`show`, 읽기 전용)의 출력 그대로.
+- `GET /admin/api/collaborations/:id` → `{ row, haltedReason | null, showLines: string[], audit: AuditRow[], conversationId | null }`(`haltedReason`은 W5가 납품 이의 버튼을 그릴지 정하는 근거). `showLines`는 `OpsRunner.execute`(`show`, 읽기 전용)의 출력 그대로.
 - `GET /admin/api/reports?resolved=false|true&cursor=` → `{ id, createdAt, targetKind, reason, collaborationId | null, detail | null }`. `detail`(신고자 글)은 OPERATOR 이상에게만, VIEWER에게는 null.
 - `GET /admin/api/audit-logs?cursor=` → 최근부터 100개.
 - 응답에 전화번호·이메일·계좌·주소를 넣지 않는다. 사람은 표시 이름과 id 앞 8자만.
@@ -252,8 +252,8 @@ Ruling: 병렬 실행을 기본으로 허용하지 않고 `migrate dev`를 금�
 - Test: `api/test/admin-commands.e2e-spec.ts`
 
 **Interfaces:**
-- `admin-roles.ts`: `ROLE_COMMANDS: Record<OperatorRole, ReadonlySet<string>>`(설계 3.7 표 그대로), `MONEY_COMMANDS`(설계 3.8의 여섯), `canRun(role, name)`, `needsStepUp(name)`.
-- `GET /admin/api/commands` → 이 운영자가 실행할 수 있는 명령만 `{ name, summary, readOnly, flags, needsStepUp }`(`cliOnly` 제외).
+- `admin-roles.ts`: `ROLE_COMMANDS: Record<OperatorRole, ReadonlySet<string>>`(설계 3.7 표 그대로 — 다른 묶음이 만드는 `resolve-delivery`는 `ADMIN`, `clear-creator-text`는 `OPERATOR`로 미리 올린다. 아직 명령이 없어도 표에는 둔다), `MONEY_COMMANDS`(설계 3.8의 일곱: 기존 여섯 + `resolve-delivery`), `canRun(role, name)`, `needsStepUp(name)`.
+- `GET /admin/api/commands` → 이 운영자가 실행할 수 있는 명령만 `{ name, summary, readOnly, flags, needsStepUp }`(`cliOnly` 제외). 역할 표에는 있지만 `COMMAND_SPECS`에 아직 없는 명령은 목록에 나오지 않는다(웹이 버튼을 그리지 않는 근거).
 - `POST /admin/api/commands/:name` `{ values, reason?, stepUpCode? }` → `{ exitCode, lines }`.
   - 순서: `cliOnly`·모르는 명령 404 → 역할 403 → `values` 키가 플래그 목록 밖이면 400 → 돈 명령이면 `stepUpCode`를 `verifyTotp` + `setTotpStep`으로 검사(실패 401 "인증 코드를 확인해 주세요." `[제안]`) → 명령줄 `[name, ...--flag=value, '--operator=web:<login>', '--reason=<reason>']` → `parseOpsArgs`(실패면 400과 그 메시지) → `OpsRunner.execute({ ...parsed, operatorId })`.
 - 대상 ID 앞 8자 입력·지급액 두 번 입력은 웹(Task 10)의 확인 단계다. 서버는 `stepUpCode`로 강제한다.
@@ -263,6 +263,9 @@ Ruling: 병렬 실행을 기본으로 허용하지 않고 `migrate dev`를 금�
 - `it('refuses a money command without a step-up code and moves no money')`
 - `it('refuses a money command with the code used to log in')`
 - `it('forbids an operator from forcing a payout')`
+- `it('lets only an admin resolve a delivery dispute and demands a step-up code for both decisions')`(명령이 있을 때. `confirm`·`reject` 모두 `stepUpCode` 없으면 거절)
+- `it('lets an operator clear a creator text but forbids a viewer')`
+- `it('does not list a role-table command that is not in the command specs yet')`
 - `it('forbids a viewer from halting')`
 - `it('hides cli-only commands from the list and answers 404 when called')`
 - `it('ignores operator and reason keys inside values')` → 400
@@ -324,13 +327,15 @@ Ruling: 병렬 실행을 기본으로 허용하지 않고 `migrate dev`를 금�
 ### Task 10: 웹 — 처리할 일·협업 목록·협업 상세와 명령 폼
 
 **Files:**
-- Create: `api/admin-web/views/{todo,collaborations,collaboration,audit}.js`, `api/admin-web/command-form.js`
+- Create: `api/admin-web/views/{todo,collaborations,collaboration,audit}.js`, `api/admin-web/command-form.js`, `api/admin-web/command-form.test.mjs`(`node --test`)
 
 **내용(설계 4장 W3·W4·W5·W8, 3.8):**
 - W3: 묶음 여섯의 건수와 목록, 줄을 누르면 W5.
 - W4: 단계 필터, id 검색, "더 보기"(커서).
-- W5: `show` 출력(`<pre>`), 감사 기록, 대화방 링크(OPERATOR 이상), 명령 버튼(`GET /admin/api/commands` 결과로만 그림).
+- W5: `show` 출력(`<pre>`), 감사 기록, 대화방 링크(OPERATOR 이상), 명령 버튼(`GET /admin/api/commands` 결과로만 그림). `haltedReason`이 `DELIVERY_DISPUTED`이고 목록에 `resolve-delivery`가 있으면 "납품 인정"·"납품 불인정·환급" 두 버튼(`--decision confirm|reject`, 돈 명령 확인 단계). 명령이 목록에 없으면 두 버튼을 그리지 않는다.
 - `command-form.js`: 플래그 목록으로 칸을 만들고(협업 id는 미리 채움), 이유 칸(5~500자). 돈 명령(`needsStepUp`)은 (1) 같은 화면의 `show` 출력을 위에 다시 보여 주고 (2) 협업 id 앞 8자 입력, `force-payout`은 지급액 두 번 입력이 맞아야 실행 버튼이 켜지며 (3) 인증 코드 칸. 대화 상자 문구는 설계 3.8 `[제안]` 그대로. 요청 중 버튼 끔. 결과 줄과 경고 줄을 보여 주고 W5를 새로 읽는다.
+
+**시험(웹 정적 로직):** `command-form.js`·`views/collaboration.js`의 버튼 결정 함수를 순수 함수로 빼 `node --test`(Node 내장, 새 패키지 없음)로 확인한다. `it('draws the delivery dispute buttons only when the reason is DELIVERY_DISPUTED and the command is listed')`, `it('draws no resolve-delivery button when the command list does not include it')`.
 
 **완료 기준:** 로컬 개발 서버(가짜 어댑터)에서 시드 협업으로 `halt` → `resume`, ADMIN 계정으로 `force-refund`를 웹에서 끝까지 실행해 보고 결과 줄·감사 기록(`web:<login>`, `operator_id`)을 확인. VIEWER 계정에는 버튼이 없고, OPERATOR 계정에는 돈 명령 버튼이 없는지 확인. 라이트·다크. 검토 통과. 커밋 `feat: 관리자 웹 처리할 일·협업 화면과 명령 폼을 더함`
 

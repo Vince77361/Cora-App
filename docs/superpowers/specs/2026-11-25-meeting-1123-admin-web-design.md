@@ -17,12 +17,12 @@
 | 어디에 올리나 | **Nest 서버가 같은 주소의 `/admin`에서 정적 HTML·JS·CSS를 내준다.** 빌드 도구·새 패키지 없음(Express 정적 서빙과 Node 내장 모듈만). 기본은 꺼짐(`ADMIN_WEB_ENABLED`) |
 | 운영자 인증 | 앱 사용자(Supabase Auth)와 **분리된 운영자 계정**(`operators`). 암호(scrypt, Node 내장) + **TOTP 6자리**(RFC 6238, Node 내장 HMAC). 세션은 서버 DB에 두고 브라우저에는 `HttpOnly`·`Secure`·`SameSite=Strict` 쿠키만. IP 허용 목록, 로그인 요청 수 제한, 5회 실패 잠금 |
 | 권한 | 역할 셋: `VIEWER`(읽기) · `OPERATOR`(멈춤·재개·신고 처리·대화 보기·운영팀 메시지) · `ADMIN`(돈 명령 포함 전부) |
-| 운영 명령 | 기존 13개를 그대로 버튼으로. 서버가 `parseOpsArgs` → `OpsRunner.execute`를 그대로 부른다(규칙·감사를 새로 쓰지 않는다). 돈 명령은 **확인 단계**(미리보기 → 대상 확인 글자 입력 → TOTP 재입력) |
+| 운영 명령 | 기존 13개와 같은 날 들어오는 새 명령 둘(`resolve-delivery`·`clear-creator-text`, 3.7)을 버튼으로. 서버가 `parseOpsArgs` → `OpsRunner.execute`를 그대로 부른다(규칙·감사를 새로 쓰지 않는다). 돈 명령은 **확인 단계**(미리보기 → 대상 확인 글자 입력 → TOTP 재입력) |
 | 감사 기록 | 기존 `ops_audit_logs`에 그대로 남기고 `operator_id`를 더한다. 로그인·로그아웃·거절은 보안 로그(`securityLog`) |
 | 운영자가 대화방에 말하기 | **운영자를 방 참여자로 넣지 않는다.** 서버가 안내 줄(`SYSTEM`)을 새 코드 `OPERATOR_NOTE`로 넣고 "Cora 운영팀: …"으로 보인다. 지금 앱이 고칠 것 없이 보여 준다 |
 | 읽기 화면(MVP) | 처리할 일(홈) · 협업 목록 · 협업 상세 · 신고 목록 · 대화 보기 · 감사 기록. 알림·작업 실패 목록은 보류 |
 
-Ruling 수: 14(R1~R14).
+Ruling 수: 15(R1~R15).
 
 ---
 
@@ -136,16 +136,19 @@ Ruling 수: 14(R1~R14).
 |---|---|---|---|
 | 처리할 일·협업 목록·협업 상세(`show`)·신고 목록·감사 기록 보기 | O | O | O |
 | `halt`, `resume`, `resolve-report` | | O | O |
+| `clear-creator-text`(크리에이터 소개·블로그 지우기, (나) 묶음 Ruling 17) | | O | O |
 | 대화 보기(`show-conversation`), 운영팀 메시지(`post-note`) | | O | O |
 | `retry-payout`, `retry-refund` (같은 중복 방지 키로 다시 보내기만) | | O | O |
 | `force-refund`, `force-payout`, `refund-payment`, `resume-settlement`, `confirm-evidence`, `resolve-dispute` | | | O |
+| `resolve-delivery`(납품 이의 처리, (가) 묶음. `reject`는 수수료까지 돌려주는 돈 명령) | | | O |
 
 - 서버가 명령마다 역할을 검사한다(deny-by-default: 표에 없는 명령·역할 조합은 403). 웹이 버튼을 숨기는 것은 편의일 뿐이다.
-- **Ruling R7: 역할을 셋으로 두고 돈의 결과를 바꾸는 명령(환급·지급 금액을 정하거나 정산을 확정하는 6개)은 `ADMIN`만 — 브리프 ①의 "명령 3~4개"보다 넓게 13개 전부를 웹에 열되, 돈 결과를 정하는 명령은 가장 좁은 역할에 둔다 — 틀리면 교수·PM에게 줄 역할을 소유자가 다시 정하면 된다(코드는 표 하나). 누구에게 어떤 역할을 줄지는 소유자 확인 Q1.**
+- 마지막 두 줄(`resolve-delivery`·`clear-creator-text`)은 다른 묶음((가)·(나))이 만드는 명령이다. 역할 표에는 미리 올려 두고(그래야 deny-by-default에 막히지 않는다), 명령이 아직 `COMMAND_SPECS`에 없으면 `GET /admin/api/commands`가 내려 주지 않으므로 웹은 버튼을 그리지 않는다. 그래서 이 묶음이 그 명령들보다 먼저 실행돼도 깨지지 않는다.
+- **Ruling R7: 역할을 셋으로 두고 돈의 결과를 바꾸는 명령(환급·지급 금액을 정하거나 정산을 확정하는 6개와 납품 불인정 환급을 하는 `resolve-delivery`, R15)은 `ADMIN`만 — 브리프 ①의 "명령 3~4개"보다 넓게 13개 전부를 웹에 열되, 돈 결과를 정하는 명령은 가장 좁은 역할에 둔다 — 틀리면 교수·PM에게 줄 역할을 소유자가 다시 정하면 된다(코드는 표 하나). 누구에게 어떤 역할을 줄지는 소유자 확인 Q1.**
 
 ### 3.8 되돌릴 수 없는 명령의 확인 단계
 
-돈 명령(`force-refund`, `force-payout`, `refund-payment`, `resume-settlement`, `confirm-evidence`, `resolve-dispute`)은 세 단계를 거친다.
+돈 명령(`force-refund`, `force-payout`, `refund-payment`, `resume-settlement`, `confirm-evidence`, `resolve-dispute`, `resolve-delivery`)은 세 단계를 거친다. `resolve-delivery`는 `--decision reject`일 때만 돈이 움직이지만 서버가 값을 보고 갈라 두면 규칙이 두 곳에 생기므로 `confirm`도 같은 확인 단계를 지난다(R15).
 
 1. **미리보기**: 명령 폼을 열면 웹이 같은 협업의 `show` 결과(단계, 장부 계정별 잔액, 결제·지급·환급 상태)를 폼 위에 보여 준다. 기존 명령에 "모의 실행"이 없으므로 새로 만들지 않고 `show`를 미리보기로 쓴다.
 2. **대상 확인**: 협업 ID의 앞 8자를 직접 입력해야 실행 버튼이 켜진다. `force-payout`은 지급액을 한 번 더 입력해 두 값이 같아야 한다. 이유(`reason`, 5~500자)는 모든 쓰기 명령에 필수(기존 CLI 규칙 그대로).
@@ -155,6 +158,7 @@ Ruling 수: 14(R1~R14).
 - 돈 명령이 아닌 쓰기 명령(`halt`, `resume`, `resolve-report`, `retry-*`, `post-note`)은 이유 입력 + "실행할까요?" 한 번 확인만.
 - 같은 요청을 두 번 누르는 것: 버튼을 요청 중에 끈다. 서버 쪽은 기존 명령이 단계·상태로 이미 막는다(예: 이미 `REFUNDED`인 협업의 `force-refund`는 `OpsError`) [코드: `ops.service.ts:379`].
 - **Ruling R8: 돈 명령은 미리보기(`show`) + 대상 ID 앞 8자 입력 + TOTP 재입력의 세 단계를 거친다 — 되돌릴 수 없는 돈 작업이고 1인 운영이라 두 사람 승인(4-eyes)은 할 수 없다 — 틀리면(너무 번거롭다면) 단계를 줄이는 것은 웹 코드만 고치면 된다.**
+- **Ruling R15: `resolve-delivery`는 `ADMIN` + 확인 단계(돈 명령)로, `clear-creator-text`는 `OPERATOR`로 역할 표에 올린다 — 역할 표는 deny-by-default라 올리지 않으면 두 명령이 웹에서 모든 역할에 403이고, `reject`는 수수료까지 돌려주는 돈 명령인데 TOTP 재입력 대상에 없으면 안 된다 — 틀리면(교수·PM에게 납품 이의를 맡기고 싶다면) 역할 표 한 줄을 `OPERATOR`로 바꾸면 된다(확인 단계는 역할과 따로 걸려 그대로다).**
 
 ### 3.9 명령 실행 경로 — 기존 규칙을 그대로 부른다
 
@@ -195,7 +199,7 @@ Ruling 수: 14(R1~R14).
 | **W1 로그인** · **W2 처음 설정** | 3.2·3.3 | 아이디·암호·인증 코드 / 아이디·설정 코드 → TOTP 키 표시 → 새 암호·첫 코드 | 없음 |
 | **W3 처리할 일(홈)** | 운영자가 매일 볼 곳 하나 | 묶음별 건수와 목록: 멈춘 협업(`HALTED`), 미처리 신고, 이의 제기된 정산(`DISPUTED`), 캡처로 만든 확인 전 정산(`UNCONFIRMED` + `CAPTURE`, `confirm-evidence` 대상), 실패한 지급(`FAILED`)·지급일 지난 `PENDING` 지급, `PENDING`·`FAILED` 환급. 각 줄은 협업 상세로 간다 | VIEWER |
 | **W4 협업 목록** | R23·R25 "진행 상황 모니터링" | 단계 필터(전체·진행 중·멈춤·끝남), 협업 id 검색. 칸: id 앞 8자, 종류, 단계(한국어 이름), 가게·캠페인 이름, 보관액(승인 결제의 `amount_escrow`), 기한(가게 오퍼 `submit_due_at`, 집계 중이면 `counting_ends_at`), 마지막 변경 시각. 50개씩 커서 페이지 | VIEWER |
-| **W5 협업 상세** | 명령의 출발점 | `show` 출력(줄 그대로), 이 협업의 감사 기록(최근 20), 대화방 링크(W7), 역할에 맞는 명령 버튼(3.8). 명령 폼은 `GET /admin/api/commands`가 내려 주는 플래그 목록으로 만든다(협업 id 칸은 미리 채움) | VIEWER(버튼은 역할별) |
+| **W5 협업 상세** | 명령의 출발점 | `show` 출력(줄 그대로), 이 협업의 감사 기록(최근 20), 대화방 링크(W7), 역할에 맞는 명령 버튼(3.8). 명령 폼은 `GET /admin/api/commands`가 내려 주는 플래그 목록으로 만든다(협업 id 칸은 미리 채움). 멈춤 사유가 `DELIVERY_DISPUTED`(납품 이의)이면 `resolve-delivery`의 두 버튼 "납품 인정"(`--decision confirm`)·"납품 불인정·환급"(`--decision reject`) `[제안]`을 그린다. 단 `GET /admin/api/commands`에 그 명령이 없으면(아직 (가) 묶음이 안 들어왔거나 역할이 모자라면) 버튼을 그리지 않는다 | VIEWER(버튼은 역할별) |
 | **W6 신고 목록** | 공통 19장 "신고와 운영자의 일" | 미처리/처리됨 탭. 칸: 접수 시각, 대상 종류(사용자·대화방), 사유, 대상의 협업(있으면 W5 링크), 신고자 글(OPERATOR 이상), "처리 완료" 버튼(`resolve-report`) | VIEWER |
 | **W7 대화 보기** | R21 중재 | `show-conversation` 결과(최근 50, 더 보기 200) + 운영팀 메시지 입력 칸(6장). 열 때마다 감사 기록 한 줄 | OPERATOR |
 | **W8 감사 기록** | 누가 언제 무엇을 했는지 | 최근 100줄: 시각, 명령, 협업 id 앞 8자, 실행자, 이유 | VIEWER |
