@@ -8,8 +8,11 @@ export interface CreatorProfileData {
   contentFocus: string | null;
   instagramHandle: string | null;
   photoPath: string | null;
-  regionSido: string;
+  regionSido: string | null;
   regionSigungu: string | null;
+  nationwide: boolean;
+  bio: string | null;
+  naverBlogId: string | null;
 }
 
 export interface CreatorSeriesData {

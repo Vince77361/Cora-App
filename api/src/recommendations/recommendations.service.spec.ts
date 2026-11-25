@@ -147,6 +147,7 @@ function creator(
     photoUrl: null,
     regionSido: over.sido ?? '부산광역시',
     regionSigungu: over.sigungu ?? null,
+    nationwide: false,
     instagramConnected: true,
     followers: 2100,
   });

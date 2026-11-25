@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsOptional,
   IsString,
@@ -81,9 +82,24 @@ export class UpsertCreatorProfileDto {
   cardPhotoPath?: string;
 
   // 한글 값이라 enum으로 노출하면 Dart 생성기가 열거형 이름을 만들지 못한다. 문자열로 두고 서버가 검증한다.
-  @ApiProperty({ description: '시·도 고정 목록(SIDO_LIST) 중 하나.' })
+  @ApiProperty({
+    required: false,
+    description:
+      '시·도 고정 목록(SIDO_LIST) 중 하나. 전국(nationwide)이 아니면 필수예요.',
+  })
+  @IsOptional()
   @IsIn(SIDO_LIST)
-  regionSido!: Sido;
+  regionSido?: Sido;
+
+  @ApiProperty({
+    required: false,
+    default: false,
+    description:
+      '지역 상관없음. true면 regionSido·regionSigungu를 함께 보낼 수 없어요.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  nationwide?: boolean;
 
   @ApiProperty({ required: false, maxLength: 20 })
   @IsOptional()
@@ -91,4 +107,22 @@ export class UpsertCreatorProfileDto {
   @IsString()
   @MaxLength(20)
   regionSigungu?: string;
+
+  // 연락처·주소 모양 검사는 서비스(normalizeBio)가 한다.
+  @ApiProperty({ required: false, maxLength: 100 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  bio?: string;
+
+  // 주소가 아니라 아이디만 받는다. 형식 검사와 소문자 변환은 서비스(normalizeBlogId)가 한다.
+  @ApiProperty({
+    required: false,
+    maxLength: 60,
+    description: '네이버 블로그 아이디(영소문자·숫자·-·_ 4~20자).',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  naverBlogId?: string;
 }

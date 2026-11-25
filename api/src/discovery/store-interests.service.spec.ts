@@ -71,6 +71,7 @@ function summary(id: string, name: string): CreatorSummaryModel {
     photoUrl: null,
     regionSido: '서울특별시',
     regionSigungu: '성동구',
+    nationwide: false,
     instagramConnected: true,
     followers: 12000,
   };

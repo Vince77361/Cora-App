@@ -10,6 +10,7 @@ import {
   CreatorProfileRow,
   CreatorsRepository,
 } from './creators.repository';
+import { normalizeBio, normalizeBlogId } from './creator-text-rules';
 import { CreatorCardSource } from './dto/creator-card-source';
 import { CreateCreatorSeriesDto } from './dto/create-creator-series.dto';
 import { CreatorSeriesModel } from './dto/creator-series.model';
@@ -26,6 +27,32 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function blankToNull(value: string | undefined): string | null {
   const text = value?.trim();
   return text ? text : null;
+}
+
+// 전국이면 시·도·구·군을 모두 비우고, 아니면 시·도가 있어야 한다. 구·군은 빈 값이면 null이다(DB CHECK와 같은 규칙).
+function resolveRegion(input: UpsertCreatorProfileDto): {
+  nationwide: boolean;
+  regionSido: string | null;
+  regionSigungu: string | null;
+} {
+  const sigungu = blankToNull(input.regionSigungu);
+  if (input.nationwide) {
+    if (input.regionSido || sigungu) {
+      throw new AppError(
+        'VALIDATION_FAILED',
+        '전국을 고르면 시·도를 함께 보낼 수 없어요.',
+      );
+    }
+    return { nationwide: true, regionSido: null, regionSigungu: null };
+  }
+  if (!input.regionSido) {
+    throw new AppError('VALIDATION_FAILED', '시·도를 골라 주세요.');
+  }
+  return {
+    nationwide: false,
+    regionSido: input.regionSido,
+    regionSigungu: sigungu,
+  };
 }
 
 function toSeriesModel(row: CreatorSeries): CreatorSeriesModel {
@@ -56,6 +83,10 @@ export class CreatorsService {
     input: UpsertCreatorProfileDto,
   ): Promise<CreatorProfileModel> {
     await this.assertCreator(userId);
+    // 저장하기 전에 모두 검사해, 하나라도 틀리면 아무것도 저장하지 않는다.
+    const region = resolveRegion(input);
+    const bio = normalizeBio(input.bio);
+    const naverBlogId = normalizeBlogId(input.naverBlogId);
     // input.cardHeadline·cardPhotoPath는 받기만 하고 읽지 않는다: 카드 첫 장은 대표 게시물 1번이다(옛 열은 그대로 남는다).
     const photoPath = blankToNull(input.photoPath);
     if (photoPath) {
@@ -71,8 +102,9 @@ export class CreatorsService {
       instagramHandle:
         connected ?? (handle?.startsWith('@') ? handle.slice(1) : handle),
       photoPath,
-      regionSido: input.regionSido,
-      regionSigungu: blankToNull(input.regionSigungu),
+      ...region,
+      bio,
+      naverBlogId,
     });
     return this.toProfile(row);
   }
@@ -224,6 +256,7 @@ export class CreatorsService {
       photoUrl: row.photoPath ? this.storage.publicUrl(row.photoPath) : null,
       regionSido: row.regionSido,
       regionSigungu: row.regionSigungu,
+      nationwide: row.nationwide,
       instagramConnected: row.instagram !== null,
       followers: row.instagram?.followers ?? null,
     };
@@ -239,6 +272,8 @@ export class CreatorsService {
     return {
       ...this.toSummary(row),
       instagramHandle: row.instagramHandle,
+      bio: row.bio,
+      naverBlogId: row.naverBlogId,
       cardHeadline: first?.caption ?? null,
       cardPhotoUrl: first?.photoUrl ?? null,
     };

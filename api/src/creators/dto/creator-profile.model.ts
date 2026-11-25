@@ -14,11 +14,18 @@ export class CreatorSummaryModel {
   @ApiProperty({ type: String, nullable: true })
   photoUrl!: string | null;
 
-  @ApiProperty()
-  regionSido!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: '전국(nationwide)이면 null.',
+  })
+  regionSido!: string | null;
 
   @ApiProperty({ type: String, nullable: true })
   regionSigungu!: string | null;
+
+  @ApiProperty({ description: '지역 상관없음. true면 시·도·구·군은 null.' })
+  nationwide!: boolean;
 
   @ApiProperty({ description: '인스타그램 계정을 연결했으면 true.' })
   instagramConnected!: boolean;
@@ -34,6 +41,16 @@ export class CreatorSummaryModel {
 export class CreatorProfileModel extends CreatorSummaryModel {
   @ApiProperty({ type: String, nullable: true })
   instagramHandle!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, maxLength: 100 })
+  bio!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: '네이버 블로그 아이디.',
+  })
+  naverBlogId!: string | null;
 
   @ApiProperty({
     type: String,

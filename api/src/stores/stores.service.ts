@@ -91,9 +91,16 @@ function limitList(
 // 지역 정렬 묶음: 구·군이 같으면 0, 시·도만 같으면 1, 그 밖은 2.
 function regionTier(
   store: Store,
-  mine: { regionSido: string; regionSigungu: string | null } | null,
+  mine: {
+    regionSido: string | null;
+    regionSigungu: string | null;
+    nationwide?: boolean;
+  } | null,
 ): number {
-  if (!mine || store.regionSido !== mine.regionSido) return 2;
+  // 전국 크리에이터(시·도 null)의 순서 규칙은 지역 설계 Task 2가 정한다. 지금은 먼 사람과 같게 둔다.
+  if (!mine || !mine.regionSido || store.regionSido !== mine.regionSido) {
+    return 2;
+  }
   return mine.regionSigungu !== null &&
     store.regionSigungu === mine.regionSigungu
     ? 0
@@ -503,7 +510,11 @@ export class StoresService {
     const rows = await this.visibility.filterCommissioners(published, userId);
     // 크리에이터 프로필이 없으면 지역을 모르므로 최근 공개 순만 쓴다.
     const mine = creator
-      ? { regionSido: creator.regionSido, regionSigungu: creator.regionSigungu }
+      ? {
+          regionSido: creator.regionSido,
+          regionSigungu: creator.regionSigungu,
+          nationwide: creator.nationwide,
+        }
       : null;
     return rows
       .map((row, index) => ({ row, index, tier: regionTier(row, mine) }))

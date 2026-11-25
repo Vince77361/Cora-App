@@ -71,9 +71,16 @@ export interface RegionMatch {
 // 가게와 크리에이터의 활동 지역을 견준다. 구·군이 같아도 시·도가 같아야 한다(다른 시·도에도 같은 구 이름이 있다).
 export function regionMatch(
   store: { regionSido: string | null; regionSigungu: string | null },
-  creator: { regionSido: string; regionSigungu: string | null },
+  creator: {
+    regionSido: string | null;
+    regionSigungu: string | null;
+    // 동작 규칙은 지역 설계 Task 2가 바꾼다. 지금은 받아서 통과시키기만 한다.
+    nationwide?: boolean;
+  },
 ): RegionMatch {
-  const sameSido = store.regionSido === creator.regionSido;
+  // 둘 다 null(가게 지역 없음, 전국 크리에이터)이어도 같다고 보지 않는다.
+  const sameSido =
+    store.regionSido !== null && store.regionSido === creator.regionSido;
   return {
     sameSido,
     sameSigungu:

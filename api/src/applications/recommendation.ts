@@ -33,8 +33,10 @@ export const INDUSTRY_KEYWORDS: Record<IndustryCategory, string[]> = {
 
 // 점수 입력. 팔로워 수 칸이 없다: 팔로워는 점수에 넣지 않는다(설계 G2).
 export interface ApplicantFacts {
-  regionSido: string;
+  regionSido: string | null;
   regionSigungu: string | null;
+  // 동작 규칙은 지역 설계 Task 2가 바꾼다. 지금은 받아서 통과시키기만 한다.
+  nationwide?: boolean;
   contentFocus: string | null;
   hasPitch: boolean;
   finishedCount: number;

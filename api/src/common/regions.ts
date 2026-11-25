@@ -25,9 +25,21 @@ export type Sido = (typeof SIDO_LIST)[number];
 // 지역은 거르지 않고 순서에만 쓴다(공통 모델 4장).
 export function regionTier(
   store: { regionSido: string | null; regionSigungu: string | null },
-  creator: { regionSido: string; regionSigungu: string | null },
+  creator: {
+    regionSido: string | null;
+    regionSigungu: string | null;
+    // 동작 규칙은 지역 설계 Task 2가 바꾼다. 지금은 받아서 통과시키기만 한다.
+    nationwide?: boolean;
+  },
 ): 0 | 1 | 2 {
-  if (!store.regionSido || creator.regionSido !== store.regionSido) return 2;
+  // 시·도가 없는(전국) 크리에이터는 같음 비교에서 빠진다: 둘 다 null이라 "같다"가 되지 않게 한다.
+  if (
+    !store.regionSido ||
+    !creator.regionSido ||
+    creator.regionSido !== store.regionSido
+  ) {
+    return 2;
+  }
   return store.regionSigungu !== null &&
     creator.regionSigungu === store.regionSigungu
     ? 0

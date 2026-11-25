@@ -430,6 +430,7 @@ class FakeCreators extends CreatorsService {
             photoUrl: null,
             regionSido: '서울특별시',
             regionSigungu: null,
+            nationwide: false,
             instagramConnected: false,
             followers: null,
           }

@@ -229,11 +229,114 @@ describe('CreatorsService', () => {
       photoUrl: null,
       regionSido: '서울특별시',
       regionSigungu: null,
+      nationwide: false,
+      bio: null,
+      naverBlogId: null,
       instagramConnected: false,
       followers: null,
       cardHeadline: null,
       cardPhotoUrl: null,
     });
+  });
+
+  it('saves a nationwide creator with no sido or sigungu', async () => {
+    const saved = await service.upsertMine(USER, {
+      displayName: '민지',
+      nationwide: true,
+    });
+    expect(saved).toMatchObject({
+      nationwide: true,
+      regionSido: null,
+      regionSigungu: null,
+    });
+    expect(repo.rows.get(USER)).toMatchObject({
+      nationwide: true,
+      regionSido: null,
+      regionSigungu: null,
+    });
+    // 전국에서 시·도로 고쳐 저장하면 전국 표시가 꺼진다.
+    const back = await service.upsertMine(USER, input);
+    expect(back).toMatchObject({ nationwide: false, regionSido: '서울특별시' });
+  });
+
+  it('rejects sido together with nationwide', async () => {
+    expect(
+      await codeOf(service.upsertMine(USER, { ...input, nationwide: true })),
+    ).toBe('VALIDATION_FAILED');
+    expect(
+      await codeOf(
+        service.upsertMine(USER, {
+          displayName: '민지',
+          nationwide: true,
+          regionSigungu: '성동구',
+        }),
+      ),
+    ).toBe('VALIDATION_FAILED');
+    expect(repo.rows.size).toBe(0);
+  });
+
+  it('still requires sido when not nationwide', async () => {
+    expect(
+      await codeOf(service.upsertMine(USER, { displayName: '민지' })),
+    ).toBe('VALIDATION_FAILED');
+    expect(
+      await codeOf(
+        service.upsertMine(USER, { displayName: '민지', nationwide: false }),
+      ),
+    ).toBe('VALIDATION_FAILED');
+    expect(repo.rows.size).toBe(0);
+  });
+
+  it('stores the sigungu trimmed and blank as null', async () => {
+    const trimmed = await service.upsertMine(USER, {
+      ...input,
+      regionSigungu: '  성동구  ',
+    });
+    expect(trimmed.regionSigungu).toBe('성동구');
+    const blank = await service.upsertMine(USER, {
+      ...input,
+      regionSigungu: '   ',
+    });
+    expect(blank.regionSigungu).toBeNull();
+  });
+
+  it('returns nationwide bio and blog id in the profile model', async () => {
+    const saved = await service.upsertMine(USER, {
+      displayName: '민지',
+      nationwide: true,
+      bio: '  릴스 2년차예요  ',
+      naverBlogId: ' Min_Closet ',
+    });
+    expect(saved).toMatchObject({
+      nationwide: true,
+      regionSido: null,
+      bio: '릴스 2년차예요',
+      naverBlogId: 'min_closet',
+    });
+    expect(await service.getMine(USER)).toMatchObject({
+      nationwide: true,
+      bio: '릴스 2년차예요',
+      naverBlogId: 'min_closet',
+    });
+    // 빈 값은 null로 저장된다.
+    const cleared = await service.upsertMine(USER, {
+      ...input,
+      bio: ' ',
+      naverBlogId: '',
+    });
+    expect(cleared).toMatchObject({ bio: null, naverBlogId: null });
+  });
+
+  it('rejects a bio with a phone number or a bad blog id and saves nothing', async () => {
+    expect(
+      await codeOf(
+        service.upsertMine(USER, { ...input, bio: '010-1234-5678' }),
+      ),
+    ).toBe('VALIDATION_FAILED');
+    expect(
+      await codeOf(service.upsertMine(USER, { ...input, naverBlogId: 'a.b' })),
+    ).toBe('VALIDATION_FAILED');
+    expect(repo.rows.size).toBe(0);
   });
 
   it('trims text and strips one leading @ from the instagram handle', async () => {
@@ -352,6 +455,7 @@ describe('CreatorsService', () => {
       'displayName',
       'followers',
       'instagramConnected',
+      'nationwide',
       'photoUrl',
       'regionSido',
       'regionSigungu',
