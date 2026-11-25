@@ -348,7 +348,7 @@ ALTER TYPE "notification_kind" ADD VALUE 'DELIVERY_CONFIRMED';
 | 옛 오퍼 | 배포 전에 만든 `SENT` 오퍼는 방이 없다. `POST /offers/:id/conversation`(당사자만, 멱등: `offer_id` 유일)이 있으면 돌려주고 없으면 만든다. 앱의 "대화하기"가 이것을 부른다 |
 | 차단 | 오퍼 방에서 차단하면 방을 닫고 **열린 오퍼(`SENT`)도 끝낸다**(종료 사유 `BLOCKED` 추가, 상대에게는 "제안이 종료됐어요"만). 수락된 오퍼(협업 `AWAITING_PAYMENT`)는 지금 규칙(결제 전이라 차단 가능 여부는 공통 9장 그대로) |
 | 신고 | 오퍼 방 신고는 돈이 없으므로 멈춤 없이 저장·운영자 메일만(`safety.service.ts:316-333`가 이미 `collaborationId = null`을 다룬다 [코드]) |
-| 방 머리 | 가게 이름, 최신 판본 요약 한 줄("판본 {n} · {형식} {편 수}편 · 최대 {금액}원"), 상태 한 줄("내가 응답할 차례" / "상대 대기"), 버튼 "제안 보기"(제안 상세로) [제안]. 조건 수정 버튼 없음 |
+| 방 머리 | 가게 이름, 최신 판본 요약 한 줄("판본 {n} · {형식} {편 수}편 · 최대 {금액}원"), 상태 한 줄("내가 응답할 차례" / "상대 대기"), 버튼 "제안 보기"(제안 상세로) [제안]. 조건 수정 버튼 없음. 차례는 F3 제안함과 **같은 함수**(`proposalGroup`)로 계산한다(R21) |
 | 대화 목록 | 오퍼 방도 같은 목록. 이름 옆 꼬리 "제안 중" [제안]. `unreadCount` 계산은 그대로(멤버의 `lastReadSeq`) |
 | 연락처 | 지금처럼 전화번호·이메일은 없다(공통 10장) |
 
@@ -356,6 +356,7 @@ ALTER TYPE "notification_kind" ADD VALUE 'DELIVERY_CONFIRMED';
 - Ruling R12: **대화방에서는 조건을 바꾸지 않는다. 판본은 지금처럼 F3·F6·F1에서 낸다** — F3·F6·판본 규칙(공통 7장)을 버리지 않고 회의의 "글로 협의"만 더한다 — 틀리면(대화 안에서 조건 카드를 보내야 했다면) 브랜드 쪽 "조건 수정 제안" 첨부처럼 더하기 버튼에 "새 판본 보내기"(F1로 이동)를 붙이는 화면 작업.
 - Ruling R13: **옛 `SENT` 오퍼에는 방을 미리 만들지 않고 "대화하기"를 누를 때 만든다** — 데이터 이관 SQL이 없어 되돌리기 쉽고, 앞으로 생길 다른 오퍼 생성 경로(8번 연락 전환 등)도 같은 길로 덮인다 [확인 필요: 연락 → 오퍼 전환 경로가 지금 `OffersRepository.create`를 쓰는지] — 틀리면 이관 SQL 한 번.
 - Ruling R20: **오퍼 방을 닫는 일은 만료를 저장하는 한 곳(`OffersService.settle`의 `SENT → EXPIRED`, `expire`의 `alongWith`)에 둔다** — 만료는 작업이 아니라 시각이 지나면 저절로 되는 것이라 목록·상세·제안함을 읽는 길마다 `settle`로 저장된다(`offer-rules.ts:29-43`, `offers.service.ts:872-897`) [코드]. 작업 처리기만 고치면 작업이 늦거나 빠질 때 `EXPIRED` 오퍼의 방이 `OPEN`으로 남는다(교차 검토 I-4). `ACCEPTED → EXPIRED`(결제 기한)는 협업이 있는 방이라 닫지 않는다(공통 9장) — 틀리면 비용: 방 닫기가 오퍼 만료 트랜잭션에 묶여, 방 닫기가 실패하면 만료 저장도 되돌아간다(다음 읽기에서 다시 시도한다. 상태는 `storedStatusAt`이 계산하므로 화면은 이미 만료로 보인다).
+- Ruling R21: **"차례" 판정 순수 함수(`OfferTimes`, `storedStatusAt`, `canUndoDecline`, `ProposalOfferState`, `proposalGroup`)를 `api/src/common/offer-turn.ts`로 옮기고, 오퍼 모듈(`offer-rules.ts`·`proposal-rules.ts`)은 같은 이름으로 다시 내보낸다. 대화 모듈은 방 머리를 만들 때 `common/offer-turn`을 직접 쓴다** — `OffersModule`이 이미 `ConversationsModule`을 import하므로(`offers.module.ts`) 대화 쪽이 오퍼 모듈을 부르면 순환이고, CLAUDE.md는 다른 모듈의 내부 파일 import를 금지한다 [코드]. `common/`에는 이미 두 모듈이 함께 쓰는 순수 규칙(`collaboration-policy.ts`, `collaboration-end.ts`)이 있다. 옮길 함수는 시각과 DB를 모르는 순수 함수라(`proposal-rules.ts:7`) 옮겨도 동작이 같고, 다시 내보내기로 기존 import 7곳을 고치지 않는다. 다른 안(오퍼 쪽이 방을 만들 때 머리 요약을 방에 저장)은 판본·만료마다 요약을 다시 써야 하고 만료가 시각으로 저절로 되는 규칙과 어긋난다 — 틀리면 비용: 파일 하나를 되돌려 옮기는 수준. 방 머리와 제안함이 같은 함수를 쓰므로 둘이 다르게 보이는 일은 없다.
 - Ruling R14: **오퍼 방의 차단은 열린 제안도 끝낸다(`OfferEndReason`에 `BLOCKED` 추가)** — 차단한 상대의 제안이 제안함에 "응답하기"로 남으면 차단의 뜻이 없다 — 틀리면 종료 사유 한 값과 방 닫기 한 곳만 바뀐다.
 
 ### 5.4 대화방 생성 시점이 바뀌어 영향받는 곳

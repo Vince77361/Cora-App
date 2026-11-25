@@ -108,13 +108,15 @@ Task 1, 2, 3, 4, 5, 6, 7(e2e·db 시험, 마이그레이션). 허락 전에는 S
 ### Task 2: 서버 — 대화 모듈이 협업 없는 방을 다룸
 
 **Files:**
-- Create: `api/src/conversations/room-subject.ts`(+spec): 방 → `{ kind: 'COLLABORATION', collaboration } | { kind: 'OFFER', offer, store }`
-- Modify: `conversations.service.ts`(`list`, `get`, `send`, `markRead`, `publishCreated`, `deliveriesOf`, `preload`, `participantView`), `conversations.repository.ts`(오퍼·가게 함께 읽기), `message-events.ts`·`message-notifier.ts`(`collaborationId: string | null`), `dto/conversation.model.ts`(`offerId`, `offerHead: { version, format, pieces, maxCashBurden, myTurn } | null`, 목록의 `stageLabel`에 "제안 중"), `api/src/ops/ops.repository.ts`(`readConversation` 멤버 기준), `ops.service.ts`(`showConversation` 출력에 오퍼)
-- Test: `api/src/conversations/room-subject.spec.ts`, `api/test/conversations.e2e-spec.ts`, `api/test/realtime.e2e-spec.ts`, `api/test/ops.e2e-spec.ts`
+- Create: `api/src/conversations/room-subject.ts`(+spec): 방 → `{ kind: 'COLLABORATION', collaboration } | { kind: 'OFFER', offer, store }`. `api/src/common/offer-turn.ts`(+spec): `OfferTimes`, `storedStatusAt`, `canUndoDecline`(`offer-rules.ts`에서), `ProposalOfferState`, `proposalGroup`(`proposal-rules.ts`에서)를 **옮긴다**(설계 R21). `offer-rules.ts`·`proposal-rules.ts`는 같은 이름으로 다시 내보내 기존 import를 고치지 않는다
+- Modify: `conversations.service.ts`(`list`, `get`, `send`, `markRead`, `publishCreated`, `deliveriesOf`, `preload`, `participantView`), `conversations.repository.ts`(오퍼·가게 함께 읽기), `message-events.ts`·`message-notifier.ts`(`collaborationId: string | null`), `dto/conversation.model.ts`(`offerId`, `offerHead: { version, format, pieces, maxCashBurden, myTurn } | null`, 목록의 `stageLabel`에 "제안 중". `myTurn`은 `room-subject.ts`가 `common/offer-turn`의 `proposalGroup(offer, me, now) === 'MY_TURN'`으로 계산한다. `me`는 방을 읽는 사람이 가게 `ownerId`면 `STORE`, 아니면 `CREATOR`. 대화 모듈은 `offers/`의 어떤 파일도 import하지 않는다 — `OffersModule`이 `ConversationsModule`을 import하므로 순환), `api/src/ops/ops.repository.ts`(`readConversation` 멤버 기준), `ops.service.ts`(`showConversation` 출력에 오퍼)
+- Test: `api/src/conversations/room-subject.spec.ts`, `api/src/common/offer-turn.spec.ts`(옮긴 함수의 기존 시험을 함께 옮김. `offer-rules.spec.ts`·`proposal-rules.spec.ts`는 다시 내보내기를 거쳐 그대로 통과), `api/test/conversations.e2e-spec.ts`, `api/test/realtime.e2e-spec.ts`, `api/test/ops.e2e-spec.ts`
 
 - [ ] **Step 1** 시험:
   - `it('lists an offer room with the store name and a proposing label')`
   - `it('shows the latest version summary and whose turn it is in an offer room head')`
+  - `it('shows the same turn in the room head as in the proposal box')`(같은 오퍼를 제안함과 방 머리에서 읽어 비교)
+  - `room-subject.spec.ts`: `it('gives no turn to an offer past its answer deadline')`
   - `it('lets both members send, read and mark read in an offer room')`
   - `it('returns 404 for an offer room to anyone who is not a member')`
   - `it('pushes a new offer room message to both members over the socket')`
