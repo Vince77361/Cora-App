@@ -20,6 +20,7 @@ Map<String, Object?> _model(
   String kind = 'PHOTO',
   String? caption = '한 줄',
   String? mediaId = 'ig-1',
+  bool hidden = false,
 }) => {
   'id': id,
   'position': 1,
@@ -29,7 +30,7 @@ Map<String, Object?> _model(
   'mediaUrl': 'https://x.supabase.co/storage/v1/object/public/photos/$id.jpg',
   'caption': caption,
   'instagramMediaId': mediaId,
-  'hidden': false,
+  'hidden': hidden,
 };
 
 Map<String, dynamic> _body(http.BaseRequest request) =>
@@ -54,6 +55,15 @@ void main() {
     expect(posts.last.source, FeaturedPostSource.gallery);
     expect(posts.last.caption, isNull);
     expect(posts.every((p) => !p.isDraft), isTrue);
+  });
+
+  test('fetchMine keeps the hidden mark of posts over the limit', () async {
+    final fake = FakeHttpClient()
+      ..body = jsonEncode([_model('p1'), _model('p4', hidden: true)]);
+
+    final posts = await _repo(fake).fetchMine();
+
+    expect(posts.map((p) => p.hidden), [false, true]);
   });
 
   test(

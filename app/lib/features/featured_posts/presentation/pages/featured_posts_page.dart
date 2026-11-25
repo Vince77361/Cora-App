@@ -9,6 +9,7 @@ import '../../../../core/navigation/app_routes.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_page_header.dart';
+import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../instagram_connect/presentation/viewmodels/instagram_connect_view_model.dart';
@@ -23,7 +24,7 @@ import '../widgets/personal_account_notice.dart';
 import '../widgets/post_row.dart';
 import '../widgets/post_sheet.dart';
 
-/// 대표 게시물(캔버스 M19G6Empty·Full·Sheet·Personal). 가게 사장님에게 가장 먼저 보이는 게시물 최대 4개를 인스타그램이나
+/// 대표 게시물(캔버스 M19G6Empty·Full·Sheet·Personal). 가게 사장님에게 가장 먼저 보이는 게시물 최대 3개를 인스타그램이나
 /// 사진첩에서 골라 담고, 꾹 눌러 끌어 순서를 바꾼다. 바뀐 것은 `저장하기`를 눌러야 서버에 한 번에 저장된다(1번이 카드 첫 장).
 class FeaturedPostsPage extends ConsumerStatefulWidget {
   const FeaturedPostsPage({super.key});
@@ -131,6 +132,9 @@ class _FeaturedPostsPageState extends ConsumerState<FeaturedPostsPage> {
 
   Future<void> _showHowTo() => showHowToSheet(context);
 
+  /// 이미 만든 프로필을 같은 C1 화면에서 고친다. 저장하면 이 화면으로 돌아온다.
+  void _editProfile() => context.push(AppRoutes.creatorProfileEdit);
+
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(featuredPostsViewModelProvider);
@@ -157,6 +161,7 @@ class _FeaturedPostsPageState extends ConsumerState<FeaturedPostsPage> {
               onFromInstagram: _fromInstagram,
               onFromGallery: _fromGallery,
               onHowTo: _showHowTo,
+              onEditProfile: _editProfile,
             ),
             AsyncError() => Column(
               children: [
@@ -195,6 +200,7 @@ class _Body extends StatelessWidget {
     required this.onFromInstagram,
     required this.onFromGallery,
     required this.onHowTo,
+    required this.onEditProfile,
   });
 
   final FeaturedPostsState state;
@@ -207,6 +213,7 @@ class _Body extends StatelessWidget {
   final Future<void> Function({int? replaceIndex}) onFromInstagram;
   final Future<void> Function({int? replaceIndex}) onFromGallery;
   final VoidCallback onHowTo;
+  final VoidCallback onEditProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -216,6 +223,8 @@ class _Body extends StatelessWidget {
     final canAdd = items.length < FeaturedPostLimits.maxPosts;
     final dirty = state.dirty;
     final busy = state.saving;
+    // 한도를 넘는 줄이 남아 있는 동안은 저장할 수 없다(서버도 400). 하나를 빼면 켜진다.
+    final canSave = !busy && !state.hasHidden;
 
     Widget hint() {
       if (items.isEmpty) {
@@ -319,41 +328,59 @@ class _Body extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (personal)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16),
-                    child: PersonalAccountNotice(),
-                  )
-                else
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Text(
-                      FeaturedPostsText.intro,
-                      style: CoraTextStyles.meta.copyWith(
-                        height: 1.5,
-                        color: c.textSecondary,
-                      ),
+          // 글자 링크가 맨 아래에 놓이도록 내용이 짧을 때는 화면 높이만큼 늘려 아래로 붙이고, 길면 함께 스크롤한다.
+          child: LayoutBuilder(
+            builder: (context, box) => SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: box.maxHeight - 16),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (personal)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 16),
+                            child: PersonalAccountNotice(),
+                          )
+                        else
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: Text(
+                              FeaturedPostsText.intro,
+                              style: CoraTextStyles.meta.copyWith(
+                                height: 1.5,
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ),
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            personal ? 12 : 14,
+                            16,
+                            0,
+                          ),
+                          child: FeaturedPostGrid(
+                            items: items,
+                            selectedIndex: openedIndex,
+                            cellHeight: personal
+                                ? FeaturedPostGrid.personalCellHeight
+                                : FeaturedPostGrid.defaultCellHeight,
+                            onTap: onTapPost,
+                            onReorder: onReorder,
+                          ),
+                        ),
+                        hint(),
+                      ],
                     ),
-                  ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(16, personal ? 12 : 14, 16, 0),
-                  child: FeaturedPostGrid(
-                    items: items,
-                    selectedIndex: openedIndex,
-                    cellHeight: personal
-                        ? FeaturedPostGrid.personalCellHeight
-                        : FeaturedPostGrid.defaultCellHeight,
-                    onTap: onTapPost,
-                    onReorder: onReorder,
-                  ),
+                    _EditProfileLink(onTap: onEditProfile),
+                  ],
                 ),
-                hint(),
-              ],
+              ),
             ),
           ),
         ),
@@ -379,13 +406,55 @@ class _Body extends StatelessWidget {
                 CoraPrimaryButton(
                   label: FeaturedPostsText.save,
                   look: CoraPrimaryButtonLook.accent,
-                  onPressed: busy ? null : onSave,
+                  onPressed: canSave ? onSave : null,
                 ),
               ...sourceButtons,
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 화면 맨 아래의 글자 링크 `프로필 고치기`(캔버스 밖). 버튼이 아니라 글자라서 보조 글자색에 밑줄만 둔다. 누르는 자리는
+/// 높이 44를 지킨다.
+class _EditProfileLink extends StatelessWidget {
+  const _EditProfileLink({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Semantics(
+        container: true,
+        button: true,
+        link: true,
+        label: FeaturedPostsText.editProfile,
+        onTap: onTap,
+        child: ExcludeSemantics(
+          child: CoraPressable(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Center(
+                child: Text(
+                  FeaturedPostsText.editProfile,
+                  textAlign: TextAlign.center,
+                  style: CoraTextStyles.meta.copyWith(
+                    color: c.textSecondary,
+                    decoration: TextDecoration.underline,
+                    decorationColor: c.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

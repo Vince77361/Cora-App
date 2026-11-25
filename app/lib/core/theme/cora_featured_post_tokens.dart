@@ -19,4 +19,8 @@ abstract final class CoraFeaturedPostTokens {
 
   /// 가져온 칸을 눌러 흐리게 덮는 색(캔버스 밖).
   static const importedDim = Color(0x8017181C);
+
+  /// 한도를 넘어 남에게 보이지 않는 줄을 본인에게 흐리게 덮는 색(캔버스 밖, 2026-11-25 설계). 가져온 칸과 같은 "지금은
+  /// 고를 수 없음" 모양을 쓴다.
+  static const hiddenDim = importedDim;
 }

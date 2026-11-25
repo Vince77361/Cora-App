@@ -120,6 +120,7 @@ class ApiFeaturedPostsRepository implements FeaturedPostsRepository {
     photoUrl: m.photoUrl,
     caption: m.caption,
     instagramMediaId: m.instagramMediaId,
+    hidden: m.hidden,
   );
 
   static FeaturedPostSource _source(api.FeaturedPostSource s) =>

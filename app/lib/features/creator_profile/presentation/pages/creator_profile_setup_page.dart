@@ -355,7 +355,7 @@ class _CreatorProfileSetupPageState
                             keyboardType: TextInputType.url,
                             errorText: state.blogError,
                           ),
-                          // 가게 사장님에게 가장 먼저 보이는 대표 게시물(최대 4개). 캔버스에 없는 줄이고, 누르면 대표 게시물 화면이 열린다.
+                          // 가게 사장님에게 가장 먼저 보이는 대표 게시물(최대 3개). 캔버스에 없는 줄이고, 누르면 대표 게시물 화면이 열린다.
                           _FeaturedPostsTile(
                             tileKey:
                                 CreatorProfileSetupPage.featuredPostsTileKey,
@@ -601,7 +601,7 @@ class _RegionTile extends StatelessWidget {
   }
 }
 
-/// `대표 게시물` 줄. 입력 칸과 같은 모양이고 누르면 대표 게시물 화면이 열린다. 오른쪽에 지금 고른 개수(`n / 4`)가 보인다.
+/// `대표 게시물` 줄. 입력 칸과 같은 모양이고 누르면 대표 게시물 화면이 열린다. 오른쪽에 지금 고른 개수(`n / 3`)가 보인다.
 class _FeaturedPostsTile extends StatelessWidget {
   const _FeaturedPostsTile({
     required this.tileKey,

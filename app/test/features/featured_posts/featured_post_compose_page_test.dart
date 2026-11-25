@@ -5,6 +5,7 @@ import 'package:cora/core/media/photo_picker.dart';
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/network/photo_uploader.dart';
 import 'package:cora/core/ui/cora_primary_button.dart';
+import 'package:cora/features/featured_posts/domain/featured_post.dart';
 import 'package:cora/features/featured_posts/domain/featured_posts_repository.dart';
 import 'package:cora/features/featured_posts/presentation/pages/featured_post_compose_page.dart';
 import 'package:flutter/material.dart';
@@ -143,7 +144,7 @@ void main() {
     expect(uploader.lastBytes, _png);
     // 목록에는 사진첩 표지의 임시 게시물이 붙고 서버에는 아직 저장하지 않았다.
     expect(topPath(tester), AppRoutes.creatorFeaturedPosts);
-    expect(find.text('1 / 4'), findsOneWidget);
+    expect(find.text('1 / ${FeaturedPostLimits.maxPosts}'), findsOneWidget);
     expect(find.text('출근 전 30초'), findsOneWidget);
     expect(find.text('사진첩'), findsOneWidget);
     expect(repo.saved, isEmpty);
@@ -223,7 +224,7 @@ void main() {
     await tester.tap(find.text('대표 게시물에 추가'));
     await tester.pumpAndSettle();
 
-    expect(find.text('2 / 4'), findsOneWidget);
+    expect(find.text('2 / ${FeaturedPostLimits.maxPosts}'), findsOneWidget);
     expect(find.text('게시물 1'), findsNothing);
     expect(find.text('새 사진'), findsOneWidget);
     expect(find.text('게시물 2'), findsOneWidget);

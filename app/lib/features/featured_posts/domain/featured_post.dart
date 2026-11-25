@@ -6,7 +6,7 @@ enum FeaturedPostSource { instagram, gallery }
 /// 사진인지 영상인지. 인스타 영상도 지금은 첫 화면 그림만 가져온다(서버 판단, 영상 보관은 7번 계획).
 enum FeaturedPostKind { photo, video }
 
-/// 크리에이터의 대표 게시물 한 개(최대 4개, 순서가 곧 목록의 차례).
+/// 크리에이터의 대표 게시물 한 개(최대 [FeaturedPostLimits.maxPosts]개, 순서가 곧 목록의 차례).
 ///
 /// 서버에 저장된 것은 [id]가 있고, 아직 저장하지 않은 것(인스타에서 가져온 초안, 사진첩에서 올린 사진)은
 /// [id]가 null이며 저장할 때 [mediaPath] 등으로 서버에 보낸다. 순서는 목록의 차례라서 따로 들고 있지 않는다
@@ -22,6 +22,7 @@ class FeaturedPost {
     this.mediaPath,
     this.thumbnailPath,
     this.previewBytes,
+    this.hidden = false,
   });
 
   /// 서버 행의 ID. 아직 저장하지 않은 초안이면 null.
@@ -44,6 +45,11 @@ class FeaturedPost {
 
   /// 사진첩에서 올린 초안의 미리보기 바이트(서버 주소가 없을 때만).
   final Uint8List? previewBytes;
+
+  /// 서버가 내려 준 "한도를 넘어 남에게 보이지 않는 줄"(순서 > 한도). 한도가 4였을 때 4개를 골라 둔 크리에이터의 4번째가
+  /// 그렇다. 화면은 끌어 순서를 바꾸면 달라지는 자리(번호)로 흐림을 정하므로([FeaturedPostLimits.maxPosts]), 이 값은
+  /// 서버가 저장한 그대로의 표시다.
+  final bool hidden;
 
   bool get isDraft => id == null;
 }
@@ -78,7 +84,7 @@ class InstagramPost {
 
 /// 대표 게시물의 한도. 서버 `featured-post-rules.ts`와 같은 값이다.
 abstract final class FeaturedPostLimits {
-  static const maxPosts = 4;
+  static const maxPosts = 3;
   static const maxCaptionLength = 40;
 
   /// 사진첩에서 올리는 사진은 서버 사진 한도(5MB)를 넘지 않게 올리기 전에 긴 변 2048, 품질 85로 줄인다(설계 7.3).

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -40,8 +41,11 @@ class FeaturedPostsState {
     return false;
   }
 
-  /// 더 담을 수 있는 수(최대 4개).
-  int get remaining => FeaturedPostLimits.maxPosts - items.length;
+  /// 더 담을 수 있는 수. 한도가 4였을 때 4개를 골라 둔 크리에이터는 한도를 넘어도 음수가 되지 않게 0이다.
+  int get remaining => math.max(0, FeaturedPostLimits.maxPosts - items.length);
+
+  /// 한도를 넘어 남에게 보이지 않는 줄이 있다(이미 4개를 골라 둔 크리에이터). 하나를 빼기 전에는 저장할 수 없다.
+  bool get hasHidden => items.length > FeaturedPostLimits.maxPosts;
 
   /// 이미 대표 게시물인 인스타그램 게시물 ID. 저장된 것과 화면에 있는 초안 모두다(서버는 저장된 것을 다시 가져오지 못하게
   /// 막으므로, 화면에서 뺀 것도 저장하기 전에는 다시 고를 수 없다).
@@ -68,7 +72,7 @@ class FeaturedPostsState {
   );
 }
 
-/// 크리에이터 프로필 설정 화면(`대표 게시물 n / 4` 줄)과 대표 게시물 화면이 함께 쓴다. 자동 재시도는 끈다.
+/// 크리에이터 프로필 설정 화면(`대표 게시물 n / 3` 줄)과 대표 게시물 화면이 함께 쓴다. 자동 재시도는 끈다.
 final featuredPostsViewModelProvider =
     AsyncNotifierProvider.autoDispose<
       FeaturedPostsViewModel,
@@ -118,7 +122,7 @@ class FeaturedPostsViewModel extends AsyncNotifier<FeaturedPostsState> {
     state = AsyncData(f(current).copyWith(clearError: true));
   }
 
-  /// 뒤에 붙인다. 4개를 넘는 것은 담지 않는다(화면이 먼저 막는다).
+  /// 뒤에 붙인다. 한도를 넘는 것은 담지 않는다(화면이 먼저 막는다).
   void addAll(List<FeaturedPost> posts) => _edit(
     (s) => s.copyWith(
       items: [...s.items, ...posts].take(FeaturedPostLimits.maxPosts).toList(),
@@ -166,6 +170,13 @@ class FeaturedPostsViewModel extends AsyncNotifier<FeaturedPostsState> {
     final current = state.value;
     if (current == null || current.saving) return false;
     if (!current.dirty) return true;
+    // 한도를 넘는 줄이 남아 있으면 서버가 400으로 막는다. 부르기 전에 이유를 보인다.
+    if (current.hasHidden) {
+      state = AsyncData(
+        current.copyWith(error: FeaturedPostsText.hiddenPostHint),
+      );
+      return false;
+    }
     state = AsyncData(current.copyWith(saving: true, clearError: true));
     try {
       final saved = await _repo.replaceMine(current.items);

@@ -5,6 +5,7 @@ import 'package:cora/core/theme/cora_featured_post_tokens.dart';
 import 'package:cora/core/theme/cora_theme.dart';
 import 'package:cora/core/ui/cora_primary_button.dart';
 import 'package:cora/core/ui/cora_step_header.dart';
+import 'package:cora/features/creator_profile/presentation/pages/creator_profile_setup_page.dart';
 import 'package:cora/features/featured_posts/domain/featured_post.dart';
 import 'package:cora/features/featured_posts/domain/featured_posts_repository.dart';
 import 'package:cora/features/featured_posts/presentation/pages/featured_posts_page.dart';
@@ -38,9 +39,24 @@ Future<void> _open(
   await tester.pumpAndSettle();
 }
 
-FakeFeaturedPostsRepository _four() => FakeFeaturedPostsRepository(
-  posts: [for (var n = 1; n <= 4; n++) savedPost(n)],
+const _max = FeaturedPostLimits.maxPosts;
+
+/// 한도만큼 찬 목록(3개).
+FakeFeaturedPostsRepository _full() => FakeFeaturedPostsRepository(
+  posts: [for (var n = 1; n <= _max; n++) savedPost(n)],
 );
+
+/// 한도가 4였을 때 이미 4개를 골라 둔 크리에이터. 한도를 넘는 4번째는 서버가 `hidden`으로 내려 준다.
+FakeFeaturedPostsRepository _fourPosts() => FakeFeaturedPostsRepository(
+  posts: [for (var n = 1; n <= _max + 1; n++) savedPost(n, hidden: n > _max)],
+);
+
+/// 흐리게 덮는 판(숨김 줄)의 개수.
+Finder _hiddenDim() => find.byWidgetPredicate(
+  (w) => w is ColoredBox && w.color == CoraFeaturedPostTokens.hiddenDim,
+);
+
+const _hiddenHint = '이제 3개까지만 보여요. 하나를 빼 주세요.';
 
 /// 시트를 열 게시물 칸. 한 줄 글자를 가진 칸을 누른다.
 Future<void> _tapPost(WidgetTester tester, int n) async {
@@ -80,20 +96,22 @@ void main() {
   });
 
   testWidgets(
-    'shows four empty numbered slots and both source buttons when empty',
+    'shows three empty numbered slots and both source buttons when empty',
     (tester) async {
       await _open(tester, FakeFeaturedPostsRepository());
 
       expect(topPath(tester), AppRoutes.creatorFeaturedPosts);
       expect(find.text('대표 게시물'), findsOneWidget);
-      expect(find.text('0 / 4'), findsOneWidget);
+      expect(find.text('0 / $_max'), findsOneWidget);
       expect(
-        find.text('가게 사장님에게 가장 먼저 보여요. 최대 4개, 언제든 바꿀 수 있어요.'),
+        find.text('가게 사장님에게 가장 먼저 보여요. 최대 $_max개, 언제든 바꿀 수 있어요.'),
         findsOneWidget,
       );
-      for (final n in ['1', '2', '3', '4']) {
+      for (final n in ['1', '2', '3']) {
         expect(find.text(n), findsOneWidget);
       }
+      // 한도가 3이라 네 번째 빈 틀은 없다.
+      expect(find.text('4'), findsNothing);
       expect(find.text('대표 게시물 1개만 있어도 지원할 수 있어요.'), findsOneWidget);
       expect(find.text('인스타에서 고르기'), findsOneWidget);
       expect(find.text('사진첩에서 올리기'), findsOneWidget);
@@ -101,19 +119,39 @@ void main() {
     },
   );
 
-  testWidgets('shows the counter 4 / 4 and the reorder hint when full', (
+  testWidgets('shows the counter out of three', (tester) async {
+    await _open(tester, FakeFeaturedPostsRepository());
+    expect(find.text('0 / 3'), findsOneWidget);
+  });
+
+  testWidgets('says up to three in the intro and pick rule', (tester) async {
+    await _open(tester, FakeFeaturedPostsRepository());
+    expect(
+      find.text('가게 사장님에게 가장 먼저 보여요. 최대 3개, 언제든 바꿀 수 있어요.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('인스타에서 고르기'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('대표 게시물로 보여줄 것만 골라요. 최대 3개예요.'), findsOneWidget);
+  });
+
+  testWidgets('shows the counter 3 / 3 and the reorder hint when full', (
     tester,
   ) async {
-    await _open(tester, _four());
+    await _open(tester, _full());
 
-    expect(find.text('4 / 4'), findsOneWidget);
+    expect(find.text('3 / 3'), findsOneWidget);
+    expect(_hiddenDim(), findsNothing);
+    expect(find.text(_hiddenHint), findsNothing);
+    expect(find.text('프로필 고치기'), findsOneWidget);
     expect(find.text('꾹 눌러 끌면 순서를 바꿀 수 있어요'), findsOneWidget);
     // 다 찼으면 더 담는 버튼이 없고, 바뀐 것이 없으면 저장하기도 없다.
     expect(find.text('인스타에서 고르기'), findsNothing);
     expect(find.text('사진첩에서 올리기'), findsNothing);
     expect(find.text('저장하기'), findsNothing);
-    expect(find.text('인스타'), findsNWidgets(4));
-    expect(_captionOrder(tester), ['게시물 1', '게시물 2', '게시물 3', '게시물 4']);
+    expect(find.text('인스타'), findsNWidgets(_max));
+    expect(_captionOrder(tester), ['게시물 1', '게시물 2', '게시물 3']);
   });
 
   testWidgets('shows the gallery mark on gallery posts', (tester) async {
@@ -130,7 +168,7 @@ void main() {
   testWidgets(
     'moves a post to the front from the sheet and keeps numbers 1..n',
     (tester) async {
-      final repo = _four();
+      final repo = _full();
       await _open(tester, repo);
 
       await _tapPost(tester, 3);
@@ -142,8 +180,8 @@ void main() {
       await tester.tap(find.text('맨 앞으로 보내기'));
       await tester.pumpAndSettle();
 
-      expect(_captionOrder(tester), ['게시물 3', '게시물 1', '게시물 2', '게시물 4']);
-      for (final n in ['1', '2', '3', '4']) {
+      expect(_captionOrder(tester), ['게시물 3', '게시물 1', '게시물 2']);
+      for (final n in ['1', '2', '3']) {
         expect(find.text(n), findsOneWidget);
       }
       // 바뀐 것은 화면 안에만 있다.
@@ -153,7 +191,7 @@ void main() {
   );
 
   testWidgets('hides move to front for the first post', (tester) async {
-    await _open(tester, _four());
+    await _open(tester, _full());
 
     await _tapPost(tester, 1);
 
@@ -162,16 +200,16 @@ void main() {
   });
 
   testWidgets('removes a post from the sheet and renumbers', (tester) async {
-    await _open(tester, _four());
+    await _open(tester, _full());
 
     await _tapPost(tester, 2);
     await tester.tap(find.text('대표 게시물에서 빼기'));
     await tester.pumpAndSettle();
 
-    expect(find.text('3 / 4'), findsOneWidget);
-    expect(_captionOrder(tester), ['게시물 1', '게시물 3', '게시물 4']);
-    // 번호 1~3은 게시물, 4는 빈 틀이다. 빠진 자리에 번호가 남지 않는다.
-    for (final n in ['1', '2', '3', '4']) {
+    expect(find.text('2 / $_max'), findsOneWidget);
+    expect(_captionOrder(tester), ['게시물 1', '게시물 3']);
+    // 번호 1~2는 게시물, 3은 빈 틀이다. 빠진 자리에 번호가 남지 않는다.
+    for (final n in ['1', '2', '3']) {
       expect(find.text(n), findsOneWidget);
     }
     expect(find.text('인스타에서 고르기'), findsOneWidget);
@@ -180,10 +218,10 @@ void main() {
   testWidgets('reorders by long pressing a post and dropping it on another', (
     tester,
   ) async {
-    await _open(tester, _four());
+    await _open(tester, _full());
 
     final gesture = await tester.startGesture(
-      tester.getCenter(find.text('게시물 4')) - const Offset(0, 40),
+      tester.getCenter(find.text('게시물 3')) - const Offset(0, 40),
     );
     await tester.pump(const Duration(milliseconds: 600));
     await gesture.moveTo(
@@ -193,18 +231,18 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
 
-    expect(_captionOrder(tester), ['게시물 4', '게시물 1', '게시물 2', '게시물 3']);
+    expect(_captionOrder(tester), ['게시물 3', '게시물 1', '게시물 2']);
   });
 
   testWidgets('does not save until 저장하기 and sends the whole list once', (
     tester,
   ) async {
-    final repo = _four();
+    final repo = _full();
     await _open(tester, repo);
     await _tapPost(tester, 2);
     await tester.tap(find.text('대표 게시물에서 빼기'));
     await tester.pumpAndSettle();
-    await _tapPost(tester, 4);
+    await _tapPost(tester, 3);
     await tester.tap(find.text('맨 앞으로 보내기'));
     await tester.pumpAndSettle();
     expect(repo.saved, isEmpty);
@@ -213,7 +251,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repo.saved, hasLength(1));
-    expect(repo.saved.single.map((p) => p.id), ['post-4', 'post-1', 'post-3']);
+    expect(repo.saved.single.map((p) => p.id), ['post-3', 'post-1']);
     // 저장하면 화면이 닫힌다.
     expect(topPath(tester), isNot(AppRoutes.creatorFeaturedPosts));
   });
@@ -221,7 +259,7 @@ void main() {
   testWidgets('keeps the list and shows a message when saving fails', (
     tester,
   ) async {
-    final repo = _four()..failSave = true;
+    final repo = _full()..failSave = true;
     await _open(tester, repo);
     await _tapPost(tester, 2);
     await tester.tap(find.text('대표 게시물에서 빼기'));
@@ -232,11 +270,11 @@ void main() {
 
     expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
     expect(topPath(tester), AppRoutes.creatorFeaturedPosts);
-    expect(find.text('3 / 4'), findsOneWidget);
+    expect(find.text('2 / $_max'), findsOneWidget);
   });
 
   testWidgets('asks to save changes when leaving a dirty list', (tester) async {
-    final repo = _four();
+    final repo = _full();
     await _open(tester, repo);
     await _tapPost(tester, 2);
     await tester.tap(find.text('대표 게시물에서 빼기'));
@@ -255,7 +293,7 @@ void main() {
   });
 
   testWidgets('saves from the leave question and then leaves', (tester) async {
-    final repo = _four();
+    final repo = _full();
     await _open(tester, repo);
     await _tapPost(tester, 2);
     await tester.tap(find.text('대표 게시물에서 빼기'));
@@ -275,7 +313,7 @@ void main() {
     tester,
   ) async {
     final hold = Completer<void>();
-    final repo = _four()..holdSave = hold;
+    final repo = _full()..holdSave = hold;
     await _open(tester, repo);
     await _tapPost(tester, 2);
     await tester.tap(find.text('대표 게시물에서 빼기'));
@@ -299,12 +337,12 @@ void main() {
     await _tapPost(tester, 3);
     await tester.tap(find.text('대표 게시물에서 빼기'));
     await tester.pumpAndSettle();
-    expect(find.text('3 / 4'), findsOneWidget);
+    expect(find.text('2 / $_max'), findsOneWidget);
 
     hold.complete();
     await tester.pumpAndSettle();
     expect(repo.saved, hasLength(1));
-    expect(repo.saved.single.map((p) => p.id), ['post-1', 'post-3', 'post-4']);
+    expect(repo.saved.single.map((p) => p.id), ['post-1', 'post-3']);
     expect(topPath(tester), isNot(AppRoutes.creatorFeaturedPosts));
   });
 
@@ -323,7 +361,7 @@ void main() {
     }
 
     testWidgets('leaves by swiping when nothing changed', (tester) async {
-      await _open(tester, _four());
+      await _open(tester, _full());
 
       await swipeBack(tester);
 
@@ -334,7 +372,7 @@ void main() {
     testWidgets('does not leave by swiping while there are unsaved changes', (
       tester,
     ) async {
-      await _open(tester, _four());
+      await _open(tester, _full());
       await _tapPost(tester, 2);
       await tester.tap(find.text('대표 게시물에서 빼기'));
       await tester.pumpAndSettle();
@@ -342,14 +380,14 @@ void main() {
       await swipeBack(tester);
 
       expect(topPath(tester), AppRoutes.creatorFeaturedPosts);
-      expect(find.text('3 / 4'), findsOneWidget);
+      expect(find.text('2 / $_max'), findsOneWidget);
     });
   });
 
   testWidgets('paints the card scrim and caption shadow from the tokens', (
     tester,
   ) async {
-    await _open(tester, _four());
+    await _open(tester, _full());
 
     final gradients = tester
         .widgetList<DecoratedBox>(find.byType(DecoratedBox))
@@ -363,7 +401,7 @@ void main() {
             g.colors.first == CoraFeaturedPostTokens.photoScrimStart &&
             g.colors.last == CoraFeaturedPostTokens.photoScrimEnd,
       ),
-      hasLength(4),
+      hasLength(_max),
     );
     final caption = tester.widget<Text>(find.text('게시물 1'));
     expect(
@@ -373,7 +411,7 @@ void main() {
   });
 
   testWidgets('leaves without asking when nothing changed', (tester) async {
-    await _open(tester, _four());
+    await _open(tester, _full());
 
     await systemBack(tester);
 
@@ -481,7 +519,7 @@ void main() {
     await tester.tap(find.text('다시 시도'));
     await tester.pumpAndSettle();
 
-    expect(find.text('0 / 4'), findsOneWidget);
+    expect(find.text('0 / $_max'), findsOneWidget);
   });
 
   testWidgets('does not overflow at 1.3x text scale and paints the dark tokens', (
@@ -502,7 +540,7 @@ void main() {
         .widgetList<CustomPaint>(find.byType(CustomPaint))
         .map((p) => p.painter)
         .where((p) => p.runtimeType.toString() == '_DashedBorderPainter');
-    expect(slotPaint, hasLength(2));
+    expect(slotPaint, hasLength(1));
     expect((slotPaint.first as dynamic).fill, const Color(0xFF1C1E22));
     expect((slotPaint.first as dynamic).color, const Color(0xFF2A2D33));
     expect(
@@ -512,7 +550,7 @@ void main() {
             w.decoration is BoxDecoration &&
             (w.decoration as BoxDecoration).color == const Color(0xFF33363D),
       ),
-      findsNWidgets(2),
+      findsNWidgets(1),
     );
 
     await _tapPost(tester, 2);
@@ -533,5 +571,103 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
+  });
+  group('when a creator already has four posts', () {
+    testWidgets('dims the fourth post and disables save while there are four', (
+      tester,
+    ) async {
+      await _open(tester, _fourPosts());
+
+      // 4번째 줄만 흐리고, 줄 아래에 안내가 한 번 보인다.
+      expect(_hiddenDim(), findsOneWidget);
+      expect(find.text(_hiddenHint), findsOneWidget);
+      expect(find.text('4 / 3'), findsOneWidget);
+      expect(find.text('인스타에서 고르기'), findsNothing);
+      expect(find.text('사진첩에서 올리기'), findsNothing);
+
+      // 순서를 바꾸면 저장하기가 나타나지만 4개인 동안은 누를 수 없다.
+      await _tapPost(tester, 2);
+      await tester.tap(find.text('맨 앞으로 보내기'));
+      await tester.pumpAndSettle();
+      final button = tester.widget<CoraPrimaryButton>(
+        find.ancestor(
+          of: find.text('저장하기'),
+          matching: find.byType(CoraPrimaryButton),
+        ),
+      );
+      expect(button.onPressed, isNull);
+      // 흐린 줄은 순서가 아니라 자리(4번째)를 따른다.
+      expect(_hiddenDim(), findsOneWidget);
+      expect(find.text(_hiddenHint), findsOneWidget);
+    });
+
+    testWidgets('enables save after removing the hidden post', (tester) async {
+      final repo = _fourPosts();
+      await _open(tester, repo);
+      await _tapPost(tester, 2);
+      await tester.tap(find.text('맨 앞으로 보내기'));
+      await tester.pumpAndSettle();
+
+      await _tapPost(tester, 4);
+      await tester.tap(find.text('대표 게시물에서 빼기'));
+      await tester.pumpAndSettle();
+
+      expect(_hiddenDim(), findsNothing);
+      expect(find.text(_hiddenHint), findsNothing);
+      expect(find.text('3 / 3'), findsOneWidget);
+      final button = tester.widget<CoraPrimaryButton>(
+        find.ancestor(
+          of: find.text('저장하기'),
+          matching: find.byType(CoraPrimaryButton),
+        ),
+      );
+      expect(button.onPressed, isNotNull);
+
+      await tester.tap(find.text('저장하기'));
+      await tester.pumpAndSettle();
+      expect(repo.saved.single.map((p) => p.id), [
+        'post-2',
+        'post-1',
+        'post-3',
+      ]);
+    });
+
+    testWidgets(
+      'lays out without overflow at text scale 1.3 with four posts in dark mode',
+      (tester) async {
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+        await _open(tester, _fourPosts(), largeText: true);
+
+        expect(find.text(_hiddenHint), findsOneWidget);
+        expect(_hiddenDim(), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('프로필 고치기'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('프로필 고치기'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
+  testWidgets('opens the profile edit screen from the edit link', (
+    tester,
+  ) async {
+    await _open(tester, _full());
+
+    await tester.tap(find.text('프로필 고치기'));
+    await tester.pumpAndSettle();
+
+    expect(topPath(tester), AppRoutes.creatorProfileSetup);
+    // 고치기 모드라 지금 값으로 채워 열린다.
+    expect(
+      tester
+          .widget<TextField>(find.byKey(CreatorProfileSetupPage.nameFieldKey))
+          .controller!
+          .text,
+      '서윤',
+    );
   });
 }

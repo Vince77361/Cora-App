@@ -15,6 +15,8 @@ import 'fake_featured_posts_repository.dart';
 
 const _connected = InstagramConnection(handle: 'min.closet', followers: 1200);
 
+const _max = FeaturedPostLimits.maxPosts;
+
 FakeFeaturedPostsRepository _repo({
   List<FeaturedPost> posts = const [],
   List<InstagramPost>? instagram,
@@ -64,10 +66,10 @@ void main() {
     expect(topPath(tester), AppRoutes.creatorFeaturedPostsPick);
     expect(find.text('인스타그램에서 가져오기'), findsOneWidget);
     expect(
-      find.text('@min.closet 계정의 게시물이에요. 대표 게시물로 보여줄 것만 골라요. 최대 4개예요.'),
+      find.text('@min.closet 계정의 게시물이에요. 대표 게시물로 보여줄 것만 골라요. 최대 $_max개예요.'),
       findsOneWidget,
     );
-    expect(find.text('0 / 4개 고름'), findsOneWidget);
+    expect(find.text('0 / $_max개 고름'), findsOneWidget);
     expect(find.text('고른 순서대로 보여줘요'), findsOneWidget);
     expect(find.text('대표 게시물에 추가'), findsOneWidget);
     expect(find.byType(CoraNetworkPhoto), findsNWidgets(6));
@@ -91,7 +93,7 @@ void main() {
 
     expect(topPath(tester), AppRoutes.creatorFeaturedPostsPick);
     expect(find.textContaining('@'), findsNothing);
-    expect(find.text('대표 게시물로 보여줄 것만 골라요. 최대 4개예요.'), findsOneWidget);
+    expect(find.text('대표 게시물로 보여줄 것만 골라요. 최대 $_max개예요.'), findsOneWidget);
   });
 
   testWidgets(
@@ -103,7 +105,7 @@ void main() {
       await _tapCell(tester, 2);
       await _tapCell(tester, 0);
 
-      expect(find.text('2 / 4개 고름'), findsOneWidget);
+      expect(find.text('2 / $_max개 고름'), findsOneWidget);
       // 세 번째 칸이 1번, 첫 번째 칸이 2번이다.
       final first = tester.getCenter(find.text('1'));
       final second = tester.getCenter(find.text('2'));
@@ -112,44 +114,48 @@ void main() {
 
       // 다시 누르면 고른 것이 풀리고 뒤 번호가 당겨진다.
       await _tapCell(tester, 2);
-      expect(find.text('1 / 4개 고름'), findsOneWidget);
+      expect(find.text('1 / $_max개 고름'), findsOneWidget);
       expect(find.text('1'), findsOneWidget);
       await _tapCell(tester, 0);
-      expect(find.text('0 / 4개 고름'), findsOneWidget);
+      expect(find.text('0 / $_max개 고름'), findsOneWidget);
       expect(_addButton(tester).onPressed, isNull);
     },
   );
 
-  testWidgets('blocks the fifth pick with the limit sentence', (tester) async {
+  testWidgets('blocks the pick over the limit with the limit sentence', (
+    tester,
+  ) async {
     await _openPick(tester, _repo());
 
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < _max; i++) {
       await _tapCell(tester, i);
     }
-    expect(find.text('4 / 4개 고름'), findsOneWidget);
-    await _tapCell(tester, 4);
+    expect(find.text('$_max / $_max개 고름'), findsOneWidget);
+    await _tapCell(tester, _max);
 
-    expect(find.text('대표 게시물은 4개까지예요. 4개만 더 고를 수 있어요.'), findsOneWidget);
-    expect(find.text('4 / 4개 고름'), findsOneWidget);
+    expect(
+      find.text('대표 게시물은 $_max개까지예요. $_max개만 더 고를 수 있어요.'),
+      findsOneWidget,
+    );
+    expect(find.text('$_max / $_max개 고름'), findsOneWidget);
     // 안내는 3초 뒤에 사라진다.
     await tester.pump(const Duration(seconds: 3));
     await tester.pump();
-    expect(find.textContaining('대표 게시물은 4개까지예요'), findsNothing);
+    expect(find.textContaining('대표 게시물은 $_max개까지예요'), findsNothing);
   });
 
-  testWidgets('limits picks to the room left when the list already has posts', (
+  testWidgets('lets the instagram pick choose at most the remaining slots', (
     tester,
   ) async {
     await _openPick(tester, _repo(posts: [savedPost(1), savedPost(2)]));
 
-    // 이미 가져온 ig-1·ig-2는 격자 앞의 두 칸이다.
-    expect(find.text('0 / 2개 고름'), findsOneWidget);
+    // 이미 가져온 ig-1·ig-2는 격자 앞의 두 칸이다. 3개 중 2개를 골라 두었으니 한 칸만 남는다.
+    expect(find.text('0 / 1개 고름'), findsOneWidget);
     await _tapCell(tester, 2);
     await _tapCell(tester, 3);
-    await _tapCell(tester, 4);
 
-    expect(find.text('2 / 2개 고름'), findsOneWidget);
-    expect(find.text('대표 게시물은 4개까지예요. 2개만 더 고를 수 있어요.'), findsOneWidget);
+    expect(find.text('1 / 1개 고름'), findsOneWidget);
+    expect(find.text('대표 게시물은 3개까지예요. 1개만 더 고를 수 있어요.'), findsOneWidget);
   });
 
   testWidgets('marks already featured posts as 가져옴 and not selectable', (
@@ -162,7 +168,7 @@ void main() {
 
     expect(find.text('가져옴'), findsOneWidget);
     await _tapCell(tester, 1);
-    expect(find.text('0 / 3개 고름'), findsOneWidget);
+    expect(find.text('0 / 2개 고름'), findsOneWidget);
     expect(_addButton(tester).onPressed, isNull);
   });
 
@@ -190,10 +196,10 @@ void main() {
 
     expect(find.text('가져올 수 없어요'), findsOneWidget);
     await _tapCell(tester, 1);
-    expect(find.text('0 / 4개 고름'), findsOneWidget);
+    expect(find.text('0 / $_max개 고름'), findsOneWidget);
     // 한도 안의 영상은 고를 수 있다.
     await _tapCell(tester, 2);
-    expect(find.text('1 / 4개 고름'), findsOneWidget);
+    expect(find.text('1 / $_max개 고름'), findsOneWidget);
   });
 
   testWidgets('adds the imported drafts to the list without saving', (
@@ -213,7 +219,7 @@ void main() {
     ]);
     expect(repo.saved, isEmpty);
     expect(topPath(tester), AppRoutes.creatorFeaturedPosts);
-    expect(find.text('2 / 4'), findsOneWidget);
+    expect(find.text('2 / $_max'), findsOneWidget);
     expect(find.text('견본 게시물 ig-4'), findsOneWidget);
     expect(find.text('견본 게시물 ig-2'), findsOneWidget);
     expect(find.text('저장하기'), findsOneWidget);
@@ -253,7 +259,7 @@ void main() {
     expect(repo.imported, [
       ['ig-5'],
     ]);
-    expect(find.text('2 / 4'), findsOneWidget);
+    expect(find.text('2 / $_max'), findsOneWidget);
     expect(find.text('게시물 2'), findsNothing);
     expect(find.text('견본 게시물 ig-5'), findsOneWidget);
     expect(find.text('게시물 1'), findsOneWidget);
@@ -271,7 +277,7 @@ void main() {
 
     expect(find.text('가져오지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
     expect(topPath(tester), AppRoutes.creatorFeaturedPostsPick);
-    expect(find.text('1 / 4개 고름'), findsOneWidget);
+    expect(find.text('1 / $_max개 고름'), findsOneWidget);
   });
 
   testWidgets('closes with the close button without adding anything', (
@@ -285,7 +291,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(topPath(tester), AppRoutes.creatorFeaturedPosts);
-    expect(find.text('0 / 4'), findsOneWidget);
+    expect(find.text('0 / $_max'), findsOneWidget);
     expect(repo.imported, isEmpty);
   });
 
@@ -310,6 +316,6 @@ void main() {
     await _tapCell(tester, 0);
 
     expect(tester.takeException(), isNull);
-    expect(find.text('1 / 4개 고름'), findsOneWidget);
+    expect(find.text('1 / $_max개 고름'), findsOneWidget);
   });
 }

@@ -47,6 +47,12 @@ class FakeFeaturedPostsRepository implements FeaturedPostsRepository {
     final hold = holdSave;
     if (hold != null) await hold.future;
     if (failSave) throw const FeaturedPostsFailure();
+    // 서버는 한도를 넘는 목록을 400으로 막는다.
+    if (next.length > FeaturedPostLimits.maxPosts) {
+      throw const FeaturedPostsFailure(
+        message: '대표 게시물은 최대 ${FeaturedPostLimits.maxPosts}개예요.',
+      );
+    }
     // 서버처럼 초안에는 새 ID를 주고, 이미 있는 것은 그대로 둔다.
     posts = [
       for (final p in next)
@@ -94,6 +100,9 @@ FeaturedPost savedPost(
   FeaturedPostSource source = FeaturedPostSource.instagram,
   String? caption,
   String? instagramMediaId,
+
+  /// 서버가 순서 > 한도인 줄에 붙이는 표시(본인에게만 "이제 보이지 않아요").
+  bool hidden = false,
 }) => FeaturedPost(
   id: 'post-$n',
   source: source,
@@ -103,6 +112,7 @@ FeaturedPost savedPost(
   instagramMediaId: source == FeaturedPostSource.instagram
       ? (instagramMediaId ?? 'ig-$n')
       : null,
+  hidden: hidden,
 );
 
 /// 연동한 계정의 인스타그램 게시물 하나(고르기 격자의 칸).

@@ -1,8 +1,11 @@
+import '../domain/featured_post.dart';
+
 /// 대표 게시물 화면의 문구. 캔버스(M19G6*)와 설계 7장의 글자 그대로이고, 캔버스에 없는 것은 따로 표시했다.
 abstract final class FeaturedPostsText {
   // 대표 게시물 화면(Empty·Full·Personal)
   static const title = '대표 게시물';
-  static const intro = '가게 사장님에게 가장 먼저 보여요. 최대 4개, 언제든 바꿀 수 있어요.';
+  static const intro =
+      '가게 사장님에게 가장 먼저 보여요. 최대 ${FeaturedPostLimits.maxPosts}개, 언제든 바꿀 수 있어요.';
   static const emptyHint = '대표 게시물 1개만 있어도 지원할 수 있어요.';
   static const reorderHint = '꾹 눌러 끌면 순서를 바꿀 수 있어요';
   static const fromInstagram = '인스타에서 고르기';
@@ -11,7 +14,7 @@ abstract final class FeaturedPostsText {
   static const badgeInstagram = '인스타';
   static const badgeGallery = '사진첩';
 
-  static String counter(int count) => '$count / 4';
+  static String counter(int count) => '$count / ${FeaturedPostLimits.maxPosts}';
 
   /// 프로필 설정의 `대표 게시물` 줄 라벨(캔버스 밖).
   static const tileLabel = '대표 게시물 (선택)';
@@ -27,7 +30,8 @@ abstract final class FeaturedPostsText {
   // 인스타에서 고르기(Pick)
   static const pickTitle = '인스타그램에서 가져오기';
   static const pickClose = '닫기';
-  static const pickRule = '대표 게시물로 보여줄 것만 골라요. 최대 4개예요.';
+  static const pickRule =
+      '대표 게시물로 보여줄 것만 골라요. 최대 ${FeaturedPostLimits.maxPosts}개예요.';
   static const pickOrderHint = '고른 순서대로 보여줘요';
   static const pickAdd = '대표 게시물에 추가';
 
@@ -46,8 +50,17 @@ abstract final class FeaturedPostsText {
   static const captionLabel = '한 줄 설명';
 
   // ---- 캔버스에 없는 문구(설계 7장이 정한 것은 그 문구, 나머지는 필요한 만큼만) ----
-  /// 설계 7.2: 5번째를 누를 때.
-  static String pickLimit(int left) => '대표 게시물은 4개까지예요. $left개만 더 고를 수 있어요.';
+  /// 설계 7.2: 한도를 넘는 게시물을 누를 때.
+  static String pickLimit(int left) =>
+      '대표 게시물은 ${FeaturedPostLimits.maxPosts}개까지예요. $left개만 더 고를 수 있어요.';
+
+  // [제안] 캔버스 밖(2026-11-25 설계 3장 Ruling 6, 2.3): 한도 3과 프로필 고치기.
+  /// 한도가 4였을 때 4개를 골라 둔 크리에이터의 넘치는 줄 아래 안내. 하나를 빼기 전에는 저장할 수 없다.
+  static const hiddenPostHint =
+      '이제 ${FeaturedPostLimits.maxPosts}개까지만 보여요. 하나를 빼 주세요.';
+
+  /// 화면 맨 아래 글자 링크. 지금 프로필을 같은 C1 화면에서 고친다.
+  static const editProfile = '프로필 고치기';
 
   /// 설계 7.1: 나갈 때 바뀐 것이 있으면.
   static const leaveAsk = '바꾼 내용을 저장할까요?';

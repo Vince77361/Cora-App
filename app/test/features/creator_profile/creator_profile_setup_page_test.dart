@@ -8,6 +8,7 @@ import 'package:cora/features/creator_profile/domain/creator_profile.dart';
 import 'package:cora/features/creator_profile/domain/creator_profile_repository.dart';
 import 'package:cora/features/creator_profile/presentation/creator_profile_text.dart';
 import 'package:cora/features/creator_profile/presentation/pages/creator_profile_setup_page.dart';
+import 'package:cora/features/featured_posts/domain/featured_post.dart';
 import 'package:cora/features/featured_posts/domain/featured_posts_repository.dart';
 import 'package:cora/features/onboarding/domain/user_role.dart';
 import 'package:cora/features/principles/domain/principles_repository.dart';
@@ -107,7 +108,7 @@ void main() {
       await _pump(tester);
 
       expect(find.text('대표 게시물 (선택)'), findsOneWidget);
-      expect(find.text('0 / 4'), findsOneWidget);
+      expect(find.text('0 / ${FeaturedPostLimits.maxPosts}'), findsOneWidget);
       // 예전의 카드 한 줄·사진 입력은 대표 게시물로 대체됐다.
       expect(find.text('대표 콘텐츠 한 줄 (선택)'), findsNothing);
       expect(find.text('대표 사진 (선택)'), findsNothing);
@@ -133,7 +134,7 @@ void main() {
       ),
     );
 
-    expect(find.text('2 / 4'), findsOneWidget);
+    expect(find.text('2 / ${FeaturedPostLimits.maxPosts}'), findsOneWidget);
   });
 
   testWidgets(
@@ -142,10 +143,12 @@ void main() {
       await _pump(
         tester,
         featured: FakeFeaturedPostsRepository(
-          posts: [savedPost(1), savedPost(2), savedPost(3), savedPost(4)],
+          posts: [
+            for (var n = 1; n <= FeaturedPostLimits.maxPosts; n++) savedPost(n),
+          ],
         ),
       );
-      expect(find.text('4 / 4'), findsOneWidget);
+      expect(find.text('3 / 3'), findsOneWidget);
 
       await tester.ensureVisible(
         find.byKey(CreatorProfileSetupPage.featuredPostsTileKey),
@@ -158,7 +161,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('대표 게시물에서 빼기'));
       await tester.pumpAndSettle();
-      expect(find.text('3 / 4'), findsOneWidget);
+      expect(find.text('2 / ${FeaturedPostLimits.maxPosts}'), findsOneWidget);
 
       await systemBack(tester);
       await tester.tap(find.text('저장 안 함'));
@@ -166,7 +169,7 @@ void main() {
 
       // 설정 화면의 줄은 서버에 있는 개수로 돌아온다.
       expect(topPath(tester), isNot(AppRoutes.creatorFeaturedPosts));
-      expect(find.text('4 / 4'), findsOneWidget);
+      expect(find.text('3 / ${FeaturedPostLimits.maxPosts}'), findsOneWidget);
 
       // 다시 열면 바뀐 내용이 남아 있지 않다(저장하기가 없다).
       await tester.ensureVisible(
