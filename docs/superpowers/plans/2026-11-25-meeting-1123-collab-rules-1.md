@@ -69,7 +69,7 @@
 ## Review Focus
 
 1. **확인 전 지급** — `settle`, 고정 현금 한 걸음 정산, F4 `confirm`/`autoConfirm`, 운영 `resume-settlement`·`force-payout` 가운데 납품 `PENDING`·`DISPUTED`에서 장부가 움직이는 길이 없는가. 운영 명령은 운영자의 명시적 결정이라 관문을 지나지 않아도 된다(설계 4.4) — 그 예외가 코드 주석과 시험에 있는가. (T5a, T6)
-2. **돈이 영영 묶임** — 자동 확인 작업이 빠져도 `settle`이 풀어 주는가. 제공 혜택만 협업이 `COUNTING`에 남지 않는가. (T5a, T5b, T7)
+2. **돈이 영영 묶임** — 자동 확인 작업이 빠져도 `settle`이 풀어 주는가. 정산 작업이 없는 제공 혜택만 협업이 읽을 때 풀리는가. 확인 대기 중 신고로 멈춘 협업을 `resume`이 다시 올리는가(설계 4.3.1, R18). 제공 혜택만 협업이 `COUNTING`에 남지 않는가. (T5a, T5b, T7)
 3. **옛 협업이 바뀜** — 배포 전에 제출한 `COUNTING` 협업(행 없음)이 옛 규칙 그대로 정산되는가. 날짜 없는 판본의 `submitDueAt`이 정확히 14일인가. (T2, T5a)
 4. **기한 경계** — 납품일 그날 23:59:59.999 KST까지 제출을 받고 그 뒤로 거부, 미제출 환급이 정확히 그 시각에 도는가. 수락·결제의 여유 검사. (T2, T3)
 5. **동시성** — 사장님 확인과 자동 확인, 확인과 이의, 이의와 정산 작업이 겹칠 때 한 번만 이기고 진 쪽이 409/무동작인가. 잠금 순서(협업 → 확인 행)가 기존(오퍼 → 결제 → 협업)과 어긋나지 않는가. (T5a, T5b)
@@ -176,7 +176,7 @@
 
 ### Task 5a: 서버 — 링크 제출이 납품 확인을 요청하고, 사장님 확인·48시간 자동 확인
 
-교차 검토 M-11로 옛 Task 5를 둘로 나눴다. 나누는 선은 "커밋마다 시험이 통과한다"(CLAUDE.md)에 맞췄다: 제공 혜택만 협업이 제출 때 `COUNTING`으로 바뀌는 순간 기존 시험 4곳이 깨지므로, 그 시험을 다시 초록으로 만드는 "확인" 길(API + 자동 확인)까지 이 작업에 둔다. 이의는 Task 5b.
+교차 검토 M-11로 옛 Task 5를 둘로 나눴다. 나누는 선은 "커밋마다 시험이 통과한다"(CLAUDE.md)에 맞췄다: 제공 혜택만 협업이 제출 때 `COUNTING`으로 바뀌는 순간 기존 시험 4곳이 깨지므로, 그 시험을 다시 초록으로 만드는 "확인" 길(API + 자동 확인)까지 이 작업에 둔다. 이의와 읽을 때 자가 복구(설계 4.3.1 ②)는 Task 5b, 운영 재개의 자가 복구(4.3.1 ③)는 Task 7.
 
 **Files:**
 - Create: `api/src/settlements/deliveries.service.ts`(`requestOnSubmit`, `confirm`, `autoConfirm`), `delivery-rules.ts`(+spec: 상태 전이·권한 순수 함수), `jobs/delivery-auto-confirm.handler.ts`, `api/src/collaborations/delivery.controller.ts`(`POST /collaborations/:id/delivery/confirm`. 또는 `submissions.controller.ts`에 경로 하나)
@@ -204,14 +204,14 @@
 
 완료 기준: 시험 통과 출력(새 시험 + 고친 기존 시험), 검토 통과(Review Focus 1·2·5·6).
 
-### Task 5b: 서버 — 납품 이의
+### Task 5b: 서버 — 납품 이의와 읽을 때 자가 복구
 
 **Files:**
 - Create: `api/src/collaborations/dto/dispute-delivery.dto.ts`
-- Modify: `api/src/settlements/deliveries.service.ts`(`dispute`), `delivery-rules.ts`(+spec), `api/src/collaborations/delivery.controller.ts`(`POST /collaborations/:id/delivery/dispute`)
+- Modify: `api/src/settlements/deliveries.service.ts`(`dispute`, `settleOverdueOnRead(collaborationIds)`), `delivery-rules.ts`(+spec: `isOverduePending(row, stage, now)`), `api/src/collaborations/delivery.controller.ts`(`POST /collaborations/:id/delivery/dispute`), `api/src/collaborations/collaborations.service.ts`(상세·목록을 읽기 전에 `settleOverdueOnRead`를 부름 — `CollaborationsApiModule`이 이미 `SettlementsModule`을 import하므로 순환 없음 [코드] `collaborations-api.module.ts`)
 - Test: `api/src/settlements/delivery-rules.spec.ts`, `api/test/deliveries.e2e-spec.ts`
 
-동작(설계 4.2): 이의 = `PENDING → DISPUTED` + `COUNTING → HALTED`(사유 `DELIVERY_DISPUTED`, `stageBeforeHalt = COUNTING`) 한 트랜잭션, 커밋 뒤 `haltJobKeys` 취소(자동 확인 키 포함), 운영자 메일, 양쪽 `COLLABORATION_HALTED`(기존 `haltedNoticeKey`).
+동작(설계 4.2, 4.3.1 ②): 읽을 때 확인 = `stage = COUNTING`이고 확인 행이 `PENDING`이며 `confirm_due_at ≤ 지금`이면 읽기 전에 `autoConfirm`(Task 5a와 같은 메서드, 조건부 갱신). `HALTED`에서는 하지 않는다. 목록은 페이지의 협업 id를 한 번에 넘긴다(N+1 없음). 이의 = `PENDING → DISPUTED` + `COUNTING → HALTED`(사유 `DELIVERY_DISPUTED`, `stageBeforeHalt = COUNTING`) 한 트랜잭션, 커밋 뒤 `haltJobKeys` 취소(자동 확인 키 포함), 운영자 메일, 양쪽 `COLLABORATION_HALTED`(기존 `haltedNoticeKey`).
 
 - [ ] **Step 1** 시험(새로):
   - `it('halts the collaboration and alerts the operator when the owner disputes the delivery')`
@@ -219,9 +219,12 @@
   - `it('refuses a second dispute or a confirm after a dispute with 409')`
   - `it('returns 404 to a stranger, 403 to the creator and 409 for a brand contract when disputing')`
   - `it('cancels the auto confirm job when the delivery is disputed')`
+  - `it('confirms an overdue pending voucher only delivery when the collaboration is read')`(자동 확인 작업이 없는 상태로 시계를 48시간 넘긴 뒤 `GET /collaborations/:id` → `SETTLED`, 보관함 줄, 크리에이터 알림 한 번)
+  - `it('confirms overdue pending deliveries for a whole page of the collaboration list')`
+  - `it('does not confirm on read while the collaboration is halted')`
 - [ ] **Step 2** 구현. 잠금 순서: 협업 → 확인 행(Task 5a와 같다).
 - [ ] **Step 3** `yarn test -- delivery-rules`, 허락 뒤 `yarn test:e2e -- deliveries`.
-- [ ] **Step 4** 커밋 `feat: 납품 이의로 협업을 멈추고 운영자에게 알림`
+- [ ] **Step 4** 커밋 `feat: 납품 이의와 기한 지난 확인 대기의 읽을 때 자동 확인을 더함`
 
 완료 기준: 시험 통과 출력, 검토 통과(Review Focus 2·5·6).
 
@@ -248,7 +251,7 @@
 ### Task 7: 서버 — 운영 명령 `resolve-delivery`와 보관함 사유
 
 **Files:**
-- Modify: `api/src/ops/commands/command-specs.ts`(`resolve-delivery`: `--collaboration`, `--decision confirm|reject`, `--reason`), `ops.service.ts`(confirm: 확인 행 `CONFIRMED(OPERATOR)` + `HALTED → COUNTING` + `rescheduleCounting`, 제공 혜택만은 `HALTED → SETTLED` + `onEnded`; reject: 기존 `forceRefund` 길, 제공 혜택만은 돈 없이 `REFUNDED` + `onEnded`; `resume`은 사유가 `DELIVERY_DISPUTED`면 거절), `ops-format.ts`(`show`에 납품 줄), `api/src/keep/keep-rules.ts`(+spec: 멈춤 사유 `DELIVERY_DISPUTED`로 끝난 가게 `REFUNDED` → `HALTED_REFUND`), `keep/collaboration-endings.service.ts`(입력에 `haltedReason`)
+- Modify: `api/src/ops/commands/command-specs.ts`(`resolve-delivery`: `--collaboration`, `--decision confirm|reject`, `--reason`), `ops.service.ts`(confirm: 확인 행 `CONFIRMED(OPERATOR)` + `HALTED → COUNTING` + `rescheduleCounting`, 제공 혜택만은 `HALTED → SETTLED` + `onEnded`; reject: 기존 `forceRefund` 길, 제공 혜택만은 돈 없이 `REFUNDED` + `onEnded`; `resume`은 사유가 `DELIVERY_DISPUTED`면 거절; `resume`이 `COUNTING`으로 돌아갈 때 확인 행이 `PENDING`이면 설계 4.3.1 ③: 제공 혜택만은 `countingEndsAt` 검사(`ops.service.ts:168-175`)를 요구하지 않고, 같은 트랜잭션에서 `confirm_due_at = max(원래, 지금 + 24h)`, 커밋 뒤 자동 확인 작업 재등록, 돈 있는 오퍼는 `rescheduleCounting`이 정산 작업을 `max(지금, countingEndsAt, 새 confirm_due_at)`에), `ops-format.ts`(`show`에 납품 줄), `api/src/keep/keep-rules.ts`(+spec: 멈춤 사유 `DELIVERY_DISPUTED`로 끝난 가게 `REFUNDED` → `HALTED_REFUND`), `keep/collaboration-endings.service.ts`(입력에 `haltedReason`)
 - Test: `api/src/ops/ops.service.spec.ts`, `api/test/ops.e2e-spec.ts`, `api/src/keep/keep-rules.spec.ts`
 
 - [ ] **Step 1** 시험:
@@ -257,6 +260,9 @@
   - `it('refunds escrow and fee when the operator rejects a disputed delivery')`
   - `it('ends a disputed voucher only collaboration without money when rejected')`
   - `it('refuses resume for a collaboration halted by a delivery dispute')`
+  - `it('resumes a voucher only collaboration halted by a report while the delivery is pending')`(신고로 멈춤 → `resume` 성공 → 자동 확인 작업이 다시 올라가고, 작업이 돌면 `SETTLED`)
+  - `it('gives the owner at least 24 hours to confirm after a halted collaboration resumes')`
+  - `it('schedules the settle job no earlier than the extended confirmation deadline when fixed cash resumes')`
   - `it('records the decision in the audit log and the ledger only once when run twice')`
   - `it('shows the delivery confirmation line in show')`
   - `it('maps a store refund after a delivery dispute to HALTED_REFUND')`

@@ -37,7 +37,7 @@ Ruling 형식: `Ruling Rn: <무엇을> — <왜> — <틀리면 비용 / 되돌�
 ### 실패로 보는 것
 
 - 사장님이 확인하지 않았는데(자동 확인 전) 크리에이터 지급 장부(`ESCROW → CREATOR_PAYABLE`)가 옮겨지는 것.
-- 확인 대기가 영영 끝나지 않아 돈이 보관에 묶이는 것(자동 확인 작업이 빠지거나 실패해도 정산 작업이 풀어야 한다).
+- 확인 대기가 영영 끝나지 않아 돈이 보관에 묶이거나 협업이 `COUNTING`에 남는 것(자동 확인 작업이 빠지거나 실패해도, 신고로 멈췄다가 재개돼도 풀려야 한다. 정산 작업이 없는 제공 혜택만 오퍼도 같다 — 4.3.1, Ruling R18).
 - 합의 납품일이 결제 전에 이미 지나 결제하자마자 환급되는 것.
 - 배포 전에 시작한 협업의 돈 계산·기한이 배포로 바뀌는 것.
 - 제안 단계 방에서 당사자가 아닌 사람이 읽거나 쓰는 것, 끝난 제안의 방으로 계속 메시지를 보내는 것.
@@ -171,6 +171,23 @@ AWAITING_PAYMENT → FUNDED ──(링크 제출)──→ COUNTING ────
 - F4 계산·자동 확인(조회 자료 48시간)은 관문 뒤에 지금 그대로다.
 - Ruling R5: **정산은 납품 확인이 끝난 뒤에만. 기한이 지난 대기는 정산 작업이 직접 풀고, 확인 행이 없는 협업은 확인된 것으로 본다** — "확인해야 돈이 나감"을 장부 직전에 한 번 더 지키면서 "확인 대기가 끝나지 않아 돈이 묶이는" 실패를 막는다 — 틀리면(관문 버그로 정산이 멈추면) 돈은 보관에 남을 뿐 잘못 나가지 않는다. 운영 `resume-settlement`·`force-payout`으로 끝낼 수 있다. 거꾸로 관문이 너무 느슨하면(확인 전 지급) 장부를 되돌릴 수 없으니 관문 시험이 계획의 1순위 검토 항목이다.
 
+### 4.3.1 확인 대기의 자가 복구 (교차 검토 C-1, 2026-11-25)
+
+관문(4.3)은 돈이 있는 오퍼만 지킨다. **제공 혜택만 오퍼에는 정산(`settle`) 작업이 없다.** 그래서 이 설계의 첫 판에는 두 구멍이 있었다 [코드]:
+
+1. `delivery-auto-confirm` 작업 하나가 빠지면(Redis 유실, 재시도 소진) 대신 풀어 줄 작업이 없어 협업이 `COUNTING`에 남는다. 그동안 `isMoneyHeld`가 참이라 탈퇴·차단이 막힌다(`collaboration-stage.ts:179-184`).
+2. 확인 대기 중 신고가 들어오면 협업이 `HALTED`(`stageBeforeHalt = COUNTING`)가 되고(`safety.service.ts:190`, `HALTABLE` `collaboration-stage.ts:145-147`) `haltJobKeys`가 자동 확인 작업까지 취소한다. 운영 `resume`은 `COUNTING`으로 돌아갈 때 `submittedAt`·`countingEndsAt`이 모두 있어야 하는데(`ops.service.ts:168-175`) 제공 혜택만 제출은 `countingEndsAt`을 넣지 않는다(`submissions.service.ts:97-110`, `counted`일 때만). `force-refund`도 보관 금액 0원이라 거절된다(`ops.service.ts:389-391`). `resume`이 통과하더라도 `rescheduleCounting`(`:299-331`)은 자동 확인 작업을 다시 올리지 않는다.
+
+고치는 길(셋이 겹쳐서 지킨다):
+
+| 길 | 대상 | 하는 일 |
+|---|---|---|
+| ① 정산 관문(4.3) | 돈 있는 오퍼 | 지금 그대로. 기한 지난 `PENDING`을 정산 작업이 자동 확인 |
+| ② 읽을 때 확인 | 모든 가게 오퍼 | 협업을 읽는 길(`GET /collaborations/:id`, 협업 목록, 납품 확인·이의 API 앞)이 `stage = COUNTING`이고 확인 행이 `PENDING`이며 `confirm_due_at ≤ 지금`이면 그 자리에서 `DeliveriesService.autoConfirm`(자동 확인 작업과 같은 메서드, 조건부 갱신)을 부른 뒤 읽는다. `HALTED`에서는 하지 않는다 |
+| ③ 운영 재개 | 신고·운영 `halt`로 멈춘 확인 대기 | `resume`이 `COUNTING`으로 돌아갈 때 확인 행이 `PENDING`이면: `countingEndsAt` 검사를 제공 혜택만에는 요구하지 않고, `confirm_due_at = max(원래 기한, 지금 + 24시간)`으로 늘리고(같은 트랜잭션), 커밋 뒤 자동 확인 작업을 새 기한에 다시 올린다. 돈 있는 오퍼는 정산 작업을 `max(지금, countingEndsAt, 새 confirm_due_at)`에 올린다(관문의 "기한 전" 가지에 걸려 재시도를 소진하지 않게). 납품 이의(`DISPUTED`)로 멈춘 협업은 지금처럼 `resume`이 거절한다(4.4) |
+
+- Ruling R18: **확인 대기는 정산 관문·읽을 때 확인·운영 재개의 세 길로 스스로 풀리게 하고, 제공 혜택만 제출에 `countingEndsAt`을 넣는 안과 하루 한 번 정리 작업은 고르지 않는다** — 제공 혜택만 협업에 `countingEndsAt`을 넣으면 `rescheduleCounting`이 낼 돈이 없는 협업에 `settle` 작업을 올리고 앱 줄 설명이 "집계 중 · N일 남음"(`collaboration_text.dart:79-80`)으로 바뀌어 뜻이 틀어진다. 하루 한 번 정리 작업은 반복 작업 기반이 없어(`jobs/job-names.ts`의 작업은 모두 한 번짜리) 새 기반을 들여야 한다. 읽을 때 확인은 오퍼의 "읽을 때 만료"(`offer-rules.ts:29-43`, `offers.service.ts:872-897`)와 같은 모양이라 새 기반 없이 끝나고, 조건부 갱신이라 몇 번 불려도 결과가 같다. 재개 때 24시간을 보장하는 것은 멈춘 동안 사장님이 이의할 기회를 잃지 않게 하려는 것이다 — 틀리면 비용: GET이 상태를 바꾸는 예외가 하나 늘고(오퍼에 이미 있는 예외와 같은 종류), 아무도 협업을 읽지 않으면 제공 혜택만 협업은 그동안 `COUNTING`에 남는다(돈 0원). 돈 있는 오퍼의 지급은 측정 7일·F4 일정이 정하므로 재개 연장 24시간으로 늦어지는 경우는 재개가 측정 끝 하루 안쪽일 때뿐이다. 되돌리기: ②는 읽는 곳 한 줄 호출을 빼면 되고, ③은 연장 계산만 빼면 된다.
+
 ### 4.4 이의와 운영 명령
 
 새 운영 명령 **`resolve-delivery --collaboration <id> --decision confirm|reject --reason <글>`** (`api/src/ops`).
@@ -181,7 +198,8 @@ AWAITING_PAYMENT → FUNDED ──(링크 제출)──→ COUNTING ────
 | `reject` | `HALTED → REFUNDED`(돈 없음), 보관함 사유 `HALTED_REFUND`(아래) | 기존 `force-refund`와 같은 길: 보관액 + **수수료 전액 환급**, `REFUNDED`, 사유 `HALTED_REFUND`(아래) |
 
 - 보관함 사유: 지금 가게 오퍼의 `REFUNDED`는 단계만 보고 늘 `MISSED_DEADLINE`("기한 안에 올리지 못함")이 된다 [코드] `api/src/keep/keep-rules.ts:58-62`, `ops/ops.service.ts:399`. 납품 불인정은 기한을 지킨 협업이므로, `REFUNDED`로 끝날 때 멈춤 사유가 `DELIVERY_DISPUTED`였으면 `HALTED_REFUND`로 남긴다. 판단 재료(끝나기 직전의 `haltedReason`)를 `keepEntriesFor`의 입력에 더한다 [확인 필요: `EndedCollaboration`이 지금 그 값을 싣는지].
-- 이의 중인 협업에 `resume`을 쓰면 거절한다("납품 이의는 resolve-delivery로만 풀어요."). `resume`은 확인 행을 건드리지 않으므로 그대로 두면 관문에 다시 걸린다 [추정: 막아 두는 편이 안전].
+- 이의 중인 협업에 `resume`을 쓰면 거절한다("납품 이의는 resolve-delivery로만 풀어요."). 이의 행(`DISPUTED`)은 `resume`이 풀 수 없어 관문에 다시 걸리므로 막아 두는 편이 안전하다 [추정].
+- 신고·운영 `halt`로 멈춘 **확인 대기(`PENDING`)** 협업의 `resume`은 허용하고, 확인 기한 연장·자동 확인 작업 재등록을 함께 한다(4.3.1 ③, Ruling R18).
 - `show`의 출력에 "납품 확인: {상태} / 기한 {시각} / {확인한 쪽}" 한 줄을 더한다.
 - 모든 결정은 `ops_audit_logs`와 장부에 남는다(공통 2장).
 - Ruling R6: **납품 이의는 협업을 멈추고 운영자가 confirm/reject 둘 중 하나로 끝낸다. reject는 수수료까지 전액 환급** — 회의 R27이 "관리자·약관으로"라 했고 지금 신고·F4 이의도 같은 모양(`HALTED` → 운영 명령)이다. 수수료 환급은 미제출 환급(공통 2장, 결제 설계 7장 4번)과 같은 기준 — 틀리면(수수료를 남겨야 했다면) 이미 나간 수수료는 회수할 수 없다. 그래서 reject는 운영자 손으로만 하고 자동 경로가 없다. 기준을 바꾸려면 `postingsForFullRefund` 대신 보관액만 돌려주는 줄을 쓰도록 명령 한 곳만 바꾼다.
@@ -226,14 +244,15 @@ AWAITING_PAYMENT → FUNDED ──(링크 제출)──→ COUNTING ────
 | 작업 큐 | 14종 + 초안 3종 | + `delivery-auto-confirm`(제출 + 48h) | `jobs/job-names.ts`, `settlements/job-keys.ts`(`haltJobKeys`에 추가) |
 | 정산 | `settle`가 바로 계산·지급 | 관문(4.3) 뒤에 | `settlements.service.ts:132-172`, `:277-301` |
 | 미제출 환급·기한 알림 | 그대로 | 그대로(기한 값만 다름) | `deadlines.service.ts` |
-| 운영 | 13개 명령 | + `resolve-delivery`, `resume` 거절 조건, `show` 한 줄 | `ops/commands/command-specs.ts`, `ops.service.ts` |
+| 운영 | 13개 명령 | + `resolve-delivery`, `resume`의 이의 거절과 확인 대기 재개(4.3.1 ③), `show` 한 줄 | `ops/commands/command-specs.ts`, `ops.service.ts`(`resume`, `rescheduleCounting`), `ops.runner.ts` |
+| 협업 읽기 | 읽기만 | 기한 지난 확인 대기를 그 자리에서 자동 확인(4.3.1 ②) | `collaborations.service.ts`(상세·목록), `deliveries.service.ts` |
 | 알림 | `CONTENT_SUBMITTED`(사장님) | 가게 오퍼는 `DELIVERY_CONFIRM_REQUESTED`, + `DELIVERY_CONFIRMED` | `notification-catalog.ts` |
 | 보관함 | 제공 혜택만은 제출 때 "완료" | 확인 때 "완료" | `keep/collaboration-endings.service.ts` 호출 위치 |
 | 협업 모델 | `submitDueAt` 등 | + `delivery`, `terms.deliveryDueDate` | `collaborations/dto/collaboration.model.ts`, `collaborations.service.ts:700-740` |
 | 단계 막대 | 제공 혜택만: 제출 = 정산 시각 | 정산 시각 = 확인 시각(정산 행이 없으니 확인 행의 `confirmed_at`) | `collaboration-view.ts` |
 | 앱 A7 | 다섯 칸 | 다섯 칸 + 제출 아래 상태 글, 탭 줄 설명 | `collaboration_text.dart`, `collaboration_page.dart` |
 | 앱 S19 | 다섯 칸 | + 확인 상자·시트 | `store_collaboration_page.dart`, `store_collaboration_text.dart`, 새 `widgets/delivery_dispute_sheet.dart` |
-| 탈퇴·차단 | `COUNTING`은 돈 보관 중 | 제공 혜택만 협업도 확인 대기 48시간 동안 `COUNTING`이라 탈퇴·차단이 막힌다(돈은 0원) | `isMoneyHeld` [코드] `collaboration-stage.ts:179-184` — 바꾸지 않는다, 48시간이라 받아들임 |
+| 탈퇴·차단 | `COUNTING`은 돈 보관 중 | 제공 혜택만 협업도 확인 대기 48시간 동안 `COUNTING`이라 탈퇴·차단이 막힌다(돈은 0원) | `isMoneyHeld` [코드] `collaboration-stage.ts:179-184` — 바꾸지 않는다, 48시간이라 받아들임. 48시간을 넘겨 남지 않게 하는 것은 4.3.1 |
 
 ### 4.8 기존 시험이 깨지는 곳
 
@@ -287,7 +306,8 @@ ALTER TABLE "delivery_confirmations" ADD CONSTRAINT ... CHECK (char_length("disp
 |---|---|---|
 | 관문 버그로 정산이 안 됨 | 지급 지연(돈은 보관 중) | 스위치 끄기 + 운영 `resume-settlement`/`force-payout` |
 | 관문 버그로 확인 전 지급 | 장부를 되돌릴 수 없음 | 예방: 계획 1의 검토 1순위, 관문 시험을 db 시험으로 |
-| 자동 확인 작업 누락 | 정산 작업이 7일째에 풀어 줌(4.3) | 없음(자체 복구) |
+| 자동 확인 작업 누락 | 돈 있음: 정산 작업이 7일째에 풀어 줌(4.3). 제공 혜택만: 협업을 읽을 때 풀림(4.3.1 ②) | 없음(자체 복구) |
+| 확인 대기 중 신고로 멈춤 | 운영자가 확인할 때까지 대기 | 운영 `resume`(4.3.1 ③) |
 | 납품일 검사가 너무 빡빡함 | 수락·결제 거절 → 새 판본 | 상수 조정 |
 | 사장님이 이의를 남발 | 운영 부담, 지급 지연 | 운영 confirm. 반복되면 이의 횟수 제한(10장) |
 
@@ -438,6 +458,7 @@ ALTER TYPE "offer_end_reason" ADD VALUE 'BLOCKED';
 1. **Q1 납품 확인의 범위.** (가) 가게 오퍼 전부(추천, R3) / (나) 제공 혜택만·고정 현금만(조회수 수당은 F4로 충분). — (가)는 사장님 확인 한 번이 늘지만 지급일은 같다.
 2. **Q2 납품 불인정(reject) 때 수수료.** (가) 전액 환급(추천, 미제출 환급과 같은 기준, R6) / (나) 수수료는 남김.
 3. **Q3 제안 대화방이 열리는 때.** (가) 오퍼를 보내는 순간 양쪽이 쓸 수 있음(추천, R11) / (나) 받은 쪽이 "대화 열기"를 눌러야 열림(메시지 요청과 같게).
+4. **Q4(알림만) 확인 대기 중 신고로 멈춘 협업.** 추천대로 정했다(R18: 운영 `resume`이 확인 대기를 다시 올리고 기한을 최소 24시간 늘림, 협업을 읽을 때 기한 지난 대기를 확인 처리). 돈 규칙 문서를 고치므로 알린다. 다른 답을 원하면 (나) 재개 때 기한을 늘리지 않고 지난 기한이면 바로 자동 확인.
 
 ---
 
