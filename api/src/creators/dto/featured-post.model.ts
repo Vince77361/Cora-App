@@ -34,17 +34,19 @@ export class FeaturedPostModel {
   instagramMediaId!: string | null;
 
   @ApiProperty({
-    required: false,
-    type: String,
-    nullable: true,
-    description:
-      '블로그에서 가져왔으면 원본 글 주소. 내 대표 게시물 목록에만 있고(다른 출처는 null), 남에게 가는 카드·프로필에는 이 칸이 없다.',
-  })
-  sourceUrl?: string | null;
-
-  @ApiProperty({
     description:
       '대표 게시물 한도(3개)를 넘는 옛 게시물이면 true. 본인 목록에서만 true가 될 수 있고, 남에게는 보이지 않는다.',
   })
   hidden!: boolean;
+}
+
+// 내 대표 게시물 목록(GET·PUT /creators/me/featured-posts)에만 쓰는 모양. 글 주소는 본인과 운영에만 보이고
+// 남에게 가는 카드·프로필(FeaturedPostModel)에는 칸 자체가 없다(설계 Ruling 24).
+export class MyFeaturedPostModel extends FeaturedPostModel {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: '블로그에서 가져왔으면 원본 글 주소. 다른 출처는 null.',
+  })
+  sourceUrl!: string | null;
 }

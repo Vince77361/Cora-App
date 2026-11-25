@@ -7,7 +7,10 @@ import {
 } from '../integrations/storage/storage.port';
 import { UploadsService } from '../uploads/uploads.service';
 import { UsersService } from '../users/users.service';
-import { FeaturedPostModel } from './dto/featured-post.model';
+import {
+  FeaturedPostModel,
+  MyFeaturedPostModel,
+} from './dto/featured-post.model';
 import type { ReplaceFeaturedPostsDto } from './dto/replace-featured-posts.dto';
 import {
   FeaturedPostDraft,
@@ -45,7 +48,7 @@ export class FeaturedPostsService {
   }
 
   // 본인에게는 살아 있는 행 전부. 한도 3으로 줄기 전에 네 개를 저장한 사람의 4번째는 hidden으로 내려 앱이 "남에게 안 보임"을 알린다.
-  async listMine(userId: string): Promise<FeaturedPostModel[]> {
+  async listMine(userId: string): Promise<MyFeaturedPostModel[]> {
     await this.assertCreator(userId);
     return (await this.posts.listLive(userId)).map((row) =>
       this.toMyModel(row),
@@ -57,7 +60,7 @@ export class FeaturedPostsService {
   async replaceMine(
     userId: string,
     items: ReplaceFeaturedPostsDto['items'],
-  ): Promise<FeaturedPostModel[]> {
+  ): Promise<MyFeaturedPostModel[]> {
     await this.assertCreator(userId);
     const liveRows = await this.posts.listLive(userId);
     const live = new Map(liveRows.map((row) => [row.id, row]));
@@ -210,7 +213,7 @@ export class FeaturedPostsService {
   }
 
   // 본인 목록에만 글 주소를 담는다. 남에게 가는 카드·프로필(toModel)에는 이 칸이 아예 없다(설계 Ruling 24).
-  private toMyModel(row: FeaturedPostRow): FeaturedPostModel {
+  private toMyModel(row: FeaturedPostRow): MyFeaturedPostModel {
     return { ...this.toModel(row), sourceUrl: row.sourceUrl };
   }
 }

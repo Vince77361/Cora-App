@@ -240,6 +240,30 @@ describe('BlogImportService verification', () => {
     expect(repo.states.get(USER)?.naverBlogVerifiedAt).toBeNull();
   });
 
+  it('gives a code for the new blog id when the id changes while issuing', async () => {
+    withProfile(BLOG);
+    // 읽은 뒤 코드를 쓰기 직전에 크리에이터가 아이디를 바꾼 상황(그 저장이 확인 열을 지웠다).
+    const save = repo.saveCodeIfMissing.bind(repo);
+    let changed = false;
+    repo.saveCodeIfMissing = (userId, blogId, code) => {
+      if (!changed) {
+        changed = true;
+        repo.states.set(USER, {
+          naverBlogId: 'other_blog',
+          naverBlogVerifyCode: null,
+          naverBlogVerifiedAt: null,
+        });
+      }
+      return save(userId, blogId, code);
+    };
+
+    const started = await service.startVerification(USER);
+
+    expect(started).toMatchObject({ blogId: 'other_blog', verified: false });
+    expect(started.code).toMatch(/^CORA-[A-Z2-9]{6}$/);
+    expect(repo.states.get(USER)?.naverBlogVerifyCode).toBe(started.code);
+  });
+
   it('returns 403 for store and brand roles', async () => {
     withProfile(BLOG);
     for (const role of ['STORE', 'BRAND'] as const) {

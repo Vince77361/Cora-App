@@ -8,7 +8,7 @@ import {
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { AuthUser } from '../auth/current-user.decorator';
 import { CreatorsService } from './creators.service';
-import { FeaturedPostModel } from './dto/featured-post.model';
+import { MyFeaturedPostModel } from './dto/featured-post.model';
 import { ReplaceFeaturedPostsDto } from './dto/replace-featured-posts.dto';
 import { FeaturedPostsService } from './featured-posts.service';
 import { CreateCreatorSeriesDto } from './dto/create-creator-series.dto';
@@ -61,10 +61,10 @@ export class CreatorsController {
 
   @Get('me/featured-posts')
   @ApiOperation({ operationId: 'getMyFeaturedPosts' })
-  @ApiOkResponse({ type: [FeaturedPostModel] })
+  @ApiOkResponse({ type: [MyFeaturedPostModel] })
   getFeaturedPosts(
     @CurrentUser() user: AuthUser,
-  ): Promise<FeaturedPostModel[]> {
+  ): Promise<MyFeaturedPostModel[]> {
     return this.featuredPosts.listMine(user.userId);
   }
 
@@ -72,11 +72,11 @@ export class CreatorsController {
   @Put('me/featured-posts')
   @HttpCode(200)
   @ApiOperation({ operationId: 'replaceMyFeaturedPosts' })
-  @ApiOkResponse({ type: [FeaturedPostModel] })
+  @ApiOkResponse({ type: [MyFeaturedPostModel] })
   replaceFeaturedPosts(
     @CurrentUser() user: AuthUser,
     @Body() dto: ReplaceFeaturedPostsDto,
-  ): Promise<FeaturedPostModel[]> {
+  ): Promise<MyFeaturedPostModel[]> {
     return this.featuredPosts.replaceMine(user.userId, dto.items);
   }
 }

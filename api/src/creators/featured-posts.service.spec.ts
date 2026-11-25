@@ -8,9 +8,15 @@ import { FakeClock } from '../../test/support/fake-clock';
 import { FakeFeaturedPostsRepository } from '../../test/support/fake-featured-posts.repository';
 import { FakeStoragePort } from '../../test/support/fake-storage.port';
 import type { ReplaceFeaturedPostsDto } from './dto/replace-featured-posts.dto';
+import {
+  FeaturedPostModel,
+  MyFeaturedPostModel,
+} from './dto/featured-post.model';
 import { FeaturedPostsService } from './featured-posts.service';
 
 const USER = '11111111-1111-4111-8111-111111111111';
+// @ApiProperty가 모델 칸 이름을 적어 두는 메타데이터 키(@nestjs/swagger 내부 상수 DECORATORS.API_MODEL_PROPERTIES_ARRAY).
+const SWAGGER_PROPERTIES = 'swagger/apiModelPropertiesArray';
 const OTHER = '22222222-2222-4222-8222-222222222222';
 
 class FakeUsersService extends UsersService {
@@ -356,5 +362,12 @@ describe('FeaturedPostsService', () => {
     ]);
     // 사진첩 게시물의 글 주소는 null이다.
     expect(reordered[0].sourceUrl).toBeNull();
+  });
+  it('documents the source url only on my featured post model', () => {
+    // 생성 클라이언트가 읽는 문서 정보. 카드·프로필이 쓰는 모델에는 글 주소 칸이 없어야 한다.
+    const fieldsOf = (model: object): string[] =>
+      (Reflect.getMetadata(SWAGGER_PROPERTIES, model) as string[]) ?? [];
+    expect(fieldsOf(FeaturedPostModel.prototype)).not.toContain(':sourceUrl');
+    expect(fieldsOf(MyFeaturedPostModel.prototype)).toContain(':sourceUrl');
   });
 });

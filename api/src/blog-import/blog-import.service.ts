@@ -17,6 +17,10 @@ import { BlogVerificationModel } from './dto/blog-verification.model';
 const NO_BLOG_ID_MESSAGE =
   '먼저 프로필에서 네이버 블로그 아이디를 적어 주세요.';
 const NO_CODE_MESSAGE = '확인 코드를 먼저 받아 주세요.';
+const BLOG_ID_CHANGING_MESSAGE =
+  '블로그 아이디가 바뀌었어요. 다시 시도해 주세요.';
+// 코드 발급 중 아이디가 바뀌었을 때 새 아이디로 다시 쓰는 횟수(처음 한 번 + 다시 한 번).
+const ISSUE_ATTEMPTS = 2;
 
 // RSS 실패를 사용자에게 보일 문구(설계 5-2.5). 목록·가져오기(Task 4)도 이 문구와 toUserError를 쓴다.
 export const BLOG_NOT_FOUND_MESSAGE =
@@ -41,17 +45,19 @@ export class BlogImportService {
   // 코드 발급. 이미 있으면 같은 코드다(블로그에 붙여 넣은 뒤 화면을 다시 열어도 바뀌지 않게). RSS는 읽지 않는다.
   async startVerification(userId: string): Promise<BlogVerificationModel> {
     await this.assertCreator(userId);
-    const state = await this.repository.findState(userId);
+    let state = await this.repository.findState(userId);
+    // 코드는 읽은 아이디일 때만 써진다. 읽고 쓰는 사이 아이디가 바뀌면(그 저장이 확인 열을 지움) 아무것도 써지지 않으므로
+    // 다시 읽은 새 아이디로 한 번 더 쓴다. 동시에 발급했으면 먼저 쓴 코드가 남고 다시 읽어 그것을 돌려준다.
+    for (let attempt = 0; attempt < ISSUE_ATTEMPTS; attempt += 1) {
+      const blogId = requireBlogId(state);
+      if (state?.naverBlogVerifyCode) return toModel(blogId, state);
+      await this.repository.saveCodeIfMissing(userId, blogId, newVerifyCode());
+      state = await this.repository.findState(userId);
+    }
     const blogId = requireBlogId(state);
     if (state?.naverBlogVerifyCode) return toModel(blogId, state);
-    await this.repository.saveCodeIfMissing(userId, blogId, newVerifyCode());
-    // 동시에 발급했거나 그 사이 아이디가 바뀌었을 수 있어 저장된 값을 다시 읽어 돌려준다.
-    const saved = await this.repository.findState(userId);
-    const savedBlogId = requireBlogId(saved);
-    if (!saved?.naverBlogVerifyCode) {
-      throw new AppError('CONFLICT', NO_CODE_MESSAGE);
-    }
-    return toModel(savedBlogId, saved);
+    // 두 번 모두 그 사이 아이디가 바뀐 경우뿐이다(사실상 일어나지 않음).
+    throw new AppError('CONFLICT', BLOG_ID_CHANGING_MESSAGE);
   }
 
   // 확인하기. 캐시 없이 RSS를 한 번 읽는다(소개글을 막 고쳤을 수 있다). 못 찾으면 실패가 아니라 verified: false다.
