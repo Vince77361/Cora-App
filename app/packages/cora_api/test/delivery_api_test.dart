@@ -22,5 +22,12 @@ void main() {
     test('test confirmDelivery', () async {
       // TODO
     });
+
+    // 맡긴 쪽(가게 오퍼의 사장님)이 올라온 콘텐츠에 이의한다(\"문제가 있어요\"). 확인 기한 안에 한 번만 할 수 있고, 협업이 멈추며 운영팀이 확인한다. 남의 협업은 404, 크리에이터는 403, 브랜드 계약·기한이 지난 뒤·이미 확인하거나 이의한 뒤·멈춘 상태면 409.
+    //
+    //Future<CollaborationModel> disputeDelivery(String id, DisputeDeliveryDto disputeDeliveryDto) async
+    test('test disputeDelivery', () async {
+      // TODO
+    });
   });
 }

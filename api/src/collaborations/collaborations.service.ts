@@ -22,6 +22,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { OffersService } from '../offers/offers.service';
 import { PaymentsService } from '../payments/payments.service';
 import { PayoutAccountsService } from '../payout-accounts/payout-accounts.service';
+import { DeliveriesService } from '../settlements/deliveries.service';
 import { RefundsService } from '../settlements/refunds.service';
 import { SettlementsRepository } from '../settlements/settlements.repository';
 import { StoresService } from '../stores/stores.service';
@@ -112,6 +113,7 @@ export class CollaborationsService {
     private readonly clock: Clock,
     private readonly conversations: ConversationsService,
     private readonly endings: CollaborationEndingsService,
+    private readonly deliveries: DeliveriesService,
   ) {}
 
   async list(
@@ -125,14 +127,24 @@ export class CollaborationsService {
         : { notIn: [...COLLABORATION_DONE_STAGES, 'INQUIRY' as const] };
     let rows = await this.collaborations.listForParty(userId, stage);
     // 결제 기한이 지난 오퍼는 읽을 때 만료한다(작업이 아직 안 돌았어도 목록이 맞게).
-    if (await this.expireUnpaid(rows)) {
+    const expired = await this.expireUnpaid(rows);
+    // 확인 기한이 지난 납품 확인 대기는 읽을 때 자동 확인한다(자동 확인 작업이 빠졌어도 협업이 집계 중에 남지 않게, 설계 4.3.1 ②).
+    // 페이지 전체를 한 번에 넘기고, 확인된 것이 있으면 단계가 바뀌었으므로(끝난 협업 쪽으로 간다) 다시 읽는다.
+    const confirmed = await this.deliveries.settleOverdueOnRead(
+      rows.map((row) => row.id),
+    );
+    if (expired || confirmed.length > 0) {
       rows = await this.collaborations.listForParty(userId, stage);
     }
     return this.toModels(userId, rows);
   }
 
   async get(userId: string, id: string): Promise<CollaborationModel> {
-    const row = await this.requireParty(userId, id);
+    let row = await this.requireParty(userId, id);
+    // 당사자임을 확인한 뒤에만 읽을 때 확인을 한다(남이 읽어서 협업을 움직이지 못하게).
+    if ((await this.deliveries.settleOverdueOnRead([id])).length > 0) {
+      row = (await this.collaborations.findById(id)) ?? row;
+    }
     const [model] = await this.toModels(userId, [row]);
     return model;
   }

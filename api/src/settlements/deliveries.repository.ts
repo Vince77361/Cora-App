@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import {
+  CollaborationStage,
   DeliveryConfirmation,
+  DeliveryDisputeReason,
   Prisma,
   SettlementConfirmer,
 } from '@prisma/client';
@@ -45,6 +47,59 @@ export class DeliveriesRepository {
       data: { status: 'CONFIRMED', confirmedAt: at, confirmedBy: by },
     });
     return count === 1;
+  }
+
+  // 대기(PENDING) → 이의(DISPUTED)를 조건부로 바꾼다. 확인·자동 확인·다른 이의와 겹쳐도 하나만 1행을 바꾼다.
+  async disputePending(
+    collaborationId: string,
+    input: { reason: DeliveryDisputeReason; note: string | null; at: Date },
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await tx.deliveryConfirmation.updateMany({
+      where: { collaborationId, status: 'PENDING', deletedAt: null },
+      data: {
+        status: 'DISPUTED',
+        disputeReason: input.reason,
+        disputeNote: input.note,
+        disputedAt: input.at,
+      },
+    });
+    return count === 1;
+  }
+
+  // 이 협업들 가운데 확인 기한이 지난 대기 행과 그 협업의 단계. 읽을 때 확인이 목록 한 페이지에 한 번만 부른다(협업마다 읽지 않는다).
+  async listPendingDue(
+    collaborationIds: string[],
+    now: Date,
+  ): Promise<
+    {
+      collaborationId: string;
+      status: DeliveryConfirmation['status'];
+      confirmDueAt: Date;
+      stage: CollaborationStage;
+    }[]
+  > {
+    if (collaborationIds.length === 0) return [];
+    const rows = await this.prisma.deliveryConfirmation.findMany({
+      where: {
+        collaborationId: { in: collaborationIds },
+        status: 'PENDING',
+        confirmDueAt: { lte: now },
+        deletedAt: null,
+      },
+      select: {
+        collaborationId: true,
+        status: true,
+        confirmDueAt: true,
+        collaboration: { select: { stage: true } },
+      },
+    });
+    return rows.map((r) => ({
+      collaborationId: r.collaborationId,
+      status: r.status,
+      confirmDueAt: r.confirmDueAt,
+      stage: r.collaboration.stage,
+    }));
   }
 
   // 제출을 되돌릴 때 행을 지운다. 소프트 삭제하면 유일 제약이 다시 제출하는 길을 막으므로 지운다(행이 없어도 오류가 아니다).

@@ -356,6 +356,10 @@ class ApiClient {
           return DecisionResultModel.fromJson(value);
         case 'DecisionTargetKind':
           return DecisionTargetKindTypeTransformer().decode(value);
+        case 'DeliveryDisputeReason':
+          return DeliveryDisputeReasonTypeTransformer().decode(value);
+        case 'DisputeDeliveryDto':
+          return DisputeDeliveryDto.fromJson(value);
         case 'DisputeViewReportDto':
           return DisputeViewReportDto.fromJson(value);
         case 'DraftApprovalModel':

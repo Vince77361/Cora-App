@@ -7,7 +7,9 @@ import { scheduleSubmissionDeadlineJobs } from '../src/collaborations/collaborat
 import { CollaborationsRepository } from '../src/collaborations/collaborations.repository';
 import { Clock } from '../src/common/clock';
 import { JobScheduler } from '../src/jobs/job-scheduler';
+import { OperatorAlertPort } from '../src/integrations/operator-alert/operator-alert.port';
 import { PushPort } from '../src/integrations/push/push.port';
+import { DeliveriesRepository } from '../src/settlements/deliveries.repository';
 import { DeliveriesService } from '../src/settlements/deliveries.service';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { createOffer } from './helpers/create-offer';
@@ -43,6 +45,7 @@ describe('delivery confirmation', () => {
   let clock: FakeClock;
   let scheduler: FakeJobScheduler;
   let push: FakePushPort;
+  let alert: jest.SpyInstance;
 
   const submit = (id: string) =>
     request(server)
@@ -51,6 +54,17 @@ describe('delivery confirmation', () => {
       .send({ url: REEL });
   const confirm = (id: string, auth: Record<string, string> = authOwner) =>
     request(server).post(`/collaborations/${id}/delivery/confirm`).set(auth);
+  const dispute = (
+    id: string,
+    body: Record<string, unknown> = { reason: 'LINK_BROKEN' },
+    auth: Record<string, string> = authOwner,
+  ) =>
+    request(server)
+      .post(`/collaborations/${id}/delivery/dispute`)
+      .set(auth)
+      .send(body);
+  const readOne = (id: string, auth: Record<string, string> = authOwner) =>
+    request(server).get(`/collaborations/${id}`).set(auth);
   const rowOf = (id: string) =>
     prisma.deliveryConfirmation.findUnique({ where: { collaborationId: id } });
   const collaborationOf = (id: string) =>
@@ -177,8 +191,12 @@ describe('delivery confirmation', () => {
     clock = app.get<FakeClock>(Clock);
     scheduler = app.get<FakeJobScheduler>(JobScheduler);
     push = app.get<FakePushPort>(PushPort);
+    alert = jest
+      .spyOn(app.get(OperatorAlertPort), 'alert')
+      .mockResolvedValue(undefined);
   }
   async function reset(): Promise<void> {
+    alert.mockClear();
     await truncateTestDb(prisma);
     scheduler.jobs.length = 0;
     push.sent.length = 0;
@@ -442,6 +460,506 @@ describe('delivery confirmation', () => {
       const s = await seed('NONE');
       await confirm(s.collaborationId).expect(409);
       await confirm('not-a-uuid').expect(404);
+    });
+
+    describe('dispute', () => {
+      it('halts the collaboration and alerts the operator when the owner disputes the delivery', async () => {
+        const s = await seed('NONE');
+        await submit(s.collaborationId).expect(200);
+        push.sent.length = 0;
+        clock.advance(5 * HOUR);
+
+        const res = await dispute(s.collaborationId, {
+          reason: 'NOT_AS_AGREED',
+          note: '약속한 메뉴가 아니에요',
+        }).expect(200);
+        expect(res.body).toMatchObject({
+          id: s.collaborationId,
+          stage: 'HALTED',
+        });
+        expect(await rowOf(s.collaborationId)).toMatchObject({
+          status: 'DISPUTED',
+          disputeReason: 'NOT_AS_AGREED',
+          disputeNote: '약속한 메뉴가 아니에요',
+          disputedAt: new Date(T0.getTime() + 5 * HOUR),
+          confirmedAt: null,
+          confirmedBy: null,
+        });
+        const collaboration = await collaborationOf(s.collaborationId);
+        expect(collaboration).toMatchObject({
+          stage: 'HALTED',
+          stageBeforeHalt: 'COUNTING',
+          haltedReason: 'DELIVERY_DISPUTED',
+        });
+        // 운영자에게 메일 한 통(어느 협업인지와 사유를 담는다).
+        expect(alert).toHaveBeenCalledTimes(1);
+        const mail = (alert.mock.calls as unknown[][])[0][0] as {
+          subject: string;
+          body: string;
+        };
+        expect(mail.subject).toContain('납품');
+        expect(mail.body).toContain(s.collaborationId);
+        expect(mail.body).toContain('NOT_AS_AGREED');
+        // 양쪽에 기존 멈춤 알림 한 건씩, 같은 키(멈춘 시각 기준).
+        const notices = await prisma.notification.findMany({
+          where: { kind: 'COLLABORATION_HALTED' },
+          orderBy: { userId: 'asc' },
+        });
+        expect(notices.map((n) => n.userId).sort()).toEqual(
+          [OTHER, USER_A].sort(),
+        );
+        for (const n of notices) {
+          expect(n.dedupeKey).toBe(
+            `halted:${s.collaborationId}:${collaboration.updatedAt.getTime()}`,
+          );
+        }
+        expect(push.sent.map((p) => p.body)).toEqual([
+          '협업이 잠시 멈췄어요. 운영팀이 확인하고 연락드릴게요.',
+          '협업이 잠시 멈췄어요. 운영팀이 확인하고 연락드릴게요.',
+        ]);
+        // 보관함 줄은 만들지 않는다(끝난 협업이 아니다).
+        expect(await entriesOf(s.collaborationId)).toEqual([]);
+      });
+
+      it('accepts a dispute without a note', async () => {
+        const s = await seed('NONE');
+        await submit(s.collaborationId).expect(200);
+        await dispute(s.collaborationId, { reason: 'OTHER' }).expect(200);
+        expect(await rowOf(s.collaborationId)).toMatchObject({
+          status: 'DISPUTED',
+          disputeReason: 'OTHER',
+          disputeNote: null,
+        });
+      });
+
+      it('rejects a bad dispute body with 400', async () => {
+        const s = await seed('NONE');
+        await submit(s.collaborationId).expect(200);
+        await dispute(s.collaborationId, { reason: 'NOPE' }).expect(400);
+        await dispute(s.collaborationId, {}).expect(400);
+        await dispute(s.collaborationId, {
+          reason: 'OTHER',
+          note: 'x'.repeat(201),
+        }).expect(400);
+        expect((await rowOf(s.collaborationId))?.status).toBe('PENDING');
+      });
+
+      it('refuses a dispute after the confirmation deadline with 409', async () => {
+        const s = await seed('NONE');
+        await submit(s.collaborationId).expect(200);
+        clock.set(DUE);
+
+        await dispute(s.collaborationId).expect(409);
+        // 기한이 지난 대기는 이의 대신 자동 확인으로 풀린다(읽을 때 확인과 같은 길).
+        expect(await rowOf(s.collaborationId)).toMatchObject({
+          status: 'CONFIRMED',
+          confirmedBy: 'AUTO',
+        });
+        expect((await collaborationOf(s.collaborationId)).stage).toBe(
+          'SETTLED',
+        );
+        expect(alert).not.toHaveBeenCalled();
+        expect(
+          await prisma.notification.count({
+            where: { kind: 'COLLABORATION_HALTED' },
+          }),
+        ).toBe(0);
+      });
+
+      it('accepts a dispute one second before the deadline', async () => {
+        const s = await seed('NONE');
+        await submit(s.collaborationId).expect(200);
+        clock.set(new Date(DUE.getTime() - 1000));
+        await dispute(s.collaborationId).expect(200);
+        expect((await rowOf(s.collaborationId))?.status).toBe('DISPUTED');
+      });
+
+      it('refuses a second dispute or a confirm after a dispute with 409', async () => {
+        const s = await seed('NONE');
+        await submit(s.collaborationId).expect(200);
+        await dispute(s.collaborationId).expect(200);
+
+        await dispute(s.collaborationId).expect(409);
+        await confirm(s.collaborationId).expect(409);
+        expect((await rowOf(s.collaborationId))?.status).toBe('DISPUTED');
+        expect(alert).toHaveBeenCalledTimes(1);
+        expect(
+          await prisma.notification.count({
+            where: { kind: 'COLLABORATION_HALTED' },
+          }),
+        ).toBe(2);
+      });
+
+      it('refuses a dispute after the owner confirmed with 409', async () => {
+        const s = await seed('FIXED');
+        await submit(s.collaborationId).expect(200);
+        await confirm(s.collaborationId).expect(200);
+        await dispute(s.collaborationId).expect(409);
+        expect((await rowOf(s.collaborationId))?.status).toBe('CONFIRMED');
+        expect((await collaborationOf(s.collaborationId)).stage).toBe(
+          'COUNTING',
+        );
+      });
+
+      it('returns 404 to a stranger, 403 to the creator and 409 for a brand contract when disputing', async () => {
+        const s = await seed('NONE');
+        await submit(s.collaborationId).expect(200);
+
+        await dispute(s.collaborationId, undefined, authStranger).expect(404);
+        await dispute(s.collaborationId, undefined, authCreator).expect(403);
+        expect((await rowOf(s.collaborationId))?.status).toBe('PENDING');
+        expect((await collaborationOf(s.collaborationId)).stage).toBe(
+          'COUNTING',
+        );
+
+        const brandId = randomUUID();
+        await prisma.user.create({ data: { id: STRANGER, role: 'BRAND' } });
+        await prisma.collaboration.create({
+          data: {
+            id: brandId,
+            kind: 'BRAND_CONTRACT',
+            stage: 'PUBLISHED',
+            commissionerId: STRANGER,
+            creatorId: USER_A,
+            terms: {},
+            settlementMethod: 'FIXED',
+          },
+        });
+        await dispute(brandId, undefined, authStranger).expect(409);
+        expect(await rowOf(brandId)).toBeNull();
+        await dispute('not-a-uuid').expect(404);
+        expect(alert).not.toHaveBeenCalled();
+      });
+
+      it('returns 409 for a dispute before the link is submitted or while halted', async () => {
+        const s = await seed('NONE');
+        await dispute(s.collaborationId).expect(409);
+        await submit(s.collaborationId).expect(200);
+        await prisma.collaboration.update({
+          where: { id: s.collaborationId },
+          data: { stage: 'HALTED', stageBeforeHalt: 'COUNTING' },
+        });
+        await dispute(s.collaborationId).expect(409);
+        expect((await rowOf(s.collaborationId))?.status).toBe('PENDING');
+      });
+
+      it('cancels the auto confirm job when the delivery is disputed', async () => {
+        const s = await seed('FIXED');
+        await submit(s.collaborationId).expect(200);
+        expect(jobKeys()).toEqual(
+          expect.arrayContaining([
+            `delivery-auto-confirm:${s.collaborationId}`,
+            `settle:${s.collaborationId}`,
+          ]),
+        );
+
+        await dispute(s.collaborationId).expect(200);
+        // 멈춘 협업의 작업 키 전부(자동 확인·정산·측정)를 지운다.
+        expect(jobKeys()).not.toContain(
+          `delivery-auto-confirm:${s.collaborationId}`,
+        );
+        expect(jobKeys()).not.toContain(`settle:${s.collaborationId}`);
+        // 옛 작업이 어떻게든 돌아도 멈춘 협업을 건드리지 않는다.
+        clock.set(DUE);
+        await scheduler.runDue(clock.now());
+        expect((await rowOf(s.collaborationId))?.status).toBe('DISPUTED');
+        expect((await collaborationOf(s.collaborationId)).stage).toBe('HALTED');
+      });
+
+      it('keeps the dispute when the job cancel or the mail fails after the commit', async () => {
+        const s = await seed('NONE');
+        await submit(s.collaborationId).expect(200);
+        const cancel = jest
+          .spyOn(scheduler, 'cancel')
+          .mockRejectedValue(new Error('queue down'));
+        alert.mockRejectedValueOnce(new Error('mail down'));
+        try {
+          await dispute(s.collaborationId).expect(200);
+        } finally {
+          cancel.mockRestore();
+        }
+        expect((await rowOf(s.collaborationId))?.status).toBe('DISPUTED');
+        expect((await collaborationOf(s.collaborationId)).stage).toBe('HALTED');
+        expect(
+          await prisma.notification.count({
+            where: { kind: 'COLLABORATION_HALTED' },
+          }),
+        ).toBe(2);
+      });
+
+      it('lets exactly one of two simultaneous disputes win and the other gets 409', async () => {
+        const s = await seed('NONE');
+        await submit(s.collaborationId).expect(200);
+        const results = await Promise.all([
+          dispute(s.collaborationId),
+          dispute(s.collaborationId),
+        ]);
+        expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+        expect(alert).toHaveBeenCalledTimes(1);
+        expect(
+          await prisma.notification.count({
+            where: { kind: 'COLLABORATION_HALTED' },
+          }),
+        ).toBe(2);
+      });
+
+      it('lets exactly one of a dispute and a confirm win and the other gets 409', async () => {
+        const s = await seed('NONE');
+        await submit(s.collaborationId).expect(200);
+        const [d, c] = await Promise.all([
+          dispute(s.collaborationId),
+          confirm(s.collaborationId),
+        ]);
+        expect([d.status, c.status].sort()).toEqual([200, 409]);
+        const row = await rowOf(s.collaborationId);
+        const stage = (await collaborationOf(s.collaborationId)).stage;
+        if (d.status === 200) {
+          expect(row?.status).toBe('DISPUTED');
+          expect(stage).toBe('HALTED');
+        } else {
+          expect(row?.status).toBe('CONFIRMED');
+          expect(stage).toBe('SETTLED');
+        }
+      });
+    });
+
+    describe('confirming on read', () => {
+      it('confirms an overdue pending voucher only delivery when the collaboration is read', async () => {
+        const s = await seed('NONE');
+        await submit(s.collaborationId).expect(200);
+        // 자동 확인 작업이 사라진 상태(Redis 유실 등)에서 48시간이 지났다.
+        scheduler.jobs.length = 0;
+        push.sent.length = 0;
+        clock.set(new Date(DUE.getTime() + HOUR));
+
+        const res = await readOne(s.collaborationId).expect(200);
+        expect(res.body).toMatchObject({
+          id: s.collaborationId,
+          stage: 'SETTLED',
+        });
+        expect(await rowOf(s.collaborationId)).toMatchObject({
+          status: 'CONFIRMED',
+          confirmedBy: 'AUTO',
+          confirmedAt: new Date(DUE.getTime() + HOUR),
+        });
+        expect(await entriesOf(s.collaborationId)).toHaveLength(2);
+        expect(pushTo(USER_A).map((p) => p.body)).toEqual([
+          '납품이 확인됐어요.',
+        ]);
+
+        // 다시 읽어도(크리에이터가 읽어도) 알림·줄은 그대로다.
+        await readOne(s.collaborationId).expect(200);
+        await readOne(s.collaborationId, authCreator).expect(200);
+        expect(await entriesOf(s.collaborationId)).toHaveLength(2);
+        expect(
+          await prisma.notification.count({
+            where: { kind: 'DELIVERY_CONFIRMED' },
+          }),
+        ).toBe(1);
+        expect(pushTo(USER_A)).toHaveLength(1);
+      });
+
+      it('does not confirm before the deadline when the collaboration is read', async () => {
+        const s = await seed('NONE');
+        await submit(s.collaborationId).expect(200);
+        clock.set(new Date(DUE.getTime() - 1000));
+        const res = await readOne(s.collaborationId).expect(200);
+        expect(res.body).toMatchObject({ stage: 'COUNTING' });
+        expect((await rowOf(s.collaborationId))?.status).toBe('PENDING');
+      });
+
+      it('confirms an overdue paid offer on read but keeps it counting', async () => {
+        const s = await seed('FIXED');
+        await submit(s.collaborationId).expect(200);
+        clock.set(new Date(DUE.getTime() + HOUR));
+        const res = await readOne(s.collaborationId).expect(200);
+        expect(res.body).toMatchObject({ stage: 'COUNTING' });
+        expect(await rowOf(s.collaborationId)).toMatchObject({
+          status: 'CONFIRMED',
+          confirmedBy: 'AUTO',
+        });
+        expect(await prisma.settlement.count()).toBe(0);
+      });
+
+      it('does not let a stranger trigger the confirmation by reading', async () => {
+        const s = await seed('NONE');
+        await submit(s.collaborationId).expect(200);
+        clock.set(new Date(DUE.getTime() + HOUR));
+        await readOne(s.collaborationId, authStranger).expect(404);
+        expect((await rowOf(s.collaborationId))?.status).toBe('PENDING');
+      });
+
+      it('confirms overdue pending deliveries for a whole page of the collaboration list', async () => {
+        const first = await seed('NONE');
+        await submit(first.collaborationId).expect(200);
+        // 같은 가게에 다른 크리에이터 둘을 더 만든다(가게·크리에이터마다 오퍼는 하나다): 하나는 기한이 지났고 하나는 아직이다.
+        const extra = async (name: string, submittedAt: Date) => {
+          const store = await prisma.store.findFirstOrThrow();
+          const creatorId = randomUUID();
+          await prisma.user.create({
+            data: { id: creatorId, role: 'CREATOR' },
+          });
+          await prisma.creatorProfile.create({
+            data: { userId: creatorId, displayName: name, ...REGION },
+          });
+          const offer = await createOffer(prisma, {
+            storeId: store.id,
+            creatorId,
+            format: 'REELS',
+            voucherName: '식사권',
+            voucherValue: 40000,
+            voucherPeople: 2,
+            fixedCash: 0,
+            viewRatePerThousand: null,
+            perViewCap: null,
+            usageRights: 'STORE_REPOST_3M',
+            status: 'ACCEPTED',
+            expiresAt: new Date(T0.getTime() + 7 * DAY),
+            createdAt: T0,
+            acceptedAt: T0,
+          });
+          const c = await prisma.collaboration.create({
+            data: {
+              kind: 'STORE_OFFER',
+              stage: 'COUNTING',
+              commissionerId: OTHER,
+              creatorId,
+              offerId: offer.id,
+              storeId: store.id,
+              terms: {
+                format: 'REELS',
+                voucherName: '식사권',
+                voucherValue: 40000,
+                voucherPeople: 2,
+                fixedCash: 0,
+                viewRatePerThousand: null,
+                perViewCap: null,
+                usageRights: 'STORE_REPOST_3M',
+                pieces: 1,
+              },
+              settlementMethod: 'NONE',
+              fundedAt: T0,
+              submitDueAt: new Date(T0.getTime() + 14 * DAY),
+              submittedUrl: REEL,
+              submittedAt,
+            },
+          });
+          await prisma.deliveryConfirmation.create({
+            data: {
+              collaborationId: c.id,
+              status: 'PENDING',
+              confirmDueAt: new Date(submittedAt.getTime() + 48 * HOUR),
+            },
+          });
+          return c.id;
+        };
+        const overdue = await extra(
+          '둘째 가게',
+          new Date(T0.getTime() - 3 * DAY),
+        );
+        const later = await extra(
+          '셋째 가게',
+          new Date(DUE.getTime() + 2 * HOUR),
+        );
+        scheduler.jobs.length = 0;
+        push.sent.length = 0;
+        clock.set(new Date(DUE.getTime() + HOUR));
+
+        // 행을 읽는 질의는 페이지 전체에 한 번이다(협업마다 읽지 않는다).
+        const query = jest.spyOn(
+          app.get(DeliveriesRepository),
+          'listPendingDue',
+        );
+        let res: request.Response;
+        try {
+          res = await request(server)
+            .get('/collaborations')
+            .query({ scope: 'active' })
+            .set(authOwner)
+            .expect(200);
+          expect(query).toHaveBeenCalledTimes(1);
+        } finally {
+          query.mockRestore();
+        }
+
+        // 기한이 지난 둘은 확인되어 끝난 협업으로 빠졌고, 기한 전인 하나만 진행 중에 남는다.
+        const active = (res.body as { id: string; stage: string }[]).map(
+          (c) => [c.id, c.stage],
+        );
+        expect(active).toEqual([[later, 'COUNTING']]);
+        expect((await rowOf(first.collaborationId))?.status).toBe('CONFIRMED');
+        expect((await rowOf(overdue))?.status).toBe('CONFIRMED');
+        expect((await rowOf(later))?.status).toBe('PENDING');
+        expect((await collaborationOf(first.collaborationId)).stage).toBe(
+          'SETTLED',
+        );
+        expect((await collaborationOf(overdue)).stage).toBe('SETTLED');
+        expect(
+          await prisma.notification.count({
+            where: { kind: 'DELIVERY_CONFIRMED' },
+          }),
+        ).toBe(2);
+        expect(push.sent.map((p) => p.body)).toEqual([
+          '납품이 확인됐어요.',
+          '납품이 확인됐어요.',
+        ]);
+
+        const done = await request(server)
+          .get('/collaborations')
+          .query({ scope: 'done' })
+          .set(authOwner)
+          .expect(200);
+        expect((done.body as { id: string }[]).map((c) => c.id).sort()).toEqual(
+          [first.collaborationId, overdue].sort(),
+        );
+      });
+
+      it('does not confirm on read while the collaboration is halted', async () => {
+        const s = await seed('NONE');
+        await submit(s.collaborationId).expect(200);
+        await prisma.collaboration.update({
+          where: { id: s.collaborationId },
+          data: { stage: 'HALTED', stageBeforeHalt: 'COUNTING' },
+        });
+        clock.set(new Date(DUE.getTime() + 5 * DAY));
+
+        const one = await readOne(s.collaborationId).expect(200);
+        expect(one.body).toMatchObject({ stage: 'HALTED' });
+        const list = await request(server)
+          .get('/collaborations')
+          .query({ scope: 'active' })
+          .set(authOwner)
+          .expect(200);
+        expect((list.body as { stage: string }[]).map((c) => c.stage)).toEqual([
+          'HALTED',
+        ]);
+        expect(await rowOf(s.collaborationId)).toMatchObject({
+          status: 'PENDING',
+          confirmedAt: null,
+        });
+        expect(await entriesOf(s.collaborationId)).toEqual([]);
+        expect(
+          await prisma.notification.count({
+            where: { kind: 'DELIVERY_CONFIRMED' },
+          }),
+        ).toBe(0);
+      });
+
+      it('does not break the read when the confirmation on read fails', async () => {
+        const s = await seed('NONE');
+        await submit(s.collaborationId).expect(200);
+        clock.set(new Date(DUE.getTime() + HOUR));
+        const spy = jest
+          .spyOn(app.get(DeliveriesService), 'autoConfirm')
+          .mockRejectedValue(new Error('db down'));
+        try {
+          const res = await readOne(s.collaborationId).expect(200);
+          expect(res.body).toMatchObject({ stage: 'COUNTING' });
+        } finally {
+          spy.mockRestore();
+        }
+        expect((await rowOf(s.collaborationId))?.status).toBe('PENDING');
+      });
     });
 
     it('creates no confirmation row when the submit transition loses a race', async () => {

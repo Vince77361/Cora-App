@@ -2,7 +2,9 @@ import {
   decideDeliveryConfirm,
   DELIVERY_CONFIRM_HOURS,
   deliveryConfirmDueAt,
+  decideDeliveryDispute,
   isDeliveryOverdue,
+  isOverduePending,
   requestsDeliveryConfirmation,
   settlesOnDeliveryConfirm,
 } from './delivery-rules';
@@ -124,5 +126,69 @@ describe('isDeliveryOverdue', () => {
     expect(
       isDeliveryOverdue({ status: 'DISPUTED', confirmDueAt: due }, due),
     ).toBe(false);
+  });
+});
+
+describe('isOverduePending', () => {
+  const due = new Date('2026-12-03T03:00:00.000Z');
+  const row = { status: 'PENDING' as const, confirmDueAt: due };
+  it('is true only for a pending row past its due time in a collaboration that is counting', () => {
+    expect(isOverduePending(row, 'COUNTING', due)).toBe(true);
+    expect(isOverduePending(row, 'COUNTING', new Date(due.getTime() - 1))).toBe(
+      false,
+    );
+    // 멈춘 협업은 읽을 때 확인하지 않는다: 멈춘 동안 사장님이 이의할 기회를 잃지 않게.
+    expect(isOverduePending(row, 'HALTED', due)).toBe(false);
+    for (const stage of ['FUNDED', 'SETTLED', 'REFUNDED'] as const) {
+      expect(isOverduePending(row, stage, due)).toBe(false);
+    }
+    expect(
+      isOverduePending({ ...row, status: 'CONFIRMED' }, 'COUNTING', due),
+    ).toBe(false);
+  });
+});
+
+describe('decideDeliveryDispute', () => {
+  const due = new Date('2026-12-03T03:00:00.000Z');
+  const row = { status: 'PENDING' as const, confirmDueAt: due };
+  const before = new Date(due.getTime() - 1000);
+  const input = { collaboration: base, row, userId: OWNER, now: before };
+
+  it('lets the commissioning store dispute a pending delivery before the deadline', () => {
+    expect(decideDeliveryDispute(input)).toBe('ok');
+  });
+
+  it('hides the collaboration from a stranger and forbids the creator', () => {
+    expect(decideDeliveryDispute({ ...input, userId: 'x' })).toBe('not_found');
+    expect(decideDeliveryDispute({ ...input, collaboration: null })).toBe(
+      'not_found',
+    );
+    expect(decideDeliveryDispute({ ...input, userId: CREATOR })).toBe(
+      'forbidden',
+    );
+  });
+
+  it('conflicts from the deadline on, after a decision and for a brand contract or a stage that is not counting', () => {
+    expect(decideDeliveryDispute({ ...input, now: due })).toBe('conflict');
+    for (const status of ['CONFIRMED', 'DISPUTED'] as const) {
+      expect(decideDeliveryDispute({ ...input, row: { ...row, status } })).toBe(
+        'conflict',
+      );
+    }
+    expect(decideDeliveryDispute({ ...input, row: null })).toBe('conflict');
+    expect(
+      decideDeliveryDispute({
+        ...input,
+        collaboration: { ...base, kind: 'BRAND_CONTRACT' },
+      }),
+    ).toBe('conflict');
+    for (const stage of ['FUNDED', 'HALTED', 'SETTLED'] as const) {
+      expect(
+        decideDeliveryDispute({
+          ...input,
+          collaboration: { ...base, stage },
+        }),
+      ).toBe('conflict');
+    }
   });
 });

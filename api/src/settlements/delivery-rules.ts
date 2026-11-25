@@ -70,3 +70,33 @@ export function isDeliveryOverdue(
     row.status === 'PENDING' && row.confirmDueAt.getTime() <= now.getTime()
   );
 }
+
+// 읽을 때 확인(설계 4.3.1 ②)의 대상인가: 집계 중(COUNTING)이고 기한이 지난 대기 행이다.
+// 멈춘(HALTED) 협업은 제외한다: 멈춘 동안 사장님이 이의할 기회를 잃지 않게, 풀리는 길은 운영 재개(연장)뿐이다.
+export function isOverduePending(
+  row: { status: DeliveryStatus; confirmDueAt: Date },
+  stage: CollaborationStage,
+  now: Date,
+): boolean {
+  return stage === 'COUNTING' && isDeliveryOverdue(row, now);
+}
+
+// 사장님의 "문제가 있어요"를 받을 수 있는가. 확인과 같은 검사(404 → 403 → 409)에 확인 기한 안이어야 한다는 조건을 더한다.
+// 기한이 지난 대기는 이미 자동 확인이 풀 일이라 이의할 수 없다(기한 시각 자체도 지난 것으로 본다).
+export function decideDeliveryDispute(input: {
+  collaboration: {
+    kind: CollaborationKind;
+    stage: CollaborationStage;
+    commissionerId: string;
+    creatorId: string;
+  } | null;
+  row: { status: DeliveryStatus; confirmDueAt: Date } | null;
+  userId: string;
+  now: Date;
+}): DeliveryConfirmDecision {
+  const decision = decideDeliveryConfirm(input);
+  if (decision !== 'ok') return decision;
+  return input.row && input.row.confirmDueAt.getTime() > input.now.getTime()
+    ? 'ok'
+    : 'conflict';
+}

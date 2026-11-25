@@ -1,9 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Collaboration, Prisma, SettlementConfirmer } from '@prisma/client';
+import {
+  Collaboration,
+  DeliveryDisputeReason,
+  Prisma,
+  SettlementConfirmer,
+} from '@prisma/client';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { Clock } from '../common/clock';
 import { AppError } from '../common/errors/app-error';
+import { OperatorAlertPort } from '../integrations/operator-alert/operator-alert.port';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { JobScheduler } from '../jobs/job-scheduler';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -11,12 +17,19 @@ import { StoresService } from '../stores/stores.service';
 import { DeliveriesRepository } from './deliveries.repository';
 import {
   decideDeliveryConfirm,
+  decideDeliveryDispute,
   deliveryConfirmDueAt,
   isDeliveryOverdue,
+  isOverduePending,
   requestsDeliveryConfirmation,
   settlesOnDeliveryConfirm,
 } from './delivery-rules';
-import { deliveryAutoConfirmJobKey } from './job-keys';
+import {
+  DELIVERY_DISPUTED_HALT_REASON,
+  deliveryAutoConfirmJobKey,
+  haltedNoticeKey,
+  haltJobKeys,
+} from './job-keys';
 import { SettlementsRepository } from './settlements.repository';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -38,6 +51,7 @@ export class DeliveriesService {
     private readonly jobs: JobScheduler,
     private readonly clock: Clock,
     private readonly config: ConfigService,
+    private readonly operatorAlert: OperatorAlertPort,
   ) {}
 
   // 스위치(DELIVERY_CONFIRMATION_ENABLED, 기본 true). 설정을 읽지 못하면 켜진 것으로 본다(기본값과 같다).
@@ -108,6 +122,76 @@ export class DeliveriesService {
     // 진 쪽은 항상 409다(이미 확인된 뒤의 두 번째 누름과 같다).
     if (outcome === 'lost') throw this.cannotConfirm();
     await this.afterConfirmed(collaborationId, 'COMMISSIONER');
+  }
+
+  // POST /collaborations/:id/delivery/dispute. 맡긴 쪽만, 확인 기한 안에, 한 번(설계 4.2). 남의 협업은 404, 크리에이터는 403, 나머지는 409.
+  // 이의는 확인 행 PENDING → DISPUTED와 협업 COUNTING → HALTED를 한 트랜잭션에서 한다. 졌으면(다른 확인·이의가 먼저, 멈춤) 항상 409다.
+  async dispute(
+    userId: string,
+    collaborationId: string,
+    input: { reason: DeliveryDisputeReason; note?: string | null },
+  ): Promise<void> {
+    const collaboration = UUID.test(collaborationId)
+      ? await this.collaborations.findById(collaborationId)
+      : null;
+    const row = collaboration
+      ? await this.repository.find(collaborationId)
+      : null;
+    const now = this.clock.now();
+    const decision = decideDeliveryDispute({
+      collaboration,
+      row,
+      userId,
+      now,
+    });
+    if (decision === 'not_found') {
+      throw new AppError('NOT_FOUND', '협업을 찾을 수 없어요.');
+    }
+    if (decision === 'forbidden') {
+      throw new AppError('FORBIDDEN', '맡긴 쪽만 납품에 이의할 수 있어요.');
+    }
+    if (decision === 'conflict') {
+      // 기한이 지난 대기를 이의 대신 자동 확인으로 푼다(읽을 때 확인과 같은 길, 설계 4.3.1 ②). 응답은 그대로 409다.
+      if (
+        collaboration &&
+        row &&
+        isOverduePending(row, collaboration.stage, now)
+      ) {
+        await this.settleOverdueOnRead([collaborationId]);
+      }
+      throw this.cannotDispute();
+    }
+
+    const halted = await this.commitDispute(collaborationId, {
+      reason: input.reason,
+      note: input.note?.trim() || null,
+    });
+    if (halted === 'lost') throw this.cannotDispute();
+    await this.afterDisputed(halted, input.reason);
+  }
+
+  // 협업을 읽을 때(상세·목록) 먼저 부르는 자가 복구(설계 4.3.1 ②): 집계 중(COUNTING)이고 확인 기한이 지난 대기 행을
+  // 자동 확인 작업과 같은 autoConfirm으로 그 자리에서 푼다. 자동 확인 작업이 빠졌거나 실패해도 협업이 COUNTING에 남지 않게 한다.
+  // 멈춘 협업은 건드리지 않는다. 행은 협업 id 전체에 한 번의 질의로 읽고(N+1 없음), 조건부 갱신이라 몇 번 불려도 결과가 같다.
+  // 확인한 협업 id를 돌려줘 호출한 쪽이 다시 읽게 한다. 한 협업의 확인이 실패해도 읽기를 막지 않고 로그만 남긴다.
+  async settleOverdueOnRead(collaborationIds: string[]): Promise<string[]> {
+    if (collaborationIds.length === 0) return [];
+    const now = this.clock.now();
+    const due = await this.repository.listPendingDue(collaborationIds, now);
+    const settled: string[] = [];
+    for (const row of due) {
+      if (!isOverduePending(row, row.stage, now)) continue;
+      try {
+        if ((await this.autoConfirm(row.collaborationId)) === 'confirmed') {
+          settled.push(row.collaborationId);
+        }
+      } catch (error) {
+        this.logger.warn(
+          `읽을 때 납품 확인을 하지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
+        );
+      }
+    }
+    return settled;
   }
 
   // delivery-auto-confirm 작업과 정산 관문·읽을 때 확인이 부르는 같은 길(confirmed_by = AUTO).
@@ -239,7 +323,133 @@ export class DeliveriesService {
     };
   }
 
+  // 커밋 부분. 협업(오퍼 → 협업)을 먼저 잠그고, 집계 중인 가게 오퍼의 대기 행을 기한 안에서 조건부로 이의로 바꾸며
+  // 같은 트랜잭션에서 협업을 멈춘다(이 멈춤은 확인 행 DISPUTED와 따로 있을 수 없다). 졌으면 'lost'.
+  // 돌려주는 협업은 멈춘 뒤의 행이다(멈춘 시각 updatedAt이 알림 키에 쓰인다).
+  private commitDispute(
+    collaborationId: string,
+    input: { reason: DeliveryDisputeReason; note: string | null },
+  ): Promise<Collaboration | 'lost'> {
+    return this.settlements.transaction<Collaboration, 'lost'>(
+      async (tx, rollback) => {
+        if (!(await this.settlements.lockCollaboration(collaborationId, tx))) {
+          return rollback('lost');
+        }
+        const collaboration = await this.collaborations.findById(
+          collaborationId,
+          tx,
+        );
+        if (
+          !collaboration ||
+          collaboration.kind !== 'STORE_OFFER' ||
+          collaboration.stage !== 'COUNTING'
+        ) {
+          return rollback('lost');
+        }
+        // 잠근 뒤 기한을 다시 본다: 기한이 지난 대기는 자동 확인의 몫이다.
+        const row = await this.repository.find(collaborationId, tx);
+        const now = this.clock.now();
+        if (!row || row.confirmDueAt.getTime() <= now.getTime()) {
+          return rollback('lost');
+        }
+        if (
+          !(await this.repository.disputePending(
+            collaborationId,
+            { ...input, at: now },
+            tx,
+          ))
+        ) {
+          return rollback('lost');
+        }
+        const halted = await this.collaborations.advance(
+          collaborationId,
+          'COUNTING',
+          'HALTED',
+          {
+            stageBeforeHalt: 'COUNTING',
+            haltedReason: DELIVERY_DISPUTED_HALT_REASON,
+          },
+          tx,
+        );
+        if (!halted) return rollback('lost');
+        const fresh = await this.collaborations.findById(collaborationId, tx);
+        if (!fresh) return rollback('lost');
+        return fresh;
+      },
+    );
+  }
+
+  // 이의가 커밋된 뒤: 남은 작업을 지우고(자동 확인 작업 포함), 운영자에게 메일을 보내고, 양쪽에 멈춤 알림을 보낸다.
+  // 모두 이미 저장된 이의와 멈춤을 되돌리지 않는다(실패는 로그만, 작업을 지우지 못한 것은 메일에 적는다).
+  // 지우지 못한 작업은 처리기가 단계(HALTED)와 행 상태(DISPUTED)를 보고 아무 일도 하지 않는다.
+  private async afterDisputed(
+    collaboration: Collaboration,
+    reason: DeliveryDisputeReason,
+  ): Promise<void> {
+    const failures: string[] = [];
+    try {
+      for (const key of haltJobKeys(collaboration.id)) {
+        await this.jobs.cancel(key);
+      }
+    } catch (error) {
+      failures.push(`작업 취소 실패: ${collaboration.id}`);
+      this.logger.error(
+        `납품 이의로 멈춘 협업의 작업을 지우지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
+      );
+    }
+    // 메일 서버가 느려도 응답이 늦어지지 않게 기다리지 않는다(신고 접수와 같다). 호출은 이 요청 안에서 시작되고 실패는 로그로 남긴다.
+    void (async () => {
+      try {
+        await this.operatorAlert.alert({
+          subject: '[Cora] 납품 이의 · 협업 멈춤',
+          body: [
+            `협업 ID: ${collaboration.id}`,
+            `이의 사유: ${reason}`,
+            '사장님이 납품에 이의를 제기해 협업이 멈췄어요. 운영 명령 resolve-delivery로 확인해 주세요.',
+            ...failures,
+          ].join('\n'),
+        });
+      } catch (error) {
+        this.logger.error(
+          `운영자 알림을 보내지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
+        );
+      }
+    })();
+    await this.notifyHalted(collaboration);
+  }
+
+  // 양쪽에 기존 멈춤 알림("협업이 잠시 멈췄어요…")을 보낸다. 멈춘 시각이 들어간 키라 풀었다가 다시 멈춰도 새로 간다.
+  private async notifyHalted(collaboration: Collaboration): Promise<void> {
+    const target = { kind: 'COLLABORATION', id: collaboration.id } as const;
+    const dedupeKey = haltedNoticeKey(
+      collaboration.id,
+      collaboration.updatedAt,
+    );
+    const sides = [
+      { userId: collaboration.commissionerId, role: 'STORE' },
+      { userId: collaboration.creatorId, role: 'CREATOR' },
+    ] as const;
+    for (const side of sides) {
+      try {
+        await this.notifications.notify({
+          ...side,
+          kind: 'COLLABORATION_HALTED',
+          target,
+          dedupeKey,
+        });
+      } catch (error) {
+        this.logger.warn(
+          `협업 멈춤 알림을 남기지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
+        );
+      }
+    }
+  }
+
   private cannotConfirm(): AppError {
     return new AppError('CONFLICT', '지금은 납품을 확인할 수 없어요.');
+  }
+
+  private cannotDispute(): AppError {
+    return new AppError('CONFLICT', '지금은 납품에 이의할 수 없어요.');
   }
 }

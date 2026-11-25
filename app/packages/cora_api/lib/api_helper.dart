@@ -136,6 +136,9 @@ String parameterToString(dynamic value) {
   if (value is DecisionTargetKind) {
     return DecisionTargetKindTypeTransformer().encode(value).toString();
   }
+  if (value is DeliveryDisputeReason) {
+    return DeliveryDisputeReasonTypeTransformer().encode(value).toString();
+  }
   if (value is DraftPieceKind) {
     return DraftPieceKindTypeTransformer().encode(value).toString();
   }

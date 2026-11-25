@@ -14,6 +14,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { OffersService } from '../offers/offers.service';
 import { PaymentsService } from '../payments/payments.service';
 import { PayoutAccountsService } from '../payout-accounts/payout-accounts.service';
+import { DeliveriesService } from '../settlements/deliveries.service';
 import { RefundsService } from '../settlements/refunds.service';
 import { SettlementsRepository } from '../settlements/settlements.repository';
 import { StoresService } from '../stores/stores.service';
@@ -324,6 +325,10 @@ function build() {
         return Promise.resolve();
       },
     } as unknown as CollaborationEndingsService,
+    // 읽을 때 납품 확인은 e2e(deliveries)가 본다. 여기서는 확인할 것이 없는 것으로 둔다.
+    {
+      settleOverdueOnRead: () => Promise.resolve([]),
+    } as unknown as DeliveriesService,
   );
   return {
     service,

@@ -144,6 +144,8 @@ part 'model/creator_series_model.dart';
 part 'model/creator_summary_model.dart';
 part 'model/decision_result_model.dart';
 part 'model/decision_target_kind.dart';
+part 'model/delivery_dispute_reason.dart';
+part 'model/dispute_delivery_dto.dart';
 part 'model/dispute_view_report_dto.dart';
 part 'model/draft_approval_model.dart';
 part 'model/draft_comment_model.dart';

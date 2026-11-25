@@ -90,6 +90,9 @@ export const VIEW_COUNT_HALT_REASON = 'VIEW_COUNT_UNAVAILABLE';
 // 조회 자료(계산)에 이의가 제기돼 멈춘 협업의 사유. 운영 명령 resolve-dispute가 이 값으로 대상을 가린다.
 export const SETTLEMENT_DISPUTED_HALT_REASON = 'SETTLEMENT_DISPUTED';
 
+// 사장님이 납품에 이의를 제기해(링크 제출 뒤 "문제가 있어요") 멈춘 협업의 사유. 운영 명령 resume은 이 사유를 거절하고(resolve-delivery로만 푼다), 확인 행은 DISPUTED로 남는다.
+export const DELIVERY_DISPUTED_HALT_REASON = 'DELIVERY_DISPUTED';
+
 // 최근 이만큼 연속으로 읽지 못하면 캡처를 요청한다(캡처가 기한까지 없으면 멈춘다).
 export const HALT_AFTER_UNREADABLE_DAYS = 3;
 

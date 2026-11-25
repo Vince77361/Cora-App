@@ -2450,6 +2450,37 @@
         ],
         "type": "string"
       },
+      "DeliveryDisputeReason": {
+        "description": "이의 사유. LINK_BROKEN 링크가 열리지 않아요 / NOT_AS_AGREED 약속한 내용과 달라요 / POST_REMOVED 게시물이 삭제됐어요 / OTHER 그 밖의 문제.",
+        "enum": [
+          "LINK_BROKEN",
+          "NOT_AS_AGREED",
+          "POST_REMOVED",
+          "OTHER"
+        ],
+        "type": "string"
+      },
+      "DisputeDeliveryDto": {
+        "properties": {
+          "note": {
+            "description": "덧붙일 말(선택, 200자 이하). 운영팀만 본다.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryDisputeReason"
+              }
+            ],
+            "description": "이의 사유. LINK_BROKEN 링크가 열리지 않아요 / NOT_AS_AGREED 약속한 내용과 달라요 / POST_REMOVED 게시물이 삭제됐어요 / OTHER 그 밖의 문제."
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
       "DisputeViewReportDto": {
         "properties": {
           "reason": {
@@ -8833,6 +8864,52 @@
           }
         ],
         "summary": "맡긴 쪽(가게 오퍼의 사장님)이 올라온 콘텐츠를 확인한다(\"납품 확인\"). 제공 혜택만 오퍼는 이때 끝나고, 돈이 있는 오퍼는 측정·정산 일정대로 지급된다. 남의 협업은 404, 크리에이터는 403, 브랜드 계약이거나 확인할 수 없는 상태면 409.",
+        "tags": [
+          "Delivery"
+        ]
+      }
+    },
+    "/collaborations/{id}/delivery/dispute": {
+      "post": {
+        "operationId": "disputeDelivery",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisputeDeliveryDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "맡긴 쪽(가게 오퍼의 사장님)이 올라온 콘텐츠에 이의한다(\"문제가 있어요\"). 확인 기한 안에 한 번만 할 수 있고, 협업이 멈추며 운영팀이 확인한다. 남의 협업은 404, 크리에이터는 403, 브랜드 계약·기한이 지난 뒤·이미 확인하거나 이의한 뒤·멈춘 상태면 409.",
         "tags": [
           "Delivery"
         ]
