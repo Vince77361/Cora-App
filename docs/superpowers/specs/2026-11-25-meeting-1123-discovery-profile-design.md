@@ -235,7 +235,7 @@
 ### 5-2.1 현행과 근거
 - 블로그 RSS가 주는 것: 최근 글 약 50건의 제목·링크·본문·태그·발행일. 조회수·공감·댓글 수는 없다 [`2026-11-23-sns-metrics-tracking-design.md` 2.4 표 "블로그 RSS", 네이버 RSS 안내 https://help.naver.com/service/5593/contents/24722].
 - 수집 정책: 네이버 검색결과 수집 정책은 robots.txt를 무시한 수집에 법적 책임을 묻되 **RSS로 공개 허용된 콘텐츠는 예외**로 둔다. 이용약관은 사전 허락 없는 자동화 수집을 금지한다. 11/17 결정 "크롤링 안 함" [같은 설계 2.4 "크롤링은 하지 않는다 — 근거"]. → 이 기능은 RSS 주소 하나만 읽고 블로그 글 페이지를 열지 않는다.
-- 블로그 아이디 칸: 계획 1 Task 1이 `creator_profiles.naver_blog_id`(`^[a-z0-9_-]{4,20}$`, 소문자)와 `normalizeBlogId`를 더한다(5.3 Ruling 10). **아직 코드에는 없다** [코드: `api/prisma/schema.prisma` `CreatorProfile`에 블로그 열 없음 — 계획 1 실행 전].
+- 블로그 아이디 칸: 계획 1 Task 1이 `creator_profiles.naver_blog_id`(`^[a-z0-9_-]{4,20}$`, 소문자)와 `normalizeBlogId`를 더한다(5.3 Ruling 10). ~~아직 코드에는 없다~~ → (2026-11-26 계획 2 Task 7) 코드에 있다 [코드: `api/prisma/schema.prisma` `CreatorProfile.naverBlogId`, `api/src/creators/creator-text-rules.ts` `normalizeBlogId`]. 계획 2가 같은 모델에 확인 열 둘을 더했다 [코드: `schema.prisma` `naverBlogVerifyCode`·`naverBlogVerifiedAt`, 마이그레이션 `api/prisma/migrations/20261126090000_blog_rss_import/migration.sql`].
 - 대표 게시물: `featured_posts`(`source` = `INSTAGRAM | GALLERY`, `media_path`, `thumbnail_path`, `caption` 40자, `instagram_media_id`) [코드: `schema.prisma:287-323`]. 저장은 `PUT /creators/me/featured-posts`가 목록 전체를 바꾸고 `validateReplacement`가 검사 [코드: `api/src/creators/featured-post-rules.ts:36-`]. 경로는 `assertOwnedPath(userId, path, 'FEATURED_POST')`와 `storage.exists`로 확인 [코드: `featured-posts.service.ts:153,174`].
 - **본보기 흐름(인스타)**: `GET /instagram/posts`(후보 목록) → `POST /instagram/posts/import`(고른 것만 서버가 파일을 받아 `featured-posts/{userId}/{uuid}.{ext}`로 `storage.upload`, 초안 `FeaturedPostDraftModel`을 돌려줌) → 앱이 `PUT /creators/me/featured-posts`로 저장 [코드: `api/src/instagram/instagram.controller.ts:51-73`, `instagram.service.ts:195-218`]. RSS 가져오기는 이 모양을 그대로 따른다.
 - 사진 규칙: `MAX_PHOTO_BYTES = 5MB`, 형식 `image/jpeg|png|heic` [코드: `api/src/uploads/photo-rules.ts:2-8`]. 공개 버킷 `photos` [코드: `integrations/storage/storage.port.ts:2`].
@@ -272,6 +272,7 @@ RSS는 누구나 읽을 수 있어서, 남의 블로그 아이디를 적고 그 
 - 확인은 크리에이터가 `[제안] 확인하기`를 누를 때만 RSS를 한 번 읽는다(속도 제한 5-2.5).
 - 확인된 아이디가 운영 명령 `clear-creator-text --field blog`(Ruling 17)로 지워지면 확인도 풀린다. 이미 가져온 대표 게시물은 남는다(그 게시물 지우기는 기존 신고·조치).
 - 가져오기 직전 체크 `[제안] 내가 찍었거나 써도 되는 사진이에요`(끄면 `가져오기` 꺼짐). 서버는 import 요청의 `rightsConfirmed: true`를 요구한다 `[확인 필요: 이 문구가 약관상 충분한지 — 약관 본문은 소유자가 씀]`.
+- (2026-11-26 계획 2 Task 7) 위 규칙의 구현 [코드]: 코드 발급·검사 `api/src/blog-import/blog-verify-code.ts`(`CORA-` + `ABCDEFGHJKMNPQRSTUVWXYZ23456789` 6자, 대소문자 무시, 앞뒤가 ASCII 영숫자면 불일치). 확인 쓰기는 읽은 아이디·코드가 그대로일 때만(`blog-import.repository.ts`). 아이디 변경·삭제 시 확인 열 null `api/src/creators/creators.service.ts` `upsertMine`, 운영 명령 `api/src/ops/ops.repository.ts` `creatorTextClearData('blog')`. 이미 확인됐으면 `check`가 RSS를 다시 읽지 않는다. 코드 없이 `check` → 409 `확인 코드를 먼저 받아 주세요.`(설계 밖 문구).
 
 ### 5-2.4 사진 보관 (c)
 
@@ -283,26 +284,29 @@ RSS는 누구나 읽을 수 있어서, 남의 블로그 아이디를 적고 그 
 **Ruling 23: (나) 고른 것만 복사한다. 후보 미리 보기(고르기 전)는 앱이 네이버 이미지 주소를 직접 연다(복사·프록시 없음) — 카드 사진이 남의 CDN 상태에 묶이면 안 되고, 고르기 전 복사는 "고르기 전에는 저장하지 않음"(5-2.2)을 깬다. 미리 보기를 서버가 대신 받으면(프록시) 서버가 사진 수십 장을 받는 통로가 생긴다 — 틀리면 비용: 미리 보기가 Referer 등으로 막히면 서버가 썸네일 프록시(같은 호스트 고정·크기 한도)를 더하는 작업 하나.**
 - 복사 규칙(기존 업로드 규칙 재사용): 한 번에 최대 `3 − 지금 개수`장(서버가 다시 계산), 장당 `MAX_PHOTO_BYTES`(5MB), 형식은 **파일 앞 바이트(매직 넘버)로** JPEG·PNG만(네이버의 GIF·WebP는 `[제안] 이 사진은 가져올 수 없어요` 표지로 고를 수 없게. HEIC는 RSS에 나오지 않는다고 봄 `[추정]`). 응답의 `Content-Type`은 믿지 않는다. 경로 `featured-posts/{userId}/{uuid}.{jpg|png}`(인스타와 같아 `assertOwnedPath`가 그대로 통과).
 - 저장되지 않은 초안 파일은 인스타 import와 같은 처지(지금도 따로 지우지 않음)다. 정리 작업은 이 묶음에서 만들지 않는다 `[추정: 같은 정리가 필요해지면 두 경로를 함께]`.
+- (2026-11-26 계획 2 Task 7) [코드]: 매직 넘버 검사 `api/src/integrations/blog-feed/image-sniff.ts`(JPEG·PNG만, 그 밖은 null), 어댑터와 서비스가 두 번 본다(`naver-blog-rss.adapter.ts` `fetchImage`, `api/src/blog-import/blog-import.service.ts`). **GIF·WebP는 목록에서 미리 빠지지 않는다**: 형식은 사진을 받아야 알 수 있어 목록에는 허용 호스트 주소가 그대로 나가고, 가져오기 때 그 사진만 `failed`가 되어 앱이 `[제안] 사진 {n}장은 가져오지 못했어요.`를 보인다(위의 `이 사진은 가져올 수 없어요` 표지는 GIF·WebP에는 붙지 않음 — 실제 RSS의 형식 비율 `[확인 필요]`). 가져오기 응답은 `FeaturedPostDraftModel[]`이 아니라 `BlogPhotoImportModel { drafts, failed: { imageUrl }[] }` [코드: `api/src/blog-import/dto/blog-post-candidate.model.ts`].
 
 **Ruling 24: 대표 게시물 출처에 `NAVER_BLOG`를 더하고 `source_url`(글 주소)을 남긴다 — 신고가 왔을 때 어느 글에서 왔는지, 그 글이 본인 확인된 블로그의 것인지를 운영자가 볼 수 있어야 하고, 앱 표지(`인스타`·`사진첩` 옆 `[제안] 블로그`)도 출처로 갈린다 — 틀리면 비용: enum 값 하나와 열 하나(additive). `GALLERY`로 넣으면 출처를 잃는다.**
 - DB: `ALTER TYPE "featured_post_source" ADD VALUE 'NAVER_BLOG'`, `featured_posts.source_url TEXT NULL`.
 - `validateReplacement`: `NAVER_BLOG`는 사진만, 한 줄 설명 필수(글 제목에서), `instagramMediaId` 없음, `sourceUrl`은 `https://blog.naver.com/{확인된 아이디}/{숫자}` 또는 `https://m.blog.naver.com/{확인된 아이디}/{숫자}`만(서비스가 확인된 아이디를 넘겨 검사). 같은 글 주소의 같은 사진을 두 번 넣지 않는다(경로가 달라 같은 사진 판단은 하지 않고, 같은 `sourceUrl`은 최대 3이라 허용) `[추정]`.
 - 남에게 가는 카드·프로필 모델은 바뀌지 않는다(`sourceUrl`은 본인 목록과 운영에만).
+- (2026-11-26 계획 2 Task 7) [코드]: `validateReplacement(items, verifiedBlogId, savedBlogPosts)` `api/src/creators/featured-post-rules.ts` — 주소 꼴 `^https://(m\.)?blog\.naver\.com/{확인된 아이디}/\d{1,20}$`, 미확인이면 새 블로그 항목 거부, **이미 저장된 행은 같은 `mediaPath`와 같은 `sourceUrl`일 때만 그대로 통과**(확인이 풀린 뒤에도 남은 게시물 유지, 남의 글 주소로 바꿔 끼우기 막음), 다른 출처에 `sourceUrl`이 오면 거부. 같은 `sourceUrl` 여러 장 허용(위 `[추정]`대로). 본인 응답만 `MyFeaturedPostModel`(`sourceUrl` 필수·nullable), 카드·공개 프로필은 `FeaturedPostModel` 그대로라 OpenAPI에 `sourceUrl`이 없다 [코드: `api/src/creators/dto/featured-post.model.ts`, `creators.controller.ts`의 `getMyFeaturedPosts`·`replaceMyFeaturedPosts`]. 초안 모델 `FeaturedPostDraftModel`은 instagram에서 `api/src/creators/dto/featured-post-draft.model.ts`로 옮기고 `instagramMediaId`를 nullable로, `sourceUrl`을 더했다(모듈 경계 — 계획 2 Ruling P7). 가져오기의 `sourceUrl`은 RSS 링크를 그대로 쓰지 않고 `https://blog.naver.com/{아이디}/{글 번호}`로 다시 만든다(질의 `?fromRss=…` 버림, `blog-import.service.ts` `canonicalPostLink`).
 
 ### 5-2.5 서버 보안 (d)
 
-사용자가 준 값(블로그 아이디)으로 서버가 바깥을 부르고, RSS 안의 주소(사진)로 다시 바깥을 부른다. 둘 다 SSRF 통로다. Vince_Wiki `wiki/patterns/security-baseline.md`(업로드·외부 호출)를 구현 전에 읽는다 `[확인 필요: 구현 에이전트가 읽음]`.
+사용자가 준 값(블로그 아이디)으로 서버가 바깥을 부르고, RSS 안의 주소(사진)로 다시 바깥을 부른다. 둘 다 SSRF 통로다. Vince_Wiki `wiki/patterns/security-baseline.md`(업로드·외부 호출)를 구현 전에 읽는다 ~~`[확인 필요: 구현 에이전트가 읽음]`~~ `[확인함 2026-11-26: 계획 2 Task 1 구현 에이전트가 읽음 — 진행 기록 task-1-report]`.
 
 **Ruling 25: 바깥 호출은 "고정 호스트 + 우리가 만든 주소"만 한다 — 사용자는 아이디만 넣고(`^[a-z0-9_-]{4,20}$`), RSS 주소는 서버가 `https://rss.blog.naver.com/{아이디}.xml`로 만든다. 사진 주소는 RSS에서 나오지만 `https`이고 호스트가 허용 목록(네이버 블로그 이미지 호스트, 아래)에 정확히 같을 때만 받는다. 리다이렉트는 따르지 않고(`redirect: 'error'`와 같은 효과), 받는 쪽 소켓의 상대 IP가 사설·루프백·링크로컬·CGNAT·메타데이터(`169.254.169.254`)면 끊는다 — 주소를 고정해도 DNS가 바뀌면(리바인딩) 내부로 갈 수 있으므로 이름 확인 결과를 연결 시점에 검사한다 — 틀리면 비용: 허용 목록에 없는 실제 사진 호스트가 있으면 그 사진만 "가져올 수 없어요"가 되고, 목록 상수 하나를 고친다.**
 - 사진 호스트 허용 목록(상수 하나, `blog-feed/naver-hosts.ts`): `blogthumb.pstatic.net`, `postfiles.pstatic.net`, `blogfiles.pstatic.net`, `mblogthumb-phinf.pstatic.net`, `blogpfthumb-phinf.pstatic.net` `[확인 필요: 실제 RSS 본문에 나오는 호스트를 계획 2 Task 7(소유자 승인 단계)에서 확인해 목록을 확정]`. 앱도 미리 보기 때 같은 목록으로 거른다(서버를 믿지 않는 이중 검사, Ruling 10과 같은 원칙).
-- 연결 시점 IP 검사: Node 내장 `node:https`의 `lookup` 옵션에 검사 함수를 넣어 **이름 확인 결과가 공용 주소일 때만** 연결한다(새 패키지 없음). 순수 함수 `isPublicAddress(ip)`(IPv4·IPv6, `::ffff:` 매핑 포함)를 단위 시험한다. 기본 `fetch`는 `lookup`을 바꿀 수 없어 이 경로에만 `safeGet`(작은 래퍼)을 쓴다 [추정: Node 26 내장 `fetch`(undici)의 디스패처를 바꾸려면 `undici` 패키지를 들여야 함 — 들이지 않는다].
+- 연결 시점 IP 검사: Node 내장 `node:https`의 `lookup` 옵션에 검사 함수를 넣어 **이름 확인 결과가 공용 주소일 때만** 연결한다(새 패키지 없음). 순수 함수 `isPublicAddress(ip)`(IPv4·IPv6, `::ffff:` 매핑 포함)를 단위 시험한다. 기본 `fetch`는 `lookup`을 바꿀 수 없어 이 경로에만 `safeGet`(작은 래퍼)을 쓴다 [추정: Node 26 내장 `fetch`(undici)의 디스패처를 바꾸려면 `undici` 패키지를 들여야 함 — 들이지 않는다]. → (2026-11-26) [코드: `api/src/integrations/blog-feed/safe-get.ts` — `node:https.request`에 검사하는 `lookup`(기본 `dns.lookup`, 주입 가능)을 넣어 이름 확인 결과가 공용일 때만 연결, IP를 그대로 적은 주소는 Node가 `lookup`을 건너뛰므로 직접 검사, 리다이렉트(3xx)는 따르지 않고 실패. `isPublicAddress` `api/src/integrations/blog-feed/public-address.ts`(판단할 수 없는 값은 거부). `undici` 등 새 패키지 없음]. 바깥 호출은 `safeGet` 한 곳뿐이다.
 - 한도: RSS 응답 1MB, 사진 장당 5MB(헤더를 믿지 않고 읽은 바이트를 셈 — 장소 검색 어댑터의 `readBody` 방식), 시간 RSS 5초·사진 10초, 재시도 없음.
-- 요청 속도: 크리에이터 한 사람당 RSS 읽기(목록·확인 합쳐) **10분에 5번**, import **10분에 3번**, 서버 전체 RSS 읽기 **하루 2,000번**(장소 검색의 하루 예산 방식, 메모리·한국 날짜). 넘으면 429 `[제안] 잠시 뒤에 다시 불러와 주세요.` 사용자별 수는 서비스 안 메모리 카운터 `[추정: 서버 한 대 기준 — 장소 검색과 같은 한계를 문서에 적음]`.
+- 요청 속도: 크리에이터 한 사람당 RSS 읽기(목록·확인 합쳐) **10분에 5번**, import **10분에 3번**, 서버 전체 RSS 읽기 **하루 2,000번**(장소 검색의 하루 예산 방식, 메모리·한국 날짜). 넘으면 429 `[제안] 잠시 뒤에 다시 불러와 주세요.` 사용자별 수는 서비스 안 메모리 카운터 `[추정: 서버 한 대 기준 — 장소 검색과 같은 한계를 문서에 적음]`. → (2026-11-26) [코드: `api/src/blog-import/blog-import-limits.ts` `RSS_READ_LIMIT=5`·`IMPORT_LIMIT=3`·`LIMIT_WINDOW_MS=10분`·목록 캐시 `FEED_CACHE_MS=10분`, 메모리·한 대 기준·재시작 초기화(주석에 적음). 하루 2,000번은 `naver-blog-rss.adapter.ts` `DEFAULT_DAILY_BUDGET`]. 확인(`check`)과 목록은 같은 읽기 예산을 쓰고 실제로 RSS를 읽을 때만 센다(캐시 적중·이미 확인됨·코드 없음은 세지 않음). import 횟수는 검사(권리·한도·피드에 있음)를 통과한 요청만 센다(잘못된 요청 몇 번에 정상 가져오기가 막히지 않게 — 계획 2 Task 4 판단).
 - 캐시: 같은 블로그 아이디의 목록은 10분 메모리 캐시(크리에이터 둘이 같은 아이디를 적어도 확인 전에는 목록이 나가지 않으므로 캐시가 새지 않는다). 확인(본인 확인)은 캐시를 쓰지 않는다(소개글을 막 고쳤을 수 있다) — 단 네이버 RSS 자체의 갱신 지연은 `[확인 필요]`.
 - XML 안전: `<!DOCTYPE`·`<!ENTITY`가 있으면 읽지 않고 실패(엔티티 확장·XXE 차단). 숫자·기본 다섯 엔티티와 CDATA만 푼다.
-- 본문 HTML에서 사진 찾기: `<img`의 `src`(그리고 네이버의 `data-lazy-src` `[확인 필요]`)만 뽑는다. HTML을 앱에 내려 주지 않는다(글 본문 텍스트도 내려 주지 않음 — 목록에는 제목·발행일·글 주소·사진 주소만).
+- 본문 HTML에서 사진 찾기: `<img`의 `src`(그리고 네이버의 `data-lazy-src` `[확인 필요]`)만 뽑는다 [코드: `api/src/integrations/blog-feed/naver-hosts.ts` `extractImageUrls` — 두 속성 모두 보고 허용 호스트 https만, 글마다 10장. 실제 RSS가 `data-lazy-src`를 쓰는지는 여전히 `[확인 필요]`]. XML 안전은 [코드: `naver-rss-parser.ts` `parseNaverRss` — `<!DOCTYPE`·`<!ENTITY`면 `invalid`, 항목 20개]. HTML을 앱에 내려 주지 않는다(글 본문 텍스트도 내려 주지 않음 — 목록에는 제목·발행일·글 주소·사진 주소만).
 - 로그: 블로그 아이디·주소·본문을 남기지 않고 분류(`timeout`, `status=404`, `too_large`, `doctype`, `not_public_ip`, `host_not_allowed`)와 길이만.
 - 실패 안내(앱, `[제안]`): 아이디의 블로그가 없음(404) → `블로그를 찾지 못했어요. 아이디를 확인해 주세요.` / RSS가 꺼져 있거나 비공개(빈 목록·403) → `블로그 글을 불러오지 못했어요. 블로그의 RSS 공개 설정을 확인해 주세요.` / 시간 초과·네이버 오류 → `네이버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.`(장소 검색의 기존 서버 문구와 같은 말) / 사진 받기 실패 → 그 사진만 `가져오지 못했어요`, 나머지는 가져옴.
+- (2026-11-26 계획 2 Task 7) 실패의 HTTP 상태 [코드: `api/src/blog-import/blog-import.service.ts` `toUserError`, 장소 검색 관례 — 계획 2 Ruling P3]: RSS 404 → **409** `CONFLICT` `블로그를 찾지 못했어요. 아이디를 확인해 주세요.`(앱이 "경로 없음"과 헷갈리지 않게, 고칠 것은 프로필 아이디라 "아이디 없음" 409와 같은 갈래) / 그 밖의 네이버 쪽 실패(403 포함 2xx 아님·시간·크기·형식) → **500** `INTERNAL` `네이버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.`(앱은 5xx 본문을 쓰지 않고 같은 말을 가짐) / 사용자별·하루 예산 → **429** `잠시 뒤에 다시 불러와 주세요.` / 확인 전 목록·가져오기 → 403 / 권리 체크 없음 → 400 `내가 찍었거나 써도 되는 사진인지 확인해 주세요.`(설계 밖) / 피드에 없는 사진 → 404 `블로그에서 찾을 수 없는 사진이에요. 목록을 다시 불러와 주세요.`(설계 밖). **RSS 꺼짐·비공개 문구 `블로그 글을 불러오지 못했어요. 블로그의 RSS 공개 설정을 확인해 주세요.`는 지금 보이는 곳이 없다**: 어댑터가 403을 따로 가르지 않고(`unavailable`), 빈 목록은 서버가 `[]`를 주고 앱이 5-2.8의 빈 상태 `불러올 글이 없어요…`를 보인다(상수 `BLOG_RSS_OFF_MESSAGE`만 있음). 실제 네이버가 RSS를 끈 블로그에 무엇을 주는지(403·빈 채널·리다이렉트) `[확인 필요]`. 앱 쪽 분기 [코드: `app/lib/features/blog_import/presentation/viewmodels/blog_pick_view_model.dart`, `blog_verify_view_model.dart`].
 
 ### 5-2.6 XML 파서 (e)
 
@@ -322,6 +326,7 @@ RSS는 누구나 읽을 수 있어서, 남의 블로그 아이디를 적고 그 
 - `NaverBlogRssAdapter`: 주소 만들기·`safeGet`·`parseNaverRss`·사진 주소 거르기(허용 호스트)·매직 넘버 검사·한도·하루 예산. `safeGet`을 주입받아 시험한다(장소 검색의 `fetchFn` 주입과 같은 방식).
 - `FakeBlogFeedAdapter`: 아이디별 고정 글 목록(사진 2~4장, 표본 이미지 바이트는 기존 가짜 어댑터처럼 코드 안 작은 PNG). 아이디 `cora_verified`는 채널 설명에 코드가 있는 척하도록 시험에서 설정 가능. 바깥 호출 없음.
 - 고르기: 새 환경 키 `BLOG_FEED_ADAPTER: 'fake' | 'real'`. `DEV_DEFAULT_ADAPTER_KEYS`에 넣어 개발 기본은 `fake`, `assertNoFakesInProduction`이 이름 규칙(`_ADAPTER`)으로 자동 검사 [코드: `assert-no-fakes.ts:3` "새 연동은 Env에 키만 추가하면 자동으로 걸린다"]. 실제 RSS는 키가 필요 없으므로 운영 필수 키 검사는 없다.
+- (2026-11-26 계획 2 Task 7) [코드]: 포트 `api/src/integrations/blog-feed/blog-feed.port.ts`(위 모양 그대로), 실제 `naver-blog-rss.adapter.ts`(RSS 1MB·5초, 사진 5MB·10초), 가짜 `fake-blog-feed.adapter.ts` — 어느 아이디든 같은 견본 글 셋(사진 0·2·4장, 주소 `postfiles.pstatic.net/fake/…`), 소개글 코드는 아이디 하나가 아니라 시험용 `setChannelDescription(blogId, text)`로 넣는다(개발 서버에서는 바깥에서 설정할 문이 없어 확인 성공 길은 DB 한 줄로 만듦 — 계획 2 Ruling P6). 키 `BLOG_FEED_ADAPTER` [코드: `api/src/config/env.ts`, `integrations.module.ts`].
 
 **Ruling 27: 새 서버 모듈 `blog-import`(controller → service → repository)를 만들고 인스타 import처럼 `FeaturedPostsService`를 부른다. 엔드포인트는 `/creators/me/blog/...` 아래 — 크리에이터 본인 것이라 경로는 크리에이터 밑이 자연스럽고, 기능은 인스타 모듈과 같은 크기라 따로 둔다. `creators` 모듈에 넣으면 그 모듈이 바깥 호출을 품게 된다 — 틀리면 비용: 모듈 경계 이동(파일 이동).**
 
@@ -331,6 +336,8 @@ RSS는 누구나 읽을 수 있어서, 남의 블로그 아이디를 적고 그 
 | `POST /creators/me/blog/verification/check` (`checkBlogVerification`) | RSS 채널 설명에서 코드를 찾으면 `verifiedAt` 기록. 못 찾으면 200에 `verified: false`(실패가 아님) |
 | `GET /creators/me/blog/posts` (`listBlogPosts`) | 확인된 아이디만(아니면 403 `[제안] 블로그 본인 확인을 먼저 해 주세요.`). 최근 20개, 글마다 사진 최대 10장(허용 호스트만), 저장 없음 |
 | `POST /creators/me/blog/posts/import` (`importBlogPhotos`) | 몸 `{ items: { postLink, imageUrl }[], rightsConfirmed: true }`. **서버가 방금(캐시) 또는 다시 읽은 RSS에 그 글·그 사진 주소가 실제로 있을 때만** 받는다(앱이 보낸 주소를 그대로 믿지 않음). 복사 → `FeaturedPostDraftModel[]`(`source: NAVER_BLOG`, `sourceUrl`) |
+
+(2026-11-26 계획 2 Task 7) [코드: `api/src/blog-import/blog-import.controller.ts`·`blog-import.service.ts`] 네 API 모두 위대로 있다. 다른 점: import 응답은 `BlogPhotoImportModel { drafts: FeaturedPostDraftModel[], failed: { imageUrl }[] }`(받지 못한 사진을 앱이 셈), 피드에 없는 사진이 하나라도 있으면 404로 아무것도 받지 않음, 사진 주소는 **정확히 같은 문자열**일 때만, `items`는 1~3개이고 남은 칸(숨김 4번째 포함 `3 − countLive`)을 넘으면 400.
 
 STORE·BRAND 역할은 403. 블로그 아이디 변경 API는 계획 1의 `PUT /creators/me`이고, 아이디가 바뀌면 그 저장이 확인을 지운다.
 
@@ -356,6 +363,13 @@ STORE·BRAND 역할은 403. 블로그 아이디 변경 API는 계획 1의 `PUT /
 5. 아래 고정: 체크 `[제안] 내가 찍었거나 써도 되는 사진이에요`, 주 버튼 `[제안] 대표 게시물에 추가`(기존 `pickAdd`와 같은 말 — 기존 상수 재사용), 진행 중 `[제안] 사진을 가져오는 중이에요`.
 6. 상태: 빈 목록 `[제안] 불러올 글이 없어요. 블로그에 전체 공개 글이 있는지 확인해 주세요.` / 5-2.5 오류 문구 / 429 문구. 모두 `CoraStateView`의 `다시 시도`.
 - 접근성: 사진 칸마다 `"{글 제목}의 {k}번째 사진"` + 고른 상태(`선택됨, {순서}번째`), 격자 칸 최소 44, 코드 상자는 한 글자씩 읽히지 않게 라벨 `[제안] 확인 코드 {코드를 띄어 쓴 것}`. 글자 1.3배에서 글 제목 2줄 말줄임, 버튼 넘침 없음. 라이트·다크 모두 토큰 색.
+- (2026-11-26 계획 2 Task 7) [코드]: 본인 확인 `app/lib/features/blog_import/presentation/pages/blog_verify_page.dart`, 가져오기 `blog_pick_page.dart`, 문구 `blog_import/presentation/blog_import_text.dart`·`featured_posts/presentation/featured_posts_text.dart`(모두 `[제안]` 주석). 앱의 미리 보기 호스트 이중 검사 `app/lib/features/blog_import/domain/naver_image_hosts.dart`(서버 `naver-hosts.ts`와 같은 다섯 개·같은 규칙). 개인 계정 상태의 줄 순서는 `사진첩에서 올리기` → `프로페셔널 계정으로 바꾸는 방법` → `블로그에서 고르기`(기존 방법 안내 자리 유지). 코드 상자는 앱에 고정폭 글꼴이 없어 `digit` 글꼴 + `tabularFigures`라 **숫자만 고정폭, 영문은 아님**(새 글꼴 없음 — 소유자 판단 후보). 카운터는 설계 순서대로 안내 아래(인스타 고르기는 아래 고정). 일부 사진만 실패하면 가져오기 화면을 닫고 대표 게시물 화면 아래에 `[제안] 사진 {n}장은 가져오지 못했어요.`, 모두 실패하면 가져오기 화면에 남아 같은 안내. 확인 코드를 받지 못하면 상태 카드 제목 `[제안] 확인 코드를 불러오지 못했어요.`(설계 밖).
+
+**Ruling: 제목이 빈 글(공백을 지운 첫 줄이 빈 글)의 사진은 가져오기 화면에서 고를 수 없게 흐리게 하고 기존 `가져올 수 없어요` 표지를 붙인다(계획 2 Ruling P9') — 저장 규칙이 블로그 게시물에 한 줄 설명을 요구하는데 대표 게시물 화면에 초안 한 줄을 고치는 곳이 없고, 서버가 대체 문구를 넣으면 설계 밖 문구가 생긴다. 새 문구·서버 변경 없이 막는 가장 작은 길이다. 앱이 서버 `firstLine` 규칙을 흉내 낸다(`blog_import/domain/blog_post_candidate.dart`, 서버 `api/src/creators/featured-post-rules.ts`) — 틀리면 비용: 그런 글의 사진은 사진첩으로만 올릴 수 있음(드묾 `[추정]`), 서버 쪽 이중 막기(import가 빈 제목 글을 400으로)는 후속 후보 하나.**
+
+**Ruling: 허용 호스트 밖 주소의 미리 보기만 회색 `[제안] 불러오지 못했어요` 칸으로 막고, 허용 호스트인데 불러오기만 실패한 칸은 고를 수 있게 둔다(위 3의 "미리 보기 실패도 고를 수 없음"과 다름, 계획 2 Ruling P10) — `CoraNetworkPhoto`에 실패 알림이 없고, 실제 네이버 이미지가 Referer로 막히면 모든 칸을 못 고르게 되며, 고른 사진은 서버가 피드 대조·매직 넘버로 다시 검사한다. 가짜 어댑터의 사진 주소가 실제로 404라 막으면 개발에서 흐름을 볼 수 없다 — 틀리면 비용: 미리 보기 실패 칸을 막는 조건 하나(그 경우 실패한 사진은 가져오기 뒤 `사진 {n}장은 가져오지 못했어요.`로 알려짐).**
+
+**Ruling: 가져오기 화면의 닫기는 오른쪽 `닫기` 글자가 아니라 인스타 고르기와 같은 머리(`FeaturedPostCloseHeader`, 왼쪽 X, 라벨 `닫기`)를 쓴다(위 1과 다름) — 계획 2 Task 6 브리프가 인스타 고르기를 본보기로 했고, 같은 기능의 두 고르기 화면이 닫는 자리가 다르면 헷갈린다 — 틀리면 비용: 머리 위젯 하나를 바꾸는 작업(두 화면을 함께 바꿀지 소유자 판단).**
 
 ### 5-2.9 하지 않는 것 (h)
 - 크롤링(글 페이지 열기·HTML 긁기), robots.txt가 막는 경로 접근.
