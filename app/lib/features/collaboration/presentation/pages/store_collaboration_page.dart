@@ -268,9 +268,11 @@ class _Content extends StatelessWidget {
     final reportStatus = collaboration.viewReportStatus;
     final url = collaboration.submittedUrl ?? '';
     final delivery = collaboration.delivery;
-    // 확인 상자는 링크 줄을 품고 있어 같은 링크로 가는 단추를 따로 두지 않는다.
+    // 확인 상자는 링크 줄을 품고 있어 같은 링크로 가는 단추를 따로 두지 않는다. 서버는 집계 중(COUNTING)에서만
+    // 확인·이의를 받는다(409): 신고·운영 멈춤으로 확인 행이 PENDING인 채 멈춘 협업에는 상자 대신 링크 단추를 둔다.
     final deliveryBox =
         showDeliveryBox &&
+        collaboration.stage == CollaborationStage.counting &&
         collaboration.awaitsDeliveryConfirmation &&
         delivery != null &&
         url.isNotEmpty;

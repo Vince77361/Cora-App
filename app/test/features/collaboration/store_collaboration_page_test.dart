@@ -4,8 +4,8 @@ import 'package:cora/features/collaboration/domain/collaboration_repository.dart
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/server_config/domain/server_config.dart';
 import 'package:cora/features/server_config/domain/server_config_repository.dart';
-import 'package:flutter/material.dart' hide StepState;
 import 'package:cora/features/store_result/domain/store_result_repository.dart';
+import 'package:flutter/material.dart' hide StepState;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/load_app_fonts.dart';
@@ -598,6 +598,25 @@ void main() {
             ),
           ],
         );
+
+        expect(find.text('올라온 콘텐츠를 확인해 주세요'), findsNothing);
+        expect(find.text('납품 확인'), findsNothing);
+        expect(find.text('문제가 있어요'), findsNothing);
+        // 링크는 늘 있던 단추로 본다.
+        expect(find.text('올라온 콘텐츠 보기'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'hides the delivery box while the collaboration is halted for another reason',
+      (tester) async {
+        // 신고·운영 멈춤: 확인 행은 아직 PENDING인데 서버는 집계 중(COUNTING)에서만 확인·이의를 받는다(409).
+        final halted = withDelivery(
+          pending(),
+          delivery(),
+          stage: CollaborationStage.halted,
+        );
+        await pumpStoreCollaboration(tester, repo: _repo(halted));
 
         expect(find.text('올라온 콘텐츠를 확인해 주세요'), findsNothing);
         expect(find.text('납품 확인'), findsNothing);
