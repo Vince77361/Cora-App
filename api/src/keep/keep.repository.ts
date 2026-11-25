@@ -119,8 +119,9 @@ export class KeepRepository {
     return count;
   }
 
-  // 올리는 중이거나 제출을 마친 초안이 있는가(버려진 초안은 파일이 남지 않으니 센 것이 아니다).
-  // 초안 표는 제작 모듈의 것이라 이 저장소가 직접 센다(R10). DraftVersionStatus에 파일이 남는 새 상태가 생기면 이 목록도 같이 본다.
+  // 정리할 초안 파일이 남아 있을 수 있는가: 올리는 중이거나 제출을 마친 초안이 있거나, 상태와 무관하게 파일 행이 있는 판본이 있다.
+  // 버려진 판본도 파일 지우기가 Storage 오류로 실패했거나 옛 토큰으로 끝까지 올라갔다면 파일이 남는다(그 행이 경로 기록이다).
+  // 초안 표는 제작 모듈의 것이라 이 저장소가 직접 센다(R10). DraftVersionStatus에 파일이 남는 새 상태가 생겨도 파일 행으로 잡힌다.
   async hasLiveDraft(
     collaborationId: string,
     tx?: Prisma.TransactionClient,
@@ -128,7 +129,10 @@ export class KeepRepository {
     const count = await this.client(tx).draftVersion.count({
       where: {
         collaborationId,
-        status: { in: ['SUBMITTED', 'UPLOADING'] },
+        OR: [
+          { status: { in: ['SUBMITTED', 'UPLOADING'] } },
+          { pieces: { some: { files: { some: {} } } } },
+        ],
       },
     });
     return count > 0;

@@ -10,6 +10,7 @@ import { draftBrandReminderRunAt } from '../../collaborations/collaboration-jobs
 import { CollaborationsRepository } from '../../collaborations/collaborations.repository';
 import { Clock } from '../../common/clock';
 import { AppError } from '../../common/errors/app-error';
+import { hasUnsafeControlChars } from '../../common/text-validation';
 import { ContractsService } from '../../contracts/contracts.service';
 import { CreatorsService } from '../../creators/creators.service';
 import { JobScheduler } from '../../jobs/job-scheduler';
@@ -72,9 +73,6 @@ export const COMMENT_TOO_LONG_MESSAGE = '300자까지 남길 수 있어요.';
 // 코드 포인트 기준이다: 보통 이모지는 한 글자지만 가족·국기 같은 결합 이모지는 여러 글자로 센다.
 export const MAX_COMMENT_CHARS = 300;
 export const COMMENT_BAD_CHAR_MESSAGE = '댓글에 쓸 수 없는 글자가 들어 있어요.';
-// 줄바꿈(\n \r)과 탭을 뺀 제어 문자. NUL이 섞이면 Postgres 저장에서 500이 되므로 400으로 먼저 막는다.
-// eslint-disable-next-line no-control-regex
-const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 // 판본이 최신이 아니거나 게시가 승인된 뒤에 댓글·광고 표시 확인을 막는 문구. 승인 전의 다른 단계는 공통 문구다.
 const REVIEW_REFUSALS = {
   comment: {
@@ -303,7 +301,7 @@ export class DraftsService {
     if (text.length === 0) {
       throw new AppError('VALIDATION_FAILED', '댓글을 입력해 주세요.');
     }
-    if (CONTROL_CHARS.test(text)) {
+    if (hasUnsafeControlChars(text)) {
       throw new AppError('VALIDATION_FAILED', COMMENT_BAD_CHAR_MESSAGE);
     }
     if (Array.from(text).length > MAX_COMMENT_CHARS) {
@@ -1051,7 +1049,7 @@ export class DraftsService {
     );
   }
 
-  // 버려진 판본의 파일 정리. 실패해도 요청은 성공이고, 남은 파일은 협업이 끝난 뒤 정리 작업이 지운다.
+  // 버려진 판본의 파일 정리. 실패해도 요청은 성공이고, 남은 파일(행이 남은 버려진 판본 포함)은 협업이 끝난 뒤 정리 작업이 지운다.
   protected async removeFiles(paths: string[]): Promise<void> {
     if (paths.length === 0) return;
     try {

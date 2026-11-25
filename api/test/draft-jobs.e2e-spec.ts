@@ -466,6 +466,41 @@ describe('draft deadline reminders and file cleanup', () => {
       expect((shown.body as { comments: unknown[] }).comments).toHaveLength(1);
     });
 
+    it('also cleans up when only an abandoned version still has file rows (its file removal had failed)', async () => {
+      const { id } = await guided();
+      const started = (
+        await request(server)
+          .post(`/collaborations/${id}/drafts`)
+          .set(authCreator)
+          .send(REEL)
+          .expect(201)
+      ).body as { draftId: string; uploads: { path: string }[] };
+      // 새 판본으로 넘어가며 파일을 지우려다 Storage 오류로 못 지운 경우를 흉내 낸다: 판본만 버려지고 파일 행이 남는다.
+      await prisma.draftVersion.update({
+        where: { id: started.draftId },
+        data: { status: 'ABANDONED' },
+      });
+      await ops('halt', '--collaboration', id);
+      expect((await ops('force-refund', '--collaboration', id)).exitCode).toBe(
+        0,
+      );
+      const job = jobsOf(`draft-cleanup:${id}`)[0];
+      expect(job.runAt).toEqual(new Date(NOON.getTime() + 90 * DAY));
+
+      clock.set(job.runAt);
+      await scheduler.runDue(clock.now());
+      expect(storage.removed).toEqual([
+        { bucket: 'drafts', paths: started.uploads.map((u) => u.path) },
+      ]);
+      expect(
+        (
+          await prisma.draftVersion.findUniqueOrThrow({
+            where: { id: started.draftId },
+          })
+        ).filesPurgedAt,
+      ).toEqual(job.runAt);
+    });
+
     it('does nothing more when the cleanup job runs twice', async () => {
       const { id, made } = await endedWithDraft();
       clock.set(new Date(NOON.getTime() + 90 * DAY));

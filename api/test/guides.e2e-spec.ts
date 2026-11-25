@@ -310,6 +310,20 @@ describe('production guide', () => {
     });
   });
 
+  it('rejects a scene name with a NUL or other control character with 400 on both writes and stores nothing', async () => {
+    const { id } = await contracted();
+    for (const name of ['세안\u0000', '\u0007벨', '옷\u007f']) {
+      for (const send of [save, requestReview]) {
+        const res = await send(id, ['정상', name]).expect(400);
+        expect(codeOf(res)).toBe('VALIDATION_FAILED');
+        expect(JSON.stringify(res.body)).toContain(
+          '장면 이름에 쓸 수 없는 글자가 들어 있어요.',
+        );
+      }
+    }
+    expect(await prisma.productionGuide.count()).toBe(0);
+  });
+
   it('rejects six scenes or a 21 character scene', async () => {
     const { id } = await contracted();
     const bad: unknown[] = [

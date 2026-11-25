@@ -7,6 +7,7 @@ import {
   IsString,
   Matches,
 } from 'class-validator';
+import { NO_UNSAFE_CONTROL_CHARS } from '../../../common/text-validation';
 
 export const GUIDE_SCENE_MAX_COUNT = 5;
 export const GUIDE_SCENE_MAX_LENGTH = 20;
@@ -36,5 +37,10 @@ export class GuideScenesDto {
   @ArrayMaxSize(GUIDE_SCENE_MAX_COUNT)
   @IsString({ each: true })
   @Matches(SCENE_PATTERN, { each: true })
+  // NUL 같은 제어 문자는 Postgres 저장에서 500이 되므로 400으로 막는다.
+  @Matches(NO_UNSAFE_CONTROL_CHARS, {
+    each: true,
+    message: '장면 이름에 쓸 수 없는 글자가 들어 있어요.',
+  })
   scenes!: string[];
 }

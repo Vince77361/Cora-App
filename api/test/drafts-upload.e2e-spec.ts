@@ -138,6 +138,22 @@ describe('draft upload', () => {
     expect(await prisma.draftVersion.count()).toBe(0);
   });
 
+  it('rejects a blog body with a NUL or other control character with 400 and stores nothing, but keeps line breaks and tabs', async () => {
+    const { id } = await guided({ format: 'BLOG', pieces: 1 });
+    const photo = { contentType: 'image/jpeg', sizeBytes: 1_000_000 };
+    const blog = (bodyText: string) => ({
+      pieces: [{ pieceIndex: 1, bodyText, files: [photo] }],
+    });
+    for (const text of ['본문\u0000 끝', '\u0007벨', '지움\u007f']) {
+      const res = await create(id, blog(text)).expect(400);
+      expect(codeOf(res)).toBe('VALIDATION_FAILED');
+      expect(messageOf(res)).toBe('본문에 쓸 수 없는 글자가 들어 있어요.');
+    }
+    expect(await prisma.draftVersion.count()).toBe(0);
+    await create(id, blog('첫 줄\n\t둘째 줄')).expect(201);
+    expect(await prisma.draftPiece.count()).toBe(1);
+  });
+
   it('creates v1 with one resumable token per file', async () => {
     const { id } = await guided();
     const res = await create(id).expect(201);

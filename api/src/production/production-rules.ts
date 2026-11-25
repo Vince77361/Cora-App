@@ -6,6 +6,7 @@ import {
   RevisionScope,
 } from '@prisma/client';
 import { AppError } from '../common/errors/app-error';
+import { hasUnsafeControlChars } from '../common/text-validation';
 
 // 기획 가이드와 초안 검토의 순수 규칙. DB·Nest·시각을 모른다(난수는 인자로 받는다).
 // 가이드 두 열, 허용 버전 수, 파일 번호, 편 구성 검사, 댓글 위치 검사가 여기 있다.
@@ -215,6 +216,10 @@ export function validateManifest(
       const body = m.bodyText ?? '';
       if (body.trim().length === 0) {
         throw invalid('본문을 입력해 주세요.');
+      }
+      // NUL 같은 제어 문자는 Postgres 저장에서 500이 되므로 400으로 먼저 막는다(줄바꿈·탭은 본문이라 허용).
+      if (hasUnsafeControlChars(body)) {
+        throw invalid('본문에 쓸 수 없는 글자가 들어 있어요.');
       }
       // 글자 수는 코드 포인트 기준이다(UTF-16 길이로 세면 이모지가 둘로 세어진다). 결합 문자는 여러 글자로 센다.
       if (Array.from(body).length > MAX_BLOG_BODY_CHARS) {
