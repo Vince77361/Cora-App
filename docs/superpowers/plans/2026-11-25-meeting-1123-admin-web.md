@@ -6,7 +6,7 @@
 
 **Architecture:** 새 서버 모듈 `api/src/admin/`이 `/admin/api/*`를 열고(운영자 전용 가드, Supabase 가드는 `@Public()`으로 건너뜀), Nest가 `api/admin-web/`의 손으로 쓴 정적 HTML·JS·CSS를 `/admin`에서 내준다. 운영 명령은 새 로직 없이 `parseOpsArgs` → `OpsRunner.execute`를 그대로 부른다. 운영팀 메시지는 `SYSTEM` 안내 줄의 새 코드 `OPERATOR_NOTE`라 앱 변경이 없다.
 
-**Tech Stack:** 앞 계획들과 같다. **새 패키지 없음**(Express 정적 서빙, Node 내장 `crypto`(scrypt·HMAC·randomBytes)·`net.BlockList`). 웹은 프레임워크·번들러 없는 바닐라 JS(ES 모듈).
+**Tech Stack:** 앞 계획들과 같다. **새 패키지 없음**(`NestExpressApplication.useStaticAssets` 정적 서빙, Node 내장 `crypto`(scrypt·HMAC·randomBytes)·`net.BlockList`). 웹은 프레임워크·번들러 없는 바닐라 JS(ES 모듈).
 
 **Spec:** `docs/superpowers/specs/2026-11-25-meeting-1123-admin-web-design.md`(Ruling R1~R14, 문구는 모두 `[제안]`) · 우선 규칙: `2026-11-11-collaboration-common-model.md`(2장 "운영자의 개입" 2026-11-25 개정, 19장) · 보안 기준: Vince_Wiki `wiki/patterns/security-baseline.md`, `logging.md`
 
@@ -50,7 +50,7 @@ Ruling: 병렬 실행을 기본으로 허용하지 않고 `migrate dev`를 금�
 
 앞 계획들의 Global Constraints가 모두 적용된다. 이 계획에서 더해지는 것:
 
-- **새 패키지·빌드 도구 금지.** `cookie-parser`, `otplib`, `qrcode`, `@nestjs/serve-static`, 번들러 등을 들이지 않는다. 쿠키 헤더는 직접 읽는다(작은 순수 함수 + 시험).
+- **새 패키지·빌드 도구 금지.** `cookie-parser`, `otplib`, `qrcode`, `@nestjs/serve-static`, 번들러 등을 들이지 않는다. 쿠키 헤더는 직접 읽는다(작은 순수 함수 + 시험). `express`도 직접 import하지 않는다(직접 의존성이 아니다. 정적 서빙은 `useStaticAssets`).
 - 비밀값 파일(`api/.env`, `app/config/dev.json`)을 읽지 않는다. 암호·TOTP 코드·설정 코드·세션 토큰·쿠키를 로그·감사 기록·오류 응답에 넣지 않는다(시험으로 확인).
 - 모든 `/admin/api/*` 핸들러는 `@Public()`과 운영자 가드를 함께 단다. 운영자 가드 없는 `@Public()` 관리자 핸들러가 생기면 Task 5의 메타데이터 시험이 실패해야 한다.
 - 운영 명령의 돈 규칙을 웹 쪽에 다시 쓰지 않는다. 웹 명령은 반드시 `parseOpsArgs` → `OpsRunner.execute`를 지난다.
@@ -311,7 +311,7 @@ Ruling: 병렬 실행을 기본으로 허용하지 않고 `migrate dev`를 금�
 - Create: `api/admin-web/{index.html,login.html,setup.html,style.css,api.js,app.js}`
 
 **내용:**
-- `setupApp`: `ADMIN_WEB_ENABLED=on`일 때만 `/admin`에 `express.static(adminWebDir, { index: 'index.html', fallthrough: false })`. `/admin/api`는 Nest 라우터가 받는다(순서를 시험으로 고정). helmet CSP 기본값 그대로(인라인 스크립트·스타일 속성 없음).
+- `setupApp`: `ADMIN_WEB_ENABLED=on`일 때만 `/admin`에 `(app as NestExpressApplication).useStaticAssets(adminWebDir, { prefix: '/admin', index: 'index.html' })`(설계 R17. `express`를 직접 import하지 않는다. `fallthrough`는 기본값 그대로 두어 정적 파일이 없는 `/admin/api/*`가 Nest 라우터로 넘어간다). `/admin/api`는 Nest 라우터가 받는다(순서를 시험으로 고정). helmet CSP 기본값 그대로(인라인 스크립트·스타일 속성 없음).
 - `api.js`: `fetch` 감싸기(`credentials: 'same-origin'`, `X-Cora-Admin: 1`, JSON), 401이면 `login.html`로.
 - `login.html`/W1: 아이디·암호·인증 코드 칸, "로그인" 버튼, 오류 문구. `setup.html`/W2: 설정 코드 → TOTP 키 표시(복사 버튼, "인증 앱에 '설정 키 직접 입력'으로 넣어 주세요." `[제안]`) → 새 암호(12자 이상)·첫 코드.
 - `index.html` + `app.js`: 위쪽 메뉴(처리할 일·협업·신고·감사 기록), 로그인한 사람 이름·역할, "로그아웃". 해시 라우팅(`#/todo`, `#/collaborations`, `#/collaborations/<id>`, `#/reports`, `#/conversations/<id>`, `#/audit`).

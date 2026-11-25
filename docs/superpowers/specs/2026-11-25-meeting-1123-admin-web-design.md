@@ -14,7 +14,7 @@
 
 | 정할 것 | 결론 |
 |---|---|
-| 어디에 올리나 | **Nest 서버가 같은 주소의 `/admin`에서 정적 HTML·JS·CSS를 내준다.** 빌드 도구·새 패키지 없음(Express 정적 서빙과 Node 내장 모듈만). 기본은 꺼짐(`ADMIN_WEB_ENABLED`) |
+| 어디에 올리나 | **Nest 서버가 같은 주소의 `/admin`에서 정적 HTML·JS·CSS를 내준다.** 빌드 도구·새 패키지 없음(`NestExpressApplication.useStaticAssets`와 Node 내장 모듈만). 기본은 꺼짐(`ADMIN_WEB_ENABLED`) |
 | 운영자 인증 | 앱 사용자(Supabase Auth)와 **분리된 운영자 계정**(`operators`). 암호(scrypt, Node 내장) + **TOTP 6자리**(RFC 6238, Node 내장 HMAC). 세션은 서버 DB에 두고 브라우저에는 `HttpOnly`·`Secure`·`SameSite=Strict` 쿠키만. IP 허용 목록, 로그인 요청 수 제한, 5회 실패 잠금 |
 | 권한 | 역할 셋: `VIEWER`(읽기) · `OPERATOR`(멈춤·재개·신고 처리·대화 보기·운영팀 메시지) · `ADMIN`(돈 명령 포함 전부) |
 | 운영 명령 | 기존 13개와 같은 날 들어오는 새 명령 둘(`resolve-delivery`·`clear-creator-text`, 3.7)을 버튼으로. 서버가 `parseOpsArgs` → `OpsRunner.execute`를 그대로 부른다(규칙·감사를 새로 쓰지 않는다). 돈 명령은 **확인 단계**(미리보기 → 대상 확인 글자 입력 → TOTP 재입력) |
@@ -22,7 +22,7 @@
 | 운영자가 대화방에 말하기 | **운영자를 방 참여자로 넣지 않는다.** 서버가 안내 줄(`SYSTEM`)을 새 코드 `OPERATOR_NOTE`로 넣고 "Cora 운영팀: …"으로 보인다. 지금 앱이 고칠 것 없이 보여 준다 |
 | 읽기 화면(MVP) | 처리할 일(홈) · 협업 목록 · 협업 상세 · 신고 목록 · 대화 보기 · 감사 기록. 알림·작업 실패 목록은 보류 |
 
-Ruling 수: 16(R1~R16).
+Ruling 수: 17(R1~R17).
 
 ---
 
@@ -62,7 +62,7 @@ Ruling 수: 16(R1~R16).
 
 | 안 | 내용 | 새 의존성 | 보안 | 1인 운영 비용 |
 |---|---|---|---|---|
-| **A. Nest가 정적 페이지를 내준다** | `api/admin-web/`의 `index.html`·`*.js`·`*.css`를 Express 정적 서빙으로 `/admin`에 붙이고, API는 `/admin/api/*` | **없음**(`@nestjs/platform-express`에 이미 있는 `express.static`) | 같은 출처라 CORS가 필요 없고 쿠키를 `SameSite=Strict`로 둘 수 있다. helmet CSP 기본값을 그대로 쓴다(인라인 스크립트 금지 → 스크립트는 파일로) | 배포가 서버 하나. 서버 이미지에 폴더 하나 더 |
+| **A. Nest가 정적 페이지를 내준다** | `api/admin-web/`의 `index.html`·`*.js`·`*.css`를 `useStaticAssets`로 `/admin`에 붙이고, API는 `/admin/api/*` | **없음**(`@nestjs/platform-express`의 `NestExpressApplication.useStaticAssets`. `express`는 `api/package.json`의 직접 의존성이 아니라서 `import express`로 `express.static`을 부르지 않는다. 이미 `app.setup.ts:7`이 `NestExpressApplication`을 쓴다) | 같은 출처라 CORS가 필요 없고 쿠키를 `SameSite=Strict`로 둘 수 있다. helmet CSP 기본값을 그대로 쓴다(인라인 스크립트 금지 → 스크립트는 파일로) | 배포가 서버 하나. 서버 이미지에 폴더 하나 더 |
 | B. 별도 정적 사이트 | 정적 호스팅(Cloud Storage·Netlify 등)에 따로 올림 | 호스팅 계정·배포 설정 | 출처가 달라 CORS와 `SameSite=None` 쿠키가 필요하다. 공격면이 넓다 | 배포 두 곳 |
 | C. Flutter web | 지금 앱에 web 대상을 더해 관리자 화면을 Dart로 | Flutter web 빌드(디스크·빌드 시간), 앱 패키지 영향 | 웹 토큰 저장이 `localStorage`로 흐르기 쉽다(보안 기본선 위반 위험) | 앱 코드와 섞이고 빌드가 무겁다 |
 
@@ -233,7 +233,8 @@ api/admin-web/
 
 - 모든 `/admin/api/*` 핸들러는 `@Public()`(Supabase 가드를 건너뜀)과 `@UseGuards(AdminIpGuard, AdminSessionGuard)`(로그인·설정 경로는 IP 가드만)를 함께 단다. `@Public()`만 있고 운영자 가드가 빠진 핸들러가 없도록 **모듈 시험이 컨트롤러 메타데이터를 훑어 확인한다**(빠지면 실패).
 - `AdminModule`은 `OpsModule`(export된 `OpsRunner`)과 `ConversationsModule`(6장의 `postSystem`)을 import한다.
-- 정적 파일은 `setupApp`에서 `ADMIN_WEB_ENABLED`일 때만 `express.static(adminWebDir, { index: 'index.html', fallthrough: false })`로 `/admin`에 붙인다. `/admin/api`는 정적 서빙보다 Nest 라우터가 먼저 받게 순서를 맞춘다 `[확인 필요: Express 미들웨어와 Nest 라우터 순서 — 시험으로 확인]`.
+- 정적 파일은 `setupApp`에서 `ADMIN_WEB_ENABLED`일 때만 `(app as NestExpressApplication).useStaticAssets(adminWebDir, { prefix: '/admin', index: 'index.html' })`로 `/admin`에 붙인다(`fallthrough`는 기본값 true로 둔다. 정적 파일이 없는 `/admin/api/*`는 404로 끝내지 않고 Nest 라우터로 넘어가야 한다). `/admin/api`가 정적 서빙에 가로막히지 않는지 `[확인 필요: 정적 미들웨어와 Nest 라우터 순서 — 시험으로 확인]`.
+- **Ruling R17: 정적 서빙은 `express.static`이 아니라 `NestExpressApplication.useStaticAssets`로 한다 — `express`는 직접 의존성에 없어 런타임 `import express`가 선언되지 않은 전이 의존성에 기대게 되고(`@types/express`만 직접 의존성이다), `useStaticAssets`는 이미 쓰는 `@nestjs/platform-express`의 API다 — 틀리면(옵션이 모자라면) 정적 파일 몇 개를 직접 읽어 내주는 컨트롤러로 바꾸는 비용(관리자 웹 파일이 열 개 안팎이라 작다).**
 - 관리자 컨트롤러 전부(`admin-auth`·`admin-read`·`admin-commands`·`admin-conversations`)에 `@ApiExcludeController()`를 단다. Swagger 문서는 등록된 컨트롤러로 만들어지므로(`api/src/openapi.ts:6-11` [코드]) 달지 않으면 `ADMIN_WEB_ENABLED`가 켜진 세션에서만 `/admin/api` 경로가 OpenAPI에 들어가 `./scripts/gen-api.sh`가 `app/packages/cora_api`를 켜짐 여부에 따라 다르게 만든다. 이미 같은 방식이 있다(`payments.webhook.controller.ts:13`, `payments.dev.controller.ts` [코드]). 앱은 관리자 API를 쓰지 않는다.
 - 설정(`config/env.ts`): `ADMIN_WEB_ENABLED`(on|off, 기본 off), `ADMIN_WEB_ALLOWED_IPS`(문자열, 운영+on이면 필수), `ADMIN_TOTP_KEY`(32바이트 base64, 운영+on이면 필수, 형식 검사). `.env.example`에 키 이름과 설명만 더한다.
 - **Ruling R11: 관리자 웹은 운영에서 기본 꺼짐이고, 켤 때 IP 목록·TOTP 키가 없으면 서버가 시작을 거부한다 — 기존 "운영에서 가짜 구현이면 시작 거부"와 같은 방식으로 설정 실수를 시작 시점에 잡는다 — 틀리면 켜는 날 키 두 개를 더 넣는 수고.**
