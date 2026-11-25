@@ -20,7 +20,7 @@
 |---|---|
 | 시작 전 | 설계 9장 Q3(방이 열리는 때)의 답. 없으면 추천안(오퍼를 보내는 순간 `OPEN`) |
 | Task 1 | **되돌리기 어려운 스키마 변경 알림**: 오퍼 방이 생긴 뒤에는 `conversations.collaboration_id`를 다시 NOT NULL로 만들 수 없다(설계 5.6). 소유자에게 이 한 줄을 알리고 진행한다. DB 쓰기는 조율 세션 허락 뒤 |
-| Task 7 | 면책 문구 본문은 소유자가 정한다. 그 전에는 설계 7.1의 기본 문구 [제안] |
+| Task 6·9 | 면책 문구 본문은 소유자가 정한다. 그 전에는 설계 7.1의 기본 문구 [제안] |
 | push | 계획이 끝나면 소유자 확인 뒤 한 번 |
 
 ## DB·마이그레이션 영향
@@ -99,7 +99,7 @@ Task 1, 2, 3, 4, 5, 6, 7(e2e·db 시험, 마이그레이션). 허락 전에는 S
   - `it('rejects a conversation with neither a collaboration nor an offer')`
   - `it('allows only one conversation per offer')`
   - `it('accepts OFFER_ENDED as a closed reason and rejects other text')`
-  - 기존 `chat-contract-schema.db-spec.ts:183`·`:236`(협업 유일) 통과
+  - 기존 `chat-contract-schema.db-spec.ts:179`(방 유일)·`:200`(백필) 통과
 - [ ] **Step 2** SQL(설계 5.6 + 6장 + 7.2). **Step 3** `yarn prisma generate`, 타입 검사로 `room.collaboration`이 nullable이 되어 깨지는 곳 목록을 뽑아 Task 2의 범위로 적는다. 허락 뒤 조율 세션이 `yarn prisma migrate deploy`로 적용하고 `yarn test:db -- chat-contract-schema offer-conversation`. `migrate dev` 금지.
 - [ ] **Step 4** 커밋 `feat: 대화방을 오퍼에 붙일 수 있게 하고 제안 읽음·예약 필수 칸을 더함`
 
@@ -239,7 +239,7 @@ Task 1, 2, 3, 4, 5, 6, 7(e2e·db 시험, 마이그레이션). 허락 전에는 S
 
 **Files:**
 - Modify: `app/lib/features/server_config/domain/server_config.dart`, `server_config/data/api_server_config_repository.dart`, `app/lib/features/offer_terms/presentation/pages/review_send_page.dart`(F2 안내 아래), `app/lib/features/proposals/presentation/pages/proposal_detail_page.dart`(수락 버튼 위), `app/lib/features/payment/presentation/pages/store_payment_page.dart`(결제 버튼 위)
-- Create(필요하면): `app/lib/core/widgets/fine_print_notice.dart`(작은 안내 한 줄 공용 위젯 — 이미 같은 위젯이 있으면 그것을 쓴다)
+- Create(필요하면): `app/lib/core/ui/fine_print_notice.dart`(작은 안내 한 줄 공용 위젯. 공용 위젯 폴더는 `core/ui/`다 — `core/widgets/`는 없다. 이미 같은 일을 하는 위젯(예: `core/ui/cora_info_tile.dart`)이 있으면 그것을 쓴다)
 - Test: 각 화면 테스트 + `app/test/features/server_config/*`
 
 - [ ] **Step 1** 시험:

@@ -384,7 +384,7 @@ ALTER TYPE "notification_kind" ADD VALUE 'DELIVERY_CONFIRMED';
 | `api/test/offers.e2e-spec.ts:1920`, `:1356` 수락 때 방이 열림 | 방은 이미 있고 수락이 협업을 붙인다 | 기대를 "같은 방에 협업이 붙고 수락 안내 줄"로 |
 | `api/test/conversations.e2e-spec.ts` 목록 수·상세 | 오퍼를 보내는 준비 단계가 방을 하나 더 만든다 | [확인 필요] 목록 길이를 세는 시험 |
 | `api/test/conversations.e2e-spec.ts:784` "shows the accepted terms of a store offer in the room head" | 머리 모델에 오퍼 칸이 생김 | 기대 칸 추가 |
-| `api/test/db/chat-contract-schema.db-spec.ts:183`, `:236` | `collaboration_id` 유일·필수 | 유일은 그대로, NULL 허용 시험과 CHECK 시험을 더한다 |
+| `api/test/db/chat-contract-schema.db-spec.ts:179`(방 유일), `:200`(기존 협업마다 방 백필) | `collaboration_id` 유일·필수 | 유일은 그대로, NULL 허용 시험과 CHECK 시험을 더한다. (`:229`부터는 계약 유일성 시험이라 영향 없음) |
 | `api/test/safety.e2e-spec.ts` 차단 | 오퍼 방 차단이 오퍼를 끝냄 | 새 시험 |
 | 앱 `app/test/features/chat/*` | `Conversation.collaborationId`가 null일 수 있음 | 고정값 추가 |
 
