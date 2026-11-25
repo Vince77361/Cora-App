@@ -200,7 +200,7 @@
   - `keep-endings.e2e-spec.ts:424` → `it('creates completed entries when the delivery of a voucher only offer is confirmed')`
   - `collaborations.e2e-spec.ts:1542` → 확인 단계를 더한다
   - `keep-endings.e2e-spec.ts:980` 근처 기대 단계
-- [ ] **Step 3** 구현. 잠금 순서: 협업 → 확인 행.
+- [ ] **Step 3** 구현. 잠금 순서: 협업 → 확인 행. **돈 있는 제출 경로를 트랜잭션으로 바꾼다**(교차 검토 M-17): 지금 `FUNDED → COUNTING`은 트랜잭션 없이 `advance` 한 번이다(`submissions.service.ts:112-118`, 트랜잭션은 제공 혜택만 길 `:119-127`뿐) [코드]. 확인 행을 단계 이동과 같은 트랜잭션에서 만들려면 두 길 모두 `collaborations.transaction(tx => advance(…, tx) + 확인 행 insert)`로 묶는다. 작업 큐 등록(`startCounting`, 자동 확인 작업)은 지금처럼 커밋 뒤에 한다(Redis가 느리면 트랜잭션 제한을 넘긴다). 시험 `it('creates no confirmation row when the submit transition loses a race')`를 Step 1에 더한다.
 - [ ] **Step 4** `yarn test -- delivery-rules`, 허락 뒤 `yarn test:e2e -- deliveries settlements keep-endings collaborations`.
 - [ ] **Step 5** 커밋 `feat: 링크 제출 뒤 사장님 납품 확인과 48시간 자동 확인을 더함`
 
