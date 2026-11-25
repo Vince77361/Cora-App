@@ -365,6 +365,26 @@ describe('payments', () => {
   });
 
   describe('creating a payment', () => {
+    it('refuses to create a payment when the agreed delivery date is less than a day away', async () => {
+      // T0는 한국 시간 12월 1일 12:00이라 12월 1일 끝까지 12시간이 남는다.
+      const s = await seed({
+        copy: { ...TERMS, deliveryDueDate: '2026-12-01' },
+      });
+      const res = await pay(s.collaborationId).expect(409);
+      expect(codeOf(res)).toBe('CONFLICT');
+      expect((res.body as { error: { message: string } }).error.message).toBe(
+        '합의한 납품일이 너무 가까워 결제할 수 없어요.',
+      );
+      expect(await prisma.payment.count()).toBe(0);
+    });
+
+    it('creates a payment when the agreed delivery date is more than a day away', async () => {
+      const s = await seed({
+        copy: { ...TERMS, deliveryDueDate: '2026-12-02' },
+      });
+      await pay(s.collaborationId).expect(201);
+    });
+
     it('creates a pending payment with the checkout url and schedules a recheck in ten minutes', async () => {
       const s = await seed();
       const res = await pay(s.collaborationId, 'EASY_PAY').expect(201);
@@ -762,6 +782,36 @@ describe('payments', () => {
         payload: { collaborationId: s.collaborationId },
       });
       expect(refund?.runAt).toEqual(new Date(T0.getTime() + 14 * DAY));
+    });
+
+    it('sets the submit deadline to the end of the agreed delivery date when the payment is approved', async () => {
+      const s = await seed({
+        copy: { ...TERMS, deliveryDueDate: '2026-12-20' },
+      });
+      const paymentId = await startPayment(s.collaborationId);
+      await webhook(paymentId, 'APPROVED').expect(200);
+      // 12월 20일 23:59:59.999 KST.
+      expect((await collaborationOf(s.collaborationId)).submitDueAt).toEqual(
+        new Date('2026-12-20T14:59:59.999Z'),
+      );
+    });
+
+    it('schedules the unsubmitted refund at the end of the agreed delivery date', async () => {
+      const s = await seed({
+        copy: { ...TERMS, deliveryDueDate: '2026-12-20' },
+      });
+      const paymentId = await startPayment(s.collaborationId);
+      await webhook(paymentId, 'APPROVED').expect(200);
+      expect(jobOf(`refund-unsubmitted:${s.collaborationId}`)?.runAt).toEqual(
+        new Date('2026-12-20T14:59:59.999Z'),
+      );
+      // 기한 알림도 같은 값에서 따라온다: 3일 전(17일)과 하루 전(19일) 10:00 KST.
+      expect(jobOf(`submit-reminder:${s.collaborationId}:3`)?.runAt).toEqual(
+        new Date('2026-12-17T01:00:00.000Z'),
+      );
+      expect(jobOf(`submit-reminder:${s.collaborationId}:1`)?.runAt).toEqual(
+        new Date('2026-12-19T01:00:00.000Z'),
+      );
     });
 
     it('schedules the submit reminders at 10:00 Korea time on the days 3 and 1 before the due date', async () => {

@@ -2,7 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Collaboration, Payment, PaymentMethod, Prisma } from '@prisma/client';
 import { scheduleSubmissionDeadlineJobs } from '../collaborations/collaboration-jobs';
-import { SUBMIT_DUE_DAYS } from '../collaborations/collaboration-stage';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { Clock } from '../common/clock';
 import { AppError } from '../common/errors/app-error';
@@ -14,10 +13,19 @@ import { JobScheduler } from '../jobs/job-scheduler';
 import { postingsForPaymentApproved } from '../ledger/ledger-postings';
 import { LedgerService } from '../ledger/ledger.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import {
+  deliveryLeadOk,
+  PAYMENT_MIN_LEAD_HOURS,
+  submitDueAtFor,
+} from '../offers/delivery-date';
 import { OffersService } from '../offers/offers.service';
 import { paymentLedgerKey } from '../settlements/job-keys';
 import { feeFor } from '../settlements/settlement-math';
-import { maxCashBurden, readTerms } from '../stores/reward-terms';
+import {
+  maxCashBurden,
+  readDeliveryDueDate,
+  readTerms,
+} from '../stores/reward-terms';
 import { StoresService } from '../stores/stores.service';
 import { UsersService } from '../users/users.service';
 import { PaymentCreatedModel } from './dto/payment-created.model';
@@ -28,7 +36,7 @@ import { PaymentsRepository } from './payments.repository';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MINUTE_MS = 60 * 1000;
-const DAY_MS = 24 * 60 * MINUTE_MS;
+const HOUR_MS = 60 * MINUTE_MS;
 
 // 결제창을 닫았거나 통지가 늦는 경우를 위해, 10분마다 최대 6번 PG에 직접 묻는다.
 export const RECHECK_INTERVAL_MINUTES = 10;
@@ -118,6 +126,20 @@ export class PaymentsService {
   ): Promise<PaymentCreatedModel> {
     await this.refuseBrandContract(userId, collaborationId);
     const collaboration = await this.requirePayable(userId, collaborationId);
+    // 합의 납품일이 24시간 안이면 결제하자마자 미제출 환급이 도는 협업이 된다. PG 조회·결제 행 쓰기 전에 막는다.
+    // 날짜가 없으면(결제 후 14일 규칙) 늘 통과다.
+    if (
+      !deliveryLeadOk(
+        readDeliveryDueDate(collaboration.terms),
+        this.clock.now(),
+        PAYMENT_MIN_LEAD_HOURS * HOUR_MS,
+      )
+    ) {
+      throw new AppError(
+        'CONFLICT',
+        '합의한 납품일이 너무 가까워 결제할 수 없어요.',
+      );
+    }
     // 진행 중인 결제가 있으면 409를 내기 전에 PG에 한 번 묻는다. PG 호출은 외부 포트라 아래 트랜잭션(행 잠금) 밖에서 끝낸다.
     // 승인이면 방금 적용했으니 새 결제 없이 409(협업은 이미 결제 뒤라 "결제할 수 있는 협업이 아니에요"가 자연스럽다).
     if (
@@ -542,7 +564,11 @@ export class PaymentsService {
           'FUNDED',
           {
             fundedAt: now,
-            submitDueAt: new Date(now.getTime() + SUBMIT_DUE_DAYS * DAY_MS),
+            // 합의 납품일이 있으면 그날 한국 시간 끝, 없으면 보관 시작 + 14일. 미제출 환급·기한 알림은 이 값을 그대로 쓴다.
+            submitDueAt: submitDueAtFor(
+              readDeliveryDueDate(collaboration.terms),
+              now,
+            ),
           },
           tx,
         ))

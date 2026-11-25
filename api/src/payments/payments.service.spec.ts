@@ -205,6 +205,14 @@ function collaboration(over: Partial<Collaboration> = {}): Collaboration {
   };
 }
 
+// 기본 조건 사본에 합의 납품일을 더한 사본.
+function withDeliveryDate(date: string) {
+  return {
+    ...(collaboration().terms as Record<string, unknown>),
+    deliveryDueDate: date,
+  };
+}
+
 function payment(over: Partial<Payment> = {}): Payment {
   return {
     id: PAYMENT,
@@ -522,6 +530,40 @@ describe('PaymentsService', () => {
       expect(checkout).not.toHaveBeenCalled();
     });
 
+    it('refuses to create a payment when the agreed delivery date is less than a day away', async () => {
+      const t = build();
+      // T0는 한국 시간 12월 1일 12:00이라 12월 1일의 끝까지 12시간이 남는다.
+      t.collaborations.row = collaboration({
+        terms: withDeliveryDate('2026-12-01'),
+      });
+      const checkout = jest.spyOn(t.pg, 'createCheckout');
+      await expect(
+        t.service.create(OWNER, COLLAB, 'CARD'),
+      ).rejects.toMatchObject({
+        code: 'CONFLICT',
+        message: '합의한 납품일이 너무 가까워 결제할 수 없어요.',
+      });
+      expect(t.payments.rows).toHaveLength(0);
+      expect(checkout).not.toHaveBeenCalled();
+    });
+
+    it('creates the payment when the end of the agreed delivery date is exactly a day away', async () => {
+      const t = build();
+      t.collaborations.row = collaboration({
+        terms: withDeliveryDate('2026-12-02'),
+      });
+      // 12월 2일 23:59:59.999 KST에서 정확히 24시간 전.
+      t.clock.set(new Date('2026-12-01T14:59:59.999Z'));
+      const created = await t.service.create(OWNER, COLLAB, 'CARD');
+      expect(created.paymentId).toBeDefined();
+      // 1ms 늦으면 막힌다.
+      t.payments.rows.length = 0;
+      t.clock.set(new Date('2026-12-01T15:00:00.000Z'));
+      await expect(
+        t.service.create(OWNER, COLLAB, 'CARD'),
+      ).rejects.toMatchObject({ code: 'CONFLICT' });
+    });
+
     it('still creates the payment when the recheck job cannot be scheduled', async () => {
       const t = build();
       jest
@@ -796,6 +838,32 @@ describe('PaymentsService', () => {
         submitDueAt: new Date(T0.getTime() + 14 * DAY),
       });
       expect(t.cancelledDueJobs).toEqual([OFFER]);
+    });
+
+    it('sets the submit deadline to the end of the agreed delivery date when the payment is approved', async () => {
+      const t = build();
+      t.collaborations.row = collaboration({
+        terms: withDeliveryDate('2026-12-20'),
+      });
+      t.payments.rows.push(payment());
+      await t.service.applyResult(approved());
+      // 12월 20일 23:59:59.999 KST = 14:59:59.999Z. 결제 후 14일(12월 15일)이 아니다.
+      expect(t.collaborations.row.submitDueAt).toEqual(
+        new Date('2026-12-20T14:59:59.999Z'),
+      );
+    });
+
+    it('schedules the unsubmitted refund at the end of the agreed delivery date', async () => {
+      const t = build();
+      t.collaborations.row = collaboration({
+        terms: withDeliveryDate('2026-12-20'),
+      });
+      t.payments.rows.push(payment());
+      await t.service.applyResult(approved());
+      const refund = t.scheduler
+        .pending()
+        .find((j) => j.jobKey === `refund-unsubmitted:${COLLAB}`);
+      expect(refund?.runAt).toEqual(new Date('2026-12-20T14:59:59.999Z'));
     });
 
     it('records a late approval and alerts the operator without a ledger line when the collaboration ended', async () => {
