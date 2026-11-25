@@ -26,6 +26,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { hasViewPay } from '../stores/reward-terms';
 import { UploadsService } from '../uploads/uploads.service';
 import { UsersService } from '../users/users.service';
+import { DeliveriesService } from './deliveries.service';
 import { assertEscrowMatches } from './escrow-check';
 import {
   autoConfirmJobKey,
@@ -111,6 +112,7 @@ export class ViewReportService {
     private readonly storage: StoragePort,
     private readonly uploads: UploadsService,
     private readonly endings: CollaborationEndingsService,
+    private readonly deliveries: DeliveriesService,
   ) {}
 
   // 측정 기간이 끝났을 때 계산을 만든다: 정산 행을 UNCONFIRMED로 만들기만 한다. 장부, 단계, 지급·환급 행은 건드리지 않는다.
@@ -753,47 +755,71 @@ export class ViewReportService {
       );
     }
     const now = this.clock.now();
-    const calculated = await this.repository.transaction<boolean, 'closed'>(
-      async (tx, rollback) => {
-        if (!(await this.repository.lockCollaboration(collaborationId, tx))) {
-          return rollback('closed');
-        }
-        const fresh = await this.collaborations.findById(collaborationId, tx);
-        const settlement = await this.repository.findSettlement(
+    // 'deferred'는 납품 확인이 끝나지 않아 캡처만 저장한 경우다(확인 기한 전·지남 PENDING은 runAt이 있고, 이의 DISPUTED는 null).
+    const outcome = await this.repository.transaction<
+      boolean | { deferred: true; runAt: Date | null },
+      'closed'
+    >(async (tx, rollback) => {
+      if (!(await this.repository.lockCollaboration(collaborationId, tx))) {
+        return rollback('closed');
+      }
+      const fresh = await this.collaborations.findById(collaborationId, tx);
+      const settlement = await this.repository.findSettlement(
+        collaborationId,
+        tx,
+      );
+      const evidence = await this.repository.findEvidence(collaborationId, tx);
+      if (
+        !fresh ||
+        evidence ||
+        !(await this.isEvidenceOpen(fresh, settlement, tx))
+      ) {
+        return rollback('closed');
+      }
+      await this.repository.createEvidence(
+        {
           collaborationId,
-          tx,
-        );
-        const evidence = await this.repository.findEvidence(
-          collaborationId,
-          tx,
-        );
-        if (
-          !fresh ||
-          evidence ||
-          !(await this.isEvidenceOpen(fresh, settlement, tx))
-        ) {
-          return rollback('closed');
-        }
-        await this.repository.createEvidence(
-          {
-            collaborationId,
-            filePath: input.path,
-            statedViews: input.views,
-            submittedById: userId,
-          },
-          tx,
-        );
-        const periodOver =
-          fresh.countingEndsAt !== null &&
-          fresh.countingEndsAt.getTime() <= now.getTime();
-        if (!periodOver) return false;
-        return this.repository.createSettlement(
-          this.calculationRow(collaborationId, reward, input.views, 'CAPTURE'),
-          tx,
-        );
-      },
-    );
-    if (calculated === 'closed') throw this.cannotUploadEvidence();
+          filePath: input.path,
+          statedViews: input.views,
+          submittedById: userId,
+        },
+        tx,
+      );
+      const periodOver =
+        fresh.countingEndsAt !== null &&
+        fresh.countingEndsAt.getTime() <= now.getTime();
+      if (!periodOver) return false;
+      // 정산 관문(설계 4.3)과 같은 기준: 납품 확인이 끝나기 전에는 계산을 만들지 않는다. 이 계산은 운영 명령으로 확정되므로
+      // 여기서 만들면 확인 대기·이의 중인 납품에 돈이 나갈 수 있다. 캡처만 저장하고, 계산은 정산 작업이 관문을 지난 뒤 만든다
+      // (settleCounting → findEvidence → createCalculation). 협업 잠금 아래에서 읽어 확인·이의와 겹치지 않는다.
+      const delivery = await this.deliveries.gateOf(collaborationId, tx);
+      if (delivery.gate !== 'proceed') {
+        return {
+          deferred: true,
+          // 이의(blocked)는 운영자가 풀 때 정산 작업이 다시 올라간다. 대기는 확인 기한(지났으면 지금)에 정산 작업이 자동 확인하고 이어서 한다.
+          runAt:
+            delivery.gate === 'blocked'
+              ? null
+              : new Date(
+                  Math.max(
+                    now.getTime(),
+                    delivery.confirmDueAt?.getTime() ?? now.getTime(),
+                  ),
+                ),
+        };
+      }
+      return this.repository.createSettlement(
+        this.calculationRow(collaborationId, reward, input.views, 'CAPTURE'),
+        tx,
+      );
+    });
+    if (outcome === 'closed') throw this.cannotUploadEvidence();
+    if (typeof outcome === 'object') {
+      if (outcome.runAt)
+        await this.retryAnnounce(collaborationId, outcome.runAt);
+      return this.get(userId, collaborationId);
+    }
+    const calculated = outcome;
     if (calculated) {
       try {
         await this.jobs.cancel(evidenceHaltJobKey(collaborationId));
@@ -810,12 +836,17 @@ export class ViewReportService {
     return this.get(userId, collaborationId);
   }
 
-  private async retryAnnounce(collaborationId: string): Promise<void> {
+  // settle 작업을 runAt(기본은 지금)에 올린다. 같은 키라 이미 올라간 작업이 있으면 한 번만 올라간다. 올리지 못해도 던지지 않는다
+  // (호출한 쪽은 이미 커밋된 뒤다. 작업이 없으면 운영 명령이나 읽을 때 확인이 이어서 푼다).
+  private async retryAnnounce(
+    collaborationId: string,
+    runAt: Date = this.clock.now(),
+  ): Promise<void> {
     try {
       await this.jobs.schedule(
         'settle',
         { collaborationId },
-        this.clock.now(),
+        runAt,
         settleJobKey(collaborationId),
       );
     } catch (error) {

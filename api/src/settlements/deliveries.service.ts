@@ -19,6 +19,7 @@ import {
   decideDeliveryConfirm,
   decideDeliveryDispute,
   deliveryConfirmDueAt,
+  DeliveryGate,
   deliveryGateOf,
   isDeliveryOverdue,
   isOverduePending,
@@ -211,17 +212,13 @@ export class DeliveriesService {
     collaborationId: string,
     context?: JobRunContext,
   ): Promise<'proceed' | 'blocked'> {
-    let gate = deliveryGateOf(
-      await this.repository.find(collaborationId),
-      this.clock.now(),
-    );
+    let row = await this.repository.find(collaborationId);
+    let gate = deliveryGateOf(row, this.clock.now());
     if (gate === 'auto_confirm') {
       await this.autoConfirm(collaborationId);
       // 사장님 확인이 먼저 이겼다면 CONFIRMED, 이의가 먼저였다면 DISPUTED다. 다시 읽은 행으로만 판정한다.
-      gate = deliveryGateOf(
-        await this.repository.find(collaborationId),
-        this.clock.now(),
-      );
+      row = await this.repository.find(collaborationId);
+      gate = deliveryGateOf(row, this.clock.now());
     }
     if (gate === 'proceed') return 'proceed';
     if (gate === 'blocked') {
@@ -232,18 +229,38 @@ export class DeliveriesService {
     }
     // 'wait', 또는 자동 확인이 졌는데도 아직 PENDING(협업이 집계 중이 아니게 된 경우): 던져서 큐가 다시 시도하게 한다.
     if (context?.finalAttempt) {
-      await this.alertGateStuck(collaborationId);
+      await this.alertGateStuck(collaborationId, row?.confirmDueAt ?? null);
     }
     throw new Error('납품 확인이 끝나지 않아 아직 정산할 수 없어요.');
   }
 
+  // 확인 행의 관문 판정만 읽는다(자동 확인도 알림도 하지 않는다). 계산을 만들거나 확정하는 다른 길(캡처 증빙, 운영 확정)이
+  // 정산 관문과 같은 기준으로 "아직 아니다"를 가릴 때 쓴다. tx를 주면 호출한 쪽의 트랜잭션(협업 잠금 아래)에서 읽는다.
+  async gateOf(
+    collaborationId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<{ gate: DeliveryGate; confirmDueAt: Date | null }> {
+    const row = await this.repository.find(collaborationId, tx);
+    return {
+      gate: deliveryGateOf(row, this.clock.now()),
+      confirmDueAt: row?.confirmDueAt ?? null,
+    };
+  }
+
   // 정산 관문이 마지막 시도까지 풀리지 않았다. 돈은 보관에 그대로 있으므로 운영자가 확인할 수 있게만 알린다(실패해도 던지지 않는다).
-  private async alertGateStuck(collaborationId: string): Promise<void> {
+  private async alertGateStuck(
+    collaborationId: string,
+    dueAt: Date | null,
+  ): Promise<void> {
     try {
       await this.operatorAlert.alert({
         subject:
           '[Cora] 납품 확인이 끝나지 않아 정산이 멈췄어요. 확인해 주세요.',
-        body: `협업 ID: ${collaborationId}`,
+        body: [
+          `협업 ID: ${collaborationId}`,
+          `확인 기한: ${dueAt ? dueAt.toISOString() : '알 수 없음'}`,
+          '기한이 지나면 자동 확인되지만 정산 작업은 시도를 다 썼어요. 돈은 보관에 있어요. 급하면 force-payout으로 끝낼 수 있어요.',
+        ].join('\n'),
       });
     } catch (error) {
       this.logger.error(

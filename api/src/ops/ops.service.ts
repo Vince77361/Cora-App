@@ -52,6 +52,7 @@ import { PayoutsService } from '../settlements/payouts.service';
 import { RefundsService } from '../settlements/refunds.service';
 import { rewardOf } from '../settlements/settlement-reward';
 import { SettlementsRepository } from '../settlements/settlements.repository';
+import { DeliveriesService } from '../settlements/deliveries.service';
 import { SettlementsService } from '../settlements/settlements.service';
 import { ViewReportService } from '../settlements/view-report.service';
 import { hasViewPay } from '../stores/reward-terms';
@@ -108,6 +109,7 @@ export class OpsService {
     private readonly safety: SafetyService,
     private readonly endings: CollaborationEndingsService,
     private readonly drafts: DraftsService,
+    private readonly deliveries: DeliveriesService,
   ) {}
 
   // 돈을 보관 중인 협업을 멈춘다. 등록된 정산·집계·제출 기한 작업을 취소한다.
@@ -518,6 +520,7 @@ export class OpsService {
             `집계 중(${measuring})인 협업만 확인할 수 있어요. (지금 단계: ${c.stage})`,
           );
         }
+        await this.assertDeliveryConfirmed(c.id, tx);
         const ok = await this.viewReport.settleCalculation(tx, c.id, {
           by: 'OPERATOR',
           key: settleJobKey(c.id),
@@ -571,6 +574,7 @@ export class OpsService {
             '이의가 걸려 멈춘 협업(DISPUTED 정산, HALTED)만 처리할 수 있어요.',
           );
         }
+        await this.assertDeliveryConfirmed(c.id, tx);
         const ok = await this.viewReport.settleCalculation(tx, c.id, {
           by: 'OPERATOR',
           key: settleJobKey(c.id),
@@ -615,6 +619,22 @@ export class OpsService {
           ? `계산 그대로 확정했어요. 지급 ${won(result.payoutAmount)}원, 환급 ${won(result.refundAmount)}원.`
           : `조회수 ${count(views)}으로 다시 계산해 확정했어요. 지급 ${won(result.payoutAmount)}원, 환급 ${won(result.refundAmount)}원.`,
     });
+  }
+
+  // 납품 확인(설계 4.3)이 끝나지 않은 협업의 계산은 확정하지 않는다: confirm-evidence와 resolve-dispute는 조회 자료를 판단하는 명령이지
+  // 납품을 판단하는 명령이 아니고, 이 길은 정산 관문을 지나지 않는 계산(캡처)을 확정할 수 있다. 확인 행이 없거나 CONFIRMED면 지금처럼 진행한다.
+  // resume-settlement·force-payout·force-refund는 설계 4.4의 운영자 결정이라 이 검사를 하지 않는다.
+  private async assertDeliveryConfirmed(
+    collaborationId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    if (
+      (await this.deliveries.gateOf(collaborationId, tx)).gate !== 'proceed'
+    ) {
+      throw new OpsError(
+        '납품 확인이 끝나지 않았어요. resolve-delivery로 먼저 풀어 주세요.',
+      );
+    }
   }
 
   // 확정이 커밋된 뒤의 단계(지급 작업·알림·PG 환급)와 남은 작업 정리. 실패하면 경고로 알린다.

@@ -554,6 +554,31 @@ describe('ops commands', () => {
       expect(await prisma.refund.count()).toBe(1);
     });
 
+    it('lets resume-settlement settle a view-count halt while the delivery row is disputed', async () => {
+      // 운영자의 명시적 결정이라 납품 확인 관문을 지나지 않는다(설계 4.4).
+      const s = await seed('COUNTING');
+      await halted(s.collaborationId, VIEW_COUNT_HALT_REASON, 'COUNTING');
+      await prisma.deliveryConfirmation.create({
+        data: {
+          collaborationId: s.collaborationId,
+          status: 'DISPUTED',
+          confirmDueAt: new Date(T0.getTime() + 48 * 60 * 60 * 1000),
+          disputeReason: 'LINK_BROKEN',
+          disputedAt: T0,
+        },
+      });
+      const r = await withWho(
+        'resume-settlement',
+        '--collaboration',
+        s.collaborationId,
+        '--views',
+        '5000',
+      );
+      expect(r.exitCode).toBe(0);
+      expect((await collaborationOf(s.collaborationId)).stage).toBe('SETTLED');
+      expect(await balanceOf(s.collaborationId, 'CREATOR_PAYABLE')).toBe(50000);
+    });
+
     it('caps the payout at the escrow and refuses a halt that was not a view-count halt', async () => {
       const s = await seed('COUNTING');
       await halted(s.collaborationId, 'OPERATOR_HALT', 'COUNTING');
@@ -788,6 +813,64 @@ describe('ops commands', () => {
         ).exitCode,
       ).toBe(1);
       expect(await prisma.payout.count()).toBe(1);
+    });
+
+    it('lets force-payout move money while the delivery is pending or disputed', async () => {
+      // 운영자의 명시적 결정이라 납품 확인 관문을 지나지 않는다(설계 4.4): 확인 행이 대기·이의여도 지급 줄이 써진다.
+      const due = new Date(T0.getTime() + 48 * 60 * 60 * 1000);
+      const pending = await seed('COUNTING');
+      await prisma.deliveryConfirmation.create({
+        data: { collaborationId: pending.collaborationId, confirmDueAt: due },
+      });
+      expect(
+        (
+          await withWho(
+            'force-payout',
+            '--collaboration',
+            pending.collaborationId,
+            '--amount',
+            '30000',
+          )
+        ).exitCode,
+      ).toBe(0);
+      expect(await balanceOf(pending.collaborationId, 'CREATOR_PAYABLE')).toBe(
+        30000,
+      );
+
+      const disputed = await seed('HALTED');
+      await prisma.collaboration.update({
+        where: { id: disputed.collaborationId },
+        data: {
+          stageBeforeHalt: 'COUNTING',
+          haltedReason: 'DELIVERY_DISPUTED',
+        },
+      });
+      await prisma.deliveryConfirmation.create({
+        data: {
+          collaborationId: disputed.collaborationId,
+          status: 'DISPUTED',
+          confirmDueAt: due,
+          disputeReason: 'LINK_BROKEN',
+          disputedAt: T0,
+        },
+      });
+      expect(
+        (
+          await withWho(
+            'force-payout',
+            '--collaboration',
+            disputed.collaborationId,
+            '--amount',
+            '30000',
+          )
+        ).exitCode,
+      ).toBe(0);
+      expect(await balanceOf(disputed.collaborationId, 'CREATOR_PAYABLE')).toBe(
+        30000,
+      );
+      expect((await collaborationOf(disputed.collaborationId)).stage).toBe(
+        'SETTLED',
+      );
     });
 
     it('rejects a zero amount and points to force-refund', async () => {

@@ -87,6 +87,14 @@ describe('view report', () => {
     );
   const settleLines = async (id: string) =>
     (await ledgerOf(id)).filter((r) => r.idempotencyKey === `settle:${id}`);
+  const payableLinesOf = (id: string) =>
+    prisma.ledgerEntry.count({
+      where: {
+        collaborationId: id,
+        debitAccount: 'ESCROW',
+        creditAccount: 'CREATOR_PAYABLE',
+      },
+    });
   const notificationCount = (kind: string) =>
     prisma.notification.count({ where: { kind: kind as never } });
   const jobKeys = () => scheduler.pending().map((j) => j.jobKey);
@@ -1210,6 +1218,112 @@ describe('view report', () => {
       );
     });
 
+    // 제출하고 조회수를 읽지 못하는 채로 7일째까지 돌린다. 납품 확인 행은 상태를 따로 정한다:
+    // PENDING은 확인 기한을 9일째로 밀어 둔 대기(운영 재개의 기한 연장과 같다), DISPUTED는 이의 행인데 단계가 COUNTING인 협업(운영 재개)이다.
+    // 정산 작업은 관문에서 던지거나 조용히 끝나므로 실패를 허용한다.
+    async function submitUnreadableWithDelivery(
+      s: Seeded,
+      delivery: 'PENDING' | 'DISPUTED',
+    ): Promise<void> {
+      await submit(s.collaborationId, 'unavailable').expect(200);
+      await prisma.deliveryConfirmation.update({
+        where: { collaborationId: s.collaborationId },
+        data:
+          delivery === 'PENDING'
+            ? { confirmDueAt: afterDays(9) }
+            : {
+                status: 'DISPUTED',
+                disputeReason: 'LINK_BROKEN',
+                disputedAt: afterDays(0, 1),
+              },
+      });
+      for (let day = 0; day <= 7; day += 1) {
+        clock.set(afterDays(day));
+        await scheduler.runDue(clock.now(), { allowFailures: true });
+      }
+    }
+
+    it('does not calculate from a capture while the delivery is pending or disputed', async () => {
+      // 확인 기한 전의 대기: 캡처만 저장하고 계산은 만들지 않는다. 정산 작업이 확인 기한에 이어서 한다.
+      const pending = await seed();
+      await submitUnreadableWithDelivery(pending, 'PENDING');
+      clock.set(afterDays(8));
+      await sendEvidence(
+        pending.collaborationId,
+        await evidenceUpload(),
+        10000,
+      ).expect(200);
+      expect(
+        await prisma.viewEvidence.count({
+          where: { collaborationId: pending.collaborationId },
+        }),
+      ).toBe(1);
+      expect(await prisma.settlement.count()).toBe(0);
+      expect(await payableLinesOf(pending.collaborationId)).toBe(0);
+      expect(
+        scheduler
+          .pending()
+          .find((j) => j.jobKey === `settle:${pending.collaborationId}`)?.runAt,
+      ).toEqual(afterDays(9));
+      expect((await collaborationRow(pending.collaborationId)).stage).toBe(
+        'COUNTING',
+      );
+
+      // 이의 행: 캡처만 저장하고, 풀어 줄 정산 작업도 올리지 않는다(운영자가 납품 이의를 풀 때 다시 올라간다).
+      // 가게는 사장님마다 하나라 다른 사장님의 협업으로 만든다(크리에이터는 같다).
+      clock.set(T0);
+      const disputed = await seed({ ownerId: randomUUID() });
+      await submitUnreadableWithDelivery(disputed, 'DISPUTED');
+      clock.set(afterDays(8));
+      await sendEvidence(
+        disputed.collaborationId,
+        await evidenceUpload(),
+        10000,
+      ).expect(200);
+      expect(
+        await prisma.viewEvidence.count({
+          where: { collaborationId: disputed.collaborationId },
+        }),
+      ).toBe(1);
+      expect(
+        await prisma.settlement.count({
+          where: { collaborationId: disputed.collaborationId },
+        }),
+      ).toBe(0);
+      expect(await payableLinesOf(disputed.collaborationId)).toBe(0);
+      expect(jobKeys()).not.toContain(`settle:${disputed.collaborationId}`);
+    });
+
+    it('calculates from a capture after the delivery is confirmed', async () => {
+      const s = await seed();
+      await submitUnreadableWithDelivery(s, 'PENDING');
+      clock.set(afterDays(8));
+      await sendEvidence(
+        s.collaborationId,
+        await evidenceUpload(),
+        10000,
+      ).expect(200);
+      expect(await prisma.settlement.count()).toBe(0);
+
+      // 확인 기한(9일째)이 지나면 미뤄 둔 정산 작업이 자동 확인하고 캡처 계산을 만든다. 돈은 아직 움직이지 않는다.
+      clock.set(afterDays(9, 1));
+      await scheduler.runDue(clock.now());
+      expect(
+        await prisma.deliveryConfirmation.findUniqueOrThrow({
+          where: { collaborationId: s.collaborationId },
+        }),
+      ).toMatchObject({ status: 'CONFIRMED', confirmedBy: 'AUTO' });
+      expect(await settlementOf(s.collaborationId)).toMatchObject({
+        status: 'UNCONFIRMED',
+        evidenceSource: 'CAPTURE',
+        finalViews: 10000,
+      });
+      expect(await payableLinesOf(s.collaborationId)).toBe(0);
+      expect((await collaborationRow(s.collaborationId)).stage).toBe(
+        'COUNTING',
+      );
+    });
+
     it('does not confirm a capture based calculation by the owner or by time', async () => {
       const s = await seed();
       await submitUnreadableUntil(s, 7);
@@ -1695,6 +1809,67 @@ describe('view report', () => {
       );
       expect(again.exitCode).toBe(1);
       expect(await settleLines(s.collaborationId)).toHaveLength(2);
+    });
+
+    it('refuses confirm-evidence while the delivery is pending or disputed', async () => {
+      const s = await seed();
+      await submitUnreadableUntil(s, 7);
+      clock.set(afterDays(8));
+      await sendEvidence(s.collaborationId, await evidenceUpload()).expect(200);
+      expect((await settlementOf(s.collaborationId)).status).toBe(
+        'UNCONFIRMED',
+      );
+      const setRow = (data: Record<string, unknown>) =>
+        prisma.deliveryConfirmation.update({
+          where: { collaborationId: s.collaborationId },
+          data,
+        });
+
+      // 확인 기한 전 대기와 이의: 계산이 있어도 운영 확정은 거절되고 장부는 그대로다.
+      await setRow({
+        status: 'PENDING',
+        confirmedAt: null,
+        confirmedBy: null,
+        confirmDueAt: afterDays(9),
+      });
+      const pending = await ops(
+        'confirm-evidence',
+        '--collaboration',
+        s.collaborationId,
+      );
+      expect(pending.exitCode).toBe(1);
+      expect(text(pending)).toContain('납품 확인이 끝나지 않았어요');
+      await setRow({
+        status: 'DISPUTED',
+        disputeReason: 'LINK_BROKEN',
+        disputedAt: afterDays(1),
+      });
+      const disputed = await ops(
+        'confirm-evidence',
+        '--collaboration',
+        s.collaborationId,
+      );
+      expect(disputed.exitCode).toBe(1);
+      expect(text(disputed)).toContain('납품 확인이 끝나지 않았어요');
+      expect((await settlementOf(s.collaborationId)).status).toBe(
+        'UNCONFIRMED',
+      );
+      expect(await payableLinesOf(s.collaborationId)).toBe(0);
+      expect((await collaborationRow(s.collaborationId)).stage).toBe(
+        'COUNTING',
+      );
+
+      // 확인이 끝나면(CONFIRMED) 그대로 확정된다.
+      await setRow({
+        status: 'CONFIRMED',
+        confirmedAt: afterDays(2),
+        confirmedBy: 'OPERATOR',
+      });
+      expect(
+        (await ops('confirm-evidence', '--collaboration', s.collaborationId))
+          .exitCode,
+      ).toBe(0);
+      expect(await payableLinesOf(s.collaborationId)).toBe(1);
     });
 
     it('refuses confirm-evidence for a calculation read from the connected account or without a calculation', async () => {
