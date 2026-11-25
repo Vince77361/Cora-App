@@ -1857,7 +1857,7 @@ describe('ops commands', () => {
     it('marks a report resolved with the operator and leaves a halted collaboration alone', async () => {
       const s = await seed('COUNTING');
       const room = await seedRoom(s);
-      await halted(s.collaborationId, 'REPORT', 'COUNTING');
+      await halted(s.collaborationId, 'REPORTED', 'COUNTING');
       const report = await reportOf(room.id);
       const r = await withWho('resolve-report', '--report', report.id);
       expect(r.exitCode).toBe(0);
