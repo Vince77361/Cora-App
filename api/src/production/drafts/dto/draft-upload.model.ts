@@ -10,7 +10,10 @@ export class DraftUploadTargetModel {
   })
   path!: string;
 
-  @ApiProperty({ description: '이어 올리기(TUS) 주소.' })
+  @ApiProperty({
+    description:
+      '이 파일의 이어 올리기(TUS) 생성 주소(서버가 완성한 값). 여기에 POST하고 토큰을 x-signature 헤더로 보낸다.',
+  })
   endpoint!: string;
 
   @ApiProperty({ description: '업로드 서명 토큰. 2시간 유효.' })

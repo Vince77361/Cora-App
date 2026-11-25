@@ -178,7 +178,8 @@ DraftUpload sampleUpload({
         draftId: draftId,
         fileId: 'file-${i + 1}',
         path: paths[i],
-        endpoint: 'https://proj.test/storage/v1/upload/resumable',
+        endpoint:
+            'https://proj.test/storage/v1/upload/resumable/sign/drafts/${paths[i]}',
         token: 'token-${i + 1}',
         expiresAt: DateTime.utc(2026, 11, 23, 2),
         contentType: paths[i].endsWith('.mp4') ? 'video/mp4' : 'image/jpeg',

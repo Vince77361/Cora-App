@@ -10,7 +10,9 @@ import 'package:http/http.dart' as http;
 
 import 'draft_fakes.dart';
 
-const _endpoint = 'https://proj.test/storage/v1/upload/resumable';
+// 서버가 주는 완성된 TUS 생성 주소(서명 업로드: `…/upload/resumable/sign/{버킷}/{객체 경로}`). 실제 Supabase로 확인한 모양이다.
+const _endpoint =
+    'https://proj.test/storage/v1/upload/resumable/sign/drafts/col/v1/p1/1-abc.mp4';
 
 /// 손으로 쓴 가짜 TUS 서버. 올리기마다 받은 바이트를 모으고, 테스트가 끊김·만료·잊음·어긋남·응답 유실·정체를 일으킨다.
 class FakeTusServer {
@@ -22,11 +24,17 @@ class FakeTusServer {
   final seenTokens = <String>[];
   final hosts = <String>[];
 
+  /// 요청마다 (메서드, 주소). 만들기가 서버가 준 주소로 가고 이어 올리기가 Location으로 가는지 본다.
+  final requests = <(String, Uri)>[];
+
   /// true면 모든 요청이 연결 오류로 실패한다.
   bool offline = false;
 
   /// 이 토큰만 받는다. 비어 있으면 모두 받는다.
   Set<String> validTokens = {};
+
+  /// 틀리거나 만료된 토큰에 주는 상태. 실제 Supabase는 401/403이 아니라 400(`signature verification failed`)을 준다.
+  int invalidTokenStatus = 401;
 
   /// 이 횟수만큼 PATCH가 5xx로 답한다.
   int failPatchesWith500 = 0;
@@ -72,10 +80,11 @@ class FakeTusServer {
   ) async {
     if (offline) throw const SocketException('offline');
     hosts.add(req.url.host);
+    requests.add((req.method, req.url));
     final token = req.headers['x-signature'] ?? '';
     seenTokens.add(token);
     if (validTokens.isNotEmpty && !validTokens.contains(token)) {
-      return http.Response('', 401);
+      return http.Response('', invalidTokenStatus);
     }
     final path = req.url.path;
     switch (req.method) {
@@ -90,7 +99,8 @@ class FakeTusServer {
           '',
           201,
           headers: {
-            'location': locationOverride ?? '/storage/v1/upload/resumable/$id',
+            'location':
+                locationOverride ?? '/storage/v1/upload/resumable/sign/$id',
           },
         );
       case 'HEAD':
@@ -644,10 +654,59 @@ void main() {
       expect(server.hosts.toSet(), {'proj.test'});
     });
 
+    test(
+      'creates at the endpoint the server gave and continues at the Location',
+      () async {
+        final server = FakeTusServer();
+        final events = await _uploader(
+          server,
+          InMemoryUploadRecordStore(),
+          FakeConnectivity(),
+        ).upload(_target(), _file(25).path).toList();
+
+        expect(events.last.state, UploadState.done);
+        expect(server.requests.first.$1, 'POST');
+        expect(server.requests.first.$2.toString(), _endpoint);
+        // 이어 올리기(HEAD 없이 PATCH 3번)는 모두 응답의 Location으로 간다.
+        final rest = server.requests.skip(1);
+        expect(rest.map((r) => r.$1).toSet(), {'PATCH'});
+        expect(rest.map((r) => r.$2.path).toSet(), {
+          '/storage/v1/upload/resumable/sign/up0',
+        });
+        expect(server.seenTokens.toSet(), {'tok-1'});
+      },
+    );
+
+    test(
+      'reissues the token when the server answers 400 for a rejected signature',
+      () async {
+        // 실제 Supabase는 만료·틀린 서명에 400을 준다(401/403이 아니다).
+        final server = FakeTusServer()
+          ..validTokens = {'tok-1'}
+          ..invalidTokenStatus = 400;
+        server.afterFirstPatch = () => server.validTokens = {'tok-2'};
+        var reissued = 0;
+        final file = _file(35);
+        final events = await _uploader(
+          server,
+          InMemoryUploadRecordStore(),
+          FakeConnectivity(),
+          reissue: (expired) async {
+            reissued++;
+            return expired.withToken('tok-2', DateTime.utc(2026, 11, 23, 4));
+          },
+        ).upload(_target(), file.path).toList();
+
+        expect(events.last.state, UploadState.done);
+        expect(reissued, 1);
+        expect(server.uploads['up0'], file.readAsBytesSync());
+      },
+    );
+
     test('follows a Location on the same host', () async {
       final server = FakeTusServer()
         ..locationOverride =
-            'https://proj.test/storage/v1/upload/resumable/up0';
+            'https://proj.test/storage/v1/upload/resumable/sign/up0';
       final events = await _uploader(
         server,
         InMemoryUploadRecordStore(),

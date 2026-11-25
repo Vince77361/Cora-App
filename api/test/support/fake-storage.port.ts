@@ -76,7 +76,7 @@ export class FakeStoragePort extends StoragePort {
     this.resumableUploads.push({ bucket, path, contentType });
     const { url, at } = this.fakeUrl(path, RESUMABLE_TTL_MS);
     return Promise.resolve({
-      endpoint: 'https://fake-storage.test/storage/v1/upload/resumable',
+      endpoint: `https://fake-storage.test/storage/v1/upload/resumable/sign/${bucket}/${path}`,
       token: url,
       expiresAt: at,
     });

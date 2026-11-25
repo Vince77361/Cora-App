@@ -15,21 +15,27 @@ import 'upload_support.dart';
 /// 서명된 올리기 토큰이 만료돼 새로 받아야 한다. 새 [UploadTarget]을 못 받으면 null.
 typedef TokenReissuer = Future<UploadTarget?> Function(UploadTarget expired);
 
-/// Supabase Storage의 이어 올리기(TUS 1.0.0, `/storage/v1/upload/resumable`)로 초안 파일을 올린다.
+/// Supabase Storage의 이어 올리기(TUS 1.0.0)로 초안 파일을 올린다. 서명 업로드 토큰을 쓰므로 주소가 일반 올리기와 다르다.
 ///
-/// 프로토콜(Supabase 문서와 서버 포트 `StoragePort.createResumableUpload`의 값):
-/// 1. `POST endpoint` — `Upload-Length`, `Upload-Metadata`(`bucketName`·`objectName`·`contentType`·`cacheControl`을
-///    base64로), 서명 토큰을 `x-signature` 헤더로. 201과 `Location`(올리기 주소)을 받는다.
-/// 2. `HEAD 올리기 주소` — `Upload-Offset`(서버가 받은 위치)을 읽는다. 이어 올릴 때마다 먼저 한다.
-/// 3. `PATCH 올리기 주소` — `Upload-Offset`부터 6MB 조각을 보낸다(Supabase는 6MB 조각을 요구한다). 204와 새
+/// 프로토콜(실제 개발 Supabase로 확인한 값, 서버 포트 `StoragePort.createResumableUpload`):
+/// 1. `POST endpoint` — 서버가 준 완성된 생성 주소(`…/upload/resumable/sign/drafts/<객체 경로>`)다. 앱은 Supabase
+///    경로 규칙을 모르고 이 주소를 그대로 쓴다. `Upload-Length`, `Upload-Metadata`(`bucketName`·`objectName`·
+///    `contentType`·`cacheControl`을 base64로), 서명 토큰을 `x-signature` 헤더로. 201과 `Location`(올리기 주소)을 받는다.
+///    (`/upload/resumable`에 보내면 400, `Authorization`으로 보내면 403이다.)
+/// 2. `HEAD Location` — `Upload-Offset`(서버가 받은 위치)을 읽는다. 이어 올릴 때마다 먼저 한다. 같은 `x-signature`가
+///    필요하다(없으면 400).
+/// 3. `PATCH Location` — `Upload-Offset`부터 6MB 조각을 보낸다(Supabase는 6MB 조각을 요구한다). 204와 새
 ///    `Upload-Offset`을 받는다.
 ///
-/// **실제 Supabase로는 확인하지 못했다**(개발 Supabase의 전역 한도와 실기기 없음, 보고서 참고): 서명 토큰을 보내는
-/// 헤더 이름(`x-signature`), 서명 토큰으로 HEAD·PATCH도 되는지, 만료·미등록 올리기에 대한 상태 코드(401/403,
-/// 404/410)는 가정이다. 이 가정은 [_headers]와 [_statusKind] 두 곳에 모아 두어 다르면 한 곳만 고친다.
+/// `Location`은 토큰과 묶여 있지 않다: 토큰을 새로 받아도(재발급) 같은 `Location`에 이어 올릴 수 있다. 그래서 앱을 껐다
+/// 켜도 저장한 `Location`으로 잇고 토큰만 새로 받으면 된다.
+///
+/// **상태 코드**: 틀리거나 만료된 서명은 401/403이 아니라 **400**(`signature verification failed` 등)이다. 만료 자체를
+/// 2시간 기다려 확인하지는 못했다([_statusKind] 참고). 이 가정은 [_headers]와 [_statusKind] 두 곳에 모아 두어 다르면
+/// 한 곳만 고친다.
 ///
 /// 연결이 끊기면(소켓 오류, 시간 초과, 연결 상태 알림) [UploadState.paused]를 내보내고 마지막으로 받은 위치부터
-/// 잇는다. 토큰이 만료되면(401/403) [TokenReissuer]로 새 토큰을 받아 잇는다. 서버가 올리기를 모르면(404/410) 그
+/// 잇는다. 토큰이 거절되면(400/401/403) [TokenReissuer]로 새 토큰을 받아 잇는다. 서버가 올리기를 모르면(404/410) 그
 /// 파일만 처음부터 다시 올린다. 앱을 껐다 켜면 [UploadRecordStore]의 올리기 주소로 잇는다.
 class SupabaseResumableDraftUploader implements DraftUploader {
   SupabaseResumableDraftUploader({
@@ -336,18 +342,20 @@ class SupabaseResumableDraftUploader implements DraftUploader {
 
   // ---- 프로토콜 ----
 
-  /// 서명 토큰을 보내는 헤더. **가정**: `x-signature`(서버 포트 주석과 Supabase 서명 업로드의 방식). 실제와 다르면
-  /// 여기만 고친다.
+  /// 서명 토큰을 보내는 헤더. 실제 개발 Supabase로 확인했다: 만들기·HEAD·PATCH 모두 `x-signature`다.
   Map<String, String> _headers(UploadTarget target) => {
     'Tus-Resumable': '1.0.0',
     'x-signature': target.token,
   };
 
-  /// 응답 상태를 우리 판단으로 바꾼다. **가정**: 만료·권한 없음은 401/403, 올리기를 모름은 404/410, 위치 어긋남은 409, 서버 일시 문제는 408/423/429/5xx.
+  /// 응답 상태를 우리 판단으로 바꾼다. 틀린·만료된 서명은 실제 Supabase가 **400**으로 거절한다(확인함: 깨진 토큰,
+  /// 서명이 틀린 토큰, 헤더 없음 모두 400). 만료된 토큰도 같은 400일 것으로 보지만 2시간 기다려 확인하지 못했다.
+  /// 그래서 400도 토큰 문제로 보고 새 토큰으로 다시 해 본다(진행 없이 되풀이되면 [maxTokenRetries]에서 멈춘다).
+  /// 401/403(권한 없음)도 같다. 올리기를 모름은 404/410, 위치 어긋남은 409, 서버 일시 문제는 408/423/429/5xx.
   void _statusKind(http.BaseResponse r) {
     final s = r.statusCode;
     if (s >= 200 && s < 300) return;
-    if (s == 401 || s == 403) throw const _TokenExpired();
+    if (s == 400 || s == 401 || s == 403) throw const _TokenExpired();
     if (s == 404 || s == 410) throw const _UploadGone();
     if (s == 409) throw const _OffsetMismatch();
     // 408(요청 시간 초과), 423(같은 올리기가 아직 처리 중), 429, 5xx는 서버 쪽 일시 문제다.

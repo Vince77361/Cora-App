@@ -221,7 +221,8 @@ void main() {
               {
                 'fileId': 'f1',
                 'path': 'col/v1/p1/1-abc.mov',
-                'endpoint': 'https://proj.test/storage/v1/upload/resumable',
+                'endpoint':
+                    'https://proj.test/storage/v1/upload/resumable/sign/drafts/col/v1/p1/1-abc.mov',
                 'token': 'tok',
                 'expiresAt': '2026-11-23T02:00:00.000Z',
               },

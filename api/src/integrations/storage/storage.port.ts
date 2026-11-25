@@ -48,6 +48,7 @@ export abstract class StoragePort {
   ): Promise<string>;
 
   // 크리에이터 앱이 TUS(이어 올리기)로 초안 파일을 직접 올리는 데 쓰는 서명 업로드 토큰과 주소. 토큰은 2시간 유효하다.
+  // endpoint는 그 파일의 완성된 TUS 생성 주소다(`…/upload/resumable/sign/{버킷}/{경로}`): 앱은 여기에 POST하고 토큰을 x-signature로 보낸다.
   // 토큰은 로그에 남기지 않는다. 선언된 크기는 믿지 않는다: 올린 뒤 stat으로 실제 크기를 검사한다.
   abstract createResumableUpload(
     bucket: typeof DRAFTS_BUCKET,

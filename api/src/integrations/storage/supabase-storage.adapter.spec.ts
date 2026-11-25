@@ -196,21 +196,36 @@ describe('SupabaseStorageAdapter.createResumableUpload', () => {
     return adapter;
   }
 
-  it('builds the endpoint without a double slash when the url ends with a slash', async () => {
+  it('builds the signed tus creation url without a double slash when the url ends with a slash', async () => {
     const upload = await adapterFor('https://x.test/').createResumableUpload(
       'drafts',
       'c1/p1/a.mp4',
       'video/mp4',
     );
-    expect(upload.endpoint).toBe('https://x.test/storage/v1/upload/resumable');
+    expect(upload.endpoint).toBe(
+      'https://x.test/storage/v1/upload/resumable/sign/drafts/c1/p1/a.mp4',
+    );
   });
 
-  it('builds the same endpoint when the url has no trailing slash', async () => {
+  it('builds the same signed tus creation url when the url has no trailing slash', async () => {
     const upload = await adapterFor('https://x.test').createResumableUpload(
       'drafts',
       'c1/p1/a.mp4',
       'video/mp4',
     );
-    expect(upload.endpoint).toBe('https://x.test/storage/v1/upload/resumable');
+    expect(upload.endpoint).toBe(
+      'https://x.test/storage/v1/upload/resumable/sign/drafts/c1/p1/a.mp4',
+    );
+  });
+
+  it('percent-encodes each path segment but keeps the slashes', async () => {
+    const upload = await adapterFor('https://x.test').createResumableUpload(
+      'drafts',
+      'c1/내 파일/a b.mp4',
+      'video/mp4',
+    );
+    expect(upload.endpoint).toBe(
+      `https://x.test/storage/v1/upload/resumable/sign/drafts/c1/${encodeURIComponent('내 파일')}/a%20b.mp4`,
+    );
   });
 });

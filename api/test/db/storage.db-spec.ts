@@ -44,7 +44,9 @@ describe('SupabaseStorageAdapter against the dev Supabase drafts bucket', () => 
       `${prefix}/resumable.mp4`,
       'video/mp4',
     );
-    expect(upload.endpoint).toBe(`${url}/storage/v1/upload/resumable`);
+    expect(upload.endpoint).toBe(
+      `${url}/storage/v1/upload/resumable/sign/drafts/${prefix}/resumable.mp4`,
+    );
     expect(upload.token.length).toBeGreaterThan(20);
     // 서명 업로드 토큰은 2시간짜리다(앞뒤 1분은 시계 차이로 본다).
     const remainingMs = upload.expiresAt.getTime() - Date.now();

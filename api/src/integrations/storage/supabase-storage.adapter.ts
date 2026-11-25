@@ -190,8 +190,10 @@ export class SupabaseStorageAdapter extends StoragePort {
       throw new AppError('INTERNAL', '파일 올릴 주소를 만들지 못했어요.');
     }
     return {
-      // 설정 값 끝의 `/`가 `//storage`가 되지 않게 지운다.
-      endpoint: `${(this.supabaseUrl ?? '').replace(/\/+$/, '')}/storage/v1/upload/resumable`,
+      // 서명 업로드 토큰은 `/upload/resumable`(Authorization 용)이 아니라 `/upload/resumable/sign/{버킷}/{경로}`에 `x-signature`로
+      // 보내야 TUS 올리기가 만들어진다(실제 개발 Supabase 확인: 앞 주소는 400/403). 앱이 Supabase 경로 규칙을 모르게
+      // 완성된 생성 주소를 준다. 설정 값 끝의 `/`가 `//storage`가 되지 않게 지우고, 경로는 조각마다 인코딩한다.
+      endpoint: `${(this.supabaseUrl ?? '').replace(/\/+$/, '')}/storage/v1/upload/resumable/sign/${encodeURIComponent(bucket)}/${path.split('/').map(encodeURIComponent).join('/')}`,
       token: data.token,
       expiresAt,
     };

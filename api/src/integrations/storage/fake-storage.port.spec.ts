@@ -21,7 +21,9 @@ describe('FakeStoragePort private drafts', () => {
     expect(upload.token).toBe(
       `fake://drafts/c1/p1/a.mp4?exp=${Math.floor(expiresAt.getTime() / 1000)}`,
     );
-    expect(upload.endpoint).toContain('/storage/v1/upload/resumable');
+    expect(upload.endpoint).toBe(
+      'https://fake-storage.test/storage/v1/upload/resumable/sign/drafts/c1/p1/a.mp4',
+    );
   });
 
   it('records issued read urls with their expiry in the fake storage', async () => {
