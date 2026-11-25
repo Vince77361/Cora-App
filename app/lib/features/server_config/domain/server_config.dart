@@ -98,10 +98,18 @@ class FeeRates {
 
 /// 서버가 내려 주는 범위와 수수료율. 앱에 숫자를 따로 적지 않고 여기서 읽는다.
 class ServerConfig {
-  const ServerConfig({required this.reward, required this.feeRates});
+  const ServerConfig({
+    required this.reward,
+    required this.feeRates,
+    this.deliveryConfirmationEnabled = true,
+  });
 
   final RewardLimits reward;
   final FeeRates feeRates;
+
+  /// 납품 확인(사장님이 올라온 콘텐츠를 확인해야 지급)을 켜 두었는가. 서버가 끄면 사장님 진행 화면이 확인 상자를
+  /// 그리지 않는다. 읽기 전에는 켜진 것으로 본다(확인 행이 있는 협업은 서버가 이미 기다리고 있다).
+  final bool deliveryConfirmationEnabled;
 
   /// 가게가 모집 조건을 아직 정하지 않았을 때 F1이 시작하는 값: 릴스, 기본 식사권, 고정 현금 없음,
   /// 기본 단가와 상한의 조회수 수당, 기본 사용권.

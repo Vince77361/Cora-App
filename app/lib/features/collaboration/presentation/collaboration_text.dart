@@ -20,10 +20,30 @@ String? stepSubtitle(Collaboration c, StepKey key) => switch (key) {
   StepKey.paid => 'Cora가 금액을 보관해요',
   // 캔버스 문구는 식사권이 있는 협업의 것이다. 식사권이 없으면 보여 줄 말이 없다.
   StepKey.visit => c.hasVoucher ? '식사권은 방문 때 보여주세요' : null,
-  StepKey.submit => c.submitDueAt == null ? null : dueLabel(c.submitDueAt!),
+  // 링크를 낸 뒤에는 납품 확인 상태가 기한 글을 대신한다. 확인 행이 없는 협업은 지금 글 그대로다.
+  StepKey.submit =>
+    c.delivery != null
+        ? deliveryStateLabel(c.delivery!)
+        : (c.submitDueAt == null ? null : dueLabel(c.submitDueAt!)),
   // 상한은 조건에서 읽는다: 결제 전에는 보관액이 0이다.
   StepKey.settle =>
     c.hasPerView ? '최대 ${won(c.offerTerms.reward.viewPay!.cap)}' : null,
+};
+
+/// 크리에이터가 사장님 확인을 기다린다(탭 줄 설명과 아래 큰 단추가 쓴다).
+const waitingOwnerConfirmText = '사장님 확인을 기다려요';
+
+/// 납품 이의로 운영팀이 협업을 확인한다(제출 단계 아래, 탭 줄, 아래 큰 단추가 같은 말을 한다. 설계 R22).
+const teamCheckingText = '운영팀이 확인하고 있어요';
+
+/// A7 제출 단계 아래의 납품 확인 글. 자동 확인 시각은 서버 알림과 같은 두 자리 시로 쓴다.
+/// 운영팀이 확인해 준 경우도 사장님이 확인한 것과 같은 글을 쓴다(설계는 자동만 따로 정했다).
+String deliveryStateLabel(Delivery d) => switch (d.status) {
+  DeliveryStatus.pending =>
+    '$waitingOwnerConfirmText · ${kstMonthDayHour(d.confirmDueAt)} 자동 확인',
+  DeliveryStatus.confirmed =>
+    d.confirmedBy == DeliveryConfirmedBy.auto ? '확인됐어요' : '사장님이 확인했어요',
+  DeliveryStatus.disputed => teamCheckingText,
 };
 
 /// 보관 상자의 큰 글씨. 돈이 보관 중이면 그 보관액 그대로, 결제 전이면 최대 현금 부담(고정 현금 + 조회수
@@ -76,10 +96,15 @@ String activeRowSubtitle(Collaboration c, DateTime now) {
     case CollaborationStage.counting:
       // 집계가 끝나고 자료 확인을 기다리는 중이다(단계는 그대로 집계 중). "N일 남음"이 아니다.
       if (c.awaitsReportConfirmation) return '집계를 확인하고 있어요';
+      // 제공 혜택만 협업은 집계가 없어 끝나는 시각도 없다. 사장님 확인이 곧 끝이다.
+      if (c.awaitsDeliveryConfirmation && _isVoucherOnly(c)) {
+        return waitingOwnerConfirmText;
+      }
       final end = c.countingEndsAt;
       return end == null ? '집계 중' : '집계 중 · ${daysLeft(end, now)}일 남음';
     case CollaborationStage.halted:
-      return '집계를 확인하고 있어요';
+      // 납품 이의로 멈춘 것은 집계와 무관하다. 다른 사유의 멈춤은 지금 글 그대로다.
+      return c.deliveryDisputed ? teamCheckingText : '집계를 확인하고 있어요';
     case CollaborationStage.settled:
       return '정산이 끝났어요';
     case CollaborationStage.refunded:
@@ -93,6 +118,10 @@ String activeRowSubtitle(Collaboration c, DateTime now) {
       return '끝난 협업이에요';
   }
 }
+
+/// 돈 없이 제공 혜택만 있는 협업이다(고정 현금도 조회수 수당도 없다).
+bool _isVoucherOnly(Collaboration c) =>
+    c.terms != null && c.terms!.reward.maxCashBurden == 0;
 
 /// 캔버스에 없는 오류 문구. 서버가 문구를 보내면 그것을 쓰고, 없으면 이것을 쓴다.
 const loadFailedMessage = '협업을 불러오지 못했어요.';

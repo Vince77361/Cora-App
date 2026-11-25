@@ -1,6 +1,7 @@
 import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/collaboration/presentation/collaboration_text.dart';
 import 'package:cora/features/collaboration/presentation/mail_launcher.dart';
+import 'package:cora/features/collaboration/presentation/store_collaboration_text.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -132,6 +133,147 @@ void main() {
     expect(
       mailtoUri(subject: '제목').toString().startsWith('mailto:?subject='),
       isTrue,
+    );
+  });
+
+  group('delivery confirmation', () {
+    const voucherOnly = OfferTerms(
+      format: ContentFormat.reels,
+      reward: Reward(voucher: Voucher(name: '식사권', value: 40000, people: 2)),
+    );
+    final now = DateTime.utc(2026, 12, 1, 3);
+
+    Collaboration counting({
+      required Delivery? delivery,
+      OfferTerms? terms,
+      DateTime? countingEndsAt,
+    }) => collaboration(
+      stage: CollaborationStage.counting,
+      now: StepKey.settle,
+      terms: terms ?? voucherOnly,
+      submittedUrl: 'https://www.instagram.com/reel/abc',
+      countingEndsAt: countingEndsAt,
+      delivery: delivery,
+    );
+
+    test(
+      'says the creator is waiting for the owner with the auto confirm time',
+      () {
+        final c = counting(delivery: delivery());
+
+        // 서버 알림과 같은 두 자리 시: 12월 3일 09시(한국).
+        expect(
+          stepSubtitle(c, StepKey.submit),
+          '사장님 확인을 기다려요 · 12월 3일 09시 자동 확인',
+        );
+      },
+    );
+
+    test('says the owner confirmed or it was confirmed automatically', () {
+      final byOwner = counting(
+        delivery: delivery(
+          status: DeliveryStatus.confirmed,
+          confirmedAt: now,
+          confirmedBy: DeliveryConfirmedBy.commissioner,
+        ),
+      );
+      final auto = counting(
+        delivery: delivery(
+          status: DeliveryStatus.confirmed,
+          confirmedAt: now,
+          confirmedBy: DeliveryConfirmedBy.auto,
+        ),
+      );
+
+      expect(stepSubtitle(byOwner, StepKey.submit), '사장님이 확인했어요');
+      expect(stepSubtitle(auto, StepKey.submit), '확인됐어요');
+      // 사장님 쪽 진행 화면은 같은 사실을 사장님 말로 쓴다.
+      expect(storeStepSubtitle(byOwner, StepKey.submit), '납품을 확인했어요');
+    });
+
+    test('says the team is checking when the delivery is disputed', () {
+      final c = withDelivery(
+        counting(delivery: null),
+        delivery(status: DeliveryStatus.disputed),
+        stage: CollaborationStage.halted,
+      );
+
+      expect(stepSubtitle(c, StepKey.submit), '운영팀이 확인하고 있어요');
+      expect(storeStepSubtitle(c, StepKey.submit), '운영팀이 확인하고 있어요');
+    });
+
+    test('keeps the due date under the submit step without a delivery row', () {
+      // 확인 행이 없는 협업(배포 전 제출, 스위치를 끄고 제출)은 지금 글 그대로다.
+      final c = counting(delivery: null);
+
+      expect(stepSubtitle(c, StepKey.submit), '11월 23일까지');
+      expect(storeStepSubtitle(c, StepKey.submit), '11월 23일까지');
+    });
+
+    test(
+      'says the team is checking in the tab row for a collaboration halted by a delivery dispute',
+      () {
+        final c = withDelivery(
+          counting(delivery: null),
+          delivery(status: DeliveryStatus.disputed),
+          stage: CollaborationStage.halted,
+        );
+
+        expect(activeRowSubtitle(c, now), '운영팀이 확인하고 있어요');
+      },
+    );
+
+    test(
+      'keeps checking the count in the tab row for a collaboration halted for another reason',
+      () {
+        // 신고나 운영 멈춤: 확인 행이 없거나 대기·확인 상태다.
+        for (final d in [
+          null,
+          delivery(),
+          delivery(status: DeliveryStatus.confirmed),
+        ]) {
+          final c = withDelivery(
+            counting(delivery: null),
+            d,
+            stage: CollaborationStage.halted,
+          );
+
+          expect(activeRowSubtitle(c, now), '집계를 확인하고 있어요');
+        }
+      },
+    );
+
+    test(
+      'shows waiting for the owner instead of counting for a voucher only collaboration',
+      () {
+        final c = counting(delivery: delivery());
+
+        expect(activeRowSubtitle(c, now), '사장님 확인을 기다려요');
+      },
+    );
+
+    test(
+      'keeps the day count for a collaboration with money while the delivery is pending',
+      () {
+        final c = counting(
+          delivery: delivery(),
+          terms: const OfferTerms(
+            format: ContentFormat.reels,
+            reward: Reward(viewPay: ViewPay(ratePerThousand: 2000, cap: 60000)),
+          ),
+          countingEndsAt: DateTime.utc(2026, 12, 8, 3),
+        );
+
+        expect(activeRowSubtitle(c, now), '집계 중 · 7일 남음');
+      },
+    );
+
+    test(
+      'keeps today text for a voucher only collaboration without a delivery row',
+      () {
+        // 확인 행이 생기기 전에 제출한 옛 협업: 집계 끝 시각이 없어 "집계 중".
+        expect(activeRowSubtitle(counting(delivery: null), now), '집계 중');
+      },
     );
   });
 }

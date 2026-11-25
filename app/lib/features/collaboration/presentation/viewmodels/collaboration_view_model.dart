@@ -6,6 +6,12 @@ import '../../domain/collaboration_repository.dart';
 import '../collaboration_text.dart';
 import 'collaboration_list_view_model.dart';
 
+/// 납품 확인·이의를 보낸 결과. [refreshed]는 그사이 자동 확인이나 다른 처리로 이미 결정돼(409) 최신 상태를
+/// 다시 읽어 온 것이다. [failed]의 [message]는 화면에 보일 문구다.
+enum DeliveryOutcome { done, refreshed, failed }
+
+typedef DeliveryResult = ({DeliveryOutcome outcome, String? message});
+
 class CollaborationDetailState {
   const CollaborationDetailState({
     required this.collaboration,
@@ -87,6 +93,58 @@ class CollaborationViewModel extends AsyncNotifier<CollaborationDetailState> {
     final done = await _act((repo) => repo.requestCancel(collaborationId));
     if (done) await _refreshQuietly(null);
     return done;
+  }
+
+  /// 사장님의 `납품 확인`. 실패 문구는 화면의 안내줄에 뜬다.
+  Future<DeliveryResult> confirmDelivery() => _deliveryAct(
+    (repo) => repo.confirmDelivery(collaborationId),
+    announceFailure: true,
+  );
+
+  /// 사장님의 `문제가 있어요`. 실패 문구는 시트 안에 보이도록 결과로 돌려주고 안내줄에는 올리지 않는다.
+  Future<DeliveryResult> disputeDelivery(
+    DeliveryDisputeReason reason,
+    String? note,
+  ) => _deliveryAct(
+    (repo) => repo.disputeDelivery(collaborationId, reason, note: note),
+    announceFailure: false,
+  );
+
+  /// 서버가 돌려준 협업으로 바로 바꾼다. 409(그사이 자동 확인·다른 처리)는 오류가 아니라 "이미 결정됨"이라
+  /// 최신 상태를 다시 읽어 상자가 낡은 채 남지 않게 한다.
+  Future<DeliveryResult> _deliveryAct(
+    Future<Collaboration> Function(CollaborationRepository repo) call, {
+    required bool announceFailure,
+  }) async {
+    final current = state.value;
+    if (current == null || current.busy) {
+      return (outcome: DeliveryOutcome.failed, message: null);
+    }
+    state = AsyncData(current.copyWith(busy: true, clearNotice: true));
+    try {
+      final next = await call(_repo);
+      if (!ref.mounted) return (outcome: DeliveryOutcome.done, message: null);
+      ref.invalidate(collaborationListViewModelProvider);
+      final latest = state.value ?? current;
+      state = AsyncData(
+        latest.copyWith(collaboration: next, busy: false, clearNotice: true),
+      );
+      return (outcome: DeliveryOutcome.done, message: null);
+    } catch (error) {
+      if (!ref.mounted) return (outcome: DeliveryOutcome.failed, message: null);
+      final text = failureText(error, actionFailedMessage);
+      final latest = state.value ?? current;
+      if (error is CollaborationFailure && error.conflict) {
+        state = AsyncData(latest.copyWith(busy: false, notice: text));
+        await _refreshQuietly(text);
+        if (ref.mounted) ref.invalidate(collaborationListViewModelProvider);
+        return (outcome: DeliveryOutcome.refreshed, message: text);
+      }
+      state = AsyncData(
+        latest.copyWith(busy: false, notice: announceFailure ? text : null),
+      );
+      return (outcome: DeliveryOutcome.failed, message: text);
+    }
   }
 
   Future<bool> _act(

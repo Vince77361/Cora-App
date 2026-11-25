@@ -303,4 +303,164 @@ void main() {
       ),
     );
   });
+
+  test('fetch maps the delivery confirmation, null stays null', () async {
+    final fake = FakeHttpClient()..body = jsonEncode(_json());
+    expect((await _repo(fake).fetch('col-1')).delivery, isNull);
+
+    fake.body = jsonEncode({
+      ..._json(),
+      'delivery': {
+        'status': 'PENDING',
+        'confirmDueAt': '2026-12-03T00:00:00.000Z',
+        'confirmedAt': null,
+        'confirmedBy': null,
+      },
+    });
+    final pending = (await _repo(fake).fetch('col-1')).delivery!;
+    expect(pending.status, DeliveryStatus.pending);
+    expect(pending.confirmDueAt, DateTime.utc(2026, 12, 3));
+    expect(pending.confirmedAt, isNull);
+    expect(pending.confirmedBy, isNull);
+
+    for (final (wire, by) in [
+      ('COMMISSIONER', DeliveryConfirmedBy.commissioner),
+      ('AUTO', DeliveryConfirmedBy.auto),
+      ('OPERATOR', DeliveryConfirmedBy.operator),
+    ]) {
+      fake.body = jsonEncode({
+        ..._json(),
+        'delivery': {
+          'status': 'CONFIRMED',
+          'confirmDueAt': '2026-12-03T00:00:00.000Z',
+          'confirmedAt': '2026-12-01T03:00:00.000Z',
+          'confirmedBy': wire,
+        },
+      });
+      final d = (await _repo(fake).fetch('col-1')).delivery!;
+      expect(d.status, DeliveryStatus.confirmed);
+      expect(d.confirmedAt, DateTime.utc(2026, 12, 1, 3));
+      expect(d.confirmedBy, by);
+    }
+
+    fake.body = jsonEncode({
+      ..._json(),
+      'delivery': {
+        'status': 'DISPUTED',
+        'confirmDueAt': '2026-12-03T00:00:00.000Z',
+        'confirmedAt': null,
+        'confirmedBy': null,
+      },
+    });
+    expect(
+      (await _repo(fake).fetch('col-1')).delivery!.status,
+      DeliveryStatus.disputed,
+    );
+  });
+
+  test(
+    'confirmDelivery posts to the confirm route and returns the collaboration',
+    () async {
+      final fake = FakeHttpClient()
+        ..body = jsonEncode({
+          ..._json(stage: 'SETTLED'),
+          'delivery': {
+            'status': 'CONFIRMED',
+            'confirmDueAt': '2026-12-03T00:00:00.000Z',
+            'confirmedAt': '2026-12-01T03:00:00.000Z',
+            'confirmedBy': 'COMMISSIONER',
+          },
+        });
+
+      final c = await _repo(fake).confirmDelivery('col-1');
+
+      final request = fake.requests.single as dynamic;
+      expect(request.method, 'POST');
+      expect(request.url.path, '/collaborations/col-1/delivery/confirm');
+      expect(c.stage, CollaborationStage.settled);
+      expect(c.delivery!.status, DeliveryStatus.confirmed);
+    },
+  );
+
+  test('disputeDelivery posts the reason and the note', () async {
+    final fake = FakeHttpClient()
+      ..body = jsonEncode({
+        ..._json(stage: 'HALTED'),
+        'delivery': {
+          'status': 'DISPUTED',
+          'confirmDueAt': '2026-12-03T00:00:00.000Z',
+          'confirmedAt': null,
+          'confirmedBy': null,
+        },
+      });
+
+    for (final (reason, wire) in [
+      (DeliveryDisputeReason.linkBroken, 'LINK_BROKEN'),
+      (DeliveryDisputeReason.notAsAgreed, 'NOT_AS_AGREED'),
+      (DeliveryDisputeReason.postRemoved, 'POST_REMOVED'),
+      (DeliveryDisputeReason.other, 'OTHER'),
+    ]) {
+      fake.requests.clear();
+      final c = await _repo(
+        fake,
+      ).disputeDelivery('col-1', reason, note: '링크가 안 열려요');
+
+      final request = fake.requests.single as dynamic;
+      expect(request.method, 'POST');
+      expect(request.url.path, '/collaborations/col-1/delivery/dispute');
+      expect(jsonDecode(request.body as String), {
+        'reason': wire,
+        'note': '링크가 안 열려요',
+      });
+      expect(c.stage, CollaborationStage.halted);
+      expect(c.delivery!.status, DeliveryStatus.disputed);
+    }
+  });
+
+  test('disputeDelivery leaves the note out when there is none', () async {
+    final fake = FakeHttpClient()..body = jsonEncode(_json(stage: 'HALTED'));
+
+    await _repo(fake).disputeDelivery('col-1', DeliveryDisputeReason.other);
+
+    final request = fake.requests.single as dynamic;
+    // 생성된 클라이언트는 비운 선택 칸도 null로 싣는다(서버는 null을 없는 것으로 본다).
+    expect(jsonDecode(request.body as String), {
+      'reason': 'OTHER',
+      'note': null,
+    });
+  });
+
+  test(
+    'a lost race on confirm or dispute is a conflict with the server message',
+    () async {
+      final fake = FakeHttpClient()
+        ..statusCode = 409
+        ..body = jsonEncode({
+          'error': {
+            'code': 'CONFLICT',
+            'message': '이미 처리된 납품이에요.',
+            'details': null,
+          },
+        });
+
+      await expectLater(
+        _repo(fake).confirmDelivery('col-1'),
+        throwsA(
+          isA<CollaborationFailure>()
+              .having((e) => e.conflict, 'conflict', isTrue)
+              .having((e) => e.message, 'message', '이미 처리된 납품이에요.'),
+        ),
+      );
+      await expectLater(
+        _repo(fake).disputeDelivery('col-1', DeliveryDisputeReason.other),
+        throwsA(
+          isA<CollaborationFailure>().having(
+            (e) => e.conflict,
+            'conflict',
+            isTrue,
+          ),
+        ),
+      );
+    },
+  );
 }

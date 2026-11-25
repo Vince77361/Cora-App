@@ -20,6 +20,19 @@ List<CollaborationStep> stepsAt(StepKey now, {DateTime? acceptedAt}) {
   ];
 }
 
+/// 납품 확인 행. 기본은 12월 3일 09시(한국)에 자동 확인되는 확인 대기다.
+Delivery delivery({
+  DeliveryStatus status = DeliveryStatus.pending,
+  DateTime? confirmDueAt,
+  DateTime? confirmedAt,
+  DeliveryConfirmedBy? confirmedBy,
+}) => Delivery(
+  status: status,
+  confirmDueAt: confirmDueAt ?? DateTime.utc(2026, 12, 3),
+  confirmedAt: confirmedAt,
+  confirmedBy: confirmedBy,
+);
+
 const _bothTerms = OfferTerms(
   format: ContentFormat.reels,
   reward: Reward(
@@ -62,6 +75,7 @@ Collaboration collaboration({
   String? conversationId,
   bool canWriteRetrospective = false,
   bool hasMyRetrospective = false,
+  Delivery? delivery,
 }) => Collaboration(
   id: id,
   kind: kind,
@@ -104,6 +118,37 @@ Collaboration collaboration({
   conversationId: conversationId,
   canWriteRetrospective: canWriteRetrospective,
   hasMyRetrospective: hasMyRetrospective,
+  delivery: delivery,
+);
+
+/// [c]의 납품 확인 행과 단계를 바꾼 사본(서버가 확인·이의 뒤 돌려주는 모양을 흉내 낸다).
+Collaboration withDelivery(
+  Collaboration c,
+  Delivery? delivery, {
+  CollaborationStage? stage,
+}) => Collaboration(
+  id: c.id,
+  kind: c.kind,
+  role: c.role,
+  stage: stage ?? c.stage,
+  counterpartName: c.counterpartName,
+  terms: c.terms,
+  escrowAmount: c.escrowAmount,
+  steps: c.steps,
+  earnedSoFar: c.earnedSoFar,
+  currentViews: c.currentViews,
+  countingEndsAt: c.countingEndsAt,
+  submitDueAt: c.submitDueAt,
+  submittedUrl: c.submittedUrl,
+  canCancel: c.canCancel,
+  canRequestCancel: c.canRequestCancel,
+  cancelRequest: c.cancelRequest,
+  payoutStatus: c.payoutStatus,
+  payoutScheduledFor: c.payoutScheduledFor,
+  settlement: c.settlement,
+  expectedRefund: c.expectedRefund,
+  viewReportStatus: c.viewReportStatus,
+  delivery: delivery,
 );
 
 /// 사장님이 취소를 요청한 뒤의 협업(서버처럼 요청이 생기고 다시 요청할 수 없다).
@@ -133,6 +178,7 @@ Collaboration withOwnerCancelRequest(Collaboration c) => Collaboration(
   settlement: c.settlement,
   expectedRefund: c.expectedRefund,
   viewReportStatus: c.viewReportStatus,
+  delivery: c.delivery,
 );
 
 /// 손으로 쓴 가짜 협업 저장소. 제출·취소·동의를 받으면 목록과 상세를 서버처럼 바꾼다.
@@ -159,6 +205,9 @@ class FakeCollaborationRepository implements CollaborationRepository {
   final cancelled = <String>[];
   final cancelRequested = <String>[];
   final acceptedCancels = <({String id, String requestId})>[];
+  final confirmedDeliveries = <String>[];
+  final disputedDeliveries =
+      <({String id, DeliveryDisputeReason reason, String? note})>[];
 
   Collaboration _find(String id) =>
       [...active, ...done].firstWhere((c) => c.id == id);
@@ -225,5 +274,40 @@ class FakeCollaborationRepository implements CollaborationRepository {
     if (error != null) throw error;
     acceptedCancels.add((id: id, requestId: requestId));
     active = active.where((c) => c.id != id).toList();
+  }
+
+  @override
+  Future<Collaboration> confirmDelivery(String id) async {
+    final error = failAction;
+    if (error != null) throw error;
+    confirmedDeliveries.add(id);
+    final next = withDelivery(
+      _find(id),
+      delivery(
+        status: DeliveryStatus.confirmed,
+        confirmedAt: DateTime.utc(2026, 12, 1, 3),
+        confirmedBy: DeliveryConfirmedBy.commissioner,
+      ),
+    );
+    active = [for (final c in active) c.id == id ? next : c];
+    return next;
+  }
+
+  @override
+  Future<Collaboration> disputeDelivery(
+    String id,
+    DeliveryDisputeReason reason, {
+    String? note,
+  }) async {
+    final error = failAction;
+    if (error != null) throw error;
+    disputedDeliveries.add((id: id, reason: reason, note: note));
+    final next = withDelivery(
+      _find(id),
+      delivery(status: DeliveryStatus.disputed),
+      stage: CollaborationStage.halted,
+    );
+    active = [for (final c in active) c.id == id ? next : c];
+    return next;
   }
 }

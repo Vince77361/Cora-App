@@ -2,6 +2,9 @@ import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/collaboration/domain/collaboration_repository.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
+import 'package:cora/features/server_config/domain/server_config.dart';
+import 'package:cora/features/server_config/domain/server_config_repository.dart';
+import 'package:flutter/material.dart' hide StepState;
 import 'package:cora/features/store_result/domain/store_result_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,6 +12,7 @@ import '../../support/load_app_fonts.dart';
 import '../store_home/store_home_harness.dart';
 import 'collaboration_harness.dart' show FakeMailLauncher;
 import 'fake_collaboration_repository.dart';
+import '../server_config/fake_server_config_repository.dart';
 import '../store_result/fake_store_result_repository.dart';
 import 'store_collaboration_harness.dart';
 
@@ -449,5 +453,251 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('올라온 콘텐츠 보기'), findsOneWidget);
+  });
+
+  group('delivery confirmation', () {
+    const pendingGuide = '12월 3일 09시까지 확인하지 않으면 자동으로 확인돼요. 확인해야 크리에이터에게 지급돼요.';
+
+    /// 링크를 낸 뒤 사장님 확인을 기다리는 협업.
+    Collaboration pending() => withDelivery(
+      _owned(
+        stage: CollaborationStage.counting,
+        now: StepKey.settle,
+        submittedUrl: _url,
+        currentViews: 0,
+        countingEndsAt: DateTime.utc(2026, 12, 8, 3),
+        steps: stepsAt(StepKey.settle, acceptedAt: DateTime.utc(2026, 11, 10)),
+      ),
+      delivery(),
+    );
+
+    testWidgets(
+      'shows the owner the delivery box with the link and two buttons while pending',
+      (tester) async {
+        final links = FakeLinkLauncher();
+        await pumpStoreCollaboration(
+          tester,
+          repo: _repo(pending()),
+          links: links,
+        );
+
+        expect(find.text('올라온 콘텐츠를 확인해 주세요'), findsOneWidget);
+        expect(find.text(_url), findsOneWidget);
+        expect(find.text(pendingGuide), findsOneWidget);
+        expect(find.text('문제가 있어요'), findsOneWidget);
+        expect(find.text('납품 확인'), findsOneWidget);
+        // 상자가 링크 줄을 가져가서 같은 링크로 가는 단추가 하나 더 있지 않다.
+        expect(find.text('올라온 콘텐츠 보기'), findsNothing);
+
+        await tester.tap(find.text(_url));
+        await tester.pumpAndSettle();
+        expect(links.opened, [Uri.parse(_url)]);
+      },
+    );
+
+    testWidgets('confirms the delivery and hides the box', (tester) async {
+      final repo = _repo(pending());
+      await pumpStoreCollaboration(tester, repo: repo);
+
+      await tester.tap(find.text('납품 확인'));
+      await tester.pumpAndSettle();
+
+      expect(repo.confirmedDeliveries, [_id]);
+      expect(find.text('올라온 콘텐츠를 확인해 주세요'), findsNothing);
+      expect(find.text('납품 확인'), findsNothing);
+      expect(find.text('납품을 확인했어요'), findsOneWidget);
+      // 확인 뒤에는 링크를 다시 볼 수 있다.
+      expect(find.text('올라온 콘텐츠 보기'), findsOneWidget);
+    });
+
+    testWidgets(
+      'sends a dispute with a reason and an optional note of at most 200 characters',
+      (tester) async {
+        final repo = _repo(pending());
+        await pumpStoreCollaboration(tester, repo: repo);
+
+        await tester.tap(find.text('문제가 있어요'));
+        await tester.pumpAndSettle();
+
+        for (final reason in [
+          '링크가 열리지 않아요',
+          '약속한 콘텐츠가 아니에요',
+          '게시물이 내려갔어요',
+          '기타',
+        ]) {
+          expect(find.text(reason), findsOneWidget, reason: reason);
+        }
+        expect(find.text('협업이 잠시 멈추고 운영팀이 양쪽에 연락드려요.'), findsOneWidget);
+        // 사유를 고르기 전에는 보낼 수 없다.
+        await tester.tap(find.text('운영팀에 알리기'));
+        await tester.pumpAndSettle();
+        expect(repo.disputedDeliveries, isEmpty);
+
+        await tester.tap(find.text('게시물이 내려갔어요'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), '가' * 250);
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          hasLength(200),
+        );
+
+        await tester.tap(find.text('운영팀에 알리기'));
+        await tester.pumpAndSettle();
+
+        expect(repo.disputedDeliveries, hasLength(1));
+        expect(repo.disputedDeliveries.single.id, _id);
+        expect(
+          repo.disputedDeliveries.single.reason,
+          DeliveryDisputeReason.postRemoved,
+        );
+        expect(repo.disputedDeliveries.single.note, '가' * 200);
+        // 시트가 닫히고 협업이 멈춘 모양으로 바뀐다.
+        expect(find.text('운영팀에 알리기'), findsNothing);
+        expect(find.text('올라온 콘텐츠를 확인해 주세요'), findsNothing);
+        expect(find.text('운영팀이 확인하고 있어요'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'sends a dispute without a note when the description is empty',
+      (tester) async {
+        final repo = _repo(pending());
+        await pumpStoreCollaboration(tester, repo: repo);
+
+        await tester.tap(find.text('문제가 있어요'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('링크가 열리지 않아요'));
+        await tester.enterText(find.byType(TextField), '   ');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('운영팀에 알리기'));
+        await tester.pumpAndSettle();
+
+        expect(
+          repo.disputedDeliveries.single.reason,
+          DeliveryDisputeReason.linkBroken,
+        );
+        expect(repo.disputedDeliveries.single.note, isNull);
+      },
+    );
+
+    testWidgets(
+      'hides the delivery box when the server turned confirmation off',
+      (tester) async {
+        final off = ServerConfig(
+          reward: sampleServerConfig.reward,
+          feeRates: sampleServerConfig.feeRates,
+          deliveryConfirmationEnabled: false,
+        );
+        await pumpStoreCollaboration(
+          tester,
+          repo: _repo(pending()),
+          overrides: [
+            serverConfigRepositoryProvider.overrideWithValue(
+              FakeServerConfigRepository(config: off),
+            ),
+          ],
+        );
+
+        expect(find.text('올라온 콘텐츠를 확인해 주세요'), findsNothing);
+        expect(find.text('납품 확인'), findsNothing);
+        expect(find.text('문제가 있어요'), findsNothing);
+        // 링크는 늘 있던 단추로 본다.
+        expect(find.text('올라온 콘텐츠 보기'), findsOneWidget);
+      },
+    );
+
+    testWidgets('shows no box for a collaboration without a delivery row', (
+      tester,
+    ) async {
+      await pumpStoreCollaboration(tester, repo: _repo(_counting()));
+
+      expect(find.text('올라온 콘텐츠를 확인해 주세요'), findsNothing);
+      expect(find.text('올라온 콘텐츠 보기'), findsOneWidget);
+    });
+
+    testWidgets(
+      'refreshes to the current state when the delivery was already decided',
+      (tester) async {
+        final repo = _repo(pending())
+          ..failAction = const CollaborationFailure(
+            conflict: true,
+            message: '이미 처리된 납품이에요.',
+          );
+        await pumpStoreCollaboration(tester, repo: repo);
+        // 눌리기 전에 자동 확인이 먼저 끝났다.
+        repo.active = [
+          withDelivery(
+            pending(),
+            delivery(
+              status: DeliveryStatus.confirmed,
+              confirmedAt: DateTime.utc(2026, 12, 3),
+              confirmedBy: DeliveryConfirmedBy.auto,
+            ),
+          ),
+        ];
+
+        await tester.tap(find.text('납품 확인'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('이미 처리된 납품이에요.'), findsOneWidget);
+        expect(find.text('올라온 콘텐츠를 확인해 주세요'), findsNothing);
+        expect(find.text('납품을 확인했어요'), findsOneWidget);
+      },
+    );
+
+    testWidgets('keeps the sheet open with the message when a dispute fails', (
+      tester,
+    ) async {
+      final repo = _repo(pending())
+        ..failAction = const CollaborationFailure(message: '잠시 뒤에 다시 해 주세요.');
+      await pumpStoreCollaboration(tester, repo: repo);
+
+      await tester.tap(find.text('문제가 있어요'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('기타'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('운영팀에 알리기'));
+      await tester.pumpAndSettle();
+
+      // 쓴 글을 잃지 않게 시트는 열려 있고, 문구는 시트 안에 하나만 보인다.
+      expect(find.text('운영팀에 알리기'), findsOneWidget);
+      expect(find.text('잠시 뒤에 다시 해 주세요.'), findsOneWidget);
+    });
+
+    testWidgets('keeps five steps in the progress bar', (tester) async {
+      await pumpStoreCollaboration(tester, repo: _repo(pending()));
+
+      for (final title in [
+        '오퍼 수락됨',
+        '결제 완료',
+        '크리에이터 방문·촬영',
+        '콘텐츠 게시',
+        '7일 집계 후 정산',
+      ]) {
+        expect(find.text(title), findsOneWidget, reason: title);
+      }
+      expect(find.text('✓'), findsNWidgets(4));
+      expect(find.text('5'), findsOneWidget);
+      expect(find.text('6'), findsNothing);
+    });
+
+    testWidgets('does not overflow the box and the sheet at 1.3x text scale', (
+      tester,
+    ) async {
+      await pumpStoreCollaboration(
+        tester,
+        repo: _repo(pending()),
+        smallPhoneLargeText: true,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.ensureVisible(find.text('문제가 있어요'));
+      await tester.tap(find.text('문제가 있어요'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('운영팀에 알리기'), findsOneWidget);
+    });
   });
 }

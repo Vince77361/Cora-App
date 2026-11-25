@@ -80,6 +80,18 @@ void main() {
       expect(config.feeRates.bid, 8);
     });
 
+    test('reads whether delivery confirmation is turned on', () async {
+      final on = FakeHttpClient()..body = jsonEncode(_configJson);
+      final off = FakeHttpClient()
+        ..body = jsonEncode({
+          ..._configJson,
+          'deliveryConfirmationEnabled': false,
+        });
+
+      expect((await _repo(on).fetch()).deliveryConfirmationEnabled, isTrue);
+      expect((await _repo(off).fetch()).deliveryConfirmationEnabled, isFalse);
+    });
+
     test('builds the default terms from the defaults in the config', () async {
       final fake = FakeHttpClient()..body = jsonEncode(_configJson);
 

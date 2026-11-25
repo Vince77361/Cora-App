@@ -496,6 +496,10 @@ class _BottomBar extends StatelessWidget {
           return (label: CollaborationPage.checking, onPressed: null);
         }
         final end = co.countingEndsAt;
+        // 제공 혜택만 협업은 집계가 없다: 링크를 낸 뒤에는 사장님 확인이 곧 끝이다.
+        if (end == null && co.awaitsDeliveryConfirmation) {
+          return (label: waitingOwnerConfirmText, onPressed: null);
+        }
         return (
           label: end == null
               ? CollaborationPage.checking
@@ -503,7 +507,13 @@ class _BottomBar extends StatelessWidget {
           onPressed: null,
         );
       case CollaborationStage.halted:
-        return (label: CollaborationPage.checking, onPressed: null);
+        // 납품 이의로 멈춘 것은 집계 문제가 아니다(탭 줄과 제출 단계 아래 글과 같은 말).
+        return (
+          label: co.deliveryDisputed
+              ? teamCheckingText
+              : CollaborationPage.checking,
+          onPressed: null,
+        );
       case CollaborationStage.settled:
         final amount = co.settlement?.payoutAmount;
         switch (co.payoutStatus) {

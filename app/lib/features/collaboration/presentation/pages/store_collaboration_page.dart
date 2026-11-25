@@ -15,6 +15,7 @@ import '../../../../core/ui/cora_secondary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../offer_terms/presentation/offer_terms_text.dart';
 import '../../../retrospective/presentation/retro_text.dart';
+import '../../../server_config/presentation/viewmodels/server_config_view_model.dart';
 import '../../../view_report/presentation/widgets/view_report_entry_row.dart';
 import '../../domain/collaboration.dart';
 import '../collaboration_text.dart';
@@ -24,6 +25,8 @@ import '../store_collaboration_text.dart';
 import '../viewmodels/collaboration_view_model.dart';
 import '../widgets/cancel_collaboration_sheet.dart';
 import '../widgets/collaboration_parts.dart';
+import '../widgets/delivery_box.dart';
+import '../widgets/delivery_dispute_sheet.dart';
 
 /// 사장님의 협업 진행 화면. 설계가 "A7과 같은 구성"이라 캔버스 NEscrow / DarkNEscrow의 모양
 /// (머리, 보관 상자, 단계 목록, 아래 버튼)을 그대로 쓰고 문구만 사장님 쪽 말이다. 캔버스에는 이 화면이
@@ -102,6 +105,18 @@ class _StoreCollaborationPageState
     _vm.showNotice(linkFailedMessage);
   }
 
+  /// `문제가 있어요` 시트. 이미 결정돼(409) 최신 상태로 바뀌었으면 시트는 닫히고 안내줄이 이유를 말한다. 그 밖의
+  /// 실패는 쓴 글을 잃지 않게 시트 안에 문구를 보인다.
+  Future<void> _openDisputeSheet() => showDeliveryDisputeSheet(
+    context,
+    onSubmit: (reason, note) async {
+      final result = await _vm.disputeDelivery(reason, note);
+      return result.outcome == DeliveryOutcome.failed
+          ? (result.message ?? actionFailedMessage)
+          : null;
+    },
+  );
+
   void _openResult(Collaboration c) =>
       context.push(AppRoutes.storeResult(c.id));
 
@@ -122,6 +137,14 @@ class _StoreCollaborationPageState
       collaborationViewModelProvider(widget.collaborationId),
     );
     final value = async.value;
+    // 서버가 납품 확인을 껐으면 확인 상자를 그리지 않는다. 설정을 읽기 전·못 읽었을 때는 켜진 것으로 본다:
+    // 확인 행이 있는 협업이면 서버가 이미 사장님 확인을 기다리고 있다.
+    final deliveryEnabled =
+        ref
+            .watch(serverConfigViewModelProvider)
+            .value
+            ?.deliveryConfirmationEnabled ??
+        true;
     final bottom = math.max(32.0, MediaQuery.viewPaddingOf(context).bottom);
     return Scaffold(
       body: SafeArea(
@@ -156,6 +179,10 @@ class _StoreCollaborationPageState
                   padding: const EdgeInsets.only(bottom: 24),
                   child: _Content(
                     collaboration: value.collaboration,
+                    busy: value.busy,
+                    showDeliveryBox: deliveryEnabled,
+                    onConfirmDelivery: _vm.confirmDelivery,
+                    onDisputeDelivery: _openDisputeSheet,
                     onViewContent: () => _viewContent(value.collaboration),
                     onSeeResult: () => _openResult(value.collaboration),
                     onOpenReport: () => context.push(
@@ -208,6 +235,10 @@ class _StoreCollaborationPageState
 class _Content extends StatelessWidget {
   const _Content({
     required this.collaboration,
+    required this.busy,
+    required this.showDeliveryBox,
+    required this.onConfirmDelivery,
+    required this.onDisputeDelivery,
     required this.onViewContent,
     required this.onSeeResult,
     required this.onOpenReport,
@@ -215,6 +246,10 @@ class _Content extends StatelessWidget {
   });
 
   final Collaboration collaboration;
+  final bool busy;
+  final bool showDeliveryBox;
+  final VoidCallback onConfirmDelivery;
+  final VoidCallback onDisputeDelivery;
   final VoidCallback onViewContent;
   final VoidCallback onSeeResult;
   final VoidCallback onOpenReport;
@@ -231,6 +266,14 @@ class _Content extends StatelessWidget {
   Widget build(BuildContext context) {
     final request = collaboration.cancelRequest;
     final reportStatus = collaboration.viewReportStatus;
+    final url = collaboration.submittedUrl ?? '';
+    final delivery = collaboration.delivery;
+    // 확인 상자는 링크 줄을 품고 있어 같은 링크로 가는 단추를 따로 두지 않는다.
+    final deliveryBox =
+        showDeliveryBox &&
+        collaboration.awaitsDeliveryConfirmation &&
+        delivery != null &&
+        url.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -243,6 +286,20 @@ class _Content extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: _HeldBox(collaboration: collaboration),
         ),
+        // 사장님이 해야 할 일이라 단계 목록 위, 첫 화면에 둔다(아래에 두면 휴대폰에서 스크롤해야 단추가 보인다).
+        // 단계 막대는 다섯 칸 그대로다.
+        if (deliveryBox)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            child: DeliveryBox(
+              url: url,
+              confirmDueAt: delivery.confirmDueAt,
+              busy: busy,
+              onOpenLink: onViewContent,
+              onDispute: onDisputeDelivery,
+              onConfirm: onConfirmDelivery,
+            ),
+          ),
         // A7과 같은 구성이라 두 칸 아래에 같은 성과 확인 줄이 있다.
         if (reportStatus != null)
           Padding(
@@ -265,7 +322,7 @@ class _Content extends StatelessWidget {
             subtitleOf: (key) => storeStepSubtitle(collaboration, key),
           ),
         ),
-        if ((collaboration.submittedUrl ?? '').isNotEmpty)
+        if (!deliveryBox && url.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: CoraSecondaryButton(

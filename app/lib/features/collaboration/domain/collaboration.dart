@@ -108,6 +108,33 @@ class CollaborationSettlement {
   final int refundAmount;
 }
 
+/// 납품 확인의 상태. 협업 단계(`stage`)와 따로 가는 하위 상태라서(링크를 낸 뒤에도 단계는 집계 중) 단계 막대는
+/// 다섯 칸 그대로고, 이 값이 제출 단계 아래 글과 사장님의 확인 상자를 정한다.
+enum DeliveryStatus { pending, confirmed, disputed }
+
+/// 납품을 확인한 쪽. 사장님이 눌렀거나, 기한이 지나 자동으로 확인됐거나, 운영팀이 확인했다.
+enum DeliveryConfirmedBy { commissioner, auto, operator }
+
+/// 사장님이 `문제가 있어요`에서 고르는 이의 사유.
+enum DeliveryDisputeReason { linkBroken, notAsAgreed, postRemoved, other }
+
+/// 가게 오퍼가 링크 제출 뒤에 거치는 납품 확인. 브랜드 계약과, 확인 행이 생기기 전에 제출한 협업은 없다(null).
+class Delivery {
+  const Delivery({
+    required this.status,
+    required this.confirmDueAt,
+    this.confirmedAt,
+    this.confirmedBy,
+  });
+
+  final DeliveryStatus status;
+
+  /// 이 시각까지 사장님이 확인하지 않으면 자동으로 확인된다.
+  final DateTime confirmDueAt;
+  final DateTime? confirmedAt;
+  final DeliveryConfirmedBy? confirmedBy;
+}
+
 /// 서버의 `CollaborationModel`과 같은 항목. 서버가 계산한 값을 그대로 담고 앱은 다시 계산하지 않는다.
 class Collaboration {
   const Collaboration({
@@ -142,6 +169,7 @@ class Collaboration {
     this.conversationId,
     this.canWriteRetrospective = false,
     this.hasMyRetrospective = false,
+    this.delivery,
   });
 
   final String id;
@@ -227,6 +255,16 @@ class Collaboration {
 
   /// 내가 이미 이 협업의 회고를 남겼다(`회고 고치기`). 상대의 회고는 알 수 없다.
   final bool hasMyRetrospective;
+
+  /// 납품 확인. 가게 오퍼가 링크를 낸 뒤에만 있고, 그 밖에는 null이다.
+  final Delivery? delivery;
+
+  /// 사장님 확인을 기다리는 중이다(링크는 냈고 확인도 이의도 아직).
+  bool get awaitsDeliveryConfirmation =>
+      delivery?.status == DeliveryStatus.pending;
+
+  /// 납품 이의로 운영팀이 확인하는 중이다. 협업은 멈춘 상태(`halted`)다.
+  bool get deliveryDisputed => delivery?.status == DeliveryStatus.disputed;
 
   /// 협업 번호의 앞 8자리. 식사권 화면과 문의 메일 제목에 쓴다.
   String get shortId => id.length <= 8 ? id : id.substring(0, 8);

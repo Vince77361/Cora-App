@@ -479,4 +479,94 @@ void main() {
       expect(find.text('지급받을 계좌 등록하기'), findsOneWidget);
     },
   );
+
+  group('delivery confirmation', () {
+    Collaboration voucherOnlyCounting({
+      Delivery? delivery,
+      CollaborationStage stage = CollaborationStage.counting,
+    }) => collaboration(
+      stage: stage,
+      now: StepKey.settle,
+      terms: const OfferTerms(
+        format: ContentFormat.reels,
+        reward: Reward(voucher: _voucher),
+      ),
+      submittedUrl: 'https://www.instagram.com/reel/abc',
+      delivery: delivery,
+    );
+
+    testWidgets('waits for the owner under the submit step', (tester) async {
+      await pumpCollaboration(
+        tester,
+        repo: _repo(voucherOnlyCounting(delivery: delivery())),
+      );
+
+      expect(find.text('사장님 확인을 기다려요 · 12월 3일 09시 자동 확인'), findsOneWidget);
+      // 아래 큰 단추도 집계가 아니라 확인을 기다린다고 말한다.
+      expect(find.text('사장님 확인을 기다려요'), findsOneWidget);
+      expect(find.text('집계를 확인하고 있어요'), findsNothing);
+    });
+
+    testWidgets('says who confirmed under the submit step', (tester) async {
+      final byOwner = collaboration(
+        stage: CollaborationStage.settled,
+        steps: [
+          for (final key in StepKey.values)
+            CollaborationStep(key: key, state: StepState.done),
+        ],
+        submittedUrl: 'https://www.instagram.com/reel/abc',
+        delivery: delivery(
+          status: DeliveryStatus.confirmed,
+          confirmedAt: DateTime.utc(2026, 12, 1, 3),
+          confirmedBy: DeliveryConfirmedBy.commissioner,
+        ),
+      );
+      await pumpCollaboration(tester, repo: _repo(byOwner));
+      expect(find.text('사장님이 확인했어요'), findsOneWidget);
+    });
+
+    testWidgets('says the team is checking for a delivery dispute', (
+      tester,
+    ) async {
+      final disputed = voucherOnlyCounting(
+        stage: CollaborationStage.halted,
+        delivery: delivery(status: DeliveryStatus.disputed),
+      );
+      await pumpCollaboration(tester, repo: _repo(disputed));
+
+      // 단계 아래 글과 아래 큰 단추가 같은 말을 한다.
+      expect(find.text('운영팀이 확인하고 있어요'), findsNWidgets(2));
+      expect(find.text('집계를 확인하고 있어요'), findsNothing);
+    });
+
+    testWidgets('keeps checking the count for a halt that is not a dispute', (
+      tester,
+    ) async {
+      final halted = voucherOnlyCounting(stage: CollaborationStage.halted);
+      await pumpCollaboration(tester, repo: _repo(halted));
+
+      expect(find.text('집계를 확인하고 있어요'), findsOneWidget);
+      expect(find.text('운영팀이 확인하고 있어요'), findsNothing);
+    });
+
+    testWidgets('keeps five steps in the progress bar', (tester) async {
+      await pumpCollaboration(
+        tester,
+        repo: _repo(voucherOnlyCounting(delivery: delivery())),
+      );
+
+      for (final title in [
+        '오퍼 수락',
+        '가게 결제 완료',
+        '방문하고 촬영하기',
+        '콘텐츠 올리고 링크 제출',
+        '7일간 조회수 집계 후 지급',
+      ]) {
+        expect(find.text(title), findsOneWidget, reason: title);
+      }
+      expect(find.text('✓'), findsNWidgets(4));
+      expect(find.text('5'), findsOneWidget);
+      expect(find.text('6'), findsNothing);
+    });
+  });
 }

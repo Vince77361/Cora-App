@@ -18,6 +18,17 @@ abstract class CollaborationRepository {
   /// 크리에이터가 협업을 그만둔다(돈이 보관된 단계에서만).
   Future<void> cancel(String id);
 
+  /// 사장님이 올라온 콘텐츠를 확인한다(`납품 확인`). 바뀐 협업을 돌려준다. 그사이 자동 확인이나 이의로 이미
+  /// 결정됐으면 [CollaborationFailure.conflict]다.
+  Future<Collaboration> confirmDelivery(String id);
+
+  /// 사장님이 `문제가 있어요`를 보낸다. 협업이 멈추고 운영팀이 확인한다. 바뀐 협업을 돌려준다.
+  Future<Collaboration> disputeDelivery(
+    String id,
+    DeliveryDisputeReason reason, {
+    String? note,
+  });
+
   /// 사장님이 취소를 요청한다.
   Future<void> requestCancel(String id);
 

@@ -11,10 +11,12 @@ import '../domain/collaboration_repository.dart';
 class ApiCollaborationRepository implements CollaborationRepository {
   ApiCollaborationRepository(api.ApiClient client)
     : _collaborations = api.CollaborationsApi(client),
-      _submissions = api.SubmissionsApi(client);
+      _submissions = api.SubmissionsApi(client),
+      _delivery = api.DeliveryApi(client);
 
   final api.CollaborationsApi _collaborations;
   final api.SubmissionsApi _submissions;
+  final api.DeliveryApi _delivery;
 
   @override
   Future<List<Collaboration>> fetchActive() =>
@@ -42,6 +44,38 @@ class ApiCollaborationRepository implements CollaborationRepository {
     final m = await _submissions.submitContentLink(
       id,
       api.SubmitContentDto(url: url),
+    );
+    if (m == null) throw const CollaborationFailure();
+    return _fromModel(m);
+  });
+
+  @override
+  Future<Collaboration> confirmDelivery(String id) => _guard(() async {
+    final m = await _delivery.confirmDelivery(id);
+    if (m == null) throw const CollaborationFailure();
+    return _fromModel(m);
+  });
+
+  @override
+  Future<Collaboration> disputeDelivery(
+    String id,
+    DeliveryDisputeReason reason, {
+    String? note,
+  }) => _guard(() async {
+    final m = await _delivery.disputeDelivery(
+      id,
+      api.DisputeDeliveryDto(
+        reason: switch (reason) {
+          DeliveryDisputeReason.linkBroken =>
+            api.DeliveryDisputeReason.LINK_BROKEN,
+          DeliveryDisputeReason.notAsAgreed =>
+            api.DeliveryDisputeReason.NOT_AS_AGREED,
+          DeliveryDisputeReason.postRemoved =>
+            api.DeliveryDisputeReason.POST_REMOVED,
+          DeliveryDisputeReason.other => api.DeliveryDisputeReason.OTHER,
+        },
+        note: note,
+      ),
     );
     if (m == null) throw const CollaborationFailure();
     return _fromModel(m);
@@ -198,6 +232,7 @@ class ApiCollaborationRepository implements CollaborationRepository {
             refundAmount: m.settlement!.refundAmount,
           ),
     expectedRefund: m.expectedRefund,
+    delivery: m.delivery == null ? null : _deliveryOf(m.delivery!),
     conversationId: m.conversationId,
     viewReportStatus: switch (m.viewReportStatus) {
       api.CollaborationViewReportStatus.COUNTING => ViewReportStatus.counting,
@@ -209,6 +244,23 @@ class ApiCollaborationRepository implements CollaborationRepository {
     },
   );
 }
+
+/// 납품 확인 행. `confirmDueAt`은 항상 있다.
+Delivery _deliveryOf(api.CollaborationDeliveryModel d) => Delivery(
+  status: switch (d.status) {
+    api.DeliveryStatus.CONFIRMED => DeliveryStatus.confirmed,
+    api.DeliveryStatus.DISPUTED => DeliveryStatus.disputed,
+    _ => DeliveryStatus.pending,
+  },
+  confirmDueAt: d.confirmDueAt,
+  confirmedAt: d.confirmedAt,
+  confirmedBy: switch (d.confirmedBy) {
+    api.DeliveryConfirmedBy.COMMISSIONER => DeliveryConfirmedBy.commissioner,
+    api.DeliveryConfirmedBy.AUTO => DeliveryConfirmedBy.auto,
+    api.DeliveryConfirmedBy.OPERATOR => DeliveryConfirmedBy.operator,
+    _ => null,
+  },
+);
 
 /// 협업의 조건은 오퍼 조건에 합의한 납품일(deliveryDueDate)이 더해진 모양이다. 공통 변환(offerTermsFromWire)에
 /// 넘기려고 오퍼 조건 필드만 옮기고, 납품일은 부르는 쪽이 따로 읽어 얹는다.

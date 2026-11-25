@@ -62,5 +62,6 @@ ServerConfig serverConfigFromWire(api.AppConfigModel m) {
       brandContract: m.feeRates.brandContract,
       bid: m.feeRates.bid,
     ),
+    deliveryConfirmationEnabled: m.deliveryConfirmationEnabled,
   );
 }
