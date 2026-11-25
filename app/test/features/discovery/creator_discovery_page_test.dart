@@ -34,6 +34,7 @@ Future<List<String>> _pump(
   FakeStoreBrowseRepository? stores,
   FakePrinciplesRepository? principles,
   ThemeData? theme,
+  Widget Function(BuildContext, GoRouterState)? storeDetail,
 }) async {
   useCanvasPhone(tester);
   final opened = <String>[];
@@ -49,9 +50,17 @@ Future<List<String>> _pump(
         path: AppRoutes.creator,
         builder: (context, state) => const CreatorDiscoveryPage(),
       ),
+      if (storeDetail != null)
+        GoRoute(
+          path: '/creator/stores/:id',
+          builder: (context, state) {
+            opened.add(state.uri.toString());
+            return storeDetail(context, state);
+          },
+        ),
       for (final path in [
         AppRoutes.creatorCampaignPattern,
-        '/creator/stores/:id',
+        if (storeDetail == null) '/creator/stores/:id',
         AppRoutes.creatorInterests,
         AppRoutes.creatorPrinciples,
         AppRoutes.creatorOffers,
@@ -103,6 +112,12 @@ FakeDiscoveryRepository _mixed() => FakeDiscoveryRepository(
   ],
   campaignTotal: 4,
 );
+
+/// 가게 상세 시험용 가짜 저장소. 오늘 목록의 가게 id마다 상세가 있다.
+FakeStoreBrowseRepository _storesFor(List<String> ids) =>
+    FakeStoreBrowseRepository(
+      stores: [for (final id in ids) ramenStore(id: id)],
+    );
 
 Finder _semanticsLabeled(String label) => find.byWidgetPredicate(
   (w) => w is Semantics && w.properties.label == label,
@@ -569,6 +584,107 @@ void main() {
       expect(find.byType(StorePairCard), findsNothing);
       expect(find.text('한그릇 라멘'), findsNothing);
       expect(find.text('성수 베이커리'), findsOneWidget);
+    });
+
+    /// 가게 상세를 흉내 내는 화면. `지원`은 서버 상태를 바꾸고 닫는다, `닫기`는 아무것도 안 한다.
+    Widget Function(BuildContext, GoRouterState) detailStub(
+      FakeStoreBrowseRepository stores,
+    ) => (context, state) {
+      final id = state.pathParameters['id']!;
+      return Scaffold(
+        body: Column(
+          children: [
+            TextButton(
+              onPressed: () async {
+                await stores.apply(id);
+                if (context.mounted) context.pop();
+              },
+              child: const Text('지원 후 닫기'),
+            ),
+            TextButton(
+              onPressed: () => context.pop(),
+              child: const Text('그냥 닫기'),
+            ),
+          ],
+        ),
+      );
+    };
+
+    testWidgets('turns a pair into a single card after applying from the '
+        'store detail', (tester) async {
+      final repo = fourStores();
+      final stores = _storesFor(['s1', 's2', 's3', 's4']);
+      await _pump(
+        tester,
+        repo,
+        stores: stores,
+        storeDetail: detailStub(stores),
+      );
+
+      await tester.tap(find.text('한그릇 라멘'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('지원 후 닫기'));
+      await tester.pumpAndSettle();
+
+      // 지원한 가게는 사라지고 남은 가게가 한 장 카드로 보인다.
+      expect(find.byType(StorePairCard), findsNothing);
+      expect(find.text('한그릇 라멘'), findsNothing);
+      expect(find.text('성수 베이커리'), findsOneWidget);
+      expect(find.text('마음에 드는 가게를 눌러 보세요'), findsNothing);
+      // 지원 직후에는 되돌리기가 꺼져 있다.
+      await tester.tap(_undoButton);
+      await tester.pumpAndSettle();
+      expect(repo.undoCalls, 0);
+
+      // 한 장 카드를 넘기면 그 가게만 넘긴다. 방금 지원한 가게에 넘김이 가지 않는다.
+      await tester.tap(find.bySemanticsLabel('넘기기'));
+      await tester.pumpAndSettle();
+      expect(repo.decisions.map((d) => d.target), [
+        const DiscoveryTarget.store('s2'),
+      ]);
+    });
+
+    testWidgets('keeps the pair when the store detail is closed without a '
+        'decision', (tester) async {
+      final repo = fourStores();
+      final stores = _storesFor(['s1', 's2', 's3', 's4']);
+      await _pump(
+        tester,
+        repo,
+        stores: stores,
+        storeDetail: detailStub(stores),
+      );
+
+      await tester.tap(find.text('한그릇 라멘'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('그냥 닫기'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(StorePairCard), findsOneWidget);
+      expect(find.text('한그릇 라멘'), findsOneWidget);
+      expect(find.text('성수 베이커리'), findsOneWidget);
+    });
+
+    testWidgets('a single store card applied from the store detail leaves the '
+        'deck', (tester) async {
+      final repo = FakeDiscoveryRepository(
+        campaignCards: [discoveryStore('s1'), discoveryCampaign('k1')],
+      );
+      final stores = _storesFor(['s1']);
+      await _pump(
+        tester,
+        repo,
+        stores: stores,
+        storeDetail: detailStub(stores),
+      );
+
+      await tester.tap(find.text('한그릇 라멘'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('지원 후 닫기'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('한그릇 라멘'), findsNothing);
+      expect(find.text('모아 스튜디오'), findsOneWidget);
     });
 
     testWidgets('opens the tapped store detail', (tester) async {

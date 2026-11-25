@@ -7,6 +7,7 @@ import 'package:cora/features/discovery/domain/pass_reason.dart';
 import 'package:cora/features/discovery/presentation/viewmodels/creator_discovery_view_model.dart';
 import 'package:cora/features/principles/domain/principles_repository.dart';
 import 'package:cora/features/store_browse/domain/store_browse_repository.dart';
+import 'package:cora/features/store_browse/domain/store_detail.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,16 +21,20 @@ const _s2 = DiscoveryTarget.store('s2');
 ({
   ProviderContainer container,
   FakeDiscoveryRepository repo,
+  FakeStoreBrowseRepository stores,
   CreatorDiscoveryViewModel vm,
 })
 _setup(List<DiscoveryCard> cards) {
   final repo = FakeDiscoveryRepository(campaignCards: cards);
+  final stores = FakeStoreBrowseRepository(
+    stores: [
+      for (final id in ['s1', 's2', 's3', 'other']) ramenStore(id: id),
+    ],
+  );
   final container = ProviderContainer(
     overrides: [
       discoveryRepositoryProvider.overrideWithValue(repo),
-      storeBrowseRepositoryProvider.overrideWithValue(
-        FakeStoreBrowseRepository(),
-      ),
+      storeBrowseRepositoryProvider.overrideWithValue(stores),
       principlesRepositoryProvider.overrideWithValue(
         FakePrinciplesRepository(principles: defaultPrinciples),
       ),
@@ -42,6 +47,7 @@ _setup(List<DiscoveryCard> cards) {
   return (
     container: container,
     repo: repo,
+    stores: stores,
     vm: container.read(creatorDiscoveryViewModelProvider.notifier),
   );
 }
@@ -228,5 +234,89 @@ void main() {
       expect(items[0], isA<SingleCard>());
       expect(items[1], isA<SingleCard>());
     });
+  });
+
+  group('store detail result', () {
+    List<DiscoveryCard> cards() => [
+      discoveryStore('s1'),
+      discoveryStore('s2', name: '둘째 식당'),
+      discoveryCampaign('k1'),
+    ];
+
+    test('turns a pair into a single card after applying from the store '
+        'detail', () async {
+      final s = _setup(cards());
+      await s.container.read(creatorDiscoveryViewModelProvider.future);
+      await s.stores.apply('s1');
+
+      await s.vm.syncStoreAfterDetail('s1');
+
+      final state = _state(s.container);
+      expect(state.done, {_s1});
+      // 짝은 남은 가게의 한 장 카드가 되어 그 자리에 남는다.
+      final item = state.deckItems.first as SingleCard;
+      expect((item.card as StoreCard).store.id, 's2');
+      // 지원은 서버의 결정 기록에 없어서 되돌리기를 끈다. 결정(넘김)은 하나도 가지 않았다.
+      expect(state.lastWasApply, isTrue);
+      expect(state.canUndo, isFalse);
+      expect(s.repo.decisions, isEmpty);
+    });
+
+    test('turns a pair into a single card after an offer arrives while the '
+        'store detail was open', () async {
+      // 가게 상세에는 넘김이 없다. 상세에서 바뀔 수 있는 건 지원과 가게가 보낸 오퍼 상태다.
+      final s = _setup(cards());
+      await s.container.read(creatorDiscoveryViewModelProvider.future);
+      s.stores.statuses['s2'] = MyApplicationStatus.offered;
+
+      await s.vm.syncStoreAfterDetail('s2');
+
+      final state = _state(s.container);
+      expect(state.done, {_s2});
+      final item = state.deckItems.first as SingleCard;
+      expect((item.card as StoreCard).store.id, 's1');
+    });
+
+    test(
+      'keeps the pair when the store detail is closed without a decision',
+      () async {
+        final s = _setup(cards());
+        await s.container.read(creatorDiscoveryViewModelProvider.future);
+
+        await s.vm.syncStoreAfterDetail('s1');
+
+        final state = _state(s.container);
+        expect(state.done, isEmpty);
+        expect(state.deckItems.first, isA<StorePair>());
+        expect(state.lastWasApply, isFalse);
+      },
+    );
+
+    test('keeps the pair when the application was cancelled in the store '
+        'detail', () async {
+      final s = _setup(cards());
+      await s.container.read(creatorDiscoveryViewModelProvider.future);
+      await s.stores.apply('s1');
+      await s.stores.cancelApplication('s1');
+
+      await s.vm.syncStoreAfterDetail('s1');
+
+      expect(_state(s.container).deckItems.first, isA<StorePair>());
+    });
+
+    test(
+      'ignores a store that is not in today list and a failed read',
+      () async {
+        final s = _setup(cards());
+        await s.container.read(creatorDiscoveryViewModelProvider.future);
+        await s.stores.apply('other');
+        await s.vm.syncStoreAfterDetail('other');
+        expect(_state(s.container).done, isEmpty);
+
+        s.stores.failFetch = true;
+        await s.vm.syncStoreAfterDetail('s1');
+        expect(_state(s.container).done, isEmpty);
+      },
+    );
   });
 }

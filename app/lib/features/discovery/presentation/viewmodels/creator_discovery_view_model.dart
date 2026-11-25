@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
 import '../../../principles/domain/principles_repository.dart';
 import '../../../store_browse/domain/store_browse_repository.dart';
+import '../../../store_browse/domain/store_detail.dart'
+    show MyApplicationStatus;
 import '../../domain/creator_deck_item.dart';
 import '../../domain/discovery_card.dart';
 import '../../domain/discovery_repository.dart';
@@ -284,6 +286,43 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
         ),
         lastWasApply: false,
         lastPair: passed,
+      ),
+    );
+  }
+
+  /// 가게 상세(D2)를 닫고 돌아왔을 때 부른다. D2는 이 뷰모델을 모르므로, 그 가게의 지금 상태를 서버에서
+  /// 다시 읽어 지원했거나 오퍼가 와 있으면(`none`이 아니면) 그 가게를 끝난 것으로 친다. 그러면 짝 카드는 남은
+  /// 가게의 한 장 카드가 된다(설계 6.3). 짝에서는 넘김만 받으므로, 이렇게 하지 않으면 방금 지원한 가게에
+  /// 넘김이 가 버린다. 아무것도 정하지 않았거나 지원을 취소했으면 그대로 둔다. 읽지 못해도 그대로 둔다.
+  ///
+  /// 지원은 서버의 결정 기록에 없어서, 한 장 카드를 오른쪽으로 밀어 지원했을 때처럼 되돌리기를 끈다
+  /// (`lastWasApply`).
+  Future<void> syncStoreAfterDetail(String storeId) async {
+    final current = state.value;
+    if (current == null) return;
+    final target = DiscoveryTarget.store(storeId);
+    // 오늘 목록의 가게가 아니거나 이미 끝난 가게는 건드리지 않는다.
+    if (current.done.contains(target) ||
+        !current.loaded.any((card) => card.target == target)) {
+      return;
+    }
+    final MyApplicationStatus status;
+    try {
+      status =
+          (await ref.read(storeBrowseRepositoryProvider).fetchDetail(storeId))
+              .myApplicationStatus;
+    } catch (_) {
+      return;
+    }
+    if (!ref.mounted || status == MyApplicationStatus.none) return;
+    final latest = state.value ?? current;
+    if (latest.done.contains(target)) return;
+    state = AsyncData(
+      latest.copyWith(
+        done: {...latest.done, target},
+        clearToast: true,
+        lastWasApply: true,
+        clearLastPair: true,
       ),
     );
   }

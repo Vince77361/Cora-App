@@ -53,13 +53,17 @@ class _CreatorDiscoveryPageState extends ConsumerState<CreatorDiscoveryPage> {
       ref.read(creatorDiscoveryViewModelProvider.notifier);
 
   Future<void> _onSwiped(CreatorDeckItem item, SwipeOutcome outcome) async {
+    // 덱이 짝에는 넘김만 받게 막아 두었다. 그래도 다른 결과가 오면 아무것도 보내지 않고 던져서 덱이 카드를
+    // 제자리로 돌려놓게 한다(릴리스에서도 지원·저장이 짝으로 새지 않게).
+    if (item is StorePair && outcome != SwipeOutcome.pass) {
+      _vm.showNotice(CreatorDiscoveryTexts.pairPickHint);
+      throw StateError('짝 카드는 넘김만 받아요.');
+    }
     try {
       switch (item) {
         case SingleCard():
           await _vm.decide(item.card, outcome);
         case StorePair():
-          // 덱이 짝에는 넘김만 받게 막아 두었다.
-          assert(outcome == SwipeOutcome.pass);
           await _vm.passPair(item);
       }
     } catch (_) {
@@ -109,7 +113,7 @@ class _CreatorDiscoveryPageState extends ConsumerState<CreatorDiscoveryPage> {
               extra: card,
             );
           case StoreCard():
-            context.push(AppRoutes.creatorStore(card.store.id));
+            _openStore(card);
         }
       case StorePair():
         // 짝은 반쪽이 각자 누름을 받는다. 카드 전체의 누름은 어느 가게인지 알 수 없어 아무것도 하지 않는다.
@@ -117,8 +121,13 @@ class _CreatorDiscoveryPageState extends ConsumerState<CreatorDiscoveryPage> {
     }
   }
 
-  void _openStore(StoreCard card) =>
-      context.push(AppRoutes.creatorStore(card.store.id));
+  /// 가게 상세(D2)를 연다. 돌아오면 D2에서 지원했는지 서버에서 다시 읽어 덱에 반영한다. D2는 08을 모르고
+  /// 돌려주는 값도 없어서(다른 진입점도 같은 화면을 쓴다), 08이 돌아온 뒤 스스로 확인한다.
+  Future<void> _openStore(StoreCard card) async {
+    await context.push<void>(AppRoutes.creatorStore(card.store.id));
+    if (!mounted) return;
+    await _vm.syncStoreAfterDetail(card.store.id);
+  }
 
   /// 받지 않는 방향으로 짝 카드를 밀었거나 버튼을 눌러 카드가 제자리에 멈춘 뒤.
   void _onRejected(CreatorDiscoveryState state) {
