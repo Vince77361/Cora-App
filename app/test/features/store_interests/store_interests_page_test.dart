@@ -70,7 +70,7 @@ Future<({List<String> opened, List<Object?> extras, GoRouter router})> _pump(
       for (final path in [
         '/store/offers/new/:creatorId',
         AppRoutes.storeProposalPattern,
-        '/store/coming-soon/:title',
+        AppRoutes.storeCreatorPattern,
         AppRoutes.store,
         AppRoutes.chats,
         AppRoutes.storeProposals,
@@ -236,22 +236,42 @@ void main() {
     expect(shown.opened.last, '/store/offers/new/c4');
   });
 
-  testWidgets('opens the creator profile from a row and from 프로필', (
-    tester,
-  ) async {
+  testWidgets('opens the creator profile from a saved row', (tester) async {
     final shown = await _pump(tester);
 
     await tester.tap(find.text('면치기 일기'));
     await tester.pumpAndSettle();
-    expect(shown.opened.last, startsWith('/store/coming-soon/'));
-    shown.router.pop();
-    await tester.pumpAndSettle();
+
+    expect(shown.opened.last, AppRoutes.storeCreator('c2'));
+    expect(shown.extras.last, AppRoutes.stacked);
+  });
+
+  testWidgets('opens the creator profile from the profile button on a sent '
+      'heart row', (tester) async {
+    final shown = await _pump(tester);
 
     await _tab(tester, '보낸 관심 2');
     shown.opened.clear();
     await tester.tap(find.text('프로필'));
     await tester.pumpAndSettle();
-    expect(shown.opened.last, startsWith('/store/coming-soon/'));
+
+    expect(shown.opened.last, AppRoutes.storeCreator('c5'));
+    expect(shown.extras.last, AppRoutes.stacked);
+  });
+
+  testWidgets('reads the lists again when coming back from the profile', (
+    tester,
+  ) async {
+    final repo = _board();
+    final shown = await _pump(tester, interests: repo);
+    final before = repo.savedCalls;
+
+    await tester.tap(find.text('면치기 일기'));
+    await tester.pumpAndSettle();
+    shown.router.pop();
+    await tester.pumpAndSettle();
+
+    expect(repo.savedCalls, greaterThan(before));
   });
 
   testWidgets('opens the tab named in the link', (tester) async {

@@ -6,6 +6,7 @@ import 'package:cora/core/ui/cora_state_view.dart';
 import 'package:cora/core/ui/swipe_deck/swipe_deck.dart';
 import 'package:cora/features/discovery/domain/featured_post_ref.dart';
 import 'package:cora/features/discovery/domain/pass_reason.dart';
+import 'package:cora/features/discovery/presentation/widgets/featured_post_viewer.dart';
 import 'package:cora/features/discovery/presentation/widgets/swipe_progress_bar.dart';
 import 'package:cora/features/store_discover/domain/store_creator_card.dart';
 import 'package:cora/features/store_discover/domain/store_discover_repository.dart';
@@ -52,6 +53,7 @@ Future<List<String>> _pump(
         AppRoutes.chats,
         AppRoutes.storeProposals,
         AppRoutes.storeDrafts,
+        AppRoutes.storeCreatorPattern,
       ])
         GoRoute(path: path, builder: (context, state) => stub(state)),
     ],
@@ -145,10 +147,6 @@ void main() {
 
     expect(_badge('대표 게시물 1 / 1'), findsOneWidget);
     expect(_bar(tester).segments, 1);
-    // 탭해도 그대로다.
-    await tester.tapAt(_rightHalf);
-    await tester.pumpAndSettle();
-    expect(_badge('대표 게시물 1 / 1'), findsOneWidget);
   });
 
   testWidgets('the header shows the saved count badge only above zero', (
@@ -200,6 +198,68 @@ void main() {
     }
     expect(_badge('대표 게시물 1 / 4'), findsOneWidget);
     expect(repo.decisions, isEmpty);
+  });
+
+  /// 맨 위 카드(둘러보기 뷰어) 안의 한 점. [dx]·[dy]는 카드 너비·높이에 대한 비율이다.
+  Offset inCard(WidgetTester tester, double dx, double dy) {
+    final rect = tester.getRect(find.byType(FeaturedPostViewer).first);
+    return Offset(rect.left + rect.width * dx, rect.top + rect.height * dy);
+  }
+
+  testWidgets('opens the profile when the bottom overlay of a discover card '
+      'is tapped', (tester) async {
+    final opened = await _pump(tester, _two());
+
+    await tester.tapAt(inCard(tester, 0.5, 0.7));
+    await tester.pumpAndSettle();
+
+    expect(opened, [AppRoutes.storeCreator('c1')]);
+    // 프로필로 간 것이지 게시물이 넘어간 것이 아니다.
+    expect(find.text('opened ${AppRoutes.storeCreator('c1')}'), findsOneWidget);
+  });
+
+  testWidgets('still moves to the next post when the top half is tapped', (
+    tester,
+  ) async {
+    final opened = await _pump(tester, _two());
+
+    await tester.tapAt(inCard(tester, 0.75, 0.3));
+    await tester.pumpAndSettle();
+
+    expect(opened, isEmpty);
+    expect(_badge('대표 게시물 2 / 4'), findsOneWidget);
+    await tester.tapAt(inCard(tester, 0.25, 0.3));
+    await tester.pumpAndSettle();
+    expect(opened, isEmpty);
+    expect(_badge('대표 게시물 1 / 4'), findsOneWidget);
+  });
+
+  testWidgets('opens the profile for a single-post card anywhere', (
+    tester,
+  ) async {
+    final opened = await _pump(
+      tester,
+      FakeStoreDiscoverRepository(cards: [storeCard('c9', postCount: 1)]),
+    );
+
+    await tester.tapAt(inCard(tester, 0.75, 0.2));
+    await tester.pumpAndSettle();
+
+    expect(opened, [AppRoutes.storeCreator('c9')]);
+  });
+
+  testWidgets('does not open the profile while the card is flying away', (
+    tester,
+  ) async {
+    final opened = await _pump(tester, _two());
+
+    await tester.tap(find.bySemanticsLabel('넘기기'));
+    // 날아가는 중에 덮개를 눌러도 상세가 열리지 않는다(덱이 막는다).
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(inCard(tester, 0.5, 0.7));
+    await tester.pumpAndSettle();
+
+    expect(opened, isEmpty);
   });
 
   testWidgets('keeps swiping decisions on horizontal drags, not on post taps', (

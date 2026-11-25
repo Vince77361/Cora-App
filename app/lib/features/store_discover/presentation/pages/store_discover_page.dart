@@ -85,6 +85,12 @@ class _StoreDiscoverPageState extends ConsumerState<StoreDiscoverPage> {
     );
   }
 
+  /// 크리에이터 프로필(B5)을 연다. 하트·저장은 카드에서 하므로 돌아와도 따로 새로 읽을 것이 없다.
+  void _openProfile(StoreCreatorCard card) => context.push(
+    AppRoutes.storeCreator(card.creatorId),
+    extra: AppRoutes.stacked,
+  );
+
   void _back() {
     if (context.canPop()) {
       context.pop();
@@ -184,6 +190,7 @@ class _StoreDiscoverPageState extends ConsumerState<StoreDiscoverPage> {
         state: state,
         controller: _controller,
         onSwiped: _onSwiped,
+        onOpenProfile: _openProfile,
         onUndo: () => _undo(state),
       );
     }
@@ -243,12 +250,14 @@ class _DeckSection extends StatelessWidget {
     required this.state,
     required this.controller,
     required this.onSwiped,
+    required this.onOpenProfile,
     required this.onUndo,
   });
 
   final StoreDiscoverState state;
   final SwipeDeckController controller;
   final Future<void> Function(StoreCreatorCard, SwipeOutcome) onSwiped;
+  final void Function(StoreCreatorCard) onOpenProfile;
   final VoidCallback onUndo;
 
   @override
@@ -268,12 +277,19 @@ class _DeckSection extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // 카드 전체를 누르는 동작은 없다. 탭은 카드 안에서 대표 게시물을 넘긴다.
+              // 위쪽 탭은 카드 안에서 대표 게시물을 넘기고, 아래 글자 덮개(게시물이 하나면 카드 전체)는 크리에이터
+              // 프로필을 연다. 브랜드 01의 상세 열기와 같은 규칙이다.
               SwipeDeck<StoreCreatorCard>(
                 controller: controller,
                 items: state.remaining,
                 onSwiped: onSwiped,
-                cardBuilder: (context, card) => FeaturedPostCard(card: card),
+                cardBuilder: (context, card) => FeaturedPostCard(
+                  card: card,
+                  // 뷰어가 부르는 이 길은 덱을 거치지 않아, 날아가는 카드를 막는 검사를 여기서 한다.
+                  onOpenDetail: () {
+                    if (!controller.busy) onOpenProfile(card);
+                  },
+                ),
                 empty: const SizedBox.shrink(),
               ),
               Positioned(

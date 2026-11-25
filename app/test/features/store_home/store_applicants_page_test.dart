@@ -1,11 +1,14 @@
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/ui/cora_state_view.dart';
 import 'package:cora/core/ui/cora_step_header.dart';
+import 'package:cora/features/creator_public_profile/domain/creator_public_profile_repository.dart';
+import 'package:cora/features/creator_public_profile/presentation/pages/creator_public_profile_page.dart';
 import 'package:cora/features/offers/presentation/pages/send_offer_page.dart';
 import 'package:cora/features/store_home/presentation/pages/store_applicants_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/load_app_fonts.dart';
+import '../creator_public_profile/fake_creator_public_profile_repository.dart';
 import '../../support/pump_cora_app.dart';
 import 'fake_store_home_repository.dart';
 import 'store_home_harness.dart';
@@ -43,6 +46,45 @@ void main() {
 
     expect(topPath(tester), AppRoutes.storeOfferNew('c2'));
     expect(find.byType(SendOfferPage), findsOneWidget);
+  });
+
+  testWidgets('opens the creator profile from an applicant name', (
+    tester,
+  ) async {
+    await pumpStoreHome(
+      tester,
+      overrides: [
+        creatorPublicProfileRepositoryProvider.overrideWithValue(
+          FakeCreatorPublicProfileRepository([publicProfile(id: 'c2')]),
+        ),
+      ],
+    );
+    await _openApplicants(tester);
+
+    await tester.tap(find.text('성수 한 끼'));
+    await tester.pumpAndSettle();
+
+    expect(topPath(tester), AppRoutes.storeCreator('c2'));
+    expect(find.byType(CreatorPublicProfilePage), findsOneWidget);
+  });
+
+  testWidgets('keeps the offer button on applicant rows', (tester) async {
+    await pumpStoreHome(
+      tester,
+      overrides: [
+        creatorPublicProfileRepositoryProvider.overrideWithValue(
+          FakeCreatorPublicProfileRepository([publicProfile(id: 'c2')]),
+        ),
+      ],
+    );
+    await _openApplicants(tester);
+
+    expect(find.text('오퍼 보내기'), findsNWidgets(3));
+    // 버튼은 프로필이 아니라 오퍼 작성을 연다(줄 탭과 겹치지 않는다).
+    await tester.tap(find.text('오퍼 보내기').at(1));
+    await tester.pumpAndSettle();
+    expect(topPath(tester), AppRoutes.storeOfferNew('c2'));
+    expect(find.byType(CreatorPublicProfilePage), findsNothing);
   });
 
   testWidgets('shows the shared empty state when nobody applied', (

@@ -120,11 +120,14 @@ class _StoreInterestsPageState extends ConsumerState<StoreInterestsPage> {
     );
   }
 
-  /// 크리에이터 상세. 사장님이 크리에이터 상세를 볼 화면이 아직 없어 준비 중 화면을 연다.
-  void _openProfile(StoreInterest creator) => context.push(
-    AppRoutes.storeComingSoon(StoreInterestsTexts.creatorDetailSoon),
-    extra: AppRoutes.stacked,
-  );
+  /// 크리에이터 프로필(B5)을 연다. 프로필에서 `제안하기`로 오퍼를 보냈을 수 있어 돌아오면 `_propose`처럼 새로 읽는다.
+  Future<void> _openProfile(StoreInterest creator) async {
+    await context.push(
+      AppRoutes.storeCreator(creator.creatorId),
+      extra: AppRoutes.stacked,
+    );
+    if (mounted) unawaited(_vm.refresh());
+  }
 
   Future<void> _openOffer(ProposalRow row) async {
     await context.push(AppRoutes.storeProposal(row.offerId));

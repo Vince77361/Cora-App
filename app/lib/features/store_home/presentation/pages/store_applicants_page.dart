@@ -72,6 +72,13 @@ class StoreApplicantsPage extends ConsumerWidget {
                                   subtitle: applicantMeta(applicant, now),
                                   actionLabel: sendOffer,
                                   actionHighlighted: true,
+                                  // 이름·사진을 누르면 프로필, 오른쪽 버튼은 그대로 오퍼 작성이다.
+                                  onTap: () => context.push(
+                                    AppRoutes.storeCreator(
+                                      applicant.creator.userId,
+                                    ),
+                                    extra: AppRoutes.stacked,
+                                  ),
                                   onAction: () => context.push(
                                     AppRoutes.storeOfferNew(
                                       applicant.creator.userId,
