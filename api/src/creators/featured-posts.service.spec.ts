@@ -293,12 +293,6 @@ describe('FeaturedPostsService', () => {
     ]);
   });
 
-  it('counts live featured posts including the hidden fourth', async () => {
-    expect(await service.countLive(USER)).toBe(0);
-    seedLegacyFour();
-    expect(await service.countLive(USER)).toBe(4);
-  });
-
   it('documents the draft instagram media id as nullable for blog drafts', () => {
     const meta = Reflect.getMetadata(
       'swagger/apiModelProperties',

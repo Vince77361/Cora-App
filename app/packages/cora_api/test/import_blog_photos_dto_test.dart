@@ -16,7 +16,7 @@ void main() {
   // final instance = ImportBlogPhotosDto();
 
   group('test ImportBlogPhotosDto', () {
-    // 가져올 사진. 대표 게시물의 남은 칸(3 − 지금 개수)까지.
+    // 가져올 사진(한 번에 1~3장). 대표 게시물 한도(3개)는 저장할 때 검사한다.
     // List<BlogPhotoPickDto> items (default value: const [])
     test('to test the property `items`', () async {
       // TODO

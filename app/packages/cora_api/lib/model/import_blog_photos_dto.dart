@@ -17,7 +17,7 @@ class ImportBlogPhotosDto {
     required this.rightsConfirmed,
   });
 
-  /// 가져올 사진. 대표 게시물의 남은 칸(3 − 지금 개수)까지.
+  /// 가져올 사진(한 번에 1~3장). 대표 게시물 한도(3개)는 저장할 때 검사한다.
   List<BlogPhotoPickDto> items;
 
   /// \"내가 찍었거나 써도 되는 사진이에요\"를 체크했는지. true여야 가져온다.

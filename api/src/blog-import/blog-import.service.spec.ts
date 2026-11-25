@@ -636,7 +636,7 @@ describe('BlogImportService posts and import', () => {
   it('limits imports to three per user in ten minutes', async () => {
     verified();
     await service.listPosts(USER);
-    // 한 장씩 세 번 가져오면(남은 칸 3) 네 번째는 칸과 상관없이 횟수로 막힌다.
+    // 한 장씩 세 번 가져오면 네 번째는 횟수로 막힌다.
     for (let i = 0; i < 3; i += 1) {
       expect((await importOf([pick(1, 1)])).drafts).toHaveLength(1);
     }
@@ -712,23 +712,27 @@ describe('BlogImportService posts and import', () => {
     expect(feed.fetched).toEqual([]);
   });
 
-  it('rejects more photos than the remaining featured slots', async () => {
+  // 서버는 저장된 개수로 남은 칸을 세지 않는다(Ruling P13). 교체는 칸이 찬 상태에서 일어나고,
+  // 실제 한도는 저장(PUT)이 지킨다 — 인스타 가져오기와 같다.
+  it('replaces one photo when three posts are saved', async () => {
     verified();
-    withFeaturedPosts(2);
-    const error = await failureOf(importOf([pick(1, 1), pick(1, 2)]));
-    expect([error.code, error.message]).toEqual([
-      'VALIDATION_FAILED',
-      '대표 게시물은 3개까지예요.',
-    ]);
+    withFeaturedPosts(3);
 
-    // 숨김(4번째)까지 살아 있는 게시물로 센다: 남은 칸이 없다.
-    featuredRepo.rows.length = 0;
+    const result = await importOf([pick(1, 1)]);
+
+    expect(result.drafts).toHaveLength(1);
+    expect(result.failed).toEqual([]);
+    expect(feed.fetched).toEqual([imageUrl(1, 1)]);
+  });
+
+  it('imports when a hidden fourth post exists', async () => {
+    verified();
     withFeaturedPosts(4);
-    expect((await failureOf(importOf([pick(1, 1)]))).code).toBe(
-      'VALIDATION_FAILED',
-    );
-    expect(feed.fetched).toEqual([]);
-    expect(storage.uploaded).toEqual([]);
+
+    const result = await importOf([pick(1, 2), pick(3, 1)]);
+
+    expect(result.drafts).toHaveLength(2);
+    expect(storage.uploaded).toHaveLength(2);
   });
 
   it('rejects the same photo twice in one import', async () => {

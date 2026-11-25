@@ -133,6 +133,8 @@ export class BlogImportService {
   // 앱이 보낸 주소는 믿지 않는다: 서버가 읽은 목록(캐시 또는 새로 읽기)의 그 글에 그 사진 주소가 그대로 있을 때만 받는다.
   // 그래서 받는 사진은 요청 항목 수(최대 3)를 넘지 않고, 어댑터가 허용 호스트만 남긴 주소뿐이다.
   // 모든 검사를 마친 뒤에 받기 시작해 거절될 요청이 파일을 남기지 않게 한다. 사진 하나가 실패하면 그것만 failed다.
+  // 저장된 개수로 남은 칸을 세지 않는다(Ruling P13): 교체(3/3에서 하나를 바꿈)와 화면에서 뺀 뒤 저장 전 추가가 되어야 하고,
+  // 대표 게시물 한도는 저장(PUT)이 지킨다 — 인스타 가져오기와 같다. 한 요청은 DTO가 1~3장으로, 횟수는 10분 3번으로 막는다.
   async importPhotos(
     userId: string,
     dto: ImportBlogPhotosDto,
@@ -142,15 +144,6 @@ export class BlogImportService {
       throw new AppError('VALIDATION_FAILED', RIGHTS_MESSAGE);
     }
     const blogId = await this.requireVerifiedBlogId(userId);
-    const remaining =
-      FeaturedPostsService.MAX_POSTS -
-      (await this.featuredPosts.countLive(userId));
-    if (dto.items.length > remaining) {
-      throw new AppError(
-        'VALIDATION_FAILED',
-        `대표 게시물은 ${FeaturedPostsService.MAX_POSTS}개까지예요.`,
-      );
-    }
     if (new Set(dto.items.map((i) => i.imageUrl)).size !== dto.items.length) {
       throw new AppError('VALIDATION_FAILED', DUPLICATE_MESSAGE);
     }

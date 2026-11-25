@@ -282,7 +282,8 @@ RSS는 누구나 읽을 수 있어서, 남의 블로그 아이디를 적고 그 
 | **(나) 고른 것만 복사** | import 때 고른 사진만 서버가 받아 `photos` 버킷에 저장 | 카드·프로필이 지금 규칙(`publicUrl`) 그대로. 사진 검사(형식·크기)를 우리 쪽에서 함 | 복사본은 우리가 게시하는 것이라 본인 확인(Ruling 22)이 전제 |
 
 **Ruling 23: (나) 고른 것만 복사한다. 후보 미리 보기(고르기 전)는 앱이 네이버 이미지 주소를 직접 연다(복사·프록시 없음) — 카드 사진이 남의 CDN 상태에 묶이면 안 되고, 고르기 전 복사는 "고르기 전에는 저장하지 않음"(5-2.2)을 깬다. 미리 보기를 서버가 대신 받으면(프록시) 서버가 사진 수십 장을 받는 통로가 생긴다 — 틀리면 비용: 미리 보기가 Referer 등으로 막히면 서버가 썸네일 프록시(같은 호스트 고정·크기 한도)를 더하는 작업 하나.**
-- 복사 규칙(기존 업로드 규칙 재사용): 한 번에 최대 `3 − 지금 개수`장(서버가 다시 계산), 장당 `MAX_PHOTO_BYTES`(5MB), 형식은 **파일 앞 바이트(매직 넘버)로** JPEG·PNG만(네이버의 GIF·WebP는 `[제안] 이 사진은 가져올 수 없어요` 표지로 고를 수 없게. HEIC는 RSS에 나오지 않는다고 봄 `[추정]`). 응답의 `Content-Type`은 믿지 않는다. 경로 `featured-posts/{userId}/{uuid}.{jpg|png}`(인스타와 같아 `assertOwnedPath`가 그대로 통과).
+- 복사 규칙(기존 업로드 규칙 재사용): 한 번에 최대 `3 − 지금 개수`장(앱이 고르기에서 막음 — 서버는 다시 세지 않고 요청당 1~3장만, 아래 Ruling), 장당 `MAX_PHOTO_BYTES`(5MB), 형식은 **파일 앞 바이트(매직 넘버)로** JPEG·PNG만(네이버의 GIF·WebP는 `[제안] 이 사진은 가져올 수 없어요` 표지로 고를 수 없게. HEIC는 RSS에 나오지 않는다고 봄 `[추정]`). 응답의 `Content-Type`은 믿지 않는다. 경로 `featured-posts/{userId}/{uuid}.{jpg|png}`(인스타와 같아 `assertOwnedPath`가 그대로 통과).
+**Ruling: 서버 import는 저장된 개수로 남은 칸을 세지 않고 요청당 1~3장·10분 3번만 둔다(계획 2 Ruling P13) — 5-2.8 줄 시트의 블로그에서 골라 교체가 3/3에서 동작해야 하고 실제 한도는 PUT이 지킴(인스타 import와 같음) — 틀리면 비용: 10분에 저장 안 된 초안 파일 최대 9개.**
 - 저장되지 않은 초안 파일은 인스타 import와 같은 처지(지금도 따로 지우지 않음)다. 정리 작업은 이 묶음에서 만들지 않는다 `[추정: 같은 정리가 필요해지면 두 경로를 함께]`.
 - (2026-11-26 계획 2 Task 7) [코드]: 매직 넘버 검사 `api/src/integrations/blog-feed/image-sniff.ts`(JPEG·PNG만, 그 밖은 null), 어댑터와 서비스가 두 번 본다(`naver-blog-rss.adapter.ts` `fetchImage`, `api/src/blog-import/blog-import.service.ts`). **GIF·WebP는 목록에서 미리 빠지지 않는다**: 형식은 사진을 받아야 알 수 있어 목록에는 허용 호스트 주소가 그대로 나가고, 가져오기 때 그 사진만 `failed`가 되어 앱이 `[제안] 사진 {n}장은 가져오지 못했어요.`를 보인다(위의 `이 사진은 가져올 수 없어요` 표지는 GIF·WebP에는 붙지 않음 — 실제 RSS의 형식 비율 `[확인 필요]`, 5-2.8 Ruling P11). 가져오기 응답은 `FeaturedPostDraftModel[]`이 아니라 `BlogPhotoImportModel { drafts, failed: { imageUrl }[] }` [코드: `api/src/blog-import/dto/blog-post-candidate.model.ts`].
 
@@ -337,7 +338,7 @@ RSS는 누구나 읽을 수 있어서, 남의 블로그 아이디를 적고 그 
 | `GET /creators/me/blog/posts` (`listBlogPosts`) | 확인된 아이디만(아니면 403 `[제안] 블로그 본인 확인을 먼저 해 주세요.`). 최근 20개, 글마다 사진 최대 10장(허용 호스트만), 저장 없음 |
 | `POST /creators/me/blog/posts/import` (`importBlogPhotos`) | 몸 `{ items: { postLink, imageUrl }[], rightsConfirmed: true }`. **서버가 방금(캐시) 또는 다시 읽은 RSS에 그 글·그 사진 주소가 실제로 있을 때만** 받는다(앱이 보낸 주소를 그대로 믿지 않음). 복사 → `FeaturedPostDraftModel[]`(`source: NAVER_BLOG`, `sourceUrl`) |
 
-(2026-11-26 계획 2 Task 7) [코드: `api/src/blog-import/blog-import.controller.ts`·`blog-import.service.ts`] 네 API 모두 위대로 있다. 다른 점: import 응답은 `BlogPhotoImportModel { drafts: FeaturedPostDraftModel[], failed: { imageUrl }[] }`(받지 못한 사진을 앱이 셈), 피드에 없는 사진이 하나라도 있으면 404로 아무것도 받지 않음, 사진 주소는 **정확히 같은 문자열**일 때만, `items`는 1~3개이고 남은 칸(숨김 4번째 포함 `3 − countLive`)을 넘으면 400.
+(2026-11-26 계획 2 Task 7) [코드: `api/src/blog-import/blog-import.controller.ts`·`blog-import.service.ts`] 네 API 모두 위대로 있다. 다른 점: import 응답은 `BlogPhotoImportModel { drafts: FeaturedPostDraftModel[], failed: { imageUrl }[] }`(받지 못한 사진을 앱이 셈), 피드에 없는 사진이 하나라도 있으면 404로 아무것도 받지 않음, 사진 주소는 **정확히 같은 문자열**일 때만, `items`는 1~3개(DTO, 넘으면 400)이고 저장된 개수로 남은 칸을 세지 않는다(5-2.4 Ruling P13 — 3/3에서의 교체·숨김 4번째 보유자도 가져올 수 있고, 대표 게시물 한도는 `PUT /creators/me/featured-posts`가 지킴).
 
 STORE·BRAND 역할은 403. 블로그 아이디 변경 API는 계획 1의 `PUT /creators/me`이고, 아이디가 바뀌면 그 저장이 확인을 지운다.
 
