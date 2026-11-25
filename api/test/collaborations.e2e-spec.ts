@@ -124,6 +124,8 @@ describe('collaborations', () => {
       .post(`/collaborations/${id}/submission`)
       .set(creatorAuth)
       .send({ url });
+  const confirmDelivery = (id: string, auth = ownerAuth) =>
+    request(server).post(`/collaborations/${id}/delivery/confirm`).set(auth);
   const registerAccount = () =>
     request(server)
       .put('/payout-account')
@@ -1543,6 +1545,11 @@ describe('collaborations', () => {
       const s = await seed({ rewardType: 'VOUCHER' });
       const applicationId = await linkApplication(s);
       await submit(s.collaborationId, REELS_URL).expect(200);
+      // 제출만으로는 끝나지 않는다: 사장님이 납품을 확인해야 협업이 끝나고 오퍼가 닫힌다.
+      expect((await collaborationOf(s.collaborationId)).stage).toBe('COUNTING');
+      expect((await offerOf(s.offerId)).closedAt).toBeNull();
+      await sendAgain(s.creatorId).expect(409);
+      await confirmDelivery(s.collaborationId).expect(200);
       expect((await collaborationOf(s.collaborationId)).stage).toBe('SETTLED');
 
       expect((await offerOf(s.offerId)).closedAt).toEqual(T0);

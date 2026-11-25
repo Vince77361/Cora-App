@@ -14,6 +14,7 @@ import { SnsMetricsModule } from '../sns-metrics/sns-metrics.module';
 import { StoresModule } from '../stores/stores.module';
 import { UploadsModule } from '../uploads/uploads.module';
 import { UsersModule } from '../users/users.module';
+import { DeliveryAutoConfirmHandler } from './jobs/delivery-auto-confirm.handler';
 import { EvidenceMissingHaltHandler } from './jobs/evidence-missing-halt.handler';
 import { PayoutSendHandler } from './jobs/payout-send.handler';
 import { RefundUnsubmittedHandler } from './jobs/refund-unsubmitted.handler';
@@ -23,6 +24,8 @@ import { SettlementAutoConfirmHandler } from './jobs/settlement-auto-confirm.han
 import { SubmitReminderHandler } from './jobs/submit-reminder.handler';
 import { ViewSnapshotHandler } from './jobs/view-snapshot.handler';
 import { DeadlinesService } from './deadlines.service';
+import { DeliveriesRepository } from './deliveries.repository';
+import { DeliveriesService } from './deliveries.service';
 import { PayoutsService } from './payouts.service';
 import { RefundsService } from './refunds.service';
 import { SettlementFinishService } from './settlement-finish.service';
@@ -59,10 +62,13 @@ import { ViewReportService } from './view-report.service';
     PayoutsService,
     RefundsService,
     DeadlinesService,
+    DeliveriesRepository,
+    DeliveriesService,
     ViewSnapshotHandler,
     SettleHandler,
     SettleFixedHandler,
     SettlementAutoConfirmHandler,
+    DeliveryAutoConfirmHandler,
     EvidenceMissingHaltHandler,
     PayoutSendHandler,
     RefundUnsubmittedHandler,
@@ -70,6 +76,7 @@ import { ViewReportService } from './view-report.service';
   ],
   // 협업 조회·취소 모듈이 읽기 모델(조회수·정산·지급)을 모으고, 환급을 요청하고, 링크 제출을 받을 때 쓴다.
   // 운영 명령(ops)은 정산·지급·환급을 다시 보내거나 운영자 몫으로 커밋할 때 쓴다.
+  // DeliveriesService는 납품 확인 API(협업 조회·취소 모듈), 읽을 때 확인(5b)과 운영 명령(7)이 쓴다.
   exports: [
     SettlementsService,
     SettlementsRepository,
@@ -77,6 +84,7 @@ import { ViewReportService } from './view-report.service';
     RefundsService,
     PayoutsService,
     SubmissionsService,
+    DeliveriesService,
   ],
 })
 export class SettlementsModule implements OnModuleInit {
@@ -86,6 +94,7 @@ export class SettlementsModule implements OnModuleInit {
     private readonly settle: SettleHandler,
     private readonly settleFixed: SettleFixedHandler,
     private readonly autoConfirm: SettlementAutoConfirmHandler,
+    private readonly deliveryAutoConfirm: DeliveryAutoConfirmHandler,
     private readonly evidenceHalt: EvidenceMissingHaltHandler,
     private readonly payoutSend: PayoutSendHandler,
     private readonly refundUnsubmitted: RefundUnsubmittedHandler,
@@ -102,6 +111,9 @@ export class SettlementsModule implements OnModuleInit {
     this.registry.register('settle-fixed', (p) => this.settleFixed.run(p));
     this.registry.register('settlement-auto-confirm', (p, context) =>
       this.autoConfirm.run(p, context),
+    );
+    this.registry.register('delivery-auto-confirm', (p) =>
+      this.deliveryAutoConfirm.run(p),
     );
     this.registry.register('evidence-missing-halt', (p) =>
       this.evidenceHalt.run(p),

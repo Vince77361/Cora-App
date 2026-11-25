@@ -421,9 +421,16 @@ describe('keep entries when a collaboration ends', () => {
       );
     });
 
-    it('creates completed entries immediately when a voucher only offer is submitted', async () => {
+    it('creates completed entries when the delivery of a voucher only offer is confirmed', async () => {
       const { collaborationId } = await seedStore({ method: 'NONE' });
       await submit(collaborationId, REEL, authA).expect(200);
+      // 제출만으로는 끝나지 않는다: 확인을 기다리는 동안 보관함 줄이 없다.
+      expect((await collaborationOf(collaborationId)).stage).toBe('COUNTING');
+      expect(await entriesOf(collaborationId)).toEqual([]);
+      await request(server)
+        .post(`/collaborations/${collaborationId}/delivery/confirm`)
+        .set(authB)
+        .expect(200);
       expect((await collaborationOf(collaborationId)).stage).toBe('SETTLED');
       expect((await entriesOf(collaborationId)).map((e) => e.kind)).toEqual([
         'COMPLETED',

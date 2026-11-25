@@ -21,6 +21,10 @@ export const settleJobKey = (collaborationId: string): string =>
 export const autoConfirmJobKey = (collaborationId: string): string =>
   `auto-confirm:${collaborationId}`;
 
+// 링크 제출 48시간 뒤 납품을 자동으로 확인하는 작업(delivery-auto-confirm)의 키. 조회 자료 자동 확인(auto-confirm 키)과는 다른 작업이다.
+export const deliveryAutoConfirmJobKey = (collaborationId: string): string =>
+  `delivery-auto-confirm:${collaborationId}`;
+
 // 사장님이 확인한 직후 뒷단계(지급 작업 등록, 알림, 환급)가 실패했을 때 바로 다시 올리는 작업의 키. 48시간 지연 작업(auto-confirm 키)과 달라야 한다.
 export const finishJobKey = (collaborationId: string): string =>
   `finish:${collaborationId}`;
@@ -61,12 +65,13 @@ export const haltedNoticeKey = (
   haltedAt: Date,
 ): string => `halted:${collaborationId}:${haltedAt.getTime()}`;
 
-// 협업을 멈추거나 끝낼 때 지우는 작업의 키 전부(정산·집계·자동 확인·캡처 기한·제출 기한·브랜드 60일 점검·초안 기한 알림).
+// 협업을 멈추거나 끝낼 때 지우는 작업의 키 전부(정산·집계·자동 확인·납품 자동 확인·캡처 기한·제출 기한·브랜드 60일 점검·초안 기한 알림).
 // 운영 명령과 신고로 멈출 때가 같은 목록을 쓴다. 지울 것이 없어도 오류가 아니다.
 export const haltJobKeys = (collaborationId: string): string[] => [
   settleJobKey(collaborationId),
   settleFixedJobKey(collaborationId),
   autoConfirmJobKey(collaborationId),
+  deliveryAutoConfirmJobKey(collaborationId),
   evidenceHaltJobKey(collaborationId),
   brandHaltJobKey(collaborationId),
   ...Array.from({ length: MAX_SNAPSHOT_DAYS + 1 }, (_, day) =>

@@ -13,6 +13,7 @@ export const JOB_NAMES = [
   'brand-halt-check',
   'payout-send',
   'settlement-auto-confirm',
+  'delivery-auto-confirm',
   'evidence-missing-halt',
   'settle-fixed',
   'draft-due-reminder',

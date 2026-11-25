@@ -470,3 +470,25 @@ describe('loadEnv sns metrics settings', () => {
     ).toBe(snsKey);
   });
 });
+
+describe('loadEnv delivery confirmation', () => {
+  it('turns delivery confirmation on by default and reads true or false text', () => {
+    expect(loadEnv(valid).DELIVERY_CONFIRMATION_ENABLED).toBe(true);
+    expect(
+      loadEnv({ ...valid, DELIVERY_CONFIRMATION_ENABLED: '' })
+        .DELIVERY_CONFIRMATION_ENABLED,
+    ).toBe(true);
+    expect(
+      loadEnv({ ...valid, DELIVERY_CONFIRMATION_ENABLED: 'true' })
+        .DELIVERY_CONFIRMATION_ENABLED,
+    ).toBe(true);
+    // 글자 'false'를 Boolean()으로 바꾸면 참이 되므로 따로 읽는다.
+    expect(
+      loadEnv({ ...valid, DELIVERY_CONFIRMATION_ENABLED: 'false' })
+        .DELIVERY_CONFIRMATION_ENABLED,
+    ).toBe(false);
+    expect(() =>
+      loadEnv({ ...valid, DELIVERY_CONFIRMATION_ENABLED: 'maybe' }),
+    ).toThrow(/DELIVERY_CONFIRMATION_ENABLED/);
+  });
+});

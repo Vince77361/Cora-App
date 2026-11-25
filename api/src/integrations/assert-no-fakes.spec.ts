@@ -28,6 +28,7 @@ const env: Env = {
   TRUST_PROXY_HOPS: 0,
   RATE_LIMIT_IP_PER_MIN: 600,
   RATE_LIMIT_USER_PER_MIN: 120,
+  DELIVERY_CONFIRMATION_ENABLED: true,
 };
 
 describe('assertNoFakesInProduction', () => {

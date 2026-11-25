@@ -5,6 +5,7 @@ import {
   NotificationTab,
 } from '@prisma/client';
 import { josa } from '../common/josa';
+import { kstDateHourLabel } from '../common/kst';
 
 // 앱이 화면으로 바꾸는 가는 곳. 4~8번 계획이 종류를 더한다.
 export type NotificationTarget = {
@@ -483,24 +484,29 @@ export const NOTIFICATION_CATALOG: Record<NotificationKind, CatalogEntry> = {
     render: ({ actorName, params }) =>
       `${actorName ?? CREATOR_FALLBACK}님의 초안 v${params.version ?? 0}이 확인을 기다리고 있어요.`,
   },
-  // 납품 확인 요청(사장님에게)과 확인 완료(크리에이터에게). 협업 / 끌 수 없음.
-  // 자리만 만든 것이다: 실제 문구와 보내는 길은 합의 납품일 계획의 알림 작업(T5a)이 정한다.
+  // 납품 확인 요청(사장님에게). 가게 오퍼의 링크 제출이 CONTENT_SUBMITTED를 대신해 보낸다. 협업 / 끌 수 없음.
+  // dueAt은 확인 기한(에포크 밀리초)이다. 글자는 한국 시간 "M월 D일 HH시"로 만든다(설계 4.5).
   DELIVERY_CONFIRM_REQUESTED: {
     tab: 'COLLABORATION',
     switch: 'ESSENTIAL',
     glyph: null,
-    requiredParams: {},
+    requiredParams: { dueAt: 'number' },
     needsActor: true,
-    render: ({ actorName }) =>
-      `${actorName ?? CREATOR_FALLBACK}님이 콘텐츠를 올렸어요. 확인해 주세요.`,
+    render: ({ actorName, params }) =>
+      `${actorName ?? CREATOR_FALLBACK}님이 콘텐츠를 올렸어요. ${kstDateHourLabel(new Date(Number(params.dueAt ?? 0)))}까지 확인해 주세요.`,
   },
+  // 납품 확인 완료(크리에이터에게). 사장님이 확인하면 가게 이름이 들어가고, 자동·운영 확인은 이름 없이 말한다.
+  // 이름은 선택이라 needsActor는 false다(이미 저장된 줄에서 사본이 지워져도 문구가 이어진다).
   DELIVERY_CONFIRMED: {
     tab: 'COLLABORATION',
     switch: 'ESSENTIAL',
     glyph: null,
     requiredParams: {},
     needsActor: false,
-    render: () => '납품이 확인됐어요.',
+    render: ({ actorName }) =>
+      actorName
+        ? `${josa(actorName, '이/가')} 납품을 확인했어요.`
+        : '납품이 확인됐어요.',
   },
   // 표 "메시지 요청": 브랜드 / 매칭 / 대화 메시지 / 사진. 누르면 11 메시지 요청(대화방)이 열린다.
   MESSAGE_REQUEST: {

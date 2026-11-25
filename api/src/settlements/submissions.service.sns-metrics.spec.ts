@@ -113,6 +113,11 @@ function build(kind: 'STORE_OFFER' | 'BRAND_CONTRACT' = 'STORE_OFFER') {
     { notify: () => Promise.resolve() } as never,
     new FixedClock(),
     { onEnded: () => Promise.resolve() } as never,
+    // 브랜드 계약의 제출은 납품 확인을 거치지 않는다.
+    {
+      requestsOnSubmit: () => false,
+      removeOnUndo: () => Promise.resolve(),
+    } as never,
   );
   return {
     service,

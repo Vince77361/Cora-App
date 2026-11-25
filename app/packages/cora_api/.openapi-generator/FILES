@@ -89,6 +89,7 @@ doc/CreatorSummaryModel.md
 doc/CreatorsApi.md
 doc/DecisionResultModel.md
 doc/DecisionTargetKind.md
+doc/DeliveryApi.md
 doc/DiscoveryApi.md
 doc/DisputeViewReportDto.md
 doc/DraftApprovalModel.md
@@ -325,6 +326,7 @@ lib/api/content_drafts_api.dart
 lib/api/contracts_api.dart
 lib/api/conversations_api.dart
 lib/api/creators_api.dart
+lib/api/delivery_api.dart
 lib/api/discovery_api.dart
 lib/api/drafts_api.dart
 lib/api/guides_api.dart
@@ -721,6 +723,7 @@ test/creator_summary_model_test.dart
 test/creators_api_test.dart
 test/decision_result_model_test.dart
 test/decision_target_kind_test.dart
+test/delivery_api_test.dart
 test/discovery_api_test.dart
 test/dispute_view_report_dto_test.dart
 test/draft_approval_model_test.dart

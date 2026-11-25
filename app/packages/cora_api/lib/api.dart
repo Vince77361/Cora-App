@@ -40,6 +40,7 @@ part 'api/content_drafts_api.dart';
 part 'api/contracts_api.dart';
 part 'api/conversations_api.dart';
 part 'api/creators_api.dart';
+part 'api/delivery_api.dart';
 part 'api/discovery_api.dart';
 part 'api/drafts_api.dart';
 part 'api/guides_api.dart';

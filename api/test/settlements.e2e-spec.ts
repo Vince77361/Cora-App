@@ -16,6 +16,7 @@ import { PayoutPort } from '../src/integrations/payout/payout.port';
 import { assertBalanced } from '../src/ledger/ledger-postings';
 import { PayoutAccountsService } from '../src/payout-accounts/payout-accounts.service';
 import { NotificationsService } from '../src/notifications/notifications.service';
+import { DeliveriesService } from '../src/settlements/deliveries.service';
 import { RefundsService } from '../src/settlements/refunds.service';
 import { SettlementsRepository } from '../src/settlements/settlements.repository';
 import { SettlementsService } from '../src/settlements/settlements.service';
@@ -460,20 +461,34 @@ describe('settlements', () => {
       );
     });
 
-    it('keeps the voucher only path settling on submission', async () => {
+    it('waits for the owner delivery confirmation before settling a voucher only collaboration', async () => {
       const s = await seed({ rewardType: 'VOUCHER' });
       const res = await submit(s.collaborationId, REELS_URL).expect(200);
+      // 제출로는 끝나지 않고 확인을 기다린다. 낼 돈이 없으니 측정 기간(countingEndsAt)은 없다.
       expect(res.body).toMatchObject({
         id: s.collaborationId,
-        stage: 'SETTLED',
+        stage: 'COUNTING',
         payoutStatus: 'NONE',
       });
-      const row = await collaborationOf(s.collaborationId);
-      expect(row).toMatchObject({ stage: 'SETTLED', submittedUrl: REELS_URL });
-      // 집계할 조회수도 보낼 돈도 없다.
+      expect(await collaborationOf(s.collaborationId)).toMatchObject({
+        stage: 'COUNTING',
+        submittedUrl: REELS_URL,
+        countingEndsAt: null,
+      });
+      // 집계할 조회수도 보낼 돈도 없다. 작업은 48시간 뒤의 납품 자동 확인뿐이다.
       expect(
         scheduler.pending().filter((j) => j.name === 'view-snapshot'),
       ).toEqual([]);
+      expect(jobKeys()).toEqual([`delivery-auto-confirm:${s.collaborationId}`]);
+
+      // 사장님이 납품을 확인하면 그때 끝난다(서비스를 바로 부른다. HTTP 쪽은 deliveries e2e가 본다).
+      await app
+        .get(DeliveriesService)
+        .confirmByCommissioner(s.ownerId, s.collaborationId);
+      expect(await collaborationOf(s.collaborationId)).toMatchObject({
+        stage: 'SETTLED',
+        submittedUrl: REELS_URL,
+      });
       expect(await prisma.settlement.count()).toBe(0);
       expect(await prisma.ledgerEntry.count()).toBe(0);
       expect(jobKeys()).toEqual([]);
@@ -501,18 +516,21 @@ describe('settlements', () => {
       expect(await snapshotsOf(s.collaborationId)).toEqual([]);
     });
 
-    it('tells the store owner once that the content is up', async () => {
+    it('tells the store owner once that the content is up and asks for the delivery confirmation', async () => {
       const s = await seed();
       await submit(s.collaborationId, REELS_URL).expect(200);
       const owner = pushTo(s.ownerId);
-      expect(owner.map((p) => p.body)).toEqual(['모카님이 콘텐츠를 올렸어요.']);
+      // 가게 오퍼는 CONTENT_SUBMITTED 대신 확인 기한(제출 + 48시간, 한국 시간)을 담은 확인 요청이 간다.
+      expect(owner.map((p) => p.body)).toEqual([
+        '모카님이 콘텐츠를 올렸어요. 12월 3일 12시까지 확인해 주세요.',
+      ]);
       const rows = await prisma.notification.findMany({
         where: { userId: s.ownerId },
       });
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({
-        kind: 'CONTENT_SUBMITTED',
-        dedupeKey: `submitted:${s.collaborationId}`,
+        kind: 'DELIVERY_CONFIRM_REQUESTED',
+        dedupeKey: `delivery-requested:${s.collaborationId}`,
         targetKind: 'COLLABORATION',
         targetId: s.collaborationId,
       });
@@ -912,7 +930,9 @@ describe('settlements', () => {
       const s = await seed();
       await submitAndSettle(s, 4320);
       // 계산이 만들어질 때의 알림(확인 요청)이 먼저, 확인 뒤의 정산 알림이 나중이다.
+      // 그 앞에 제출 48시간 뒤의 납품 자동 확인 알림이 있다(돈은 옮기지 않는 알림이다).
       expect(pushTo(s.creatorId).map((p) => p.body)).toEqual([
+        '납품이 확인됐어요.',
         '조회수 집계가 끝났어요. 계산을 확인해 보세요.',
         '정산 43,200원이 다음 주 수요일에 들어와요.',
       ]);

@@ -5,6 +5,7 @@ import {
 } from './sns-platforms-enabled';
 import { plainToInstance, Expose, Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -40,6 +41,7 @@ const BLANK_MEANS_DEFAULT_KEYS = [
   'RATE_LIMIT_IP_PER_MIN',
   'RATE_LIMIT_USER_PER_MIN',
   'NAVER_SEARCH_API',
+  'DELIVERY_CONFIRMATION_ENABLED',
 ] as const;
 const DEV_DEFAULT_REDIS_URL = 'redis://127.0.0.1:6379';
 
@@ -273,6 +275,18 @@ export class Env {
   @Min(0)
   @Max(10)
   TRUST_PROXY_HOPS: number = 0;
+
+  // 납품 확인 후 지급(회의 11-23 협업 규칙)의 스위치. 끄면 링크 제출이 확인 행을 만들지 않고 제공 혜택만은 옛 길(제출 즉시 SETTLED)로 돌아간다.
+  // enableImplicitConversion이 글자 'false'를 참으로 바꾸므로 변환 전의 원래 값(obj)을 읽는다. 알 수 없는 값은 검증에서 거절한다.
+  @Expose()
+  @Transform(({ obj }: { obj: Record<string, unknown> }) => {
+    const raw = obj.DELIVERY_CONFIRMATION_ENABLED;
+    if (raw === 'true' || raw === true) return true;
+    if (raw === 'false' || raw === false) return false;
+    return raw;
+  })
+  @IsBoolean()
+  DELIVERY_CONFIRMATION_ENABLED: boolean = true;
 
   // 요청 수 제한(분당). 값은 소유자가 정했다(결정 16). 통신사 공용 IP(CGNAT)에서 여러 사용자가 한 IP를 쓰므로 IP 기준은 넉넉하다.
   // 로그인한 요청은 IP가 아니라 사용자 ID로 따로 센다.

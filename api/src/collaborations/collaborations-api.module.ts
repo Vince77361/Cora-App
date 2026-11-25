@@ -15,6 +15,7 @@ import { PayoutAccountsModule } from '../payout-accounts/payout-accounts.module'
 import { SettlementsModule } from '../settlements/settlements.module';
 import { StoresModule } from '../stores/stores.module';
 import { TermsModule } from '../terms/terms.module';
+import { DeliveryController } from './delivery.controller';
 import { CancelRequestsRepository } from './cancel-requests.repository';
 import { CollaborationsController } from './collaborations.controller';
 import { CollaborationsModule } from './collaborations.module';
@@ -52,6 +53,7 @@ import { ViewReportController } from './view-report.controller';
   controllers: [
     CollaborationsController,
     SubmissionsController,
+    DeliveryController,
     StoreResultController,
     ViewReportController,
   ],

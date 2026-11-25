@@ -30,6 +30,43 @@ describe('NOTIFICATION_CATALOG', () => {
     }
   });
 
+  it('renders the delivery confirmation request with the deadline in Korean time', () => {
+    // 2026-12-03 03:00 UTC = 한국 12월 3일 12시
+    const dueAt = new Date('2026-12-03T03:00:00.000Z').getTime();
+    expect(render('DELIVERY_CONFIRM_REQUESTED', '하루 한 컵', { dueAt })).toBe(
+      '하루 한 컵님이 콘텐츠를 올렸어요. 12월 3일 12시까지 확인해 주세요.',
+    );
+    expect(NOTIFICATION_CATALOG.DELIVERY_CONFIRM_REQUESTED).toMatchObject({
+      tab: 'COLLABORATION',
+      switch: 'ESSENTIAL',
+      needsActor: true,
+      requiredParams: { dueAt: 'number' },
+    });
+    expect(
+      missingNotifyInputs(
+        'DELIVERY_CONFIRM_REQUESTED',
+        {},
+        { name: '하루 한 컵' },
+      ),
+    ).toEqual(['dueAt']);
+  });
+
+  it('names the store in the delivery confirmed text, and says it plainly when confirmed automatically or by the operator', () => {
+    expect(render('DELIVERY_CONFIRMED', '한그릇 라멘')).toBe(
+      '한그릇 라멘이 납품을 확인했어요.',
+    );
+    expect(render('DELIVERY_CONFIRMED', '모아 스튜디오')).toBe(
+      '모아 스튜디오가 납품을 확인했어요.',
+    );
+    expect(render('DELIVERY_CONFIRMED', null)).toBe('납품이 확인됐어요.');
+    expect(NOTIFICATION_CATALOG.DELIVERY_CONFIRMED).toMatchObject({
+      tab: 'COLLABORATION',
+      switch: 'ESSENTIAL',
+      needsActor: false,
+      requiredParams: {},
+    });
+  });
+
   it('renders the draft submitted text as a pen glyph collaboration alert', () => {
     expect(render('DRAFT_SUBMITTED', '하루 한 컵', { version: 2 })).toBe(
       '하루 한 컵님이 초안 v2을 올렸어요.',
@@ -386,6 +423,8 @@ describe('NOTIFICATION_CATALOG', () => {
     for (const kind of [
       'PAYMENT_FUNDED',
       'CONTENT_SUBMITTED',
+      'DELIVERY_CONFIRM_REQUESTED',
+      'DELIVERY_CONFIRMED',
       'SUBMIT_REMINDER',
       'UNSUBMITTED_ENDED',
       'CANCEL_REQUESTED',

@@ -29,7 +29,10 @@ const NO_DRAFT_POSSIBLE: Record<string, string> = {
   'offers/offers.service.ts': '결제 전 가게 협업 취소',
   'safety/safety.service.ts': '차단으로 끝나는 계약 전 협업',
   'settlements/deadlines.service.ts': '가게 협업의 미제출 환급',
-  'settlements/submissions.service.ts': '가게 협업의 식사권만 즉시 정산',
+  'settlements/deliveries.service.ts':
+    '가게 협업의 납품 확인(제공 혜택만 오퍼의 종료)',
+  'settlements/submissions.service.ts':
+    '납품 확인이 꺼진 때 가게 협업의 식사권만 즉시 정산(옛 길)',
 };
 const CALL = /\b(advance|advanceByOffer|advanceOrConflict|advanceOrFail)\(/;
 const END_STAGE = /'(SETTLED|REFUNDED|CANCELLED|DROPPED)'/;
@@ -77,6 +80,7 @@ describe('collaboration ending sites', () => {
       'ops/ops.service.ts',
       'safety/safety.service.ts',
       'settlements/deadlines.service.ts',
+      'settlements/deliveries.service.ts',
       'settlements/settlements.service.ts',
       'settlements/submissions.service.ts',
       'settlements/view-report.service.ts',

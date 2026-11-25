@@ -61,6 +61,13 @@ export function kstDateString(at: Date): string {
   return new Date(at.getTime() + KST_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+// 그 순간의 한국 시간을 "12월 3일 09시"로. 알림·화면이 기한을 시 단위로 보여 줄 때 쓴다(월·일은 0을 붙이지 않고 시는 두 자리).
+export function kstDateHourLabel(at: Date): string {
+  const shifted = new Date(at.getTime() + KST_OFFSET_MS);
+  const hour = String(shifted.getUTCHours()).padStart(2, '0');
+  return `${shifted.getUTCMonth() + 1}월 ${shifted.getUTCDate()}일 ${hour}시`;
+}
+
 // 그 순간이 속한 한국 시간의 달이 시작하는 1일 0시(UTC 시각). "이번 달"의 경계다.
 export function startOfKstMonth(at: Date): Date {
   const shifted = new Date(at.getTime() + KST_OFFSET_MS);

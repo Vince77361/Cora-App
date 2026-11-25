@@ -1,4 +1,5 @@
 import {
+  kstDateHourLabel,
   kstDateString,
   kstMidnightOfDay,
   kstTimeOnDate,
@@ -192,5 +193,19 @@ describe('kstMidnightOfDay', () => {
     for (const bad of ['', '2026-11', '2026-13-01', '2026-02-30', '20261120']) {
       expect(() => kstMidnightOfDay(bad)).toThrow('YYYY-MM-DD');
     }
+  });
+
+  it('labels a moment as month day and two digit hour in Korean time', () => {
+    // 2026-12-03 00:30 UTC = 한국 09:30
+    expect(kstDateHourLabel(new Date('2026-12-03T00:30:00.000Z'))).toBe(
+      '12월 3일 09시',
+    );
+    // UTC로는 11월 30일이지만 한국은 12월 1일 새벽 2시다.
+    expect(kstDateHourLabel(new Date('2026-11-30T17:00:00.000Z'))).toBe(
+      '12월 1일 02시',
+    );
+    expect(kstDateHourLabel(new Date('2026-11-25T09:59:59.000Z'))).toBe(
+      '11월 25일 18시',
+    );
   });
 });

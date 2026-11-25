@@ -5,6 +5,7 @@ import {
 import {
   autoConfirmJobKey,
   brandHaltJobKey,
+  deliveryAutoConfirmJobKey,
   evidenceHaltJobKey,
   haltJobKeys,
   settleFixedJobKey,
@@ -21,6 +22,7 @@ describe('haltJobKeys', () => {
         settleJobKey('c1'),
         settleFixedJobKey('c1'),
         autoConfirmJobKey('c1'),
+        deliveryAutoConfirmJobKey('c1'),
         evidenceHaltJobKey('c1'),
         brandHaltJobKey('c1'),
         ...submissionDeadlineJobKeys('c1'),
@@ -40,5 +42,9 @@ describe('haltJobKeys', () => {
 
   it('names the brand halt check after the collaboration so it can be cancelled by id', () => {
     expect(brandHaltJobKey('c1')).toBe('brand-halt:c1');
+  });
+
+  it('names the delivery auto confirm job after the collaboration so a halt can cancel it by id', () => {
+    expect(deliveryAutoConfirmJobKey('c1')).toBe('delivery-auto-confirm:c1');
   });
 });
