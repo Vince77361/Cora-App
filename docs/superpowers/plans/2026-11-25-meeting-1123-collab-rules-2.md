@@ -246,6 +246,7 @@ Task 1, 2, 3, 4, 5, 6, 7(e2e·db 시험, 마이그레이션). 허락 전에는 S
   - `testWidgets('shows the server disclaimer under the review notice')`
   - `testWidgets('shows the server disclaimer above the accept button and the pay button')`
   - `testWidgets('hides the line when the config has no disclaimer')`
+  - `testWidgets('shows the terms word as plain text without a link')`(앱에 약관 화면이 없다 — 설계 7.1)
 - [ ] **Step 2** 구현(토큰만). **Step 3** `flutter test` 해당 폴더, `flutter analyze`. **Step 4** 시뮬레이터 라이트·다크(글자 1.3배). **Step 5** 커밋 `feat: 제안·수락·결제 화면에 협업 면책 문구를 보임`
 
 완료 기준: 테스트 통과 출력, 시뮬레이터 확인, 검토 통과.

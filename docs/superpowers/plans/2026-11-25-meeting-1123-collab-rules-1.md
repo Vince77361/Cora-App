@@ -182,8 +182,8 @@
 
 **Files:**
 - Create: `api/src/settlements/deliveries.service.ts`(`requestOnSubmit`, `confirm`, `autoConfirm`), `delivery-rules.ts`(+spec: 상태 전이·권한 순수 함수), `jobs/delivery-auto-confirm.handler.ts`, `api/src/collaborations/delivery.controller.ts`(`POST /collaborations/:id/delivery/confirm`. 또는 `submissions.controller.ts`에 경로 하나)
-- Modify: `api/src/settlements/submissions.service.ts`(제공 혜택만 `FUNDED → COUNTING`, 같은 트랜잭션에서 확인 행, 커밋 뒤 자동 확인 작업, 가게 오퍼는 `DELIVERY_CONFIRM_REQUESTED`), `undoSubmission`(행 정리), `job-keys.ts`(`deliveryAutoConfirmJobKey`, `haltJobKeys`에 추가), `api/src/jobs/job-names.ts`, `settlements.module.ts`(`DeliveriesService`를 export — Task 5b의 읽기 복구와 Task 7의 운영 명령이 쓴다), `api/src/notifications/notification-catalog.ts`, `api/src/config/env.ts`(`DELIVERY_CONFIRMATION_ENABLED`, 기본 true), `api/.env.example`
-- Test: `api/src/settlements/delivery-rules.spec.ts`, `api/test/deliveries.e2e-spec.ts`(새), `api/test/settlements.e2e-spec.ts`, `api/test/keep-endings.e2e-spec.ts`, `api/test/collaborations.e2e-spec.ts`
+- Modify: `api/src/settlements/submissions.service.ts`(제공 혜택만 `FUNDED → COUNTING`, 같은 트랜잭션에서 확인 행, 커밋 뒤 자동 확인 작업, 가게 오퍼는 `DELIVERY_CONFIRM_REQUESTED`), `undoSubmission`(행 정리), `job-keys.ts`(`deliveryAutoConfirmJobKey`, `haltJobKeys`에 추가), `api/src/jobs/job-names.ts`, `settlements.module.ts`(`DeliveriesService`를 export — Task 5b의 읽기 복구와 Task 7의 운영 명령이 쓴다), `api/src/notifications/notification-catalog.ts`, `api/src/config/env.ts`(`DELIVERY_CONFIRMATION_ENABLED`, 기본 true), `api/.env.example`, `api/src/main.ts`(시작 검사 옆 `:15-19`에 꺼져 있으면 경고 한 줄. 설계 R9), 새 `api/src/settlements/delivery-startup.ts`(+spec, `deliveryStartupWarnings(env): string[]` 순수 함수)
+- Test: `api/src/settlements/delivery-rules.spec.ts`, `api/src/settlements/delivery-startup.spec.ts`, `api/test/deliveries.e2e-spec.ts`(새), `api/test/settlements.e2e-spec.ts`, `api/test/keep-endings.e2e-spec.ts`, `api/test/collaborations.e2e-spec.ts`
 
 동작(설계 4.2): 제출 = 확인 행 `PENDING`(`confirm_due_at = 제출 + 48h`). 확인 = `PENDING → CONFIRMED`(조건부) + 제공 혜택만이면 같은 트랜잭션에서 `COUNTING → SETTLED` + `endings.onEnded`; 커밋 뒤 크리에이터 알림, 자동 확인 작업 취소. 자동 확인 작업도 같은 서비스 메서드(`confirmed_by = AUTO`)를 부른다. 스위치가 꺼져 있으면 행을 만들지 않고 제공 혜택만은 옛 길(`FUNDED → SETTLED`).
 
@@ -195,6 +195,7 @@
   - `it('returns 404 to a stranger, 403 to the creator and 409 for a brand contract when confirming')`
   - `it('removes the confirmation row when the submission is undone because jobs failed')`
   - `it('keeps the old voucher only path when delivery confirmation is switched off')`
+  - `delivery-startup.spec.ts`: `it('warns at startup when delivery confirmation is switched off')`, `it('says nothing at startup when delivery confirmation is on')`
 - [ ] **Step 2** 깨지는 기존 시험 고치기(설계 4.8):
   - `settlements.e2e-spec.ts:463` → `it('waits for the owner delivery confirmation before settling a voucher only collaboration')`
   - `keep-endings.e2e-spec.ts:424` → `it('creates completed entries when the delivery of a voucher only offer is confirmed')`
@@ -271,6 +272,8 @@
   - `it('schedules the settle job no earlier than the extended confirmation deadline when fixed cash resumes')`
   - `it('records the decision in the audit log and the ledger only once when run twice')`
   - `it('shows the delivery confirmation line in show')`
+  - `it('notifies the creator once when the operator confirms a disputed delivery')`(`DELIVERY_CONFIRMED`, 설계 4.5)
+  - `it('sends no notification when the operator rejects a disputed delivery')`(`force-refund`와 같다, 설계 4.5)
   - `it('runs resolve-delivery through OpsRunner.execute and logs the collaboration as the target')`(`ops.e2e-spec.ts`의 새 시험은 모두 `OpsRunner.execute`를 거쳐 부른다. 서비스 메서드를 바로 부르지 않는다)
   - `it('maps a store refund after a delivery dispute to HALTED_REFUND')` — **e2e로** 쓴다(`keep-endings.e2e-spec.ts`, 고정 현금 협업): 링크 제출 → 사장님 이의 → `yarn ops resolve-delivery --decision reject`(안에서 `forceRefund` 길을 실제로 지남) → 양쪽 보관함 줄의 사유가 `HALTED_REFUND`. 같은 이름의 `keep-rules.spec.ts` 단위 시험은 규칙 표만 본다. 제공 혜택만 협업의 reject도 같은 사유인지 한 줄 더 본다
   - `it('maps a force refund of a disputed delivery to HALTED_REFUND')`(운영자가 `force-refund`를 바로 쓴 경우, e2e)
