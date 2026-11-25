@@ -331,6 +331,7 @@ export class OpsService {
   }
 
   // 조회수를 읽지 못해 멈춘 협업을 운영자가 확인한 조회수로 정산한다. 지급·환급·알림은 일반 정산과 같다.
+  // 납품 확인 관문(설계 4.3)을 지나지 않는다: 운영자의 명시적 결정이다(설계 4.4). 일반 정산 작업만 관문을 지난다.
   async resumeSettlement(
     collaborationId: string,
     views: number,
@@ -376,6 +377,7 @@ export class OpsService {
   }
 
   // 보관 중인 전액과 수수료를 사장님에게 환급하고 REFUNDED로 끝낸다.
+  // 납품 확인 관문(설계 4.3)을 지나지 않는다(설계 4.4, 운영자의 결정). 돈은 크리에이터가 아니라 사장님에게 가므로 관문이 지킬 것도 없다.
   async forceRefund(
     collaborationId: string,
     actor: OpsActor,
@@ -435,6 +437,7 @@ export class OpsService {
   }
 
   // 보관액 안에서 amount를 크리에이터에게 지급하고 남은 보관액을 사장님에게 환급한 뒤 SETTLED로 끝낸다.
+  // 납품 확인 관문(설계 4.3)을 지나지 않는다: 확인 행이 PENDING·DISPUTED여도 운영자가 정한 금액을 지급한다(설계 4.4, 운영자의 결정).
   async forcePayout(
     collaborationId: string,
     amount: number,

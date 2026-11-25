@@ -129,6 +129,7 @@ function build() {
     null as never,
     null as never,
     new FixedClock(),
+    null as never,
   );
   return { repository, instagram, viewCount, snsMetrics, service };
 }

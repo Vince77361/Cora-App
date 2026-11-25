@@ -15,6 +15,7 @@ import { PushPort } from '../src/integrations/push/push.port';
 import { JobScheduler } from '../src/jobs/job-scheduler';
 import { assertBalanced } from '../src/ledger/ledger-postings';
 import { OpsRunner } from '../src/ops/ops.runner';
+import { SettlementsService } from '../src/settlements/settlements.service';
 import { SettlementFinishService } from '../src/settlements/settlement-finish.service';
 import { ViewReportService } from '../src/settlements/view-report.service';
 import { createOffer } from './helpers/create-offer';
@@ -354,6 +355,43 @@ describe('view report', () => {
         confirmedAt: null,
         confirmedBy: null,
       });
+    });
+
+    it('creates no view report calculation while the delivery is pending', async () => {
+      const s = await seed();
+      await submit(s.collaborationId).expect(200);
+      // 확인 기한이 측정이 끝난 뒤로 밀린 대기(운영 재개의 기한 연장과 같다): 정산 작업은 계산도 만들지 않고 던진다.
+      await prisma.deliveryConfirmation.update({
+        where: { collaborationId: s.collaborationId },
+        data: { confirmDueAt: afterDays(8) },
+      });
+      clock.set(afterDays(7));
+      const ran = await scheduler.runDue(clock.now(), { allowFailures: true });
+      expect(
+        ran.filter((j) => j.status === 'failed').map((j) => j.name),
+      ).toEqual(['settle']);
+      expect(await prisma.settlement.count()).toBe(0);
+      expect(await balanceOf(s.collaborationId, 'ESCROW')).toBe(60000);
+      expect(await balanceOf(s.collaborationId, 'CREATOR_PAYABLE')).toBe(0);
+      // 계산이 없으니 사장님의 확인도 길이 없다.
+      await confirm(s.collaborationId).expect(409);
+      expect(await settleLines(s.collaborationId)).toHaveLength(0);
+
+      // 기한이 지난 뒤 다시 돈 작업이 자동 확인하고 계산을 만든다(돈은 아직 그대로).
+      clock.set(afterDays(8, 1));
+      await app
+        .get(SettlementsService)
+        .settle(s.collaborationId, `settle:${s.collaborationId}`);
+      expect(await settlementOf(s.collaborationId)).toMatchObject({
+        status: 'UNCONFIRMED',
+        finalViews: 12500,
+      });
+      expect(
+        await prisma.deliveryConfirmation.findUniqueOrThrow({
+          where: { collaborationId: s.collaborationId },
+        }),
+      ).toMatchObject({ status: 'CONFIRMED', confirmedBy: 'AUTO' });
+      expect(await balanceOf(s.collaborationId, 'CREATOR_PAYABLE')).toBe(0);
     });
 
     it('tells the app that this report belongs to a store offer', async () => {

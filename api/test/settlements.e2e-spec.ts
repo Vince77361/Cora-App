@@ -134,6 +134,17 @@ describe('settlements', () => {
     await scheduler.runDue(clock.now());
     await confirmAsOwner(s.collaborationId);
   }
+  // 사장님이 납품을 이미 확인한 상태로 만든다(확인 행 CONFIRMED). 시계를 7일 보내지 않고 정산 작업을 바로 돌리는 시험이 관문(설계 4.3)을 지나게 한다.
+  // 알림·작업 같은 부수 효과 없이 행만 바꿔, 시험이 보려는 조회수·캡처 흐름을 건드리지 않는다.
+  const confirmDeliveryRow = (id: string) =>
+    prisma.deliveryConfirmation.updateMany({
+      where: { collaborationId: id },
+      data: {
+        status: 'CONFIRMED',
+        confirmedAt: clock.now(),
+        confirmedBy: 'COMMISSIONER',
+      },
+    });
   const settleJob = (id: string) =>
     ({ name: 'settle', payload: { collaborationId: id } }) as const;
   const pushTo = (userId: string) =>
@@ -847,6 +858,172 @@ describe('settlements', () => {
       expect(await accountOf(s.collaborationId, 'ESCROW')).toBe(30000);
     });
 
+    describe('delivery gate', () => {
+      const FIXED = { rewardType: 'FIXED_ONLY', fixedCash: 30000 } as const;
+      const payableOf = (id: string) =>
+        prisma.ledgerEntry.count({
+          where: {
+            collaborationId: id,
+            debitAccount: 'ESCROW',
+            creditAccount: 'CREATOR_PAYABLE',
+          },
+        });
+      const rowOf = (id: string) =>
+        prisma.deliveryConfirmation.findUniqueOrThrow({
+          where: { collaborationId: id },
+        });
+      // 제출 직후의 대기 행의 기한을 뒤로 민다(운영 재개의 기한 연장과 같다). 자동 확인 작업은 잠근 뒤 기한을 다시 봐 아무 일도 하지 않는다.
+      const extendDeliveryDue = (id: string, at: Date) =>
+        prisma.deliveryConfirmation.update({
+          where: { collaborationId: id },
+          data: { confirmDueAt: at },
+        });
+      // 납품 자동 확인 작업이 빠진 것을 흉내 낸다(Redis 유실, 재시도 소진).
+      const dropAutoConfirmJob = (id: string) =>
+        scheduler.cancel(`delivery-auto-confirm:${id}`);
+
+      it('does not settle fixed cash before the delivery is confirmed', async () => {
+        const s = await seed(FIXED);
+        await submit(s.collaborationId, REELS_URL).expect(200);
+        await extendDeliveryDue(
+          s.collaborationId,
+          new Date(T0.getTime() + 8 * DAY),
+        );
+        clock.set(new Date(T0.getTime() + 7 * DAY));
+        await expect(
+          app
+            .get(SettlementsService)
+            .settle(s.collaborationId, `settle:${s.collaborationId}`),
+        ).rejects.toThrow();
+        expect((await collaborationOf(s.collaborationId)).stage).toBe(
+          'COUNTING',
+        );
+        expect(await prisma.settlement.count()).toBe(0);
+        expect(await payableOf(s.collaborationId)).toBe(0);
+        expect(await prisma.payout.count()).toBe(0);
+        expect(await accountOf(s.collaborationId, 'ESCROW')).toBe(30000);
+        expect((await rowOf(s.collaborationId)).status).toBe('PENDING');
+      });
+
+      it('auto confirms an overdue pending delivery inside the settle job and then settles', async () => {
+        const s = await seed(FIXED);
+        await submit(s.collaborationId, REELS_URL).expect(200);
+        await dropAutoConfirmJob(s.collaborationId);
+        clock.set(new Date(T0.getTime() + 7 * DAY));
+        await scheduler.runDue(clock.now());
+        expect(await rowOf(s.collaborationId)).toMatchObject({
+          status: 'CONFIRMED',
+          confirmedBy: 'AUTO',
+          confirmedAt: clock.now(),
+        });
+        expect((await collaborationOf(s.collaborationId)).stage).toBe(
+          'SETTLED',
+        );
+        expect(await payableOf(s.collaborationId)).toBe(1);
+        expect(await accountOf(s.collaborationId, 'CREATOR_PAYABLE')).toBe(
+          30000,
+        );
+        expect(await prisma.payout.count()).toBe(1);
+        // 크리에이터에게 납품 확인 알림이 한 번 나간다(자동 확인 작업이 했을 때와 같다).
+        expect(
+          await prisma.notification.count({
+            where: { kind: 'DELIVERY_CONFIRMED' },
+          }),
+        ).toBe(1);
+      });
+
+      it('retries the settle job when the delivery is pending and not yet due', async () => {
+        const s = await seed(FIXED);
+        await submit(s.collaborationId, REELS_URL).expect(200);
+        const newDue = new Date(T0.getTime() + 8 * DAY);
+        await extendDeliveryDue(s.collaborationId, newDue);
+        clock.set(new Date(T0.getTime() + 7 * DAY));
+        const ran = await scheduler.runDue(clock.now(), {
+          allowFailures: true,
+        });
+        // 던진 작업은 실패로 남아 큐가 다시 시도한다. 마지막 시도라면 운영자에게 알린다.
+        const failed = ran.filter((j) => j.status === 'failed');
+        expect(failed.map((j) => j.name)).toEqual(['settle']);
+        expect(alert).toHaveBeenCalledWith(
+          expect.objectContaining({
+            subject: expect.stringContaining('납품 확인') as string,
+          }),
+        );
+        expect(await payableOf(s.collaborationId)).toBe(0);
+
+        // 기한이 지난 뒤 다시 돈 작업은 자동 확인하고 정산한다.
+        clock.set(new Date(newDue.getTime() + MINUTE));
+        await app
+          .get(SettlementsService)
+          .settle(s.collaborationId, `settle:${s.collaborationId}`);
+        expect(await rowOf(s.collaborationId)).toMatchObject({
+          status: 'CONFIRMED',
+          confirmedBy: 'AUTO',
+        });
+        expect(await payableOf(s.collaborationId)).toBe(1);
+      });
+
+      it('settles a collaboration submitted before this change without a confirmation row as before', async () => {
+        const s = await seed(FIXED);
+        await submit(s.collaborationId, REELS_URL).expect(200);
+        // 배포 전에 제출한 협업은 확인 행도 자동 확인 작업도 없다.
+        await prisma.deliveryConfirmation.delete({
+          where: { collaborationId: s.collaborationId },
+        });
+        await dropAutoConfirmJob(s.collaborationId);
+        clock.set(new Date(T0.getTime() + 7 * DAY));
+        await scheduler.runDue(clock.now());
+        expect((await collaborationOf(s.collaborationId)).stage).toBe(
+          'SETTLED',
+        );
+        expect(await payableOf(s.collaborationId)).toBe(1);
+        expect(await accountOf(s.collaborationId, 'CREATOR_PAYABLE')).toBe(
+          30000,
+        );
+        expect(
+          await prisma.deliveryConfirmation.count({
+            where: { collaborationId: s.collaborationId },
+          }),
+        ).toBe(0);
+      });
+
+      it('does nothing for a collaboration halted by a delivery dispute', async () => {
+        const s = await seed(FIXED);
+        await submit(s.collaborationId, REELS_URL).expect(200);
+        await app
+          .get(DeliveriesService)
+          .dispute(s.ownerId, s.collaborationId, { reason: 'LINK_BROKEN' });
+        expect((await collaborationOf(s.collaborationId)).stage).toBe('HALTED');
+        // 때가 된 작업이 돌아도 조용히 끝난다(실패 없음).
+        clock.set(new Date(T0.getTime() + 8 * DAY));
+        await scheduler.runDue(clock.now());
+        expect((await collaborationOf(s.collaborationId)).stage).toBe('HALTED');
+        expect(await payableOf(s.collaborationId)).toBe(0);
+        expect(await accountOf(s.collaborationId, 'ESCROW')).toBe(30000);
+
+        // 방어: 운영 재개 등으로 단계가 COUNTING으로 돌아와도 이의 행이 있으면 돈은 나가지 않고 작업은 조용히 끝난다.
+        await prisma.collaboration.update({
+          where: { id: s.collaborationId },
+          data: {
+            stage: 'COUNTING',
+            haltedReason: null,
+            stageBeforeHalt: null,
+          },
+        });
+        await expect(
+          app
+            .get(SettlementsService)
+            .settle(s.collaborationId, `settle:${s.collaborationId}`),
+        ).resolves.toBeUndefined();
+        expect((await collaborationOf(s.collaborationId)).stage).toBe(
+          'COUNTING',
+        );
+        expect(await payableOf(s.collaborationId)).toBe(0);
+        expect(await prisma.settlement.count()).toBe(0);
+        expect((await rowOf(s.collaborationId)).status).toBe('DISPUTED');
+      });
+    });
+
     it('settles a fixed cash only collaboration on the day the period ends', async () => {
       const s = await seed({ rewardType: 'FIXED_ONLY', fixedCash: 30000 });
       await submitAndSettle(s, 'ignored');
@@ -1284,6 +1461,7 @@ describe('settlements', () => {
       await submit(s.collaborationId, `${REELS_URL}?views=unavailable`).expect(
         200,
       );
+      await confirmDeliveryRow(s.collaborationId);
       const job = settleJob(s.collaborationId);
       await scheduler.registry.run(job.name, job.payload);
       expect((await collaborationOf(s.collaborationId)).stage).toBe('COUNTING');
@@ -1854,6 +2032,7 @@ describe('settlements', () => {
       await submit(s.collaborationId, `${REELS_URL}?views=unavailable`).expect(
         200,
       );
+      await confirmDeliveryRow(s.collaborationId);
       await scheduler.registry.run('settle', settlePayload(s.collaborationId));
       const payload = { collaborationId: s.collaborationId };
       jest
@@ -2070,6 +2249,7 @@ describe('settlements', () => {
       await submit(s.collaborationId, `${REELS_URL}?views=unavailable`).expect(
         200,
       );
+      await confirmDeliveryRow(s.collaborationId);
       await scheduler.registry.run('settle', settlePayload(s.collaborationId));
       const payload = { collaborationId: s.collaborationId };
       alert.mockRejectedValueOnce(new Error('mail down'));
@@ -2105,6 +2285,7 @@ describe('settlements', () => {
       await submit(s.collaborationId, `${REELS_URL}?views=unavailable`).expect(
         200,
       );
+      await confirmDeliveryRow(s.collaborationId);
       await scheduler.registry.run('settle', settlePayload(s.collaborationId));
       const payload = { collaborationId: s.collaborationId };
       jest

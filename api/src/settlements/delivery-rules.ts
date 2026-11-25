@@ -100,3 +100,20 @@ export function decideDeliveryDispute(input: {
     ? 'ok'
     : 'conflict';
 }
+
+// 정산 관문(설계 4.3)이 확인 행 하나를 보고 내리는 판정. 돈을 옮기기 전에 한 번 본다.
+// - 행 없음: 확인된 것으로 본다(배포 전에 제출한 협업, 되돌리기 스위치를 껐을 때).
+// - CONFIRMED: 진행. PENDING + 기한 지남: 정산 작업이 그 자리에서 자동 확인한 뒤 다시 본다(자동 확인 작업이 빠져도 돈이 묶이지 않게).
+// - PENDING + 기한 전: 기다린다(던져서 큐가 다시 시도하게 한다).
+// - DISPUTED: 막는다. 협업이 HALTED라 보통 단계에서 먼저 걸러지지만, 운영 재개 등으로 단계가 COUNTING으로 돌아와도 돈은 나가지 않는다.
+export type DeliveryGate = 'proceed' | 'auto_confirm' | 'wait' | 'blocked';
+
+export function deliveryGateOf(
+  row: { status: DeliveryStatus; confirmDueAt: Date } | null,
+  now: Date,
+): DeliveryGate {
+  if (!row) return 'proceed';
+  if (row.status === 'CONFIRMED') return 'proceed';
+  if (row.status === 'DISPUTED') return 'blocked';
+  return isDeliveryOverdue(row, now) ? 'auto_confirm' : 'wait';
+}

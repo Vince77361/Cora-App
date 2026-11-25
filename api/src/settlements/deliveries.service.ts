@@ -11,7 +11,7 @@ import { Clock } from '../common/clock';
 import { AppError } from '../common/errors/app-error';
 import { OperatorAlertPort } from '../integrations/operator-alert/operator-alert.port';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
-import { JobScheduler } from '../jobs/job-scheduler';
+import { JobRunContext, JobScheduler } from '../jobs/job-scheduler';
 import { NotificationsService } from '../notifications/notifications.service';
 import { StoresService } from '../stores/stores.service';
 import { DeliveriesRepository } from './deliveries.repository';
@@ -19,6 +19,7 @@ import {
   decideDeliveryConfirm,
   decideDeliveryDispute,
   deliveryConfirmDueAt,
+  deliveryGateOf,
   isDeliveryOverdue,
   isOverduePending,
   requestsDeliveryConfirmation,
@@ -192,6 +193,63 @@ export class DeliveriesService {
       }
     }
     return settled;
+  }
+
+  // 정산 관문(설계 4.3): 돈을 옮기는 정산 작업이 장부 줄을 만들기 전에 부른다. 'proceed'일 때만 돈을 옮겨도 된다.
+  // - 확인 행 없음(배포 전에 제출한 협업, 스위치를 껐을 때)과 CONFIRMED는 'proceed'.
+  // - 기한이 지난 PENDING은 이 자리에서 autoConfirm(자동 확인 작업과 같은 메서드, AUTO)으로 풀고 행을 다시 읽어 판정한다:
+  //   자동 확인 작업이 빠졌거나 실패해도 돈이 묶이지 않고, 사장님 확인과 겹쳐 졌어도(행이 이미 CONFIRMED) 'proceed'다.
+  // - 기한 전 PENDING은 던진다: 큐가 다시 시도한다(정상 흐름에서는 생기지 않는다. 48시간 < 7일, 운영 재개의 기한 연장 뒤에는
+  //   정산 작업을 새 기한 이후로 올린다). 마지막 시도에서도 던지게 되면 운영자에게 알린다(작업이 끝나면 돈은 보관에 남는다).
+  // - DISPUTED는 'blocked'다: 호출한 쪽은 돈을 옮기지 않고 작업을 조용히 끝낸다(멈춘 협업을 단계가 걸러내는 것과 같다).
+  //   이의가 걸리면 협업이 같은 트랜잭션에서 HALTED가 되어 보통 이 줄에 오지 않지만, 운영 재개 등으로 단계가 COUNTING으로 돌아와도
+  //   이의 행은 resolve-delivery만 풀 수 있으므로 돈이 나가지 않게 여기서 한 번 더 막는다.
+  // 판정이 'proceed'면 돈을 옮기는 트랜잭션 전에 한 번만 읽어도 된다: 행은 CONFIRMED → 다른 상태로 돌아가지 않고, 확인 행은
+  // 링크 제출 때만 만들어지므로 행 없음 → 있음으로 바뀌지도 않는다(상태가 한쪽으로만 간다).
+  // 운영 명령(resume-settlement, force-payout, force-refund)은 이 관문을 지나지 않는다: 운영자의 명시적 결정이다(설계 4.4).
+  async assertDeliveryConfirmed(
+    collaborationId: string,
+    context?: JobRunContext,
+  ): Promise<'proceed' | 'blocked'> {
+    let gate = deliveryGateOf(
+      await this.repository.find(collaborationId),
+      this.clock.now(),
+    );
+    if (gate === 'auto_confirm') {
+      await this.autoConfirm(collaborationId);
+      // 사장님 확인이 먼저 이겼다면 CONFIRMED, 이의가 먼저였다면 DISPUTED다. 다시 읽은 행으로만 판정한다.
+      gate = deliveryGateOf(
+        await this.repository.find(collaborationId),
+        this.clock.now(),
+      );
+    }
+    if (gate === 'proceed') return 'proceed';
+    if (gate === 'blocked') {
+      this.logger.warn(
+        `납품 이의가 걸린 협업은 정산하지 않아요: ${collaborationId}`,
+      );
+      return 'blocked';
+    }
+    // 'wait', 또는 자동 확인이 졌는데도 아직 PENDING(협업이 집계 중이 아니게 된 경우): 던져서 큐가 다시 시도하게 한다.
+    if (context?.finalAttempt) {
+      await this.alertGateStuck(collaborationId);
+    }
+    throw new Error('납품 확인이 끝나지 않아 아직 정산할 수 없어요.');
+  }
+
+  // 정산 관문이 마지막 시도까지 풀리지 않았다. 돈은 보관에 그대로 있으므로 운영자가 확인할 수 있게만 알린다(실패해도 던지지 않는다).
+  private async alertGateStuck(collaborationId: string): Promise<void> {
+    try {
+      await this.operatorAlert.alert({
+        subject:
+          '[Cora] 납품 확인이 끝나지 않아 정산이 멈췄어요. 확인해 주세요.',
+        body: `협업 ID: ${collaborationId}`,
+      });
+    } catch (error) {
+      this.logger.error(
+        `운영자 알림을 보내지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
+      );
+    }
   }
 
   // delivery-auto-confirm 작업과 정산 관문·읽을 때 확인이 부르는 같은 길(confirmed_by = AUTO).

@@ -3,6 +3,7 @@ import {
   DELIVERY_CONFIRM_HOURS,
   deliveryConfirmDueAt,
   decideDeliveryDispute,
+  deliveryGateOf,
   isDeliveryOverdue,
   isOverduePending,
   requestsDeliveryConfirmation,
@@ -190,5 +191,37 @@ describe('decideDeliveryDispute', () => {
         }),
       ).toBe('conflict');
     }
+  });
+});
+
+describe('deliveryGateOf', () => {
+  const due = new Date('2026-12-03T03:00:00.000Z');
+  const row = (status: 'PENDING' | 'CONFIRMED' | 'DISPUTED') => ({
+    status,
+    confirmDueAt: due,
+  });
+
+  it('treats a collaboration without a confirmation row as confirmed', () => {
+    expect(deliveryGateOf(null, due)).toBe('proceed');
+  });
+
+  it('lets a confirmed delivery through whatever the clock says', () => {
+    expect(deliveryGateOf(row('CONFIRMED'), new Date(0))).toBe('proceed');
+  });
+
+  it('asks to confirm in place once the pending deadline has passed and waits before it', () => {
+    expect(deliveryGateOf(row('PENDING'), due)).toBe('auto_confirm');
+    expect(deliveryGateOf(row('PENDING'), new Date(due.getTime() + 1))).toBe(
+      'auto_confirm',
+    );
+    expect(deliveryGateOf(row('PENDING'), new Date(due.getTime() - 1))).toBe(
+      'wait',
+    );
+  });
+
+  it('blocks a disputed delivery even long after the deadline', () => {
+    expect(deliveryGateOf(row('DISPUTED'), new Date(due.getTime() + 9e9))).toBe(
+      'blocked',
+    );
   });
 });

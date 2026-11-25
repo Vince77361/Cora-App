@@ -60,6 +60,7 @@ import { pickFinalViews, settleReward } from './settlement-math';
 import { rewardOf, SettlementReward } from './settlement-reward';
 import { SettlementsRepository } from './settlements.repository';
 import { isViewCountUnreadable } from './unreadable-rule';
+import { DeliveriesService } from './deliveries.service';
 import { ViewReportService } from './view-report.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -84,6 +85,7 @@ export class SettlementsService {
     private readonly viewReport: ViewReportService,
     private readonly endings: CollaborationEndingsService,
     private readonly clock: Clock,
+    private readonly deliveries: DeliveriesService,
   ) {}
 
   // 크리에이터의 정산 내역(지갑)이 읽는 값. 쓰지 않는다.
@@ -146,6 +148,17 @@ export class SettlementsService {
       if (
         collaboration.kind === 'BRAND_CONTRACT' &&
         !hasViewPay(await rewardOf(collaboration, this.repository))
+      ) {
+        return;
+      }
+      // 정산 관문(설계 4.3): 납품 확인이 끝난 협업만 계산·정산으로 간다. 기한이 지난 대기는 여기서 자동 확인하고, 기한 전이면 던져 큐가
+      // 다시 시도한다. 이의가 걸린 협업은 돈을 옮기지 않고 조용히 끝낸다(운영 재개로 단계가 COUNTING으로 돌아와도 막는다).
+      // 이미 만들어진 계산(캡처 자료)을 이어서 알리는 길보다 먼저 본다: 확인 전에는 어떤 길도 돈 쪽으로 가지 않게 한다.
+      if (
+        (await this.deliveries.assertDeliveryConfirmed(
+          collaborationId,
+          context,
+        )) === 'blocked'
       ) {
         return;
       }
@@ -279,6 +292,16 @@ export class SettlementsService {
     key: string,
     context?: JobRunContext,
   ): Promise<'settled' | 'calculated' | 'waiting' | 'halted' | 'gone'> {
+    // settle이 이미 관문을 지났지만, 이 함수가 돈(고정 현금 한 걸음 정산)과 계산 만들기로 가는 유일한 문이라 여기서도 막는다:
+    // 앞 호출이 어떻게 바뀌어도 확인 전에는 장부 줄도 계산도 만들지 않는다(행은 한쪽으로만 가서 한 번 더 읽어도 비용뿐이다).
+    if (
+      (await this.deliveries.assertDeliveryConfirmed(
+        collaboration.id,
+        context,
+      )) === 'blocked'
+    ) {
+      return 'halted';
+    }
     const reward = await rewardOf(collaboration, this.repository);
     const measuring = measurementStageOf(collaboration.kind);
     const lastDay = measurementDaysOf(collaboration);
