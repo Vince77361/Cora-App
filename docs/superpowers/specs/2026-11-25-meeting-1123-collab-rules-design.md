@@ -280,7 +280,12 @@ CREATE TYPE "delivery_dispute_reason" AS ENUM ('LINK_BROKEN', 'NOT_AS_AGREED', '
 CREATE TABLE "delivery_confirmations" (...);                                -- 4.2
 ALTER TABLE "delivery_confirmations" ENABLE ROW LEVEL SECURITY;             -- 정책 없음
 ALTER TABLE "delivery_confirmations" ADD CONSTRAINT ... CHECK (char_length("dispute_note") <= 200);
+-- 새 알림 종류(4.5). notification_kind는 Postgres enum이다(schema.prisma:983-1026). 값 추가만 하고 같은 마이그레이션 안에서 이 값을 쓰지 않는다.
+ALTER TYPE "notification_kind" ADD VALUE 'DELIVERY_CONFIRM_REQUESTED';
+ALTER TYPE "notification_kind" ADD VALUE 'DELIVERY_CONFIRMED';
 ```
+
+- enum 값 추가는 기존 `20261122143214_draft_reminder_notifications/migration.sql:3-4`와 같은 방식이다 [코드] (교차 검토 I-1).
 
 - 기존 행은 바꾸지 않는다(백필 없음). `delivery_due_date`가 NULL인 판본은 지금 규칙.
 - `collaborations.terms` JSON 사본에 `deliveryDueDate`가 없으면 NULL로 읽는다(`readTerms`가 옛 사본을 읽는 길과 같다 [코드] `stores/reward-terms.ts`).

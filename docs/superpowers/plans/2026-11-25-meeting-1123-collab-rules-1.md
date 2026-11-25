@@ -32,6 +32,7 @@
 | enum `delivery_status` | `PENDING`, `CONFIRMED`, `DISPUTED` |
 | enum `delivery_dispute_reason` | `LINK_BROKEN`, `NOT_AS_AGREED`, `POST_REMOVED`, `OTHER` |
 | 새 표 `delivery_confirmations` | `id`, `collaboration_id`(유일, FK), `status`, `confirm_due_at`, `confirmed_at`, `confirmed_by`(`settlement_confirmer`), `dispute_reason`, `dispute_note`(CHECK ≤ 200자), `disputed_at`, `created_at`, `updated_at`, `deleted_at`. **RLS 켬, 정책 없음** |
+| enum `notification_kind` | 값 추가 `DELIVERY_CONFIRM_REQUESTED`, `DELIVERY_CONFIRMED`(`ALTER TYPE "notification_kind" ADD VALUE …`, 기존 `20261122143214_draft_reminder_notifications`와 같은 방식. 같은 마이그레이션 안에서 그 값을 쓰지 않는다) |
 | 백필 | 없음. 옛 협업은 행이 없고 "확인됨"으로 본다 |
 
 - 직접 SQL에 `public.`을 쓰지 않는다.
@@ -101,7 +102,7 @@
 ### Task 1: 서버 — 스키마와 마이그레이션
 
 **Files:**
-- Modify: `api/prisma/schema.prisma`(`OfferVersion.deliveryDueDate`, `DeliveryConfirmation` 모델, enum 둘, `Collaboration.deliveryConfirmation` 관계)
+- Modify: `api/prisma/schema.prisma`(`OfferVersion.deliveryDueDate`, `DeliveryConfirmation` 모델, enum 둘, `Collaboration.deliveryConfirmation` 관계, `NotificationKind`에 `DELIVERY_CONFIRM_REQUESTED`·`DELIVERY_CONFIRMED`)
 - Create: `api/prisma/migrations/<ts>_delivery_confirmation/migration.sql`
 - Test: `api/test/db/delivery-confirmation.db-spec.ts`
 
@@ -110,6 +111,7 @@
   - `it('allows one delivery confirmation per collaboration')`
   - `it('rejects a dispute note longer than 200 characters')`
   - `it('enables row level security on delivery_confirmations without policies')`(기존 `rls.db-spec.ts` 방식)
+  - `it('accepts the two delivery notification kinds')`(`notifications` 행에 두 값을 넣어 본다)
 - [ ] **Step 2** 스키마·SQL 작성(설계 4.9). `public.` 금지.
 - [ ] **Step 3** `yarn prisma generate`(DB 안 씀), 타입 검사. 허락 뒤 조율 세션이 `yarn prisma migrate deploy`로 적용하고 `yarn test:db -- delivery-confirmation`. `migrate dev` 금지.
 - [ ] **Step 4** 커밋 `feat: 합의 납품일 칸과 납품 확인 표를 더함`
