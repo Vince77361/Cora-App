@@ -14,6 +14,7 @@ class FeaturedPostModel {
   /// Returns a new [FeaturedPostModel] instance.
   FeaturedPostModel({
     required this.caption,
+    required this.hidden,
     required this.id,
     required this.instagramMediaId,
     required this.kind,
@@ -24,6 +25,9 @@ class FeaturedPostModel {
   });
 
   String? caption;
+
+  /// 대표 게시물 한도(3개)를 넘는 옛 게시물이면 true. 본인 목록에서만 true가 될 수 있고, 남에게는 보이지 않는다.
+  bool hidden;
 
   String id;
 
@@ -39,7 +43,6 @@ class FeaturedPostModel {
   String photoUrl;
 
   /// Minimum value: 1
-  /// Maximum value: 4
   int position;
 
   FeaturedPostSource source_;
@@ -49,6 +52,7 @@ class FeaturedPostModel {
       identical(this, other) ||
       other is FeaturedPostModel &&
           other.caption == caption &&
+          other.hidden == hidden &&
           other.id == id &&
           other.instagramMediaId == instagramMediaId &&
           other.kind == kind &&
@@ -61,6 +65,7 @@ class FeaturedPostModel {
   int get hashCode =>
       // ignore: unnecessary_parenthesis
       (caption == null ? 0 : caption!.hashCode) +
+      (hidden.hashCode) +
       (id.hashCode) +
       (instagramMediaId == null ? 0 : instagramMediaId!.hashCode) +
       (kind.hashCode) +
@@ -71,7 +76,7 @@ class FeaturedPostModel {
 
   @override
   String toString() =>
-      'FeaturedPostModel[caption=$caption, id=$id, instagramMediaId=$instagramMediaId, kind=$kind, mediaUrl=$mediaUrl, photoUrl=$photoUrl, position=$position, source_=$source_]';
+      'FeaturedPostModel[caption=$caption, hidden=$hidden, id=$id, instagramMediaId=$instagramMediaId, kind=$kind, mediaUrl=$mediaUrl, photoUrl=$photoUrl, position=$position, source_=$source_]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -80,6 +85,7 @@ class FeaturedPostModel {
     } else {
       json[r'caption'] = null;
     }
+    json[r'hidden'] = this.hidden;
     json[r'id'] = this.id;
     if (this.instagramMediaId != null) {
       json[r'instagramMediaId'] = this.instagramMediaId;
@@ -107,6 +113,10 @@ class FeaturedPostModel {
       assert(() {
         assert(json.containsKey(r'caption'),
             'Required key "FeaturedPostModel[caption]" is missing from JSON.');
+        assert(json.containsKey(r'hidden'),
+            'Required key "FeaturedPostModel[hidden]" is missing from JSON.');
+        assert(json[r'hidden'] != null,
+            'Required key "FeaturedPostModel[hidden]" has a null value in JSON.');
         assert(json.containsKey(r'id'),
             'Required key "FeaturedPostModel[id]" is missing from JSON.');
         assert(json[r'id'] != null,
@@ -138,6 +148,7 @@ class FeaturedPostModel {
 
       return FeaturedPostModel(
         caption: mapValueOfType<String>(json, r'caption'),
+        hidden: mapValueOfType<bool>(json, r'hidden')!,
         id: mapValueOfType<String>(json, r'id')!,
         instagramMediaId: mapValueOfType<String>(json, r'instagramMediaId'),
         kind: FeaturedPostKind.fromJson(json[r'kind'])!,
@@ -202,6 +213,7 @@ class FeaturedPostModel {
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
     'caption',
+    'hidden',
     'id',
     'instagramMediaId',
     'kind',

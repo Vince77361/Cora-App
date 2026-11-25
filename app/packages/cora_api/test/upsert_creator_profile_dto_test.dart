@@ -16,6 +16,11 @@ void main() {
   // final instance = UpsertCreatorProfileDto();
 
   group('test UpsertCreatorProfileDto', () {
+    // String bio
+    test('to test the property `bio`', () async {
+      // TODO
+    });
+
     // 더는 읽지 않아요. 카드 첫 장은 대표 게시물(PUT /creators/me/featured-posts)의 1번이에요.
     // String cardHeadline
     test('to test the property `cardHeadline`', () async {
@@ -44,12 +49,24 @@ void main() {
       // TODO
     });
 
+    // 지역 상관없음. true면 regionSido·regionSigungu를 함께 보낼 수 없어요.
+    // bool nationwide (default value: false)
+    test('to test the property `nationwide`', () async {
+      // TODO
+    });
+
+    // 네이버 블로그 아이디(영소문자·숫자·-·_ 4~20자).
+    // String naverBlogId
+    test('to test the property `naverBlogId`', () async {
+      // TODO
+    });
+
     // String photoPath
     test('to test the property `photoPath`', () async {
       // TODO
     });
 
-    // 시·도 고정 목록(SIDO_LIST) 중 하나.
+    // 시·도 고정 목록(SIDO_LIST) 중 하나. 전국(nationwide)이 아니면 필수예요.
     // String regionSido
     test('to test the property `regionSido`', () async {
       // TODO

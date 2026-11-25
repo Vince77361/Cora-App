@@ -38,6 +38,7 @@ const _creatorCard = {
       'mediaUrl': 'https://x/p1.jpg',
       'caption': '한 줄 1',
       'instagramMediaId': null,
+      'hidden': false,
     },
   ],
   'reasons': ['FIELD', 'TRIAL'],

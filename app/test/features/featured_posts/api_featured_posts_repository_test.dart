@@ -29,6 +29,7 @@ Map<String, Object?> _model(
   'mediaUrl': 'https://x.supabase.co/storage/v1/object/public/photos/$id.jpg',
   'caption': caption,
   'instagramMediaId': mediaId,
+  'hidden': false,
 };
 
 Map<String, dynamic> _body(http.BaseRequest request) =>

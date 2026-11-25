@@ -38,11 +38,18 @@ void main() {
       // TODO
     });
 
+    // 지역 상관없음. true면 시·도·구·군은 null.
+    // bool nationwide
+    test('to test the property `nationwide`', () async {
+      // TODO
+    });
+
     // String photoUrl
     test('to test the property `photoUrl`', () async {
       // TODO
     });
 
+    // 전국(nationwide)이면 null.
     // String regionSido
     test('to test the property `regionSido`', () async {
       // TODO

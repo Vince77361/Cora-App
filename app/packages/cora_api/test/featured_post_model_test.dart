@@ -21,6 +21,12 @@ void main() {
       // TODO
     });
 
+    // 대표 게시물 한도(3개)를 넘는 옛 게시물이면 true. 본인 목록에서만 true가 될 수 있고, 남에게는 보이지 않는다.
+    // bool hidden
+    test('to test the property `hidden`', () async {
+      // TODO
+    });
+
     // String id
     test('to test the property `id`', () async {
       // TODO

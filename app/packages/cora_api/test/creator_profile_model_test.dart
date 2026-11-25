@@ -16,6 +16,11 @@ void main() {
   // final instance = CreatorProfileModel();
 
   group('test CreatorProfileModel', () {
+    // String bio
+    test('to test the property `bio`', () async {
+      // TODO
+    });
+
     // 대표 게시물 1번의 한 줄. 대표 게시물이 없으면 null.
     // String cardHeadline
     test('to test the property `cardHeadline`', () async {
@@ -55,11 +60,24 @@ void main() {
       // TODO
     });
 
+    // 지역 상관없음. true면 시·도·구·군은 null.
+    // bool nationwide
+    test('to test the property `nationwide`', () async {
+      // TODO
+    });
+
+    // 네이버 블로그 아이디.
+    // String naverBlogId
+    test('to test the property `naverBlogId`', () async {
+      // TODO
+    });
+
     // String photoUrl
     test('to test the property `photoUrl`', () async {
       // TODO
     });
 
+    // 전국(nationwide)이면 null.
     // String regionSido
     test('to test the property `regionSido`', () async {
       // TODO

@@ -12,19 +12,29 @@ import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shadows.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
+import '../../../../core/ui/cora_network_photo.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_step_header.dart';
 import '../../../featured_posts/presentation/featured_posts_text.dart';
 import '../../../featured_posts/presentation/viewmodels/featured_posts_view_model.dart';
+import '../../domain/blog_id.dart';
+import '../creator_profile_text.dart';
 import '../viewmodels/creator_profile_setup_view_model.dart';
+
+// 소개 글 길이. 서버의 `MAX_BIO_CHARS`와 같다.
+const _bioMaxLength = 100;
 
 /// 크리에이터 최소 프로필 만들기. 이 화면은 기획 캔버스에 없다. 모양은 가장 가까운 화면인
 /// NEditProfile(원형 사진, `사진 바꾸기` 버튼)과 NStoreLink(제목, 입력 칸, 아래 버튼)를 따른다.
 ///
-/// 활동 이름과 시·도가 있어야 `시작하기`가 켜진다. 저장되면 크리에이터 홈으로 간다.
+/// 활동 이름과 (전국 또는 시·도)가 있어야 `시작하기`가 켜진다. 처음 만들면 저장 뒤에 협업 원칙(09)이 이어지고,
+/// 이미 만든 프로필을 고치는 [editing]이면 지금 값으로 채워 열리고 저장하면 왔던 화면으로 돌아간다.
 class CreatorProfileSetupPage extends ConsumerStatefulWidget {
-  const CreatorProfileSetupPage({super.key});
+  const CreatorProfileSetupPage({super.key, this.editing = false});
+
+  /// 프로필 고치기. 제목과 단추 문구는 만들 때와 같다.
+  final bool editing;
 
   static const saveFailed = '저장하지 못했어요. 다시 시도해 주세요.';
   static const photoTooLarge = '사진이 너무 커요. 5MB 이하로 골라 주세요.';
@@ -43,6 +53,10 @@ class CreatorProfileSetupPage extends ConsumerStatefulWidget {
   @visibleForTesting
   static const instagramFieldKey = ValueKey<String>('creatorProfile.instagram');
   @visibleForTesting
+  static const bioFieldKey = ValueKey<String>('creatorProfile.bio');
+  @visibleForTesting
+  static const blogFieldKey = ValueKey<String>('creatorProfile.blog');
+  @visibleForTesting
   static const featuredPostsTileKey = ValueKey<String>(
     'creatorProfile.featuredPosts',
   );
@@ -60,6 +74,32 @@ class _CreatorProfileSetupPageState
   final _sigungu = TextEditingController();
   final _focus = TextEditingController();
   final _instagram = TextEditingController();
+  final _bio = TextEditingController();
+  final _blog = TextEditingController();
+
+  // 서버에서 읽은 지금 값으로 칸을 한 번만 채운다. 그 뒤의 글자는 사람이 쓴 것이라 덮지 않는다.
+  var _filled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(
+      creatorProfileSetupViewModelProvider,
+      (_, next) => _fill(next.value),
+      fireImmediately: true,
+    );
+  }
+
+  void _fill(CreatorProfileSetupState? s) {
+    if (_filled || s == null) return;
+    _filled = true;
+    _name.text = s.displayName;
+    _sigungu.text = s.regionSigungu;
+    _focus.text = s.contentFocus;
+    _instagram.text = s.instagramHandle;
+    _bio.text = s.bio;
+    _blog.text = s.naverBlog;
+  }
 
   @override
   void dispose() {
@@ -67,7 +107,21 @@ class _CreatorProfileSetupPageState
     _sigungu.dispose();
     _focus.dispose();
     _instagram.dispose();
+    _bio.dispose();
+    _blog.dispose();
     super.dispose();
+  }
+
+  // 주소를 통째로 붙여 넣어도 칸에는 아이디만 남긴다(서버는 아이디만 받는다).
+  void _onBlogChanged(String value) {
+    final id = blogIdFrom(value);
+    if (id != value) {
+      _blog.value = TextEditingValue(
+        text: id,
+        selection: TextSelection.collapsed(offset: id.length),
+      );
+    }
+    ref.read(creatorProfileSetupViewModelProvider.notifier).setNaverBlog(id);
   }
 
   void _back() {
@@ -79,8 +133,11 @@ class _CreatorProfileSetupPageState
     }
   }
 
-  Future<void> _chooseRegion(String? current) async {
+  Future<void> _chooseRegion(CreatorProfileSetupState state) async {
     FocusManager.instance.primaryFocus?.unfocus();
+    final current = state.nationwide
+        ? CreatorProfileText.nationwideRow
+        : state.regionSido;
     final picked = await Navigator.of(context, rootNavigator: true)
         .push<String>(
           CoraTransitions.sheet<String>(
@@ -88,9 +145,14 @@ class _CreatorProfileSetupPageState
           ).createRoute(context),
         );
     if (picked == null || !mounted) return;
-    ref
-        .read(creatorProfileSetupViewModelProvider.notifier)
-        .setRegionSido(picked);
+    final vm = ref.read(creatorProfileSetupViewModelProvider.notifier);
+    if (picked == CreatorProfileText.nationwideRow) {
+      // 전국이면 구·군 칸이 사라지므로 칸의 글자도 함께 비운다.
+      _sigungu.clear();
+      vm.setNationwide();
+    } else {
+      vm.setRegionSido(picked);
+    }
   }
 
   Future<void> _submit() async {
@@ -98,8 +160,18 @@ class _CreatorProfileSetupPageState
     final saved = await ref
         .read(creatorProfileSetupViewModelProvider.notifier)
         .submit();
+    if (!saved || !mounted) return;
+    if (widget.editing) {
+      // 고치기는 왔던 화면으로 돌아간다. 협업 원칙은 이미 지나온 단계다.
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go(AppRoutes.creator);
+      }
+      return;
+    }
     // 프로필 다음에 협업 원칙(09)이 이어진다. 원칙은 강제하지 않으므로 09의 `나중에`로 건너뛸 수 있다.
-    if (saved && mounted) context.go(AppRoutes.creatorPrinciples);
+    context.go(AppRoutes.creatorPrinciples);
   }
 
   @override
@@ -166,6 +238,7 @@ class _CreatorProfileSetupPageState
                     const SizedBox(height: 28),
                     _PhotoPicker(
                       photo: state.photo?.bytes,
+                      photoUrl: state.photoUrl,
                       onPick: vm.pickPhoto,
                     ),
                     const SizedBox(height: 24),
@@ -184,16 +257,21 @@ class _CreatorProfileSetupPageState
                           ),
                           _RegionTile(
                             tileKey: CreatorProfileSetupPage.regionTileKey,
-                            value: state.regionSido,
-                            onTap: () => _chooseRegion(state.regionSido),
+                            value: state.nationwide
+                                ? CreatorProfileText.nationwideValue
+                                : state.regionSido,
+                            onTap: () => _chooseRegion(state),
                           ),
-                          _TextBox(
-                            fieldKey: CreatorProfileSetupPage.sigunguFieldKey,
-                            label: '구·군 (선택)',
-                            controller: _sigungu,
-                            onChanged: vm.setRegionSigungu,
-                            maxLength: 20,
-                          ),
+                          // 전국이면 구·군을 물을 까닭이 없다.
+                          if (!state.nationwide)
+                            _TextBox(
+                              fieldKey: CreatorProfileSetupPage.sigunguFieldKey,
+                              label: '구·군 (선택)',
+                              hint: CreatorProfileText.sigunguHint,
+                              controller: _sigungu,
+                              onChanged: vm.setRegionSigungu,
+                              maxLength: 20,
+                            ),
                           _TextBox(
                             fieldKey: CreatorProfileSetupPage.focusFieldKey,
                             label: '주로 만드는 콘텐츠 (선택)',
@@ -215,6 +293,32 @@ class _CreatorProfileSetupPageState
                             ],
                             maxLength: 31,
                             keyboardType: TextInputType.url,
+                          ),
+                          _TextBox(
+                            fieldKey: CreatorProfileSetupPage.bioFieldKey,
+                            label: CreatorProfileText.bioLabel,
+                            controller: _bio,
+                            onChanged: vm.setBio,
+                            maxLength: _bioMaxLength,
+                            keyboardType: TextInputType.multiline,
+                            textInputAction: TextInputAction.newline,
+                            minLines: 3,
+                            maxLines: 5,
+                            counter: CreatorProfileText.bioCounter(
+                              state.bio.characters.length,
+                            ),
+                            errorText: state.bioError,
+                          ),
+                          _TextBox(
+                            fieldKey: CreatorProfileSetupPage.blogFieldKey,
+                            label: CreatorProfileText.blogLabel,
+                            hint: CreatorProfileText.blogHint,
+                            controller: _blog,
+                            onChanged: _onBlogChanged,
+                            // 주소를 붙여 넣을 수 있게 넉넉히 받고, 아이디만 남긴다.
+                            maxLength: 200,
+                            keyboardType: TextInputType.url,
+                            errorText: state.blogError,
                           ),
                           // 가게 사장님에게 가장 먼저 보이는 대표 게시물(최대 4개). 캔버스에 없는 줄이고, 누르면 대표 게시물 화면이 열린다.
                           _FeaturedPostsTile(
@@ -280,6 +384,11 @@ class _TextBox extends StatelessWidget {
     this.hint,
     this.formatters = const [],
     this.keyboardType,
+    this.textInputAction = TextInputAction.next,
+    this.minLines,
+    this.maxLines = 1,
+    this.counter,
+    this.errorText,
   });
 
   final Key fieldKey;
@@ -290,6 +399,17 @@ class _TextBox extends StatelessWidget {
   final int maxLength;
   final List<TextInputFormatter> formatters;
   final TextInputType? keyboardType;
+  final TextInputAction textInputAction;
+
+  /// 여러 줄 칸(소개 글)의 줄 수. 한 줄 칸은 [minLines]를 비운다.
+  final int? minLines;
+  final int? maxLines;
+
+  /// 칸 오른쪽 아래의 글자 수(`n/100`). 없으면 그리지 않는다.
+  final String? counter;
+
+  /// 서버가 돌려준 안내. 칸 바로 아래에 보인다.
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
@@ -298,7 +418,7 @@ class _TextBox extends StatelessWidget {
       height: CoraTextStyles.bodySmall.height,
       color: c.text,
     );
-    return DecoratedBox(
+    final box = DecoratedBox(
       decoration: BoxDecoration(
         color: c.surface,
         borderRadius: BorderRadius.circular(CoraRadius.field),
@@ -319,7 +439,9 @@ class _TextBox extends StatelessWidget {
                 controller: controller,
                 onChanged: onChanged,
                 keyboardType: keyboardType,
-                textInputAction: TextInputAction.next,
+                textInputAction: textInputAction,
+                minLines: minLines,
+                maxLines: maxLines,
                 style: valueStyle,
                 cursorColor: c.text,
                 inputFormatters: [
@@ -340,10 +462,38 @@ class _TextBox extends StatelessWidget {
                   hintStyle: valueStyle.copyWith(color: c.textSecondary),
                 ),
               ),
+              if (counter != null) ...[
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    counter!,
+                    style: CoraTextStyles.meta.copyWith(color: c.textSecondary),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
       ),
+    );
+    final message = errorText;
+    if (message == null) return box;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        box,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              message,
+              style: CoraTextStyles.meta.copyWith(color: c.textSecondary),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -514,6 +664,14 @@ class _SidoSheet extends StatelessWidget {
               key: CreatorProfileSetupPage.sidoListKey,
               padding: EdgeInsets.fromLTRB(8, 0, 8, bottom + 16),
               children: [
+                // 맨 위에 두는 "상관없음". 고르면 시·도·구·군을 모두 비운다.
+                _SidoRow(
+                  label: CreatorProfileText.nationwideRow,
+                  selected: CreatorProfileText.nationwideRow == selected,
+                  onTap: () => Navigator.of(
+                    context,
+                  ).pop(CreatorProfileText.nationwideRow),
+                ),
                 for (final sido in sidoList)
                   _SidoRow(
                     label: sido,
@@ -579,9 +737,16 @@ class _SidoRow extends StatelessWidget {
 /// 맨 위 원형 사진 자리(NEditProfile): 104 원, 오른쪽 아래에 36 둥근 `사진 바꾸기` 버튼. 아래에
 /// 글자 버튼이 있다. 사진을 고르면 원 안에 보인다.
 class _PhotoPicker extends StatelessWidget {
-  const _PhotoPicker({required this.photo, required this.onPick});
+  const _PhotoPicker({
+    required this.photo,
+    required this.photoUrl,
+    required this.onPick,
+  });
 
   final Uint8List? photo;
+
+  /// 이미 저장된 사진의 주소(고치기). 새로 고른 [photo]가 있으면 그것이 먼저 보인다.
+  final String? photoUrl;
   final VoidCallback onPick;
 
   @override
@@ -602,7 +767,10 @@ class _PhotoPicker extends StatelessWidget {
                       child: ColoredBox(
                         color: c.avatarPlaceholder,
                         child: photo == null
-                            ? const SizedBox.expand()
+                            ? CoraNetworkPhoto(
+                                url: photoUrl,
+                                background: c.avatarPlaceholder,
+                              )
                             : Image.memory(
                                 photo!,
                                 fit: BoxFit.cover,
@@ -652,7 +820,9 @@ class _PhotoPicker extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Text(
-                    photo == null ? '사진 고르기 (선택)' : '사진 바꾸기',
+                    photo == null && photoUrl == null
+                        ? '사진 고르기 (선택)'
+                        : '사진 바꾸기',
                     style: CoraTextStyles.label.copyWith(
                       color: c.textSecondary,
                     ),

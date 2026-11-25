@@ -639,8 +639,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.creatorProfileSetup,
-        pageBuilder: (context, state) =>
-            _entryPage(state, const CreatorProfileSetupPage()),
+        pageBuilder: (context, state) {
+          // 고치기는 앱 안에서 밀려 들어오고, 만들기는 진입 경로로도 열려 제자리에서 나타날 수 있다.
+          final editing = state.uri.queryParameters[AppRoutes.editParam] == '1';
+          return editing
+              ? CoraTransitions.push(
+                  const CreatorProfileSetupPage(editing: true),
+                  key: state.pageKey,
+                )
+              : _entryPage(state, const CreatorProfileSetupPage());
+        },
       ),
       // 협업 원칙(09). 프로필 설정이 끝나면 제자리에서 이어지고, 앱 안에서 `push`로 열면 밀려 들어온다.
       GoRoute(

@@ -350,6 +350,8 @@ class ApiClient {
           return CreatorConsentDto.fromJson(value);
         case 'CreatorProfileModel':
           return CreatorProfileModel.fromJson(value);
+        case 'CreatorPublicProfileModel':
+          return CreatorPublicProfileModel.fromJson(value);
         case 'CreatorRecommendationsModel':
           return CreatorRecommendationsModel.fromJson(value);
         case 'CreatorSeriesModel':

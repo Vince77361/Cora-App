@@ -141,6 +141,7 @@ part 'model/creator_card_detail_model.dart';
 part 'model/creator_card_model.dart';
 part 'model/creator_consent_dto.dart';
 part 'model/creator_profile_model.dart';
+part 'model/creator_public_profile_model.dart';
 part 'model/creator_recommendations_model.dart';
 part 'model/creator_series_model.dart';
 part 'model/creator_summary_model.dart';

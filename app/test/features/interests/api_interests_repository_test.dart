@@ -384,7 +384,10 @@ void main() {
           'instagramConnected': false,
           'instagramHandle': null,
           'photoUrl': 'https://x/me.jpg',
+          'nationwide': false,
           'regionSido': '서울',
+          'bio': null,
+          'naverBlogId': null,
           'regionSigungu': null,
           'userId': 'u2',
         }
@@ -432,7 +435,10 @@ void main() {
           'instagramConnected': false,
           'instagramHandle': null,
           'photoUrl': null,
+          'nationwide': false,
           'regionSido': '서울',
+          'bio': null,
+          'naverBlogId': null,
           'regionSigungu': null,
           'userId': 'u2',
         };

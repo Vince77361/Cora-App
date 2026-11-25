@@ -72,6 +72,7 @@ Class | Method | HTTP request | Description
 *CampaignsApi* | [**updateCampaign**](doc//CampaignsApi.md#updatecampaign) | **PATCH** /campaigns/{id} | 
 *CardDetailsApi* | [**getCampaignDetail**](doc//CardDetailsApi.md#getcampaigndetail) | **GET** /campaigns/{id}/detail | 캠페인 상세(크리에이터). 보이지 않거나 내가 넘긴 캠페인은 404, 예산은 담지 않는다.
 *CardDetailsApi* | [**getCreatorCard**](doc//CardDetailsApi.md#getcreatorcard) | **GET** /creators/{id}/card | 크리에이터 카드 상세(브랜드). 보이지 않거나 내가 넘긴 크리에이터는 404.
+*CardDetailsApi* | [**getCreatorProfile**](doc//CardDetailsApi.md#getcreatorprofile) | **GET** /creators/{id}/profile | 크리에이터 공개 프로필(사장님). 가게 계정만 열 수 있고, 본인·차단·그 업종을 피하는 크리에이터는 404. 내 결정(넘김 등)과 상관없다.
 *CollaborationDraftsApi* | [**allowExtraDraftRevision**](doc//CollaborationDraftsApi.md#allowextradraftrevision) | **POST** /collaborations/{id}/drafts/allow-extra | 수정을 한 번 더 허용한다(브랜드만). 검토 중이고 허용한 횟수를 다 썼을 때만이고, 아니면 409. 크리에이터에게 알림이 간다.
 *CollaborationDraftsApi* | [**createDraftVersion**](doc//CollaborationDraftsApi.md#createdraftversion) | **POST** /collaborations/{id}/drafts | 새 초안 판본을 만들고 파일마다 이어 올리기 토큰을 발급한다(크리에이터만). 올라가는 중인 판본이 있으면 버리고 새로 시작한다. 기획 방향을 검토 요청하기 전, 승인 뒤, 방향 수정 요청 중, 허용 횟수를 다 쓴 때는 409.
 *CollaborationDraftsApi* | [**getDraftOverview**](doc//CollaborationDraftsApi.md#getdraftoverview) | **GET** /collaborations/{id}/drafts | 초안 올리기와 판본 목록(당사자만, 브랜드 계약만). 올라가는 중인 판본은 크리에이터에게만 보인다.
@@ -275,6 +276,7 @@ Class | Method | HTTP request | Description
  - [CreatorCardModel](doc//CreatorCardModel.md)
  - [CreatorConsentDto](doc//CreatorConsentDto.md)
  - [CreatorProfileModel](doc//CreatorProfileModel.md)
+ - [CreatorPublicProfileModel](doc//CreatorPublicProfileModel.md)
  - [CreatorRecommendationsModel](doc//CreatorRecommendationsModel.md)
  - [CreatorSeriesModel](doc//CreatorSeriesModel.md)
  - [CreatorSummaryModel](doc//CreatorSummaryModel.md)

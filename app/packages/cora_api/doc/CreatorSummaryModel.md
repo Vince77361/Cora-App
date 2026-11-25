@@ -12,8 +12,9 @@ Name | Type | Description | Notes
 **displayName** | **String** |  | 
 **followers** | **int** | 연결한 계정의 팔로워 수. 연결이 없거나 읽지 못했으면 null. | 
 **instagramConnected** | **bool** | 인스타그램 계정을 연결했으면 true. | 
+**nationwide** | **bool** | 지역 상관없음. true면 시·도·구·군은 null. | 
 **photoUrl** | **String** |  | 
-**regionSido** | **String** |  | 
+**regionSido** | **String** | 전국(nationwide)이면 null. | 
 **regionSigungu** | **String** |  | 
 **userId** | **String** |  | 
 

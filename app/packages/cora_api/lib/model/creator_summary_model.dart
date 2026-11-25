@@ -17,6 +17,7 @@ class CreatorSummaryModel {
     required this.displayName,
     required this.followers,
     required this.instagramConnected,
+    required this.nationwide,
     required this.photoUrl,
     required this.regionSido,
     required this.regionSigungu,
@@ -33,9 +34,13 @@ class CreatorSummaryModel {
   /// 인스타그램 계정을 연결했으면 true.
   bool instagramConnected;
 
+  /// 지역 상관없음. true면 시·도·구·군은 null.
+  bool nationwide;
+
   String? photoUrl;
 
-  String regionSido;
+  /// 전국(nationwide)이면 null.
+  String? regionSido;
 
   String? regionSigungu;
 
@@ -49,6 +54,7 @@ class CreatorSummaryModel {
           other.displayName == displayName &&
           other.followers == followers &&
           other.instagramConnected == instagramConnected &&
+          other.nationwide == nationwide &&
           other.photoUrl == photoUrl &&
           other.regionSido == regionSido &&
           other.regionSigungu == regionSigungu &&
@@ -61,14 +67,15 @@ class CreatorSummaryModel {
       (displayName.hashCode) +
       (followers == null ? 0 : followers!.hashCode) +
       (instagramConnected.hashCode) +
+      (nationwide.hashCode) +
       (photoUrl == null ? 0 : photoUrl!.hashCode) +
-      (regionSido.hashCode) +
+      (regionSido == null ? 0 : regionSido!.hashCode) +
       (regionSigungu == null ? 0 : regionSigungu!.hashCode) +
       (userId.hashCode);
 
   @override
   String toString() =>
-      'CreatorSummaryModel[contentFocus=$contentFocus, displayName=$displayName, followers=$followers, instagramConnected=$instagramConnected, photoUrl=$photoUrl, regionSido=$regionSido, regionSigungu=$regionSigungu, userId=$userId]';
+      'CreatorSummaryModel[contentFocus=$contentFocus, displayName=$displayName, followers=$followers, instagramConnected=$instagramConnected, nationwide=$nationwide, photoUrl=$photoUrl, regionSido=$regionSido, regionSigungu=$regionSigungu, userId=$userId]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -84,12 +91,17 @@ class CreatorSummaryModel {
       json[r'followers'] = null;
     }
     json[r'instagramConnected'] = this.instagramConnected;
+    json[r'nationwide'] = this.nationwide;
     if (this.photoUrl != null) {
       json[r'photoUrl'] = this.photoUrl;
     } else {
       json[r'photoUrl'] = null;
     }
-    json[r'regionSido'] = this.regionSido;
+    if (this.regionSido != null) {
+      json[r'regionSido'] = this.regionSido;
+    } else {
+      json[r'regionSido'] = null;
+    }
     if (this.regionSigungu != null) {
       json[r'regionSigungu'] = this.regionSigungu;
     } else {
@@ -122,12 +134,14 @@ class CreatorSummaryModel {
             'Required key "CreatorSummaryModel[instagramConnected]" is missing from JSON.');
         assert(json[r'instagramConnected'] != null,
             'Required key "CreatorSummaryModel[instagramConnected]" has a null value in JSON.');
+        assert(json.containsKey(r'nationwide'),
+            'Required key "CreatorSummaryModel[nationwide]" is missing from JSON.');
+        assert(json[r'nationwide'] != null,
+            'Required key "CreatorSummaryModel[nationwide]" has a null value in JSON.');
         assert(json.containsKey(r'photoUrl'),
             'Required key "CreatorSummaryModel[photoUrl]" is missing from JSON.');
         assert(json.containsKey(r'regionSido'),
             'Required key "CreatorSummaryModel[regionSido]" is missing from JSON.');
-        assert(json[r'regionSido'] != null,
-            'Required key "CreatorSummaryModel[regionSido]" has a null value in JSON.');
         assert(json.containsKey(r'regionSigungu'),
             'Required key "CreatorSummaryModel[regionSigungu]" is missing from JSON.');
         assert(json.containsKey(r'userId'),
@@ -142,8 +156,9 @@ class CreatorSummaryModel {
         displayName: mapValueOfType<String>(json, r'displayName')!,
         followers: mapValueOfType<int>(json, r'followers'),
         instagramConnected: mapValueOfType<bool>(json, r'instagramConnected')!,
+        nationwide: mapValueOfType<bool>(json, r'nationwide')!,
         photoUrl: mapValueOfType<String>(json, r'photoUrl'),
-        regionSido: mapValueOfType<String>(json, r'regionSido')!,
+        regionSido: mapValueOfType<String>(json, r'regionSido'),
         regionSigungu: mapValueOfType<String>(json, r'regionSigungu'),
         userId: mapValueOfType<String>(json, r'userId')!,
       );
@@ -206,6 +221,7 @@ class CreatorSummaryModel {
     'displayName',
     'followers',
     'instagramConnected',
+    'nationwide',
     'photoUrl',
     'regionSido',
     'regionSigungu',

@@ -13,6 +13,7 @@ part of cora_api;
 class CreatorProfileModel {
   /// Returns a new [CreatorProfileModel] instance.
   CreatorProfileModel({
+    required this.bio,
     required this.cardHeadline,
     required this.cardPhotoUrl,
     required this.contentFocus,
@@ -20,11 +21,15 @@ class CreatorProfileModel {
     required this.followers,
     required this.instagramConnected,
     required this.instagramHandle,
+    required this.nationwide,
+    required this.naverBlogId,
     required this.photoUrl,
     required this.regionSido,
     required this.regionSigungu,
     required this.userId,
   });
+
+  String? bio;
 
   /// 대표 게시물 1번의 한 줄. 대표 게시물이 없으면 null.
   String? cardHeadline;
@@ -44,9 +49,16 @@ class CreatorProfileModel {
 
   String? instagramHandle;
 
+  /// 지역 상관없음. true면 시·도·구·군은 null.
+  bool nationwide;
+
+  /// 네이버 블로그 아이디.
+  String? naverBlogId;
+
   String? photoUrl;
 
-  String regionSido;
+  /// 전국(nationwide)이면 null.
+  String? regionSido;
 
   String? regionSigungu;
 
@@ -56,6 +68,7 @@ class CreatorProfileModel {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is CreatorProfileModel &&
+          other.bio == bio &&
           other.cardHeadline == cardHeadline &&
           other.cardPhotoUrl == cardPhotoUrl &&
           other.contentFocus == contentFocus &&
@@ -63,6 +76,8 @@ class CreatorProfileModel {
           other.followers == followers &&
           other.instagramConnected == instagramConnected &&
           other.instagramHandle == instagramHandle &&
+          other.nationwide == nationwide &&
+          other.naverBlogId == naverBlogId &&
           other.photoUrl == photoUrl &&
           other.regionSido == regionSido &&
           other.regionSigungu == regionSigungu &&
@@ -71,6 +86,7 @@ class CreatorProfileModel {
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
+      (bio == null ? 0 : bio!.hashCode) +
       (cardHeadline == null ? 0 : cardHeadline!.hashCode) +
       (cardPhotoUrl == null ? 0 : cardPhotoUrl!.hashCode) +
       (contentFocus == null ? 0 : contentFocus!.hashCode) +
@@ -78,17 +94,24 @@ class CreatorProfileModel {
       (followers == null ? 0 : followers!.hashCode) +
       (instagramConnected.hashCode) +
       (instagramHandle == null ? 0 : instagramHandle!.hashCode) +
+      (nationwide.hashCode) +
+      (naverBlogId == null ? 0 : naverBlogId!.hashCode) +
       (photoUrl == null ? 0 : photoUrl!.hashCode) +
-      (regionSido.hashCode) +
+      (regionSido == null ? 0 : regionSido!.hashCode) +
       (regionSigungu == null ? 0 : regionSigungu!.hashCode) +
       (userId.hashCode);
 
   @override
   String toString() =>
-      'CreatorProfileModel[cardHeadline=$cardHeadline, cardPhotoUrl=$cardPhotoUrl, contentFocus=$contentFocus, displayName=$displayName, followers=$followers, instagramConnected=$instagramConnected, instagramHandle=$instagramHandle, photoUrl=$photoUrl, regionSido=$regionSido, regionSigungu=$regionSigungu, userId=$userId]';
+      'CreatorProfileModel[bio=$bio, cardHeadline=$cardHeadline, cardPhotoUrl=$cardPhotoUrl, contentFocus=$contentFocus, displayName=$displayName, followers=$followers, instagramConnected=$instagramConnected, instagramHandle=$instagramHandle, nationwide=$nationwide, naverBlogId=$naverBlogId, photoUrl=$photoUrl, regionSido=$regionSido, regionSigungu=$regionSigungu, userId=$userId]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
+    if (this.bio != null) {
+      json[r'bio'] = this.bio;
+    } else {
+      json[r'bio'] = null;
+    }
     if (this.cardHeadline != null) {
       json[r'cardHeadline'] = this.cardHeadline;
     } else {
@@ -116,12 +139,22 @@ class CreatorProfileModel {
     } else {
       json[r'instagramHandle'] = null;
     }
+    json[r'nationwide'] = this.nationwide;
+    if (this.naverBlogId != null) {
+      json[r'naverBlogId'] = this.naverBlogId;
+    } else {
+      json[r'naverBlogId'] = null;
+    }
     if (this.photoUrl != null) {
       json[r'photoUrl'] = this.photoUrl;
     } else {
       json[r'photoUrl'] = null;
     }
-    json[r'regionSido'] = this.regionSido;
+    if (this.regionSido != null) {
+      json[r'regionSido'] = this.regionSido;
+    } else {
+      json[r'regionSido'] = null;
+    }
     if (this.regionSigungu != null) {
       json[r'regionSigungu'] = this.regionSigungu;
     } else {
@@ -142,6 +175,8 @@ class CreatorProfileModel {
       // Note 1: the values aren't checked for validity beyond being non-null.
       // Note 2: this code is stripped in release mode!
       assert(() {
+        assert(json.containsKey(r'bio'),
+            'Required key "CreatorProfileModel[bio]" is missing from JSON.');
         assert(json.containsKey(r'cardHeadline'),
             'Required key "CreatorProfileModel[cardHeadline]" is missing from JSON.');
         assert(json.containsKey(r'cardPhotoUrl'),
@@ -160,12 +195,16 @@ class CreatorProfileModel {
             'Required key "CreatorProfileModel[instagramConnected]" has a null value in JSON.');
         assert(json.containsKey(r'instagramHandle'),
             'Required key "CreatorProfileModel[instagramHandle]" is missing from JSON.');
+        assert(json.containsKey(r'nationwide'),
+            'Required key "CreatorProfileModel[nationwide]" is missing from JSON.');
+        assert(json[r'nationwide'] != null,
+            'Required key "CreatorProfileModel[nationwide]" has a null value in JSON.');
+        assert(json.containsKey(r'naverBlogId'),
+            'Required key "CreatorProfileModel[naverBlogId]" is missing from JSON.');
         assert(json.containsKey(r'photoUrl'),
             'Required key "CreatorProfileModel[photoUrl]" is missing from JSON.');
         assert(json.containsKey(r'regionSido'),
             'Required key "CreatorProfileModel[regionSido]" is missing from JSON.');
-        assert(json[r'regionSido'] != null,
-            'Required key "CreatorProfileModel[regionSido]" has a null value in JSON.');
         assert(json.containsKey(r'regionSigungu'),
             'Required key "CreatorProfileModel[regionSigungu]" is missing from JSON.');
         assert(json.containsKey(r'userId'),
@@ -176,6 +215,7 @@ class CreatorProfileModel {
       }());
 
       return CreatorProfileModel(
+        bio: mapValueOfType<String>(json, r'bio'),
         cardHeadline: mapValueOfType<String>(json, r'cardHeadline'),
         cardPhotoUrl: mapValueOfType<String>(json, r'cardPhotoUrl'),
         contentFocus: mapValueOfType<String>(json, r'contentFocus'),
@@ -183,8 +223,10 @@ class CreatorProfileModel {
         followers: mapValueOfType<int>(json, r'followers'),
         instagramConnected: mapValueOfType<bool>(json, r'instagramConnected')!,
         instagramHandle: mapValueOfType<String>(json, r'instagramHandle'),
+        nationwide: mapValueOfType<bool>(json, r'nationwide')!,
+        naverBlogId: mapValueOfType<String>(json, r'naverBlogId'),
         photoUrl: mapValueOfType<String>(json, r'photoUrl'),
-        regionSido: mapValueOfType<String>(json, r'regionSido')!,
+        regionSido: mapValueOfType<String>(json, r'regionSido'),
         regionSigungu: mapValueOfType<String>(json, r'regionSigungu'),
         userId: mapValueOfType<String>(json, r'userId')!,
       );
@@ -243,6 +285,7 @@ class CreatorProfileModel {
 
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
+    'bio',
     'cardHeadline',
     'cardPhotoUrl',
     'contentFocus',
@@ -250,6 +293,8 @@ class CreatorProfileModel {
     'followers',
     'instagramConnected',
     'instagramHandle',
+    'nationwide',
+    'naverBlogId',
     'photoUrl',
     'regionSido',
     'regionSigungu',

@@ -288,6 +288,11 @@ abstract final class AppRoutes {
   // 크리에이터 흐름
   static const creatorProfileSetup = '/creator/profile/setup';
 
+  /// 이미 만든 프로필을 고치는 같은 화면(C1). 지금 값으로 채워 열리고, 저장하면 왔던 화면으로 돌아간다.
+  /// 대표 게시물 화면의 `프로필 고치기`가 `push`로 연다.
+  static const creatorProfileEdit = '$creatorProfileSetup?$editParam=1';
+  static const editParam = 'edit';
+
   /// 협업 원칙(09). 프로필 설정을 마치면 이어지고, 프로필에서 다시 열 수도 있다.
   static const creatorPrinciples = '/creator/principles';
   static const creatorOffers = '/creator/offers';

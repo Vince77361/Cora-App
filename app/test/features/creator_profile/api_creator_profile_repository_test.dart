@@ -18,6 +18,9 @@ class _ProfileServer extends FakeHttpClient {
   /// 서버에 저장된 프로필 본문. null이면 프로필이 없어 GET이 404다.
   Map<String, Object?>? stored;
 
+  /// 설정하면 PUT이 이 본문으로 400을 돌려준다.
+  Map<String, Object?>? putRejection;
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) {
     if (request.method == 'GET') {
@@ -34,9 +37,12 @@ class _ProfileServer extends FakeHttpClient {
         statusCode = 200;
         body = jsonEncode(stored);
       }
+    } else if (putRejection != null) {
+      statusCode = 400;
+      body = jsonEncode(putRejection);
     } else {
       statusCode = 200;
-      body = jsonEncode(_profile());
+      body = jsonEncode(stored ?? _profile());
     }
     return super.send(request);
   }
@@ -47,13 +53,22 @@ class _ProfileServer extends FakeHttpClient {
       requests.where((r) => r.method == 'GET').toList();
 }
 
-Map<String, Object?> _profile({String? headline, String? cardPhotoUrl}) => {
+Map<String, Object?> _profile({
+  String? headline,
+  String? cardPhotoUrl,
+  bool nationwide = false,
+  String? bio,
+  String? naverBlogId,
+}) => {
   'userId': 'u1',
   'displayName': '서윤',
   'contentFocus': null,
   'photoUrl': null,
-  'regionSido': '서울특별시',
+  'nationwide': nationwide,
+  'regionSido': nationwide ? null : '서울특별시',
   'regionSigungu': null,
+  'bio': bio,
+  'naverBlogId': naverBlogId,
   'instagramConnected': false,
   'followers': null,
   'instagramHandle': null,
@@ -121,5 +136,73 @@ void main() {
 
     expect(profile!.cardHeadline, '한 줄');
     expect(profile.cardPhotoUrl, _cardUrl);
+  });
+
+  test('a save always sends bio and blog id, null when empty', () async {
+    final server = _ProfileServer(stored: _profile());
+
+    await _repo(server).save(displayName: '서윤', regionSido: '서울특별시');
+
+    // 서버는 보내지 않은 소개·블로그를 지우므로 키가 빠지지 않고 null로 간다.
+    final body = _body(server.puts.single);
+    expect(body.containsKey('bio'), isTrue);
+    expect(body['bio'], isNull);
+    expect(body.containsKey('naverBlogId'), isTrue);
+    expect(body['naverBlogId'], isNull);
+    expect(body['nationwide'], false);
+  });
+
+  test('a nationwide save sends the flag and no sido', () async {
+    final server = _ProfileServer(stored: _profile(nationwide: true));
+
+    final saved = await _repo(server).save(
+      displayName: '서윤',
+      nationwide: true,
+      bio: '성수동 맛집을 찍어요',
+      naverBlogId: 'seoyun',
+    );
+
+    final body = _body(server.puts.single);
+    expect(body['nationwide'], true);
+    expect(body['regionSido'], isNull);
+    expect(body['bio'], '성수동 맛집을 찍어요');
+    expect(body['naverBlogId'], 'seoyun');
+    expect(saved.nationwide, isTrue);
+    expect(saved.regionSido, isNull);
+  });
+
+  test('fetch maps nationwide, bio and the blog id', () async {
+    final server = _ProfileServer(
+      stored: _profile(nationwide: true, bio: '소개예요', naverBlogId: 'seoyun'),
+    );
+
+    final profile = await _repo(server).fetchMine();
+
+    expect(profile!.nationwide, isTrue);
+    expect(profile.regionSido, isNull);
+    expect(profile.bio, '소개예요');
+    expect(profile.naverBlogId, 'seoyun');
+  });
+
+  test('a 400 keeps the server message in the failure', () async {
+    final server = _ProfileServer(stored: _profile())
+      ..putRejection = {
+        'error': {
+          'code': 'VALIDATION_FAILED',
+          'message': '소개에는 연락처나 주소를 넣을 수 없어요.',
+          'details': null,
+        },
+      };
+
+    await expectLater(
+      _repo(server).save(displayName: '서윤', nationwide: true, bio: '010'),
+      throwsA(
+        isA<CreatorProfileFailure>().having(
+          (f) => f.message,
+          'message',
+          '소개에는 연락처나 주소를 넣을 수 없어요.',
+        ),
+      ),
+    );
   });
 }

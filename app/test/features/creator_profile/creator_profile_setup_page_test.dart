@@ -6,6 +6,7 @@ import 'package:cora/core/network/photo_uploader.dart';
 import 'package:cora/core/ui/cora_primary_button.dart';
 import 'package:cora/features/creator_profile/domain/creator_profile.dart';
 import 'package:cora/features/creator_profile/domain/creator_profile_repository.dart';
+import 'package:cora/features/creator_profile/presentation/creator_profile_text.dart';
 import 'package:cora/features/creator_profile/presentation/pages/creator_profile_setup_page.dart';
 import 'package:cora/features/featured_posts/domain/featured_posts_repository.dart';
 import 'package:cora/features/onboarding/domain/user_role.dart';
@@ -396,4 +397,264 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('시작하기'), findsOneWidget);
   });
+
+  for (final brightness in Brightness.values) {
+    group('new profile fields in ${brightness.name} mode', () {
+      Future<void> pumpThemed(
+        WidgetTester tester, {
+        FakeCreatorProfileRepository? repo,
+      }) async {
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+        await _pump(tester, repo: repo);
+      }
+
+      testWidgets('shows the nationwide row first in the sido sheet', (
+        tester,
+      ) async {
+        await pumpThemed(tester);
+        await tester.tap(find.byKey(CreatorProfileSetupPage.regionTileKey));
+        await tester.pumpAndSettle();
+
+        final nationwide = find.text(CreatorProfileText.nationwideRow);
+        expect(nationwide, findsOneWidget);
+        expect(
+          tester.getTopLeft(nationwide).dy,
+          lessThan(tester.getTopLeft(find.text('서울특별시')).dy),
+        );
+        // 전국 줄 다음에 지금의 17개가 그대로 이어진다.
+        expect(find.text('서울특별시'), findsOneWidget);
+      });
+
+      testWidgets('picking nationwide fills the region and hides the sigungu', (
+        tester,
+      ) async {
+        await pumpThemed(tester);
+        expect(
+          find.byKey(CreatorProfileSetupPage.sigunguFieldKey),
+          findsOneWidget,
+        );
+
+        await _chooseProvince(tester, CreatorProfileText.nationwideRow);
+
+        expect(find.text(CreatorProfileText.nationwideValue), findsOneWidget);
+        expect(
+          find.byKey(CreatorProfileSetupPage.sigunguFieldKey),
+          findsNothing,
+        );
+        await _typeName(tester, '서윤');
+        expect(_start(tester).onPressed, isNotNull);
+      });
+
+      testWidgets('hides the sigungu field for nationwide', (tester) async {
+        await pumpThemed(tester);
+        await _chooseProvince(tester, '서울특별시');
+        expect(find.text('구·군 (선택)'), findsOneWidget);
+        expect(find.text(CreatorProfileText.sigunguHint), findsOneWidget);
+
+        await _chooseProvince(tester, CreatorProfileText.nationwideRow);
+
+        expect(find.text('구·군 (선택)'), findsNothing);
+        expect(find.text(CreatorProfileText.sigunguHint), findsNothing);
+      });
+
+      testWidgets('counts bio characters', (tester) async {
+        await pumpThemed(tester);
+        expect(find.text(CreatorProfileText.bioLabel), findsOneWidget);
+        expect(find.text('0/100'), findsOneWidget);
+
+        await tester.enterText(
+          find.byKey(CreatorProfileSetupPage.bioFieldKey),
+          '성수동 맛집',
+        );
+        await tester.pump();
+
+        expect(find.text('6/100'), findsOneWidget);
+        // 100자를 넘게 쓸 수 없다.
+        await tester.enterText(
+          find.byKey(CreatorProfileSetupPage.bioFieldKey),
+          '가' * 120,
+        );
+        await tester.pump();
+        expect(find.text('100/100'), findsOneWidget);
+      });
+
+      testWidgets('shows the blog field with its hint', (tester) async {
+        await pumpThemed(tester);
+
+        expect(find.text(CreatorProfileText.blogLabel), findsOneWidget);
+        expect(find.text(CreatorProfileText.blogHint), findsOneWidget);
+      });
+
+      testWidgets('turns a pasted blog address into the id', (tester) async {
+        final repo = FakeCreatorProfileRepository();
+        await pumpThemed(tester, repo: repo);
+        await _typeName(tester, '서윤');
+        await _chooseProvince(tester, CreatorProfileText.nationwideRow);
+
+        await tester.enterText(
+          find.byKey(CreatorProfileSetupPage.blogFieldKey),
+          'https://m.blog.naver.com/seoyun/223456789',
+        );
+        await tester.pump();
+
+        expect(
+          tester
+              .widget<TextField>(
+                find.byKey(CreatorProfileSetupPage.blogFieldKey),
+              )
+              .controller!
+              .text,
+          'seoyun',
+        );
+        await tester.tap(find.text('시작하기'));
+        await tester.pumpAndSettle();
+        expect(repo.savedNaverBlogId, 'seoyun');
+        expect(repo.savedNationwide, isTrue);
+        expect(repo.savedRegionSido, isNull);
+      });
+
+      testWidgets('shows the server message under the bio field', (
+        tester,
+      ) async {
+        final repo = FakeCreatorProfileRepository()
+          ..failSaveMessage = '소개에는 연락처나 주소를 넣을 수 없어요.';
+        await pumpThemed(tester, repo: repo);
+        await _typeName(tester, '서윤');
+        await _chooseProvince(tester, CreatorProfileText.nationwideRow);
+        await tester.enterText(
+          find.byKey(CreatorProfileSetupPage.bioFieldKey),
+          '010-0000-0003',
+        );
+        await tester.pump();
+
+        await tester.tap(find.text('시작하기'));
+        await tester.pumpAndSettle();
+
+        final message = find.text('소개에는 연락처나 주소를 넣을 수 없어요.');
+        expect(message, findsOneWidget);
+        expect(
+          tester.getTopLeft(message).dy,
+          greaterThan(
+            tester
+                .getBottomLeft(find.byKey(CreatorProfileSetupPage.bioFieldKey))
+                .dy,
+          ),
+        );
+        // 칸 아래 안내이므로 아래 단추 위의 공통 오류 줄은 뜨지 않는다.
+        expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsNothing);
+        expect(currentPath(tester), AppRoutes.creatorProfileSetup);
+      });
+
+      testWidgets('opens the edit mode filled with the current values', (
+        tester,
+      ) async {
+        final repo = FakeCreatorProfileRepository(
+          profile: const CreatorProfile(
+            displayName: '서윤',
+            regionSido: '서울특별시',
+            regionSigungu: '성동구',
+            bio: '성수동 맛집을 찍어요',
+            naverBlogId: 'seoyun',
+          ),
+        );
+        await pumpThemed(tester, repo: repo);
+        expect(currentPath(tester), AppRoutes.creator);
+
+        routerOf(tester).push(AppRoutes.creatorProfileEdit);
+        await tester.pumpAndSettle();
+
+        String text(Key key) =>
+            tester.widget<TextField>(find.byKey(key)).controller!.text;
+        expect(text(CreatorProfileSetupPage.nameFieldKey), '서윤');
+        expect(text(CreatorProfileSetupPage.sigunguFieldKey), '성동구');
+        expect(text(CreatorProfileSetupPage.bioFieldKey), '성수동 맛집을 찍어요');
+        expect(text(CreatorProfileSetupPage.blogFieldKey), 'seoyun');
+        expect(find.text('서울특별시'), findsOneWidget);
+        expect(find.text('11/100'), findsOneWidget);
+        expect(_start(tester).onPressed, isNotNull);
+
+        // 저장하면 협업 원칙이 아니라 왔던 화면으로 돌아간다.
+        await tester.tap(find.text('시작하기'));
+        await tester.pumpAndSettle();
+        expect(repo.saveCalls, 1);
+        expect(repo.savedBio, '성수동 맛집을 찍어요');
+        expect(repo.savedNaverBlogId, 'seoyun');
+        expect(currentPath(tester), AppRoutes.creator);
+      });
+
+      testWidgets('opens the edit mode of a nationwide profile', (
+        tester,
+      ) async {
+        final repo = FakeCreatorProfileRepository(
+          profile: const CreatorProfile(displayName: '서윤', nationwide: true),
+        );
+        await pumpThemed(tester, repo: repo);
+
+        routerOf(tester).push(AppRoutes.creatorProfileEdit);
+        await tester.pumpAndSettle();
+
+        expect(find.text(CreatorProfileText.nationwideValue), findsOneWidget);
+        expect(
+          find.byKey(CreatorProfileSetupPage.sigunguFieldKey),
+          findsNothing,
+        );
+      });
+
+      testWidgets(
+        'lays out without overflow at text scale 1.3 with a 100 character bio',
+        (tester) async {
+          tester.platformDispatcher.platformBrightnessTestValue = brightness;
+          addTearDown(
+            tester.platformDispatcher.clearPlatformBrightnessTestValue,
+          );
+          useSmallPhoneWithLargeText(tester);
+          await pumpCoraApp(
+            tester,
+            auth: FakeAuthRepository(
+              session: FakeAuthRepository.signedInSession,
+            ),
+            me: FakeMeRepository(role: UserRole.creator),
+            overrides: [
+              creatorProfileRepositoryProvider.overrideWithValue(
+                FakeCreatorProfileRepository()
+                  ..failSaveMessage = '소개에는 연락처나 주소를 넣을 수 없어요.',
+              ),
+              photoPickerProvider.overrideWithValue(FakePhotoPicker()),
+              photoUploaderProvider.overrideWithValue(FakePhotoUploader()),
+            ],
+          );
+
+          await _typeName(tester, '서윤' * 10);
+          await tester.enterText(
+            find.byKey(CreatorProfileSetupPage.bioFieldKey),
+            '가' * 100,
+          );
+          await tester.enterText(
+            find.byKey(CreatorProfileSetupPage.blogFieldKey),
+            'abcdefghijklmnopqrst',
+          );
+          await tester.pump();
+          expect(find.text('100/100'), findsOneWidget);
+
+          // 시·도 줄 아래의 칸과 서버 안내까지 모두 그려 본다.
+          // 글자가 커서 시·도 줄이 화면 밖일 수 있어 먼저 보이게 한다.
+          await tester.ensureVisible(
+            find.byKey(CreatorProfileSetupPage.regionTileKey),
+          );
+          await _chooseProvince(tester, '서울특별시');
+          await tester.tap(find.text('시작하기'));
+          await tester.pumpAndSettle();
+          await tester.drag(
+            find.byType(SingleChildScrollView).first,
+            const Offset(0, -2000),
+          );
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(find.text('소개에는 연락처나 주소를 넣을 수 없어요.'), findsOneWidget);
+        },
+      );
+    });
+  }
 }

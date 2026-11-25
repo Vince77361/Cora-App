@@ -2378,6 +2378,11 @@
       },
       "CreatorProfileModel": {
         "properties": {
+          "bio": {
+            "maxLength": 100,
+            "nullable": true,
+            "type": "string"
+          },
           "cardHeadline": {
             "description": "대표 게시물 1번의 한 줄. 대표 게시물이 없으면 null.",
             "maxLength": 40,
@@ -2409,11 +2414,22 @@
             "nullable": true,
             "type": "string"
           },
+          "nationwide": {
+            "description": "지역 상관없음. true면 시·도·구·군은 null.",
+            "type": "boolean"
+          },
+          "naverBlogId": {
+            "description": "네이버 블로그 아이디.",
+            "nullable": true,
+            "type": "string"
+          },
           "photoUrl": {
             "nullable": true,
             "type": "string"
           },
           "regionSido": {
+            "description": "전국(nationwide)이면 null.",
+            "nullable": true,
             "type": "string"
           },
           "regionSigungu": {
@@ -2432,11 +2448,97 @@
           "photoUrl",
           "regionSido",
           "regionSigungu",
+          "nationwide",
           "instagramConnected",
           "followers",
           "instagramHandle",
+          "bio",
+          "naverBlogId",
           "cardHeadline",
           "cardPhotoUrl"
+        ],
+        "type": "object"
+      },
+      "CreatorPublicProfileModel": {
+        "properties": {
+          "bio": {
+            "maxLength": 100,
+            "nullable": true,
+            "type": "string"
+          },
+          "blogUrl": {
+            "description": "네이버 블로그 바로가기. 서버가 블로그 아이디로 만든 https://m.blog.naver.com/{아이디}, 없으면 null.",
+            "nullable": true,
+            "type": "string"
+          },
+          "contentFocus": {
+            "description": "콘텐츠 분야(크리에이터가 쓴 글).",
+            "nullable": true,
+            "type": "string"
+          },
+          "creatorId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "followers": {
+            "description": "연결한 인스타그램 계정의 팔로워 수(카드와 같은 값). 없으면 null.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "instagramHandle": {
+            "description": "인스타그램 아이디(카드와 같은 값).",
+            "nullable": true,
+            "type": "string"
+          },
+          "nationwide": {
+            "description": "지역 상관없음. true면 시·도·구·군은 null.",
+            "type": "boolean"
+          },
+          "photoUrl": {
+            "description": "프로필 사진. 없으면 null.",
+            "nullable": true,
+            "type": "string"
+          },
+          "posts": {
+            "description": "대표 게시물(0~3개, 차례대로).",
+            "items": {
+              "$ref": "#/components/schemas/FeaturedPostModel"
+            },
+            "type": "array"
+          },
+          "regionSido": {
+            "nullable": true,
+            "type": "string"
+          },
+          "regionSigungu": {
+            "nullable": true,
+            "type": "string"
+          },
+          "tags": {
+            "description": "협업 원칙의 꼬리표(카드와 같다). 협업 원칙이 없으면 빈 목록.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "creatorId",
+          "displayName",
+          "photoUrl",
+          "instagramHandle",
+          "followers",
+          "contentFocus",
+          "nationwide",
+          "regionSido",
+          "regionSigungu",
+          "tags",
+          "bio",
+          "blogUrl",
+          "posts"
         ],
         "type": "object"
       },
@@ -2514,11 +2616,17 @@
             "description": "인스타그램 계정을 연결했으면 true.",
             "type": "boolean"
           },
+          "nationwide": {
+            "description": "지역 상관없음. true면 시·도·구·군은 null.",
+            "type": "boolean"
+          },
           "photoUrl": {
             "nullable": true,
             "type": "string"
           },
           "regionSido": {
+            "description": "전국(nationwide)이면 null.",
+            "nullable": true,
             "type": "string"
           },
           "regionSigungu": {
@@ -2537,6 +2645,7 @@
           "photoUrl",
           "regionSido",
           "regionSigungu",
+          "nationwide",
           "instagramConnected",
           "followers"
         ],
@@ -3327,6 +3436,10 @@
             "nullable": true,
             "type": "string"
           },
+          "hidden": {
+            "description": "대표 게시물 한도(3개)를 넘는 옛 게시물이면 true. 본인 목록에서만 true가 될 수 있고, 남에게는 보이지 않는다.",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -3352,7 +3465,6 @@
             "type": "string"
           },
           "position": {
-            "maximum": 4,
             "minimum": 1,
             "type": "integer"
           },
@@ -3372,7 +3484,8 @@
           "photoUrl",
           "mediaUrl",
           "caption",
-          "instagramMediaId"
+          "instagramMediaId",
+          "hidden"
         ],
         "type": "object"
       },
@@ -3491,7 +3604,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 4,
+            "maxItems": 3,
             "minItems": 1,
             "type": "array"
           }
@@ -6081,7 +6194,7 @@
             "items": {
               "$ref": "#/components/schemas/FeaturedPostInputDto"
             },
-            "maxItems": 4,
+            "maxItems": 3,
             "type": "array"
           }
         },
@@ -7839,6 +7952,10 @@
       },
       "UpsertCreatorProfileDto": {
         "properties": {
+          "bio": {
+            "maxLength": 100,
+            "type": "string"
+          },
           "cardHeadline": {
             "description": "더는 읽지 않아요. 카드 첫 장은 대표 게시물(PUT /creators/me/featured-posts)의 1번이에요.",
             "maxLength": 40,
@@ -7862,11 +7979,21 @@
             "maxLength": 30,
             "type": "string"
           },
+          "nationwide": {
+            "default": false,
+            "description": "지역 상관없음. true면 regionSido·regionSigungu를 함께 보낼 수 없어요.",
+            "type": "boolean"
+          },
+          "naverBlogId": {
+            "description": "네이버 블로그 아이디(영소문자·숫자·-·_ 4~20자).",
+            "maxLength": 60,
+            "type": "string"
+          },
           "photoPath": {
             "type": "string"
           },
           "regionSido": {
-            "description": "시·도 고정 목록(SIDO_LIST) 중 하나.",
+            "description": "시·도 고정 목록(SIDO_LIST) 중 하나. 전국(nationwide)이 아니면 필수예요.",
             "type": "string"
           },
           "regionSigungu": {
@@ -7875,8 +8002,7 @@
           }
         },
         "required": [
-          "displayName",
-          "regionSido"
+          "displayName"
         ],
         "type": "object"
       },
@@ -10662,6 +10788,42 @@
           }
         ],
         "summary": "크리에이터 카드 상세(브랜드). 보이지 않거나 내가 넘긴 크리에이터는 404.",
+        "tags": [
+          "CardDetails"
+        ]
+      }
+    },
+    "/creators/{id}/profile": {
+      "get": {
+        "operationId": "getCreatorProfile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatorPublicProfileModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "크리에이터 공개 프로필(사장님). 가게 계정만 열 수 있고, 본인·차단·그 업종을 피하는 크리에이터는 404. 내 결정(넘김 등)과 상관없다.",
         "tags": [
           "CardDetails"
         ]

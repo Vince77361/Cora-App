@@ -9,6 +9,7 @@ import 'package:cora_api/api.dart';
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **caption** | **String** |  | 
+**hidden** | **bool** | 대표 게시물 한도(3개)를 넘는 옛 게시물이면 true. 본인 목록에서만 true가 될 수 있고, 남에게는 보이지 않는다. | 
 **id** | **String** |  | 
 **instagramMediaId** | **String** | 인스타그램에서 가져왔으면 원본 게시물 ID. | 
 **kind** | [**FeaturedPostKind**](FeaturedPostKind.md) |  | 

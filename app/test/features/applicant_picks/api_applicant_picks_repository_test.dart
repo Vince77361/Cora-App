@@ -21,6 +21,7 @@ Map<String, dynamic> _creator({
   'displayName': '하루 한 컵',
   'contentFocus': '리빙 릴스',
   'photoUrl': null,
+  'nationwide': false,
   'regionSido': '서울특별시',
   'regionSigungu': '성동구',
   'instagramConnected': instagramConnected,

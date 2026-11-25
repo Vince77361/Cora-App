@@ -13,15 +13,26 @@ part of cora_api;
 class UpsertCreatorProfileDto {
   /// Returns a new [UpsertCreatorProfileDto] instance.
   UpsertCreatorProfileDto({
+    this.bio,
     this.cardHeadline,
     this.cardPhotoPath,
     this.contentFocus,
     required this.displayName,
     this.instagramHandle,
+    this.nationwide = false,
+    this.naverBlogId,
     this.photoPath,
-    required this.regionSido,
+    this.regionSido,
     this.regionSigungu,
   });
+
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  String? bio;
 
   /// 더는 읽지 않아요. 카드 첫 장은 대표 게시물(PUT /creators/me/featured-posts)의 1번이에요.
   ///
@@ -60,6 +71,18 @@ class UpsertCreatorProfileDto {
   ///
   String? instagramHandle;
 
+  /// 지역 상관없음. true면 regionSido·regionSigungu를 함께 보낼 수 없어요.
+  bool nationwide;
+
+  /// 네이버 블로그 아이디(영소문자·숫자·-·_ 4~20자).
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  String? naverBlogId;
+
   ///
   /// Please note: This property should have been non-nullable! Since the specification file
   /// does not include a default value (using the "default:" property), however, the generated
@@ -68,8 +91,14 @@ class UpsertCreatorProfileDto {
   ///
   String? photoPath;
 
-  /// 시·도 고정 목록(SIDO_LIST) 중 하나.
-  String regionSido;
+  /// 시·도 고정 목록(SIDO_LIST) 중 하나. 전국(nationwide)이 아니면 필수예요.
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  String? regionSido;
 
   ///
   /// Please note: This property should have been non-nullable! Since the specification file
@@ -83,11 +112,14 @@ class UpsertCreatorProfileDto {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is UpsertCreatorProfileDto &&
+          other.bio == bio &&
           other.cardHeadline == cardHeadline &&
           other.cardPhotoPath == cardPhotoPath &&
           other.contentFocus == contentFocus &&
           other.displayName == displayName &&
           other.instagramHandle == instagramHandle &&
+          other.nationwide == nationwide &&
+          other.naverBlogId == naverBlogId &&
           other.photoPath == photoPath &&
           other.regionSido == regionSido &&
           other.regionSigungu == regionSigungu;
@@ -95,21 +127,29 @@ class UpsertCreatorProfileDto {
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
+      (bio == null ? 0 : bio!.hashCode) +
       (cardHeadline == null ? 0 : cardHeadline!.hashCode) +
       (cardPhotoPath == null ? 0 : cardPhotoPath!.hashCode) +
       (contentFocus == null ? 0 : contentFocus!.hashCode) +
       (displayName.hashCode) +
       (instagramHandle == null ? 0 : instagramHandle!.hashCode) +
+      (nationwide.hashCode) +
+      (naverBlogId == null ? 0 : naverBlogId!.hashCode) +
       (photoPath == null ? 0 : photoPath!.hashCode) +
-      (regionSido.hashCode) +
+      (regionSido == null ? 0 : regionSido!.hashCode) +
       (regionSigungu == null ? 0 : regionSigungu!.hashCode);
 
   @override
   String toString() =>
-      'UpsertCreatorProfileDto[cardHeadline=$cardHeadline, cardPhotoPath=$cardPhotoPath, contentFocus=$contentFocus, displayName=$displayName, instagramHandle=$instagramHandle, photoPath=$photoPath, regionSido=$regionSido, regionSigungu=$regionSigungu]';
+      'UpsertCreatorProfileDto[bio=$bio, cardHeadline=$cardHeadline, cardPhotoPath=$cardPhotoPath, contentFocus=$contentFocus, displayName=$displayName, instagramHandle=$instagramHandle, nationwide=$nationwide, naverBlogId=$naverBlogId, photoPath=$photoPath, regionSido=$regionSido, regionSigungu=$regionSigungu]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
+    if (this.bio != null) {
+      json[r'bio'] = this.bio;
+    } else {
+      json[r'bio'] = null;
+    }
     if (this.cardHeadline != null) {
       json[r'cardHeadline'] = this.cardHeadline;
     } else {
@@ -131,12 +171,22 @@ class UpsertCreatorProfileDto {
     } else {
       json[r'instagramHandle'] = null;
     }
+    json[r'nationwide'] = this.nationwide;
+    if (this.naverBlogId != null) {
+      json[r'naverBlogId'] = this.naverBlogId;
+    } else {
+      json[r'naverBlogId'] = null;
+    }
     if (this.photoPath != null) {
       json[r'photoPath'] = this.photoPath;
     } else {
       json[r'photoPath'] = null;
     }
-    json[r'regionSido'] = this.regionSido;
+    if (this.regionSido != null) {
+      json[r'regionSido'] = this.regionSido;
+    } else {
+      json[r'regionSido'] = null;
+    }
     if (this.regionSigungu != null) {
       json[r'regionSigungu'] = this.regionSigungu;
     } else {
@@ -160,21 +210,20 @@ class UpsertCreatorProfileDto {
             'Required key "UpsertCreatorProfileDto[displayName]" is missing from JSON.');
         assert(json[r'displayName'] != null,
             'Required key "UpsertCreatorProfileDto[displayName]" has a null value in JSON.');
-        assert(json.containsKey(r'regionSido'),
-            'Required key "UpsertCreatorProfileDto[regionSido]" is missing from JSON.');
-        assert(json[r'regionSido'] != null,
-            'Required key "UpsertCreatorProfileDto[regionSido]" has a null value in JSON.');
         return true;
       }());
 
       return UpsertCreatorProfileDto(
+        bio: mapValueOfType<String>(json, r'bio'),
         cardHeadline: mapValueOfType<String>(json, r'cardHeadline'),
         cardPhotoPath: mapValueOfType<String>(json, r'cardPhotoPath'),
         contentFocus: mapValueOfType<String>(json, r'contentFocus'),
         displayName: mapValueOfType<String>(json, r'displayName')!,
         instagramHandle: mapValueOfType<String>(json, r'instagramHandle'),
+        nationwide: mapValueOfType<bool>(json, r'nationwide') ?? false,
+        naverBlogId: mapValueOfType<String>(json, r'naverBlogId'),
         photoPath: mapValueOfType<String>(json, r'photoPath'),
-        regionSido: mapValueOfType<String>(json, r'regionSido')!,
+        regionSido: mapValueOfType<String>(json, r'regionSido'),
         regionSigungu: mapValueOfType<String>(json, r'regionSigungu'),
       );
     }
@@ -233,6 +282,5 @@ class UpsertCreatorProfileDto {
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
     'displayName',
-    'regionSido',
   };
 }
