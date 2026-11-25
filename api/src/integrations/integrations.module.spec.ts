@@ -26,6 +26,9 @@ import { FakePlatformMetricsAdapter } from './platform-metrics/fake-platform-met
 import { FakeSnsConnectAdapter } from './platform-metrics/fake-sns-connect.adapter';
 import { PlatformMetricsPort } from './platform-metrics/platform-metrics.port';
 import { SnsConnectPort } from './platform-metrics/sns-connect.port';
+import { BlogFeedPort } from './blog-feed/blog-feed.port';
+import { FakeBlogFeedAdapter } from './blog-feed/fake-blog-feed.adapter';
+import { NaverBlogRssAdapter } from './blog-feed/naver-blog-rss.adapter';
 
 async function build(overrides: Record<string, string> = {}) {
   return Test.createTestingModule({
@@ -47,6 +50,7 @@ async function build(overrides: Record<string, string> = {}) {
             PLACE_SEARCH_ADAPTER: 'fake',
             PLATFORM_METRICS_ADAPTER: 'fake',
             SNS_CONNECT_ADAPTER: 'fake',
+            BLOG_FEED_ADAPTER: 'fake',
             PAYMENT_WEBHOOK_SECRET: 'test-secret',
             ...overrides,
           }),
@@ -181,4 +185,27 @@ describe('IntegrationsModule', () => {
       } satisfies Partial<AppError>);
     },
   );
+
+  it('provides the fake blog feed adapter when BLOG_FEED_ADAPTER is fake', async () => {
+    const moduleRef = await build();
+    expect(moduleRef.get(BlogFeedPort)).toBeInstanceOf(FakeBlogFeedAdapter);
+  });
+
+  // 실제 RSS는 키가 필요 없어 운영에서도 real만 적으면 시작한다.
+  it('uses the naver rss adapter when BLOG_FEED_ADAPTER is real', async () => {
+    const moduleRef = await build({
+      NODE_ENV: 'production',
+      BLOG_FEED_ADAPTER: 'real',
+    });
+    expect(moduleRef.get(BlogFeedPort)).toBeInstanceOf(NaverBlogRssAdapter);
+  });
+
+  it('fails module compilation with INTERNAL when BLOG_FEED_ADAPTER is neither fake nor real', async () => {
+    await expect(build({ BLOG_FEED_ADAPTER: 'mock' })).rejects.toMatchObject({
+      code: 'INTERNAL',
+    } satisfies Partial<AppError>);
+    await expect(build({ BLOG_FEED_ADAPTER: '' })).rejects.toMatchObject({
+      code: 'INTERNAL',
+    } satisfies Partial<AppError>);
+  });
 });

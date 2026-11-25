@@ -26,6 +26,9 @@ import { FakeSnsConnectAdapter } from './platform-metrics/fake-sns-connect.adapt
 import { PlatformMetricsPort } from './platform-metrics/platform-metrics.port';
 import { SnsConnectPort } from './platform-metrics/sns-connect.port';
 import { StoragePort } from './storage/storage.port';
+import { BlogFeedPort } from './blog-feed/blog-feed.port';
+import { FakeBlogFeedAdapter } from './blog-feed/fake-blog-feed.adapter';
+import { NaverBlogRssAdapter } from './blog-feed/naver-blog-rss.adapter';
 import { SupabaseStorageAdapter } from './storage/supabase-storage.adapter';
 
 @Module({
@@ -196,6 +199,20 @@ import { SupabaseStorageAdapter } from './storage/supabase-storage.adapter';
         );
       },
     },
+    // 네이버 블로그 RSS(대표 게시물 사진 후보). real은 키가 필요 없다. fake·real이 아닌 값이면 조용히 가짜로 돌지 않고 시작을 거부한다.
+    {
+      provide: BlogFeedPort,
+      inject: [ConfigService, Clock],
+      useFactory: (config: ConfigService, clock: Clock): BlogFeedPort => {
+        const adapter = config.get<string>('BLOG_FEED_ADAPTER');
+        if (adapter === 'fake') return new FakeBlogFeedAdapter();
+        if (adapter === 'real') return new NaverBlogRssAdapter({ clock });
+        throw new AppError(
+          'INTERNAL',
+          'BLOG_FEED_ADAPTER는 fake 또는 real이어야 해요.',
+        );
+      },
+    },
     // Storage는 가짜/실제 전환 대상이 아니다. 개발에서도 원격 Supabase의 실제 Storage를 쓰고,
     // 테스트는 StoragePort를 FakeStoragePort로 override한다.
     {
@@ -221,6 +238,7 @@ import { SupabaseStorageAdapter } from './storage/supabase-storage.adapter';
     PlaceSearchPort,
     PlatformMetricsPort,
     SnsConnectPort,
+    BlogFeedPort,
   ],
 })
 export class IntegrationsModule {}

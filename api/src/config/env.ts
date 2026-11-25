@@ -30,6 +30,7 @@ const DEV_DEFAULT_ADAPTER_KEYS = [
   'PLACE_SEARCH_ADAPTER',
   'PLATFORM_METRICS_ADAPTER',
   'SNS_CONNECT_ADAPTER',
+  'BLOG_FEED_ADAPTER',
 ] as const;
 const BLANK_MEANS_DEFAULT_KEYS = [
   'JOBS_WORKER',
@@ -153,6 +154,12 @@ export class Env {
   @Expose()
   @IsIn(['fake', 'real'])
   SNS_CONNECT_ADAPTER!: 'fake' | 'real';
+
+  // 네이버 블로그 RSS를 읽는 어댑터(대표 게시물 사진 후보). 개발에서는 값이 없으면 fake다.
+  // 실제 RSS는 키가 필요 없어 운영 필수 키 검사는 없다.
+  @Expose()
+  @IsIn(['fake', 'real'])
+  BLOG_FEED_ADAPTER!: 'fake' | 'real';
 
   // 연결·조회수 읽기를 켜 둘 플랫폼(쉼표 구분). 2단계가 이 게이트를 읽기·제출 경로에 연결한다.
   // 1단계에서는 운영의 SNS_TOKEN_KEY 필수 조건에만 쓰고, 비어 있어도 읽기 경로는 막지 않는다.

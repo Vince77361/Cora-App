@@ -20,6 +20,7 @@ const NEW_ADAPTERS = [
   'PLACE_SEARCH_ADAPTER',
   'PLATFORM_METRICS_ADAPTER',
   'SNS_CONNECT_ADAPTER',
+  'BLOG_FEED_ADAPTER',
 ] as const;
 
 const productionBase = {
@@ -37,6 +38,7 @@ const productionBase = {
   PLACE_SEARCH_ADAPTER: 'real',
   PLATFORM_METRICS_ADAPTER: 'real',
   SNS_CONNECT_ADAPTER: 'real',
+  BLOG_FEED_ADAPTER: 'real',
   NAVER_SEARCH_CLIENT_ID: 'naver-id',
   NAVER_SEARCH_CLIENT_SECRET: 'naver-secret',
   REDIS_URL: 'redis://redis.internal:6379',
@@ -159,6 +161,30 @@ describe('loadEnv payment, payout and queue settings', () => {
       new RegExp(key),
     );
     expect(loadEnv(productionBase)[key]).toBe('real');
+  });
+
+  it('defaults BLOG_FEED_ADAPTER to fake in development', () => {
+    expect(
+      loadEnv({ ...valid, NODE_ENV: 'development' }).BLOG_FEED_ADAPTER,
+    ).toBe('fake');
+    expect(
+      loadEnv({ ...valid, NODE_ENV: 'development', BLOG_FEED_ADAPTER: '' })
+        .BLOG_FEED_ADAPTER,
+    ).toBe('fake');
+    // 실제 RSS는 키가 필요 없어서 real만 적어도 시작한다.
+    expect(
+      loadEnv({ ...valid, NODE_ENV: 'development', BLOG_FEED_ADAPTER: 'real' })
+        .BLOG_FEED_ADAPTER,
+    ).toBe('real');
+  });
+
+  it('refuses an unknown BLOG_FEED_ADAPTER value', () => {
+    expect(() => loadEnv({ ...valid, BLOG_FEED_ADAPTER: 'mock' })).toThrow(
+      /BLOG_FEED_ADAPTER/,
+    );
+    expect(() =>
+      loadEnv({ ...productionBase, BLOG_FEED_ADAPTER: 'Real' }),
+    ).toThrow(/BLOG_FEED_ADAPTER/);
   });
 
   it('keeps the production fixture itself valid', () => {
