@@ -234,7 +234,7 @@
 
 **Files:**
 - Modify: `api/src/settlements/settlements.service.ts`(`settle` 안, `settleCounting`의 고정 현금 한 걸음 정산과 계산 만들기 앞), `deliveries.service.ts`(`assertDeliveryConfirmed(collaborationId, context)`), `view-report.service.ts`(F4 `confirm`·`autoConfirm`은 계산이 관문 뒤에서만 생기므로 바꾸지 않는다 — 시험으로 확인)
-- Test: `api/test/settlements.e2e-spec.ts`, `api/test/view-report.e2e-spec.ts`, `api/test/db/delivery-gate.db-spec.ts`(필요하면)
+- Test: `api/test/settlements.e2e-spec.ts`, `api/test/view-report.e2e-spec.ts`, `api/test/db/delivery-gate.db-spec.ts`(**필수** — 설계 4.11 "관문 시험을 db 시험으로". 교차 검토 M-12)
 
 관문 표는 설계 4.3. 운영 명령(`resume-settlement`, `force-payout`, `force-refund`)은 관문을 지나지 않는다(운영자의 결정) — 주석으로 적는다.
 
@@ -246,9 +246,13 @@
   - `it('creates no view report calculation while the delivery is pending')`
   - `it('does nothing for a collaboration halted by a delivery dispute')`
   - 기존 `settlements.e2e-spec.ts:795`·`:821`·`:832`, `view-report.e2e-spec.ts` 전체 통과(설계 4.8: 시계가 7일 넘게 가면 관문이 자동 확인)
-- [ ] **Step 2** 구현. **Step 3** 허락 뒤 `yarn test:e2e -- settlements view-report`. **Step 4** 커밋 `feat: 납품이 확인된 협업만 정산하게 함`
+  - `delivery-gate.db-spec.ts`(실제 `cora_test` DB, 가짜 저장소 없이):
+    - `it('writes no ledger entry while the delivery is pending or disputed')`(`ledger_entries`에 `ESCROW → CREATOR_PAYABLE` 줄이 0개)
+    - `it('confirms an overdue pending row exactly once when the settle job and the owner confirm race')`(두 트랜잭션을 동시에 돌려 확인 행 `CONFIRMED` 한 번, 장부 한 벌)
+    - `it('treats a collaboration without a confirmation row as confirmed')`
+- [ ] **Step 2** 구현. **Step 3** 허락 뒤 `yarn test:e2e -- settlements view-report`, `yarn test:db -- delivery-gate`. **Step 4** 커밋 `feat: 납품이 확인된 협업만 정산하게 함`
 
-완료 기준: 시험 통과 출력, 검토 통과(Review Focus 1·2·3).
+완료 기준: e2e와 **db 시험(`delivery-gate`) 둘 다** 통과 출력, 검토 통과(Review Focus 1·2·3).
 
 ### Task 7: 서버 — 운영 명령 `resolve-delivery`와 보관함 사유
 
