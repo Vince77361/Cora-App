@@ -20,7 +20,8 @@ import '../../domain/user_role.dart';
 import '../viewmodels/me_view_model.dart';
 import '../viewmodels/role_select_view_model.dart';
 
-/// A1 시작 · 역할 선택(NRole / DarkNRole). 카드 세 장 중 하나를 고르고 아래 버튼으로 저장한다.
+/// A1 시작 · 역할 선택(NRole / DarkNRole). 카드 두 장(광고주·크리에이터) 중 하나를 고르고 아래
+/// 버튼으로 저장한다.
 ///
 /// 저장에 성공하면 그 역할의 홈으로 간다. 실패하면 이 화면에 남아 선택을 그대로 두고 안내를
 /// 보여 준다. 내 정보를 불러오지 못했을 때는 화면 전체가 오류와 "다시 시도"다.
@@ -90,20 +91,22 @@ class _Role {
   final String button;
 }
 
+// [제안] 캔버스 밖(2026-11-26 회의 반영): 일을 맡기는 쪽(가게·브랜드)을 광고주 카드 한 장으로
+// 합쳤다. 캔버스 시안에는 카드가 셋이라, 이 카드의 문구는 소유자 확인 뒤 캔버스에 반영한다.
+// 버튼 문구는 눌렀을 때 가는 곳이 가게 입구(`storeEntryPath`)라서 기존 가게 카드의 것을 쓴다.
+// 회의의 임시 문구 "인플루언서"는 앱 전체의 "크리에이터"와 갈려 쓰지 않는다.
+const _advertiserOverline = '일을 맡기는 쪽';
+const _advertiserTitle = '가게와 브랜드를 알리고 싶어요';
+const _advertiserSubtitle = '식당, 미용실, 공방부터 쇼핑몰, 브랜드 담당자까지';
+const _advertiserButton = '가게 링크로 시작하기';
+
 const _roles = [
   _Role(
     UserRole.store,
-    '일을 맡기는 쪽',
-    '가게를 알리고 싶어요',
-    '식당, 미용실, 공방 같은 동네 가게',
-    '가게 링크로 시작하기',
-  ),
-  _Role(
-    UserRole.brand,
-    '일을 맡기는 쪽',
-    '브랜드 제품을 알리고 싶어요',
-    '쇼핑몰, 제조사, 브랜드 담당자',
-    '크리에이터 둘러보기',
+    _advertiserOverline,
+    _advertiserTitle,
+    _advertiserSubtitle,
+    _advertiserButton,
   ),
   _Role(
     UserRole.creator,
@@ -281,6 +284,12 @@ class _ContentState extends ConsumerState<_Content> {
     final after = ref.read(roleSelectViewModelProvider).value;
     // 저장에 성공했을 때만 홈으로 간다(실패하면 saveFailed가 켜져 있다).
     if (after == null || after.saveFailed || after.saving) return;
-    context.go(AppRoutes.withFromRoleSelect(roleHomePath(after.selected)));
+    // 저장한 뒤의 내 역할로 간다. 기존 브랜드 계정이 광고주 카드를 그대로 저장하면 역할이
+    // BRAND로 남아 브랜드 홈으로 가고, 그 밖에는 방금 고른 카드의 역할과 같다.
+    context.go(
+      AppRoutes.withFromRoleSelect(
+        roleHomePath(after.me.role ?? after.selected),
+      ),
+    );
   }
 }

@@ -28,8 +28,7 @@ import '../auth/fake_auth_repository.dart';
 import '../creator_profile/fake_creator_profile_repository.dart';
 import 'fake_me_repository.dart';
 
-const _storeTitle = '가게를 알리고 싶어요';
-const _brandTitle = '브랜드 제품을 알리고 싶어요';
+const _advertiserTitle = '가게와 브랜드를 알리고 싶어요';
 const _creatorTitle = '콘텐츠를 만들고 싶어요';
 const _serverDown = '서버에 연결하지 못했어요.';
 
@@ -91,7 +90,7 @@ Color? _buttonColor(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('shows the canvas copy for all three roles', (tester) async {
+  testWidgets('shows two cards: advertiser and creator', (tester) async {
     await _pumpA1(tester);
 
     expect(find.byType(RoleSelectPage), findsOneWidget);
@@ -99,12 +98,14 @@ void main() {
     expect(find.text('cora'), findsOneWidget);
     expect(find.text('어떤 일로\n오셨나요?'), findsOneWidget);
     expect(find.text('고른 역할에 맞는 첫 화면을 보여드려요. 나중에 바꿀 수 있어요.'), findsOneWidget);
-    expect(find.text('일을 맡기는 쪽'), findsNWidgets(2));
+    // 가게와 브랜드는 광고주 카드 한 장이다(2026-11-26 회의). 카드는 둘뿐이다.
+    expect(find.byType(CoraSelectCard), findsNWidgets(2));
+    expect(find.text('일을 맡기는 쪽'), findsOneWidget);
     expect(find.text('일을 하는 쪽'), findsOneWidget);
-    expect(find.text(_storeTitle), findsOneWidget);
-    expect(find.text('식당, 미용실, 공방 같은 동네 가게'), findsOneWidget);
-    expect(find.text(_brandTitle), findsOneWidget);
-    expect(find.text('쇼핑몰, 제조사, 브랜드 담당자'), findsOneWidget);
+    expect(find.text(_advertiserTitle), findsOneWidget);
+    expect(find.text('식당, 미용실, 공방부터 쇼핑몰, 브랜드 담당자까지'), findsOneWidget);
+    expect(find.text('가게를 알리고 싶어요'), findsNothing);
+    expect(find.text('브랜드 제품을 알리고 싶어요'), findsNothing);
     expect(find.text(_creatorTitle), findsOneWidget);
     expect(find.text('팔로워가 적어도 누구나 시작할 수 있어요'), findsOneWidget);
   });
@@ -130,20 +131,20 @@ void main() {
     expect(find.text('가게 링크로 시작하기'), findsOneWidget);
   });
 
-  testWidgets('starts with the store card selected and its button', (
+  testWidgets('starts with the advertiser card selected and its button', (
     tester,
   ) async {
     await _pumpA1(tester);
     final c = CoraColors.light;
 
-    expect(_cardColor(tester, _storeTitle), c.notifyTabSelected);
-    expect(_cardColor(tester, _brandTitle), c.roleCardIdle);
-    expect(_dotColor(tester, _storeTitle), c.accent);
+    expect(_cardColor(tester, _advertiserTitle), c.notifyTabSelected);
+    expect(_cardColor(tester, _creatorTitle), c.roleCardIdle);
+    expect(_dotColor(tester, _advertiserTitle), c.accent);
     expect(_dotColor(tester, _creatorTitle), c.line);
     expect(find.text('가게 링크로 시작하기'), findsOneWidget);
   });
 
-  testWidgets('starts with the saved role selected when re-picking', (
+  testWidgets('preselects the advertiser card for a brand account', (
     tester,
   ) async {
     await _pumpA1(tester, me: FakeMeRepository(role: UserRole.brand));
@@ -151,8 +152,27 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(RoleSelectPage), findsOneWidget);
-    expect(find.text('크리에이터 둘러보기'), findsOneWidget);
-    expect(_cardColor(tester, _brandTitle), CoraColors.light.notifyTabSelected);
+    // 브랜드 입구는 A1에서 사라졌으므로 버튼 문구도 광고주 카드의 것이다.
+    expect(find.text('가게 링크로 시작하기'), findsOneWidget);
+    expect(
+      _cardColor(tester, _advertiserTitle),
+      CoraColors.light.notifyTabSelected,
+    );
+  });
+
+  testWidgets('preselects the advertiser card for a store account', (
+    tester,
+  ) async {
+    await _pumpA1(tester, me: FakeMeRepository(role: UserRole.store));
+    routerOf(tester).go(AppRoutes.role);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RoleSelectPage), findsOneWidget);
+    expect(
+      _cardColor(tester, _advertiserTitle),
+      CoraColors.light.notifyTabSelected,
+    );
+    expect(_cardColor(tester, _creatorTitle), CoraColors.light.roleCardIdle);
   });
 
   testWidgets('button label follows the selected role', (tester) async {
@@ -167,11 +187,70 @@ void main() {
       _cardColor(tester, _creatorTitle),
       CoraColors.light.notifyTabSelected,
     );
-    expect(_cardColor(tester, _storeTitle), CoraColors.light.background);
+    expect(_cardColor(tester, _advertiserTitle), CoraColors.light.background);
 
-    await tester.tap(find.text(_brandTitle));
+    await tester.tap(find.text(_advertiserTitle));
     await tester.pumpAndSettle();
-    expect(find.text('크리에이터 둘러보기'), findsOneWidget);
+    expect(find.text('가게 링크로 시작하기'), findsOneWidget);
+    expect(find.text('내 협업 원칙 정하기'), findsNothing);
+  });
+
+  testWidgets('saves STORE when the advertiser card is confirmed', (
+    tester,
+  ) async {
+    final me = FakeMeRepository();
+    await _pumpA1(tester, me: me);
+
+    await tester.tap(find.text('가게 링크로 시작하기'));
+    await tester.pumpAndSettle();
+
+    expect(me.savedRole, UserRole.store);
+    expect(me.updateCalls, 1);
+  });
+
+  testWidgets('goes to the store entry after confirming the advertiser card', (
+    tester,
+  ) async {
+    await _pumpA1(tester, me: FakeMeRepository());
+
+    await tester.tap(find.text('가게 링크로 시작하기'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(StoreNaverSearchPage), findsOneWidget);
+    expect(currentPath(tester), AppRoutes.storeOnboardingSearch);
+  });
+
+  testWidgets('keeps BRAND without calling updateRole when an existing brand '
+      'account confirms the advertiser card', (tester) async {
+    final me = FakeMeRepository(role: UserRole.brand);
+    await _pumpA1(tester, me: me);
+    routerOf(tester).go(AppRoutes.role);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('가게 링크로 시작하기'));
+    await tester.pumpAndSettle();
+
+    expect(me.updateCalls, 0);
+    expect(me.role, UserRole.brand);
+    // 기존 브랜드 계정의 홈이 바뀌지 않는다.
+    expect(find.byType(BrandDiscoveryPage), findsOneWidget);
+    expect(currentPath(tester), AppRoutes.brand);
+  });
+
+  testWidgets('saves CREATOR when a brand account switches to the creator '
+      'card', (tester) async {
+    final me = FakeMeRepository(role: UserRole.brand);
+    await _pumpA1(tester, me: me);
+    routerOf(tester).go(AppRoutes.role);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(_creatorTitle));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('내 협업 원칙 정하기'));
+    await tester.pumpAndSettle();
+
+    expect(me.savedRole, UserRole.creator);
+    expect(find.byType(CreatorProfileSetupPage), findsOneWidget);
   });
 
   testWidgets('confirming saves the role and opens the home for that role', (
@@ -220,14 +299,14 @@ void main() {
 
     expect(find.text(_serverDown), findsOneWidget);
     expect(find.text('다시 시도'), findsOneWidget);
-    expect(find.text(_storeTitle), findsNothing);
+    expect(find.text(_advertiserTitle), findsNothing);
     expect(find.byType(LoginPage), findsNothing);
 
     me.failFetch = false;
     await tester.tap(find.text('다시 시도'));
     await tester.pumpAndSettle();
 
-    expect(find.text(_storeTitle), findsOneWidget);
+    expect(find.text(_advertiserTitle), findsOneWidget);
     expect(find.text('다시 시도'), findsNothing);
     expect(me.fetchCalls, 2);
   });
@@ -298,21 +377,24 @@ void main() {
     final me = FakeMeRepository()..failSave = true;
     await _pumpA1(tester, me: me);
 
-    await tester.tap(find.text(_brandTitle));
+    await tester.tap(find.text(_creatorTitle));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('크리에이터 둘러보기'));
+    await tester.tap(find.text('내 협업 원칙 정하기'));
     await tester.pumpAndSettle();
 
     expect(find.byType(RoleSelectPage), findsOneWidget);
     expect(find.text(_serverDown), findsOneWidget);
-    expect(find.text('크리에이터 둘러보기'), findsOneWidget);
-    expect(_cardColor(tester, _brandTitle), CoraColors.light.notifyTabSelected);
+    expect(find.text('내 협업 원칙 정하기'), findsOneWidget);
+    expect(
+      _cardColor(tester, _creatorTitle),
+      CoraColors.light.notifyTabSelected,
+    );
 
     // 다시 누르면 저장된다. 고르기만 해도 안내는 사라진다.
     me.failSave = false;
-    await tester.tap(find.text('크리에이터 둘러보기'));
+    await tester.tap(find.text('내 협업 원칙 정하기'));
     await tester.pumpAndSettle();
-    expect(find.byType(BrandDiscoveryPage), findsOneWidget);
+    expect(find.byType(CreatorProfileSetupPage), findsOneWidget);
   });
 
   testWidgets('the failure message goes away when another role is picked', (
@@ -394,6 +476,35 @@ void main() {
     expect(tester.getRect(find.byType(CoraLogo)).top, greaterThanOrEqualTo(0));
   });
 
+  for (final dark in [false, true]) {
+    testWidgets('lays out two cards without overflow at text scale 1.3 in '
+        '${dark ? 'dark' : 'light'}', (tester) async {
+      if (dark) {
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      }
+      useSmallPhoneWithLargeText(tester);
+      await pumpCoraApp(tester, auth: _signedIn());
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(CoraSelectCard), findsNWidgets(2));
+      // 스크롤을 끝까지 내리면 둘째 카드는 고정 버튼 위, 화면 안에 온다.
+      await tester.drag(
+        find.byType(SingleChildScrollView),
+        const Offset(0, -2000),
+      );
+      await tester.pumpAndSettle();
+      final advertiser = tester.getRect(_card(_advertiserTitle));
+      final creator = tester.getRect(_card(_creatorTitle));
+      final button = tester.getRect(find.byType(CoraPrimaryButton));
+      expect(advertiser.bottom, lessThan(creator.top));
+      expect(creator.bottom, lessThanOrEqualTo(button.top));
+      expect(advertiser.left, greaterThanOrEqualTo(0));
+      expect(advertiser.right, lessThanOrEqualTo(360));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('the bottom button clears the home indicator', (tester) async {
     tester.view.physicalSize = const Size(1179, 2556);
     tester.view.devicePixelRatio = 3;
@@ -431,27 +542,25 @@ void main() {
     expect(description.left, 24);
     expect(description.top, closeTo(title.bottom + 12, 0.5));
 
-    final store = tester.getRect(_card(_storeTitle));
-    final brand = tester.getRect(_card(_brandTitle));
+    final store = tester.getRect(_card(_advertiserTitle));
     final creator = tester.getRect(_card(_creatorTitle));
     expect(store.top, closeTo(description.bottom + 32, 0.5));
-    for (final card in [store, brand, creator]) {
+    for (final card in [store, creator]) {
       expect([card.left, card.right], [16, 374]);
       expect(card.height, greaterThanOrEqualTo(92));
     }
-    expect(brand.top - store.bottom, closeTo(10, 0.01));
-    expect(creator.top - brand.bottom, closeTo(10, 0.01));
+    expect(creator.top - store.bottom, closeTo(10, 0.01));
 
     // 캔버스 NRole을 같은 글꼴로 브라우저에 그려 잰 값(390 x 844): 제목 145.5, 설명 237.5,
-    // 카드 317.5 / 435 / 552.5(높이 107.5), 아래 버튼 754. Flutter는 글자 줄 높이를 정수
-    // 픽셀로 맞춰서(로고 38, 카드 108) 줄이 쌓일수록 최대 1.5까지 어긋난다. 엔진의 글자 배치
-    // 차이라 허용치를 둔다.
+    // 첫 카드 317.5(높이 107.5), 아래 버튼 754. 카드가 셋이던 시안에서 둘로 줄어(2026-11-26
+    // 회의) 둘째 카드는 첫 카드 아래 10에 온다. Flutter는 글자 줄 높이를 정수 픽셀로 맞춰서
+    // (로고 38, 카드 108) 줄이 쌓일수록 최대 1.5까지 어긋난다. 엔진의 글자 배치 차이라 허용치를
+    // 둔다.
     expect(title.top, closeTo(145.5, 1));
     expect(description.top, closeTo(237.5, 1));
     expect(store.top, closeTo(317.5, 1));
-    expect(brand.top, closeTo(435, 1.5));
-    expect(creator.top, closeTo(552.5, 2));
-    for (final card in [store, brand, creator]) {
+    expect(creator.top, closeTo(435, 1.5));
+    for (final card in [store, creator]) {
       expect(card.height, closeTo(107.5, 1));
     }
     // 아래 버튼: 좌우 16, 높이 58. 그 아래에 둘러보기 줄(6 + 높이 44)이 있고 줄의 맨 아래가 화면 아래에서
@@ -476,7 +585,7 @@ void main() {
     // 카드 안: 안쪽 여백 18·20, 원 24가 오른쪽 끝에서 20.
     final dot = tester.getRect(
       find.descendant(
-        of: _card(_storeTitle),
+        of: _card(_advertiserTitle),
         matching: find.byKey(CoraSelectCard.dotKey),
       ),
     );
@@ -521,19 +630,19 @@ void main() {
 
     expect(tester.takeException(), isNull);
     // 선택한 카드(DarkNRole 2026-11-12): #33363D 바탕에 밝은 글자(#F2F3F5), 원은 라임(#C6FF3D).
-    expect(_cardColor(tester, _storeTitle), const Color(0xFF33363D));
+    expect(_cardColor(tester, _advertiserTitle), const Color(0xFF33363D));
     expect(
-      _styleOf(tester, find.text(_storeTitle)).color,
+      _styleOf(tester, find.text(_advertiserTitle)).color,
       const Color(0xFFF2F3F5),
     );
-    expect(_dotColor(tester, _storeTitle), const Color(0xFFC6FF3D));
+    expect(_dotColor(tester, _advertiserTitle), const Color(0xFFC6FF3D));
     // 고르지 않은 카드: #2A2D33 바탕에 밝은 글자, 원도 #2A2D33.
-    expect(_cardColor(tester, _brandTitle), const Color(0xFF2A2D33));
+    expect(_cardColor(tester, _creatorTitle), const Color(0xFF2A2D33));
     expect(
-      _styleOf(tester, find.text(_brandTitle)).color,
+      _styleOf(tester, find.text(_creatorTitle)).color,
       const Color(0xFFF2F3F5),
     );
-    expect(_dotColor(tester, _brandTitle), const Color(0xFF2A2D33));
+    expect(_dotColor(tester, _creatorTitle), const Color(0xFF2A2D33));
     // 아래 버튼: 다크에서도 라임(#C6FF3D)에 #1F2A00 글자, 굵기 700(DarkNRole).
     expect(_buttonColor(tester), const Color(0xFFC6FF3D));
     final label = _styleOf(tester, find.text('가게 링크로 시작하기'));

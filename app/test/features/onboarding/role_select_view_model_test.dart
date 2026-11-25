@@ -50,13 +50,97 @@ void main() {
     },
   );
 
-  test('starts with the saved role selected', () async {
-    final container = await _signedIn(FakeMeRepository(role: UserRole.brand));
+  test(
+    'preselects the advertiser card for both store and brand accounts',
+    () async {
+      for (final saved in [UserRole.store, UserRole.brand]) {
+        final container = await _signedIn(FakeMeRepository(role: saved));
+
+        final state = await container.read(roleSelectViewModelProvider.future);
+
+        // 광고주 카드는 STORE 값으로 나타낸다. 기존 BRAND 계정도 같은 카드에 놓인다.
+        expect(state.selected, UserRole.store, reason: '$saved');
+        expect(state.me.role, saved);
+      }
+    },
+  );
+
+  test('starts with the creator card selected for a creator account', () async {
+    final container = await _signedIn(FakeMeRepository(role: UserRole.creator));
 
     final state = await container.read(roleSelectViewModelProvider.future);
 
-    expect(state.selected, UserRole.brand);
+    expect(state.selected, UserRole.creator);
   });
+
+  test('saves STORE when the advertiser card is confirmed', () async {
+    final fake = FakeMeRepository();
+    final container = await _signedIn(fake);
+    final vm = container.read(roleSelectViewModelProvider.notifier);
+    await container.read(roleSelectViewModelProvider.future);
+
+    await vm.confirm();
+
+    expect(fake.savedRole, UserRole.store);
+    expect(
+      container.read(meViewModelProvider).requireValue!.role,
+      UserRole.store,
+    );
+  });
+
+  test('keeps BRAND without calling updateRole when an existing brand '
+      'account confirms the advertiser card', () async {
+    final fake = FakeMeRepository(role: UserRole.brand);
+    final container = await _signedIn(fake);
+    final vm = container.read(roleSelectViewModelProvider.notifier);
+    await container.read(roleSelectViewModelProvider.future);
+
+    await vm.confirm();
+
+    expect(fake.updateCalls, 0);
+    final state = container.read(roleSelectViewModelProvider).requireValue;
+    expect(state.me.role, UserRole.brand);
+    expect(state.saving, isFalse);
+    expect(state.saveFailed, isFalse);
+    expect(
+      container.read(meViewModelProvider).requireValue!.role,
+      UserRole.brand,
+    );
+  });
+
+  test(
+    'saves CREATOR when a brand account switches to the creator card',
+    () async {
+      final fake = FakeMeRepository(role: UserRole.brand);
+      final container = await _signedIn(fake);
+      final vm = container.read(roleSelectViewModelProvider.notifier);
+      await container.read(roleSelectViewModelProvider.future);
+
+      vm.select(UserRole.creator);
+      await vm.confirm();
+
+      expect(fake.savedRole, UserRole.creator);
+      expect(
+        container.read(meViewModelProvider).requireValue!.role,
+        UserRole.creator,
+      );
+    },
+  );
+
+  test(
+    'saves STORE when a creator account switches to the advertiser card',
+    () async {
+      final fake = FakeMeRepository(role: UserRole.creator);
+      final container = await _signedIn(fake);
+      final vm = container.read(roleSelectViewModelProvider.notifier);
+      await container.read(roleSelectViewModelProvider.future);
+
+      vm.select(UserRole.store);
+      await vm.confirm();
+
+      expect(fake.savedRole, UserRole.store);
+    },
+  );
 
   test('select changes only the selection', () async {
     final fake = FakeMeRepository();
@@ -103,11 +187,11 @@ void main() {
       final vm = container.read(roleSelectViewModelProvider.notifier);
       await container.read(roleSelectViewModelProvider.future);
 
-      vm.select(UserRole.brand);
+      vm.select(UserRole.creator);
       await vm.confirm();
 
       final state = container.read(roleSelectViewModelProvider).requireValue;
-      expect(state.selected, UserRole.brand);
+      expect(state.selected, UserRole.creator);
       expect(state.saving, isFalse);
       expect(state.saveFailed, isTrue);
       expect(container.read(meViewModelProvider).requireValue!.role, isNull);
