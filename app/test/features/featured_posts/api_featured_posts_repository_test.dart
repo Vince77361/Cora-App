@@ -59,6 +59,15 @@ void main() {
     expect(posts.every((p) => !p.isDraft), isTrue);
   });
 
+  test('fetchMine maps naver blog posts to the blog source', () async {
+    final fake = FakeHttpClient()
+      ..body = jsonEncode([_model('p1', source: 'NAVER_BLOG', mediaId: null)]);
+
+    final posts = await _repo(fake).fetchMine();
+
+    expect(posts.single.source, FeaturedPostSource.naverBlog);
+  });
+
   test('fetchMine keeps the hidden mark of posts over the limit', () async {
     final fake = FakeHttpClient()
       ..body = jsonEncode([_model('p1'), _model('p4', hidden: true)]);

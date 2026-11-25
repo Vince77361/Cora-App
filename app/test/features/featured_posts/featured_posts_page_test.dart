@@ -567,8 +567,12 @@ void main() {
       ),
       findsOneWidget,
     );
+    // 블로그 교체 줄이 더해져 작은 폰·큰 글자에서는 시트를 내려야 마지막 줄이 보인다.
+    await tester.ensureVisible(find.text('대표 게시물에서 빼기'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('대표 게시물에서 빼기'));
     await tester.pumpAndSettle();
+    expect(find.text('게시물 2'), findsNothing);
 
     expect(tester.takeException(), isNull);
   });

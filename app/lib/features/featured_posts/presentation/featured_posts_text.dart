@@ -62,6 +62,11 @@ abstract final class FeaturedPostsText {
   /// 화면 맨 아래 글자 링크. 지금 프로필을 같은 C1 화면에서 고친다.
   static const editProfile = '프로필 고치기';
 
+  // [제안] 캔버스 밖(2026-11-25 설계 5-2): 블로그에서 고르기 진입·교체·표지(5-2.8).
+  static const fromBlog = '블로그에서 고르기';
+  static const replaceFromBlog = '블로그에서 골라 교체';
+  static const badgeBlog = '블로그';
+
   /// 설계 7.1: 나갈 때 바뀐 것이 있으면.
   static const leaveAsk = '바꾼 내용을 저장할까요?';
   static const leaveDiscard = '저장 안 함';

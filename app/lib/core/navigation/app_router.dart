@@ -6,6 +6,7 @@ import '../../features/auth/domain/auth_session.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/phone_verify_page.dart';
 import '../../features/auth/presentation/viewmodels/auth_view_model.dart';
+import '../../features/blog_import/presentation/pages/blog_verify_page.dart';
 import '../../features/brand_onboarding/presentation/pages/brand_profile_setup_page.dart';
 import '../../features/brand_onboarding/presentation/pages/campaign_form_page.dart';
 import '../../features/chat/presentation/pages/chat_thread_page.dart';
@@ -805,6 +806,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             state.extra is PickedPhoto ? null : AppRoutes.creatorFeaturedPosts,
         pageBuilder: (context, state) => CoraTransitions.push(
           FeaturedPostComposePage(photo: state.extra! as PickedPhoto),
+          key: state.pageKey,
+        ),
+      ),
+      // 블로그 본인 확인(설계 5-2.3). 남은 칸 수(`int`) 없이는 열 수 없다(대표 게시물 화면에서만 들어온다).
+      GoRoute(
+        path: AppRoutes.creatorBlogVerify,
+        redirect: (context, state) =>
+            state.extra is int ? null : AppRoutes.creatorFeaturedPosts,
+        pageBuilder: (context, state) => CoraTransitions.push(
+          BlogVerifyPage(slots: state.extra! as int),
           key: state.pageKey,
         ),
       ),

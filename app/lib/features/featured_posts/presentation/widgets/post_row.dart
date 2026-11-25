@@ -266,9 +266,14 @@ class _PostCard extends StatelessWidget {
                           vertical: 4,
                         ),
                         child: Text(
-                          post.source == FeaturedPostSource.instagram
-                              ? FeaturedPostsText.badgeInstagram
-                              : FeaturedPostsText.badgeGallery,
+                          switch (post.source) {
+                            FeaturedPostSource.instagram =>
+                              FeaturedPostsText.badgeInstagram,
+                            FeaturedPostSource.gallery =>
+                              FeaturedPostsText.badgeGallery,
+                            FeaturedPostSource.naverBlog =>
+                              FeaturedPostsText.badgeBlog,
+                          },
                           style: CoraTextStyles.caption.copyWith(
                             fontSize: 11,
                             color: c.onPhotoChip,

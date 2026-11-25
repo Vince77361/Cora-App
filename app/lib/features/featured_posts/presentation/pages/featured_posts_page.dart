@@ -16,6 +16,7 @@ import '../../../instagram_connect/presentation/viewmodels/instagram_connect_vie
 import '../../domain/featured_post.dart';
 import '../featured_posts_text.dart';
 import '../viewmodels/featured_posts_view_model.dart';
+import '../widgets/blog_id_sheet.dart';
 import '../widgets/featured_post_buttons.dart';
 import '../widgets/featured_post_icon.dart';
 import '../widgets/how_to_sheet.dart';
@@ -29,6 +30,13 @@ import '../widgets/post_sheet.dart';
 class FeaturedPostsPage extends ConsumerStatefulWidget {
   const FeaturedPostsPage({super.key});
 
+  /// `블로그에서 고르기`로 갈 경로. 아이디가 없으면 경로 대신 안내 시트라 null이다.
+  static String? routeFor(BlogEntry entry) => switch (entry) {
+    BlogEntry.needsBlogId => null,
+    BlogEntry.verify => AppRoutes.creatorBlogVerify,
+    BlogEntry.pick => AppRoutes.creatorBlogPick,
+  };
+
   @override
   ConsumerState<FeaturedPostsPage> createState() => _FeaturedPostsPageState();
 }
@@ -36,6 +44,9 @@ class FeaturedPostsPage extends ConsumerStatefulWidget {
 class _FeaturedPostsPageState extends ConsumerState<FeaturedPostsPage> {
   /// 시트가 열려 있는 동안 라임 고리를 두를 칸.
   int? _openedIndex;
+
+  /// `블로그에서 고르기`가 서버에 확인 상태를 묻는 중. 두 번 눌러 화면이 두 번 열리지 않게 한다.
+  bool _blogBusy = false;
 
   FeaturedPostsViewModel get _vm =>
       ref.read(featuredPostsViewModelProvider.notifier);
@@ -107,6 +118,33 @@ class _FeaturedPostsPageState extends ConsumerState<FeaturedPostsPage> {
     }
   }
 
+  /// 블로그에서 고르기(설계 5-2.2). 아이디가 없으면 안내 시트, 본인 확인 전이면 확인 화면, 확인됐으면 가져오기 화면.
+  /// 확인 화면은 확인된 뒤 가져오기 화면을 열고 거기서 받은 초안을 그대로 돌려주므로 두 길의 결과를 같게 다룬다.
+  Future<void> _fromBlog({int? replaceIndex}) async {
+    final state = ref.read(featuredPostsViewModelProvider).value;
+    if (state == null || _blogBusy) return;
+    setState(() => _blogBusy = true);
+    final entry = await _vm.blogEntry();
+    if (!mounted) return;
+    setState(() => _blogBusy = false);
+    if (entry == null) return;
+    final route = FeaturedPostsPage.routeFor(entry);
+    if (route == null) {
+      if (await showBlogIdSheet(context) == true && mounted) _editProfile();
+      return;
+    }
+    final result = await context.push<Object?>(
+      route,
+      extra: replaceIndex != null ? 1 : state.remaining,
+    );
+    if (!mounted || result is! List<FeaturedPost> || result.isEmpty) return;
+    if (replaceIndex != null) {
+      _vm.replaceAt(replaceIndex, result.first);
+    } else {
+      _vm.addAll(result);
+    }
+  }
+
   Future<void> _openSheet(int index) async {
     setState(() => _openedIndex = index);
     final action = await showPostSheet(
@@ -121,6 +159,8 @@ class _FeaturedPostsPageState extends ConsumerState<FeaturedPostsPage> {
         await _fromInstagram(replaceIndex: index);
       case PostSheetAction.replaceFromGallery:
         await _fromGallery(replaceIndex: index);
+      case PostSheetAction.replaceFromBlog:
+        await _fromBlog(replaceIndex: index);
       case PostSheetAction.moveToFront:
         _vm.moveToFront(index);
       case PostSheetAction.remove:
@@ -160,6 +200,7 @@ class _FeaturedPostsPageState extends ConsumerState<FeaturedPostsPage> {
               onSave: _save,
               onFromInstagram: _fromInstagram,
               onFromGallery: _fromGallery,
+              onFromBlog: _blogBusy ? null : _fromBlog,
               onHowTo: _showHowTo,
               onEditProfile: _editProfile,
             ),
@@ -199,6 +240,7 @@ class _Body extends StatelessWidget {
     required this.onSave,
     required this.onFromInstagram,
     required this.onFromGallery,
+    required this.onFromBlog,
     required this.onHowTo,
     required this.onEditProfile,
   });
@@ -212,6 +254,9 @@ class _Body extends StatelessWidget {
   final VoidCallback onSave;
   final Future<void> Function({int? replaceIndex}) onFromInstagram;
   final Future<void> Function({int? replaceIndex}) onFromGallery;
+
+  /// 서버에 확인 상태를 묻는 중에는 null(눌리지 않음).
+  final Future<void> Function({int? replaceIndex})? onFromBlog;
   final VoidCallback onHowTo;
   final VoidCallback onEditProfile;
 
@@ -264,6 +309,13 @@ class _Body extends StatelessWidget {
       );
     }
 
+    // 블로그에서 고르기는 기존 두 줄 아래 같은 모양의 세 번째 줄이다(설계 5-2.8). 인스타 연동과 상관없다.
+    final blogButton = FeaturedPostButton(
+      label: FeaturedPostsText.fromBlog,
+      glyph: FeaturedPostGlyph.blog,
+      onPressed: busy || onFromBlog == null ? null : onFromBlog,
+    );
+
     // 저장하기가 위에 있으면 고르기 버튼은 보조 버튼 한 줄로 내려앉는다(캔버스 밖).
     final sourceButtons = <Widget>[
       if (canAdd && personal) ...[
@@ -273,6 +325,7 @@ class _Body extends StatelessWidget {
           hot: !dirty,
           onPressed: busy ? null : onFromGallery,
         ),
+        blogButton,
         FeaturedPostButton(
           label: FeaturedPostsText.personalHowTo,
           onPressed: onHowTo,
@@ -290,7 +343,8 @@ class _Body extends StatelessWidget {
           glyph: FeaturedPostGlyph.gallery,
           onPressed: onFromGallery,
         ),
-      ] else if (canAdd)
+        blogButton,
+      ] else if (canAdd) ...[
         Row(
           spacing: 8,
           children: [
@@ -310,6 +364,8 @@ class _Body extends StatelessWidget {
             ),
           ],
         ),
+        blogButton,
+      ],
     ];
 
     return Column(

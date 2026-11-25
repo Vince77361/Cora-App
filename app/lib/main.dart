@@ -32,6 +32,8 @@ import 'features/creator_profile/domain/creator_profile_repository.dart';
 import 'features/creator_public_profile/data/api_creator_public_profile_repository.dart';
 import 'features/creator_public_profile/domain/creator_public_profile_repository.dart';
 import 'features/featured_posts/data/api_featured_posts_repository.dart';
+import 'features/blog_import/data/api_blog_import_repository.dart';
+import 'features/blog_import/domain/blog_import_repository.dart';
 import 'features/featured_posts/domain/featured_posts_repository.dart';
 import 'features/brand_onboarding/data/api_brand_repository.dart';
 import 'features/brand_onboarding/data/api_campaign_repository.dart';
@@ -269,6 +271,9 @@ Future<void> main() async {
         ),
         featuredPostsRepositoryProvider.overrideWith(
           (ref) => ApiFeaturedPostsRepository(ref.watch(apiClientProvider)),
+        ),
+        blogImportRepositoryProvider.overrideWith(
+          (ref) => ApiBlogImportRepository(ref.watch(apiClientProvider)),
         ),
         payoutAccountRepositoryProvider.overrideWith(
           (ref) => ApiPayoutAccountRepository(ref.watch(apiClientProvider)),

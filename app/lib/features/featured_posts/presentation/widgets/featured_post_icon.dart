@@ -7,6 +7,9 @@ enum FeaturedPostGlyph {
   grip,
   gallery,
   instagram,
+
+  /// 블로그 글(캔버스 밖): 둥근 종이에 글줄 셋.
+  blog,
   upArrow,
   trash,
   info,
@@ -103,6 +106,17 @@ class _GlyphPainter extends CustomPainter {
           line,
         );
         canvas.drawCircle(p(12, 12), 3.5 * k, line);
+      case FeaturedPostGlyph.blog:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(4 * k, 3 * k, 16 * k, 18 * k),
+            Radius.circular(3 * k),
+          ),
+          line,
+        );
+        canvas.drawLine(p(8, 8), p(16, 8), line);
+        canvas.drawLine(p(8, 12), p(16, 12), line);
+        canvas.drawLine(p(8, 16), p(13, 16), line);
       case FeaturedPostGlyph.upArrow:
         canvas.drawLine(p(12, 19), p(12, 6), line);
         canvas.drawPath(

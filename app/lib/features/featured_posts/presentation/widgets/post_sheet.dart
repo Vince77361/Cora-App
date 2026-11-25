@@ -14,6 +14,7 @@ import 'featured_post_sheet_frame.dart';
 enum PostSheetAction {
   replaceFromInstagram,
   replaceFromGallery,
+  replaceFromBlog,
   moveToFront,
   remove,
 }
@@ -106,6 +107,12 @@ class PostSheet extends StatelessWidget {
               label: FeaturedPostsText.replaceFromGallery,
               onTap: () =>
                   Navigator.of(context).pop(PostSheetAction.replaceFromGallery),
+            ),
+            _SheetRow(
+              glyph: FeaturedPostGlyph.blog,
+              label: FeaturedPostsText.replaceFromBlog,
+              onTap: () =>
+                  Navigator.of(context).pop(PostSheetAction.replaceFromBlog),
             ),
             if (canMoveToFront)
               _SheetRow(

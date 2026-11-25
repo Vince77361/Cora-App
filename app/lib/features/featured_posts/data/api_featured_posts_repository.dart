@@ -101,6 +101,7 @@ class ApiFeaturedPostsRepository implements FeaturedPostsRepository {
       source_: switch (p.source) {
         FeaturedPostSource.instagram => api.FeaturedPostSource.INSTAGRAM,
         FeaturedPostSource.gallery => api.FeaturedPostSource.GALLERY,
+        FeaturedPostSource.naverBlog => api.FeaturedPostSource.NAVER_BLOG,
       },
       kind: switch (p.kind) {
         FeaturedPostKind.photo => api.FeaturedPostKind.PHOTO,
@@ -124,10 +125,11 @@ class ApiFeaturedPostsRepository implements FeaturedPostsRepository {
     hidden: m.hidden,
   );
 
-  static FeaturedPostSource _source(api.FeaturedPostSource s) =>
-      s == api.FeaturedPostSource.INSTAGRAM
-      ? FeaturedPostSource.instagram
-      : FeaturedPostSource.gallery;
+  static FeaturedPostSource _source(api.FeaturedPostSource s) => switch (s) {
+    api.FeaturedPostSource.INSTAGRAM => FeaturedPostSource.instagram,
+    api.FeaturedPostSource.NAVER_BLOG => FeaturedPostSource.naverBlog,
+    _ => FeaturedPostSource.gallery,
+  };
 
   static FeaturedPostKind _kind(api.FeaturedPostKind k) =>
       k == api.FeaturedPostKind.VIDEO

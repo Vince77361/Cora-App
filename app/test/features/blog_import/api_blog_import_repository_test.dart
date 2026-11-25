@@ -1,0 +1,93 @@
+import 'dart:convert';
+
+import 'package:cora/features/blog_import/data/api_blog_import_repository.dart';
+import 'package:cora/features/blog_import/domain/blog_import_repository.dart';
+import 'package:cora_api/api.dart' as api;
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/fake_http_client.dart';
+
+ApiBlogImportRepository _repo(FakeHttpClient fake) => ApiBlogImportRepository(
+  api.ApiClient(basePath: 'http://127.0.0.1:3000')..client = fake,
+);
+
+String _model({bool verified = false}) => jsonEncode({
+  'blogId': 'min_daily',
+  'code': 'CORA-AB12CD',
+  'verified': verified,
+  'verifiedAt': verified ? '2026-11-26T01:00:00.000Z' : null,
+});
+
+String _error(String code, String message) => jsonEncode({
+  'error': {'code': code, 'message': message, 'details': null},
+});
+
+Future<BlogImportFailure> _failureOf(Future<Object?> call) async {
+  try {
+    await call;
+  } on BlogImportFailure catch (failure) {
+    return failure;
+  }
+  fail('expected a BlogImportFailure');
+}
+
+void main() {
+  test('startVerification posts and reads the code and state', () async {
+    final fake = FakeHttpClient()
+      ..statusCode = 201
+      ..body = _model();
+
+    final v = await _repo(fake).startVerification();
+
+    expect(fake.requests.single.method, 'POST');
+    expect(fake.requests.single.url.path, '/creators/me/blog/verification');
+    expect(v.blogId, 'min_daily');
+    expect(v.code, 'CORA-AB12CD');
+    expect(v.verified, isFalse);
+  });
+
+  test('checkVerification posts to the check path', () async {
+    final fake = FakeHttpClient()
+      ..statusCode = 201
+      ..body = _model(verified: true);
+
+    final v = await _repo(fake).checkVerification();
+
+    expect(fake.requests.single.method, 'POST');
+    expect(
+      fake.requests.single.url.path,
+      '/creators/me/blog/verification/check',
+    );
+    expect(v.verified, isTrue);
+  });
+
+  test('tells a missing blog id apart from a missing blog', () async {
+    final fake = FakeHttpClient()
+      ..statusCode = 409
+      ..body = _error('CONFLICT', '먼저 프로필에서 네이버 블로그 아이디를 적어 주세요.');
+    final noId = await _failureOf(_repo(fake).startVerification());
+    expect(noId.kind, BlogImportFailureKind.noBlogId);
+
+    fake.body = _error('CONFLICT', '블로그를 찾지 못했어요. 아이디를 확인해 주세요.');
+    final notFound = await _failureOf(_repo(fake).checkVerification());
+    expect(notFound.kind, BlogImportFailureKind.blogNotFound);
+    expect(notFound.message, '블로그를 찾지 못했어요. 아이디를 확인해 주세요.');
+  });
+
+  test('maps rate limits, server errors and network failures', () async {
+    final fake = FakeHttpClient()
+      ..statusCode = 429
+      ..body = _error('RATE_LIMITED', '잠시 뒤에 다시 불러와 주세요.');
+    final limited = await _failureOf(_repo(fake).checkVerification());
+    expect(limited.kind, BlogImportFailureKind.rateLimited);
+    expect(limited.message, '잠시 뒤에 다시 불러와 주세요.');
+
+    // 5xx 본문은 화면에 보이지 않는다(화면이 고정 문구를 쓴다).
+    fake
+      ..statusCode = 500
+      ..body = _error('INTERNAL', '네이버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+    final server = await _failureOf(_repo(fake).checkVerification());
+    expect(server.kind, BlogImportFailureKind.server);
+    expect(server.message, isNull);
+  });
+}

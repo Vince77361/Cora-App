@@ -361,6 +361,13 @@ abstract final class AppRoutes {
   /// 사진첩에서 올리기의 한 줄 설명 화면. 고른 사진(`PickedPhoto`)을 `extra`로 받고 초안 한 개를 돌려준다.
   static const creatorFeaturedPostsCompose = '/creator/featured-posts/compose';
 
+  /// 블로그 본인 확인(설계 5-2.3). 대표 게시물 위에 밀려 들어온다. `extra`는 가져올 수 있는 남은 칸 수(`int`)이고,
+  /// 확인되면 [creatorBlogPick]을 그 값으로 열어 거기서 돌려받은 것을 그대로 돌려준다.
+  static const creatorBlogVerify = '/creator/blog/verify';
+
+  /// 블로그에서 가져오기(설계 5-2.8). `extra`는 남은 칸 수(`int`). 화면과 라우터 등록은 다음 작업(계획 2 Task 6)이 한다.
+  static const creatorBlogPick = '/creator/blog/pick';
+
   static String creatorComingSoon(String title) =>
       '/creator/coming-soon/${Uri.encodeComponent(title)}';
 

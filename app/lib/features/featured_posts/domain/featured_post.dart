@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
-/// 대표 게시물이 어디서 왔는지(서버 `FeaturedPostSource`).
-enum FeaturedPostSource { instagram, gallery }
+/// 대표 게시물이 어디서 왔는지(서버 `FeaturedPostSource`). [naverBlog]는 본인 확인된 네이버 블로그 글의 사진이다(설계 5-2.4).
+enum FeaturedPostSource { instagram, gallery, naverBlog }
 
 /// 사진인지 영상인지. 인스타 영상도 지금은 첫 화면 그림만 가져온다(서버 판단, 영상 보관은 7번 계획).
 enum FeaturedPostKind { photo, video }

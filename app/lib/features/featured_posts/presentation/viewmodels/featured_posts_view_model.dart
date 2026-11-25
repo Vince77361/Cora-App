@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/domain/current_user_provider.dart';
+import '../../../blog_import/domain/blog_import_repository.dart';
 import '../../../instagram_connect/domain/instagram_repository.dart';
 import '../../domain/featured_post.dart';
 import '../../domain/featured_posts_repository.dart';
@@ -70,6 +71,19 @@ class FeaturedPostsState {
     saving: saving ?? this.saving,
     error: clearError ? null : (error ?? this.error),
   );
+}
+
+/// `블로그에서 고르기`(와 교체)를 눌렀을 때 갈 곳(설계 5-2.2). 확인 여부는 본인 프로필 모델에 따로 두지 않고 확인 API의
+/// `verified`로 본다(코드 받기는 여러 번 불러도 같은 코드와 지금 상태를 돌려준다).
+enum BlogEntry {
+  /// 프로필에 블로그 아이디가 없다. 안내와 `프로필 고치기`.
+  needsBlogId,
+
+  /// 아이디는 있지만 본인 확인 전이다. 본인 확인 화면으로.
+  verify,
+
+  /// 본인 확인이 끝났다. 가져오기 화면으로.
+  pick,
 }
 
 /// 크리에이터 프로필 설정 화면(`대표 게시물 n / 3` 줄)과 대표 게시물 화면이 함께 쓴다. 자동 재시도는 끈다.
@@ -153,6 +167,33 @@ class FeaturedPostsViewModel extends AsyncNotifier<FeaturedPostsState> {
     next.insert(newIndex, next.removeAt(oldIndex));
     return s.copyWith(items: next);
   });
+
+  /// `블로그에서 고르기`로 갈 곳. 서버에 닿지 못했거나 거절되면 아래 안내([FeaturedPostsState.error])를 보이고 null이다.
+  Future<BlogEntry?> blogEntry() async {
+    final current = state.value;
+    if (current == null || current.saving) return null;
+    try {
+      final v = await ref
+          .read(blogImportRepositoryProvider)
+          .startVerification();
+      return v.verified ? BlogEntry.pick : BlogEntry.verify;
+    } on BlogImportFailure catch (failure) {
+      if (failure.kind == BlogImportFailureKind.noBlogId) {
+        return BlogEntry.needsBlogId;
+      }
+      final latest = state.value;
+      if (!ref.mounted || latest == null) return null;
+      final message = failure.message;
+      state = AsyncData(
+        latest.copyWith(
+          error: (message == null || message.trim().isEmpty)
+              ? FeaturedPostsText.importFailed
+              : message,
+        ),
+      );
+      return null;
+    }
+  }
 
   /// 저장하지 않은 바뀜을 버리고 서버에 있는 목록([FeaturedPostsState.original])으로 되돌린다. 프로필 설정 화면이 이
   /// autoDispose provider를 계속 보고 있어 화면을 나가도 상태가 남으므로, `저장 안 함`을 고른 쪽이 직접 부른다.
