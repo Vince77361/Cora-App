@@ -457,6 +457,8 @@ describe('applications', () => {
           photoUrl: null,
           regionSido: '서울특별시',
           regionSigungu: '성동구',
+          // 전국 크리에이터는 지역 줄 대신 "전국"으로 보이므로 응답이 표시를 함께 내린다.
+          nationwide: false,
           instagramConnected: false,
           followers: null,
         },
