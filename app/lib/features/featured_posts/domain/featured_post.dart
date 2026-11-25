@@ -22,6 +22,7 @@ class FeaturedPost {
     this.mediaPath,
     this.thumbnailPath,
     this.previewBytes,
+    this.sourceUrl,
     this.hidden = false,
   });
 
@@ -45,6 +46,10 @@ class FeaturedPost {
 
   /// 사진첩에서 올린 초안의 미리보기 바이트(서버 주소가 없을 때만).
   final Uint8List? previewBytes;
+
+  /// 블로그에서 가져왔으면 원본 글 주소. 서버가 블로그 초안을 저장할 때 본인 확인한 블로그의 글인지 이 값으로 검사하므로
+  /// 저장할 때 그대로 보낸다. 다른 출처는 null.
+  final String? sourceUrl;
 
   /// 서버가 내려 준 "한도를 넘어 남에게 보이지 않는 줄"(순서 > 한도). 한도가 4였을 때 4개를 골라 둔 크리에이터의 4번째가
   /// 그렇다. 화면은 끌어 순서를 바꾸면 달라지는 자리(번호)로 흐림을 정하므로([FeaturedPostLimits.maxPosts]), 이 값은

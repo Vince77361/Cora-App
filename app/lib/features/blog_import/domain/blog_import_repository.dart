@@ -1,14 +1,26 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'blog_photo_import.dart';
+import 'blog_post_candidate.dart';
 import 'blog_verification.dart';
 
-/// 네이버 블로그 본인 확인(과 다음 작업의 사진 가져오기)을 서버와 주고받는 포트.
+/// 네이버 블로그 본인 확인과 사진 가져오기를 서버와 주고받는 포트.
 abstract class BlogImportRepository {
   /// 확인 코드를 받는다. 이미 받았으면 같은 코드이고, 확인됐는지도 함께 온다(여러 번 불러도 같다). RSS는 읽지 않는다.
   Future<BlogVerification> startVerification();
 
   /// 서버가 RSS를 한 번 읽어 소개글에서 코드를 찾는다. 못 찾으면 실패가 아니라 `verified: false`다.
   Future<BlogVerification> checkVerification();
+
+  /// 확인된 블로그의 최근 글(최대 20개)과 글마다 사진 후보. 서버는 아무것도 저장하지 않는다. 확인 전이면 403.
+  Future<List<BlogPostCandidate>> listPosts();
+
+  /// 고른 사진만 서버가 우리 저장소로 복사해 초안으로 돌려준다(저장은 대표 게시물 화면의 `저장하기`).
+  /// [rightsConfirmed]는 `내가 찍었거나 써도 되는 사진이에요` 체크이고, 서버는 true만 받는다.
+  Future<BlogPhotoImport> importPhotos(
+    List<BlogPhotoPick> picks, {
+    required bool rightsConfirmed,
+  });
 }
 
 /// 실패의 갈래. 화면이 문구와 다음 행동을 가른다.

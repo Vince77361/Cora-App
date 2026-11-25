@@ -91,6 +91,11 @@ class _BlogVerifyPageState extends ConsumerState<BlogVerifyPage> {
 
   void _editProfile() => context.push(AppRoutes.creatorProfileEdit);
 
+  static String? _serverMessage(Object error) {
+    final message = error is BlogImportFailure ? error.message : null;
+    return (message == null || message.trim().isEmpty) ? null : message;
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(blogVerifyViewModelProvider, (previous, next) {
@@ -126,8 +131,13 @@ class _BlogVerifyPageState extends ConsumerState<BlogVerifyPage> {
                     actionLabel: BlogImportText.editProfile,
                     onAction: _editProfile,
                   ),
-                AsyncError() => CoraStateView.loadFailed(
+                // 서버가 4xx 문구를 보냈으면 그 이유를 설명 자리에 보인다(대표 게시물 화면이 아래 안내로 서버 문구를
+                // 보이는 것과 같다). 문구가 없으면(5xx·끊김) F8 기본 설명이다.
+                AsyncError(:final error) => CoraStateView.loadFailed(
                   title: BlogImportText.loadFailed,
+                  description:
+                      _serverMessage(error) ??
+                      BlogImportText.connectionUnstable,
                   onRetry: () => ref.invalidate(blogVerifyViewModelProvider),
                 ),
                 _ => const CoraStateView.loading(),

@@ -111,6 +111,7 @@ class ApiFeaturedPostsRepository implements FeaturedPostsRepository {
       thumbnailPath: p.thumbnailPath,
       caption: p.caption,
       instagramMediaId: p.instagramMediaId,
+      sourceUrl: p.sourceUrl,
     );
   }
 
@@ -122,6 +123,7 @@ class ApiFeaturedPostsRepository implements FeaturedPostsRepository {
     photoUrl: m.photoUrl,
     caption: m.caption,
     instagramMediaId: m.instagramMediaId,
+    sourceUrl: m.sourceUrl,
     hidden: m.hidden,
   );
 

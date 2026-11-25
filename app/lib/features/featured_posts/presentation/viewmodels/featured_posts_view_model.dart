@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/domain/current_user_provider.dart';
 import '../../../blog_import/domain/blog_import_repository.dart';
+import '../../../blog_import/domain/blog_photo_import.dart';
 import '../../../instagram_connect/domain/instagram_repository.dart';
 import '../../domain/featured_post.dart';
 import '../../domain/featured_posts_repository.dart';
@@ -148,6 +149,26 @@ class FeaturedPostsViewModel extends AsyncNotifier<FeaturedPostsState> {
     if (index < 0 || index >= s.items.length) return s;
     return s.copyWith(items: [...s.items]..[index] = post);
   });
+
+  /// 블로그에서 가져온 초안을 담는다([replaceIndex]가 있으면 그 자리 교체, 아니면 뒤에 붙임). 서버가 받지 못한 사진이
+  /// 있으면 아래 안내(`사진 {n}장은 가져오지 못했어요.`)를 남긴다 — 담기가 지난 안내를 지우므로 담은 뒤에 남긴다.
+  void addFromBlog(BlogPhotoImport result, {int? replaceIndex}) {
+    final drafts = result.drafts;
+    if (drafts.isNotEmpty) {
+      if (replaceIndex != null) {
+        replaceAt(replaceIndex, drafts.first);
+      } else {
+        addAll(drafts);
+      }
+    }
+    final current = state.value;
+    if (result.failedCount <= 0 || current == null || current.saving) return;
+    state = AsyncData(
+      current.copyWith(
+        error: FeaturedPostsText.blogPhotosFailed(result.failedCount),
+      ),
+    );
+  }
 
   void moveToFront(int index) => reorder(index, 0);
 

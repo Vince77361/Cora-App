@@ -67,6 +67,9 @@ abstract final class FeaturedPostsText {
   static const replaceFromBlog = '블로그에서 골라 교체';
   static const badgeBlog = '블로그';
 
+  /// 블로그에서 가져온 뒤 서버가 받지 못한 사진이 있을 때(나머지는 가져옴).
+  static String blogPhotosFailed(int n) => '사진 $n장은 가져오지 못했어요.';
+
   /// 설계 7.1: 나갈 때 바뀐 것이 있으면.
   static const leaveAsk = '바꾼 내용을 저장할까요?';
   static const leaveDiscard = '저장 안 함';

@@ -135,6 +135,28 @@ void main() {
     },
   );
 
+  test('replaceMine sends the post address of a blog draft', () async {
+    final fake = FakeHttpClient()..body = jsonEncode([]);
+
+    await _repo(fake).replaceMine(const [
+      FeaturedPost(
+        source: FeaturedPostSource.naverBlog,
+        kind: FeaturedPostKind.photo,
+        photoUrl: 'https://x.test/a.png',
+        caption: '견본 글 둘',
+        mediaPath: 'featured-posts/user-1/a.png',
+        sourceUrl: 'https://blog.naver.com/min_daily/102',
+      ),
+    ]);
+
+    final item = (_body(fake.requests.single)['items'] as List).single as Map;
+    expect(item['source'], 'NAVER_BLOG');
+    expect(item['sourceUrl'], 'https://blog.naver.com/min_daily/102');
+    expect(item['mediaPath'], 'featured-posts/user-1/a.png');
+    expect(item['caption'], '견본 글 둘');
+    expect(item.containsKey('photoUrl'), isFalse);
+  });
+
   test('replaceMine returns the saved list', () async {
     final fake = FakeHttpClient()..body = jsonEncode([_model('p1')]);
 

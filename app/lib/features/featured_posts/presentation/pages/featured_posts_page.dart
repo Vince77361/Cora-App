@@ -12,6 +12,7 @@ import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../blog_import/domain/blog_photo_import.dart';
 import '../../../instagram_connect/presentation/viewmodels/instagram_connect_view_model.dart';
 import '../../domain/featured_post.dart';
 import '../featured_posts_text.dart';
@@ -119,7 +120,8 @@ class _FeaturedPostsPageState extends ConsumerState<FeaturedPostsPage> {
   }
 
   /// 블로그에서 고르기(설계 5-2.2). 아이디가 없으면 안내 시트, 본인 확인 전이면 확인 화면, 확인됐으면 가져오기 화면.
-  /// 확인 화면은 확인된 뒤 가져오기 화면을 열고 거기서 받은 초안을 그대로 돌려주므로 두 길의 결과를 같게 다룬다.
+  /// 확인 화면은 확인된 뒤 가져오기 화면을 열고 거기서 받은 결과([BlogPhotoImport])를 그대로 돌려주므로 두 길의
+  /// 결과를 같게 다룬다. 서버가 받지 못한 사진이 있으면 아래 안내로 알린다.
   Future<void> _fromBlog({int? replaceIndex}) async {
     final state = ref.read(featuredPostsViewModelProvider).value;
     if (state == null || _blogBusy) return;
@@ -137,12 +139,8 @@ class _FeaturedPostsPageState extends ConsumerState<FeaturedPostsPage> {
       route,
       extra: replaceIndex != null ? 1 : state.remaining,
     );
-    if (!mounted || result is! List<FeaturedPost> || result.isEmpty) return;
-    if (replaceIndex != null) {
-      _vm.replaceAt(replaceIndex, result.first);
-    } else {
-      _vm.addAll(result);
-    }
+    if (!mounted || result is! BlogPhotoImport) return;
+    _vm.addFromBlog(result, replaceIndex: replaceIndex);
   }
 
   Future<void> _openSheet(int index) async {
@@ -325,11 +323,12 @@ class _Body extends StatelessWidget {
           hot: !dirty,
           onPressed: busy ? null : onFromGallery,
         ),
-        blogButton,
+        // 방법 안내는 원래 자리(사진첩 바로 아래)에 두고 블로그 줄은 그 아래에 더한다(기존 자리 불변).
         FeaturedPostButton(
           label: FeaturedPostsText.personalHowTo,
           onPressed: onHowTo,
         ),
+        blogButton,
       ] else if (canAdd && !dirty) ...[
         FeaturedPostButton(
           label: FeaturedPostsText.fromInstagram,

@@ -3,6 +3,7 @@ import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/core/theme/cora_theme.dart';
 import 'package:cora/features/blog_import/domain/blog_import_repository.dart';
+import 'package:cora/features/blog_import/domain/blog_photo_import.dart';
 import 'package:cora/features/blog_import/presentation/pages/blog_verify_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +17,9 @@ import '../../support/pump_cora_app.dart';
 import 'fake_blog_import_repository.dart';
 
 const _start = '/start';
+
+/// 가져오기 화면이 돌려주는 결과(실제 화면과 같은 꼴).
+const _pickResult = BlogPhotoImport(drafts: [], failedCount: 1);
 const _pickScreen = '가져오기 화면(시험용)';
 
 /// 시험용 라우터: 맨 아래 빈 화면 위에 본인 확인을 밀어 넣고, 가져오기 경로는 글자 한 줄 화면으로 둔다
@@ -41,7 +45,7 @@ class _Harness {
             return Scaffold(
               body: Center(
                 child: TextButton(
-                  onPressed: () => context.pop(['고른 초안']),
+                  onPressed: () => context.pop(_pickResult),
                   child: const Text(_pickScreen),
                 ),
               ),
@@ -171,9 +175,8 @@ void main() {
     await tester.tap(find.text(_pickScreen));
     await tester.pumpAndSettle();
     expect(h.top, _start);
-    expect(h.verifyResults, [
-      ['고른 초안'],
-    ]);
+    expect(h.verifyResults, hasLength(1));
+    expect(h.verifyResults.single, same(_pickResult));
   });
 
   testWidgets('shows the not found hint when the code is missing', (
@@ -264,5 +267,26 @@ void main() {
       );
       await tester.pumpWidget(const SizedBox.shrink());
     }
+  });
+
+  testWidgets('shows the server message when the code cannot be loaded', (
+    tester,
+  ) async {
+    final repo = FakeBlogImportRepository()
+      ..startFailure = const BlogImportFailure(
+        BlogImportFailureKind.other,
+        message: '블로그 아이디가 바뀌었어요. 다시 시도해 주세요.',
+      );
+    await _open(tester, repo);
+
+    expect(find.text('확인 코드를 불러오지 못했어요.'), findsOneWidget);
+    expect(find.text('블로그 아이디가 바뀌었어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(find.text('다시 시도'), findsOneWidget);
+
+    // 서버 문구가 없으면(5xx·끊김) 기존 F8 설명이다.
+    repo.startFailure = const BlogImportFailure(BlogImportFailureKind.network);
+    await tester.tap(find.text('다시 시도'));
+    await tester.pumpAndSettle();
+    expect(find.text('연결이 불안정해요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
   });
 }

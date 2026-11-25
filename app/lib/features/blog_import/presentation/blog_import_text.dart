@@ -36,4 +36,20 @@ abstract final class BlogImportText {
 
   // [제안] 설계에 없는 문구: 확인 코드를 받지 못했을 때(서버에 닿지 못함 등)의 상태 카드 제목.
   static const loadFailed = '확인 코드를 불러오지 못했어요.';
+
+  // [제안] 캔버스 밖(2026-11-25 설계 5-2.8): 블로그에서 가져오기(`/creator/blog/pick`). 카운터·한도 알림·
+  // `대표 게시물에 추가`는 인스타 고르기의 기존 문구(`FeaturedPostsText.pickCounter`·`pickLimit`·`pickAdd`)를 쓴다.
+  static const pickTitle = '블로그에서 가져오기';
+  static const pickIntro = '최근 글 20개의 사진이에요. 대표 게시물로 보여줄 사진만 골라요.';
+  static const noPhotos = '사진이 없는 글이에요';
+  static const previewUnavailable = '불러오지 못했어요';
+  static const rightsCheck = '내가 찍었거나 써도 되는 사진이에요';
+  static const importing = '사진을 가져오는 중이에요';
+  static const emptyPosts = '불러올 글이 없어요. 블로그에 전체 공개 글이 있는지 확인해 주세요.';
+
+  /// 사진 칸의 스크린 리더 라벨(`{글 제목}의 {k}번째 사진`, 고르면 `, 선택됨, {순서}번째`).
+  static String photoLabel(String title, int k, {int? order}) {
+    final base = '$title의 $k번째 사진';
+    return order == null ? base : '$base, 선택됨, $order번째';
+  }
 }

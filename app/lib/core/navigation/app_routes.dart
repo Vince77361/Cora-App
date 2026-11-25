@@ -365,7 +365,8 @@ abstract final class AppRoutes {
   /// 확인되면 [creatorBlogPick]을 그 값으로 열어 거기서 돌려받은 것을 그대로 돌려준다.
   static const creatorBlogVerify = '/creator/blog/verify';
 
-  /// 블로그에서 가져오기(설계 5-2.8). `extra`는 남은 칸 수(`int`). 화면과 라우터 등록은 다음 작업(계획 2 Task 6)이 한다.
+  /// 블로그에서 가져오기(설계 5-2.8). `extra`는 남은 칸 수(`int`). 가져오면 결과(`BlogPhotoImport`: 초안과 못 가져온
+  /// 사진 수)를 돌려준다.
   static const creatorBlogPick = '/creator/blog/pick';
 
   static String creatorComingSoon(String title) =>

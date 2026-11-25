@@ -1,9 +1,11 @@
 import 'package:cora/core/navigation/app_routes.dart';
+import 'package:cora/core/ui/cora_network_photo.dart';
 import 'package:cora/features/blog_import/domain/blog_import_repository.dart';
 import 'package:cora/features/featured_posts/domain/featured_post.dart';
 import 'package:cora/features/featured_posts/domain/featured_posts_repository.dart';
 import 'package:cora/features/featured_posts/presentation/pages/featured_posts_page.dart';
 import 'package:cora/features/featured_posts/presentation/viewmodels/featured_posts_view_model.dart';
+import 'package:cora/features/instagram_connect/presentation/viewmodels/instagram_connect_view_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -171,4 +173,109 @@ void main() {
       lessThan(tester.getTopLeft(find.text('블로그에서 골라 교체')).dy),
     );
   });
+
+  testWidgets('brings picked blog photos back to the featured posts screen', (
+    tester,
+  ) async {
+    final posts = FakeFeaturedPostsRepository(posts: [savedPost(1)]);
+    final blog = FakeBlogImportRepository(verified: true)
+      ..failingImageUrls = {blogPhoto('103', 1)};
+    await _open(tester, posts: posts, blog: blog);
+
+    await tester.tap(find.text('블로그에서 고르기'));
+    await tester.pumpAndSettle();
+    expect(topPath(tester), AppRoutes.creatorBlogPick);
+    // 대표 게시물 1개 → 남은 칸 2.
+    expect(find.text('0 / 2개 고름'), findsOneWidget);
+
+    await tester.tap(find.byType(CoraNetworkPhoto).at(1)); // 글 둘 2번째
+    await tester.pump();
+    await tester.tap(find.byType(CoraNetworkPhoto).at(2)); // 글 셋 1번째(실패)
+    await tester.pump();
+    await tester.tap(find.text('내가 찍었거나 써도 되는 사진이에요'));
+    await tester.pump();
+    await tester.tap(find.text('대표 게시물에 추가'));
+    await tester.pumpAndSettle();
+
+    expect(topPath(tester), AppRoutes.creatorFeaturedPosts);
+    expect(find.text('2 / 3'), findsOneWidget);
+    expect(find.text('블로그'), findsOneWidget);
+    expect(find.text('사진 1장은 가져오지 못했어요.'), findsOneWidget);
+
+    await tester.tap(find.text('저장하기'));
+    await tester.pumpAndSettle();
+    final saved = posts.saved.single;
+    expect(saved, hasLength(2));
+    expect(saved.last.source, FeaturedPostSource.naverBlog);
+    expect(saved.last.caption, '견본 글 둘');
+    expect(saved.last.sourceUrl, 'https://blog.naver.com/min_daily/102');
+  });
+
+  testWidgets('passes the pick result through verification', (tester) async {
+    final blog = FakeBlogImportRepository()..foundOnCheck = true;
+    await _open(tester, blog: blog);
+
+    await tester.tap(find.text('블로그에서 고르기'));
+    await tester.pumpAndSettle();
+    expect(topPath(tester), AppRoutes.creatorBlogVerify);
+    await tester.tap(find.text('확인하기'));
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    expect(topPath(tester), AppRoutes.creatorBlogPick);
+    expect(find.text('0 / 3개 고름'), findsOneWidget);
+
+    await tester.tap(find.byType(CoraNetworkPhoto).first);
+    await tester.pump();
+    await tester.tap(find.text('내가 찍었거나 써도 되는 사진이에요'));
+    await tester.pump();
+    await tester.tap(find.text('대표 게시물에 추가'));
+    await tester.pumpAndSettle();
+
+    expect(topPath(tester), AppRoutes.creatorFeaturedPosts);
+    expect(find.text('1 / 3'), findsOneWidget);
+    expect(find.text('블로그'), findsOneWidget);
+    expect(find.textContaining('가져오지 못했어요'), findsNothing);
+  });
+
+  testWidgets('replaces a row with one blog photo', (tester) async {
+    await _open(
+      tester,
+      posts: FakeFeaturedPostsRepository(posts: [savedPost(1), savedPost(2)]),
+      blog: FakeBlogImportRepository(verified: true),
+    );
+
+    await tester.tap(find.text('게시물 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('블로그에서 골라 교체'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 / 1개 고름'), findsOneWidget);
+
+    await tester.tap(find.byType(CoraNetworkPhoto).first);
+    await tester.pump();
+    await tester.tap(find.text('내가 찍었거나 써도 되는 사진이에요'));
+    await tester.pump();
+    await tester.tap(find.text('대표 게시물에 추가'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 / 3'), findsOneWidget);
+    expect(find.text('블로그'), findsOneWidget);
+    expect(find.text('게시물 1'), findsNothing);
+    expect(find.text('게시물 2'), findsOneWidget);
+  });
+
+  testWidgets(
+    'keeps the how-to line above the blog row for a personal account',
+    (tester) async {
+      await _open(tester);
+      containerOf(
+        tester,
+      ).read(instagramPersonalAccountProvider.notifier).mark();
+      await tester.pumpAndSettle();
+
+      final gallery = tester.getTopLeft(find.text('사진첩에서 올리기')).dy;
+      final howTo = tester.getTopLeft(find.text('프로페셔널 계정으로 바꾸는 방법')).dy;
+      final blog = tester.getTopLeft(find.text('블로그에서 고르기')).dy;
+      expect(gallery, lessThan(howTo));
+      expect(howTo, lessThan(blog));
+    },
+  );
 }
