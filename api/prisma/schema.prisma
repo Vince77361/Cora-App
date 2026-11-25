@@ -439,6 +439,8 @@ model OfferVersion {
   seriesName          String?        @map("series_name")
   seriesFormat        ContentFormat? @map("series_format")
   seriesNote          String?        @map("series_note")
+  // 합의 납품일(날짜만). null이면 옛 판본이거나 정하지 않은 것이라 결제 후 14일 규칙을 쓴다.
+  deliveryDueDate     DateTime?      @map("delivery_due_date") @db.Date
   createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt           DateTime?      @map("deleted_at") @db.Timestamptz(3)
@@ -584,20 +586,21 @@ model Collaboration {
   store        Store?    @relation(fields: [storeId], references: [id])
   campaign     Campaign? @relation(fields: [campaignId], references: [id])
 
-  match          Match?
-  termsVersions  TermsVersion[]
-  payments       Payment[]
-  ledgerEntries  LedgerEntry[]
-  viewSnapshots  ViewSnapshot[]
-  settlement     Settlement?
-  payouts        Payout[]
-  refunds        Refund[]
-  cancelRequests CancelRequest[]
-  opsAuditLogs   OpsAuditLog[]
-  viewEvidences  ViewEvidence[]
-  disputes       SettlementDispute[]
-  conversation   Conversation?
-  contracts      Contract[]
+  match                Match?
+  termsVersions        TermsVersion[]
+  payments             Payment[]
+  ledgerEntries        LedgerEntry[]
+  viewSnapshots        ViewSnapshot[]
+  settlement           Settlement?
+  deliveryConfirmation DeliveryConfirmation?
+  payouts              Payout[]
+  refunds              Refund[]
+  cancelRequests       CancelRequest[]
+  opsAuditLogs         OpsAuditLog[]
+  viewEvidences        ViewEvidence[]
+  disputes             SettlementDispute[]
+  conversation         Conversation?
+  contracts            Contract[]
 
   productionGuide ProductionGuide?
   draftVersions   DraftVersion[]
@@ -696,6 +699,24 @@ enum EvidenceSource {
   @@map("evidence_source")
 }
 
+// 납품 확인의 상태. 협업 단계(stage)는 늘리지 않고 이 표가 COUNTING 안의 하위 상태를 담는다.
+enum DeliveryStatus {
+  PENDING
+  CONFIRMED
+  DISPUTED
+
+  @@map("delivery_status")
+}
+
+enum DeliveryDisputeReason {
+  LINK_BROKEN
+  NOT_AS_AGREED
+  POST_REMOVED
+  OTHER
+
+  @@map("delivery_dispute_reason")
+}
+
 enum SettlementConfirmer {
   COMMISSIONER
   AUTO
@@ -703,6 +724,28 @@ enum SettlementConfirmer {
   NOT_NEEDED
 
   @@map("settlement_confirmer")
+}
+
+// 링크 제출과 같은 트랜잭션에서 만드는 납품 확인. 협업 하나에 한 줄이다(제출을 되돌리면 지운다).
+// confirmed_by는 정산 확인과 같은 enum을 쓴다(COMMISSIONER·AUTO·OPERATOR).
+// dispute_note는 200자 이하라는 CHECK가 마이그레이션에 있다(Prisma가 표현하지 못한다).
+model DeliveryConfirmation {
+  id              String                 @id @default(uuid()) @db.Uuid
+  collaborationId String                 @unique @map("collaboration_id") @db.Uuid
+  status          DeliveryStatus         @default(PENDING)
+  confirmDueAt    DateTime               @map("confirm_due_at") @db.Timestamptz(3)
+  confirmedAt     DateTime?              @map("confirmed_at") @db.Timestamptz(3)
+  confirmedBy     SettlementConfirmer?   @map("confirmed_by")
+  disputeReason   DeliveryDisputeReason? @map("dispute_reason")
+  disputeNote     String?                @map("dispute_note")
+  disputedAt      DateTime?              @map("disputed_at") @db.Timestamptz(3)
+  createdAt       DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime?              @map("deleted_at") @db.Timestamptz(3)
+
+  collaboration Collaboration @relation(fields: [collaborationId], references: [id])
+
+  @@map("delivery_confirmations")
 }
 
 model Settlement {
@@ -1022,6 +1065,8 @@ enum NotificationKind {
   DRAFT_EXTRA_ALLOWED
   DRAFT_DUE_REMINDER
   DRAFT_BRAND_REMINDER
+  DELIVERY_CONFIRM_REQUESTED
+  DELIVERY_CONFIRMED
 
   @@map("notification_kind")
 }

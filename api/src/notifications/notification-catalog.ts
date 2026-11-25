@@ -483,6 +483,25 @@ export const NOTIFICATION_CATALOG: Record<NotificationKind, CatalogEntry> = {
     render: ({ actorName, params }) =>
       `${actorName ?? CREATOR_FALLBACK}님의 초안 v${params.version ?? 0}이 확인을 기다리고 있어요.`,
   },
+  // 납품 확인 요청(사장님에게)과 확인 완료(크리에이터에게). 협업 / 끌 수 없음.
+  // 자리만 만든 것이다: 실제 문구와 보내는 길은 합의 납품일 계획의 알림 작업(T5a)이 정한다.
+  DELIVERY_CONFIRM_REQUESTED: {
+    tab: 'COLLABORATION',
+    switch: 'ESSENTIAL',
+    glyph: null,
+    requiredParams: {},
+    needsActor: true,
+    render: ({ actorName }) =>
+      `${actorName ?? CREATOR_FALLBACK}님이 콘텐츠를 올렸어요. 확인해 주세요.`,
+  },
+  DELIVERY_CONFIRMED: {
+    tab: 'COLLABORATION',
+    switch: 'ESSENTIAL',
+    glyph: null,
+    requiredParams: {},
+    needsActor: false,
+    render: () => '납품이 확인됐어요.',
+  },
   // 표 "메시지 요청": 브랜드 / 매칭 / 대화 메시지 / 사진. 누르면 11 메시지 요청(대화방)이 열린다.
   MESSAGE_REQUEST: {
     tab: 'MATCHING',

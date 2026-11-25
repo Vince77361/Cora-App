@@ -156,6 +156,7 @@ describe('versionModelOf', () => {
     seriesName: null,
     seriesFormat: null,
     seriesNote: null,
+    deliveryDueDate: null,
     createdAt: T0,
     updatedAt: T0,
     deletedAt: null,
