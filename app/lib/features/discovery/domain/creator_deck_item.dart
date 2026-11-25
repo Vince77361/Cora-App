@@ -11,6 +11,14 @@ class SingleCard extends CreatorDeckItem {
   const SingleCard(this.card);
 
   final DiscoveryCard card;
+
+  // 덱이 `==`로 카드를 알아본다. 덱 목록은 상태가 바뀔 때마다 새로 만들어지므로 같은 카드는 같은 항목이어야
+  // 날아가는 카드가 되살아나지 않는다.
+  @override
+  bool operator ==(Object other) => other is SingleCard && other.card == card;
+
+  @override
+  int get hashCode => card.hashCode;
 }
 
 /// 한 화면에 위·아래로 놓이는 가게 둘(설계 6장 R13). [first]가 위, [second]가 아래다.
@@ -19,6 +27,13 @@ class StorePair extends CreatorDeckItem {
 
   final StoreCard first;
   final StoreCard second;
+
+  @override
+  bool operator ==(Object other) =>
+      other is StorePair && other.first == first && other.second == second;
+
+  @override
+  int get hashCode => Object.hash(first, second);
 }
 
 /// 오늘 목록에서 가게 카드를 나온 차례대로 둘씩 묶는다. 짝은 첫 번째 가게의 자리에 놓이고,

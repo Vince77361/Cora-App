@@ -9,6 +9,7 @@ import '../../../../core/ui/cora_bottom_nav.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../../core/ui/swipe_deck/swipe_deck.dart';
 import '../../../store_browse/presentation/widgets/creator_bottom_nav.dart';
+import '../../domain/creator_deck_item.dart';
 import '../../domain/discovery_card.dart';
 import '../creator_discovery_text.dart';
 import '../discovery_text.dart';
@@ -18,6 +19,7 @@ import '../widgets/discovery_swipe_card.dart';
 import '../widgets/discovery_toast.dart';
 import '../widgets/pass_reason_sheet.dart';
 import '../widgets/principles_banner.dart';
+import '../widgets/store_pair_card.dart';
 import '../widgets/swipe_action_buttons.dart';
 import '../widgets/undo_last_link.dart';
 
@@ -25,6 +27,10 @@ import '../widgets/undo_last_link.dart';
 /// 오른쪽은 관심(가게는 `조건 그대로 지원`), 왼쪽은 넘김, 위는 보류이고 아래 버튼으로도 된다.
 /// 가게 카드에는 보류가 없어서 위로 밀면 카드가 제자리로 돌아온다. 카드를 밀지 않고 누르면 캠페인은
 /// D1, 가게는 D2가 열린다.
+///
+/// 가게 카드는 둘씩 묶여 한 화면에 위·아래로 보인다(짝 카드, 설계 6.3). 짝은 어느 가게인지 모호해서 왼쪽
+/// 밀기·`넘기기`만 받고(두 가게 모두 넘김), 오른쪽·위·하트·저장은 제자리로 돌아오며 안내가 뜬다. 가게를
+/// 고르는 것은 반쪽을 눌러 D2에서 한다.
 class CreatorDiscoveryPage extends ConsumerStatefulWidget {
   const CreatorDiscoveryPage({super.key});
 
@@ -46,9 +52,16 @@ class _CreatorDiscoveryPageState extends ConsumerState<CreatorDiscoveryPage> {
   CreatorDiscoveryViewModel get _vm =>
       ref.read(creatorDiscoveryViewModelProvider.notifier);
 
-  Future<void> _onSwiped(DiscoveryCard card, SwipeOutcome outcome) async {
+  Future<void> _onSwiped(CreatorDeckItem item, SwipeOutcome outcome) async {
     try {
-      await _vm.decide(card, outcome);
+      switch (item) {
+        case SingleCard():
+          await _vm.decide(item.card, outcome);
+        case StorePair():
+          // 덱이 짝에는 넘김만 받게 막아 두었다.
+          assert(outcome == SwipeOutcome.pass);
+          await _vm.passPair(item);
+      }
     } catch (_) {
       // 저장하지 못한 결정이다. 안내를 띄우고 다시 던져 덱이 카드를 제자리로 돌려놓게 한다.
       _vm.showNotice(DiscoveryTexts.retryLater);
@@ -78,19 +91,40 @@ class _CreatorDiscoveryPageState extends ConsumerState<CreatorDiscoveryPage> {
     _vm.dismissToast(toast.serial);
     showPassReasonSheet(
       context,
-      onSave: (reason) => _vm.setPassReason(target, reason),
+      // 짝을 넘긴 알림이면 두 가게 모두에 같은 이유를 남긴다.
+      onSave: (reason) => _vm.savePassReason(toast, reason),
     );
   }
 
   void _openDetail(CreatorDiscoveryState state) {
-    final remaining = state.remaining;
-    if (remaining.isEmpty) return;
-    final card = remaining.first;
-    switch (card) {
-      case CampaignCard():
-        context.push(AppRoutes.creatorCampaign(card.campaignId), extra: card);
-      case StoreCard():
-        context.push(AppRoutes.creatorStore(card.store.id));
+    final items = state.deckItems;
+    if (items.isEmpty) return;
+    final item = items.first;
+    switch (item) {
+      case SingleCard(:final card):
+        switch (card) {
+          case CampaignCard():
+            context.push(
+              AppRoutes.creatorCampaign(card.campaignId),
+              extra: card,
+            );
+          case StoreCard():
+            context.push(AppRoutes.creatorStore(card.store.id));
+        }
+      case StorePair():
+        // 짝은 반쪽이 각자 누름을 받는다. 카드 전체의 누름은 어느 가게인지 알 수 없어 아무것도 하지 않는다.
+        break;
+    }
+  }
+
+  void _openStore(StoreCard card) =>
+      context.push(AppRoutes.creatorStore(card.store.id));
+
+  /// 받지 않는 방향으로 짝 카드를 밀었거나 버튼을 눌러 카드가 제자리에 멈춘 뒤.
+  void _onRejected(CreatorDiscoveryState state) {
+    final items = state.deckItems;
+    if (items.isNotEmpty && items.first is StorePair) {
+      _vm.showNotice(CreatorDiscoveryTexts.pairPickHint);
     }
   }
 
@@ -196,6 +230,8 @@ class _CreatorDiscoveryPageState extends ConsumerState<CreatorDiscoveryPage> {
         controller: _controller,
         onSwiped: _onSwiped,
         onTap: () => _openDetail(state),
+        onOpenStore: _openStore,
+        onRejected: () => _onRejected(state),
         onUndo: () => _undo(state),
       );
     }
@@ -250,19 +286,24 @@ class _DeckSection extends StatelessWidget {
     required this.controller,
     required this.onSwiped,
     required this.onTap,
+    required this.onOpenStore,
+    required this.onRejected,
     required this.onUndo,
   });
 
   final CreatorDiscoveryState state;
   final SwipeDeckController controller;
-  final Future<void> Function(DiscoveryCard, SwipeOutcome) onSwiped;
+  final Future<void> Function(CreatorDeckItem, SwipeOutcome) onSwiped;
   final VoidCallback onTap;
+  final void Function(StoreCard) onOpenStore;
+  final VoidCallback onRejected;
   final VoidCallback onUndo;
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final remaining = state.remaining;
+    final items = state.deckItems;
+    final top = items.isEmpty ? null : items.first;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 100),
       child: DecoratedBox(
@@ -278,20 +319,34 @@ class _DeckSection extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              SwipeDeck<DiscoveryCard>(
+              SwipeDeck<CreatorDeckItem>(
                 controller: controller,
-                items: remaining,
+                items: items,
                 onSwiped: onSwiped,
-                onTap: onTap,
-                // 가게 카드에는 보류가 없다. 위로 밀거나 보류 버튼을 누르면 카드가 제자리로 돌아온다.
-                accepts: (outcome) =>
-                    outcome != SwipeOutcome.hold ||
-                    remaining.first is! StoreCard,
-                cardBuilder: (context, card) => DiscoverySwipeCard(
-                  card: card,
-                  position: state.positionOf(card),
-                  total: state.total,
-                ),
+                // 짝 카드는 반쪽이 누름을 받는다. 덱이 누름을 가로채면 반쪽의 누름과 겹친다.
+                onTap: top is StorePair ? null : onTap,
+                // 짝 카드는 넘김만 받는다(어느 가게인지 모호한 지원·저장을 막는다). 가게 카드 한 장에는 보류가
+                // 없다. 받지 않는 밀기·버튼은 카드가 제자리로 돌아온다.
+                accepts: (outcome) => switch (top) {
+                  StorePair() => outcome == SwipeOutcome.pass,
+                  SingleCard(card: StoreCard()) => outcome != SwipeOutcome.hold,
+                  _ => true,
+                },
+                onRejected: onRejected,
+                cardBuilder: (context, item) => switch (item) {
+                  SingleCard(:final card) => DiscoverySwipeCard(
+                    card: card,
+                    position: state.positionOf(card),
+                    total: state.total,
+                  ),
+                  StorePair(:final first, :final second) => StorePairCard(
+                    first: first,
+                    second: second,
+                    onOpenStore: onOpenStore,
+                    // 아래 버튼 줄이 아래 반쪽의 글자를 가리지 않게 한 장 카드와 같은 만큼 비운다.
+                    bottomInset: CoraSwipeTokens.textInsetBottom - 16,
+                  ),
+                },
                 empty: const SizedBox.shrink(),
               ),
               Positioned(

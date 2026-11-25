@@ -11,6 +11,7 @@ import 'package:cora/features/discovery/domain/pass_reason.dart';
 import 'package:cora/features/discovery/presentation/pages/creator_discovery_page.dart';
 import 'package:cora/features/discovery/presentation/widgets/discovery_header.dart';
 import 'package:cora/features/discovery/presentation/widgets/discovery_toast.dart';
+import 'package:cora/features/discovery/presentation/widgets/store_pair_card.dart';
 import 'package:cora/features/notifications/domain/notification_repository.dart';
 import 'package:cora/features/principles/domain/principles_repository.dart';
 import 'package:cora/features/store_browse/domain/store_browse_repository.dart';
@@ -415,6 +416,279 @@ void main() {
       expect(repo.reasons.single.target, const DiscoveryTarget.store('s1'));
       expect(repo.reasons.single.reason, PassReason.region);
     });
+  });
+
+  group('store pair card', () {
+    const hint = '두 가게 중 하나를 눌러 골라 주세요.';
+
+    /// 가게 넷(짝 둘)과 캠페인 하나.
+    FakeDiscoveryRepository fourStores() => FakeDiscoveryRepository(
+      campaignCards: [
+        discoveryStore('s1'),
+        discoveryStore('s2', name: '성수 베이커리'),
+        discoveryCampaign('k1'),
+        discoveryStore('s3', name: '연남 비스트로'),
+        discoveryStore('s4', name: '망원 국수집'),
+      ],
+    );
+
+    testWidgets('shows two stores on one card', (tester) async {
+      await _pump(tester, fourStores());
+
+      expect(find.byType(StorePairCard), findsOneWidget);
+      expect(find.text('한그릇 라멘'), findsOneWidget);
+      expect(find.text('성수 베이커리'), findsOneWidget);
+      expect(find.text('마음에 드는 가게를 눌러 보세요'), findsOneWidget);
+      // 짝 카드 위에는 캠페인 표지가 없다(맨 위 카드의 표지는 `1 / 5`일 것이다).
+      expect(find.text('내 원칙과 맞는 캠페인 1 / 5'), findsNothing);
+    });
+
+    testWidgets('springs back a right swipe on a pair and shows the hint', (
+      tester,
+    ) async {
+      final repo = fourStores();
+      final stores = FakeStoreBrowseRepository();
+      await _pump(tester, repo, stores: stores);
+
+      await _swipe(tester, '한그릇 라멘', const Offset(300, 0));
+
+      // 어느 가게인지 알 수 없으니 지원도 결정도 보내지 않는다.
+      expect(stores.applied, isEmpty);
+      expect(repo.decisions, isEmpty);
+      expect(find.text('한그릇 라멘'), findsOneWidget);
+      expect(find.text('성수 베이커리'), findsOneWidget);
+      expect(find.text(hint), findsOneWidget);
+
+      // 위로 밀어도 같다.
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump();
+      expect(find.text(hint), findsNothing);
+      await _swipe(tester, '성수 베이커리', const Offset(0, -300));
+      expect(repo.decisions, isEmpty);
+      expect(find.text(hint), findsOneWidget);
+    });
+
+    testWidgets('springs back the heart and save buttons on a pair', (
+      tester,
+    ) async {
+      final repo = fourStores();
+      final stores = FakeStoreBrowseRepository();
+      await _pump(tester, repo, stores: stores);
+
+      await tester.tap(find.bySemanticsLabel('하트'));
+      await tester.pumpAndSettle();
+      expect(find.text(hint), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('저장'));
+      await tester.pumpAndSettle();
+      expect(find.text(hint), findsOneWidget);
+
+      expect(repo.decisions, isEmpty);
+      expect(stores.applied, isEmpty);
+      expect(find.text('한그릇 라멘'), findsOneWidget);
+      expect(find.text('성수 베이커리'), findsOneWidget);
+    });
+
+    testWidgets('passes both with the pass button', (tester) async {
+      final repo = fourStores();
+      await _pump(tester, repo);
+
+      await tester.tap(find.bySemanticsLabel('넘기기'));
+      await tester.pumpAndSettle();
+
+      expect(repo.decisions.map((d) => d.target), [
+        const DiscoveryTarget.store('s1'),
+        const DiscoveryTarget.store('s2'),
+      ]);
+      expect(
+        repo.decisions.map((d) => d.outcome),
+        everyElement(SwipeOutcome.pass),
+      );
+      expect(find.text('넘겼어요. 브랜드에는 알리지 않아요.'), findsOneWidget);
+      expect(find.text('한그릇 라멘'), findsNothing);
+      // 다음은 캠페인 카드다.
+      expect(find.text('모아 스튜디오'), findsOneWidget);
+    });
+
+    testWidgets('passes both with a left swipe and undo brings the pair back', (
+      tester,
+    ) async {
+      final repo = fourStores();
+      await _pump(tester, repo);
+
+      await _swipe(tester, '한그릇 라멘', const Offset(-300, 0));
+      expect(repo.decisions, hasLength(2));
+
+      await tester.tap(_undoButton);
+      await tester.pumpAndSettle();
+
+      expect(repo.undoCalls, 2);
+      expect(repo.decisions, isEmpty);
+      expect(find.byType(StorePairCard), findsOneWidget);
+      expect(find.text('한그릇 라멘'), findsOneWidget);
+      expect(find.text('성수 베이커리'), findsOneWidget);
+    });
+
+    testWidgets('saves the reason chosen from the pair toast to both stores', (
+      tester,
+    ) async {
+      final repo = fourStores();
+      await _pump(tester, repo);
+      await tester.tap(find.bySemanticsLabel('넘기기'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('이유 남기기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('지역·방문이 어려워요'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('이유 남기고 다음 보기'));
+      await tester.pumpAndSettle();
+
+      expect(repo.reasons.map((r) => r.target), [
+        const DiscoveryTarget.store('s1'),
+        const DiscoveryTarget.store('s2'),
+      ]);
+    });
+
+    testWidgets('puts the pair back and leaves one card when the second pass '
+        'fails', (tester) async {
+      final repo = fourStores()
+        ..failDecideOn.add(const DiscoveryTarget.store('s2'));
+      await _pump(tester, repo);
+
+      await _swipe(tester, '한그릇 라멘', const Offset(-300, 0));
+
+      expect(tester.takeException(), isA<DiscoveryFailure>());
+      expect(repo.decisions.map((d) => d.target), [
+        const DiscoveryTarget.store('s1'),
+      ]);
+      expect(find.text('잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
+      // 첫째는 끝나서 보이지 않고 둘째가 한 장 카드로 남는다.
+      expect(find.byType(StorePairCard), findsNothing);
+      expect(find.text('한그릇 라멘'), findsNothing);
+      expect(find.text('성수 베이커리'), findsOneWidget);
+    });
+
+    testWidgets('opens the tapped store detail', (tester) async {
+      final opened = await _pump(tester, fourStores());
+
+      await tester.tap(find.text('성수 베이커리'));
+      await tester.pumpAndSettle();
+
+      expect(opened, ['/creator/stores/s2']);
+    });
+
+    testWidgets('does nothing when the gap between the halves is tapped', (
+      tester,
+    ) async {
+      final opened = await _pump(tester, fourStores());
+
+      final top = tester.getBottomLeft(
+        find.byKey(const ValueKey('store-pair-half-s1')),
+      );
+      await tester.tapAt(top + const Offset(100, 4));
+      await tester.pumpAndSettle();
+
+      expect(opened, isEmpty);
+    });
+
+    testWidgets('still applies with a right swipe on a single store card', (
+      tester,
+    ) async {
+      final repo = FakeDiscoveryRepository(
+        campaignCards: [
+          discoveryStore('s1'),
+          discoveryStore('s2', name: '성수 베이커리'),
+          discoveryStore('s3', name: '연남 비스트로'),
+        ],
+      );
+      final stores = FakeStoreBrowseRepository();
+      await _pump(tester, repo, stores: stores);
+
+      // 짝을 넘기면 홀로 남은 셋째 가게가 한 장 카드로 나온다.
+      await tester.tap(find.bySemanticsLabel('넘기기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(StorePairCard), findsNothing);
+      expect(find.text('연남 비스트로'), findsOneWidget);
+
+      await _swipe(tester, '연남 비스트로', const Offset(300, 0));
+
+      expect(stores.applied, ['s3']);
+      expect(find.text('지원했어요. 사장님이 고르면 오퍼가 도착해요.'), findsOneWidget);
+    });
+
+    testWidgets('exposes the halves as buttons and the pass button works for '
+        'a screen reader', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, fourStores());
+
+      expect(find.bySemanticsLabel('가게 두 곳'), findsOneWidget);
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel(RegExp(r'^한그릇 라멘,')))
+            .flagsCollection
+            .isButton,
+        isTrue,
+      );
+      expect(find.bySemanticsLabel('넘기기'), findsOneWidget);
+      handle.dispose();
+    });
+
+    for (final dark in [false, true]) {
+      testWidgets('lays out a pair without overflow at text scale 1.3 in '
+          '${dark ? 'dark' : 'light'}', (tester) async {
+        tester.view.physicalSize = const Size(1080, 1920);
+        tester.view.devicePixelRatio = 3;
+        tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        final router = GoRouter(
+          initialLocation: AppRoutes.creator,
+          routes: [
+            GoRoute(
+              path: AppRoutes.creator,
+              builder: (context, state) => const CreatorDiscoveryPage(),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              discoveryRepositoryProvider.overrideWithValue(
+                FakeDiscoveryRepository(
+                  campaignCards: [
+                    discoveryStore('s1', otherSido: '제주특별자치도'),
+                    discoveryStore('s2', name: '성수 베이커리'),
+                  ],
+                ),
+              ),
+              storeBrowseRepositoryProvider.overrideWithValue(
+                FakeStoreBrowseRepository(),
+              ),
+              principlesRepositoryProvider.overrideWithValue(
+                FakePrinciplesRepository(),
+              ),
+              notificationRepositoryProvider.overrideWithValue(
+                FakeNotificationRepository(),
+              ),
+            ],
+            child: MaterialApp.router(
+              routerConfig: router,
+              theme: dark ? coraDarkTheme : coraLightTheme,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(StorePairCard), findsOneWidget);
+        expect(find.text('제주특별자치도'), findsOneWidget);
+      });
+    }
   });
 
   group('principles banner', () {

@@ -27,8 +27,11 @@ abstract final class CreatorDiscoveryTexts {
   /// 카드의 접근성 이름(캔버스 `aria-label`).
   static String cardLabel(String name) => '$name 오퍼 상세 보기';
 
-  // 캔버스 밖(2026-11-25 설계 6장): 가게 둘을 한 화면에 보이는 짝 카드의 문구.
+  // [제안] 캔버스 밖(2026-11-25 설계): 가게 둘을 한 화면에 보이는 짝 카드의 문구.
   static const pairBadge = '마음에 드는 가게를 눌러 보세요';
+
+  /// 짝 카드를 오른쪽·위로 밀거나 하트·저장 버튼을 눌렀을 때. 어느 가게인지 알 수 없어 카드는 제자리로 돌아온다.
+  static const pairPickHint = '두 가게 중 하나를 눌러 골라 주세요.';
   static const pairLabel = '가게 두 곳';
   static const pairHalfHint = '두 번 눌러 가게 자세히 보기';
 

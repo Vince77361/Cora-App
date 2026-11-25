@@ -24,11 +24,16 @@ class StorePairCard extends StatelessWidget {
     required this.first,
     required this.second,
     required this.onOpenStore,
+    this.bottomInset = 0,
   });
 
   final StoreCard first;
   final StoreCard second;
   final void Function(StoreCard card) onOpenStore;
+
+  /// 카드 맨 아래를 덮는 것(덱의 아래 버튼 줄)의 높이. 아래 반쪽의 글자만 그만큼 위로 올려 버튼에 가리지
+  /// 않게 한다. 사진과 어둡게 덮개는 그대로 카드 끝까지 간다.
+  final double bottomInset;
 
   /// 두 반쪽 사이 간격.
   static const gap = 8.0;
@@ -52,7 +57,11 @@ class StorePairCard extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: _Half(card: second, onOpen: () => onOpenStore(second)),
+            child: _Half(
+              card: second,
+              onOpen: () => onOpenStore(second),
+              bottomInset: bottomInset,
+            ),
           ),
         ],
       ),
@@ -62,11 +71,17 @@ class StorePairCard extends StatelessWidget {
 
 /// 가게 하나의 반쪽. 반쪽 전체가 버튼이다. [badge]는 맨 위 반쪽에만 붙는 카드 표지다.
 class _Half extends StatelessWidget {
-  const _Half({required this.card, required this.onOpen, this.badge});
+  const _Half({
+    required this.card,
+    required this.onOpen,
+    this.badge,
+    this.bottomInset = 0,
+  });
 
   final StoreCard card;
   final VoidCallback onOpen;
   final String? badge;
+  final double bottomInset;
 
   @override
   Widget build(BuildContext context) {
@@ -157,9 +172,16 @@ class _Half extends StatelessWidget {
                             ),
                     ),
                     if (sido != null)
+                      // 글자가 커져도 칩은 한 줄이다. 두 줄로 접히면 키가 커져 옆의 표지를 밀어내므로, 모자라면
+                      // 칩 안에서 말줄임한다(08 카드의 칩과 같은 한 줄 모양).
                       ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 120),
-                        child: PhotoChip(sido),
+                        constraints: const BoxConstraints(maxWidth: 160),
+                        child: DefaultTextStyle.merge(
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          child: PhotoChip(sido),
+                        ),
                       ),
                   ],
                 ),
@@ -167,7 +189,7 @@ class _Half extends StatelessWidget {
             Positioned(
               left: 18,
               right: 18,
-              bottom: 16,
+              bottom: 16 + bottomInset,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,

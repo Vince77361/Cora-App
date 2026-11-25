@@ -3,6 +3,7 @@ import 'package:cora/core/theme/cora_theme.dart';
 import 'package:cora/features/discovery/domain/discovery_card.dart';
 import 'package:cora/features/discovery/presentation/widgets/store_pair_card.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/load_app_fonts.dart';
@@ -174,6 +175,30 @@ void main() {
           expect(text.maxLines, 2);
         }
       }
+    }
+  });
+
+  testWidgets('keeps the longest real sido chip on one line at 1.3x', (
+    tester,
+  ) async {
+    for (final theme in [coraLightTheme, coraDarkTheme]) {
+      await _pump(
+        tester,
+        theme: theme,
+        textScale: 1.3,
+        first: discoveryStore('s1', name: '한그릇 라멘', otherSido: '제주특별자치도'),
+        second: discoveryStore('s2', name: '성수 베이커리'),
+      );
+
+      // 칩 글자가 한 줄이면 높이가 한 줄(12 * 1.3 배 글자)에 맞는다. 두 줄로 접히면 위쪽 표지를 밀어낸다.
+      final chip = find.text('제주특별자치도');
+      expect(chip, findsOneWidget);
+      final line = tester.getSize(find.text('성수 베이커리')).height;
+      expect(tester.getSize(chip).height, lessThan(line));
+      // 글자가 잘리지 않고 다 보인다(말줄임이 아니라 한 줄로 들어간다).
+      final paragraph = tester.renderObject<RenderParagraph>(chip);
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(tester.takeException(), isNull);
     }
   });
 

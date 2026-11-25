@@ -49,6 +49,9 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   bool failFetch = false;
   bool failDecide = false;
 
+  /// 이 대상의 결정만 실패한다(짝의 둘째 가게만 실패하는 경우를 보려고).
+  final failDecideOn = <DiscoveryTarget>{};
+
   /// 설정하면 [decide]가 이 Completer가 끝날 때까지 기다린다(카드가 날아가는 중의 상태를 보려고).
   Completer<void>? holdDecide;
   bool failSetReason = false;
@@ -120,7 +123,9 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   }) async {
     final hold = holdDecide;
     if (hold != null) await hold.future;
-    if (failDecide) throw const DiscoveryFailure();
+    if (failDecide || failDecideOn.contains(target)) {
+      throw const DiscoveryFailure();
+    }
     decisions.add((
       target: target,
       outcome: outcome,
