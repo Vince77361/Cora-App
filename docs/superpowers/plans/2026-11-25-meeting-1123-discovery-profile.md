@@ -40,8 +40,9 @@
 
 | 파일·인터페이스 | 다른 계획 | 다루는 법 |
 |---|---|---|
-| `app/packages/cora_api/**`(생성물), `./scripts/gen-api.sh` | (가) 협업 규칙, (다) 관리자 웹 | 세 계획 모두 API를 바꾼다. **생성은 한 세션씩, 커밋 뒤 다음.** 시작 전 `git status`로 생성물의 미커밋 변경이 없는지 본다 |
-| `api/src/ops/commands/command-specs.ts`와 처리기 | (다) 관리자 웹 | Task 4가 한 항목만 더한다. 같은 시각에 고치지 않게 조율 세션이 순서를 정한다 |
+| `app/packages/cora_api/**`(생성물), `api/openapi`, `./scripts/gen-api.sh` | (가)-1(T3·T8), (가)-2(T6), (다) | **생성은 한 세션씩, 커밋 뒤 다음.** 시작 전 `git status`로 생성물의 미커밋 변경이 없는지 본다. 생성물은 손으로 합치지 않고 마지막에 한 번 다시 생성한다. (다)의 관리자 컨트롤러는 `@ApiExcludeController()`로 OpenAPI에서 빠지므로 (다)가 생성물을 바꾸지 않는다(교차 검토 I-8). 이 계획은 `GET /creators/:id/profile`이 생성 클라이언트에 들어와야 하므로 Task 4 뒤 Task 5 앞에 생성한다 |
+| `api/src/ops/commands/command-specs.ts`, `ops.service.ts`, `ops.runner.ts`(`dispatch` switch와 보안 로그 `target`) | (가)-1(T7 `resolve-delivery`), (다)(`operator-*`, `post-note`, `OpsActor` 모양) | **새 운영 명령은 `spec` 한 항목 + `ops.service.ts` 메서드 + `ops.runner.ts`의 `dispatch` `case`가 한 벌이다.** `case`가 없으면 CLI·웹 모두 "모르는 명령이에요"로 거절된다. 세 계획이 같은 switch·같은 배열 끝을 고치므로 같은 시각에 고치지 않게 조율 세션이 순서를 정하고, 나중 계획이 앞 계획의 변경 위에 얹는다. (다)가 `OpsActor`·`execute`의 모양을 바꾸면 이 계획의 새 메서드도 그 모양을 받는다. (다)의 역할 표(`admin-roles.ts`)는 deny-by-default라 `clear-creator-text`가 표에 있어야 웹에서 쓸 수 있다 — 이 계획은 명령 이름·인자만 정하고 표는 (다)가 채운다 |
+| `api/src/stores/stores.service.ts` | (가)-2 T6(`reservationRequired`를 내 가게·공개 가게 모델과 `PATCH`에 더함) | **같은 파일의 다른 함수.** 이 계획은 T2에서 `:92-101`의 사본 `regionTier`를 지우고 `:499-511`의 `listPublished`가 공용 함수를 쓰게 한다. (가)-2는 가게 모델 변환과 `update`(`:334`)를 고친다. 줄 단위 병합만 필요하고, 나중 계획이 앞 계획의 변경 위에 얹는다. (이 계획은 `stores` **테이블**과 가게 DTO를 고치지 않는다 — 설계 Ruling 4) |
 | `AppRoutes.storeOfferNew(creatorId)`와 `extra` 모양 | (가)(A5 납품일 칸) | 이 계획은 호출만 한다. (가)가 모양을 바꾸면 (가)가 세 호출부(저장함·월드컵·프로필)를 고친다 |
 | `api/prisma/schema.prisma`, `migrations/` | (가)-1(`OfferVersion` 납품일), (가)-2(`Conversation`·`Offer`·`Store`), (다)(`Operator` 등) | 서로 다른 모델이라 내용은 안 겹치지만 **마이그레이션 타임스탬프 순서**가 커밋 순서와 같아야 한다. **같은 폴더에서 둘 이상이 `schema.prisma`를 동시에 고치지 않는다.** `migrate dev` 금지, 적용은 조율 세션의 `migrate deploy`만. 병렬이면 worktree + 별도 테스트 스키마가 필수(소유자 승인) |
 | `core/ui/swipe_deck/**`, 넘김 알림 `이유 남기기` | 11/23 후속 P3(속도·저장 큐)·P4(이유 남기기 제거) | Task 11은 `swipe_deck`을 고치지 않고 08 페이지·뷰모델에서만 다룬다. P4가 먼저 되면 짝 넘김의 이유 저장(Task 11)은 뺀다 |

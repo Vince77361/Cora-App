@@ -283,7 +283,8 @@
 | (가)·(다) | 생성 클라이언트 `app/packages/cora_api`, `api/openapi` 출력 | 세 묶음이 모두 API를 바꾼다. `gen-api.sh`는 **한 세션씩** 돌리고 커밋한 뒤 다음 세션이 다시 돌린다(조율 세션이 순서를 정함) |
 | (다) 관리자 웹 | 크리에이터 정보 보기 | 새 열 `nationwide`·`bio`·`naver_blog_id`가 있다. 관리자 목록이 지역을 보이면 `nationwide`면 "전국"으로 |
 | (다) 관리자 웹 | 운영 명령 | `clear-creator-text --user --field bio|blog`를 `api/src/ops/commands/command-specs.ts` 방식으로 더한다. (다)가 버튼으로 부를 수 있다. 명령 이름·인자는 이 문서가 정한 것을 쓴다 |
-| (다) 관리자 웹 | `api/src/ops/**` 동시 수정 | 이 묶음은 명령 스펙 한 항목과 처리기 하나만 더한다. 같은 파일을 같은 시각에 고치지 않도록 조율 세션이 순서를 정한다 |
+| (다) 관리자 웹 | `api/src/ops/**` 동시 수정 | 이 묶음은 명령 스펙 한 항목, 서비스 메서드 하나, `ops.runner.ts`의 `dispatch` `case` 하나(와 보안 로그 `target`의 `user`)만 더한다. 같은 파일을 같은 시각에 고치지 않도록 조율 세션이 순서를 정한다 |
+| (가) 협업 규칙 2 | `api/src/stores/stores.service.ts` | (가)-2 T6이 `reservationRequired`를 가게 모델·`PATCH`에 더하고, 이 묶음은 같은 파일의 `regionTier` 사본 삭제와 `listPublished` 정렬만 고친다. 같은 파일의 다른 함수라 줄 단위 병합만 필요하다. `stores` **테이블**은 이 묶음이 고치지 않는다(Ruling 4) |
 
 ---
 
