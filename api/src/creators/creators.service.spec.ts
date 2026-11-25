@@ -458,6 +458,56 @@ describe('CreatorsService', () => {
     expect(card.headline).toBe('게시물 1');
   });
 
+  it('gives the public profile source with followers, bio, blog id and at most three posts', async () => {
+    // 연결한 계정이 있으면 프로필 저장이 그 아이디를 따른다.
+    repo.connections.set(USER, { handle: 'haru', followers: 2100 });
+    await service.upsertMine(USER, {
+      ...input,
+      photoPath: PHOTO,
+      contentFocus: '맛집 릴스',
+      bio: '성수동 맛집을 찍어요.',
+      naverBlogId: 'min_closet',
+    });
+    for (let position = 1; position <= 4; position += 1) {
+      featuredRepo.rows.push({
+        id: randomUUID(),
+        creatorId: USER,
+        position,
+        source: 'GALLERY',
+        kind: 'PHOTO',
+        mediaPath: `featured-posts/${USER}/${position}.jpg`,
+        thumbnailPath: null,
+        caption: `게시물 ${position}`,
+        instagramMediaId: null,
+        createdAt: new Date(),
+        deletedAt: null,
+      });
+    }
+
+    const source = await service.getPublicProfile(USER);
+
+    expect(source).toMatchObject({
+      userId: USER,
+      displayName: '민지',
+      photoUrl: `https://fake-storage.test/public/${PHOTO}`,
+      instagramHandle: 'haru',
+      followers: 2100,
+      contentFocus: '맛집 릴스',
+      nationwide: false,
+      regionSido: '서울특별시',
+      bio: '성수동 맛집을 찍어요.',
+      blogUrl: 'https://m.blog.naver.com/min_closet',
+    });
+    expect(source?.posts.map((p) => p.position)).toEqual([1, 2, 3]);
+  });
+
+  it('gives no public profile source for a missing or deleted profile', async () => {
+    expect(await service.getPublicProfile(USER)).toBeNull();
+    await service.upsertMine(USER, input);
+    repo.rows.set(USER, { ...repo.rows.get(USER)!, deletedAt: new Date() });
+    expect(await service.getPublicProfile(USER)).toBeNull();
+  });
+
   it('requires the CREATOR role for reading and writing', async () => {
     users.role = 'STORE';
     expect(await codeOf(service.getMine(USER))).toBe('FORBIDDEN');

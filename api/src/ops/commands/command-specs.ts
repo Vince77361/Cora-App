@@ -126,6 +126,20 @@ export const COMMAND_SPECS: CommandSpec[] = [
     ],
   },
   {
+    name: 'clear-creator-text',
+    summary:
+      '크리에이터가 프로필에 쓴 소개(bio) 또는 네이버 블로그 아이디(blog)를 지운다(신고로 확인한 연락처·남의 블로그 등). 다른 칸은 건드리지 않고, 감사 기록(ops_audit_logs)에 누구의 어느 칸을 지웠는지만 남긴다(지운 글은 남기지 않는다).',
+    flags: [
+      { name: 'user', kind: 'uuid', help: '크리에이터의 사용자 id' },
+      {
+        name: 'field',
+        kind: 'text',
+        help: 'bio(소개) 또는 blog(블로그 아이디)',
+        choices: ['bio', 'blog'],
+      },
+    ],
+  },
+  {
     name: 'show',
     summary:
       '협업의 단계, 장부 계정별 잔액, 결제·지급·환급 상태, 정산 상태·자료 출처·캡처·이의 사유를 보여 준다(읽기 전용).',

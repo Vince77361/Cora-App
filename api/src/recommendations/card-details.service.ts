@@ -4,14 +4,17 @@ import { CampaignsService } from '../campaigns/campaigns.service';
 import { AppError } from '../common/errors/app-error';
 import { CreatorsService } from '../creators/creators.service';
 import { PrinciplesService } from '../principles/principles.service';
+import { StoresService } from '../stores/stores.service';
 import { UsersService } from '../users/users.service';
 import { VisibilityService } from '../visibility/visibility.service';
 import { campaignFacts, toCampaignCard, toCreatorCard } from './card-models';
 import {
   CampaignDetailModel,
   CreatorCardDetailModel,
+  CreatorPublicProfileModel,
   SavedDecision,
 } from './dto/card-details.model';
+import { principleTags } from './card-text';
 import { RecommendationsRepository } from './recommendations.repository';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -24,6 +27,7 @@ export class CardDetailsService {
   constructor(
     private readonly users: UsersService,
     private readonly brands: BrandsService,
+    private readonly stores: StoresService,
     private readonly campaigns: CampaignsService,
     private readonly creators: CreatorsService,
     private readonly principles: PrinciplesService,
@@ -107,6 +111,47 @@ export class CardDetailsService {
     return {
       ...toCreatorCard(source, principles, campaignFacts(campaign, brand)),
       myDecision,
+    };
+  }
+
+  // 사장님이 크리에이터를 눌러 읽는 공개 프로필. 보이는지는 공통 가시성(본인, 차단, 그 업종을 피함)만 따른다:
+  // 프로필은 추천 카드가 아니라 사람의 공개 정보라서, 내가 넘긴 크리에이터도 지원자·저장함 어디에서 열어도 같게 열린다(설계 Ruling 18).
+  // 그래서 내 결정 저장소는 읽지 않는다. 보이지 않는 것은 없는 것과 같게 404라 존재 여부가 새지 않는다.
+  async getCreatorProfile(
+    userId: string,
+    creatorId: string,
+  ): Promise<CreatorPublicProfileModel> {
+    if ((await this.users.getRole(userId)) !== 'STORE') {
+      throw new AppError('FORBIDDEN', '가게 계정만 볼 수 있어요.');
+    }
+    const store = await this.stores.requireMyStore(userId);
+    const visible =
+      UUID.test(creatorId) &&
+      (await this.visibility.creatorVisibleTo(creatorId, {
+        userId,
+        kind: 'STORE',
+        industry: store.industry,
+      }));
+    const source = visible
+      ? await this.creators.getPublicProfile(creatorId)
+      : null;
+    if (!source) throw this.notFound('크리에이터');
+    // 꼬리표는 카드와 같은 함수(principleTags)로 만든다. 사장님에게는 협업 원칙이 없어도 프로필이 열리고 꼬리표만 빈다.
+    const principles = await this.principles.find(creatorId);
+    return {
+      creatorId: source.userId,
+      displayName: source.displayName,
+      photoUrl: source.photoUrl,
+      instagramHandle: source.instagramHandle,
+      followers: source.followers,
+      contentFocus: source.contentFocus,
+      nationwide: source.nationwide,
+      regionSido: source.regionSido,
+      regionSigungu: source.regionSigungu,
+      tags: principles ? principleTags(principles) : [],
+      bio: source.bio,
+      blogUrl: source.blogUrl,
+      posts: source.posts,
     };
   }
 

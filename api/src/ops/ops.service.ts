@@ -1042,6 +1042,47 @@ export class OpsService {
     };
   }
 
+  // 크리에이터가 프로필에 쓴 소개나 블로그 아이디를 지운다(신고로 확인한 연락처, 남의 블로그). 돈이 걸리지 않아 협업을 잠그지 않는다.
+  // 지운 글 자체는 감사 기록에 옮겨 적지 않는다: 지우려는 글이 연락처일 수 있어, 기록이 그 글의 사본이 되면 지운 뜻이 없다.
+  async clearCreatorText(
+    userId: string,
+    field: string,
+    actor: OpsActor,
+  ): Promise<OpsResult> {
+    this.assertActor(actor);
+    this.assertUuid(userId, '사용자');
+    if (field !== 'bio' && field !== 'blog') {
+      throw new OpsError('--field는 bio 또는 blog여야 해요.');
+    }
+    const label = field === 'bio' ? '소개' : '블로그 아이디';
+    const hadValue = await this.repository.transaction(async (tx) => {
+      const cleared = await this.repository.clearCreatorText(userId, field, tx);
+      if (!cleared) {
+        throw new OpsError('크리에이터 프로필을 찾을 수 없어요.');
+      }
+      await this.repository.writeAudit(
+        {
+          command: 'clear-creator-text',
+          collaborationId: null,
+          operator: actor.operator.trim(),
+          reason: actor.reason.trim(),
+          detail: { userId, field, hadValue: cleared.hadValue },
+          createdAt: this.clock.now(),
+        },
+        tx,
+      );
+      return cleared.hadValue;
+    });
+    return {
+      lines: [
+        hadValue
+          ? `크리에이터의 ${label}을(를) 지웠어요. (사용자: ${userId})`
+          : `크리에이터의 ${label}이(가) 이미 비어 있어요. (사용자: ${userId})`,
+      ],
+      warnings: [],
+    };
+  }
+
   // 신고를 확인하려고 대화방의 최근 메시지를 출력한다. 대화는 두 사람만 읽는 것이라, 읽은 사실을 같은 트랜잭션에서 감사 기록에 남기고
   // 기록이 실패하면 출력도 하지 않는다(안내 줄은 저장된 코드를 그대로 보여 준다: 보는 사람이 없으므로 문구를 만들지 않는다).
   async showConversation(

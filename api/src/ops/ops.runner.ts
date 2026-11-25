@@ -40,6 +40,7 @@ export class OpsRunner {
           v.payment,
           v.report,
           v.conversation,
+          v.user,
         ].find((id): id is string => typeof id === 'string');
         const log = (result: 'ALLOWED' | 'DENIED' | 'FAILED') =>
           securityLog('OPS_COMMAND', { target, result, reason: name });
@@ -117,6 +118,12 @@ export class OpsRunner {
         );
       case 'resolve-report':
         return this.service.resolveReport(v.report as string, actor);
+      case 'clear-creator-text':
+        return this.service.clearCreatorText(
+          v.user as string,
+          v.field as string,
+          actor,
+        );
       case 'show-conversation':
         return this.service.showConversation(
           v.conversation as string,

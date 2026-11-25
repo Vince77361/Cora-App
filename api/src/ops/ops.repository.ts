@@ -114,6 +114,27 @@ export class OpsRepository {
     return room?.collaborationId ?? null;
   }
 
+  // 크리에이터 프로필의 소개 또는 블로그 아이디를 null로 쓴다. 지워진 프로필은 없는 것이라 null을 돌려준다.
+  // 운영 명령이 사용자가 쓴 글을 지우는 유일한 길이라 열 이름을 인자로 받지 않고 둘 중 하나로 고정한다.
+  async clearCreatorText(
+    userId: string,
+    field: 'bio' | 'blog',
+    tx: Prisma.TransactionClient,
+  ): Promise<{ hadValue: boolean } | null> {
+    const row = await tx.creatorProfile.findFirst({
+      where: { userId, deletedAt: null },
+      select: { bio: true, naverBlogId: true },
+    });
+    if (!row) return null;
+    await tx.creatorProfile.updateMany({
+      where: { userId, deletedAt: null },
+      data: field === 'bio' ? { bio: null } : { naverBlogId: null },
+    });
+    return {
+      hadValue: (field === 'bio' ? row.bio : row.naverBlogId) !== null,
+    };
+  }
+
   async snapshot(
     collaborationId: string,
   ): Promise<CollaborationSnapshot | null> {

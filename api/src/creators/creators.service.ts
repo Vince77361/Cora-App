@@ -10,8 +10,9 @@ import {
   CreatorProfileRow,
   CreatorsRepository,
 } from './creators.repository';
-import { normalizeBio, normalizeBlogId } from './creator-text-rules';
+import { blogUrlOf, normalizeBio, normalizeBlogId } from './creator-text-rules';
 import { CreatorCardSource } from './dto/creator-card-source';
+import { CreatorPublicSource } from './dto/creator-public-source';
 import { CreateCreatorSeriesDto } from './dto/create-creator-series.dto';
 import { CreatorSeriesModel } from './dto/creator-series.model';
 import {
@@ -181,6 +182,28 @@ export class CreatorsService {
   // 저장된 목록의 크리에이터만 다시 읽는다. 탈퇴했거나 프로필이 지워졌으면 빠진다.
   async findCardSources(ids: string[]): Promise<CreatorCardSource[]> {
     return this.toCardSources(await this.creators.listForCards(ids));
+  }
+
+  // 사장님이 크리에이터 프로필을 열 때의 재료. 카드와 같은 읽기(활동 중인 크리에이터만, 대표 게시물은 카드와 같은 한도)에
+  // 소개·블로그·팔로워를 더한다. 프로필이 없거나 지워졌거나 탈퇴했으면 null이다. 누가 볼 수 있는지는 부르는 쪽이 가시성으로 정한다.
+  async getPublicProfile(userId: string): Promise<CreatorPublicSource | null> {
+    const [card] = await this.findCardSources([userId]);
+    const row = card ? await this.creators.findActiveByUserId(userId) : null;
+    if (!card || !row) return null;
+    return {
+      userId,
+      displayName: row.displayName,
+      photoUrl: row.photoPath ? this.storage.publicUrl(row.photoPath) : null,
+      instagramHandle: row.instagramHandle,
+      followers: row.instagram?.followers ?? null,
+      contentFocus: row.contentFocus,
+      nationwide: row.nationwide,
+      regionSido: row.regionSido,
+      regionSigungu: row.regionSigungu,
+      bio: row.bio,
+      blogUrl: blogUrlOf(row.naverBlogId),
+      posts: card.posts,
+    };
   }
 
   // 알림이 상대의 이름과 사진 경로를 사본으로 저장할 때 쓴다. 프로필이 없거나 지워졌으면 null.

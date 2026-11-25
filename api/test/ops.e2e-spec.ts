@@ -1981,6 +1981,109 @@ describe('ops commands', () => {
     });
   });
 
+  describe('clear-creator-text', () => {
+    async function seedCreatorText(): Promise<string> {
+      const userId = randomUUID();
+      await prisma.user.create({ data: { id: userId, role: 'CREATOR' } });
+      await prisma.creatorProfile.create({
+        data: {
+          userId,
+          displayName: '모카',
+          ...REGION,
+          bio: '성수동 맛집을 찍어요.',
+          naverBlogId: 'moca_blog',
+        },
+      });
+      return userId;
+    }
+    const profileOf = (userId: string) =>
+      prisma.creatorProfile.findUniqueOrThrow({ where: { userId } });
+
+    it('clears only the bio and writes an audit row without the cleared text', async () => {
+      const userId = await seedCreatorText();
+
+      const r = await withWho(
+        'clear-creator-text',
+        '--user',
+        userId,
+        '--field',
+        'bio',
+      );
+
+      expect(r.exitCode).toBe(0);
+      expect(text(r)).toContain('소개');
+      expect(await profileOf(userId)).toMatchObject({
+        bio: null,
+        naverBlogId: 'moca_blog',
+        displayName: '모카',
+      });
+      const rows = await audits();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        command: 'clear-creator-text',
+        collaborationId: null,
+        operator: '김운영',
+        detail: { userId, field: 'bio', hadValue: true },
+      });
+      expect(JSON.stringify(rows[0].detail)).not.toContain('맛집');
+    });
+
+    it('clears only the blog id', async () => {
+      const userId = await seedCreatorText();
+
+      const r = await withWho(
+        'clear-creator-text',
+        '--user',
+        userId,
+        '--field',
+        'blog',
+      );
+
+      expect(r.exitCode).toBe(0);
+      expect(await profileOf(userId)).toMatchObject({
+        bio: '성수동 맛집을 찍어요.',
+        naverBlogId: null,
+      });
+      expect((await audits())[0].detail).toMatchObject({ field: 'blog' });
+    });
+
+    it('refuses without operator and reason, for an unknown field and for a missing profile', async () => {
+      const userId = await seedCreatorText();
+
+      const noWho = await ops(
+        'clear-creator-text',
+        '--user',
+        userId,
+        '--field',
+        'bio',
+      );
+      const badField = await withWho(
+        'clear-creator-text',
+        '--user',
+        userId,
+        '--field',
+        'photo',
+      );
+      const missing = await withWho(
+        'clear-creator-text',
+        '--user',
+        randomUUID(),
+        '--field',
+        'bio',
+      );
+
+      expect(noWho.exitCode).toBe(1);
+      expect(badField.exitCode).toBe(1);
+      expect(missing.exitCode).toBe(1);
+      expect(text(missing)).toContain('프로필');
+      expect(await profileOf(userId)).toMatchObject({
+        bio: '성수동 맛집을 찍어요.',
+        naverBlogId: 'moca_blog',
+      });
+      expect(await audits()).toHaveLength(0);
+    });
+  });
+
   describe('ledger check', () => {
     it('rolls every change back when the closing ledger check fails', async () => {
       const s = await seed('COUNTING');
