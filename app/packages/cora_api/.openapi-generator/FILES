@@ -16,6 +16,12 @@ doc/ApplyDto.md
 doc/ApproveDraftDto.md
 doc/BankModel.md
 doc/BlocksApi.md
+doc/BlogImportApi.md
+doc/BlogPhotoImportFailureModel.md
+doc/BlogPhotoImportModel.md
+doc/BlogPhotoPickDto.md
+doc/BlogPostCandidateModel.md
+doc/BlogVerificationModel.md
 doc/BrandConsentDto.md
 doc/BrandProfileModel.md
 doc/BrandProgressModel.md
@@ -131,6 +137,7 @@ doc/GuideScenesDto.md
 doc/GuidesApi.md
 doc/HealthApi.md
 doc/HealthModel.md
+doc/ImportBlogPhotosDto.md
 doc/ImportInstagramPostsDto.md
 doc/IndustryCategory.md
 doc/InquiryDto.md
@@ -161,6 +168,7 @@ doc/MessageKind.md
 doc/MessageModel.md
 doc/MutedModel.md
 doc/MyApplicationStatus.md
+doc/MyFeaturedPostModel.md
 doc/MyOpenOfferModel.md
 doc/MyStoreModel.md
 doc/NaverPlaceCandidateModel.md
@@ -324,6 +332,7 @@ lib/api.dart
 lib/api/app_config_api.dart
 lib/api/applications_api.dart
 lib/api/blocks_api.dart
+lib/api/blog_import_api.dart
 lib/api/brands_api.dart
 lib/api/campaigns_api.dart
 lib/api/card_details_api.dart
@@ -380,6 +389,11 @@ lib/model/application_status.dart
 lib/model/apply_dto.dart
 lib/model/approve_draft_dto.dart
 lib/model/bank_model.dart
+lib/model/blog_photo_import_failure_model.dart
+lib/model/blog_photo_import_model.dart
+lib/model/blog_photo_pick_dto.dart
+lib/model/blog_post_candidate_model.dart
+lib/model/blog_verification_model.dart
 lib/model/brand_consent_dto.dart
 lib/model/brand_profile_model.dart
 lib/model/brand_progress_model.dart
@@ -481,6 +495,7 @@ lib/model/fixed_cash_max_model.dart
 lib/model/fixed_cash_range_model.dart
 lib/model/guide_scenes_dto.dart
 lib/model/health_model.dart
+lib/model/import_blog_photos_dto.dart
 lib/model/import_instagram_posts_dto.dart
 lib/model/industry_category.dart
 lib/model/inquiry_dto.dart
@@ -509,6 +524,7 @@ lib/model/message_kind.dart
 lib/model/message_model.dart
 lib/model/muted_model.dart
 lib/model/my_application_status.dart
+lib/model/my_featured_post_model.dart
 lib/model/my_open_offer_model.dart
 lib/model/my_store_model.dart
 lib/model/naver_place_candidate_model.dart
@@ -664,6 +680,12 @@ test/apply_dto_test.dart
 test/approve_draft_dto_test.dart
 test/bank_model_test.dart
 test/blocks_api_test.dart
+test/blog_import_api_test.dart
+test/blog_photo_import_failure_model_test.dart
+test/blog_photo_import_model_test.dart
+test/blog_photo_pick_dto_test.dart
+test/blog_post_candidate_model_test.dart
+test/blog_verification_model_test.dart
 test/brand_consent_dto_test.dart
 test/brand_profile_model_test.dart
 test/brand_progress_model_test.dart
@@ -779,6 +801,7 @@ test/guide_scenes_dto_test.dart
 test/guides_api_test.dart
 test/health_api_test.dart
 test/health_model_test.dart
+test/import_blog_photos_dto_test.dart
 test/import_instagram_posts_dto_test.dart
 test/industry_category_test.dart
 test/inquiry_dto_test.dart
@@ -809,6 +832,7 @@ test/message_kind_test.dart
 test/message_model_test.dart
 test/muted_model_test.dart
 test/my_application_status_test.dart
+test/my_featured_post_model_test.dart
 test/my_open_offer_model_test.dart
 test/my_store_model_test.dart
 test/naver_place_candidate_model_test.dart

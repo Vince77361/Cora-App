@@ -108,7 +108,7 @@ This endpoint does not need any parameter.
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **getMyFeaturedPosts**
-> List<FeaturedPostModel> getMyFeaturedPosts()
+> List<MyFeaturedPostModel> getMyFeaturedPosts()
 
 
 
@@ -137,7 +137,7 @@ This endpoint does not need any parameter.
 
 ### Return type
 
-[**List<FeaturedPostModel>**](FeaturedPostModel.md)
+[**List<MyFeaturedPostModel>**](MyFeaturedPostModel.md)
 
 ### Authorization
 
@@ -194,7 +194,7 @@ This endpoint does not need any parameter.
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **replaceMyFeaturedPosts**
-> List<FeaturedPostModel> replaceMyFeaturedPosts(replaceFeaturedPostsDto)
+> List<MyFeaturedPostModel> replaceMyFeaturedPosts(replaceFeaturedPostsDto)
 
 
 
@@ -227,7 +227,7 @@ Name | Type | Description  | Notes
 
 ### Return type
 
-[**List<FeaturedPostModel>**](FeaturedPostModel.md)
+[**List<MyFeaturedPostModel>**](MyFeaturedPostModel.md)
 
 ### Authorization
 

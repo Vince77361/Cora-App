@@ -19,10 +19,11 @@ class FeaturedPostInputDto {
     this.kind,
     this.mediaPath,
     this.source_,
+    this.sourceUrl,
     this.thumbnailPath,
   });
 
-  /// 한 줄 설명. 사진첩 게시물은 필수.
+  /// 한 줄 설명. 사진첩·블로그 게시물은 필수.
   Object? caption;
 
   /// 내 대표 게시물의 ID. 이것만 보내면 기존 게시물을 그대로 두고 이 차례에 놓는다.
@@ -44,7 +45,7 @@ class FeaturedPostInputDto {
   ///
   FeaturedPostKind? kind;
 
-  /// 올린 파일의 경로. 사진첩은 POST /uploads/photos(FEATURED_POST)가 준 경로, 인스타그램은 가져오기가 준 경로.
+  /// 올린 파일의 경로. 사진첩은 POST /uploads/photos(FEATURED_POST)가 준 경로, 인스타그램·블로그는 가져오기가 준 경로.
   ///
   /// Please note: This property should have been non-nullable! Since the specification file
   /// does not include a default value (using the "default:" property), however, the generated
@@ -61,6 +62,9 @@ class FeaturedPostInputDto {
   ///
   FeaturedPostSource? source_;
 
+  /// 블로그 게시물의 글 주소(가져오기가 준 값). 본인 확인한 블로그의 글이어야 하고, 다른 출처는 비운다.
+  Object? sourceUrl;
+
   Object? thumbnailPath;
 
   @override
@@ -73,6 +77,7 @@ class FeaturedPostInputDto {
           other.kind == kind &&
           other.mediaPath == mediaPath &&
           other.source_ == source_ &&
+          other.sourceUrl == sourceUrl &&
           other.thumbnailPath == thumbnailPath;
 
   @override
@@ -84,11 +89,12 @@ class FeaturedPostInputDto {
       (kind == null ? 0 : kind!.hashCode) +
       (mediaPath == null ? 0 : mediaPath!.hashCode) +
       (source_ == null ? 0 : source_!.hashCode) +
+      (sourceUrl == null ? 0 : sourceUrl!.hashCode) +
       (thumbnailPath == null ? 0 : thumbnailPath!.hashCode);
 
   @override
   String toString() =>
-      'FeaturedPostInputDto[caption=$caption, id=$id, instagramMediaId=$instagramMediaId, kind=$kind, mediaPath=$mediaPath, source_=$source_, thumbnailPath=$thumbnailPath]';
+      'FeaturedPostInputDto[caption=$caption, id=$id, instagramMediaId=$instagramMediaId, kind=$kind, mediaPath=$mediaPath, source_=$source_, sourceUrl=$sourceUrl, thumbnailPath=$thumbnailPath]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -122,6 +128,11 @@ class FeaturedPostInputDto {
     } else {
       json[r'source'] = null;
     }
+    if (this.sourceUrl != null) {
+      json[r'sourceUrl'] = this.sourceUrl;
+    } else {
+      json[r'sourceUrl'] = null;
+    }
     if (this.thumbnailPath != null) {
       json[r'thumbnailPath'] = this.thumbnailPath;
     } else {
@@ -151,6 +162,7 @@ class FeaturedPostInputDto {
         kind: FeaturedPostKind.fromJson(json[r'kind']),
         mediaPath: mapValueOfType<String>(json, r'mediaPath'),
         source_: FeaturedPostSource.fromJson(json[r'source']),
+        sourceUrl: mapValueOfType<Object>(json, r'sourceUrl'),
         thumbnailPath: mapValueOfType<Object>(json, r'thumbnailPath'),
       );
     }

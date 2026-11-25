@@ -32,7 +32,7 @@ void main() {
 
     //
     //
-    //Future<List<FeaturedPostModel>> getMyFeaturedPosts() async
+    //Future<List<MyFeaturedPostModel>> getMyFeaturedPosts() async
     test('test getMyFeaturedPosts', () async {
       // TODO
     });
@@ -46,7 +46,7 @@ void main() {
 
     //
     //
-    //Future<List<FeaturedPostModel>> replaceMyFeaturedPosts(ReplaceFeaturedPostsDto replaceFeaturedPostsDto) async
+    //Future<List<MyFeaturedPostModel>> replaceMyFeaturedPosts(ReplaceFeaturedPostsDto replaceFeaturedPostsDto) async
     test('test replaceMyFeaturedPosts', () async {
       // TODO
     });

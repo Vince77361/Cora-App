@@ -113,7 +113,8 @@ class ApiFeaturedPostsRepository implements FeaturedPostsRepository {
     );
   }
 
-  static FeaturedPost _fromModel(api.FeaturedPostModel m) => FeaturedPost(
+  // 본인 목록 응답은 글 주소(sourceUrl)가 더해진 MyFeaturedPostModel이다(카드·프로필은 FeaturedPostModel).
+  static FeaturedPost _fromModel(api.MyFeaturedPostModel m) => FeaturedPost(
     id: m.id,
     source: _source(m.source_),
     kind: _kind(m.kind),

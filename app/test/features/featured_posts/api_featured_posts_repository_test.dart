@@ -31,6 +31,8 @@ Map<String, Object?> _model(
   'caption': caption,
   'instagramMediaId': mediaId,
   'hidden': hidden,
+  // 본인 목록 응답(MyFeaturedPostModel)은 글 주소 칸을 늘 담는다(블로그가 아니면 null).
+  'sourceUrl': null,
 };
 
 Map<String, dynamic> _body(http.BaseRequest request) =>
@@ -174,6 +176,7 @@ void main() {
           'caption': '첫 줄',
           'mediaPath': 'featured-posts/u/t.jpg',
           'thumbnailPath': 'featured-posts/u/t.jpg',
+          'sourceUrl': null,
           'photoUrl': 'https://x/t.jpg',
         },
       ]);

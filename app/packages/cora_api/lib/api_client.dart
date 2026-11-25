@@ -228,6 +228,16 @@ class ApiClient {
           return ApproveDraftDto.fromJson(value);
         case 'BankModel':
           return BankModel.fromJson(value);
+        case 'BlogPhotoImportFailureModel':
+          return BlogPhotoImportFailureModel.fromJson(value);
+        case 'BlogPhotoImportModel':
+          return BlogPhotoImportModel.fromJson(value);
+        case 'BlogPhotoPickDto':
+          return BlogPhotoPickDto.fromJson(value);
+        case 'BlogPostCandidateModel':
+          return BlogPostCandidateModel.fromJson(value);
+        case 'BlogVerificationModel':
+          return BlogVerificationModel.fromJson(value);
         case 'BrandConsentDto':
           return BrandConsentDto.fromJson(value);
         case 'BrandProfileModel':
@@ -430,6 +440,8 @@ class ApiClient {
           return GuideScenesDto.fromJson(value);
         case 'HealthModel':
           return HealthModel.fromJson(value);
+        case 'ImportBlogPhotosDto':
+          return ImportBlogPhotosDto.fromJson(value);
         case 'ImportInstagramPostsDto':
           return ImportInstagramPostsDto.fromJson(value);
         case 'IndustryCategory':
@@ -486,6 +498,8 @@ class ApiClient {
           return MutedModel.fromJson(value);
         case 'MyApplicationStatus':
           return MyApplicationStatusTypeTransformer().decode(value);
+        case 'MyFeaturedPostModel':
+          return MyFeaturedPostModel.fromJson(value);
         case 'MyOpenOfferModel':
           return MyOpenOfferModel.fromJson(value);
         case 'MyStoreModel':

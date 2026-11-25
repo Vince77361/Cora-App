@@ -195,6 +195,122 @@
         ],
         "type": "object"
       },
+      "BlogPhotoImportFailureModel": {
+        "properties": {
+          "imageUrl": {
+            "description": "받지 못한 사진 주소(요청에 보낸 값 그대로).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "imageUrl"
+        ],
+        "type": "object"
+      },
+      "BlogPhotoImportModel": {
+        "properties": {
+          "drafts": {
+            "description": "복사한 사진의 대표 게시물 초안(source NAVER_BLOG). 저장은 PUT /creators/me/featured-posts.",
+            "items": {
+              "$ref": "#/components/schemas/FeaturedPostDraftModel"
+            },
+            "type": "array"
+          },
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/BlogPhotoImportFailureModel"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "drafts",
+          "failed"
+        ],
+        "type": "object"
+      },
+      "BlogPhotoPickDto": {
+        "properties": {
+          "imageUrl": {
+            "description": "목록이 준 사진 주소.",
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "postLink": {
+            "description": "목록이 준 글 주소.",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "postLink",
+          "imageUrl"
+        ],
+        "type": "object"
+      },
+      "BlogPostCandidateModel": {
+        "properties": {
+          "imageUrls": {
+            "description": "글 본문 속 사진 주소(네이버 블로그 사진 호스트만, 최대 10장). 미리 보기는 앱이 이 주소를 직접 연다. 사진이 없으면 빈 목록.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "link": {
+            "description": "글 주소(`https://blog.naver.com/{아이디}/{글 번호}`). 가져오기 요청에 그대로 보낸다.",
+            "type": "string"
+          },
+          "publishedAt": {
+            "description": "발행 시각. RSS에 없거나 읽을 수 없으면 null.",
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "description": "글 제목.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "link",
+          "publishedAt",
+          "imageUrls"
+        ],
+        "type": "object"
+      },
+      "BlogVerificationModel": {
+        "properties": {
+          "blogId": {
+            "description": "확인할 네이버 블로그 아이디(프로필에 적은 값).",
+            "type": "string"
+          },
+          "code": {
+            "description": "블로그 소개글에 붙여 넣을 확인 코드. CORA- 뒤에 6자.",
+            "example": "CORA-AB23CD",
+            "type": "string"
+          },
+          "verified": {
+            "description": "본인 확인이 끝났으면 true.",
+            "type": "boolean"
+          },
+          "verifiedAt": {
+            "description": "확인된 시각. 확인 전이면 null.",
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "blogId",
+          "code",
+          "verified",
+          "verifiedAt"
+        ],
+        "type": "object"
+      },
       "BrandConsentDto": {
         "properties": {
           "accepted": {
@@ -3332,13 +3448,14 @@
       "FeaturedPostDraftModel": {
         "properties": {
           "caption": {
-            "description": "인스타그램 글의 첫 줄(40자까지).",
+            "description": "인스타그램 글의 첫 줄이나 블로그 글 제목(40자까지).",
             "maxLength": 40,
             "nullable": true,
             "type": "string"
           },
           "instagramMediaId": {
-            "description": "원본 인스타그램 게시물 ID.",
+            "description": "원본 인스타그램 게시물 ID. 블로그에서 가져왔으면 null.",
+            "nullable": true,
             "type": "string"
           },
           "kind": {
@@ -3363,6 +3480,11 @@
               }
             ]
           },
+          "sourceUrl": {
+            "description": "블로그에서 가져왔으면 원본 글 주소(저장할 때 그대로 보낸다). 인스타그램은 null.",
+            "nullable": true,
+            "type": "string"
+          },
           "thumbnailPath": {
             "description": "영상의 첫 화면 그림 경로. 사진은 null.",
             "nullable": true,
@@ -3376,6 +3498,7 @@
           "thumbnailPath",
           "caption",
           "instagramMediaId",
+          "sourceUrl",
           "photoUrl"
         ],
         "type": "object"
@@ -3383,7 +3506,7 @@
       "FeaturedPostInputDto": {
         "properties": {
           "caption": {
-            "description": "한 줄 설명. 사진첩 게시물은 필수.",
+            "description": "한 줄 설명. 사진첩·블로그 게시물은 필수.",
             "maxLength": 40,
             "nullable": true,
             "type": "object"
@@ -3405,7 +3528,7 @@
             ]
           },
           "mediaPath": {
-            "description": "올린 파일의 경로. 사진첩은 POST /uploads/photos(FEATURED_POST)가 준 경로, 인스타그램은 가져오기가 준 경로.",
+            "description": "올린 파일의 경로. 사진첩은 POST /uploads/photos(FEATURED_POST)가 준 경로, 인스타그램·블로그는 가져오기가 준 경로.",
             "type": "string"
           },
           "source": {
@@ -3414,6 +3537,12 @@
                 "$ref": "#/components/schemas/FeaturedPostSource"
               }
             ]
+          },
+          "sourceUrl": {
+            "description": "블로그 게시물의 글 주소(가져오기가 준 값). 본인 확인한 블로그의 글이어야 하고, 다른 출처는 비운다.",
+            "maxLength": 200,
+            "nullable": true,
+            "type": "object"
           },
           "thumbnailPath": {
             "nullable": true,
@@ -3492,7 +3621,8 @@
       "FeaturedPostSource": {
         "enum": [
           "INSTAGRAM",
-          "GALLERY"
+          "GALLERY",
+          "NAVER_BLOG"
         ],
         "type": "string"
       },
@@ -3594,6 +3724,28 @@
         },
         "required": [
           "status"
+        ],
+        "type": "object"
+      },
+      "ImportBlogPhotosDto": {
+        "properties": {
+          "items": {
+            "description": "가져올 사진. 대표 게시물의 남은 칸(3 − 지금 개수)까지.",
+            "items": {
+              "$ref": "#/components/schemas/BlogPhotoPickDto"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array"
+          },
+          "rightsConfirmed": {
+            "description": "\"내가 찍었거나 써도 되는 사진이에요\"를 체크했는지. true여야 가져온다.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "rightsConfirmed"
         ],
         "type": "object"
       },
@@ -4243,6 +4395,72 @@
           "OFFERED"
         ],
         "type": "string"
+      },
+      "MyFeaturedPostModel": {
+        "properties": {
+          "caption": {
+            "maxLength": 40,
+            "nullable": true,
+            "type": "string"
+          },
+          "hidden": {
+            "description": "대표 게시물 한도(3개)를 넘는 옛 게시물이면 true. 본인 목록에서만 true가 될 수 있고, 남에게는 보이지 않는다.",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "instagramMediaId": {
+            "description": "인스타그램에서 가져왔으면 원본 게시물 ID.",
+            "nullable": true,
+            "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeaturedPostKind"
+              }
+            ]
+          },
+          "mediaUrl": {
+            "description": "사진이나 영상 파일의 주소.",
+            "type": "string"
+          },
+          "photoUrl": {
+            "description": "카드에 보이는 그림. 썸네일이 있으면 썸네일, 없으면 사진.",
+            "type": "string"
+          },
+          "position": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeaturedPostSource"
+              }
+            ]
+          },
+          "sourceUrl": {
+            "description": "블로그에서 가져왔으면 원본 글 주소. 다른 출처는 null.",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "source",
+          "kind",
+          "photoUrl",
+          "mediaUrl",
+          "caption",
+          "instagramMediaId",
+          "hidden",
+          "sourceUrl"
+        ],
+        "type": "object"
       },
       "MyOpenOfferModel": {
         "properties": {
@@ -10562,6 +10780,127 @@
         ]
       }
     },
+    "/creators/me/blog/posts": {
+      "get": {
+        "operationId": "listBlogPosts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BlogPostCandidateModel"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "본인 확인된 블로그의 최근 글(최대 20)과 사진 후보(글마다 최대 10). 저장하지 않는다. 확인 안 됨 403, 너무 자주 부르면 429",
+        "tags": [
+          "BlogImport"
+        ]
+      }
+    },
+    "/creators/me/blog/posts/import": {
+      "post": {
+        "operationId": "importBlogPhotos",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportBlogPhotosDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlogPhotoImportModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "고른 사진만 서버로 복사하고 대표 게시물 초안을 돌려준다(저장은 PUT /creators/me/featured-posts). 받지 못한 사진은 failed",
+        "tags": [
+          "BlogImport"
+        ]
+      }
+    },
+    "/creators/me/blog/verification": {
+      "post": {
+        "operationId": "startBlogVerification",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlogVerificationModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "블로그 본인 확인 코드를 받는다(이미 있으면 같은 코드). 프로필에 블로그 아이디가 없으면 409",
+        "tags": [
+          "BlogImport"
+        ]
+      }
+    },
+    "/creators/me/blog/verification/check": {
+      "post": {
+        "operationId": "checkBlogVerification",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlogVerificationModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "블로그 RSS의 소개글(채널 설명)에서 코드를 찾는다. 못 찾으면 200에 verified: false",
+        "tags": [
+          "BlogImport"
+        ]
+      }
+    },
     "/creators/me/featured-posts": {
       "get": {
         "operationId": "getMyFeaturedPosts",
@@ -10572,7 +10911,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/FeaturedPostModel"
+                    "$ref": "#/components/schemas/MyFeaturedPostModel"
                   },
                   "type": "array"
                 }
@@ -10610,7 +10949,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/FeaturedPostModel"
+                    "$ref": "#/components/schemas/MyFeaturedPostModel"
                   },
                   "type": "array"
                 }

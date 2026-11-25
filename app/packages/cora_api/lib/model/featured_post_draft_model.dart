@@ -19,14 +19,15 @@ class FeaturedPostDraftModel {
     required this.mediaPath,
     required this.photoUrl,
     required this.source_,
+    required this.sourceUrl,
     required this.thumbnailPath,
   });
 
-  /// 인스타그램 글의 첫 줄(40자까지).
+  /// 인스타그램 글의 첫 줄이나 블로그 글 제목(40자까지).
   String? caption;
 
-  /// 원본 인스타그램 게시물 ID.
-  String instagramMediaId;
+  /// 원본 인스타그램 게시물 ID. 블로그에서 가져왔으면 null.
+  String? instagramMediaId;
 
   FeaturedPostKind kind;
 
@@ -37,6 +38,9 @@ class FeaturedPostDraftModel {
   String photoUrl;
 
   FeaturedPostSource source_;
+
+  /// 블로그에서 가져왔으면 원본 글 주소(저장할 때 그대로 보낸다). 인스타그램은 null.
+  String? sourceUrl;
 
   /// 영상의 첫 화면 그림 경로. 사진은 null.
   String? thumbnailPath;
@@ -51,22 +55,24 @@ class FeaturedPostDraftModel {
           other.mediaPath == mediaPath &&
           other.photoUrl == photoUrl &&
           other.source_ == source_ &&
+          other.sourceUrl == sourceUrl &&
           other.thumbnailPath == thumbnailPath;
 
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
       (caption == null ? 0 : caption!.hashCode) +
-      (instagramMediaId.hashCode) +
+      (instagramMediaId == null ? 0 : instagramMediaId!.hashCode) +
       (kind.hashCode) +
       (mediaPath.hashCode) +
       (photoUrl.hashCode) +
       (source_.hashCode) +
+      (sourceUrl == null ? 0 : sourceUrl!.hashCode) +
       (thumbnailPath == null ? 0 : thumbnailPath!.hashCode);
 
   @override
   String toString() =>
-      'FeaturedPostDraftModel[caption=$caption, instagramMediaId=$instagramMediaId, kind=$kind, mediaPath=$mediaPath, photoUrl=$photoUrl, source_=$source_, thumbnailPath=$thumbnailPath]';
+      'FeaturedPostDraftModel[caption=$caption, instagramMediaId=$instagramMediaId, kind=$kind, mediaPath=$mediaPath, photoUrl=$photoUrl, source_=$source_, sourceUrl=$sourceUrl, thumbnailPath=$thumbnailPath]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -75,11 +81,20 @@ class FeaturedPostDraftModel {
     } else {
       json[r'caption'] = null;
     }
-    json[r'instagramMediaId'] = this.instagramMediaId;
+    if (this.instagramMediaId != null) {
+      json[r'instagramMediaId'] = this.instagramMediaId;
+    } else {
+      json[r'instagramMediaId'] = null;
+    }
     json[r'kind'] = this.kind;
     json[r'mediaPath'] = this.mediaPath;
     json[r'photoUrl'] = this.photoUrl;
     json[r'source'] = this.source_;
+    if (this.sourceUrl != null) {
+      json[r'sourceUrl'] = this.sourceUrl;
+    } else {
+      json[r'sourceUrl'] = null;
+    }
     if (this.thumbnailPath != null) {
       json[r'thumbnailPath'] = this.thumbnailPath;
     } else {
@@ -103,8 +118,6 @@ class FeaturedPostDraftModel {
             'Required key "FeaturedPostDraftModel[caption]" is missing from JSON.');
         assert(json.containsKey(r'instagramMediaId'),
             'Required key "FeaturedPostDraftModel[instagramMediaId]" is missing from JSON.');
-        assert(json[r'instagramMediaId'] != null,
-            'Required key "FeaturedPostDraftModel[instagramMediaId]" has a null value in JSON.');
         assert(json.containsKey(r'kind'),
             'Required key "FeaturedPostDraftModel[kind]" is missing from JSON.');
         assert(json[r'kind'] != null,
@@ -121,6 +134,8 @@ class FeaturedPostDraftModel {
             'Required key "FeaturedPostDraftModel[source]" is missing from JSON.');
         assert(json[r'source'] != null,
             'Required key "FeaturedPostDraftModel[source]" has a null value in JSON.');
+        assert(json.containsKey(r'sourceUrl'),
+            'Required key "FeaturedPostDraftModel[sourceUrl]" is missing from JSON.');
         assert(json.containsKey(r'thumbnailPath'),
             'Required key "FeaturedPostDraftModel[thumbnailPath]" is missing from JSON.');
         return true;
@@ -128,11 +143,12 @@ class FeaturedPostDraftModel {
 
       return FeaturedPostDraftModel(
         caption: mapValueOfType<String>(json, r'caption'),
-        instagramMediaId: mapValueOfType<String>(json, r'instagramMediaId')!,
+        instagramMediaId: mapValueOfType<String>(json, r'instagramMediaId'),
         kind: FeaturedPostKind.fromJson(json[r'kind'])!,
         mediaPath: mapValueOfType<String>(json, r'mediaPath')!,
         photoUrl: mapValueOfType<String>(json, r'photoUrl')!,
         source_: FeaturedPostSource.fromJson(json[r'source'])!,
+        sourceUrl: mapValueOfType<String>(json, r'sourceUrl'),
         thumbnailPath: mapValueOfType<String>(json, r'thumbnailPath'),
       );
     }
@@ -196,6 +212,7 @@ class FeaturedPostDraftModel {
     'mediaPath',
     'photoUrl',
     'source',
+    'sourceUrl',
     'thumbnailPath',
   };
 }

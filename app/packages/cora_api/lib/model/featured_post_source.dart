@@ -13,6 +13,7 @@ part of cora_api;
 enum FeaturedPostSource {
   INSTAGRAM._(r'INSTAGRAM'),
   GALLERY._(r'GALLERY'),
+  NAVER_BLOG._(r'NAVER_BLOG'),
   ;
 
   /// Instantiate a new enum with the provided value.
@@ -81,6 +82,8 @@ class FeaturedPostSourceTypeTransformer {
           return FeaturedPostSource.INSTAGRAM;
         case r'GALLERY':
           return FeaturedPostSource.GALLERY;
+        case r'NAVER_BLOG':
+          return FeaturedPostSource.NAVER_BLOG;
         default:
           if (!allowNull) {
             throw ArgumentError('Unknown enum value to decode: $data');

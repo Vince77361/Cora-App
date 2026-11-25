@@ -16,13 +16,13 @@ void main() {
   // final instance = FeaturedPostDraftModel();
 
   group('test FeaturedPostDraftModel', () {
-    // 인스타그램 글의 첫 줄(40자까지).
+    // 인스타그램 글의 첫 줄이나 블로그 글 제목(40자까지).
     // String caption
     test('to test the property `caption`', () async {
       // TODO
     });
 
-    // 원본 인스타그램 게시물 ID.
+    // 원본 인스타그램 게시물 ID. 블로그에서 가져왔으면 null.
     // String instagramMediaId
     test('to test the property `instagramMediaId`', () async {
       // TODO
@@ -47,6 +47,12 @@ void main() {
 
     // FeaturedPostSource source_
     test('to test the property `source_`', () async {
+      // TODO
+    });
+
+    // 블로그에서 가져왔으면 원본 글 주소(저장할 때 그대로 보낸다). 인스타그램은 null.
+    // String sourceUrl
+    test('to test the property `sourceUrl`', () async {
       // TODO
     });
 

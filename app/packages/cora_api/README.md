@@ -64,6 +64,10 @@ Class | Method | HTTP request | Description
 *ApplicationsApi* | [**listMyStoreApplicants**](doc//ApplicationsApi.md#listmystoreapplicants) | **GET** /stores/me/applications | 
 *ApplicationsApi* | [**listRecommendedApplicants**](doc//ApplicationsApi.md#listrecommendedapplicants) | **GET** /stores/me/applications/recommended | 
 *BlocksApi* | [**blockConversationMember**](doc//BlocksApi.md#blockconversationmember) | **POST** /conversations/{id}/block | 이 방의 상대를 차단한다. 두 사람 사이의 모든 방이 닫히고 계약 전 협업이 끝난다. 상대에게는 알리지 않는다.
+*BlogImportApi* | [**checkBlogVerification**](doc//BlogImportApi.md#checkblogverification) | **POST** /creators/me/blog/verification/check | 블로그 RSS의 소개글(채널 설명)에서 코드를 찾는다. 못 찾으면 200에 verified: false
+*BlogImportApi* | [**importBlogPhotos**](doc//BlogImportApi.md#importblogphotos) | **POST** /creators/me/blog/posts/import | 고른 사진만 서버로 복사하고 대표 게시물 초안을 돌려준다(저장은 PUT /creators/me/featured-posts). 받지 못한 사진은 failed
+*BlogImportApi* | [**listBlogPosts**](doc//BlogImportApi.md#listblogposts) | **GET** /creators/me/blog/posts | 본인 확인된 블로그의 최근 글(최대 20)과 사진 후보(글마다 최대 10). 저장하지 않는다. 확인 안 됨 403, 너무 자주 부르면 429
+*BlogImportApi* | [**startBlogVerification**](doc//BlogImportApi.md#startblogverification) | **POST** /creators/me/blog/verification | 블로그 본인 확인 코드를 받는다(이미 있으면 같은 코드). 프로필에 블로그 아이디가 없으면 409
 *BrandsApi* | [**getMyBrand**](doc//BrandsApi.md#getmybrand) | **GET** /brands/me | 
 *BrandsApi* | [**upsertMyBrand**](doc//BrandsApi.md#upsertmybrand) | **PUT** /brands/me | 
 *CampaignsApi* | [**closeCampaign**](doc//CampaignsApi.md#closecampaign) | **POST** /campaigns/{id}/close | 
@@ -215,6 +219,11 @@ Class | Method | HTTP request | Description
  - [ApplyDto](doc//ApplyDto.md)
  - [ApproveDraftDto](doc//ApproveDraftDto.md)
  - [BankModel](doc//BankModel.md)
+ - [BlogPhotoImportFailureModel](doc//BlogPhotoImportFailureModel.md)
+ - [BlogPhotoImportModel](doc//BlogPhotoImportModel.md)
+ - [BlogPhotoPickDto](doc//BlogPhotoPickDto.md)
+ - [BlogPostCandidateModel](doc//BlogPostCandidateModel.md)
+ - [BlogVerificationModel](doc//BlogVerificationModel.md)
  - [BrandConsentDto](doc//BrandConsentDto.md)
  - [BrandProfileModel](doc//BrandProfileModel.md)
  - [BrandProgressModel](doc//BrandProgressModel.md)
@@ -316,6 +325,7 @@ Class | Method | HTTP request | Description
  - [FixedCashRangeModel](doc//FixedCashRangeModel.md)
  - [GuideScenesDto](doc//GuideScenesDto.md)
  - [HealthModel](doc//HealthModel.md)
+ - [ImportBlogPhotosDto](doc//ImportBlogPhotosDto.md)
  - [ImportInstagramPostsDto](doc//ImportInstagramPostsDto.md)
  - [IndustryCategory](doc//IndustryCategory.md)
  - [InquiryDto](doc//InquiryDto.md)
@@ -344,6 +354,7 @@ Class | Method | HTTP request | Description
  - [MessageModel](doc//MessageModel.md)
  - [MutedModel](doc//MutedModel.md)
  - [MyApplicationStatus](doc//MyApplicationStatus.md)
+ - [MyFeaturedPostModel](doc//MyFeaturedPostModel.md)
  - [MyOpenOfferModel](doc//MyOpenOfferModel.md)
  - [MyStoreModel](doc//MyStoreModel.md)
  - [NaverPlaceCandidateModel](doc//NaverPlaceCandidateModel.md)

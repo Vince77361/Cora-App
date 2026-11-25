@@ -164,7 +164,7 @@ class CreatorsApi {
   }
 
   ///
-  Future<List<FeaturedPostModel>?> getMyFeaturedPosts({
+  Future<List<MyFeaturedPostModel>?> getMyFeaturedPosts({
     Future<void>? abortTrigger,
   }) async {
     final response = await getMyFeaturedPostsWithHttpInfo(
@@ -180,8 +180,8 @@ class CreatorsApi {
         response.statusCode != HttpStatus.noContent) {
       final responseBody = await _decodeBodyBytes(response);
       return (await apiClient.deserializeAsync(
-              responseBody, 'List<FeaturedPostModel>') as List)
-          .cast<FeaturedPostModel>()
+              responseBody, 'List<MyFeaturedPostModel>') as List)
+          .cast<MyFeaturedPostModel>()
           .toList(growable: false);
     }
     return null;
@@ -281,7 +281,7 @@ class CreatorsApi {
   /// Parameters:
   ///
   /// * [ReplaceFeaturedPostsDto] replaceFeaturedPostsDto (required):
-  Future<List<FeaturedPostModel>?> replaceMyFeaturedPosts(
+  Future<List<MyFeaturedPostModel>?> replaceMyFeaturedPosts(
     ReplaceFeaturedPostsDto replaceFeaturedPostsDto, {
     Future<void>? abortTrigger,
   }) async {
@@ -299,8 +299,8 @@ class CreatorsApi {
         response.statusCode != HttpStatus.noContent) {
       final responseBody = await _decodeBodyBytes(response);
       return (await apiClient.deserializeAsync(
-              responseBody, 'List<FeaturedPostModel>') as List)
-          .cast<FeaturedPostModel>()
+              responseBody, 'List<MyFeaturedPostModel>') as List)
+          .cast<MyFeaturedPostModel>()
           .toList(growable: false);
     }
     return null;
