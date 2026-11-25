@@ -109,6 +109,12 @@ export class OpsRunner {
           v.views as number | undefined,
           actor,
         );
+      case 'resolve-delivery':
+        return this.service.resolveDelivery(
+          v.collaboration as string,
+          v.decision as 'confirm' | 'reject',
+          actor,
+        );
       case 'resolve-report':
         return this.service.resolveReport(v.report as string, actor);
       case 'show-conversation':

@@ -21,6 +21,7 @@ function ended(over: Partial<EndedCollaboration>): EndedCollaboration {
     dropReason: null,
     droppedById: null,
     stageBeforeHalt: null,
+    deliveryStatus: null,
     ...over,
   };
 }
@@ -174,6 +175,40 @@ describe('keepEntriesFor', () => {
     expect(refunded.map((e) => [e.ownerId, e.kind, e.dropReason])).toEqual([
       [STORE_USER, 'DROPPED', 'MISSED_DEADLINE'],
       [CREATOR, 'DROPPED', 'MISSED_DEADLINE'],
+    ]);
+  });
+
+  it('keeps MISSED_DEADLINE for an unsubmitted refund', () => {
+    // 납품 확인 행이 없거나(링크를 올리지 못한 협업) 이의가 아닌 상태면 지금처럼 기한을 놓친 환급이다.
+    const base = {
+      kind: 'STORE_OFFER' as const,
+      commissionerId: STORE_USER,
+      stage: 'REFUNDED' as const,
+      fundedAt: new Date('2026-12-01'),
+    };
+    for (const deliveryStatus of [null, 'PENDING', 'CONFIRMED'] as const) {
+      const entries = keepEntriesFor(ended({ ...base, deliveryStatus }));
+      expect(entries.map((e) => e.dropReason)).toEqual([
+        'MISSED_DEADLINE',
+        'MISSED_DEADLINE',
+      ]);
+    }
+  });
+
+  it('maps a store refund after a delivery dispute to HALTED_REFUND', () => {
+    // 납품 불인정은 기한을 지킨 협업이다. 판단 재료는 확인 행의 DISPUTED 하나(R19)이고 협업의 멈춤 사유는 쓰지 않는다.
+    const entries = keepEntriesFor(
+      ended({
+        kind: 'STORE_OFFER',
+        commissionerId: STORE_USER,
+        stage: 'REFUNDED',
+        fundedAt: new Date('2026-12-01'),
+        deliveryStatus: 'DISPUTED',
+      }),
+    );
+    expect(entries.map((e) => [e.ownerId, e.kind, e.dropReason])).toEqual([
+      [STORE_USER, 'DROPPED', 'HALTED_REFUND'],
+      [CREATOR, 'DROPPED', 'HALTED_REFUND'],
     ]);
   });
 

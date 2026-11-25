@@ -6,6 +6,8 @@ export interface FlagSpec {
   help: string;
   // true이면 빼도 된다(주면 형식을 검사한다).
   optional?: boolean;
+  // text 값이 이 중 하나여야 한다(글자 그대로, 대소문자 구분).
+  choices?: string[];
 }
 
 export interface CommandSpec {
@@ -27,7 +29,7 @@ export const COMMAND_SPECS: CommandSpec[] = [
   {
     name: 'resume',
     summary:
-      '멈춘 협업을 멈추기 전 단계로 되돌린다(신고로 멈춘 협업 포함). 집계 중이었다면 일찍 정산하지 않고 남은 날을 이어서 센다(기록되지 않은 날의 조회수 작업을 원래 시각으로 다시 올리고, 정산은 원래 정산 시각, 이미 지났으면 바로). 조회수를 읽지 못해 멈춘 협업을 바로 정산하려면 resume-settlement, 금액을 직접 정하려면 force-payout을 쓴다.',
+      '멈춘 협업을 멈추기 전 단계로 되돌린다(신고로 멈춘 협업 포함). 집계 중이었다면 일찍 정산하지 않고 남은 날을 이어서 센다(기록되지 않은 날의 조회수 작업을 원래 시각으로 다시 올리고, 정산은 원래 정산 시각, 이미 지났으면 바로). 납품 확인을 기다리던 협업은 확인 기한을 지금 + 24시간 이상으로 늘리고 자동 확인을 다시 올린다(돈이 있으면 정산도 그 뒤로). 납품 이의로 멈춘 협업은 되돌리지 않는다(resolve-delivery로만 푼다). 조회수를 읽지 못해 멈춘 협업을 바로 정산하려면 resume-settlement, 금액을 직접 정하려면 force-payout을 쓴다.',
     flags: [{ name: 'collaboration', kind: 'uuid', help: '협업 id' }],
   },
   {
@@ -86,6 +88,20 @@ export const COMMAND_SPECS: CommandSpec[] = [
         kind: 'int',
         help: '고친 조회수(없으면 계산 그대로)',
         optional: true,
+      },
+    ],
+  },
+  {
+    name: 'resolve-delivery',
+    summary:
+      '사장님이 납품에 이의해 멈춘 협업을 끝낸다. confirm이면 납품을 확인한 것으로 치고(확인 행 CONFIRMED·OPERATOR) 이어 간다: 제공 혜택만은 바로 SETTLED, 돈이 있으면 집계·정산 작업을 다시 올린다. reject이면 보관액과 수수료를 사장님에게 전액 환급하고 REFUNDED로 끝낸다(제공 혜택만은 돈 없이 REFUNDED). reject는 알림을 보내지 않으니 이의 때 안내한 대로 직접 연락한다.',
+    flags: [
+      { name: 'collaboration', kind: 'uuid', help: '협업 id' },
+      {
+        name: 'decision',
+        kind: 'text',
+        help: 'confirm 또는 reject',
+        choices: ['confirm', 'reject'],
       },
     ],
   },

@@ -89,6 +89,7 @@ function row(over: Partial<EndedCollaborationRow> = {}): EndedCollaborationRow {
     dropReason: null,
     droppedById: null,
     stageBeforeHalt: null,
+    deliveryStatus: null,
     ...over,
   };
 }
@@ -125,6 +126,19 @@ describe('CollaborationEndingsService.onEnded', () => {
         dropReason: null,
         endedAt: NOON,
       },
+    ]);
+  });
+
+  it('hands the delivery confirmation status to the keep rules', async () => {
+    const { repository, service } = setup({
+      kind: 'STORE_OFFER',
+      stage: 'REFUNDED',
+      deliveryStatus: 'DISPUTED',
+    });
+    await service.onEnded(COLLABORATION);
+    expect(repository.entries.map((e) => e.dropReason)).toEqual([
+      'HALTED_REFUND',
+      'HALTED_REFUND',
     ]);
   });
 

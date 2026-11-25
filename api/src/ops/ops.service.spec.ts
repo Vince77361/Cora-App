@@ -76,6 +76,24 @@ describe('OpsService input checks', () => {
     );
   });
 
+  it('refuses resolve-delivery without operator and reason or with an unknown decision before touching anything', async () => {
+    await expect(
+      service.resolveDelivery(ID, 'confirm', { operator: '', reason: '확인' }),
+    ).rejects.toBeInstanceOf(OpsError);
+    await expect(
+      service.resolveDelivery(ID, 'reject', {
+        operator: '김운영',
+        reason: ' ',
+      }),
+    ).rejects.toBeInstanceOf(OpsError);
+    await expect(
+      service.resolveDelivery(ID, 'approve' as never, actor),
+    ).rejects.toThrow(/confirm/);
+    await expect(
+      service.resolveDelivery('abc', 'confirm', actor),
+    ).rejects.toThrow(/id 형식/);
+  });
+
   it('refuses the evidence and dispute commands without operator and reason', async () => {
     await expect(
       service.confirmEvidence(ID, { operator: '', reason: '확인' }),

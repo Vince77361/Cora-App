@@ -320,6 +320,74 @@ describe('delivery confirmation', () => {
       ]);
     });
 
+    describe('settle job after a late confirmation', () => {
+      // 정산 작업이 확인 전의 관문에서 시도를 다 쓰고 사라진 상황을 만든다(작업 큐에 그 키가 없다).
+      const dropSettleJob = (id: string) => {
+        const i = scheduler.jobs.findIndex((j) => j.jobKey === `settle:${id}`);
+        expect(i).toBeGreaterThanOrEqual(0);
+        scheduler.jobs.splice(i, 1);
+      };
+
+      it('queues the settle job again when the owner confirms after the measurement period ended', async () => {
+        const s = await seed('FIXED');
+        await submit(s.collaborationId).expect(200);
+        dropSettleJob(s.collaborationId);
+        clock.set(new Date(T0.getTime() + 8 * DAY));
+
+        await confirm(s.collaborationId).expect(200);
+        const job = scheduler
+          .pending()
+          .find((j) => j.jobKey === `settle:${s.collaborationId}`);
+        expect(job?.runAt).toEqual(clock.now());
+        // 같은 키라 한 번만 올라가고, 돌면 돈이 풀린다.
+        await scheduler.runDue(clock.now());
+        expect((await collaborationOf(s.collaborationId)).stage).toBe(
+          'SETTLED',
+        );
+        expect(
+          await prisma.ledgerEntry.count({
+            where: {
+              collaborationId: s.collaborationId,
+              creditAccount: 'CREATOR_PAYABLE',
+            },
+          }),
+        ).toBe(1);
+      });
+
+      it('queues the settle job again when the automatic confirmation comes after the measurement period ended', async () => {
+        const s = await seed('FIXED');
+        await submit(s.collaborationId).expect(200);
+        dropSettleJob(s.collaborationId);
+        clock.set(new Date(T0.getTime() + 8 * DAY));
+
+        // 자동 확인 작업(48시간째)이 이제야 돈다: 확인하고 정산 작업을 다시 올려 같은 실행에서 끝난다.
+        await scheduler.runDue(clock.now());
+        expect(await rowOf(s.collaborationId)).toMatchObject({
+          status: 'CONFIRMED',
+          confirmedBy: 'AUTO',
+        });
+        expect((await collaborationOf(s.collaborationId)).stage).toBe(
+          'SETTLED',
+        );
+      });
+
+      it('keeps the original settle job when the delivery is confirmed during the measurement period', async () => {
+        const s = await seed('FIXED');
+        await submit(s.collaborationId).expect(200);
+        clock.advance(5 * HOUR);
+
+        await confirm(s.collaborationId).expect(200);
+        const jobs = scheduler
+          .pending()
+          .filter((j) => j.jobKey === `settle:${s.collaborationId}`);
+        expect(jobs).toHaveLength(1);
+        expect(jobs[0].runAt).toEqual(new Date(T0.getTime() + 7 * DAY));
+        expect((await collaborationOf(s.collaborationId)).stage).toBe(
+          'COUNTING',
+        );
+      });
+    });
+
     it('moves no money when the owner confirms the delivery of a paid offer', async () => {
       const s = await seed('FIXED');
       await submit(s.collaborationId).expect(200);

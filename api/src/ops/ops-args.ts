@@ -74,6 +74,12 @@ export function parseOpsArgs(argv: string[]): ParseResult {
       }
       values[flag.name] = Number(value);
     } else {
+      if (flag.choices && !flag.choices.includes(value)) {
+        return {
+          ok: false,
+          error: `--${flag.name}는 ${flag.choices.join(' 또는 ')} 중 하나여야 해요.`,
+        };
+      }
       values[flag.name] = value;
     }
   }

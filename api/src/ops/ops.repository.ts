@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   Collaboration,
   Conversation,
+  DeliveryConfirmation,
   Message,
   OpsAuditLog,
   Payment,
@@ -32,6 +33,8 @@ export interface CollaborationSnapshot {
   evidences: ViewEvidence[];
   disputes: SettlementDispute[];
   audits: OpsAuditLog[];
+  // 납품 확인 행(가게 오퍼). 없으면 null이다.
+  delivery: DeliveryConfirmation | null;
 }
 
 // 운영 명령의 감사 기록과 트랜잭션, 읽기 전용 조회(show). Prisma는 여기서만 쓴다.
@@ -121,6 +124,7 @@ export class OpsRepository {
         payouts: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' } },
         refunds: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' } },
         settlement: true,
+        deliveryConfirmation: true,
         viewEvidences: {
           where: { deletedAt: null },
           orderBy: { createdAt: 'asc' },
@@ -139,6 +143,7 @@ export class OpsRepository {
       payouts,
       refunds,
       settlement,
+      deliveryConfirmation,
       viewEvidences: evidences,
       disputes,
       opsAuditLogs: audits,
@@ -153,6 +158,7 @@ export class OpsRepository {
       evidences,
       disputes,
       audits,
+      delivery: deliveryConfirmation?.deletedAt ? null : deliveryConfirmation,
     };
   }
 }

@@ -734,6 +734,81 @@ describe('keep entries when a collaboration ends', () => {
       );
     });
 
+    // 납품 이의: 링크 제출 → 사장님(user-b)이 문제가 있어요 → 협업이 멈춘다.
+    async function disputedDelivery(method: 'FIXED' | 'NONE'): Promise<string> {
+      const { collaborationId } = await seedStore({ method });
+      await submit(collaborationId, REEL, authA).expect(200);
+      await request(server)
+        .post(`/collaborations/${collaborationId}/delivery/dispute`)
+        .set(authB)
+        .send({ reason: 'LINK_BROKEN' })
+        .expect(200);
+      expect((await collaborationOf(collaborationId)).stage).toBe('HALTED');
+      return collaborationId;
+    }
+    const reasonsOf = async (id: string) =>
+      (await entriesOf(id)).map((e) => [e.kind, e.dropReason]);
+
+    it('maps a store refund after a delivery dispute to HALTED_REFUND', async () => {
+      // resolve-delivery reject는 안에서 force-refund 길(보관액 + 수수료 전액 환급)을 실제로 지난다.
+      const money = await disputedDelivery('FIXED');
+      const rejected = await ops(
+        'resolve-delivery',
+        '--collaboration',
+        money,
+        '--decision',
+        'reject',
+      );
+      expect(rejected.exitCode).toBe(0);
+      expect((await collaborationOf(money)).stage).toBe('REFUNDED');
+      expect(await reasonsOf(money)).toEqual([
+        ['DROPPED', 'HALTED_REFUND'],
+        ['DROPPED', 'HALTED_REFUND'],
+      ]);
+      expect((await entriesOf(money)).map((e) => e.ownerId).sort()).toEqual(
+        [USER_A, OTHER].sort(),
+      );
+
+      // 제공 혜택만 협업도 돈 없이 같은 사유로 끝난다.
+      await truncateTestDb(prisma);
+      scheduler.jobs.length = 0;
+      const voucher = await disputedDelivery('NONE');
+      expect(
+        (
+          await ops(
+            'resolve-delivery',
+            '--collaboration',
+            voucher,
+            '--decision',
+            'reject',
+          )
+        ).exitCode,
+      ).toBe(0);
+      expect((await collaborationOf(voucher)).stage).toBe('REFUNDED');
+      expect(await reasonsOf(voucher)).toEqual([
+        ['DROPPED', 'HALTED_REFUND'],
+        ['DROPPED', 'HALTED_REFUND'],
+      ]);
+    });
+
+    it('maps a force refund of a disputed delivery to HALTED_REFUND', async () => {
+      // 운영자가 resolve-delivery 대신 force-refund를 바로 써도 같다. 협업의 멈춤 사유는 종료 갱신에서 지워지므로
+      // 판정은 확인 행(DISPUTED)이 한다(설계 R19).
+      const id = await disputedDelivery('FIXED');
+      expect((await ops('force-refund', '--collaboration', id)).exitCode).toBe(
+        0,
+      );
+      expect(await collaborationOf(id)).toMatchObject({
+        stage: 'REFUNDED',
+        haltedReason: null,
+        stageBeforeHalt: null,
+      });
+      expect(await reasonsOf(id)).toEqual([
+        ['DROPPED', 'HALTED_REFUND'],
+        ['DROPPED', 'HALTED_REFUND'],
+      ]);
+    });
+
     it('creates entries when an operator force refunds a funded store collaboration', async () => {
       const { collaborationId } = await seedStore({ method: 'FIXED' });
       const refunded = await ops(

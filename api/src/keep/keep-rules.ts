@@ -1,6 +1,7 @@
 import {
   CollaborationKind,
   CollaborationStage,
+  DeliveryStatus,
   DropReason,
   KeepDropReason,
   KeepKind,
@@ -19,6 +20,9 @@ export type EndedCollaboration = {
   droppedById: string | null;
   // 끝나기 직전의 단계. 그만두기는 이 칸을 채우지 않으므로, 호출하는 쪽이 INQUIRY에서 그만둔 것이면 INQUIRY를 넘겨야 한다.
   stageBeforeHalt: CollaborationStage | null;
+  // 납품 확인 행의 상태(행이 없으면 null). 가게 오퍼의 환급 사유를 가른다: 협업의 멈춤 사유는 운영 환급이 종료 갱신에서 지우므로(R19)
+  // 종료 뒤에도 남는 확인 행으로 본다.
+  deliveryStatus: DeliveryStatus | null;
 };
 
 export type KeepEntryPlan = {
@@ -90,7 +94,13 @@ export function keepEntriesFor(c: EndedCollaboration): KeepEntryPlan[] {
   if (c.stage === 'CANCELLED') {
     return c.fundedAt ? both('DROPPED', 'CANCELLED_IN_PROGRESS') : [];
   }
-  if (c.stage === 'REFUNDED') return both('DROPPED', 'MISSED_DEADLINE');
+  if (c.stage === 'REFUNDED') {
+    // 납품 불인정(확인 행 DISPUTED)은 기한을 지킨 협업의 운영 환급이라 HALTED_REFUND다. 그 밖의 환급은 기한을 놓친 것이다.
+    return both(
+      'DROPPED',
+      c.deliveryStatus === 'DISPUTED' ? 'HALTED_REFUND' : 'MISSED_DEADLINE',
+    );
+  }
   return [];
 }
 

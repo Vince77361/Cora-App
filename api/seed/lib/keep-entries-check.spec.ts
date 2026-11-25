@@ -24,6 +24,7 @@ function collaboration(
     dropReason: null,
     droppedById: null,
     stageBeforeHalt: null,
+    deliveryStatus: null,
     hasMatch: true,
     updatedAt: AFTER,
     entries: [],
@@ -216,6 +217,38 @@ describe('compareKeepEntries', () => {
       CUTOFF,
     );
     expect(result).toEqual({ checked: 1, skippedLegacy: [], problems: [] });
+  });
+
+  it('expects HALTED_REFUND lines for a store refund whose delivery confirmation is disputed', () => {
+    const lines = (dropReason: 'HALTED_REFUND' | 'MISSED_DEADLINE') =>
+      [creator, brand].map((ownerId) => ({
+        ownerId,
+        counterpartId: ownerId === creator ? brand : creator,
+        kind: 'DROPPED' as const,
+        dropReason,
+      }));
+    const refunded = {
+      kind: 'STORE_OFFER' as const,
+      stage: 'REFUNDED' as const,
+      fundedAt: AFTER,
+    };
+    const disputed = compareKeepEntries(
+      [
+        collaboration({
+          ...refunded,
+          deliveryStatus: 'DISPUTED',
+          entries: lines('HALTED_REFUND'),
+        }),
+      ],
+      CUTOFF,
+    );
+    expect(disputed).toEqual({ checked: 1, skippedLegacy: [], problems: [] });
+    // 확인 행이 이의가 아니면 기한을 놓친 환급이라 HALTED_REFUND 줄은 어긋난다.
+    const plain = compareKeepEntries(
+      [collaboration({ ...refunded, entries: lines('HALTED_REFUND') })],
+      CUTOFF,
+    );
+    expect(plain.problems.length).toBeGreaterThan(0);
   });
 
   it('counts a store offer cancelled before payment as correct with no lines', () => {

@@ -3,6 +3,7 @@ import {
   CollaborationKind,
   CollaborationStage,
   ConversationStatus,
+  DeliveryStatus,
   DropReason,
   KeepDropReason,
   KeepEntry,
@@ -64,6 +65,8 @@ export interface EndedCollaborationRow {
   dropReason: DropReason | null;
   droppedById: string | null;
   stageBeforeHalt: CollaborationStage | null;
+  // 납품 확인 행의 상태. 행이 없으면 null이다(보관함 사유 규칙 R19가 읽는다).
+  deliveryStatus: DeliveryStatus | null;
 }
 
 export interface NewKeepEntry {
@@ -84,11 +87,11 @@ export class KeepRepository {
     return tx ?? this.prisma;
   }
 
-  findCollaboration(
+  async findCollaboration(
     id: string,
     tx?: Prisma.TransactionClient,
   ): Promise<EndedCollaborationRow | null> {
-    return this.client(tx).collaboration.findFirst({
+    const row = await this.client(tx).collaboration.findFirst({
       where: { id, deletedAt: null },
       select: {
         id: true,
@@ -100,8 +103,17 @@ export class KeepRepository {
         dropReason: true,
         droppedById: true,
         stageBeforeHalt: true,
+        deliveryConfirmation: { select: { status: true, deletedAt: true } },
       },
     });
+    if (!row) return null;
+    const { deliveryConfirmation, ...rest } = row;
+    return {
+      ...rest,
+      deliveryStatus: deliveryConfirmation?.deletedAt
+        ? null
+        : (deliveryConfirmation?.status ?? null),
+    };
   }
 
   // INSERT ... ON CONFLICT DO NOTHING으로 넣는다(skipDuplicates). 같은 (소유자, 협업) 줄이 이미 있으면 건드리지 않는다.

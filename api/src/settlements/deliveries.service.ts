@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   Collaboration,
+  DeliveryConfirmation,
   DeliveryDisputeReason,
   Prisma,
   SettlementConfirmer,
@@ -20,6 +21,7 @@ import {
   decideDeliveryDispute,
   deliveryConfirmDueAt,
   DeliveryGate,
+  extendedConfirmDueAt,
   deliveryGateOf,
   isDeliveryOverdue,
   isOverduePending,
@@ -31,6 +33,7 @@ import {
   deliveryAutoConfirmJobKey,
   haltedNoticeKey,
   haltJobKeys,
+  settleJobKey,
 } from './job-keys';
 import { SettlementsRepository } from './settlements.repository';
 
@@ -86,6 +89,77 @@ export class DeliveriesService {
       dueAt,
       deliveryAutoConfirmJobKey(collaborationId),
     );
+  }
+
+  // 운영 명령이 확인 행의 상태를 읽을 때 쓴다(resume의 이의 거절, resolve-delivery의 상태 검사). tx를 주면 호출한 쪽 트랜잭션에서 읽는다.
+  confirmationOf(
+    collaborationId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<DeliveryConfirmation | null> {
+    return this.repository.find(collaborationId, tx);
+  }
+
+  // 운영 resolve-delivery confirm의 트랜잭션 부분(설계 4.4). 호출한 쪽(ops)이 협업 잠금(정산 행 → 오퍼 → 협업)을 이미 잡았고,
+  // 같은 트랜잭션에서 감사 기록과 장부 검산을 한다. 이의 행을 OPERATOR 확인으로 바꾸고, 멈춘 협업을 풀어 준다:
+  // 제공 혜택만은 HALTED → SETTLED + 보관함 줄(낼 돈이 없어 확인이 곧 끝), 돈이 있으면 HALTED → COUNTING(남은 작업은 ops가 커밋 뒤에 다시 올린다).
+  // 이의 행이 아니거나 협업이 그사이 바뀌었으면 false(트랜잭션을 되돌리는 것은 호출한 쪽이다).
+  async confirmDisputedByOperator(
+    collaboration: Collaboration,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    if (
+      !(await this.repository.confirmDisputed(
+        collaboration.id,
+        this.clock.now(),
+        tx,
+      ))
+    ) {
+      return false;
+    }
+    const settles = settlesOnDeliveryConfirm(collaboration.settlementMethod);
+    const moved = await this.collaborations.advance(
+      collaboration.id,
+      'HALTED',
+      settles ? 'SETTLED' : 'COUNTING',
+      { haltedReason: null, stageBeforeHalt: null },
+      tx,
+    );
+    if (!moved) return false;
+    if (settles) await this.endings.onEnded(collaboration.id, tx);
+    return true;
+  }
+
+  // 운영 확인이 커밋된 뒤: 자동 확인 작업을 지우고 크리에이터에게 "납품이 확인됐어요."(이름 없이)를 보낸다. 운영 모듈은 알림을 보내지 않아
+  // 이 서비스가 맡는다(설계 4.5). 돈이 있는 오퍼의 정산 작업 재등록은 ops가 rescheduleCounting으로 한다.
+  afterOperatorConfirmed(collaborationId: string): Promise<void> {
+    return this.afterConfirmed(collaborationId, 'OPERATOR');
+  }
+
+  // 운영 재개(설계 4.3.1 ③)의 트랜잭션 부분: 대기 행이면 확인 기한을 max(원래, 지금 + 24시간)으로 늘리고 새 기한을 돌려준다.
+  // 대기 행이 아니면(없음, 확인됨) null. 호출한 쪽이 협업 잠금을 잡고 있다. 커밋 뒤에 rescheduleAutoConfirm으로 작업을 새 기한에 올린다.
+  async extendPendingDue(
+    collaborationId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<{ before: Date; after: Date } | null> {
+    const row = await this.repository.find(collaborationId, tx);
+    if (!row || row.status !== 'PENDING') return null;
+    const after = extendedConfirmDueAt(row.confirmDueAt, this.clock.now());
+    if (after.getTime() !== row.confirmDueAt.getTime()) {
+      if (!(await this.repository.extendDue(collaborationId, after, tx))) {
+        return null;
+      }
+    }
+    return { before: row.confirmDueAt, after };
+  }
+
+  // 늘린 기한에 자동 확인 작업을 다시 올린다. 멈추면서 지웠지만 지우지 못한 옛 작업이 남아 있으면 같은 키라 새 시각이 무시되므로 먼저 지운다.
+  // 올리지 못하면 던진다(호출한 쪽이 경고로 알린다: 읽을 때 확인과 정산 관문이 뒷받침한다).
+  async rescheduleAutoConfirm(
+    collaborationId: string,
+    dueAt: Date,
+  ): Promise<void> {
+    await this.jobs.cancel(deliveryAutoConfirmJobKey(collaborationId));
+    await this.scheduleAutoConfirm(collaborationId, dueAt);
   }
 
   // 제출을 되돌리는 트랜잭션 안에서 행을 지운다(제출을 되돌렸는데 대기 행만 남지 않게).
@@ -350,6 +424,39 @@ export class DeliveriesService {
       );
     }
     await this.notifyConfirmed(collaborationId, by);
+    await this.settleStrandedMoney(collaborationId);
+  }
+
+  // 돈이 있는 오퍼는 측정이 끝난 뒤(countingEndsAt 이하)에 확인이 이뤄지면 그 정산 작업을 다시 올린다(검토 판정 H).
+  // 기한 전·이의 상태에서 돈 정산 작업이 이미 돌았다면 관문이 던져 시도를 다 쓰고 끝났거나(기한 전) 조용히 끝났을 수 있다(이의).
+  // 그러면 확인이 났는데도 정산을 돌릴 작업이 없어 돈이 COUNTING에 묶인다. 같은 작업 키라 대기·재시도 중인 작업이 있으면 그대로이고
+  // (몇 번 불려도 한 번), 아직 측정 중이면 원래 정산 시각의 작업이 돈다(올리지 않는다). 실패는 로그만 남긴다:
+  // 이미 저장된 확인은 되돌리지 않고, 지급은 운영 force-payout으로 끝낼 수 있다.
+  private async settleStrandedMoney(collaborationId: string): Promise<void> {
+    try {
+      const collaboration = await this.collaborations.findById(collaborationId);
+      const now = this.clock.now();
+      if (
+        !collaboration ||
+        collaboration.kind !== 'STORE_OFFER' ||
+        collaboration.stage !== 'COUNTING' ||
+        settlesOnDeliveryConfirm(collaboration.settlementMethod) ||
+        !collaboration.countingEndsAt ||
+        collaboration.countingEndsAt.getTime() > now.getTime()
+      ) {
+        return;
+      }
+      await this.jobs.schedule(
+        'settle',
+        { collaborationId },
+        now,
+        settleJobKey(collaborationId),
+      );
+    } catch (error) {
+      this.logger.warn(
+        `납품 확인 뒤 정산 작업을 다시 올리지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
+      );
+    }
   }
 
   // 크리에이터에게 "{가게 이름}이 납품을 확인했어요." 자동 확인이면 이름 없이 "납품이 확인됐어요."

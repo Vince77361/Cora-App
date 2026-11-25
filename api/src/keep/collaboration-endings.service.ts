@@ -48,6 +48,7 @@ export class CollaborationEndingsService {
       dropReason: row.dropReason,
       droppedById: row.droppedById,
       stageBeforeHalt: stageBefore ?? row.stageBeforeHalt,
+      deliveryStatus: row.deliveryStatus,
     });
     await this.repository.insertEntries(
       plans.map((plan) => ({

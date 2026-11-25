@@ -1,6 +1,7 @@
 import {
   CollaborationKind,
   CollaborationStage,
+  DeliveryStatus,
   DropReason,
   KeepDropReason,
   KeepKind,
@@ -28,6 +29,8 @@ export interface KeepCheckCollaboration {
   dropReason: DropReason | null;
   droppedById: string | null;
   stageBeforeHalt: CollaborationStage | null;
+  // 납품 확인 행의 상태(없으면 null). 가게 오퍼 환급의 보관함 사유(R19)를 가른다.
+  deliveryStatus: DeliveryStatus | null;
   // 매칭(matches) 행이 있는가. 그만두기는 stageBeforeHalt를 남기지 않아서, 매칭이 없으면 문의(INQUIRY)에서 그만둔 것으로 본다.
   hasMatch: boolean;
   updatedAt: Date;
@@ -83,6 +86,7 @@ export function compareKeepEntries(
       dropReason: c.dropReason,
       droppedById: c.droppedById,
       stageBeforeHalt: stageBeforeOf(c),
+      deliveryStatus: c.deliveryStatus,
     });
     // 줄이 하나도 없는데 규칙은 줄을 기대하고, 기준 시각 전에 마지막으로 바뀐 협업은 옛 협업이다(백필 없음).
     if (

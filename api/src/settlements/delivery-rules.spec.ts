@@ -3,6 +3,8 @@ import {
   DELIVERY_CONFIRM_HOURS,
   deliveryConfirmDueAt,
   decideDeliveryDispute,
+  DELIVERY_RESUME_GRACE_HOURS,
+  extendedConfirmDueAt,
   deliveryGateOf,
   isDeliveryOverdue,
   isOverduePending,
@@ -223,5 +225,25 @@ describe('deliveryGateOf', () => {
     expect(deliveryGateOf(row('DISPUTED'), new Date(due.getTime() + 9e9))).toBe(
       'blocked',
     );
+  });
+});
+
+describe('extendedConfirmDueAt', () => {
+  const now = new Date('2026-12-02T03:00:00.000Z');
+
+  it('gives at least 24 hours after the resume when the original deadline is closer', () => {
+    expect(DELIVERY_RESUME_GRACE_HOURS).toBe(24);
+    // 이미 지난 기한도, 24시간보다 가까운 기한도 지금 + 24시간이 된다.
+    expect(
+      extendedConfirmDueAt(new Date('2026-12-01T00:00:00.000Z'), now),
+    ).toEqual(new Date('2026-12-03T03:00:00.000Z'));
+    expect(
+      extendedConfirmDueAt(new Date('2026-12-02T20:00:00.000Z'), now),
+    ).toEqual(new Date('2026-12-03T03:00:00.000Z'));
+  });
+
+  it('keeps the original deadline when it is already later than 24 hours away', () => {
+    const later = new Date('2026-12-04T03:00:00.000Z');
+    expect(extendedConfirmDueAt(later, now)).toEqual(later);
   });
 });

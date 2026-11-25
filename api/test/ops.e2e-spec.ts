@@ -17,6 +17,7 @@ import { JobScheduler } from '../src/jobs/job-scheduler';
 import { assertBalanced } from '../src/ledger/ledger-postings';
 import { LedgerService } from '../src/ledger/ledger.service';
 import { PushPort } from '../src/integrations/push/push.port';
+import { parseOpsArgs } from '../src/ops/ops-args';
 import { OpsRunner } from '../src/ops/ops.runner';
 import { VIEW_COUNT_HALT_REASON } from '../src/settlements/job-keys';
 import { createTestApp, httpOf } from './helpers/create-test-app';
@@ -89,8 +90,10 @@ describe('ops commands', () => {
     stage: CollaborationStage = 'COUNTING',
     // 고정 현금만 있는 협업(30,000원, 수수료 3,000원, 조회수 수당 없음)을 만든다.
     fixedOnly = false,
+    // 제공 혜택만 있는 협업(정산 방식 NONE, 결제·장부 없음, 측정 기간 없음)을 만든다.
+    voucherOnly = false,
   ): Promise<Seeded> {
-    const escrow = fixedOnly ? 30000 : 100000;
+    const escrow = voucherOnly ? 0 : fixedOnly ? 30000 : 100000;
     const fee = escrow / 10;
     const ownerId = randomUUID();
     await prisma.user.create({ data: { id: ownerId, role: 'STORE' } });
@@ -129,12 +132,12 @@ describe('ops commands', () => {
     // 단가는 옛 협업과 같은 금액이 나오도록 10,000원(1,000회당)이다. 이 파일의 숫자는 이 값에 맞춰져 있다.
     const columns = {
       format: 'REELS' as const,
-      voucherName: null,
-      voucherValue: null,
-      voucherPeople: null,
+      voucherName: voucherOnly ? '식사권' : null,
+      voucherValue: voucherOnly ? 40000 : null,
+      voucherPeople: voucherOnly ? 2 : null,
       fixedCash: fixedOnly ? 30000 : 0,
-      viewRatePerThousand: fixedOnly ? null : 10000,
-      perViewCap: fixedOnly ? null : 100000,
+      viewRatePerThousand: fixedOnly || voucherOnly ? null : 10000,
+      perViewCap: fixedOnly || voucherOnly ? null : 100000,
       usageRights: 'STORE_REPOST_3M' as const,
     };
     const terms = { ...columns, pieces: 1 };
@@ -157,16 +160,29 @@ describe('ops commands', () => {
         offerId: offer.id,
         storeId: store.id,
         terms,
-        settlementMethod: fixedOnly ? 'FIXED' : 'PER_VIEW',
+        settlementMethod: voucherOnly
+          ? 'NONE'
+          : fixedOnly
+            ? 'FIXED'
+            : 'PER_VIEW',
         fundedAt: T0,
         submitDueAt: new Date(T0.getTime() + 14 * DAY),
         submittedUrl: counting
           ? 'https://www.instagram.com/reel/C8abc123/'
           : null,
         submittedAt: counting ? T0 : null,
-        countingEndsAt: counting ? new Date(T0.getTime() + 7 * DAY) : null,
+        // 제공 혜택만은 측정 기간이 없다(링크 제출이 countingEndsAt을 넣지 않는다).
+        countingEndsAt:
+          counting && !voucherOnly ? new Date(T0.getTime() + 7 * DAY) : null,
       },
     });
+    if (voucherOnly) {
+      return {
+        collaborationId: collaboration.id,
+        paymentId: '',
+        ownerId,
+      };
+    }
     const payment = await prisma.payment.create({
       data: {
         collaborationId: collaboration.id,
@@ -207,6 +223,38 @@ describe('ops commands', () => {
       where: { id },
       data: { stage: 'HALTED', stageBeforeHalt: before, haltedReason: reason },
     });
+  const HOUR = 60 * 60 * 1000;
+  const DUE = new Date(T0.getTime() + 48 * HOUR);
+  // 납품 확인 행을 DB에 바로 만든다(링크 제출 48시간 뒤가 기한).
+  const addDelivery = (
+    id: string,
+    status: 'PENDING' | 'CONFIRMED' | 'DISPUTED',
+    over: { confirmDueAt?: Date } = {},
+  ) =>
+    prisma.deliveryConfirmation.create({
+      data: {
+        collaborationId: id,
+        status,
+        confirmDueAt: over.confirmDueAt ?? DUE,
+        ...(status === 'DISPUTED'
+          ? { disputeReason: 'LINK_BROKEN' as const, disputedAt: T0 }
+          : {}),
+        ...(status === 'CONFIRMED'
+          ? { confirmedAt: T0, confirmedBy: 'COMMISSIONER' as const }
+          : {}),
+      },
+    });
+  const deliveryOf = (id: string) =>
+    prisma.deliveryConfirmation.findUnique({ where: { collaborationId: id } });
+  const keepOf = (id: string) =>
+    prisma.keepEntry.findMany({ where: { collaborationId: id } });
+  // 사장님이 이의해 멈춘 협업: HALTED(DELIVERY_DISPUTED, 멈추기 전 COUNTING) + 이의 행.
+  async function seedDisputed(kind: 'perView' | 'fixed' | 'voucher') {
+    const s = await seed('COUNTING', kind === 'fixed', kind === 'voucher');
+    await halted(s.collaborationId, 'DELIVERY_DISPUTED', 'COUNTING');
+    await addDelivery(s.collaborationId, 'DISPUTED');
+    return s;
+  }
   const registerAccount = (holderName = '김민지') =>
     request(httpOf(app))
       .put('/payout-account')
@@ -495,6 +543,527 @@ describe('ops commands', () => {
       });
       expect(pg.refunds).toHaveLength(1);
       expect(pg.refunds[0].amount).toBe(110000);
+    });
+  });
+
+  describe('resume with the delivery confirmation', () => {
+    const jobAt = (name: string, key: string) =>
+      scheduler.pending().find((j) => j.name === name && j.jobKey === key)
+        ?.runAt;
+
+    it('refuses resume for a collaboration halted by a delivery dispute', async () => {
+      const s = await seedDisputed('perView');
+      const r = await withWho('resume', '--collaboration', s.collaborationId);
+      expect(r.exitCode).toBe(1);
+      expect(text(r)).toContain('납품 이의는 resolve-delivery로만 풀어요.');
+      expect(await collaborationOf(s.collaborationId)).toMatchObject({
+        stage: 'HALTED',
+        haltedReason: 'DELIVERY_DISPUTED',
+      });
+      expect(await audits()).toHaveLength(0);
+      expect(scheduler.pending()).toEqual([]);
+
+      // 멈춤 사유가 지워졌거나 달라도 이의 행(DISPUTED)이 있으면 같다: 사유 글자 하나에 기대지 않는다.
+      await prisma.collaboration.update({
+        where: { id: s.collaborationId },
+        data: { haltedReason: 'REPORTED' },
+      });
+      const again = await withWho(
+        'resume',
+        '--collaboration',
+        s.collaborationId,
+      );
+      expect(again.exitCode).toBe(1);
+      expect(text(again)).toContain('resolve-delivery');
+      expect((await collaborationOf(s.collaborationId)).stage).toBe('HALTED');
+    });
+
+    it('resumes a voucher only collaboration halted by a report while the delivery is pending', async () => {
+      // 제공 혜택만 오퍼는 countingEndsAt이 없어도 풀 수 있고, 자동 확인 작업이 다시 올라가 협업을 끝낸다(설계 4.3.1 ③).
+      const s = await seed('COUNTING', false, true);
+      await addDelivery(s.collaborationId, 'PENDING');
+      await halted(s.collaborationId, 'REPORTED', 'COUNTING');
+      clock.set(new Date(T0.getTime() + 6 * HOUR));
+
+      const r = await withWho('resume', '--collaboration', s.collaborationId);
+      expect(r.exitCode).toBe(0);
+      expect(await collaborationOf(s.collaborationId)).toMatchObject({
+        stage: 'COUNTING',
+        stageBeforeHalt: null,
+        haltedReason: null,
+      });
+      // 원래 기한(제출 + 48시간)이 지금 + 24시간보다 늦어 그대로다. 정산 작업은 올리지 않는다(낼 돈이 없다).
+      expect(
+        jobAt(
+          'delivery-auto-confirm',
+          `delivery-auto-confirm:${s.collaborationId}`,
+        ),
+      ).toEqual(DUE);
+      expect(scheduler.pending().map((j) => j.name)).toEqual([
+        'delivery-auto-confirm',
+      ]);
+
+      clock.set(DUE);
+      await scheduler.runDue(clock.now());
+      expect(await deliveryOf(s.collaborationId)).toMatchObject({
+        status: 'CONFIRMED',
+        confirmedBy: 'AUTO',
+      });
+      expect((await collaborationOf(s.collaborationId)).stage).toBe('SETTLED');
+      expect((await keepOf(s.collaborationId)).map((e) => e.kind)).toEqual([
+        'COMPLETED',
+        'COMPLETED',
+      ]);
+    });
+
+    it('gives the owner at least 24 hours to confirm after a halted collaboration resumes', async () => {
+      // 멈춰 있는 동안 기한이 지났다: 지금 + 24시간으로 늘려 사장님이 이의할 기회를 잃지 않게 한다.
+      const late = await seed('COUNTING', false, true);
+      await addDelivery(late.collaborationId, 'PENDING');
+      await halted(late.collaborationId, 'REPORTED', 'COUNTING');
+      clock.set(new Date(T0.getTime() + 5 * DAY));
+      expect(
+        (await withWho('resume', '--collaboration', late.collaborationId))
+          .exitCode,
+      ).toBe(0);
+      const extended = new Date(clock.now().getTime() + 24 * HOUR);
+      expect(await deliveryOf(late.collaborationId)).toMatchObject({
+        status: 'PENDING',
+        confirmDueAt: extended,
+      });
+      expect(
+        jobAt(
+          'delivery-auto-confirm',
+          `delivery-auto-confirm:${late.collaborationId}`,
+        ),
+      ).toEqual(extended);
+      // 새 기한 전에는 읽을 때 확인도 하지 않는다: 아직 PENDING이다.
+      clock.set(new Date(extended.getTime() - 1));
+      await scheduler.runDue(clock.now());
+      expect((await deliveryOf(late.collaborationId))?.status).toBe('PENDING');
+      expect((await collaborationOf(late.collaborationId)).stage).toBe(
+        'COUNTING',
+      );
+      // 기록에도 남는다.
+      const audit = (await audits()).find((a) => a.command === 'resume');
+      expect(audit?.detail).toMatchObject({
+        confirmDueAt: extended.toISOString(),
+        previousConfirmDueAt: DUE.toISOString(),
+      });
+    });
+
+    it('schedules the settle job no earlier than the extended confirmation deadline when fixed cash resumes', async () => {
+      // 측정은 7일째 끝나는데 6.5일째에 풀면 새 확인 기한(7.5일째)이 정산보다 늦다: 정산 작업을 그 뒤로 올려
+      // 관문의 "기한 전" 가지(큐 재시도 5번을 다 쓴다)를 만나지 않게 한다(설계 4.3.1 ③).
+      const s = await seed('COUNTING', true);
+      await addDelivery(s.collaborationId, 'PENDING');
+      await halted(s.collaborationId, 'REPORTED', 'COUNTING');
+      clock.set(new Date(T0.getTime() + 6.5 * DAY));
+      expect(
+        (await withWho('resume', '--collaboration', s.collaborationId))
+          .exitCode,
+      ).toBe(0);
+      const extended = new Date(clock.now().getTime() + 24 * HOUR);
+      expect(extended.getTime()).toBeGreaterThan(T0.getTime() + 7 * DAY);
+      expect(jobAt('settle', `settle:${s.collaborationId}`)).toEqual(extended);
+      expect(
+        jobAt(
+          'delivery-auto-confirm',
+          `delivery-auto-confirm:${s.collaborationId}`,
+        ),
+      ).toEqual(extended);
+
+      clock.set(extended);
+      await scheduler.runDue(clock.now());
+      expect((await deliveryOf(s.collaborationId))?.status).toBe('CONFIRMED');
+      expect((await collaborationOf(s.collaborationId)).stage).toBe('SETTLED');
+      expect(await balanceOf(s.collaborationId, 'CREATOR_PAYABLE')).toBe(30000);
+    });
+
+    it('resumes as before when the delivery is already confirmed or has no row', async () => {
+      const confirmed = await seed('COUNTING', true);
+      await addDelivery(confirmed.collaborationId, 'CONFIRMED');
+      await halted(confirmed.collaborationId, 'REPORTED', 'COUNTING');
+      clock.set(new Date(T0.getTime() + 2 * DAY));
+      await withWho('resume', '--collaboration', confirmed.collaborationId);
+      expect(
+        jobAt('settle', `settle:${confirmed.collaborationId}`)?.getTime(),
+      ).toBe(T0.getTime() + 7 * DAY);
+      expect(
+        scheduler.pending().filter((j) => j.name === 'delivery-auto-confirm'),
+      ).toEqual([]);
+    });
+  });
+
+  describe('resolve-delivery', () => {
+    it('confirms a disputed delivery and resumes counting with the remaining jobs', async () => {
+      const s = await seedDisputed('perView');
+      const r = await withWho(
+        'resolve-delivery',
+        '--collaboration',
+        s.collaborationId,
+        '--decision',
+        'confirm',
+      );
+      expect(r.exitCode).toBe(0);
+      expect(await deliveryOf(s.collaborationId)).toMatchObject({
+        status: 'CONFIRMED',
+        confirmedBy: 'OPERATOR',
+        confirmedAt: T0,
+        // 이의 기록은 지우지 않는다.
+        disputeReason: 'LINK_BROKEN',
+      });
+      expect(await collaborationOf(s.collaborationId)).toMatchObject({
+        stage: 'COUNTING',
+        stageBeforeHalt: null,
+        haltedReason: null,
+      });
+      const settleAt = scheduler
+        .pending()
+        .find((j) => j.jobKey === `settle:${s.collaborationId}`)?.runAt;
+      expect(settleAt?.getTime()).toBe(T0.getTime() + 7 * DAY);
+      expect(
+        scheduler.pending().filter((j) => j.name === 'view-snapshot'),
+      ).toHaveLength(8);
+      // 돈은 아직 움직이지 않는다: 정산 작업이 7일째에 한다.
+      expect(await balanceOf(s.collaborationId, 'ESCROW')).toBe(100000);
+      expect(await keepOf(s.collaborationId)).toEqual([]);
+      const rows = await audits();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        command: 'resolve-delivery',
+        collaborationId: s.collaborationId,
+        operator: '김운영',
+        reason: '운영 확인 후 처리',
+        detail: expect.objectContaining({
+          decision: 'confirm',
+          from: 'HALTED',
+          to: 'COUNTING',
+        }) as unknown,
+      });
+    });
+
+    it('settles fixed cash through the settle job after the operator confirms', async () => {
+      const s = await seedDisputed('fixed');
+      expect(
+        (
+          await withWho(
+            'resolve-delivery',
+            '--collaboration',
+            s.collaborationId,
+            '--decision',
+            'confirm',
+          )
+        ).exitCode,
+      ).toBe(0);
+      clock.set(new Date(T0.getTime() + 7 * DAY));
+      await scheduler.runDue(clock.now());
+      expect((await collaborationOf(s.collaborationId)).stage).toBe('SETTLED');
+      expect(await balanceOf(s.collaborationId, 'CREATOR_PAYABLE')).toBe(30000);
+    });
+
+    it('settles a disputed voucher only collaboration when the operator confirms', async () => {
+      const s = await seedDisputed('voucher');
+      const r = await withWho(
+        'resolve-delivery',
+        '--collaboration',
+        s.collaborationId,
+        '--decision',
+        'confirm',
+      );
+      expect(r.exitCode).toBe(0);
+      expect(await collaborationOf(s.collaborationId)).toMatchObject({
+        stage: 'SETTLED',
+        stageBeforeHalt: null,
+        haltedReason: null,
+      });
+      expect(await deliveryOf(s.collaborationId)).toMatchObject({
+        status: 'CONFIRMED',
+        confirmedBy: 'OPERATOR',
+      });
+      // 완료한 협업이 양쪽 보관함에 생기고, 돈은 없다.
+      expect(
+        (await keepOf(s.collaborationId)).map((e) => [e.kind, e.dropReason]),
+      ).toEqual([
+        ['COMPLETED', null],
+        ['COMPLETED', null],
+      ]);
+      expect(await ledgerOf(s.collaborationId)).toEqual([]);
+      expect(scheduler.pending()).toEqual([]);
+    });
+
+    it('refunds escrow and fee when the operator rejects a disputed delivery', async () => {
+      const s = await seedDisputed('perView');
+      const r = await withWho(
+        'resolve-delivery',
+        '--collaboration',
+        s.collaborationId,
+        '--decision',
+        'reject',
+      );
+      expect(r.exitCode).toBe(0);
+      expect(await collaborationOf(s.collaborationId)).toMatchObject({
+        stage: 'REFUNDED',
+        stageBeforeHalt: null,
+        haltedReason: null,
+      });
+      expect(await balanceOf(s.collaborationId, 'ESCROW')).toBe(0);
+      expect(await balanceOf(s.collaborationId, 'FEE_REVENUE')).toBe(0);
+      expect(await balanceOf(s.collaborationId, 'STORE_REFUND')).toBe(110000);
+      expect(pg.refunds).toEqual([expect.objectContaining({ amount: 110000 })]);
+      // 확인 행은 DISPUTED 그대로다(보관함 사유 판정의 재료, R19).
+      expect((await deliveryOf(s.collaborationId))?.status).toBe('DISPUTED');
+      expect(
+        (await keepOf(s.collaborationId)).map((e) => [e.kind, e.dropReason]),
+      ).toEqual([
+        ['DROPPED', 'HALTED_REFUND'],
+        ['DROPPED', 'HALTED_REFUND'],
+      ]);
+      expect((await audits()).map((a) => [a.command, a.detail])).toEqual([
+        [
+          'resolve-delivery',
+          expect.objectContaining({
+            decision: 'reject',
+            escrow: 100000,
+            fee: 10000,
+          }) as unknown,
+        ],
+      ]);
+    });
+
+    it('ends a disputed voucher only collaboration without money when rejected', async () => {
+      const s = await seedDisputed('voucher');
+      const r = await withWho(
+        'resolve-delivery',
+        '--collaboration',
+        s.collaborationId,
+        '--decision',
+        'reject',
+      );
+      expect(r.exitCode).toBe(0);
+      expect(await collaborationOf(s.collaborationId)).toMatchObject({
+        stage: 'REFUNDED',
+        stageBeforeHalt: null,
+        haltedReason: null,
+      });
+      expect(await ledgerOf(s.collaborationId)).toEqual([]);
+      expect(await prisma.refund.count()).toBe(0);
+      expect(pg.refunds).toEqual([]);
+      expect((await deliveryOf(s.collaborationId))?.status).toBe('DISPUTED');
+      expect(
+        (await keepOf(s.collaborationId)).map((e) => e.dropReason),
+      ).toEqual(['HALTED_REFUND', 'HALTED_REFUND']);
+    });
+
+    it('refuses to resolve a collaboration that is not halted by a delivery dispute', async () => {
+      const notHalted = await seed('COUNTING');
+      await addDelivery(notHalted.collaborationId, 'PENDING');
+      const halted1 = await seed('COUNTING', false, true);
+      await prisma.collaboration.update({
+        where: { id: halted1.collaborationId },
+        data: {
+          stage: 'HALTED',
+          stageBeforeHalt: 'COUNTING',
+          haltedReason: 'REPORTED',
+        },
+      });
+      await addDelivery(halted1.collaborationId, 'PENDING');
+      const noRow = await seed('COUNTING', true);
+      await halted(noRow.collaborationId, 'REPORTED', 'COUNTING');
+      for (const s of [notHalted, halted1, noRow]) {
+        for (const decision of ['confirm', 'reject']) {
+          const r = await withWho(
+            'resolve-delivery',
+            '--collaboration',
+            s.collaborationId,
+            '--decision',
+            decision,
+          );
+          expect(r.exitCode).toBe(1);
+          expect(text(r)).toMatch(/멈춘 협업이 아니에요|이의/);
+        }
+      }
+      expect(await audits()).toHaveLength(0);
+      expect(pg.refunds).toEqual([]);
+      expect(await prisma.refund.count()).toBe(0);
+    });
+
+    it('records the decision in the audit log and the ledger only once when run twice', async () => {
+      const refund = await seedDisputed('perView');
+      const run = () =>
+        withWho(
+          'resolve-delivery',
+          '--collaboration',
+          refund.collaborationId,
+          '--decision',
+          'reject',
+        );
+      expect((await run()).exitCode).toBe(0);
+      const ledgerAfterFirst = (await ledgerOf(refund.collaborationId)).length;
+      // 결제 줄 2개 위에 환급 줄이 더해졌다.
+      expect(ledgerAfterFirst).toBeGreaterThan(2);
+      expect((await run()).exitCode).toBe(1);
+      expect(
+        await prisma.opsAuditLog.count({
+          where: { command: 'resolve-delivery' },
+        }),
+      ).toBe(1);
+      expect(await ledgerOf(refund.collaborationId)).toHaveLength(
+        ledgerAfterFirst,
+      );
+      expect(await prisma.refund.count()).toBe(1);
+      expect(pg.refunds).toHaveLength(1);
+
+      const confirm = await seedDisputed('fixed');
+      const before = (await ledgerOf(confirm.collaborationId)).length;
+      for (let i = 0; i < 2; i += 1) {
+        const r = await withWho(
+          'resolve-delivery',
+          '--collaboration',
+          confirm.collaborationId,
+          '--decision',
+          'confirm',
+        );
+        expect(r.exitCode).toBe(i === 0 ? 0 : 1);
+      }
+      expect(
+        await prisma.opsAuditLog.count({
+          where: {
+            command: 'resolve-delivery',
+            collaborationId: confirm.collaborationId,
+          },
+        }),
+      ).toBe(1);
+      expect(await ledgerOf(confirm.collaborationId)).toHaveLength(before);
+      // 두 번째 실행이 작업을 겹쳐 올리지도 않는다.
+      expect(
+        scheduler
+          .pending()
+          .filter((j) => j.jobKey === `settle:${confirm.collaborationId}`),
+      ).toHaveLength(1);
+    });
+
+    it('lets only one of two simultaneous resolve-delivery commands win', async () => {
+      const s = await seedDisputed('perView');
+      const results = await Promise.all(
+        ['reject', 'reject'].map((decision) =>
+          withWho(
+            'resolve-delivery',
+            '--collaboration',
+            s.collaborationId,
+            '--decision',
+            decision,
+          ),
+        ),
+      );
+      expect(results.map((r) => r.exitCode).sort()).toEqual([0, 1]);
+      expect(await prisma.refund.count()).toBe(1);
+      expect(await balanceOf(s.collaborationId, 'STORE_REFUND')).toBe(110000);
+      const mixed = await seedDisputed('voucher');
+      const outcomes = await Promise.all(
+        ['confirm', 'reject'].map((decision) =>
+          withWho(
+            'resolve-delivery',
+            '--collaboration',
+            mixed.collaborationId,
+            '--decision',
+            decision,
+          ),
+        ),
+      );
+      expect(outcomes.map((r) => r.exitCode).sort()).toEqual([0, 1]);
+      expect(
+        await prisma.opsAuditLog.count({
+          where: { collaborationId: mixed.collaborationId },
+        }),
+      ).toBe(1);
+    });
+
+    it('notifies the creator once when the operator confirms a disputed delivery', async () => {
+      const s = await seedDisputed('voucher');
+      await withWho(
+        'resolve-delivery',
+        '--collaboration',
+        s.collaborationId,
+        '--decision',
+        'confirm',
+      );
+      // 두 번째 실행은 거절돼 알림이 늘지 않는다.
+      await withWho(
+        'resolve-delivery',
+        '--collaboration',
+        s.collaborationId,
+        '--decision',
+        'confirm',
+      );
+      const notices = await prisma.notification.findMany();
+      expect(notices).toHaveLength(1);
+      expect(notices[0]).toMatchObject({
+        userId: USER_A,
+        kind: 'DELIVERY_CONFIRMED',
+      });
+      // 운영 확인이라 가게 이름 없이 말한다(설계 4.5).
+      expect(push.sent.map((p) => [p.userId, p.body])).toEqual([
+        [USER_A, '납품이 확인됐어요.'],
+      ]);
+    });
+
+    it('sends no notification when the operator rejects a disputed delivery', async () => {
+      // 운영 명령은 알림을 보내지 않는다(설계 4.5): 이의 때 안내한 대로 운영자가 직접 연락한다. 돈이 있든 없든 같다.
+      for (const kind of ['perView', 'voucher'] as const) {
+        const s = await seedDisputed(kind);
+        const r = await withWho(
+          'resolve-delivery',
+          '--collaboration',
+          s.collaborationId,
+          '--decision',
+          'reject',
+        );
+        expect(r.exitCode).toBe(0);
+        expect(await prisma.notification.count()).toBe(0);
+        expect(push.sent).toEqual([]);
+        await truncateTestDb(prisma);
+      }
+    });
+
+    it('runs resolve-delivery through OpsRunner.execute and logs the collaboration as the target', async () => {
+      const lines: string[] = [];
+      for (const level of ['log', 'warn', 'error'] as const) {
+        jest.spyOn(Logger.prototype, level).mockImplementation((m: unknown) => {
+          if (typeof m === 'string' && m.startsWith('{')) lines.push(m);
+        });
+      }
+      const s = await seedDisputed('voucher');
+      const parsed = parseOpsArgs([
+        'resolve-delivery',
+        '--collaboration',
+        s.collaborationId,
+        '--decision',
+        'confirm',
+        ...WHO,
+      ]);
+      if (!parsed.ok) throw new Error(parsed.error);
+      const first = await runner.execute(parsed.command);
+      expect(first.exitCode).toBe(0);
+      // 거절된 두 번째 실행도 같은 대상으로 남는다.
+      expect((await runner.execute(parsed.command)).exitCode).toBe(1);
+      const events = lines.map((l) => JSON.parse(l) as Record<string, unknown>);
+      const logged = events.filter((e) => e.event === 'OPS_COMMAND');
+      expect(logged).toMatchObject([
+        {
+          target: s.collaborationId,
+          result: 'ALLOWED',
+          reason: 'resolve-delivery',
+        },
+        {
+          target: s.collaborationId,
+          result: 'DENIED',
+          reason: 'resolve-delivery',
+        },
+      ]);
+      expect(String(logged[0].requestId)).toMatch(/^ops:resolve-delivery:/);
+      // 자유 입력(운영자 이름·사유)은 로그에 없다.
+      expect(lines.join('\n')).not.toContain('김운영');
     });
   });
 
@@ -1159,6 +1728,39 @@ describe('ops commands', () => {
           .exitCode,
       ).toBe(1);
     });
+    it('shows the delivery confirmation line in show', async () => {
+      const none = await seed('COUNTING');
+      expect(
+        text(await ops('show', '--collaboration', none.collaborationId)),
+      ).toContain('납품 확인: 없음');
+
+      const pending = await seed('COUNTING', true);
+      await addDelivery(pending.collaborationId, 'PENDING');
+      expect(
+        text(await ops('show', '--collaboration', pending.collaborationId)),
+      ).toContain('납품 확인: PENDING / 기한 2026-12-03 12:00 KST / -');
+
+      const disputed = await seedDisputed('voucher');
+      expect(
+        text(await ops('show', '--collaboration', disputed.collaborationId)),
+      ).toContain('납품 확인: DISPUTED / 기한 2026-12-03 12:00 KST / -');
+      await withWho(
+        'resolve-delivery',
+        '--collaboration',
+        disputed.collaborationId,
+        '--decision',
+        'confirm',
+      );
+      const out = text(
+        await ops('show', '--collaboration', disputed.collaborationId),
+      );
+      expect(out).toContain(
+        '납품 확인: CONFIRMED / 기한 2026-12-03 12:00 KST / OPERATOR',
+      );
+      // 읽기 전용이라 운영 기록은 resolve-delivery 한 줄뿐이다.
+      expect(await audits()).toHaveLength(1);
+    });
+
     it('prints the settlement status, evidence source, capture and dispute reason', async () => {
       const s = await seed('COUNTING');
       await prisma.settlement.create({
@@ -1255,7 +1857,7 @@ describe('ops commands', () => {
     it('marks a report resolved with the operator and leaves a halted collaboration alone', async () => {
       const s = await seed('COUNTING');
       const room = await seedRoom(s);
-      await halted(s.collaborationId, 'REPORTED', 'COUNTING');
+      await halted(s.collaborationId, 'REPORT', 'COUNTING');
       const report = await reportOf(room.id);
       const r = await withWho('resolve-report', '--report', report.id);
       expect(r.exitCode).toBe(0);

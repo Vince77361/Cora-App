@@ -34,6 +34,7 @@ import {
   forcePayoutRefundKey,
   forceRefundKey,
   brandHaltJobKey,
+  DELIVERY_DISPUTED_HALT_REASON,
   haltJobKeys,
   lateRefundKey,
   payoutJobKey,
@@ -53,6 +54,7 @@ import { RefundsService } from '../settlements/refunds.service';
 import { rewardOf } from '../settlements/settlement-reward';
 import { SettlementsRepository } from '../settlements/settlements.repository';
 import { DeliveriesService } from '../settlements/deliveries.service';
+import { settlesOnDeliveryConfirm } from '../settlements/delivery-rules';
 import { SettlementsService } from '../settlements/settlements.service';
 import { ViewReportService } from '../settlements/view-report.service';
 import { hasViewPay } from '../stores/reward-terms';
@@ -149,13 +151,27 @@ export class OpsService {
   // 멈춘 협업을 멈추기 전 단계로 되돌린다. 신고나 조회수 읽기 실패로 멈춘 협업도 같다.
   // 정산 중이었다면 정산을 지금 실행하게 올리고, 제출을 기다리던 중이었다면 미제출 환급과 기한 알림을 다시 올린다
   // (기한이 이미 지났으면 미제출 환급이 바로 돈다).
+  // 납품 확인(설계 4.3.1 ③): 사장님의 납품 이의로 멈춘 협업은 풀지 않는다(resolve-delivery로만 푼다). 납품 확인을 기다리던(PENDING)
+  // 협업은 확인 기한을 max(원래, 지금 + 24시간)으로 늘려(멈춘 동안 이의할 기회를 잃지 않게) 자동 확인 작업을 새 기한에 다시 올리고,
+  // 돈이 있는 오퍼의 정산 작업은 새 기한보다 일찍 돌지 않게 한다(관문의 "기한 전" 가지는 큐 재시도를 다 쓴다).
   async resume(collaborationId: string, actor: OpsActor): Promise<OpsResult> {
     this.assertActor(actor);
-    const { to, collaboration } = await this.inCollaboration(
+    const { to, collaboration, extended } = await this.inCollaboration(
       collaborationId,
       async (tx, c) => {
         if (c.stage !== 'HALTED') {
           throw new OpsError(`멈춘 협업이 아니에요. (지금 단계: ${c.stage})`);
+        }
+        const row =
+          c.kind === 'STORE_OFFER'
+            ? await this.deliveries.confirmationOf(c.id, tx)
+            : null;
+        // 멈춤 사유 글자만 보지 않는다: 이의 행(DISPUTED)은 resume이 풀 수 없어 정산 관문에 다시 걸리므로 행 상태로도 막는다.
+        if (
+          c.haltedReason === DELIVERY_DISPUTED_HALT_REASON ||
+          row?.status === 'DISPUTED'
+        ) {
+          throw new OpsError('납품 이의는 resolve-delivery로만 풀어요.');
         }
         await this.assertNoOpenSettlement(c, tx);
         const to = c.stageBeforeHalt;
@@ -167,8 +183,15 @@ export class OpsService {
         if (!canTransition(c.kind, 'HALTED', to, to)) {
           throw new OpsError(`${to} 단계로는 되돌릴 수 없어요.`);
         }
+        const measuring = to === measurementStageOf(c.kind);
+        // 납품 확인을 기다리는 제공 혜택만 오퍼에는 측정 기간이 없다(낼 돈이 없어 정산 작업도 없다): 자동 확인 작업이 끝낸다.
+        const voucherOnlyWaiting =
+          c.kind === 'STORE_OFFER' &&
+          settlesOnDeliveryConfirm(c.settlementMethod) &&
+          row?.status === 'PENDING';
         if (
-          to === measurementStageOf(c.kind) &&
+          measuring &&
+          !voucherOnlyWaiting &&
           (!c.submittedAt || !c.countingEndsAt)
         ) {
           throw new OpsError(
@@ -184,20 +207,43 @@ export class OpsService {
           haltedReason: null,
           stageBeforeHalt: null,
         });
+        // 확인 기한 연장은 단계를 되돌리는 같은 트랜잭션에서 한다: 기한만 늘고 단계가 안 돌아오는(또는 반대) 틈이 없다.
+        const extended =
+          measuring && row?.status === 'PENDING'
+            ? await this.deliveries.extendPendingDue(c.id, tx)
+            : null;
+        if (measuring && row?.status === 'PENDING' && !extended) {
+          throw this.conflict();
+        }
         await this.finish(tx, 'resume', c.id, actor, {
           from: 'HALTED',
           to,
           haltedReason: c.haltedReason,
+          ...(extended
+            ? {
+                previousConfirmDueAt: extended.before.toISOString(),
+                confirmDueAt: extended.after.toISOString(),
+              }
+            : {}),
         });
-        return { to, collaboration: c };
+        return { to, collaboration: c, extended };
       },
     );
     const warnings: string[] = [];
     const now = this.clock.now();
     if (to === 'COUNTING') {
-      await this.afterCommit(warnings, '집계·정산 작업 등록', () =>
-        this.rescheduleCounting(collaboration, now),
-      );
+      if (extended) {
+        const dueAt = extended.after;
+        await this.afterCommit(warnings, '납품 자동 확인 작업 등록', () =>
+          this.deliveries.rescheduleAutoConfirm(collaborationId, dueAt),
+        );
+      }
+      // 제공 혜택만 오퍼는 올릴 집계·정산 작업이 없다(자동 확인 작업이 끝낸다).
+      if (!settlesOnDeliveryConfirm(collaboration.settlementMethod)) {
+        await this.afterCommit(warnings, '집계·정산 작업 등록', () =>
+          this.rescheduleCounting(collaboration, now, extended?.after),
+        );
+      }
     } else if (to === 'FUNDED' && collaboration.submitDueAt) {
       const dueAt = collaboration.submitDueAt;
       await this.afterCommit(warnings, '제출 기한 작업 등록', async () => {
@@ -297,8 +343,13 @@ export class OpsService {
 
   // 집계 중이던 협업을 재개하면 멈추기 전의 일정을 이어 간다(일찍 정산하지 않는다):
   // 아직 기록되지 않은 날의 조회수 작업을 원래 시각(제출 시각 + 날수)으로 다시 올리고(지난 시각이면 바로 돈다),
-  // 정산은 max(지금, 원래 정산 시각)에 올린다. 멈추면서 모두 취소했으므로 같은 키로 다시 올릴 수 있다.
-  private async rescheduleCounting(c: Collaboration, now: Date): Promise<void> {
+  // 정산은 max(지금, 원래 정산 시각, notBefore)에 올린다. notBefore는 늘어난 납품 확인 기한이다(설계 4.3.1 ③): 그보다 일찍 돌면 관문이
+  // "기한 전"으로 던져 큐 재시도를 다 쓴다. 멈추면서 모두 취소했으므로 같은 키로 다시 올릴 수 있다.
+  private async rescheduleCounting(
+    c: Collaboration,
+    now: Date,
+    notBefore?: Date,
+  ): Promise<void> {
     const submittedAt = c.submittedAt;
     const endsAt = c.countingEndsAt;
     if (!submittedAt || !endsAt) return;
@@ -327,7 +378,9 @@ export class OpsService {
     await this.jobs.schedule(
       'settle',
       { collaborationId: c.id },
-      new Date(Math.max(now.getTime(), endsAt.getTime())),
+      new Date(
+        Math.max(now.getTime(), endsAt.getTime(), notBefore?.getTime() ?? 0),
+      ),
       settleKey,
     );
   }
@@ -390,37 +443,14 @@ export class OpsService {
       async (tx, c) => {
         this.assertForceable(c, 'REFUNDED');
         await this.assertNoOpenSettlement(c, tx);
-        const balances = await this.ledger.accountBalances(c.id, tx);
-        const escrow = balances.ESCROW;
-        const fee = balances.FEE_REVENUE;
-        if (escrow + fee <= 0) {
-          throw new OpsError('환급할 보관 금액이 없어요.');
-        }
-        await this.advanceOrConflict(c, c.stage, 'REFUNDED', tx, {
-          haltedReason: null,
-          stageBeforeHalt: null,
-        });
-        // 환급으로 끝난 협업(멈춘 브랜드 계약은 HALTED_REFUND, 가게 협업은 MISSED_DEADLINE)의 보관함 줄을 같은 트랜잭션에서 만든다.
-        await this.endings.onEnded(c.id, tx);
-        const key = forceRefundKey(c.id);
-        if (
-          (await this.ledger.post(
-            c.id,
-            postingsForFullRefund({ escrow, fee }),
-            key,
-            tx,
-          )) === 'duplicate'
-        ) {
-          throw new OpsError('이 협업은 이미 강제 환급 장부가 있어요.');
-        }
-        const refund = await this.refunds.request(c.id, escrow + fee, key, tx);
+        const refunded = await this.refundAll(tx, c);
         await this.finish(tx, 'force-refund', c.id, actor, {
           from: c.stage,
-          escrow,
-          fee,
-          refundId: refund?.id ?? null,
+          escrow: refunded.escrow,
+          fee: refunded.fee,
+          refundId: refunded.refundId,
         });
-        return { refundId: refund?.id ?? null, escrow, fee };
+        return refunded;
       },
     );
     const warnings: string[] = [];
@@ -433,6 +463,160 @@ export class OpsService {
     return {
       lines: [
         `전액을 환급해요. 보관액 ${won(escrow)}원 + 수수료 ${won(fee)}원 = ${won(escrow + fee)}원. (REFUNDED)`,
+      ],
+      warnings,
+    };
+  }
+
+  // force-refund와 resolve-delivery reject가 같이 쓰는 돈 길: 보관액과 수수료 전액을 사장님에게 돌려주는 장부 줄을 쓰고 환급을 요청하며
+  // 협업을 REFUNDED로 끝낸다(감사 기록·장부 검산은 부르는 쪽의 finish가 한다). 같은 협업에 장부 키가 이미 있으면 거절한다(두 번 움직이지 않는다).
+  private async refundAll(
+    tx: Prisma.TransactionClient,
+    c: Collaboration,
+  ): Promise<{ refundId: string | null; escrow: number; fee: number }> {
+    const balances = await this.ledger.accountBalances(c.id, tx);
+    const escrow = balances.ESCROW;
+    const fee = balances.FEE_REVENUE;
+    if (escrow + fee <= 0) {
+      throw new OpsError('환급할 보관 금액이 없어요.');
+    }
+    await this.advanceOrConflict(c, c.stage, 'REFUNDED', tx, {
+      haltedReason: null,
+      stageBeforeHalt: null,
+    });
+    // 환급으로 끝난 협업(멈춘 브랜드 계약은 HALTED_REFUND, 가게 협업은 확인 행이 DISPUTED면 HALTED_REFUND, 아니면 MISSED_DEADLINE)의
+    // 보관함 줄을 같은 트랜잭션에서 만든다.
+    await this.endings.onEnded(c.id, tx);
+    const key = forceRefundKey(c.id);
+    if (
+      (await this.ledger.post(
+        c.id,
+        postingsForFullRefund({ escrow, fee }),
+        key,
+        tx,
+      )) === 'duplicate'
+    ) {
+      throw new OpsError('이 협업은 이미 강제 환급 장부가 있어요.');
+    }
+    const refund = await this.refunds.request(c.id, escrow + fee, key, tx);
+    return { refundId: refund?.id ?? null, escrow, fee };
+  }
+
+  // 사장님이 납품에 이의해 멈춘 협업(HALTED + 확인 행 DISPUTED)을 운영자가 끝낸다(설계 4.4).
+  // - confirm: 확인 행을 CONFIRMED(OPERATOR)로 바꾸고 협업을 푼다. 제공 혜택만은 HALTED → SETTLED + 보관함 줄(낼 돈이 없어 장부는 그대로),
+  //   돈이 있으면 HALTED → COUNTING이고 커밋 뒤에 집계·정산 작업을 다시 올린다(그 정산 작업이 이의 중에 미뤄진 캡처 계산도 만든다).
+  //   크리에이터 알림은 정산 모듈의 DeliveriesService가 보낸다(운영 모듈은 알림을 보내지 않는다).
+  // - reject: 돈이 있으면 force-refund와 같은 길(보관액 + 수수료 전액 환급, REFUNDED). 제공 혜택만은 돈 없이 REFUNDED.
+  //   확인 행은 DISPUTED로 남긴다: 보관함 사유(HALTED_REFUND)를 가르는 재료다(R19). 알림은 보내지 않는다(이의 때 안내한 대로 운영자가 직접 연락한다).
+  // 납품 확인 관문을 지나지 않는다: 이 명령이 그 관문(이의 행)을 푸는 유일한 길이다.
+  async resolveDelivery(
+    collaborationId: string,
+    decision: 'confirm' | 'reject',
+    actor: OpsActor,
+  ): Promise<OpsResult> {
+    this.assertActor(actor);
+    if (decision !== 'confirm' && decision !== 'reject') {
+      throw new OpsError('--decision은 confirm 또는 reject여야 해요.');
+    }
+    const result = await this.inCollaboration(
+      collaborationId,
+      async (tx, c) => {
+        if (c.kind !== 'STORE_OFFER') {
+          throw new OpsError('가게 오퍼 협업만 납품 이의를 처리할 수 있어요.');
+        }
+        if (c.stage !== 'HALTED') {
+          throw new OpsError(`멈춘 협업이 아니에요. (지금 단계: ${c.stage})`);
+        }
+        const row = await this.deliveries.confirmationOf(c.id, tx);
+        if (row?.status !== 'DISPUTED') {
+          throw new OpsError(
+            `납품 이의가 걸려 멈춘 협업만 처리할 수 있어요. (납품 확인: ${row?.status ?? '없음'}) 신고로 멈춘 협업은 resume으로 푸세요.`,
+          );
+        }
+        await this.assertNoOpenSettlement(c, tx);
+        const voucherOnly = settlesOnDeliveryConfirm(c.settlementMethod);
+
+        if (decision === 'confirm') {
+          if (!(await this.deliveries.confirmDisputedByOperator(c, tx))) {
+            throw this.conflict();
+          }
+          const to = voucherOnly ? 'SETTLED' : 'COUNTING';
+          await this.finish(tx, 'resolve-delivery', c.id, actor, {
+            decision,
+            from: 'HALTED',
+            to,
+          });
+          return { decision, voucherOnly, to, refundId: null, money: null };
+        }
+
+        let money: { escrow: number; fee: number } | null = null;
+        let refundId: string | null = null;
+        if (voucherOnly) {
+          await this.advanceOrConflict(c, 'HALTED', 'REFUNDED', tx, {
+            haltedReason: null,
+            stageBeforeHalt: null,
+          });
+          await this.endings.onEnded(c.id, tx);
+        } else {
+          const refunded = await this.refundAll(tx, c);
+          money = { escrow: refunded.escrow, fee: refunded.fee };
+          refundId = refunded.refundId;
+        }
+        await this.finish(tx, 'resolve-delivery', c.id, actor, {
+          decision,
+          from: 'HALTED',
+          to: 'REFUNDED',
+          escrow: money?.escrow ?? 0,
+          fee: money?.fee ?? 0,
+          refundId,
+        });
+        return {
+          decision,
+          voucherOnly,
+          to: 'REFUNDED' as const,
+          refundId,
+          money,
+        };
+      },
+    );
+
+    const warnings: string[] = [];
+    if (result.decision === 'confirm') {
+      if (result.voucherOnly) {
+        await this.afterCommit(warnings, '작업 취소', () =>
+          this.cancelJobs(collaborationId),
+        );
+      } else {
+        // 멈추면서 지운 집계·정산 작업을 올린다: 정산 작업이 이의 중에 미뤄 둔 캡처 계산도 만든다. 협업은 커밋된 뒤의 행으로 읽는다.
+        await this.afterCommit(warnings, '집계·정산 작업 등록', async () => {
+          const fresh = await this.collaborations.findById(collaborationId);
+          if (fresh) await this.rescheduleCounting(fresh, this.clock.now());
+        });
+      }
+      await this.afterCommit(warnings, '납품 확인 알림', () =>
+        this.deliveries.afterOperatorConfirmed(collaborationId),
+      );
+      return {
+        lines: [
+          result.voucherOnly
+            ? '납품을 확인한 것으로 처리하고 협업을 끝냈어요. (HALTED → SETTLED)'
+            : '납품을 확인한 것으로 처리했어요. 집계·정산 작업을 다시 올렸어요. (HALTED → COUNTING)',
+        ],
+        warnings,
+      };
+    }
+
+    await this.afterCommit(warnings, '작업 취소', () =>
+      this.cancelJobs(collaborationId),
+    );
+    if (result.refundId) await this.sendRefund(result.refundId, warnings);
+    const refundLine = result.money
+      ? `보관액 ${won(result.money.escrow)}원 + 수수료 ${won(result.money.fee)}원 = ${won(result.money.escrow + result.money.fee)}원을 전액 환급해요.`
+      : '낼 돈이 없어 환급은 없어요.';
+    return {
+      lines: [
+        `납품을 인정하지 않고 끝냈어요. ${refundLine} (REFUNDED)`,
+        '알림은 보내지 않아요. 이의 때 안내한 대로 양쪽에 직접 연락해 주세요.',
       ],
       warnings,
     };

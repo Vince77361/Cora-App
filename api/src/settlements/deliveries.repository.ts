@@ -67,6 +67,33 @@ export class DeliveriesRepository {
     return count === 1;
   }
 
+  // 이의(DISPUTED) → 운영 확인(CONFIRMED, OPERATOR)을 조건부로 바꾼다. 이의 행만 풀 수 있고 두 번 풀리지 않는다.
+  // 이의 사유·메모·시각은 지우지 않는다(운영 기록으로 남는다).
+  async confirmDisputed(
+    collaborationId: string,
+    at: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await tx.deliveryConfirmation.updateMany({
+      where: { collaborationId, status: 'DISPUTED', deletedAt: null },
+      data: { status: 'CONFIRMED', confirmedAt: at, confirmedBy: 'OPERATOR' },
+    });
+    return count === 1;
+  }
+
+  // 대기(PENDING) 행의 확인 기한을 늘린다(운영 재개). 대기가 아니면 바꾸지 않는다.
+  async extendDue(
+    collaborationId: string,
+    confirmDueAt: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await tx.deliveryConfirmation.updateMany({
+      where: { collaborationId, status: 'PENDING', deletedAt: null },
+      data: { confirmDueAt },
+    });
+    return count === 1;
+  }
+
   // 이 협업들 가운데 확인 기한이 지난 대기 행과 그 협업의 단계. 읽을 때 확인이 목록 한 페이지에 한 번만 부른다(협업마다 읽지 않는다).
   async listPendingDue(
     collaborationIds: string[],

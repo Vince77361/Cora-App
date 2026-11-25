@@ -35,6 +35,10 @@ export function formatSnapshot(
     `  단계 ${c.stage}`,
     `  멈추기 전 단계 ${c.stageBeforeHalt ?? '-'} / 멈춘 사유 ${c.haltedReason ?? '-'}`,
     `  보관 시작 ${kst(c.fundedAt)} / 제출 기한 ${kst(c.submitDueAt)} / 제출 ${kst(c.submittedAt)}`,
+    // 납품 확인(설계 4.4): 행이 없으면(브랜드 계약, 배포 전 협업, 스위치를 끈 협업) 없음이다.
+    snapshot.delivery
+      ? `  납품 확인: ${snapshot.delivery.status} / 기한 ${kst(snapshot.delivery.confirmDueAt)} / ${snapshot.delivery.confirmedBy ?? '-'}`
+      : '  납품 확인: 없음',
     '',
     '장부 잔액 (들어온 합 - 나간 합)',
     ...ACCOUNT_ORDER.map((a) => `  ${a.padEnd(16)} ${won(balances[a])}원`),

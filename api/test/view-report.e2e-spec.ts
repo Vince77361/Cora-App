@@ -1324,6 +1324,57 @@ describe('view report', () => {
       );
     });
 
+    it('creates the capture calculation through the settle job after the operator confirms a disputed delivery', async () => {
+      // 이의 중에 캡처가 와서 계산은 미뤄졌고 정산 작업도 올라가 있지 않다. 운영 resolve-delivery confirm이 협업을 풀면서
+      // 집계·정산 작업을 다시 올려야(rescheduleCounting) 정산 작업이 캡처 계산을 만든다.
+      const s = await seed();
+      await submitUnreadableWithDelivery(s, 'DISPUTED');
+      clock.set(afterDays(8));
+      await sendEvidence(
+        s.collaborationId,
+        await evidenceUpload(),
+        10000,
+      ).expect(200);
+      expect(await prisma.settlement.count()).toBe(0);
+      expect(jobKeys()).not.toContain(`settle:${s.collaborationId}`);
+      // 이의는 협업을 멈춘다(실제로는 이의 요청이 한다).
+      await prisma.collaboration.update({
+        where: { id: s.collaborationId },
+        data: {
+          stage: 'HALTED',
+          stageBeforeHalt: 'COUNTING',
+          haltedReason: 'DELIVERY_DISPUTED',
+        },
+      });
+
+      const resolved = await runner.run([
+        'resolve-delivery',
+        '--collaboration',
+        s.collaborationId,
+        '--decision',
+        'confirm',
+        ...WHO,
+      ]);
+      expect(resolved.exitCode).toBe(0);
+      expect((await collaborationRow(s.collaborationId)).stage).toBe(
+        'COUNTING',
+      );
+      expect(
+        scheduler
+          .pending()
+          .find((j) => j.jobKey === `settle:${s.collaborationId}`)?.runAt,
+      ).toEqual(clock.now());
+
+      await scheduler.runDue(clock.now(), { allowFailures: true });
+      expect(await settlementOf(s.collaborationId)).toMatchObject({
+        status: 'UNCONFIRMED',
+        evidenceSource: 'CAPTURE',
+        finalViews: 10000,
+      });
+      // 돈은 운영자나 사장님의 확인 전에는 나가지 않는다.
+      expect(await payableLinesOf(s.collaborationId)).toBe(0);
+    });
+
     it('does not confirm a capture based calculation by the owner or by time', async () => {
       const s = await seed();
       await submitUnreadableUntil(s, 7);

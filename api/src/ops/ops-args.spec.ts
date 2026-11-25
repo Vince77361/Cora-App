@@ -173,6 +173,48 @@ describe('parseOpsArgs', () => {
     }
   });
 
+  it('takes resolve-delivery with a decision that must be confirm or reject', () => {
+    for (const decision of ['confirm', 'reject']) {
+      const parsed = parseOpsArgs([
+        'resolve-delivery',
+        '--collaboration',
+        ID,
+        '--decision',
+        decision,
+        ...who,
+      ]);
+      expect(parsed.ok).toBe(true);
+      if (parsed.ok) expect(parsed.command.values.decision).toBe(decision);
+    }
+    for (const decision of ['approve', 'CONFIRM', 'refund']) {
+      const bad = parseOpsArgs([
+        'resolve-delivery',
+        '--collaboration',
+        ID,
+        '--decision',
+        decision,
+        ...who,
+      ]);
+      expect(bad.ok).toBe(false);
+      if (!bad.ok) expect(bad.error).toContain('confirm');
+    }
+    // 결정과 협업이 모두 있어야 하고 사유는 모든 돈 명령처럼 필수다.
+    expect(
+      parseOpsArgs(['resolve-delivery', '--collaboration', ID, ...who]).ok,
+    ).toBe(false);
+    expect(
+      parseOpsArgs([
+        'resolve-delivery',
+        '--collaboration',
+        ID,
+        '--decision',
+        'confirm',
+        '--operator',
+        '김운영',
+      ]).ok,
+    ).toBe(false);
+  });
+
   it('shows the optional flag in brackets in the usage lines', () => {
     expect(usageLines().join('\n')).toMatch(/\[--views </);
   });

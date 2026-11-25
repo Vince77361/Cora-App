@@ -27,6 +27,15 @@ export function settlesOnDeliveryConfirm(method: SettlementMethod): boolean {
   return method === 'NONE';
 }
 
+// 신고·운영 멈춤에서 풀릴 때 사장님에게 보장하는 최소 확인 시간(설계 4.3.1 ③). 멈춘 동안 이의할 기회를 잃지 않게 한다.
+export const DELIVERY_RESUME_GRACE_HOURS = 24;
+
+// 운영 재개 뒤의 확인 기한: max(원래 기한, 지금 + 24시간). 기한을 앞당기는 일은 없다.
+export function extendedConfirmDueAt(original: Date, now: Date): Date {
+  const floor = now.getTime() + DELIVERY_RESUME_GRACE_HOURS * HOUR_MS;
+  return new Date(Math.max(original.getTime(), floor));
+}
+
 export type DeliveryConfirmDecision =
   'ok' | 'not_found' | 'forbidden' | 'conflict';
 

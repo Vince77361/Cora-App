@@ -64,6 +64,7 @@ async function main(): Promise<number> {
         stageBeforeHalt: true,
         updatedAt: true,
         match: { select: { id: true } },
+        deliveryConfirmation: { select: { status: true, deletedAt: true } },
         keepEntries: {
           select: {
             ownerId: true,
@@ -85,6 +86,9 @@ async function main(): Promise<number> {
       dropReason: row.dropReason,
       droppedById: row.droppedById,
       stageBeforeHalt: row.stageBeforeHalt,
+      deliveryStatus: row.deliveryConfirmation?.deletedAt
+        ? null
+        : (row.deliveryConfirmation?.status ?? null),
       hasMatch: row.match !== null,
       updatedAt: row.updatedAt,
       entries: row.keepEntries,
