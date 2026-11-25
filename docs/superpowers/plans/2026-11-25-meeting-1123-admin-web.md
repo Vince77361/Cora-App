@@ -12,13 +12,18 @@
 
 **구현 에이전트:** 코드를 쓰는 하위 에이전트는 **Sonnet 5.5, effort high**. 작업마다 구현 에이전트 하나 + 검토 에이전트 하나. 주 에이전트는 조율만 한다.
 
-**선행 조건:** 공통 기반, 2~6번 계획, 가게 흐름 개정, 11/19 회의 반영이 `main`에 있다. 11/23 회의 (가) 묶음(협업 규칙·방을 오퍼 단위로)과 동시에 돌 수 있다 — 아래 "다른 계획과 겹치는 곳" 표를 지킨다.
+**선행 조건:** 공통 기반, 2~6번 계획, 가게 흐름 개정, 11/19 회의 반영이 `main`에 있다. 11/23 회의 (가) 묶음(협업 규칙·방을 오퍼 단위로)과 (나) 탐색·프로필 계획이 끝나 있는 것을 권장한다(실행 순서는 C1 → C2 → A. 아래 "다른 계획과 겹치는 곳" 표를 지킨다).
+
+**실행 방식(교차 검토 C-2):** 기본은 직렬이다. 병렬은 소유자가 승인한 worktree + 별도 테스트 스키마(`cora_test_pN`)일 때만 한다. **`prisma migrate dev`는 쓰지 않는다**(같은 개발 DB를 쓰는 다른 세션의 마이그레이션을 drift로 보고 DB 리셋을 묻는다). 마이그레이션 SQL은 손으로 쓰거나 `prisma migrate diff`로 만들고, 개발 DB 적용은 조율 세션이 정한 순서로 `prisma migrate deploy`만 한다. 이 계획은 다른 묶음(C1·C2·D)이 남긴 미커밋 변경이 있는 작업 트리에서 시작하지 않는다.
+
+Ruling: 병렬 실행을 기본으로 허용하지 않고 `migrate dev`를 금지한다 — 같은 `main` 폴더·같은 `schema.prisma`에서 두 세션이 `prisma generate`·`migrate dev`를 돌리면 남의 미커밋 모델이 내 마이그레이션에 섞이고, 개발 DB가 하나라 먼저 적용된 쪽 때문에 다른 쪽이 리셋을 묻는다 — 틀리면(병렬이 필요했다면) 소유자가 worktree·`cora_test_pN`을 승인하는 한 단계가 더 생길 뿐 코드는 그대로다.
 
 ## 소유자 준비·승인
 
 | 단계 | 필요한 것 | 없으면 |
 |---|---|---|
-| Task 2(마이그레이션 적용), Task 5~8(e2e) | 조율 세션의 `cora_test` 사용 허락 | 마이그레이션 SQL·`prisma generate`·타입 검사·DB 없는 단위 시험까지만 하고 멈춘다 |
+| Task 2(마이그레이션 적용), Task 5~8(e2e) | 조율 세션의 `cora_test` 사용 허락. 개발 DB 적용은 조율 세션이 `prisma migrate deploy`로 한다 | 마이그레이션 SQL·`prisma generate`·타입 검사·DB 없는 단위 시험까지만 하고 멈춘다 |
+| 병렬 실행(다른 계획과 같은 시기에 돌리기) | 소유자가 승인한 worktree + 별도 테스트 스키마 | 직렬로 한다(C1 → C2 → A) |
 | Task 12(로컬 수동 확인) | 소유자가 `api/.env`에 `ADMIN_WEB_ENABLED=on`, `ADMIN_TOTP_KEY`(openssl rand -base64 32) 값을 넣음 | 비밀값 파일을 읽지 않는다. 키가 없어 실패하면 어떤 키가 필요한지 알리고 멈춘다 |
 | 운영·스테이징에서 켜기 | **소유자 승인**(설계 Q1~Q5: 역할 배분, IP 목록, 켜는 시점, 알림 끄기 무시, TOTP 필수) | 이 계획에서는 켜지 않는다. 기본값 off |
 
@@ -26,6 +31,7 @@
 
 - additive만: enum `operator_role`, 테이블 `operators`·`operator_sessions`(RLS 켬, 정책 없음), `ops_audit_logs.operator_id uuid null`(fk). 지우거나 바꾸는 칸 없음.
 - 직접 SQL에 `public.`을 쓰지 않는다.
+- **`prisma migrate dev` 금지.** SQL은 손으로 쓰거나 `prisma migrate diff --from-migrations … --to-schema-datamodel …`로 만든다. 폴더 이름의 시각은 커밋 순서와 같게 한다. 적용은 `prisma migrate deploy`만, 개발 DB는 조율 세션이 한다.
 - `cora_test` 독점이 필요한 단계: Task 2(마이그레이션), Task 5~8의 `yarn test:e2e`/`yarn test:db`. 조율 세션 허락 뒤에만 돌린다.
 
 ## 다른 계획과 겹치는 파일·인터페이스
@@ -37,7 +43,7 @@
 | `api/src/ops/ops.repository.ts` `readConversation`·`collaborationIdOfConversation` | 고치지 않는다(설계 6.3 K2) | (가) 묶음이 방을 오퍼 단위로 바꾸며 고친다 | 이 계획은 이 두 함수의 반환 모양에만 기댄다 |
 | `api/src/ops/{command-specs,ops-args,ops.runner,ops.service}.ts` | `cliOnly`, `operatorId`, `post-note`, `operator-*` | (가)·납품 확인 묶음이 새 운영 명령을 더할 수 있음 | `COMMAND_SPECS` 배열 끝에 더한다 |
 | `api/src/config/env.ts`, `api/.env.example` | `ADMIN_*` 세 키 | 모든 계획 | 키 묶음 하나를 한 곳에 붙여 넣는다 |
-| `api/prisma/schema.prisma`, 마이그레이션 | 새 모델 2개, `OpsAuditLog.operatorId` | (가)·납품 확인 묶음 | 마이그레이션 폴더 이름의 시각이 겹치지 않게 만들기 직전에 `ls`로 확인 |
+| `api/prisma/schema.prisma`, 마이그레이션 | 새 모델 2개, `OpsAuditLog.operatorId` | (가)·납품 확인 묶음 | 마이그레이션 폴더 이름의 시각은 커밋 순서와 같게, 만들기 직전에 `ls`로 확인. 적용은 `migrate deploy`만 |
 | `docs/superpowers/specs/2026-11-11-collaboration-common-model.md` 125행 | 이미 개정됨(설계 커밋) | (가) 묶음은 다른 줄 | 이 계획은 다시 고치지 않는다 |
 
 ## Global Constraints
@@ -130,7 +136,9 @@
 - `it('revokes every session of a disabled operator')`
 - `it('stores only the hash of a session token')`
 
-**완료 기준:** 조율 세션 허락 뒤 `yarn prisma migrate dev`(개발)·`yarn test:db` 통과 출력. 허락 전에는 `yarn prisma generate`와 타입 검사까지. 검토 통과. 커밋 `feat: 운영자·운영자 세션 테이블과 감사 기록의 운영자 칸을 더함`
+**SQL 만들기:** `schema.prisma`를 고친 뒤 `yarn prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma --script`(shadow DB가 필요하면 조율 세션에 묻는다)로 초안을 얻거나 손으로 쓴다. RLS 두 줄과 `CHECK (login = lower(login))`는 손으로 더한다. `migrate dev`는 쓰지 않는다.
+
+**완료 기준:** 조율 세션 허락 뒤 `yarn test:db` 통과 출력(테스트 스키마 적용은 `with-test-db.js`가 하는 `migrate deploy`). 개발 DB의 `migrate deploy`는 조율 세션이 한다. 허락 전에는 `yarn prisma generate`와 타입 검사까지. 검토 통과. 커밋 `feat: 운영자·운영자 세션 테이블과 감사 기록의 운영자 칸을 더함`
 
 ### Task 3: 서버 — 암호 해시·TOTP·쿠키 순수 함수
 
