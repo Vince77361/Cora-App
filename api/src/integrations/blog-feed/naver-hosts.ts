@@ -43,10 +43,12 @@ const ATTR_RE =
 export function extractImageUrls(html: string, max = 10): string[] {
   const urls: string[] = [];
   const seen = new Set<string>();
-  const lower = html.toLowerCase();
+  // 원문에서 대소문자 없이 찾는다. 소문자 사본(toLowerCase)의 위치를 원문에 쓰면 'İ'처럼 소문자가 되며 길이가 바뀌는 글자 뒤에서 어긋난다.
+  const imgOpen = /<img/gi;
   let from = 0;
   while (urls.length < max) {
-    const start = lower.indexOf('<img', from);
+    imgOpen.lastIndex = from;
+    const start = imgOpen.exec(html)?.index ?? -1;
     if (start < 0) break;
     const next = html.charAt(start + 4);
     const end = findTagEnd(html, start + 4);

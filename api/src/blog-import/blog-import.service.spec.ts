@@ -255,6 +255,24 @@ describe('BlogImportService verification', () => {
     expect(feed.calls).toBe(2);
   });
 
+  // 확인을 여러 번 누른 끝에 통과하면 곧바로 가져오기 화면이 목록을 연다. 확인이 방금 읽은 피드를 목록 캐시에 넣어
+  // 그 화면이 같은 예산(10분 5번)을 또 쓰지 않게 한다(확인 자체는 캐시를 읽지 않는다).
+  it('lists posts from the feed read by a successful check without reading again', async () => {
+    withProfile(BLOG);
+    const { code } = await service.startVerification(USER);
+    for (let i = 0; i < 4; i += 1) {
+      expect((await service.checkVerification(USER)).verified).toBe(false);
+    }
+    feed.setChannelDescription(BLOG, `동네 맛집 기록 ${code}`);
+    expect((await service.checkVerification(USER)).verified).toBe(true);
+    expect(feed.calls).toBe(5);
+
+    const posts = await service.listPosts(USER);
+
+    expect(posts.length).toBeGreaterThan(0);
+    expect(feed.calls).toBe(5);
+  });
+
   it('does not mark verified when the blog id changed while reading', async () => {
     withProfile(BLOG);
     const { code } = await service.startVerification(USER);

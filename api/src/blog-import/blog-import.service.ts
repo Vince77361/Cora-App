@@ -54,7 +54,8 @@ const IMAGE_EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png' } as const;
 // RSS 실패를 사용자에게 보일 문구(설계 5-2.5). 목록·가져오기(Task 4)도 이 문구와 toUserError를 쓴다.
 export const BLOG_NOT_FOUND_MESSAGE =
   '블로그를 찾지 못했어요. 아이디를 확인해 주세요.';
-// RSS가 꺼져 있거나 비공개일 때(빈 목록 등). 확인(채널 설명)에는 해당하지 않고 목록이 쓴다.
+// RSS가 꺼져 있거나 비공개일 때의 설계 문구(5-2.5). 지금은 쓰는 곳이 없다: 어댑터가 RSS 꺼짐을 따로 가르지 않고
+// 빈 목록은 앱이 빈 상태 문구로 보인다(5-2.8 Ruling P12). 실제 네이버 응답을 확인해 가를 수 있게 되면 목록이 쓴다.
 export const BLOG_RSS_OFF_MESSAGE =
   '블로그 글을 불러오지 못했어요. 블로그의 RSS 공개 설정을 확인해 주세요.';
 export const NAVER_UNAVAILABLE_MESSAGE =
@@ -109,6 +110,9 @@ export class BlogImportService {
     }
     const now = this.clock.now();
     if (await this.repository.markVerified(userId, blogId, code, now)) {
+      // 확인되면 앱이 곧바로 가져오기 화면을 연다. 방금 읽은 같은 RSS를 목록 캐시에 넣어 그 화면이 예산을 또 쓰지 않게 한다
+      // (여러 번 누른 끝에 통과했으면 남은 예산이 없어 목록이 429로 시작한다). 확인은 이 캐시를 읽지 않는다.
+      this.limits.cacheFeed(blogId, feed);
       return toModel(blogId, { ...state, naverBlogVerifiedAt: now });
     }
     // RSS를 읽는 사이 아이디가 바뀌어 확인 열이 지워졌다. 새 아이디는 확인되지 않았으니

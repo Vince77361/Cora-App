@@ -58,6 +58,22 @@ describe('extractImageUrls', () => {
     ]);
   });
 
+  it('finds images after characters that change length when lowercased', () => {
+    // 'İ'는 소문자로 바꾸면 두 글자가 된다. 소문자 사본의 위치를 원문에 쓰면 뒤의 사진을 놓친다.
+    const html = `
+      <p>İSTANBUL İZMİR İ İ İ İ</p>
+      <img src="https://blogthumb.pstatic.net/a.jpg">
+      <p>İİİİİİİİİİİİ</p>
+      <IMG src="https://postfiles.pstatic.net/b.png">
+      <img data-lazy-src="https://blogfiles.pstatic.net/c.jpg">
+    `;
+    expect(extractImageUrls(html)).toEqual([
+      'https://blogthumb.pstatic.net/a.jpg',
+      'https://postfiles.pstatic.net/b.png',
+      'https://blogfiles.pstatic.net/c.jpg',
+    ]);
+  });
+
   it('caps images per post at ten', () => {
     const html = Array.from(
       { length: 15 },
