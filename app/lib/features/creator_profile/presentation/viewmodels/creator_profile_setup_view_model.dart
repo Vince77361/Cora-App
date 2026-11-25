@@ -40,6 +40,7 @@ class CreatorProfileSetupState {
     this.naverBlog = '',
     this.photo,
     this.photoUrl,
+    this.loadFailed = false,
     this.saving = false,
     this.error,
     this.bioError,
@@ -66,6 +67,10 @@ class CreatorProfileSetupState {
 
   /// 이미 저장돼 있는 사진의 주소(고치기). 새 사진을 고르지 않으면 이 사진을 그대로 둔다.
   final String? photoUrl;
+
+  /// 지금 프로필을 읽지 못했다. 만들기에서는 빈 칸으로 열지만, 고치기에서는 빈 폼에 저장하면 기존 값이 지워지므로
+  /// 화면이 오류와 `다시 시도`를 보인다.
+  final bool loadFailed;
 
   final bool saving;
   final CreatorProfileSetupError? error;
@@ -110,6 +115,7 @@ class CreatorProfileSetupState {
     naverBlog: naverBlog ?? this.naverBlog,
     photo: clearPhoto ? null : (photo ?? this.photo),
     photoUrl: photoUrl,
+    loadFailed: loadFailed,
     saving: saving ?? this.saving,
     error: clearError ? null : (error ?? this.error),
     bioError: clearBioError ? null : (bioError ?? this.bioError),
@@ -120,7 +126,8 @@ class CreatorProfileSetupState {
 class CreatorProfileSetupViewModel
     extends AsyncNotifier<CreatorProfileSetupState> {
   /// 이미 프로필이 있으면(고치기) 그 값으로 채워 연다. 처음 만들 때는 프로필이 없어 빈 채로 연다. 읽지
-  /// 못해도 화면을 막지 않는다: 빈 칸으로 열리고, 저장하면 서버가 받은 값으로 바꾼다.
+  /// 못하면 [CreatorProfileSetupState.loadFailed]로 알린다: 만들기는 그대로 빈 칸으로 열고, 고치기는
+  /// 화면이 오류를 보여 빈 폼 저장으로 기존 값을 지우지 못하게 한다.
   @override
   Future<CreatorProfileSetupState> build() async {
     try {
@@ -129,7 +136,7 @@ class CreatorProfileSetupViewModel
           .fetchMine();
       if (profile != null) return _from(profile);
     } catch (_) {
-      // 아래의 빈 상태로 연다.
+      return const CreatorProfileSetupState(loadFailed: true);
     }
     return const CreatorProfileSetupState();
   }
@@ -208,6 +215,10 @@ class CreatorProfileSetupViewModel
       final photoPath =
           await _upload(current.photo, PhotoPurpose.creatorPhoto) ??
           _photoPathOf(current.photoUrl);
+      // 사진이 있었는데 저장 경로를 되찾지 못하면 저장하지 않는다. 그대로 보내면 서버가 사진을 지운다.
+      if (photoPath == null && current.photoUrl != null) {
+        throw const CreatorProfileFailure();
+      }
       await ref
           .read(creatorProfileRepositoryProvider)
           .save(

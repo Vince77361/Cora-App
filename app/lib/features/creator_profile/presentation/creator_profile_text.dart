@@ -10,6 +10,9 @@ abstract final class CreatorProfileText {
   static const blogLabel = '네이버 블로그 (선택)';
   static const blogHint = 'blog.naver.com/ 뒤의 아이디';
 
+  /// 고치기에서 지금 프로필을 읽지 못했을 때의 제목(`다시 시도` 단추는 공용 상태 카드의 것).
+  static const loadFailed = '프로필을 불러오지 못했어요.';
+
   /// 소개 글 칸의 오른쪽 아래 글자 수.
   static String bioCounter(int count) => '$count/100';
 }

@@ -583,6 +583,68 @@ void main() {
         expect(currentPath(tester), AppRoutes.creator);
       });
 
+      testWidgets('edit mode shows the existing photo and the change label', (
+        tester,
+      ) async {
+        final repo = FakeCreatorProfileRepository(
+          profile: const CreatorProfile(
+            displayName: '서윤',
+            regionSido: '서울특별시',
+            photoUrl:
+                'https://x.supabase.co/storage/v1/object/public/photos/creators/u1/a.png',
+          ),
+        );
+        await pumpThemed(tester, repo: repo);
+
+        routerOf(tester).push(AppRoutes.creatorProfileEdit);
+        await tester.pumpAndSettle();
+
+        expect(find.text('사진 바꾸기'), findsOneWidget);
+        expect(find.text('사진 고르기 (선택)'), findsNothing);
+        expect(find.byType(Image), findsOneWidget);
+      });
+
+      testWidgets(
+        'edit mode shows an error with a retry when the profile cannot be loaded',
+        (tester) async {
+          final repo = FakeCreatorProfileRepository(
+            profile: const CreatorProfile(
+              displayName: '서윤',
+              regionSido: '서울특별시',
+              bio: '성수동 맛집을 찍어요',
+            ),
+          );
+          await pumpThemed(tester, repo: repo);
+          repo.failFetch = true;
+
+          routerOf(tester).push(AppRoutes.creatorProfileEdit);
+          await tester.pumpAndSettle();
+
+          // 빈 폼 대신 오류만 보인다(빈 폼에 저장하면 기존 값이 지워진다).
+          expect(find.text(CreatorProfileText.loadFailed), findsOneWidget);
+          expect(find.text('시작하기'), findsNothing);
+          expect(
+            find.byKey(CreatorProfileSetupPage.nameFieldKey),
+            findsNothing,
+          );
+
+          repo.failFetch = false;
+          await tester.tap(find.text('다시 시도'));
+          await tester.pumpAndSettle();
+
+          expect(find.text(CreatorProfileText.loadFailed), findsNothing);
+          expect(
+            tester
+                .widget<TextField>(
+                  find.byKey(CreatorProfileSetupPage.bioFieldKey),
+                )
+                .controller!
+                .text,
+            '성수동 맛집을 찍어요',
+          );
+        },
+      );
+
       testWidgets('opens the edit mode of a nationwide profile', (
         tester,
       ) async {

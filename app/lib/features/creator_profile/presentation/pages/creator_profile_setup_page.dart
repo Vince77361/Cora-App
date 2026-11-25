@@ -15,6 +15,7 @@ import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_network_photo.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
+import '../../../../core/ui/cora_state_view.dart';
 import '../../../../core/ui/cora_step_header.dart';
 import '../../../featured_posts/presentation/featured_posts_text.dart';
 import '../../../featured_posts/presentation/viewmodels/featured_posts_view_model.dart';
@@ -91,7 +92,8 @@ class _CreatorProfileSetupPageState
   }
 
   void _fill(CreatorProfileSetupState? s) {
-    if (_filled || s == null) return;
+    // 읽기에 실패한 상태로는 채우지 않는다: 다시 시도해 성공하면 그때 채운다.
+    if (_filled || s == null || s.loadFailed) return;
     _filled = true;
     _name.text = s.displayName;
     _sigungu.text = s.regionSigungu;
@@ -181,6 +183,39 @@ class _CreatorProfileSetupPageState
     final s = ref.watch(creatorProfileSetupViewModelProvider).value;
     final state = s ?? const CreatorProfileSetupState();
     final bottom = math.max(32.0, MediaQuery.viewPaddingOf(context).bottom);
+    // 고치기에서 지금 프로필을 읽는 중이거나 못 읽었으면 빈 폼 대신 상태 카드를 보인다(빈 폼에 저장하면 기존
+    // 값이 지워진다).
+    if (widget.editing && (s == null || state.loadFailed)) {
+      return Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              SizedBox(
+                height: 64,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: CoraBackButton(onPressed: _back),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: s == null
+                    ? const CoraStateView.loading()
+                    : CoraStateView.loadFailed(
+                        title: CreatorProfileText.loadFailed,
+                        onRetry: () => ref.invalidate(
+                          creatorProfileSetupViewModelProvider,
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final message = switch (state.error) {
       CreatorProfileSetupError.photoTooLarge =>
         CreatorProfileSetupPage.photoTooLarge,

@@ -295,7 +295,60 @@ void main() {
 
     expect(_state(c).displayName, '');
     expect(_state(c).canSubmit, isFalse);
+    // 만들기는 빈 칸으로 열리지만, 화면이 고치기에서 오류를 보이도록 읽기 실패를 표시해 둔다.
+    expect(_state(c).loadFailed, isTrue);
   });
+
+  test(
+    'shows an error instead of an empty form when loading the profile for editing fails',
+    () async {
+      final repo = FakeCreatorProfileRepository(
+        profile: const CreatorProfile(displayName: '서윤', regionSido: '서울특별시'),
+      )..failFetch = true;
+      final c = await _ready(_container(repo: repo));
+
+      expect(_state(c).loadFailed, isTrue);
+      expect(_state(c).displayName, '');
+
+      // 다시 읽으면 값으로 채워지고 읽기 실패 표시가 사라진다.
+      repo.failFetch = false;
+      c.invalidate(creatorProfileSetupViewModelProvider);
+      await c.read(creatorProfileSetupViewModelProvider.future);
+      expect(_state(c).loadFailed, isFalse);
+      expect(_state(c).displayName, '서윤');
+    },
+  );
+
+  test('does not save when the photo path cannot be recovered', () async {
+    final repo = FakeCreatorProfileRepository(
+      profile: const CreatorProfile(
+        displayName: '서윤',
+        regionSido: '서울특별시',
+        photoUrl: 'https://cdn.example.com/avatars/a.png',
+      ),
+    );
+    final c = await _ready(_container(repo: repo));
+
+    final ok = await _vm(c).submit();
+
+    // 그대로 저장하면 서버가 사진을 지운다.
+    expect(ok, isFalse);
+    expect(repo.saveCalls, 0);
+    expect(_state(c).error, CreatorProfileSetupError.saveFailed);
+  });
+
+  test(
+    'saves a profile without a photo even when no path can be found',
+    () async {
+      final repo = FakeCreatorProfileRepository(
+        profile: const CreatorProfile(displayName: '서윤', regionSido: '서울특별시'),
+      );
+      final c = await _ready(_container(repo: repo));
+
+      expect(await _vm(c).submit(), isTrue);
+      expect(repo.savedPhotoPath, isNull);
+    },
+  );
 
   test('always sends the current bio and blog id, null when empty', () async {
     final repo = FakeCreatorProfileRepository(
