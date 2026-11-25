@@ -241,7 +241,7 @@
 ### Task 7: 앱 — 대표 게시물 한도 3과 숨김 줄, "프로필 고치기" 링크
 
 **Files:**
-- Modify: `app/lib/features/featured_posts/domain/featured_post.dart`(`maxPosts = 3`, `hidden`), `data/api_featured_posts_repository.dart`, `presentation/featured_posts_text.dart`(숫자를 상수로: `intro`, `counter`, `pickRule`, `pickLimit` — **틀은 그대로**), `presentation/pages/featured_posts_page.dart`, `presentation/widgets/post_row.dart`, `presentation/viewmodels/{featured_posts_view_model,instagram_pick_view_model}.dart`, `creator_profile_setup_page.dart`의 `대표 게시물 n / 4` 줄
+- Modify: `app/lib/features/featured_posts/domain/featured_post.dart`(`FeaturedPostLimits.maxPosts = 3`, `FeaturedPost.hidden`), `data/api_featured_posts_repository.dart`, `presentation/featured_posts_text.dart`(숫자를 `FeaturedPostLimits.maxPosts`에서 만든다: `intro`, `counter`, `pickRule`, `pickLimit` — **틀은 그대로**), `presentation/pages/featured_posts_page.dart`, `presentation/widgets/post_row.dart`, `presentation/viewmodels/{featured_posts_view_model,instagram_pick_view_model}.dart`, `creator_profile_setup_page.dart`의 `대표 게시물 n / 4` 줄
 - Test: `app/test/features/featured_posts/…`(숫자 4를 박은 기존 시험을 상수 기준으로 고친다)
 
 **Interfaces:**

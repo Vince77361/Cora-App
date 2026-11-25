@@ -108,7 +108,7 @@
 ## 3. R12 대표 게시물 기본 3개
 
 ### 3.1 현행
-- 한도 4: 서버 `MAX_FEATURED_POSTS = 4` [코드: `api/src/creators/featured-post-rules.ts:3`, 검사 `:37-39`, DTO `dto/replace-featured-posts.dto.ts:85-87`], 앱 `FeaturedPost.maxPosts = 4` [코드: `app/lib/features/featured_posts/domain/featured_post.dart:81`].
+- 한도 4: 서버 `MAX_FEATURED_POSTS = 4` [코드: `api/src/creators/featured-post-rules.ts:3`, 검사 `:37-39`, DTO `dto/replace-featured-posts.dto.ts:85-87`], 앱 `FeaturedPostLimits.maxPosts = 4` [코드: `app/lib/features/featured_posts/domain/featured_post.dart:80-81`].
 - 숫자가 박힌 문구 [코드: `app/lib/features/featured_posts/presentation/featured_posts_text.dart:5,14,30,50`]: `가게 사장님에게 가장 먼저 보여요. 최대 4개, 언제든 바꿀 수 있어요.`, `{n} / 4`, `대표 게시물로 보여줄 것만 골라요. 최대 4개예요.`, `대표 게시물은 4개까지예요. {n}개만 더 고를 수 있어요.`
 - 카드가 쓰는 곳: 사장님 전체 둘러보기·브랜드 01 카드(최대 4개 넘겨 보기), 첫 장 사본(하트·대화) [개정1119 7.5]. 카드 재료 `CreatorCardSource.posts` [코드: `api/src/creators/dto/creator-card-source.ts`].
 
@@ -128,7 +128,7 @@
   - 본인 목록 `GET /creators/me/featured-posts`는 4번째도 내려 주고 `FeaturedPostModel`에 `hidden: boolean`(순서 > 한도)을 더한다.
   - 앱 대표 게시물 화면: 4번째 줄은 흐리게 보이고 줄 아래 `[제안] 이제 3개까지만 보여요. 하나를 빼 주세요.`. 4개인 동안 `저장하기`는 꺼진다. 줄 시트(빼기·교체·맨 앞으로)는 지금처럼 쓴다.
   - 인스타에서 고르기 한도는 `max(0, 3 − 지금 개수)`.
-- 앱: `FeaturedPost.maxPosts = 3`, 위 네 문구의 숫자를 상수에서 만든다(예: `'$count / ${FeaturedPost.maxPosts}'`). 개정1119 7장과 공통 16장의 "4개"는 Task 12가 "3개"로 고친다.
+- 앱: `FeaturedPostLimits.maxPosts = 3`, 위 네 문구의 숫자를 상수에서 만든다(예: `'$count / ${FeaturedPostLimits.maxPosts}'`). 개정1119 7장과 공통 16장의 "4개"는 Task 12가 "3개"로 고친다.
 - 사장님 카드의 진행 막대·`대표 게시물 {i} / {n}`은 게시물 수를 따르므로 따로 고칠 것이 없다 [코드: `featured_post_viewer.dart`].
 - 유료 10개(R12)는 하지 않는다(9장). 그때는 한도가 사람마다 달라지므로 서버가 본인 목록에 한도를 함께 내려 주는 개정이 필요하다 [추정].
 
