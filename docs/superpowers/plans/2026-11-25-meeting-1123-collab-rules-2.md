@@ -49,8 +49,8 @@ Task 1, 2, 3, 4, 5, 6, 7(e2e·db 시험, 마이그레이션). 허락 전에는 S
 | `api/src/conversations/system-lines.ts`(`SystemCode`, `SYSTEM_CODES`) | `OFFER_SENT`, `OFFER_VERSION`, `OFFER_ENDED` | (다) `OPERATOR_NOTE` | 목록 두 곳에 줄만 더한다. 먼저 들어간 쪽 뒤에(설계 8.1 K3) |
 | `api/src/ops/ops.repository.ts`(`readConversation`), `ops.service.ts`(`showConversation`) | 멤버 기준으로, `offerId` 출력 | (다) `post-note`, 감사 `operator_id` | (다) 설계 K2가 이 함수 수정을 (가) 몫으로 정했다. 같은 세션에서 동시에 고치지 않는다 |
 | `api/src/conversations/message-notifier.ts` | `collaborationId` null 처리 | (다) `OPERATOR_NOTE` 푸시 | 서로 다른 줄. 순서대로 |
-| `api/src/stores/*`(모델·`PATCH`), `stores` 마이그레이션 | `reservation_required` | (나) 지역 "전국", 사진 두 장 등 | 각자 새 마이그레이션 파일. 같은 DTO 파일은 줄만 더한다 |
-| 앱 A3 `store_onboarding/presentation/pages/store_page_preview_page.dart`(또는 `store_edit_page.dart`), D2 `store_browse/presentation/pages/store_detail_page.dart` | 예약 스위치·안내 한 줄 | (나) 가게 상세·프로필 개편 | 동시에 실행하지 않는다. 뒤에 실행하는 계획이 앞의 변경 위에 얹는다(설계 8.2) |
+| `api/src/stores/stores.service.ts` | 가게 모델 변환과 `update`(`PATCH`)에 `reservationRequired`(T6) | (나) T2: 사본 `regionTier`(`:92-101`) 삭제, `listPublished`(`:499-511`) 공용 함수 사용 | 같은 파일의 다른 함수. 줄 단위 병합만, 뒤에 실행하는 계획이 앞의 변경 위에 얹는다. (나)는 `stores` 테이블·가게 DTO를 고치지 않는다(탐색·프로필 Ruling 4) |
+| 앱 `store_browse/**` | D2 `presentation/pages/store_detail_page.dart`에 예약 안내 한 줄(T10) | (나) T6: `presentation/viewmodels/my_region.dart` | 같은 폴더의 다른 파일. 충돌 없음. A3(`store_onboarding/**`)와 D2 화면은 (나)가 고치지 않는다(설계 8.2) |
 | `api/src/app-config/*` | `notices.collaborationDisclaimer` | 계획 1(`deliveryConfirmationEnabled`) | 줄만 더한다 |
 | 앱 `features/chat/**` | 오퍼 방 | (다)는 앱을 고치지 않음 | |
 
@@ -257,7 +257,7 @@ Task 1, 2, 3, 4, 5, 6, 7(e2e·db 시험, 마이그레이션). 허락 전에는 S
 - Modify: `app/lib/features/store_onboarding/domain/my_store.dart`, `store_onboarding/data/api_store_repository.dart`, `store_onboarding/presentation/pages/store_page_preview_page.dart`(또는 고치기 화면 `store_edit_page.dart` — A3의 다른 칸을 고치는 곳과 같은 곳)에 스위치 줄 "예약이 필요한 가게예요", `app/lib/features/store_browse/presentation/pages/store_detail_page.dart`(D2 안내 한 줄), `app/lib/features/collaboration/presentation/collaboration_text.dart`(A7 "방문하고 촬영하기" 아래: 예약 안내가 있으면 그것, 식사권 안내와 함께면 두 줄)
 - Test: `app/test/features/store_onboarding/*`, `app/test/features/store_browse/*`, `app/test/features/collaboration/collaboration_text_test.dart`
 
-**(나) 묶음과 겹침:** A3·D2 파일은 (나)의 개편 대상이다. (나) 계획이 같은 세션에서 돌고 있으면 멈추고 조율 세션에 묻는다(설계 8.2).
+**(나) 묶음과 겹침:** 없다. (나)는 A3·D2 화면을 고치지 않고 같은 `store_browse` 폴더의 `viewmodels/my_region.dart`만 고친다(설계 8.2, 교차 검토 M-16). 멈추고 물을 필요가 없다.
 
 - [ ] **Step 1** 시험:
   - `testWidgets('lets the owner switch reservation required on and off')`

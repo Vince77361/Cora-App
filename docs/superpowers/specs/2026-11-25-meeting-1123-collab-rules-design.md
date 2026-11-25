@@ -431,7 +431,7 @@ ALTER TYPE "offer_end_reason" ADD VALUE 'BLOCKED';
 - 사장님: A3 가게 페이지(고치기)에 스위치 줄 "예약이 필요한 가게예요" [제안].
 - 크리에이터: D2 가게 상세의 방문 정보 아래, A7의 "방문하고 촬영하기" 단계 아래 글에 "예약이 필요한 가게예요. 방문 전에 가게에 예약해 주세요." [제안]. A7은 협업 모델에 `store.reservationRequired`를 더해 읽는다.
 - Ruling R17: **예약 필수는 가게의 켜고 끄는 값 하나와 안내 한 줄** — 회의가 "그냥 예약하라고 안내"로 정했고 예약 기능을 만들지 않는다 — 틀리면 값 하나와 줄 하나.
-- A3·D2는 (나) 묶음의 화면이다. 8장의 겹침 표를 따른다.
+- A3·D2 화면은 (나) 묶음이 고치지 않는다(8.2). 겹치는 것은 `stores.service.ts`의 다른 함수뿐이다.
 
 ---
 
@@ -453,10 +453,19 @@ ALTER TYPE "offer_end_reason" ADD VALUE 'BLOCKED';
 | 운영자 메일 | 제목 "납품 확인에 이의가 제기됐어요. 확인해 주세요." 본문 `협업 ID` | 관리자 웹 링크를 본문에 넣는 일은 (다) |
 | 순서 | 계획 1이 `resolve-delivery`를 만든다 | (다)의 버튼은 계획 1 뒤에 연결한다. 먼저 하면 명령이 없다는 오류를 보이는 자리만 둔다 |
 
-### 8.2 (나)와 겹치는 곳
+### 8.2 (나)와 겹치는 곳 (2026-11-25 교차 검토 M-16으로 고침)
 
-| 파일·화면 | (가)가 하는 일 | (나)가 하는 일 | 규칙 |
+처음 판은 (나)가 `stores` 테이블과 A3·D2 화면을 고친다고 가정했다. (나) 설계·계획을 다시 보니 (나)는 `stores` **테이블**과 가게 DTO를 고치지 않고(탐색·프로필 Ruling 4: 가게에는 "지역 상관없음"이 없다), D2·A3 **화면**도 고치지 않는다. 실제 겹침은 아래 둘뿐이라 "멈추고 묻기"가 필요 없다.
+
+| 파일 | (가)가 하는 일 | (나)가 하는 일 | 규칙 |
 |---|---|---|---|
+| `api/src/stores/stores.service.ts` | 계획 2 T6: 가게 모델 변환과 `update`(`PATCH`)에 `reservationRequired` | (나) T2: 사본 `regionTier`(`:92-101`)를 지우고 `listPublished`(`:499-511`)가 공용 함수를 쓰게 함 | 같은 파일의 다른 함수. 줄 단위 병합만. 뒤에 실행하는 계획이 앞의 변경 위에 얹는다 |
+| `app/lib/features/store_browse/**` | 계획 2 T10: D2 `presentation/pages/store_detail_page.dart`에 예약 안내 한 줄 | (나) T6: `presentation/viewmodels/my_region.dart`(전국이면 null) | 같은 기능 폴더의 다른 파일. 충돌 없음 |
+| `stores` 테이블·마이그레이션 | 계획 2 T1: `reservation_required` | 없음 | — |
+| A3 `store_onboarding/**` | 계획 2 T10: 예약 스위치 줄 | 없음 | — |
+| 크리에이터 상세 B5 | 하지 않음 | (나) | — |
+
+---|---|---|---|
 | `stores` 테이블·가게 모델(`api/src/stores/dto/*`) | `reservation_required` 칸과 API 필드 `reservationRequired` | 지역 "전국"(R6), 사진 두 장 카드(R13) 등 | 같은 마이그레이션 파일을 쓰지 않는다. 각자 새 마이그레이션 |
 | A3 `app/lib/features/store_onboarding/presentation/pages/store_page_preview_page.dart`(또는 `store_edit_page.dart`) | 예약 스위치 줄 하나 | (나)의 프로필 개편 | 뒤에 실행하는 계획이 앞의 변경 위에 얹는다. 동시에 실행하지 않는다 |
 | D2 `app/lib/features/store_browse/presentation/pages/store_detail_page.dart` | 예약 안내 한 줄, 납품일 줄(받은 오퍼에서 연 경우) | 가게 상세 개편(R9·R13) | 같음 |
