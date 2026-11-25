@@ -316,7 +316,7 @@
 ### Task 10: 앱 — A7·S19 납품 확인 상태, 확인 버튼, 이의 시트
 
 **Files:**
-- Modify: `app/lib/features/collaboration/domain/collaboration.dart`(`Delivery` 값, `deliveryConfirmationEnabled`), `data/api_collaboration_repository.dart`(`confirmDelivery`, `disputeDelivery`), `domain/collaboration_repository.dart`, `presentation/collaboration_text.dart`(제출 단계 아래 글, `activeRowSubtitle`의 제공 혜택만 확인 대기), `presentation/store_collaboration_text.dart`, `pages/collaboration_page.dart`, `pages/store_collaboration_page.dart`, 관련 뷰모델
+- Modify: `app/lib/features/collaboration/domain/collaboration.dart`(`Delivery` 값, `deliveryConfirmationEnabled`), `data/api_collaboration_repository.dart`(`confirmDelivery`, `disputeDelivery`), `domain/collaboration_repository.dart`, `presentation/collaboration_text.dart`(제출 단계 아래 글, `activeRowSubtitle`의 제공 혜택만 확인 대기와 납품 이의 멈춤 — 설계 4.6, R22), `presentation/store_collaboration_text.dart`, `pages/collaboration_page.dart`, `pages/store_collaboration_page.dart`, 관련 뷰모델
 - Create: `presentation/widgets/delivery_box.dart`(S19 상자), `presentation/widgets/delivery_dispute_sheet.dart`
 - Test: `app/test/features/collaboration/{collaboration_text_test,collaboration_page_test,store_collaboration_page_test,api_collaboration_repository_test}.dart`, `fake_collaboration_repository.dart`
 
@@ -326,6 +326,8 @@
   - `test('says the creator is waiting for the owner with the auto confirm time')`
   - `test('says the owner confirmed or it was confirmed automatically')`
   - `test('says the team is checking when the delivery is disputed')`
+  - `test('says the team is checking in the tab row for a collaboration halted by a delivery dispute')`
+  - `test('keeps checking the count in the tab row for a collaboration halted for another reason')`
   - `test('shows waiting for the owner instead of counting for a voucher only collaboration')`
   - `testWidgets('shows the owner the delivery box with the link and two buttons while pending')`
   - `testWidgets('confirms the delivery and hides the box')`
