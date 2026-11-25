@@ -47,7 +47,7 @@
 | 파일·인터페이스 | 이 계획 | 겹치는 계획 | 규칙 |
 |---|---|---|---|
 | `api/src/offers/offers.service.ts`, `offers.repository.ts`, `dto/*version*` | 판본 날짜 칸, 수락 검사 | (가) 계획 2(방 열기·읽음) | 이 계획 먼저. 계획 2는 이 계획이 끝난 뒤 |
-| `api/src/ops/commands/command-specs.ts`, `ops.service.ts`, `ops-format.ts` | `resolve-delivery`, `resume` 거절, `show` 한 줄 | (다) 관리자 웹(`post-note`, 운영자 칸) | 같은 세션에서 동시에 고치지 않는다. 먼저 들어간 쪽 뒤에 이어 쓴다. (다)의 "납품 인정/불인정" 버튼은 이 계획의 명령을 부른다(설계 8.1) |
+| `api/src/ops/commands/command-specs.ts`, `ops.service.ts`, `ops-format.ts`, `ops.runner.ts`(`dispatch` switch `:79-125`) | `resolve-delivery`(명세 + `dispatch`의 `case`), `resume`의 이의 거절·확인 대기 재개, `show` 한 줄 | (나) 탐색·프로필 T4(`clear-creator-text`, `target`에 `user`), (다) 관리자 웹 T4·T8(`post-note`, 운영자 칸, `OpsActor`·`execute` 모양) | **세 계획이 같은 `dispatch` switch와 명세 배열을 고친다.** 같은 시각에 고치지 않는다. 먼저 들어간 쪽 뒤에 이어 쓴다. (다)가 `OpsActor` 모양을 바꾸면 이 계획의 새 메서드도 그 모양을 받는다. (다)의 "납품 인정/불인정" 버튼은 이 계획의 명령을 부른다(설계 8.1) |
 | `api/src/notifications/notification-catalog.ts` | 새 종류 둘 | (다) `OPERATOR_NOTE` 푸시 | 목록에 줄만 더한다 |
 | `api/src/settlements/job-keys.ts`(`haltJobKeys`) | 자동 확인 키 추가 | 없음 | |
 | `api/src/app-config/*`(`GET /config`) | `deliveryConfirmationEnabled` | (가) 계획 2(면책 문구) | 줄만 더한다 |
@@ -253,7 +253,7 @@
 ### Task 7: 서버 — 운영 명령 `resolve-delivery`와 보관함 사유
 
 **Files:**
-- Modify: `api/src/ops/commands/command-specs.ts`(`resolve-delivery`: `--collaboration`, `--decision confirm|reject`, `--reason`), `ops.service.ts`(confirm: 확인 행 `CONFIRMED(OPERATOR)` + `HALTED → COUNTING` + `rescheduleCounting`, 제공 혜택만은 `HALTED → SETTLED` + `onEnded`; reject: 기존 `forceRefund` 길, 제공 혜택만은 돈 없이 `REFUNDED` + `onEnded`; `resume`은 사유가 `DELIVERY_DISPUTED`면 거절; `resume`이 `COUNTING`으로 돌아갈 때 확인 행이 `PENDING`이면 설계 4.3.1 ③: 제공 혜택만은 `countingEndsAt` 검사(`ops.service.ts:168-175`)를 요구하지 않고, 같은 트랜잭션에서 `confirm_due_at = max(원래, 지금 + 24h)`, 커밋 뒤 자동 확인 작업 재등록, 돈 있는 오퍼는 `rescheduleCounting`이 정산 작업을 `max(지금, countingEndsAt, 새 confirm_due_at)`에), `ops-format.ts`(`show`에 납품 줄), `api/src/keep/keep-rules.ts`(+spec: `EndedCollaboration`에 `deliveryStatus: DeliveryStatus | null`, 가게 `REFUNDED`이고 `deliveryStatus = DISPUTED`면 `HALTED_REFUND`. 설계 R19 — 협업의 `haltedReason`은 `forceRefund`가 종료 갱신에서 지우므로(`ops.service.ts:395-400`) 쓰지 않는다), `keep/keep.repository.ts`(`findCollaboration` `:87-102`의 select에 확인 행 상태), `keep/collaboration-endings.service.ts`(`deliveryStatus`를 넘김). reject는 확인 행을 `DISPUTED`로 둔다
+- Modify: `api/src/ops/commands/command-specs.ts`(`resolve-delivery`: `--collaboration`, `--decision confirm|reject`, `--reason`), `api/src/ops/ops.runner.ts`(`dispatch` switch `:79-125`에 `case 'resolve-delivery'` — 명세만 더하면 "모르는 명령이에요"로 거절된다. 보안 로그 `target`(`:35-42`)은 이미 `collaboration`을 읽으므로 고치지 않는다 [코드]), `ops.service.ts`(confirm: 확인 행 `CONFIRMED(OPERATOR)` + `HALTED → COUNTING` + `rescheduleCounting`, 제공 혜택만은 `HALTED → SETTLED` + `onEnded`; reject: 기존 `forceRefund` 길, 제공 혜택만은 돈 없이 `REFUNDED` + `onEnded`; `resume`은 사유가 `DELIVERY_DISPUTED`면 거절; `resume`이 `COUNTING`으로 돌아갈 때 확인 행이 `PENDING`이면 설계 4.3.1 ③: 제공 혜택만은 `countingEndsAt` 검사(`ops.service.ts:168-175`)를 요구하지 않고, 같은 트랜잭션에서 `confirm_due_at = max(원래, 지금 + 24h)`, 커밋 뒤 자동 확인 작업 재등록, 돈 있는 오퍼는 `rescheduleCounting`이 정산 작업을 `max(지금, countingEndsAt, 새 confirm_due_at)`에), `ops-format.ts`(`show`에 납품 줄), `api/src/keep/keep-rules.ts`(+spec: `EndedCollaboration`에 `deliveryStatus: DeliveryStatus | null`, 가게 `REFUNDED`이고 `deliveryStatus = DISPUTED`면 `HALTED_REFUND`. 설계 R19 — 협업의 `haltedReason`은 `forceRefund`가 종료 갱신에서 지우므로(`ops.service.ts:395-400`) 쓰지 않는다), `keep/keep.repository.ts`(`findCollaboration` `:87-102`의 select에 확인 행 상태), `keep/collaboration-endings.service.ts`(`deliveryStatus`를 넘김). reject는 확인 행을 `DISPUTED`로 둔다
 - Test: `api/src/ops/ops.service.spec.ts`, `api/test/ops.e2e-spec.ts`, `api/src/keep/keep-rules.spec.ts`, `api/test/keep-endings.e2e-spec.ts`
 
 - [ ] **Step 1** 시험:
@@ -267,6 +267,7 @@
   - `it('schedules the settle job no earlier than the extended confirmation deadline when fixed cash resumes')`
   - `it('records the decision in the audit log and the ledger only once when run twice')`
   - `it('shows the delivery confirmation line in show')`
+  - `it('runs resolve-delivery through OpsRunner.execute and logs the collaboration as the target')`(`ops.e2e-spec.ts`의 새 시험은 모두 `OpsRunner.execute`를 거쳐 부른다. 서비스 메서드를 바로 부르지 않는다)
   - `it('maps a store refund after a delivery dispute to HALTED_REFUND')` — **e2e로** 쓴다(`keep-endings.e2e-spec.ts`, 고정 현금 협업): 링크 제출 → 사장님 이의 → `yarn ops resolve-delivery --decision reject`(안에서 `forceRefund` 길을 실제로 지남) → 양쪽 보관함 줄의 사유가 `HALTED_REFUND`. 같은 이름의 `keep-rules.spec.ts` 단위 시험은 규칙 표만 본다. 제공 혜택만 협업의 reject도 같은 사유인지 한 줄 더 본다
   - `it('maps a force refund of a disputed delivery to HALTED_REFUND')`(운영자가 `force-refund`를 바로 쓴 경우, e2e)
   - `it('keeps MISSED_DEADLINE for an unsubmitted refund')`(기존 동작 회귀, `keep-rules.spec.ts`)
