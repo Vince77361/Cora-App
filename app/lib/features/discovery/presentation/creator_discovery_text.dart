@@ -27,6 +27,19 @@ abstract final class CreatorDiscoveryTexts {
   /// 카드의 접근성 이름(캔버스 `aria-label`).
   static String cardLabel(String name) => '$name 오퍼 상세 보기';
 
+  // 캔버스 밖(2026-11-25 설계 6장): 가게 둘을 한 화면에 보이는 짝 카드의 문구.
+  static const pairBadge = '마음에 드는 가게를 눌러 보세요';
+  static const pairLabel = '가게 두 곳';
+  static const pairHalfHint = '두 번 눌러 가게 자세히 보기';
+
+  /// 짝 카드 반쪽의 접근성 이름. `{가게 이름}, {보상 줄}` 뒤에 다른 시·도면 `, {시·도}`를 붙인다.
+  static String pairHalfLabel(StoreCard card) => [
+    card.store.name,
+    if (card.rewardLine != null && card.rewardLine!.isNotEmpty)
+      card.rewardLine!,
+    if (card.otherSido != null) card.otherSido!,
+  ].join(', ');
+
   /// 캔버스 밖: 이미 지원했거나 오퍼가 온 가게를 오른쪽으로 밀었을 때(서버 409). 지원했다고 말하지 않는다.
   static const alreadyAppliedToast = '이미 지원한 가게예요.';
 
