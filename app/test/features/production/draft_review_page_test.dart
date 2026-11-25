@@ -8,6 +8,7 @@ import 'package:cora/features/production/domain/production_repository.dart';
 import 'package:cora/features/production/presentation/draft_arrival.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../support/load_app_fonts.dart';
 import 'draft_fixtures.dart';
@@ -692,4 +693,40 @@ void main() {
       handle.dispose();
     });
   });
+
+  testWidgets(
+    'reloads to the new version when arriving from an upload while the page was already open',
+    (tester) async {
+      // 13fix 실제 확인: 검토에서 `새 버전 올리기`로 올리고 돌아오면(go) 검토 화면이 그대로 남아 이전 판본이 보이고
+      // 도착 안내가 없었다.
+      final rig = await pumpReview(tester);
+      expect(find.text('영상 v2 · 파일 #A12 검토'), findsOneWidget);
+
+      rig.repo.versions['draft-3'] = draftVersion(
+        id: 'draft-3',
+        version: 3,
+        pieces: [videoPiece(code: 'A30')],
+      );
+      rig.repo.overview = draftOverview(
+        versions: [
+          for (final v in [1, 2, 3])
+            DraftVersionSummary(
+              id: 'draft-$v',
+              version: v,
+              submittedAt: DateTime.utc(2026, 11, 20 + v, 4),
+              approvedAt: null,
+              fileCodes: const ['A12'],
+            ),
+        ],
+      );
+      GoRouter.of(tester.element(find.byType(Scaffold).first)).go(
+        '/collaborations/$draftCollabId/drafts',
+        extra: const DraftArrival(3),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('영상 v3 · 파일 #A30 검토'), findsOneWidget);
+      expect(find.textContaining('초안 v3을 올렸어요'), findsOneWidget);
+    },
+  );
 }

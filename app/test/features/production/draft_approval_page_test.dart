@@ -1,5 +1,6 @@
 import 'package:cora/core/theme/cora_theme.dart';
 import 'package:cora/features/collaboration/domain/collaboration.dart';
+import 'package:cora/features/production/domain/draft_comment.dart';
 import 'package:cora/features/production/domain/draft_overview.dart';
 import 'package:cora/features/production/domain/draft_version.dart';
 import 'package:cora/features/production/domain/production_repository.dart';
@@ -295,6 +296,39 @@ void main() {
     expect(_adSwitch, findsNothing);
     expect(find.bySemanticsLabel('이 판본(v1) 게시 승인'), findsNothing);
   });
+
+  testWidgets(
+    'keeps the allow-extra button above the fixed bottom bar at the end of a long page',
+    (tester) async {
+      final rig = ReviewRig();
+      rig.repo.overview = draftOverview(canAllowExtra: true);
+      rig.repo.versions['draft-2'] = draftVersion(
+        comments: [
+          for (var i = 0; i < 12; i++)
+            DraftComment(
+              id: 'many-$i',
+              authorName: '모아 스튜디오',
+              authorRole: CollaborationRole.commissioner,
+              createdAt: DateTime.utc(2026, 11, 22, 1, i),
+              mine: true,
+              anchor: Anchor.second(1, i + 1),
+              text: '댓글 ${i + 1}',
+            ),
+        ],
+      );
+      await pumpReview(tester, rig: rig, role: _brand);
+
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(0, -3000),
+      );
+      await tester.pumpAndSettle();
+
+      final button = tester.getRect(find.text('수정 한 번 더 허용'));
+      final bar = tester.getRect(find.text('광고 표시를 확인했어요'));
+      expect(button.bottom, lessThanOrEqualTo(bar.top));
+    },
+  );
 
   testWidgets('shows the exhausted message and the brand allow-extra action', (
     tester,

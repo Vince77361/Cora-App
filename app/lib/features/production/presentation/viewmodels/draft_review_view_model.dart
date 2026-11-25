@@ -253,9 +253,19 @@ class DraftReviewViewModel extends AsyncNotifier<DraftReviewState> {
     await _reloadOverview();
   }
 
+  /// 편을 처음 열 때 고르는 댓글. 처음 보이는 곳(카드뉴스는 1장, 블로그는 본문, 영상은 0초)의 댓글만 고른다. 다른 장의
+  /// 댓글이 선택색으로 보이면 입력란(`1번째 장에 댓글 남기기`)과 어긋난다. 영상은 장소가 시간 축이라 첫 댓글이다.
   static String? _firstComment(DraftVersion v, int pieceIndex) {
+    final kind = v.pieceAt(pieceIndex)?.kind;
     for (final c in v.comments) {
-      if (c.anchor.pieceIndex == pieceIndex) return c.id;
+      if (c.anchor.pieceIndex != pieceIndex) continue;
+      final shownFirst = switch (kind) {
+        DraftPieceKind.images =>
+          c.anchor.kind == AnchorKind.cardImage && c.anchor.position == 1,
+        DraftPieceKind.blog => c.anchor.kind == AnchorKind.blogBody,
+        _ => true,
+      };
+      if (shownFirst) return c.id;
     }
     return null;
   }

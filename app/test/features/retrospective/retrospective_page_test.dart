@@ -6,6 +6,7 @@ import 'package:cora/features/retrospective/domain/retro_chip.dart';
 import 'package:cora/features/retrospective/domain/retrospective.dart';
 import 'package:cora/features/retrospective/domain/retrospective_repository.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/load_app_fonts.dart';
@@ -409,13 +410,26 @@ void main() {
   });
 
   testWidgets('does not overflow at 1.3x text scale', (tester) async {
+    // 13b 실제 값: 긴 이름(시험 크리에이터 케이)이 `게시 완료`와 한 줄에 놓여 낱글자로 꺾이고, 머리의 안내가 `…`로 잘렸다.
     await pumpRetro(
       tester,
       smallPhoneLargeText: true,
+      collab: settledCollaboration(name: '시험 크리에이터 케이'),
       repo: FakeRetrospectiveRepository(mine: savedRetrospective()),
     );
 
     expect(tester.takeException(), isNull);
     expect(find.text('새 제안 만들기'), findsOneWidget);
+
+    // 머리의 안내는 잘리지 않고 다 보인다.
+    final note = tester.renderObject<RenderParagraph>(
+      find.text('상대에게 보이지 않는 회고'),
+    );
+    expect(note.didExceedMaxLines, isFalse);
+
+    // 이름은 `게시 완료`와 겹치지 않는다: 글자가 크면 `게시 완료`가 이름 아래로 내려간다.
+    final name = tester.getRect(find.text('시험 크리에이터 케이'));
+    final published = tester.getRect(find.text('게시 완료'));
+    expect(published.top, greaterThanOrEqualTo(name.bottom));
   });
 }

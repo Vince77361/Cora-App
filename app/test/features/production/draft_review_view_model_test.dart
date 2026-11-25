@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cora/core/time/clock.dart';
 import 'package:cora/features/collaboration/domain/collaboration.dart';
+import 'package:cora/features/production/domain/draft_comment.dart';
 import 'package:cora/features/production/domain/production_repository.dart';
 import 'package:cora/features/production/presentation/viewmodels/draft_review_view_model.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -49,4 +50,46 @@ void main() {
       expect(state.version!.id, 'draft-1');
     },
   );
+
+  group('first selected comment', () {
+    DraftComment onImage(String id, int image) => DraftComment(
+      id: id,
+      authorName: '모아 스튜디오',
+      authorRole: CollaborationRole.commissioner,
+      createdAt: DateTime.utc(2026, 11, 22, 1),
+      mine: false,
+      anchor: Anchor.cardImage(1, image),
+      text: '$image장 댓글',
+    );
+
+    Future<DraftReviewState> open(List<DraftComment> comments) async {
+      final repo = FakeProductionRepository();
+      repo.versions['draft-2'] = draftVersion(
+        pieces: [imagesPiece()],
+        comments: comments,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          productionRepositoryProvider.overrideWithValue(repo),
+          clockProvider.overrideWithValue(FakeClock()),
+          draftViewerRoleProvider.overrideWithValue(CollaborationRole.creator),
+        ],
+      );
+      addTearDown(container.dispose);
+      const args = DraftReviewArgs(collaborationId: draftCollabId);
+      container.listen(draftReviewViewModelProvider(args), (_, _) {});
+      return container.read(draftReviewViewModelProvider(args).future);
+    }
+
+    test('selects a comment on the image being shown first', () async {
+      final state = await open([onImage('c2', 2), onImage('c1', 1)]);
+      expect(state.image, 1);
+      expect(state.selectedComment?.id, 'c1');
+    });
+
+    test('selects nothing when the shown image has no comment', () async {
+      final state = await open([onImage('c2', 2), onImage('c3', 3)]);
+      expect(state.selectedComment, isNull);
+    });
+  });
 }

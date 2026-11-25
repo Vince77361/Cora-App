@@ -67,6 +67,12 @@ class DraftReviewPage extends ConsumerWidget {
     final piece = state?.piece;
     final version = state?.version;
     final overview = state?.overview;
+    // 검토에서 `새 버전 올리기`로 올리고 돌아오면 이 화면이 그대로 남아(go가 같은 화면을 다시 쓴다) 이전 판본을 보인다.
+    // 도착한 판본이 읽어 둔 것보다 새로우면 한 번 다시 읽는다. 다시 읽으면 조건이 거짓이 되어 되풀이되지 않는다.
+    final shown = version?.version;
+    if (arrival != null && shown != null && shown < arrival!.version) {
+      Future.microtask(() => ref.invalidate(provider));
+    }
     // 알림처럼 판본 id만으로 열었으면 판본이 알려 준 협업 id를 쓴다.
     final collabId = state?.collaborationId ?? collaborationId;
     final title = piece != null && version != null

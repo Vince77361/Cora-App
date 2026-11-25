@@ -189,10 +189,11 @@ class _Header extends StatelessWidget {
                 ),
               ),
             ),
-            const Spacer(),
-            Flexible(
+            // Spacer와 Flexible은 남은 폭을 반씩 나눠 글자가 크면 안내가 `…`로 잘렸다. 안내가 남은 폭을 다 쓰게 한다.
+            Expanded(
               child: Text(
                 RetroTexts.privateNote,
+                textAlign: TextAlign.end,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: canvasText(12, FontWeight.w400, c.textSecondary),
@@ -201,6 +202,54 @@ class _Header extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 이름과 `게시 완료`(캔버스: 한 줄, 글자 기준선 맞춤). 글자가 커지면(1.15배 넘게) 긴 이름이 낱글자로 꺾이므로
+/// `게시 완료`를 이름 아래로 내려 이름이 폭을 다 쓰게 한다. 색·크기·간격은 그대로다.
+class _NameLine extends StatelessWidget {
+  const _NameLine({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final nameText = Semantics(
+      header: true,
+      child: Text(
+        name,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: canvasText(
+          24,
+          FontWeight.w900,
+          c.text,
+          spacingEm: -0.04,
+          height: 1.3,
+        ),
+      ),
+    );
+    final published = Text(
+      RetroTexts.published,
+      style: canvasText(12, FontWeight.w400, c.textSecondary),
+    );
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.15) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 4,
+        children: [nameText, published],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      spacing: 8,
+      children: [
+        Expanded(child: nameText),
+        published,
+      ],
     );
   }
 }
@@ -248,38 +297,7 @@ class _Content extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      spacing: 8,
-                      children: [
-                        Expanded(
-                          child: Semantics(
-                            header: true,
-                            child: Text(
-                              co.counterpartName,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: canvasText(
-                                24,
-                                FontWeight.w900,
-                                c.text,
-                                spacingEm: -0.04,
-                                height: 1.3,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Text(
-                          RetroTexts.published,
-                          style: canvasText(
-                            12,
-                            FontWeight.w400,
-                            c.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
+                    _NameLine(name: co.counterpartName),
                     const SizedBox(height: 10),
                     ExcludeSemantics(
                       child: DecoratedBox(
