@@ -253,8 +253,8 @@
 ### Task 7: 서버 — 운영 명령 `resolve-delivery`와 보관함 사유
 
 **Files:**
-- Modify: `api/src/ops/commands/command-specs.ts`(`resolve-delivery`: `--collaboration`, `--decision confirm|reject`, `--reason`), `ops.service.ts`(confirm: 확인 행 `CONFIRMED(OPERATOR)` + `HALTED → COUNTING` + `rescheduleCounting`, 제공 혜택만은 `HALTED → SETTLED` + `onEnded`; reject: 기존 `forceRefund` 길, 제공 혜택만은 돈 없이 `REFUNDED` + `onEnded`; `resume`은 사유가 `DELIVERY_DISPUTED`면 거절; `resume`이 `COUNTING`으로 돌아갈 때 확인 행이 `PENDING`이면 설계 4.3.1 ③: 제공 혜택만은 `countingEndsAt` 검사(`ops.service.ts:168-175`)를 요구하지 않고, 같은 트랜잭션에서 `confirm_due_at = max(원래, 지금 + 24h)`, 커밋 뒤 자동 확인 작업 재등록, 돈 있는 오퍼는 `rescheduleCounting`이 정산 작업을 `max(지금, countingEndsAt, 새 confirm_due_at)`에), `ops-format.ts`(`show`에 납품 줄), `api/src/keep/keep-rules.ts`(+spec: 멈춤 사유 `DELIVERY_DISPUTED`로 끝난 가게 `REFUNDED` → `HALTED_REFUND`), `keep/collaboration-endings.service.ts`(입력에 `haltedReason`)
-- Test: `api/src/ops/ops.service.spec.ts`, `api/test/ops.e2e-spec.ts`, `api/src/keep/keep-rules.spec.ts`
+- Modify: `api/src/ops/commands/command-specs.ts`(`resolve-delivery`: `--collaboration`, `--decision confirm|reject`, `--reason`), `ops.service.ts`(confirm: 확인 행 `CONFIRMED(OPERATOR)` + `HALTED → COUNTING` + `rescheduleCounting`, 제공 혜택만은 `HALTED → SETTLED` + `onEnded`; reject: 기존 `forceRefund` 길, 제공 혜택만은 돈 없이 `REFUNDED` + `onEnded`; `resume`은 사유가 `DELIVERY_DISPUTED`면 거절; `resume`이 `COUNTING`으로 돌아갈 때 확인 행이 `PENDING`이면 설계 4.3.1 ③: 제공 혜택만은 `countingEndsAt` 검사(`ops.service.ts:168-175`)를 요구하지 않고, 같은 트랜잭션에서 `confirm_due_at = max(원래, 지금 + 24h)`, 커밋 뒤 자동 확인 작업 재등록, 돈 있는 오퍼는 `rescheduleCounting`이 정산 작업을 `max(지금, countingEndsAt, 새 confirm_due_at)`에), `ops-format.ts`(`show`에 납품 줄), `api/src/keep/keep-rules.ts`(+spec: `EndedCollaboration`에 `deliveryStatus: DeliveryStatus | null`, 가게 `REFUNDED`이고 `deliveryStatus = DISPUTED`면 `HALTED_REFUND`. 설계 R19 — 협업의 `haltedReason`은 `forceRefund`가 종료 갱신에서 지우므로(`ops.service.ts:395-400`) 쓰지 않는다), `keep/keep.repository.ts`(`findCollaboration` `:87-102`의 select에 확인 행 상태), `keep/collaboration-endings.service.ts`(`deliveryStatus`를 넘김). reject는 확인 행을 `DISPUTED`로 둔다
+- Test: `api/src/ops/ops.service.spec.ts`, `api/test/ops.e2e-spec.ts`, `api/src/keep/keep-rules.spec.ts`, `api/test/keep-endings.e2e-spec.ts`
 
 - [ ] **Step 1** 시험:
   - `it('confirms a disputed delivery and resumes counting with the remaining jobs')`
@@ -267,7 +267,9 @@
   - `it('schedules the settle job no earlier than the extended confirmation deadline when fixed cash resumes')`
   - `it('records the decision in the audit log and the ledger only once when run twice')`
   - `it('shows the delivery confirmation line in show')`
-  - `it('maps a store refund after a delivery dispute to HALTED_REFUND')`
+  - `it('maps a store refund after a delivery dispute to HALTED_REFUND')` — **e2e로** 쓴다(`keep-endings.e2e-spec.ts`, 고정 현금 협업): 링크 제출 → 사장님 이의 → `yarn ops resolve-delivery --decision reject`(안에서 `forceRefund` 길을 실제로 지남) → 양쪽 보관함 줄의 사유가 `HALTED_REFUND`. 같은 이름의 `keep-rules.spec.ts` 단위 시험은 규칙 표만 본다. 제공 혜택만 협업의 reject도 같은 사유인지 한 줄 더 본다
+  - `it('maps a force refund of a disputed delivery to HALTED_REFUND')`(운영자가 `force-refund`를 바로 쓴 경우, e2e)
+  - `it('keeps MISSED_DEADLINE for an unsubmitted refund')`(기존 동작 회귀, `keep-rules.spec.ts`)
 - [ ] **Step 2** 구현. **Step 3** `yarn test -- ops keep-rules`, 허락 뒤 `yarn test:e2e -- ops`. **Step 4** 커밋 `feat: 납품 이의를 끝내는 운영 명령 resolve-delivery를 더함`
 
 완료 기준: 시험 통과 출력, 검토 통과.
