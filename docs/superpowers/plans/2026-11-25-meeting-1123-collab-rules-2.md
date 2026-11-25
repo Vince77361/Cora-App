@@ -67,7 +67,7 @@ Task 1, 2, 3, 4, 5, 6, 7(e2e·db 시험, 마이그레이션). 허락 전에는 S
 
 1. **권한** — 오퍼 방의 읽기·쓰기·읽음 표시·실시간 구독이 멤버 기준인가. 협업이 없는 방에서 `room.collaboration!` 같은 가정으로 500이 나는 곳이 없는가. (T2, T4)
 2. **수락의 원자성** — 수락 트랜잭션이 지면 방에 협업이 붙지 않는가. 같은 오퍼에 방이 두 개 생기지 않는가(동시 "대화하기"와 수락). (T3)
-3. **끝난 제안** — 거절·취소·만료(작업)·차단 모두에서 방이 닫히고, 닫힌 방에 보내면 409인가. 수락된 오퍼의 방은 닫히지 않는가. (T3, T5)
+3. **끝난 제안** — 거절·취소·만료(작업과 읽을 때 만료 둘 다)·차단 모두에서 방이 닫히고, 닫힌 방에 보내면 409인가. 수락된 오퍼의 방은 닫히지 않는가. (T3, T4)
 4. **읽음** — 받는 쪽만, 최신 판본일 때만 기록되는가. 보낸 쪽 자신이 열어도 기록되지 않는가. 새 판본 뒤 표시가 사라지는가. (T6)
 5. **(다) 계약** — `readConversation`이 멤버 기준이고 `show-conversation`이 오퍼 방을 보여 주는가. 안내 줄 코드를 목록 끝에 더했는가. (T2)
 
@@ -128,7 +128,7 @@ Task 1, 2, 3, 4, 5, 6, 7(e2e·db 시험, 마이그레이션). 허락 전에는 S
 ### Task 3: 서버 — 오퍼가 생길 때 방을 열고, 수락 때 협업을 붙이고, 끝나면 닫음
 
 **Files:**
-- Modify: `api/src/conversations/conversations.service.ts`(`openForOffer(offerId, tx)`, `attachCollaboration(offerId, collaborationId, tx)`, `closeForOffer(offerId, tx)`; 기존 `openForCollaboration`은 브랜드용으로 남김), `system-lines.ts`(`OFFER_SENT`, `OFFER_VERSION`, `OFFER_ENDED` 목록 끝에), `api/src/offers/offers.service.ts`(`send`, `proposeToStore`, `proposeVersion`, `accept`, `end`, `decline`, `cancel`), `offers/jobs/offer-response-expiry.handler.ts`, `offers/jobs/payment-due-expiry.handler.ts`(결제 기한 만료로 협업이 `CANCELLED`된 오퍼의 방은 협업이 있으므로 닫지 않는다 — 공통 9장), `offers.controller.ts`(`POST /offers/:id/conversation`, 당사자만, 멱등)
+- Modify: `api/src/conversations/conversations.service.ts`(`openForOffer(offerId, tx)`, `attachCollaboration(offerId, collaborationId, tx)`, `closeForOffer(offerId, tx)`; 기존 `openForCollaboration`은 브랜드용으로 남김), `system-lines.ts`(`OFFER_SENT`, `OFFER_VERSION`, `OFFER_ENDED` 목록 끝에), `api/src/offers/offers.service.ts`(`send`, `proposeToStore`, `proposeVersion`, `accept`, `end`, `decline`, `cancel`, 그리고 만료를 저장하는 `settle` `:872-897` — `SENT → EXPIRED`일 때 `offers.expire`의 `alongWith`로 방 닫기 + `OFFER_ENDED` 줄. 응답 기한 작업 `offer-response-expiry.handler.ts`는 `expireUnanswered` → `settle`을 거치므로 이것으로 함께 덮인다. 설계 R20), `offers.repository.ts`(`expire` `:429-441`, 바꾸지 않고 `alongWith`만 씀), `offers/jobs/payment-due-expiry.handler.ts`(결제 기한 만료로 협업이 `CANCELLED`된 오퍼의 방은 협업이 있으므로 닫지 않는다 — 공통 9장), `offers.controller.ts`(`POST /offers/:id/conversation`, 당사자만, 멱등)
 - Test: `api/src/conversations/system-lines.spec.ts`, `api/test/offers.e2e-spec.ts`, `api/test/proposals.e2e-spec.ts`
 
 - [ ] **Step 1** 시험:
@@ -139,6 +139,8 @@ Task 1, 2, 3, 4, 5, 6, 7(e2e·db 시험, 마이그레이션). 허락 전에는 S
   - `offers.e2e-spec.ts:1979` → `it('attaches no collaboration to the offer room when the accept loses')`
   - `offers.e2e-spec.ts:1920`·`:1356` → 같은 방에 협업과 수락 줄이 붙는 기대로
   - `it('closes the room as read only when the offer is declined, cancelled or expires')`
+  - `it('closes the offer room when the expiry is discovered on read')`(응답 기한 작업 없이 시계만 7일 넘긴 뒤 제안함·받은 오퍼를 읽음 → 방 `CLOSED(OFFER_ENDED)`, 안내 줄 한 번)
+  - `it('keeps the room open when an accepted offer expires for missing payment')`
   - `it('refuses a message to a closed offer room with 409')`
   - `it('creates the room on demand for an offer sent before this change and returns the same room twice')`
   - `it('opens a closed room from the start when the two users have blocked each other')`

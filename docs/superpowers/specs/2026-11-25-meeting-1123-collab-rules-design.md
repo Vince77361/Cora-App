@@ -343,7 +343,7 @@ ALTER TYPE "notification_kind" ADD VALUE 'DELIVERY_CONFIRMED';
 | 참가자 | 가게 주인(오퍼의 가게 `ownerId`)과 크리에이터. `conversation_members` 두 줄. 권한은 지금처럼 **멤버 기준**(`requireMember`) |
 | 열림 | 오퍼가 생길 때 `OPEN`. 두 사람 사이에 차단이 있으면 처음부터 `CLOSED(BLOCKED)`(지금 `openForCollaboration`과 같다) |
 | 안내 줄 | 오퍼 생성 "{이름}님이 제안을 보냈어요."(`OFFER_SENT`), 새 판본 "{이름}님이 판본 {n}을 보냈어요."(`OFFER_VERSION`), 수락(기존 `OFFER_ACCEPTED`), 종료 "제안이 종료됐어요."(`OFFER_ENDED`) [제안] |
-| 끝난 제안 | 오퍼가 협업 없이 끝나면(`DECLINED`·`CANCELLED`·`EXPIRED`) 방을 `CLOSED(OFFER_ENDED)`로 닫는다. 읽기만 된다 |
+| 끝난 제안 | 오퍼가 협업 없이 끝나면(`DECLINED`·`CANCELLED`·`EXPIRED`) 방을 `CLOSED(OFFER_ENDED)`로 닫는다. 읽기만 된다. 만료는 응답 기한 작업과 "읽을 때 만료" 두 길이 모두 `OffersService.settle` → `OffersRepository.expire`로 저장하므로, 방 닫기를 그 `expire`의 같은 트랜잭션(`alongWith`)에 넣는다(R20) |
 | 수락 | 오퍼 수락 트랜잭션에서 방에 `collaboration_id`를 채운다. 방이 없으면(옛 오퍼) 그때 만든다 |
 | 옛 오퍼 | 배포 전에 만든 `SENT` 오퍼는 방이 없다. `POST /offers/:id/conversation`(당사자만, 멱등: `offer_id` 유일)이 있으면 돌려주고 없으면 만든다. 앱의 "대화하기"가 이것을 부른다 |
 | 차단 | 오퍼 방에서 차단하면 방을 닫고 **열린 오퍼(`SENT`)도 끝낸다**(종료 사유 `BLOCKED` 추가, 상대에게는 "제안이 종료됐어요"만). 수락된 오퍼(협업 `AWAITING_PAYMENT`)는 지금 규칙(결제 전이라 차단 가능 여부는 공통 9장 그대로) |
@@ -355,6 +355,7 @@ ALTER TYPE "notification_kind" ADD VALUE 'DELIVERY_CONFIRMED';
 - Ruling R11: **방은 오퍼를 보내는 순간 `OPEN`이다(받는 쪽의 "대화 열기" 없음)** — 회의가 역제안을 "대화방에서 글로" 하자 했고, 오퍼는 이미 받는 사람을 정해 보낸 것이라 메시지 요청(11번 화면)의 보호가 필요한 낯선 연락이 아니다. 앱에 전화번호·이메일 노출이 없다 — 틀리면(사장님이 크리에이터에게 메시지를 쏟아 내면) 차단·신고가 있고, 받은 쪽이 답하기 전까지 보낸 쪽 메시지를 5개로 제한하는 규칙을 더한다(서버 한 곳). 소유자 질문 Q3.
 - Ruling R12: **대화방에서는 조건을 바꾸지 않는다. 판본은 지금처럼 F3·F6·F1에서 낸다** — F3·F6·판본 규칙(공통 7장)을 버리지 않고 회의의 "글로 협의"만 더한다 — 틀리면(대화 안에서 조건 카드를 보내야 했다면) 브랜드 쪽 "조건 수정 제안" 첨부처럼 더하기 버튼에 "새 판본 보내기"(F1로 이동)를 붙이는 화면 작업.
 - Ruling R13: **옛 `SENT` 오퍼에는 방을 미리 만들지 않고 "대화하기"를 누를 때 만든다** — 데이터 이관 SQL이 없어 되돌리기 쉽고, 앞으로 생길 다른 오퍼 생성 경로(8번 연락 전환 등)도 같은 길로 덮인다 [확인 필요: 연락 → 오퍼 전환 경로가 지금 `OffersRepository.create`를 쓰는지] — 틀리면 이관 SQL 한 번.
+- Ruling R20: **오퍼 방을 닫는 일은 만료를 저장하는 한 곳(`OffersService.settle`의 `SENT → EXPIRED`, `expire`의 `alongWith`)에 둔다** — 만료는 작업이 아니라 시각이 지나면 저절로 되는 것이라 목록·상세·제안함을 읽는 길마다 `settle`로 저장된다(`offer-rules.ts:29-43`, `offers.service.ts:872-897`) [코드]. 작업 처리기만 고치면 작업이 늦거나 빠질 때 `EXPIRED` 오퍼의 방이 `OPEN`으로 남는다(교차 검토 I-4). `ACCEPTED → EXPIRED`(결제 기한)는 협업이 있는 방이라 닫지 않는다(공통 9장) — 틀리면 비용: 방 닫기가 오퍼 만료 트랜잭션에 묶여, 방 닫기가 실패하면 만료 저장도 되돌아간다(다음 읽기에서 다시 시도한다. 상태는 `storedStatusAt`이 계산하므로 화면은 이미 만료로 보인다).
 - Ruling R14: **오퍼 방의 차단은 열린 제안도 끝낸다(`OfferEndReason`에 `BLOCKED` 추가)** — 차단한 상대의 제안이 제안함에 "응답하기"로 남으면 차단의 뜻이 없다 — 틀리면 종료 사유 한 값과 방 닫기 한 곳만 바뀐다.
 
 ### 5.4 대화방 생성 시점이 바뀌어 영향받는 곳
@@ -362,7 +363,7 @@ ALTER TYPE "notification_kind" ADD VALUE 'DELIVERY_CONFIRMED';
 | 곳 | 영향 | 파일 |
 |---|---|---|
 | 오퍼 만들기 2곳 | 같은 트랜잭션에서 방 열기 + 안내 줄 | `offers/offers.service.ts`(`send`, `proposeToStore`), `offers.repository.ts:173-240` |
-| 새 판본·종료·만료 | 안내 줄, 협업 없이 끝나면 방 닫기 | `offers.service.ts`(`proposeVersion`, `end`, `decline`, `cancel`), `offers/jobs/offer-response-expiry.handler.ts` |
+| 새 판본·종료·만료 | 안내 줄, 협업 없이 끝나면 방 닫기 | `offers.service.ts`(`proposeVersion`, `end`, `decline`, `cancel`, 만료를 저장하는 `settle` `:872-897`), `offers.repository.ts`(`expire` `:429-441`의 `alongWith`). 응답 기한 작업(`offer-response-expiry.handler.ts` → `expireUnanswered` `:717-721`)은 이미 `settle`을 거치므로 따로 고치지 않는다 [코드] |
 | 수락 | `openForCollaboration` → `attachCollaboration(offerId, collaborationId)`(없으면 만듦) | `offers.service.ts:360-378`, `conversations.service.ts:130-176` |
 | 방 목록·상세 | `room.collaboration`이 null일 수 있다. 제목·머리를 오퍼에서 만든다 | `conversations.service.ts:505-652`, `:874-982` |
 | 실시간·푸시 | `MessageCreated.collaborationId`가 null일 수 있다 | `conversations.service.ts:426-500`, `message-notifier.ts` |
