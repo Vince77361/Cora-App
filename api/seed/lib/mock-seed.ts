@@ -10,6 +10,8 @@ import {
   postingsForSettlement,
 } from '../../src/ledger/ledger-postings';
 import { nextPayday } from '../../src/settlements/payday';
+import { deliveryConfirmDueAt } from '../../src/settlements/delivery-rules';
+import { SNAPSHOT_DAYS } from '../../src/settlements/job-keys';
 import {
   feeFor,
   multiplierTenthsOf,
@@ -26,6 +28,7 @@ import {
   MockApplicationData,
   MockFeaturedPostData,
   MockOfferData,
+  MockPendingDeliveryData,
   MockSeedDb,
   MockVersionData,
 } from './mock-seed-db';
@@ -87,6 +90,7 @@ interface MockJson {
 
 const MOCK_ROOT = join(__dirname, '../mock');
 const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 
 // 번호 → 목업 크리에이터. contentFocus는 A9 캔버스(NStoreHome)의 지원자 줄 앞부분에 있는 것만 쓰고,
 // 캔버스에 없으면 null이다(서윤, 민).
@@ -145,6 +149,30 @@ const SNAPSHOT_VIEWS_BEFORE_FINAL = [0, 1800, 4200, 6900, 9000, 10800, 11900];
 // 수수료율은 서버 기본값(FEE_RATE_STORE_OFFER 10%)이다. 시드는 환경 값을 읽지 않는다.
 const FEE_RATE_PERCENT = 10;
 
+// 납품 확인 대기 협업 둘(제공 혜택만, 고정 현금). 사장님이 확인 상자를 보고, 크리에이터는 "사장님 확인을 기다려요"를 본다.
+// 열린 제안이 없는 크리에이터(성수 한 끼, 면치기 일기)에게 붙여 크리에이터마다 열린 오퍼 하나라는 제약을 지킨다.
+// 제출은 몇 시간 전이라 확인 기한(제출 + 48시간)이 아직 앞에 있어 "자동 확인" 시각이 보인다.
+// 제출 링크는 다시 돌릴 때 이 협업을 찾는 표지라 서로 달라야 한다(돈이 없는 협업은 결제 표지가 없다).
+const PENDING_DELIVERIES = {
+  voucher: {
+    creator: 'seongsuMeal',
+    offerCreatedDaysAgo: 4,
+    // 제공 혜택만은 수락하는 순간 보관이 시작된다(낼 돈이 없다).
+    acceptedDaysAgo: 3,
+    submittedHoursAgo: 5,
+    postUrl: 'https://www.instagram.com/reel/SeedPendingVoucher1/',
+  },
+  cash: {
+    creator: 'noodleDiary',
+    fixedCash: 50000,
+    offerCreatedDaysAgo: 6,
+    acceptedDaysAgo: 5,
+    fundedDaysAgo: 4,
+    submittedHoursAgo: 20,
+    postUrl: 'https://www.instagram.com/reel/SeedPendingCash1/',
+    pgTransactionId: 'seed-payment-pending-cash',
+  },
+};
 const CONTENT_TYPES: Record<string, string> = {
   '.jpg': 'image/jpeg',
   '.png': 'image/png',
@@ -422,6 +450,56 @@ export async function runMockSeed(
     },
   ];
 
+  // 납품 확인 대기 협업의 오퍼 둘. 수락됐지만 협업이 끝나지 않아 닫히지 않은 열린 오퍼다.
+  const pendingSpec = PENDING_DELIVERIES;
+  const voucherTerms = buildTerms({
+    format: 'REELS',
+    reward: { voucher: {} },
+  });
+  const cashTerms = buildTerms({
+    format: 'REELS',
+    reward: { fixedCash: pendingSpec.cash.fixedCash },
+  });
+  const acceptedOpen = (
+    key: string,
+    creatorKey: string,
+    t: OfferTermsModel,
+    offerCreatedDaysAgo: number,
+    acceptedDaysAgo: number,
+  ): MockOfferData => ({
+    key,
+    creatorId: creatorOf(creatorKey).userId,
+    status: 'ACCEPTED',
+    turn: 'CREATOR',
+    initiatedBy: 'STORE',
+    endReason: null,
+    endedBy: null,
+    createdAt: at(offerCreatedDaysAgo),
+    expiresAt: new Date(
+      at(offerCreatedDaysAgo).getTime() + OFFER_RESPONSE_DAYS * DAY_MS,
+    ),
+    acceptedAt: at(acceptedDaysAgo),
+    declinedAt: null,
+    closedAt: null,
+    versions: [versionOf(1, 'STORE', t, at(offerCreatedDaysAgo))],
+  });
+  offers.push(
+    acceptedOpen(
+      'pendingVoucher',
+      pendingSpec.voucher.creator,
+      voucherTerms,
+      pendingSpec.voucher.offerCreatedDaysAgo,
+      pendingSpec.voucher.acceptedDaysAgo,
+    ),
+    acceptedOpen(
+      'pendingCash',
+      pendingSpec.cash.creator,
+      cashTerms,
+      pendingSpec.cash.offerCreatedDaysAgo,
+      pendingSpec.cash.acceptedDaysAgo,
+    ),
+  );
+
   // G1 협업: 12,500회, 1,000회당 2,000원이면 25,000원 지급, 상한 60,000원에서 35,000원 환불.
   // 계산은 서버와 같은 함수를 쓰고, 장부는 결제 승인 묶음과 정산 묶음이다(에스크로 잔액 0).
   const result = flow.result;
@@ -492,6 +570,57 @@ export async function runMockSeed(
     }),
   };
 
+  // 납품 확인 대기 협업. 제출 시각만 서로 다르고 확인 기한은 둘 다 제출 + 48시간이다(서버의 deliveryConfirmDueAt).
+  const hoursAgo = (hours: number) => new Date(now.getTime() - hours * HOUR_MS);
+  const voucherSubmittedAt = hoursAgo(pendingSpec.voucher.submittedHoursAgo);
+  const cashSubmittedAt = hoursAgo(pendingSpec.cash.submittedHoursAgo);
+  const cashFundedAt = at(pendingSpec.cash.fundedDaysAgo);
+  const cashEscrow = maxCashBurden(cashTerms);
+  const pendingDeliveries: MockPendingDeliveryData[] = [
+    // 제공 혜택만: 수락하는 순간 보관이 시작되고(결제 없음), 측정 기간도 없다. 확인이 곧 협업의 끝이다.
+    {
+      offerKey: 'pendingVoucher',
+      creatorId: creatorOf(pendingSpec.voucher.creator).userId,
+      terms: copyOfTerms(voucherTerms, 1),
+      settlementMethod: settlementMethodOfReward(voucherTerms),
+      fundedAt: at(pendingSpec.voucher.acceptedDaysAgo),
+      submitDueAt: new Date(
+        at(pendingSpec.voucher.acceptedDaysAgo).getTime() + 14 * DAY_MS,
+      ),
+      submittedUrl: pendingSpec.voucher.postUrl,
+      submittedAt: voucherSubmittedAt,
+      countingEndsAt: null,
+      confirmDueAt: deliveryConfirmDueAt(voucherSubmittedAt),
+      payment: null,
+      fundingPostings: [],
+    },
+    // 고정 현금: 5만 원이 에스크로에 보관 중이고, 측정이 끝나 정산하는 시각은 제출 + 7일이다.
+    {
+      offerKey: 'pendingCash',
+      creatorId: creatorOf(pendingSpec.cash.creator).userId,
+      terms: copyOfTerms(cashTerms, 1),
+      settlementMethod: settlementMethodOfReward(cashTerms),
+      fundedAt: cashFundedAt,
+      submitDueAt: new Date(cashFundedAt.getTime() + 14 * DAY_MS),
+      submittedUrl: pendingSpec.cash.postUrl,
+      submittedAt: cashSubmittedAt,
+      countingEndsAt: new Date(
+        cashSubmittedAt.getTime() + SNAPSHOT_DAYS * DAY_MS,
+      ),
+      confirmDueAt: deliveryConfirmDueAt(cashSubmittedAt),
+      payment: {
+        amountEscrow: cashEscrow,
+        amountFee: feeFor(cashEscrow, FEE_RATE_PERCENT),
+        feeRate: FEE_RATE_PERCENT,
+        pgTransactionId: pendingSpec.cash.pgTransactionId,
+      },
+      fundingPostings: postingsForPaymentApproved({
+        escrow: cashEscrow,
+        fee: feeFor(cashEscrow, FEE_RATE_PERCENT),
+      }),
+    },
+  ];
+
   await db.resetStoreFlow({
     storeId,
     ownerId,
@@ -499,6 +628,7 @@ export async function runMockSeed(
     applications,
     offers,
     collaboration,
+    pendingDeliveries,
     // 시리즈는 0003 서윤의 것이다(F6의 "내 시리즈로 만들기").
     series: flow.series.map((x) => ({
       creatorId: creatorOf('seoyun').userId,
@@ -508,6 +638,6 @@ export async function runMockSeed(
     })),
   });
   log(
-    `지원 ${applications.length}건, 제안 ${offers.length}건, 정산이 끝난 협업 1건, 시리즈 ${flow.series.length}개 맞춤(…${STORE_OWNER_PHONE.slice(-4)} 가게)`,
+    `지원 ${applications.length}건, 제안 ${offers.length}건, 정산이 끝난 협업 1건, 납품 확인 대기 협업 ${pendingDeliveries.length}건, 시리즈 ${flow.series.length}개 맞춤(…${STORE_OWNER_PHONE.slice(-4)} 가게)`,
   );
 }

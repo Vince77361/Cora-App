@@ -17,6 +17,7 @@ import {
   MockStoreData,
   MockStoreFlowInput,
   MockCollaborationData,
+  MockPendingDeliveryData,
   PrismaMockSeedDb,
 } from './mock-seed-db';
 
@@ -32,6 +33,7 @@ class FakeMockSeedDb implements MockSeedDb {
   applications: (MockApplicationData & { storeId: string })[] = [];
   offers: (MockOfferData & { storeId: string })[] = [];
   collaborations: (MockCollaborationData & { storeId: string })[] = [];
+  pendingDeliveries: (MockPendingDeliveryData & { storeId: string })[] = [];
   series: MockSeriesData[] = [];
   readonly featuredPosts = new Map<string, MockFeaturedPostData[]>();
   // 실제 Prisma 구현의 지우는 순서를 따로 시험하려고 시드가 넘긴 입력을 기억해 둔다.
@@ -76,6 +78,9 @@ class FakeMockSeedDb implements MockSeedDb {
     this.collaborations = this.collaborations.filter(
       (c) => !goneOfferKeys.has(c.offerKey),
     );
+    this.pendingDeliveries = this.pendingDeliveries.filter(
+      (c) => !goneOfferKeys.has(c.offerKey),
+    );
     this.series = this.series.filter(
       (r) => !input.mockCreatorIds.includes(r.creatorId),
     );
@@ -89,6 +94,9 @@ class FakeMockSeedDb implements MockSeedDb {
       ...input.collaboration,
       storeId: input.storeId,
     });
+    for (const p of input.pendingDeliveries) {
+      this.pendingDeliveries.push({ ...p, storeId: input.storeId });
+    }
     this.series.push(...input.series);
     return Promise.resolve();
   }
@@ -316,7 +324,7 @@ describe('runMockSeed', () => {
     expect(waitingForCreators.every((o) => o.turn === 'CREATOR')).toBe(true);
   });
 
-  it('seeds two ended proposals, one agreed and one ended for schedule', async () => {
+  it('seeds four ended proposals, three agreed and one ended for schedule', async () => {
     const { db, run } = setup();
 
     await run();
@@ -325,12 +333,15 @@ describe('runMockSeed', () => {
       (o) =>
         proposalGroup({ ...o, paymentDueAt: null }, 'STORE', NOW) === 'ENDED',
     );
-    expect(ended).toHaveLength(2);
+    // 합의 완료 셋: 정산이 끝난 협업의 오퍼, 납품 확인을 기다리는 협업 둘의 오퍼.
+    expect(ended).toHaveLength(4);
     expect(
       ended
         .map((o) => [endKind({ ...o, paymentDueAt: null }, NOW), o.endReason])
         .sort(),
     ).toEqual([
+      ['AGREED', null],
+      ['AGREED', null],
       ['AGREED', null],
       ['ENDED', 'SCHEDULE'],
     ]);
@@ -422,6 +433,80 @@ describe('runMockSeed', () => {
     expect(c.payout.scheduledFor.getTime()).toBeLessThanOrEqual(NOW.getTime());
   });
 
+  it('seeds one pending delivery for a voucher only offer and one for fixed cash', async () => {
+    const { db, run } = setup();
+
+    await run();
+
+    // G1 협업(정산이 끝난 하나)은 그대로 하나이고, 납품 확인 대기 협업 둘은 따로 담긴다.
+    expect(db.collaborations).toHaveLength(1);
+    expect(db.pendingDeliveries).toHaveLength(2);
+    const hours = (from: Date, to: Date) =>
+      (to.getTime() - from.getTime()) / (60 * 60 * 1000);
+    const [voucher, cash] = db.pendingDeliveries;
+
+    // 제공 혜택만: 돈이 없어 결제도 장부도 측정 기간도 없고, 제출 48시간 뒤가 확인 기한이다.
+    expect(voucher.settlementMethod).toBe('NONE');
+    expect(voucher.creatorId).toBe(idOf('010-0000-0005'));
+    expect(readTerms(voucher.terms)).toMatchObject({
+      voucherName: '식사권',
+      fixedCash: 0,
+      viewRatePerThousand: null,
+      perViewCap: null,
+    });
+    expect(voucher.payment).toBeNull();
+    expect(voucher.fundingPostings).toEqual([]);
+    expect(voucher.countingEndsAt).toBeNull();
+    expect(hours(voucher.submittedAt, voucher.confirmDueAt)).toBe(48);
+    // 제출은 몇 시간 전이라 확인 기한은 아직 앞이다("자동 확인"이 곧 보인다).
+    expect(voucher.submittedAt.getTime()).toBeLessThan(NOW.getTime());
+    expect(NOW.getTime() - voucher.submittedAt.getTime()).toBeLessThan(
+      24 * 60 * 60 * 1000,
+    );
+    expect(voucher.confirmDueAt.getTime()).toBeGreaterThan(NOW.getTime());
+
+    // 고정 현금: 서버와 같은 결제 승인 묶음으로 에스크로에 보관 중이고, 측정은 제출 + 7일이다.
+    expect(cash.settlementMethod).toBe('FIXED');
+    expect(cash.creatorId).toBe(idOf('010-0000-0006'));
+    expect(readTerms(cash.terms)).toMatchObject({
+      fixedCash: 50000,
+      viewRatePerThousand: null,
+      perViewCap: null,
+    });
+    expect(cash.payment).toMatchObject({
+      amountEscrow: 50000,
+      amountFee: 5000,
+      feeRate: 10,
+    });
+    const entries = cash.fundingPostings.map((p) => ({
+      debitAccount: p.debit,
+      creditAccount: p.credit,
+      amount: p.amount,
+    }));
+    expect(() => assertBalanced(entries)).not.toThrow();
+    expect(balances(entries).ESCROW).toBe(50000);
+    expect(cash.countingEndsAt).toEqual(
+      new Date(cash.submittedAt.getTime() + 7 * 24 * 60 * 60 * 1000),
+    );
+    expect(hours(cash.submittedAt, cash.confirmDueAt)).toBe(48);
+    expect(cash.confirmDueAt.getTime()).toBeGreaterThan(NOW.getTime());
+
+    // 둘 다 수락된 열린 오퍼에 붙고, 결제 표지와 제출 링크가 서로 다르다(다시 돌릴 때 이 협업만 찾아 지운다).
+    for (const p of db.pendingDeliveries) {
+      const offer = db.offers.find((o) => o.key === p.offerKey);
+      expect(offer).toMatchObject({
+        status: 'ACCEPTED',
+        creatorId: p.creatorId,
+        closedAt: null,
+      });
+      expect(offer?.versions).toHaveLength(1);
+      expect(p.submittedUrl.startsWith('https://www.instagram.com/reel/')).toBe(
+        true,
+      );
+    }
+    expect(voucher.submittedUrl).not.toBe(cash.submittedUrl);
+  });
+
   it('gives creator 0003 three series from the canvas', async () => {
     const { db, run } = setup();
 
@@ -456,6 +541,7 @@ describe('runMockSeed', () => {
       db.applications,
       db.offers,
       db.collaborations,
+      db.pendingDeliveries,
       db.series,
     ]);
     // 시연 중 0001이 서윤에게 낸 지원과 서윤이 만든 시리즈.
@@ -479,6 +565,7 @@ describe('runMockSeed', () => {
         db.applications,
         db.offers,
         db.collaborations,
+        db.pendingDeliveries,
         db.series,
       ]),
     ).toBe(first);
@@ -600,11 +687,77 @@ describe('PrismaMockSeedDb.resetStoreFlow', () => {
     expect(at('contract')).toBeLessThan(at('payment'));
   });
 
+  it('deletes delivery confirmations and keep entries before the collaboration they point at', async () => {
+    const { at } = await recordedDeletes();
+
+    const collaboration = at('collaboration');
+    expect(at('deliveryConfirmation')).toBeGreaterThan(-1);
+    expect(at('deliveryConfirmation')).toBeLessThan(collaboration);
+    expect(at('keepEntry')).toBeGreaterThan(-1);
+    expect(at('keepEntry')).toBeLessThan(collaboration);
+  });
+
+  it('finds the seed collaborations by the payment markers and by the pending delivery links', async () => {
+    const { db, run } = setup();
+    await run();
+    const input = db.lastFlowInput as MockStoreFlowInput;
+    const queries: { model: string; args: unknown }[] = [];
+    const prisma = new Proxy(
+      {},
+      {
+        get: (_t, model: string) =>
+          model === '$transaction'
+            ? () => Promise.resolve([])
+            : new Proxy(
+                {},
+                {
+                  get: (_m, method: string) => (args: unknown) => {
+                    if (method === 'findMany') {
+                      queries.push({ model, args });
+                      return Promise.resolve([]);
+                    }
+                    return { model, method, args };
+                  },
+                },
+              ),
+      },
+    );
+
+    await new PrismaMockSeedDb(prisma as never).resetStoreFlow(input);
+
+    const payment = queries.find((q) => q.model === 'payment');
+    expect(payment?.args).toMatchObject({
+      where: {
+        pgTransactionId: {
+          in: [
+            input.collaboration.payment.pgTransactionId,
+            ...input.pendingDeliveries.flatMap((p) =>
+              p.payment ? [p.payment.pgTransactionId] : [],
+            ),
+          ],
+        },
+      },
+    });
+    // 돈이 없는 제공 혜택만 협업은 결제 행이 없어 제출 링크로 찾는다(가게 안에서만).
+    const collaboration = queries.find((q) => q.model === 'collaboration');
+    expect(collaboration?.args).toMatchObject({
+      where: {
+        storeId: input.storeId,
+        submittedUrl: {
+          in: input.pendingDeliveries.map((p) => p.submittedUrl),
+        },
+      },
+    });
+  });
+
   it('limits the new deletes to the seed collaborations', async () => {
     const { deletes } = await recordedDeletes();
     const ofSeed = { collaborationId: { in: [SEED_COLLAB] } };
     const byModel = (model: string) =>
       deletes.find((o) => o.model === model)?.args;
+
+    expect(byModel('deliveryConfirmation')).toEqual({ where: ofSeed });
+    expect(byModel('keepEntry')).toEqual({ where: ofSeed });
 
     expect(byModel('conversation')).toEqual({ where: ofSeed });
     expect(byModel('contract')).toEqual({ where: ofSeed });

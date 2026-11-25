@@ -157,6 +157,32 @@ export interface MockCollaborationData {
   settlementPostings: Posting[];
 }
 
+// 링크를 낸 뒤 사장님의 납품 확인을 기다리는 협업 한 건(COUNTING, 확인 행 PENDING). 정산 전이라 정산·지급·환급·조회수 줄은 없다.
+// 제공 혜택만 오퍼는 낼 돈이 없어 payment이 null이고 장부 줄도 비어 있으며 countingEndsAt도 없다.
+export interface MockPendingDeliveryData {
+  offerKey: string;
+  creatorId: string;
+  terms: Prisma.InputJsonObject;
+  settlementMethod: SettlementMethod;
+  fundedAt: Date;
+  submitDueAt: Date;
+  // 이 링크가 다시 돌릴 때 이 협업을 찾는 표지다(돈이 없는 협업은 결제 표지가 없어서). 시드끼리 서로 달라야 한다.
+  submittedUrl: string;
+  submittedAt: Date;
+  // 측정 기간이 끝나는 시각. 돈이 있을 때만 제출 + 7일이다.
+  countingEndsAt: Date | null;
+  // 자동 확인 시각(제출 + 48시간).
+  confirmDueAt: Date;
+  payment: {
+    amountEscrow: number;
+    amountFee: number;
+    feeRate: number;
+    pgTransactionId: string;
+  } | null;
+  // 결제 승인 묶음(서버와 같은 계산 함수로 만든 값). 돈이 없으면 빈 목록이다.
+  fundingPostings: Posting[];
+}
+
 export interface MockSeriesData {
   creatorId: string;
   name: string;
@@ -172,6 +198,8 @@ export interface MockStoreFlowInput {
   applications: MockApplicationData[];
   offers: MockOfferData[];
   collaboration: MockCollaborationData;
+  // 납품 확인을 기다리는 협업들(제공 혜택만, 고정 현금).
+  pendingDeliveries: MockPendingDeliveryData[];
   series: MockSeriesData[];
 }
 
@@ -258,16 +286,42 @@ export class PrismaMockSeedDb implements MockSeedDb {
   }
 
   async resetStoreFlow(input: MockStoreFlowInput): Promise<void> {
-    const { storeId, ownerId, mockCreatorIds, collaboration: c } = input;
+    const {
+      storeId,
+      ownerId,
+      mockCreatorIds,
+      collaboration: c,
+      pendingDeliveries,
+    } = input;
     // 이 시드가 전에 만든 협업만 지운다: 시드가 고정한 결제 표지(pgTransactionId)로 찾는다.
     // 시연 중 앱으로 만든 협업이나 시험 계정의 협업은 이 범위가 아니라서, 그 돈 행(장부는 만들기만 하는 표)과 함께 남는다.
-    const previousSeedCollaborations = await this.prisma.payment.findMany({
-      where: { pgTransactionId: c.payment.pgTransactionId },
+    const previousSeedPayments = await this.prisma.payment.findMany({
+      where: {
+        pgTransactionId: {
+          in: [
+            c.payment.pgTransactionId,
+            ...pendingDeliveries.flatMap((p) =>
+              p.payment ? [p.payment.pgTransactionId] : [],
+            ),
+          ],
+        },
+      },
       select: { collaborationId: true },
     });
-    const seedCollaborationIds = previousSeedCollaborations.map(
-      (p) => p.collaborationId,
-    );
+    // 제공 혜택만 협업은 결제 행이 없어 이 가게의 협업 중 시드가 정한 제출 링크로 찾는다.
+    const previousSeedByLink = await this.prisma.collaboration.findMany({
+      where: {
+        storeId,
+        submittedUrl: { in: pendingDeliveries.map((p) => p.submittedUrl) },
+      },
+      select: { id: true },
+    });
+    const seedCollaborationIds = [
+      ...new Set([
+        ...previousSeedPayments.map((p) => p.collaborationId),
+        ...previousSeedByLink.map((p) => p.id),
+      ]),
+    ];
     const ofSeed = { collaborationId: { in: seedCollaborationIds } };
 
     // 오퍼가 지원을 가리키므로 오퍼를 먼저 지운다. 부분 유니크 인덱스(살아 있는 지원·열린 오퍼는 하나)
@@ -295,16 +349,27 @@ export class PrismaMockSeedDb implements MockSeedDb {
     if (!offerId) throw new Error('협업이 붙을 오퍼를 찾지 못했어요.');
     const collaborationId = randomUUID();
     const paymentId = randomUUID();
+    // 납품 확인 대기 협업마다 id를 먼저 정한다(결제 id도 장부 멱등 키에 쓰인다).
+    const pendingIds = pendingDeliveries.map((p) => ({
+      data: p,
+      collaborationId: randomUUID(),
+      paymentId: randomUUID(),
+      offerId: offerIds.get(p.offerKey),
+    }));
+    if (pendingIds.some((p) => !p.offerId)) {
+      throw new Error('납품 확인 대기 협업이 붙을 오퍼를 찾지 못했어요.');
+    }
 
     const ledgerRows = (
       key: string,
       postings: Posting[],
+      forCollaborationId = collaborationId,
     ): Prisma.LedgerEntryCreateManyInput[] => {
       const batchId = randomUUID();
       return postings
         .filter((p) => p.amount !== 0)
         .map((p) => ({
-          collaborationId,
+          collaborationId: forCollaborationId,
           batchId,
           debitAccount: p.debit,
           creditAccount: p.credit,
@@ -366,6 +431,10 @@ export class PrismaMockSeedDb implements MockSeedDb {
       this.prisma.contract.deleteMany({ where: ofSeed }),
       this.prisma.termsVersion.deleteMany({ where: ofSeed }),
       this.prisma.match.deleteMany({ where: ofSeed }),
+      // 확인 행도 협업을 가리킨다(FK는 RESTRICT). 앱에서 "납품 확인"을 눌러 보관함 줄(keep_entries)이 생긴 시드 협업도
+      // 있어 둘 다 협업보다 먼저 지운다. 보관함 줄은 사람이 읽는 기록이지만 시드 협업은 어차피 새 협업으로 바뀐다.
+      this.prisma.deliveryConfirmation.deleteMany({ where: ofSeed }),
+      this.prisma.keepEntry.deleteMany({ where: ofSeed }),
       this.prisma.payment.deleteMany({ where: ofSeed }),
       this.prisma.cancelRequest.deleteMany({ where: ofSeed }),
       this.prisma.opsAuditLog.deleteMany({ where: ofSeed }),
@@ -473,6 +542,60 @@ export class PrismaMockSeedDb implements MockSeedDb {
           ...ledgerRows(`settle:${collaborationId}`, c.settlementPostings),
         ],
       }),
+      // 납품 확인 대기 협업: 제출 시각 이후의 COUNTING. 돈이 있는 협업은 결제 승인 묶음이 에스크로에 있다.
+      ...pendingIds.flatMap((p) => [
+        this.prisma.collaboration.create({
+          data: {
+            id: p.collaborationId,
+            kind: 'STORE_OFFER',
+            stage: 'COUNTING',
+            commissionerId: ownerId,
+            creatorId: p.data.creatorId,
+            offerId: p.offerId,
+            storeId,
+            terms: p.data.terms,
+            settlementMethod: p.data.settlementMethod,
+            fundedAt: p.data.fundedAt,
+            submitDueAt: p.data.submitDueAt,
+            submittedUrl: p.data.submittedUrl,
+            submittedAt: p.data.submittedAt,
+            countingEndsAt: p.data.countingEndsAt,
+          },
+        }),
+        this.prisma.deliveryConfirmation.create({
+          data: {
+            collaborationId: p.collaborationId,
+            status: 'PENDING',
+            confirmDueAt: p.data.confirmDueAt,
+            createdAt: p.data.submittedAt,
+          },
+        }),
+        ...(p.data.payment
+          ? [
+              this.prisma.payment.create({
+                data: {
+                  id: p.paymentId,
+                  collaborationId: p.collaborationId,
+                  amountEscrow: p.data.payment.amountEscrow,
+                  amountFee: p.data.payment.amountFee,
+                  feeRate: p.data.payment.feeRate,
+                  method: 'CARD',
+                  status: 'APPROVED',
+                  pgTransactionId: p.data.payment.pgTransactionId,
+                  requestedAt: p.data.fundedAt,
+                  approvedAt: p.data.fundedAt,
+                },
+              }),
+              this.prisma.ledgerEntry.createMany({
+                data: ledgerRows(
+                  `payment:${p.paymentId}`,
+                  p.data.fundingPostings,
+                  p.collaborationId,
+                ),
+              }),
+            ]
+          : []),
+      ]),
       this.prisma.viewSnapshot.createMany({
         data: c.snapshots.map((snap) => ({ ...snap, collaborationId })),
       }),

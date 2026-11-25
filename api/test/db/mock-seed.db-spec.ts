@@ -62,9 +62,10 @@ describe('PrismaMockSeedDb', () => {
     });
     expect(applications).toHaveLength(5);
     expect(applications.filter((a) => a.pitch !== null)).toHaveLength(3);
-    expect(await prisma.offer.count()).toBe(5);
+    // 제안 7건: 상대 차례 3, 합의 완료 3(정산이 끝난 협업 하나와 납품 확인 대기 협업 둘), 일정이 맞지 않아 종료 1.
+    expect(await prisma.offer.count()).toBe(7);
     expect(await prisma.offer.count({ where: { status: 'SENT' } })).toBe(3);
-    expect(await prisma.offerVersion.count()).toBe(6);
+    expect(await prisma.offerVersion.count()).toBe(8);
     expect(await prisma.creatorSeries.count()).toBe(3);
   });
 
@@ -72,6 +73,7 @@ describe('PrismaMockSeedDb', () => {
     await run();
 
     const collaboration = await prisma.collaboration.findFirstOrThrow({
+      where: { stage: 'SETTLED' },
       include: { settlement: true, payouts: true, refunds: true, offer: true },
     });
     expect(collaboration.stage).toBe('SETTLED');
@@ -101,6 +103,120 @@ describe('PrismaMockSeedDb', () => {
     expect(balances(entries).ESCROW).toBe(0);
   });
 
+  it('seeds one pending delivery for a voucher only offer and one for fixed cash', async () => {
+    await run();
+
+    const pending = await prisma.collaboration.findMany({
+      where: { stage: 'COUNTING' },
+      include: {
+        deliveryConfirmation: true,
+        payments: true,
+        ledgerEntries: true,
+        settlement: true,
+        offer: true,
+      },
+    });
+    expect(pending).toHaveLength(2);
+    const voucher = pending.find((c) => c.settlementMethod === 'NONE');
+    const fixed = pending.find((c) => c.settlementMethod === 'FIXED');
+    if (!voucher || !fixed)
+      throw new Error('납품 확인 대기 협업 둘이 아니에요.');
+
+    // 제공 혜택만: 링크를 냈고, 확인 대기가 제출 + 48시간이며, 돈 행도 측정 기간도 없다.
+    expect(voucher.submittedUrl).not.toBeNull();
+    expect(voucher.deliveryConfirmation).toMatchObject({ status: 'PENDING' });
+    expect(
+      (voucher.deliveryConfirmation?.confirmDueAt.getTime() as number) -
+        (voucher.submittedAt?.getTime() as number),
+    ).toBe(48 * 60 * 60 * 1000);
+    expect(voucher.countingEndsAt).toBeNull();
+    expect(voucher.payments).toHaveLength(0);
+    expect(voucher.ledgerEntries).toHaveLength(0);
+    expect(voucher.settlement).toBeNull();
+
+    // 고정 현금: 에스크로에 5만 원이 보관 중이고(장부 균형), 측정은 제출 + 7일, 확인 대기가 제출 + 48시간이다.
+    expect(fixed.deliveryConfirmation).toMatchObject({ status: 'PENDING' });
+    expect(
+      (fixed.deliveryConfirmation?.confirmDueAt.getTime() as number) -
+        (fixed.submittedAt?.getTime() as number),
+    ).toBe(48 * 60 * 60 * 1000);
+    expect(
+      (fixed.countingEndsAt?.getTime() as number) -
+        (fixed.submittedAt?.getTime() as number),
+    ).toBe(7 * 24 * 60 * 60 * 1000);
+    expect(fixed.payments).toMatchObject([
+      { status: 'APPROVED', amountEscrow: 50000, amountFee: 5000 },
+    ]);
+    expect(() => assertBalanced(fixed.ledgerEntries)).not.toThrow();
+    expect(balances(fixed.ledgerEntries).ESCROW).toBe(50000);
+    expect(fixed.settlement).toBeNull();
+
+    // 둘 다 사장님 0001이 맡긴 협업이고, 오퍼는 수락됐지만 협업이 안 끝나 열려 있다.
+    for (const c of pending) {
+      expect(c.commissionerId).toBe(accountIds.get('010-0000-0001'));
+      expect(c.offer).toMatchObject({ status: 'ACCEPTED', closedAt: null });
+    }
+  });
+
+  it('clears the delivery confirmations and keep entries of seed collaborations but keeps a foreign one', async () => {
+    await run();
+    const noodle = accountIds.get('010-0000-0006') as string;
+    const owner = accountIds.get('010-0000-0001') as string;
+    const seeded = await prisma.collaboration.findMany({
+      where: { stage: 'COUNTING' },
+    });
+    // 시연 중 사장님이 "납품 확인"을 눌러 확인 행이 바뀌고 보관함 줄이 생겼다.
+    await prisma.deliveryConfirmation.updateMany({
+      where: { collaborationId: { in: seeded.map((c) => c.id) } },
+      data: { status: 'CONFIRMED', confirmedAt: new Date() },
+    });
+    await prisma.keepEntry.create({
+      data: {
+        ownerId: owner,
+        counterpartId: noodle,
+        collaborationId: seeded[0].id,
+        kind: 'COMPLETED',
+        endedAt: new Date(),
+      },
+    });
+    const otherStore = await prisma.store.create({
+      data: { ownerId: OTHER_OWNER },
+    });
+    const foreign = await prisma.collaboration.create({
+      data: {
+        kind: 'STORE_OFFER',
+        stage: 'COUNTING',
+        commissionerId: OTHER_OWNER,
+        creatorId: noodle,
+        storeId: otherStore.id,
+        terms: {},
+        settlementMethod: 'NONE',
+        submittedUrl: 'https://www.instagram.com/reel/ForeignOne/',
+      },
+    });
+    await prisma.deliveryConfirmation.create({
+      data: { collaborationId: foreign.id, confirmDueAt: new Date() },
+    });
+
+    await expect(run()).resolves.toBeUndefined();
+
+    // 시드 협업의 확인 행은 지워지고 새로 만들어져 다시 대기다. 남의 협업의 확인 행은 그대로다.
+    const rows = await prisma.deliveryConfirmation.findMany({
+      where: { collaboration: { storeId: { not: otherStore.id } } },
+    });
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.status === 'PENDING')).toBe(true);
+    expect(await prisma.keepEntry.count()).toBe(0);
+    expect(
+      await prisma.deliveryConfirmation.count({
+        where: { collaborationId: foreign.id },
+      }),
+    ).toBe(1);
+    expect(
+      await prisma.collaboration.count({ where: { id: foreign.id } }),
+    ).toBe(1);
+  });
+
   it('keeps the same row counts when run twice and ids of store and profiles', async () => {
     await run();
     const store = await prisma.store.findFirstOrThrow();
@@ -112,11 +228,12 @@ describe('PrismaMockSeedDb', () => {
     expect(await prisma.creatorProfile.count()).toBe(5);
     expect(await prisma.storeSourceLink.count()).toBe(3);
     expect(await prisma.application.count()).toBe(5);
-    expect(await prisma.offer.count()).toBe(5);
-    expect(await prisma.offerVersion.count()).toBe(6);
-    expect(await prisma.collaboration.count()).toBe(1);
-    expect(await prisma.payment.count()).toBe(1);
-    expect(await prisma.ledgerEntry.count()).toBe(4);
+    expect(await prisma.offer.count()).toBe(7);
+    expect(await prisma.offerVersion.count()).toBe(8);
+    expect(await prisma.collaboration.count()).toBe(3);
+    expect(await prisma.deliveryConfirmation.count()).toBe(2);
+    expect(await prisma.payment.count()).toBe(2);
+    expect(await prisma.ledgerEntry.count()).toBe(6);
     expect(await prisma.settlement.count()).toBe(1);
     expect(await prisma.payout.count()).toBe(1);
     expect(await prisma.refund.count()).toBe(1);
@@ -125,7 +242,9 @@ describe('PrismaMockSeedDb', () => {
 
   it('clears the captures and disputes of the seeded collaboration but keeps those of a foreign one', async () => {
     await run();
-    const seeded = await prisma.collaboration.findFirstOrThrow();
+    const seeded = await prisma.collaboration.findFirstOrThrow({
+      where: { stage: 'SETTLED' },
+    });
     const noodle = accountIds.get('010-0000-0006') as string;
     const otherStore = await prisma.store.create({
       data: { ownerId: OTHER_OWNER },
@@ -246,7 +365,7 @@ describe('PrismaMockSeedDb', () => {
     expect(
       await prisma.creatorSeries.count({ where: { creatorId: OTHER_CREATOR } }),
     ).toBe(1);
-    expect(await prisma.collaboration.count()).toBe(2);
+    expect(await prisma.collaboration.count()).toBe(4);
     expect(
       await prisma.ledgerEntry.count({
         where: { collaborationId: otherCollaboration.id },
@@ -317,8 +436,8 @@ describe('PrismaMockSeedDb', () => {
 
     await run();
 
-    // 시드 협업은 새로 만들어졌고(하나), 남의 협업 둘은 오퍼와 장부 줄, 결제와 함께 그대로다.
-    expect(await prisma.collaboration.count()).toBe(3);
+    // 시드 협업은 새로 만들어졌고(셋), 남의 협업 둘은 오퍼와 장부 줄, 결제와 함께 그대로다.
+    expect(await prisma.collaboration.count()).toBe(5);
     expect(
       await prisma.collaboration.count({
         where: { id: { in: foreignCollaborationIds } },
@@ -334,8 +453,9 @@ describe('PrismaMockSeedDb', () => {
         where: { collaborationId: { in: foreignCollaborationIds } },
       }),
     ).toBe(2);
-    expect(await prisma.offer.count({ where: { creatorId: noodle } })).toBe(2);
-    expect(await prisma.ledgerEntry.count()).toBe(4 + 2);
+    // 면치기 일기의 오퍼: 남의 협업이 붙은 둘과 시드의 고정 현금 오퍼 하나.
+    expect(await prisma.offer.count({ where: { creatorId: noodle } })).toBe(3);
+    expect(await prisma.ledgerEntry.count()).toBe(6 + 2);
   });
   it('keeps an application that a kept offer with a foreign collaboration points to', async () => {
     await run();
