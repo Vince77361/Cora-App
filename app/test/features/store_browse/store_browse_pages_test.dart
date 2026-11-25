@@ -61,6 +61,24 @@ void main() {
       expect(find.text('소상공인'), findsOneWidget);
     });
 
+    testWidgets(
+      'shows no region chip on card or detail for a nationwide creator',
+      (tester) async {
+        final stores = FakeStoreBrowseRepository(
+          stores: [ramenStore(id: '2', name: '바다 국수', regionSido: '부산광역시')],
+        );
+        await pumpCreatorApp(tester, stores: stores, nationwide: true);
+
+        expect(find.text('바다 국수'), findsOneWidget);
+        expect(find.text('부산광역시'), findsNothing);
+
+        await tester.tap(find.text('바다 국수'));
+        await tester.pumpAndSettle();
+        expect(find.text('소상공인'), findsOneWidget);
+        expect(find.text('부산광역시'), findsNothing);
+      },
+    );
+
     testWidgets('shows the empty message', (tester) async {
       await pumpCreatorApp(
         tester,

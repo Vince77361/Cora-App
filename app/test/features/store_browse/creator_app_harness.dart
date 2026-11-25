@@ -44,6 +44,9 @@ Future<void> pumpCreatorApp(
   FakeCounterProposalRepository? counter,
   CoraEnv env = CoraEnv.dev,
   String mySido = '서울특별시',
+
+  /// true이면 활동 지역을 가리지 않는 크리에이터다(시·도 없음). [mySido]는 무시된다.
+  bool nationwide = false,
   Duration undoWindow = const Duration(seconds: 30),
   bool profileFails = false,
   bool smallPhoneLargeText = false,
@@ -64,7 +67,11 @@ Future<void> pumpCreatorApp(
     overrides: [
       creatorProfileRepositoryProvider.overrideWithValue(
         FakeCreatorProfileRepository(
-          profile: CreatorProfile(displayName: '서윤', regionSido: mySido),
+          profile: CreatorProfile(
+            displayName: '서윤',
+            nationwide: nationwide,
+            regionSido: nationwide ? null : mySido,
+          ),
         )..failFetch = profileFails,
       ),
       storeBrowseRepositoryProvider.overrideWithValue(browse),
@@ -77,7 +84,9 @@ Future<void> pumpCreatorApp(
                     s.id,
                     summary: s,
                     name: s.name,
-                    otherSido: s.regionSido != mySido ? s.regionSido : null,
+                    otherSido: !nationwide && s.regionSido != mySido
+                        ? s.regionSido
+                        : null,
                   ),
               ],
             ),
