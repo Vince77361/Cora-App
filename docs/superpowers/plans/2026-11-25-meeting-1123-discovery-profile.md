@@ -118,11 +118,11 @@
 - 서비스 `upsert`: `nationwide`면 `regionSido`·`regionSigungu`가 오면 400 "전국을 고르면 시·도를 함께 보낼 수 없어요.", 저장은 둘 다 null. 아니면 `regionSido` 필수(400 기존 문구 틀). 구·군은 빈 값이면 null.
 - 타입 변경 `regionSido: string | null`이 깨는 곳(`creators.repository.ts:11` `CreatorSummary`, `regions.ts`·`match-score.ts`·`recommendation.ts`의 입력 타입)은 **이 작업에서는 컴파일만 되게** `nationwide` 필드를 통과시키고, 동작 규칙은 Task 2가 바꾼다(이 작업에서 정렬 시험은 그대로 통과해야 한다).
 
-- [ ] **Step 1: 실패하는 시험을 쓴다.** `creator-text-rules.spec.ts`: `it('trims the bio and turns blank into null')`, `it('rejects a bio over 100 characters')`, `it('rejects urls, emails and phone-like numbers in the bio')`, `it('accepts a bio with short numbers like 2 years')`, `it('lowercases the blog id and accepts letters digits dash underscore')`, `it('rejects a blog id with dots slashes or spaces')`, `it('builds the mobile blog url from the id')`. `creators.service.spec.ts`: `it('saves a nationwide creator with no sido or sigungu')`, `it('rejects sido together with nationwide')`, `it('still requires sido when not nationwide')`, `it('stores the sigungu trimmed and blank as null')`, `it('returns nationwide bio and blog id in the profile model')`. DB(`creator-profile-region.db-spec.ts`): `it('rejects a nationwide row that has a sido')`, `it('rejects a non-nationwide row without a sido')`, `it('keeps existing rows valid after the migration')`.
-- [ ] **Step 2: 실행해 실패를 본다.** `source ~/.nvm/nvm.sh && cd api && nvm use && yarn jest src/creators` → FAIL.
-- [ ] **Step 3: 구현.** 마이그레이션 SQL(손으로 씀. `migrate dev` 금지), 스키마, `yarn prisma generate`(DB 안 씀), DTO·모델·서비스·규칙 파일.
-- [ ] **Step 4: 통과를 본다.** `yarn jest src/creators && yarn jest src/common src/recommendations src/applications src/stores && yarn lint && yarn tsc --noEmit`. **조율 세션 허락 뒤에만** `yarn prisma migrate deploy`(개발 DB. 적용은 조율 세션이 정한 순서로 한 번에)와 `yarn test:db test/db/creator-profile-region.db-spec.ts`.
-- [ ] **Step 5: 검토 → 커밋.** `git add api/prisma api/src/creators <타입 수정 파일> api/test/db/creator-profile-region.db-spec.ts && git commit -m "feat: 크리에이터 프로필에 전국·소개·블로그 아이디를 더하고 시·도를 전국일 때 비움"`
+- [x] **Step 1: 실패하는 시험을 쓴다.** `creator-text-rules.spec.ts`: `it('trims the bio and turns blank into null')`, `it('rejects a bio over 100 characters')`, `it('rejects urls, emails and phone-like numbers in the bio')`, `it('accepts a bio with short numbers like 2 years')`, `it('lowercases the blog id and accepts letters digits dash underscore')`, `it('rejects a blog id with dots slashes or spaces')`, `it('builds the mobile blog url from the id')`. `creators.service.spec.ts`: `it('saves a nationwide creator with no sido or sigungu')`, `it('rejects sido together with nationwide')`, `it('still requires sido when not nationwide')`, `it('stores the sigungu trimmed and blank as null')`, `it('returns nationwide bio and blog id in the profile model')`. DB(`creator-profile-region.db-spec.ts`): `it('rejects a nationwide row that has a sido')`, `it('rejects a non-nationwide row without a sido')`, `it('keeps existing rows valid after the migration')`.
+- [x] **Step 2: 실행해 실패를 본다.** `source ~/.nvm/nvm.sh && cd api && nvm use && yarn jest src/creators` → FAIL.
+- [x] **Step 3: 구현.** 마이그레이션 SQL(손으로 씀. `migrate dev` 금지), 스키마, `yarn prisma generate`(DB 안 씀), DTO·모델·서비스·규칙 파일.
+- [x] **Step 4: 통과를 본다.** `yarn jest src/creators && yarn jest src/common src/recommendations src/applications src/stores && yarn lint && yarn tsc --noEmit`. **조율 세션 허락 뒤에만** `yarn prisma migrate deploy`(개발 DB. 적용은 조율 세션이 정한 순서로 한 번에)와 `yarn test:db test/db/creator-profile-region.db-spec.ts`.
+- [x] **Step 5: 검토 → 커밋.** `git add api/prisma api/src/creators <타입 수정 파일> api/test/db/creator-profile-region.db-spec.ts && git commit -m "feat: 크리에이터 프로필에 전국·소개·블로그 아이디를 더하고 시·도를 전국일 때 비움"`
 
 **완료 기준:** 위 jest·lint·tsc 통과 출력, 검토 통과. DB 시험은 허락 뒤 통과 출력(허락 전이면 진행 기록에 "DB 시험 대기").
 
@@ -141,11 +141,11 @@
 - `otherSido`: 크리에이터가 전국이면 null.
 - `stores.service.ts` `listPublished`: 공용 `regionTier` 사용(프로필 없으면 2).
 
-- [ ] **Step 1: 실패하는 시험.** `it('puts a nationwide creator in the same tier as a same-sido creator')`, `it('keeps same-sigungu creators ahead of nationwide creators')`, `it('puts everyone in the last tier when the store has no sido')`, `it('gives a nationwide creator the same-sido store score but not the sigungu score')`, `it('scores a nationwide applicant like a same-sido applicant without the neighborhood reason')`, `it('does not mark other-sido stores for a nationwide creator')`, `it('orders published stores by recency only for a nationwide creator')`, 사장님 전체 둘러보기 순서 `it('ranks applied then same sigungu then same sido or nationwide then others')`.
-- [ ] **Step 2: 실패를 본다.** `yarn jest src/common src/recommendations src/applications src/stores` → FAIL.
-- [ ] **Step 3: 구현.** 설계 2.2 Ruling 2·3 표대로.
-- [ ] **Step 4: 통과.** 같은 명령 + `yarn lint && yarn tsc --noEmit`.
-- [ ] **Step 5: 검토 → 커밋.** `git commit -m "feat: 전국 크리에이터를 지역 정렬과 점수에서 같은 시·도로 다루고 다른 시·도 표지를 붙이지 않음"`
+- [x] **Step 1: 실패하는 시험.** `it('puts a nationwide creator in the same tier as a same-sido creator')`, `it('keeps same-sigungu creators ahead of nationwide creators')`, `it('puts everyone in the last tier when the store has no sido')`, `it('gives a nationwide creator the same-sido store score but not the sigungu score')`, `it('scores a nationwide applicant like a same-sido applicant without the neighborhood reason')`, `it('does not mark other-sido stores for a nationwide creator')`, `it('orders published stores by recency only for a nationwide creator')`, 사장님 전체 둘러보기 순서 `it('ranks applied then same sigungu then same sido or nationwide then others')`.
+- [x] **Step 2: 실패를 본다.** `yarn jest src/common src/recommendations src/applications src/stores` → FAIL.
+- [x] **Step 3: 구현.** 설계 2.2 Ruling 2·3 표대로.
+- [x] **Step 4: 통과.** 같은 명령 + `yarn lint && yarn tsc --noEmit`.
+- [x] **Step 5: 검토 → 커밋.** `git commit -m "feat: 전국 크리에이터를 지역 정렬과 점수에서 같은 시·도로 다루고 다른 시·도 표지를 붙이지 않음"`
 
 **완료 기준:** jest·lint·tsc 통과 출력, 검토 통과.
 
@@ -164,11 +164,11 @@
 - 본인 목록(`GET /creators/me/featured-posts`)은 살아 있는 행 전부.
 - 인스타 가져오기의 남은 칸 계산이 서버에 있으면 `max(0, MAX − 개수)`.
 
-- [ ] **Step 1: 실패하는 시험.** `it('rejects saving four featured posts')`, `it('shows only the first three posts on cards for a creator who still has four')`, `it('returns the fourth post to its owner marked hidden')`, `it('keeps the first post copy unchanged')`, DB `it('does not delete the fourth post of an existing creator')`.
-- [ ] **Step 2: 실패를 본다.** `yarn jest src/creators src/recommendations` → FAIL.
-- [ ] **Step 3: 구현.**
-- [ ] **Step 4: 통과.** `yarn jest src/creators src/recommendations src/discovery && yarn lint && yarn tsc --noEmit`. 허락 뒤 `yarn test:db test/db/featured-posts-limit.db-spec.ts`와 기존 대표 게시물 DB·e2e 시험(숫자 4를 박은 것을 3으로 고친다).
-- [ ] **Step 5: 검토 → 커밋.** `git commit -m "feat: 대표 게시물 한도를 3개로 줄이고 이미 4개인 사람의 4번째는 본인에게만 숨김으로 보임"`
+- [x] **Step 1: 실패하는 시험.** `it('rejects saving four featured posts')`, `it('shows only the first three posts on cards for a creator who still has four')`, `it('returns the fourth post to its owner marked hidden')`, `it('keeps the first post copy unchanged')`, DB `it('does not delete the fourth post of an existing creator')`.
+- [x] **Step 2: 실패를 본다.** `yarn jest src/creators src/recommendations` → FAIL.
+- [x] **Step 3: 구현.**
+- [x] **Step 4: 통과.** `yarn jest src/creators src/recommendations src/discovery && yarn lint && yarn tsc --noEmit`. 허락 뒤 `yarn test:db test/db/featured-posts-limit.db-spec.ts`와 기존 대표 게시물 DB·e2e 시험(숫자 4를 박은 것을 3으로 고친다).
+- [x] **Step 5: 검토 → 커밋.** `git commit -m "feat: 대표 게시물 한도를 3개로 줄이고 이미 4개인 사람의 4번째는 본인에게만 숨김으로 보임"`
 
 **완료 기준:** 통과 출력, 검토 통과.
 
@@ -188,11 +188,11 @@
 - **명령 한 벌(교차 검토 I-6):** `ops.runner.ts`의 `dispatch` switch는 `spec.name`으로만 분기하고 모르는 이름은 "모르는 명령이에요"로 거절하므로(`ops.runner.ts:79-125`), spec만 더하면 CLI도 관리자 웹도 동작하지 않는다. `execute`의 보안 로그 `target`은 `collaboration`·`payout`·`refund`·`payment`·`report`·`conversation`만 읽으므로(`ops.runner.ts:35-42`) `v.user`를 더해야 대상이 `OPS_COMMAND` 로그에 남는다.
 - 시험은 서비스를 직접 부르지 않고 **`OpsRunner.execute`(파서를 거친 `ParsedOpsCommand`)를 거쳐** 부른다 — `case` 누락과 `target` 누락을 잡으려는 것이다.
 
-- [ ] **Step 1: 실패하는 시험.** `it('returns the public profile for a store owner')`, `it('has no performance fields in the response')`(키 목록 비교), `it('returns 404 for a creator who avoids the store industry')`, `it('returns 404 when blocked either way')`, `it('returns 404 for my own id')`, `it('shows a creator without principles to a store owner with empty tags')`, `it('ignores my pass decision')`, `it('returns 403 for brand and creator roles')`, `it('limits posts to three')`, `it('builds blogUrl from the blog id')`. ops(`OpsRunner.execute` 경유): `it('clears the bio through the runner and writes an audit log')`, `it('clears the blog id through the runner')`, `it('rejects an unknown field')`, `it('records the user id as the security log target')`, `it('is not rejected as an unknown command')`.
-- [ ] **Step 2: 실패를 본다.** `yarn jest src/recommendations src/ops` → FAIL.
-- [ ] **Step 3: 구현.**
-- [ ] **Step 4: 통과.** `yarn jest src/recommendations src/ops && yarn lint && yarn tsc --noEmit`. 허락 뒤 `yarn test:e2e test/creator-profile.e2e-spec.ts`.
-- [ ] **Step 5: 검토 → 커밋.** `git commit -m "feat: 사장님이 보는 크리에이터 공개 프로필 API와 소개·블로그 지우기 운영 명령 추가"`
+- [x] **Step 1: 실패하는 시험.** `it('returns the public profile for a store owner')`, `it('has no performance fields in the response')`(키 목록 비교), `it('returns 404 for a creator who avoids the store industry')`, `it('returns 404 when blocked either way')`, `it('returns 404 for my own id')`, `it('shows a creator without principles to a store owner with empty tags')`, `it('ignores my pass decision')`, `it('returns 403 for brand and creator roles')`, `it('limits posts to three')`, `it('builds blogUrl from the blog id')`. ops(`OpsRunner.execute` 경유): `it('clears the bio through the runner and writes an audit log')`, `it('clears the blog id through the runner')`, `it('rejects an unknown field')`, `it('records the user id as the security log target')`, `it('is not rejected as an unknown command')`.
+- [x] **Step 2: 실패를 본다.** `yarn jest src/recommendations src/ops` → FAIL.
+- [x] **Step 3: 구현.**
+- [x] **Step 4: 통과.** `yarn jest src/recommendations src/ops && yarn lint && yarn tsc --noEmit`. 허락 뒤 `yarn test:e2e test/creator-profile.e2e-spec.ts`.
+- [x] **Step 5: 검토 → 커밋.** `git commit -m "feat: 사장님이 보는 크리에이터 공개 프로필 API와 소개·블로그 지우기 운영 명령 추가"`
 
 **완료 기준:** 통과 출력(e2e는 허락 뒤), 검토 통과(Review Focus 4·6). 새 명령이 `dispatch`에 연결되어 있고 로그 `target`에 사용자 id가 남는 것을 `OpsRunner.execute` 시험 출력으로 보인다.
 
@@ -212,12 +212,12 @@
 - 화면: 시·도 시트 맨 위 `[제안] 전국 (지역 상관없음)`(고르면 칸 값 `전국`, 구·군 칸 숨김), `[제안] 구·군 (선택)`(힌트 `[제안] 예: 성동구`, 20자), `[제안] 소개 (선택)`(여러 줄, `{n}/100`), `[제안] 네이버 블로그 (선택)`(힌트 `[제안] blog.naver.com/ 뒤의 아이디`). 서버 400 메시지는 해당 칸 아래에.
 - `blogIdFrom(String input)`: `https://blog.naver.com/abc`, `m.blog.naver.com/abc/223…`, `abc` → `abc`. 다른 호스트면 입력 그대로(서버가 거절).
 
-- [ ] **Step 1: 실패하는 시험.** 뷰모델: `it('enables start with a name and nationwide')`, `it('clears the sigungu when nationwide is picked')`, `it('prefills the form when a profile exists')`, `it('sends nationwide without sido')`, `it('shows the server message under the bio field')`. 순수: `it('extracts the blog id from pasted naver urls')`. 페이지(라이트·다크): `it('shows the nationwide row first in the sido sheet')`, `it('hides the sigungu field for nationwide')`, `it('counts bio characters')`, `it('lays out without overflow at text scale 1.3 with a 100 character bio')`.
-- [ ] **Step 2: 실패를 본다.** `cd app && flutter test test/features/creator_profile` → FAIL.
-- [ ] **Step 3: 구현.** 생성 → 도메인·데이터 → 뷰모델 → 화면.
-- [ ] **Step 4: 통과.** `flutter analyze && flutter test`(전체. 남의 미커밋 변경 때문에만 실패하면 내 경로로 좁혀 보고).
-- [ ] **Step 5: 시뮬레이터.** iPhone 15 Pro(A45ED678) 한 대. C1 만들기(전국 고르기, 시·도+구·군), 고치기(값 채워짐) — 라이트·다크·1.3배. `shots/task5/`. 서버가 없으면(허락 전) 위젯 시험 렌더로 대신하고 "시뮬레이터 못 봄".
-- [ ] **Step 6: 검토 → 커밋.** `git add app/packages/cora_api app/lib/features/creator_profile app/lib/core/navigation app/test/features/creator_profile && git commit -m "feat: 크리에이터 프로필에서 전국·구·군·소개·블로그를 넣고 고칠 수 있게 함"`
+- [x] **Step 1: 실패하는 시험.** 뷰모델: `it('enables start with a name and nationwide')`, `it('clears the sigungu when nationwide is picked')`, `it('prefills the form when a profile exists')`, `it('sends nationwide without sido')`, `it('shows the server message under the bio field')`. 순수: `it('extracts the blog id from pasted naver urls')`. 페이지(라이트·다크): `it('shows the nationwide row first in the sido sheet')`, `it('hides the sigungu field for nationwide')`, `it('counts bio characters')`, `it('lays out without overflow at text scale 1.3 with a 100 character bio')`.
+- [x] **Step 2: 실패를 본다.** `cd app && flutter test test/features/creator_profile` → FAIL.
+- [x] **Step 3: 구현.** 생성 → 도메인·데이터 → 뷰모델 → 화면.
+- [x] **Step 4: 통과.** `flutter analyze && flutter test`(전체. 남의 미커밋 변경 때문에만 실패하면 내 경로로 좁혀 보고).
+- [x] **Step 5: 시뮬레이터.** iPhone 15 Pro(A45ED678) 한 대. C1 만들기(전국 고르기, 시·도+구·군), 고치기(값 채워짐) — 라이트·다크·1.3배. `shots/task5/`. 서버가 없으면(허락 전) 위젯 시험 렌더로 대신하고 "시뮬레이터 못 봄".
+- [x] **Step 6: 검토 → 커밋.** `git add app/packages/cora_api app/lib/features/creator_profile app/lib/core/navigation app/test/features/creator_profile && git commit -m "feat: 크리에이터 프로필에서 전국·구·군·소개·블로그를 넣고 고칠 수 있게 함"`
 
 **완료 기준:** `flutter analyze`·`flutter test` 통과 출력, 스크린샷(또는 못 본 이유), 검토 통과.
 
@@ -233,11 +233,11 @@
 - `fetchMySido`: 프로필이 전국이면 null(설계 Ruling 3).
 - 크리에이터 지역을 글로 보이는 곳: 전국이면 `[제안] 전국`.
 
-- [ ] **Step 1: 실패하는 시험.** `it('returns no sido for a nationwide creator so no region chip shows')`, 지역 글이 있는 곳마다 `it('shows 전국 for a nationwide creator')`. 찾은 곳이 없으면 그 사실을 진행 기록에 적고 `my_region` 시험만.
-- [ ] **Step 2~3: 실패 → 구현.** `flutter test test/features/store_browse test/features/store_home …`
-- [ ] **Step 4: 통과.** `flutter analyze && flutter test`.
-- [ ] **Step 5: 시뮬레이터.** 전국 크리에이터로 08 가게 카드·D2에 시·도 표지가 없는 것, 사장님 지원자 목록(전국 지원자) — 라이트·다크·1.3배. `shots/task6/`.
-- [ ] **Step 6: 검토 → 커밋.** `git commit -m "feat: 전국 크리에이터에게 다른 시·도 표지를 숨기고 지역 글을 전국으로 보임"`
+- [x] **Step 1: 실패하는 시험.** `it('returns no sido for a nationwide creator so no region chip shows')`, 지역 글이 있는 곳마다 `it('shows 전국 for a nationwide creator')`. 찾은 곳이 없으면 그 사실을 진행 기록에 적고 `my_region` 시험만.
+- [x] **Step 2~3: 실패 → 구현.** `flutter test test/features/store_browse test/features/store_home …`
+- [x] **Step 4: 통과.** `flutter analyze && flutter test`.
+- [x] **Step 5: 시뮬레이터.** 전국 크리에이터로 08 가게 카드·D2에 시·도 표지가 없는 것, 사장님 지원자 목록(전국 지원자) — 라이트·다크·1.3배. `shots/task6/`.
+- [x] **Step 6: 검토 → 커밋.** `git commit -m "feat: 전국 크리에이터에게 다른 시·도 표지를 숨기고 지역 글을 전국으로 보임"`
 
 **완료 기준:** 통과 출력, 스크린샷, 검토 통과.
 
@@ -253,11 +253,11 @@
 - `hidden`인 줄: 흐린 모양(토큰의 꺼진 색), 줄 아래 `[제안] 이제 3개까지만 보여요. 하나를 빼 주세요.`. 4개인 동안 `저장하기` 꺼짐. 고르기 남은 칸 `max(0, 3 − n)`.
 - 대표 게시물 화면 맨 아래 글자 링크 `[제안] 프로필 고치기` → Task 5의 고치기 모드. 기존 요소의 자리·문구는 그대로.
 
-- [ ] **Step 1: 실패하는 시험.** `it('shows the counter out of three')`, `it('says up to three in the intro and pick rule')`, `it('dims the fourth post and disables save while there are four')`, `it('enables save after removing the hidden post')`, `it('lets the instagram pick choose at most the remaining slots')`, `it('opens the profile edit screen from the edit link')`, `it('lays out without overflow at text scale 1.3 with four posts in dark mode')`.
-- [ ] **Step 2~3: 실패 → 구현.** `flutter test test/features/featured_posts test/features/creator_profile`
-- [ ] **Step 4: 통과.** `flutter analyze && flutter test`.
-- [ ] **Step 5: 시뮬레이터.** 0·3·4(숨김) 상태, 인스타에서 고르기 한도, `프로필 고치기` — 라이트·다크·1.3배. `shots/task7/`.
-- [ ] **Step 6: 검토 → 커밋.** `git commit -m "feat: 대표 게시물 화면을 3개 한도로 바꾸고 넘치는 게시물을 숨김으로 보임"`
+- [x] **Step 1: 실패하는 시험.** `it('shows the counter out of three')`, `it('says up to three in the intro and pick rule')`, `it('dims the fourth post and disables save while there are four')`, `it('enables save after removing the hidden post')`, `it('lets the instagram pick choose at most the remaining slots')`, `it('opens the profile edit screen from the edit link')`, `it('lays out without overflow at text scale 1.3 with four posts in dark mode')`.
+- [x] **Step 2~3: 실패 → 구현.** `flutter test test/features/featured_posts test/features/creator_profile`
+- [x] **Step 4: 통과.** `flutter analyze && flutter test`.
+- [x] **Step 5: 시뮬레이터.** 0·3·4(숨김) 상태, 인스타에서 고르기 한도, `프로필 고치기` — 라이트·다크·1.3배. `shots/task7/`.
+- [x] **Step 6: 검토 → 커밋.** `git commit -m "feat: 대표 게시물 화면을 3개 한도로 바꾸고 넘치는 게시물을 숨김으로 보임"`
 
 **완료 기준:** 통과 출력, 스크린샷, 검토 통과.
 
@@ -278,11 +278,11 @@
 - 뷰모델 `CreatorPublicProfileViewModel`(`AsyncNotifier`, family: creatorId). 404는 별도 상태.
 - 화면: 설계 4.3 순서·문구 그대로. `제안하기` → `AppRoutes.storeOfferNew(creatorId)`(저장함의 `_offerArgs`와 같은 `extra` 모양 — 필요하면 저장함의 함수를 공용으로 옮긴다).
 
-- [ ] **Step 1: 실패하는 시험.** 포트: `it('opens only https m.blog.naver.com urls')`, `it('returns false when launching throws')`. 옮긴 검사: `it('accepts http and https links and rejects other schemes')`(옮기기 전 시험이 있으면 그대로 옮긴다), `it('still lets the collaboration link launcher export openableLink')`, `it('rejects a blog url that passes openableLink but is not m.blog.naver.com')`. 뷰모델: `it('loads the profile')`, `it('exposes not found for a 404')`, `it('retries after a failure')`. 페이지(라이트·다크): `it('shows name handle region tags bio and three posts')`, `it('shows 전국 for a nationwide creator')`, `it('shows the empty bio text')`, `it('hides the posts section when there are none')`, `it('opens the blog in the in-app browser')`, `it('shows an error when the blog cannot open')`, `it('opens the offer screen with the creator filled in')`, `it('has no performance numbers on screen')`, `it('lays out without overflow at text scale 1.3 with a 100 character bio')`, `it('labels each post for screen readers')`.
-- [ ] **Step 2~3: 실패 → 구현.** `flutter test test/core/browser test/features/creator_public_profile`
-- [ ] **Step 4: 통과.** `flutter analyze && flutter test`.
-- [ ] **Step 5: 시뮬레이터.** 라우트로 직접 열어(진입점은 Task 9) 프로필 — 일반·전국·소개 없음·게시물 없음·404, `블로그 보기`가 앱 안(SFSafariViewController)에서 열리고 "완료"로 돌아오는 것 — 라이트·다크·1.3배. `shots/task8/`.
-- [ ] **Step 6: 검토 → 커밋.** `git commit -m "feat: 사장님이 보는 크리에이터 프로필 화면과 앱 안 브라우저로 블로그 열기 추가"`
+- [x] **Step 1: 실패하는 시험.** 포트: `it('opens only https m.blog.naver.com urls')`, `it('returns false when launching throws')`. 옮긴 검사: `it('accepts http and https links and rejects other schemes')`(옮기기 전 시험이 있으면 그대로 옮긴다), `it('still lets the collaboration link launcher export openableLink')`, `it('rejects a blog url that passes openableLink but is not m.blog.naver.com')`. 뷰모델: `it('loads the profile')`, `it('exposes not found for a 404')`, `it('retries after a failure')`. 페이지(라이트·다크): `it('shows name handle region tags bio and three posts')`, `it('shows 전국 for a nationwide creator')`, `it('shows the empty bio text')`, `it('hides the posts section when there are none')`, `it('opens the blog in the in-app browser')`, `it('shows an error when the blog cannot open')`, `it('opens the offer screen with the creator filled in')`, `it('has no performance numbers on screen')`, `it('lays out without overflow at text scale 1.3 with a 100 character bio')`, `it('labels each post for screen readers')`.
+- [x] **Step 2~3: 실패 → 구현.** `flutter test test/core/browser test/features/creator_public_profile`
+- [x] **Step 4: 통과.** `flutter analyze && flutter test`.
+- [x] **Step 5: 시뮬레이터.** 라우트로 직접 열어(진입점은 Task 9) 프로필 — 일반·전국·소개 없음·게시물 없음·404, `블로그 보기`가 앱 안(SFSafariViewController)에서 열리고 "완료"로 돌아오는 것 — 라이트·다크·1.3배. `shots/task8/`.
+- [x] **Step 6: 검토 → 커밋.** `git commit -m "feat: 사장님이 보는 크리에이터 프로필 화면과 앱 안 브라우저로 블로그 열기 추가"`
 
 **완료 기준:** 통과 출력, 스크린샷(블로그 앱 안 열림 포함), 검토 통과(Review Focus 4·5).
 
@@ -300,11 +300,11 @@
 - 지원자 줄: 이름·사진 탭 → 프로필. `오퍼 보내기` 버튼은 그대로.
 - 돌아오면 저장함은 지금처럼 새로 읽는다.
 
-- [ ] **Step 1: 실패하는 시험.** `it('opens the creator profile from a saved row')`, `it('opens the creator profile from the profile button on a sent heart row')`, `it('opens the profile when the bottom overlay of a discover card is tapped')`, `it('still moves to the next post when the top half is tapped')`, `it('opens the profile for a single-post card anywhere')`, `it('opens the profile from an applicant name')`, `it('keeps the offer button on applicant rows')`. 기존 `준비 중` 기대 시험은 지운다.
-- [ ] **Step 2~3: 실패 → 구현.** `flutter test test/features/store_interests test/features/store_discover test/features/store_home`
-- [ ] **Step 4: 통과.** `flutter analyze && flutter test`.
-- [ ] **Step 5: 시뮬레이터.** 세 진입점에서 프로필로 갔다 돌아오기, 둘러보기 위·아래 탭 구분 — 라이트·다크·1.3배. `shots/task9/`.
-- [ ] **Step 6: 검토 → 커밋.** `git commit -m "feat: 저장함·전체 둘러보기·지원자 목록에서 크리에이터 프로필을 엶"`
+- [x] **Step 1: 실패하는 시험.** `it('opens the creator profile from a saved row')`, `it('opens the creator profile from the profile button on a sent heart row')`, `it('opens the profile when the bottom overlay of a discover card is tapped')`, `it('still moves to the next post when the top half is tapped')`, `it('opens the profile for a single-post card anywhere')`, `it('opens the profile from an applicant name')`, `it('keeps the offer button on applicant rows')`. 기존 `준비 중` 기대 시험은 지운다.
+- [x] **Step 2~3: 실패 → 구현.** `flutter test test/features/store_interests test/features/store_discover test/features/store_home`
+- [x] **Step 4: 통과.** `flutter analyze && flutter test`.
+- [x] **Step 5: 시뮬레이터.** 세 진입점에서 프로필로 갔다 돌아오기, 둘러보기 위·아래 탭 구분 — 라이트·다크·1.3배. `shots/task9/`.
+- [x] **Step 6: 검토 → 커밋.** `git commit -m "feat: 저장함·전체 둘러보기·지원자 목록에서 크리에이터 프로필을 엶"`
 
 **완료 기준:** 통과 출력, 스크린샷, 검토 통과.
 
@@ -321,11 +321,11 @@
 - `sealed class CreatorDeckItem` — `SingleCard(DiscoveryCard card)`, `StorePair(StoreCard first, StoreCard second)`. `List<CreatorDeckItem> pairStores(List<DiscoveryCard> cards, Set<DiscoveryTarget> done)`: 끝난 카드는 빼고, 가게 카드를 나온 차례로 둘씩 묶어 첫 가게 자리에 둔다. 짝 중 하나가 끝났으면 남은 하나는 `SingleCard`. 홀수의 마지막 가게는 `SingleCard`. 캠페인은 그대로. 같은 입력이면 같은 출력(순수).
 - `StorePairCard({first, second, onOpenStore(StoreCard)})`: 설계 6.3 모양. 토큰은 `CoraRadius`, `CoraShadows.swipeCard`, `CoraWorldCupTokens.scrim`/`scrimStops`(월드컵 위젯은 고치지 않는다). 반쪽 사진 `Hero(CoraHeroTag.of('store', id))`. 맨 위 표지 `[제안] 마음에 드는 가게를 눌러 보세요`. 시맨틱스: 전체 `[제안] 가게 두 곳`, 반쪽 버튼(라벨 이름·보상 줄·시·도, 힌트 `[제안] 두 번 눌러 가게 자세히 보기`).
 
-- [ ] **Step 1: 실패하는 시험.** `it('pairs store cards in order and leaves campaigns alone')`, `it('keeps an odd last store as a single card')`, `it('turns a pair with one finished store into a single card')`, `it('drops a pair when both stores are finished')`, `it('is stable for the same input')`. 위젯(라이트·다크): `it('shows two stores with name reward line and region chip')`, `it('calls onOpenStore with the tapped half')`, `it('exposes two buttons for screen readers')`, `it('ellipsizes long names at text scale 1.3 without overflow')`, `it('keeps each half taller than 44')`.
-- [ ] **Step 2~3: 실패 → 구현.** `flutter test test/features/discovery`
-- [ ] **Step 4: 통과.** `flutter analyze && flutter test`.
-- [ ] **Step 5: 시뮬레이터.** 이 작업은 위젯만이라 시험용 화면 대신 Task 11에서 함께 찍는다. 위젯 시험 렌더(라이트·다크·1.3배) 골든 없이 넘침 검사만.
-- [ ] **Step 6: 검토 → 커밋.** `git commit -m "feat: 크리에이터 발견의 가게 카드를 둘씩 묶는 규칙과 짝 카드 위젯 추가"`
+- [x] **Step 1: 실패하는 시험.** `it('pairs store cards in order and leaves campaigns alone')`, `it('keeps an odd last store as a single card')`, `it('turns a pair with one finished store into a single card')`, `it('drops a pair when both stores are finished')`, `it('is stable for the same input')`. 위젯(라이트·다크): `it('shows two stores with name reward line and region chip')`, `it('calls onOpenStore with the tapped half')`, `it('exposes two buttons for screen readers')`, `it('ellipsizes long names at text scale 1.3 without overflow')`, `it('keeps each half taller than 44')`.
+- [x] **Step 2~3: 실패 → 구현.** `flutter test test/features/discovery`
+- [x] **Step 4: 통과.** `flutter analyze && flutter test`.
+- [x] **Step 5: 시뮬레이터.** 이 작업은 위젯만이라 시험용 화면 대신 Task 11에서 함께 찍는다. 위젯 시험 렌더(라이트·다크·1.3배) 골든 없이 넘침 검사만.
+- [x] **Step 6: 검토 → 커밋.** `git commit -m "feat: 크리에이터 발견의 가게 카드를 둘씩 묶는 규칙과 짝 카드 위젯 추가"`
 
 **완료 기준:** 통과 출력, 검토 통과. (화면 확인은 Task 11)
 
@@ -344,11 +344,11 @@
 - `undoLast`: `lastPair`가 있으면 서버 되돌리기를 최대 두 번, 돌아온 대상이 짝의 가게일 때만 `done`에서 뺀다. 첫 대상이 짝이 아니면 지금 규칙대로 그 카드만 되살리고 멈춘다.
 - 반쪽 탭 → `AppRoutes.creatorStore(id)`(D2). D2에서 지원·넘김 뒤 돌아오면 지금 08이 D2 결과를 반영하는 방식 그대로(구현자가 확인해 진행 기록에 적는다).
 
-- [ ] **Step 1: 실패하는 시험.** 뷰모델(`FakeDiscoveryRepository`·`FakeStoreBrowseRepository`): `it('passes both stores of a pair')`, `it('keeps the first pass when the second fails and leaves one store card')`, `it('undoes a pair pass with two server undos')`, `it('restores only one store when the second undo returns nothing')`, `it('saves the pass reason to both stores')`. 페이지: `it('springs back a right swipe on a pair and shows the hint')`, `it('springs back the heart and save buttons on a pair')`, `it('passes both with the pass button')`, `it('opens the tapped store detail')`, `it('still applies with a right swipe on a single store card')`, `it('lays out a pair without overflow at text scale 1.3 in light and dark')`.
-- [ ] **Step 2~3: 실패 → 구현.** `flutter test test/features/discovery`
-- [ ] **Step 4: 통과.** `flutter analyze && flutter test`.
-- [ ] **Step 5: 시뮬레이터.** 가게 4·3개가 섞인 오늘 목록(가짜 데이터·개발 서버)으로 짝 카드, 반쪽 탭 → D2 → 돌아오기, 왼쪽 밀기 둘 다 넘김 → 되돌리기, 오른쪽 밀기 거부 알림, VoiceOver로 반쪽 읽기 — 라이트·다크·1.3배. `shots/task11/`.
-- [ ] **Step 6: 검토 → 커밋.** `git commit -m "feat: 크리에이터 발견에서 가게를 한 화면에 둘씩 보이고 하나를 눌러 고르게 함"`
+- [x] **Step 1: 실패하는 시험.** 뷰모델(`FakeDiscoveryRepository`·`FakeStoreBrowseRepository`): `it('passes both stores of a pair')`, `it('keeps the first pass when the second fails and leaves one store card')`, `it('undoes a pair pass with two server undos')`, `it('restores only one store when the second undo returns nothing')`, `it('saves the pass reason to both stores')`. 페이지: `it('springs back a right swipe on a pair and shows the hint')`, `it('springs back the heart and save buttons on a pair')`, `it('passes both with the pass button')`, `it('opens the tapped store detail')`, `it('still applies with a right swipe on a single store card')`, `it('lays out a pair without overflow at text scale 1.3 in light and dark')`.
+- [x] **Step 2~3: 실패 → 구현.** `flutter test test/features/discovery`
+- [x] **Step 4: 통과.** `flutter analyze && flutter test`.
+- [x] **Step 5: 시뮬레이터.** 가게 4·3개가 섞인 오늘 목록(가짜 데이터·개발 서버)으로 짝 카드, 반쪽 탭 → D2 → 돌아오기, 왼쪽 밀기 둘 다 넘김 → 되돌리기, 오른쪽 밀기 거부 알림, VoiceOver로 반쪽 읽기 — 라이트·다크·1.3배. `shots/task11/`.
+- [x] **Step 6: 검토 → 커밋.** `git commit -m "feat: 크리에이터 발견에서 가게를 한 화면에 둘씩 보이고 하나를 눌러 고르게 함"`
 
 **완료 기준:** 통과 출력, 스크린샷, 검토 통과(Review Focus 7).
 
@@ -360,11 +360,11 @@
 - Modify: `docs/superpowers/specs/2026-11-11-collaboration-common-model.md`(4장 "전국", 8장·16장 "대표 게시물 3개", 14장 "B5 사장님용 앞당김" — 각 줄에 "2026-11-25 개정(11/23 회의 (나))", 이 묶음의 줄만), `2026-11-19-meeting-revision-design.md`(머리 한 줄 + 7장 숫자), `2026-11-11-portfolio-reels-bidding-design.md`(머리 한 줄: B5 사장님용은 이 설계로 먼저 만듦, 성과 숫자 없음), `.superpowers/sdd/2026-11-25-meeting-1123-discovery-profile/progress.md`, 이 계획의 체크박스
 - Create: `.superpowers/sdd/2026-11-25-meeting-1123-discovery-profile/final-report.md`
 
-- [ ] **Step 1: 문서.** 위 개정 줄. 다른 묶음((가)·(다))이 같은 문서에 단 줄은 건드리지 않는다. `docs:` 커밋 하나.
-- [ ] **Step 2: 전체 시험.** `cd api && yarn lint && yarn tsc --noEmit && yarn jest`, 허락 뒤 `yarn test:db && yarn test:e2e`. `./scripts/gen-api.sh` 뒤 생성물에 변화 없음 확인. `cd app && flutter analyze && flutter test`.
-- [ ] **Step 3: 시뮬레이터 한 바퀴.** iPhone 15 Pro(A45ED678) 한 대, 가짜 어댑터 서버. 크리에이터: C1 전국 만들기 → 대표 게시물 3개 → 프로필 고치기(소개·블로그) → 08 짝 카드. 사장님: 둘러보기 카드 아래 탭 → 프로필 → 블로그 보기(앱 안) → 완료 → 제안하기(A5 열림까지). 라이트·다크·1.3배. `shots/final/`과 `shots/final/compare.md`(새 화면은 "캔버스 없음 — [제안] 문구 목록"으로).
-- [ ] **Step 4: 최종 보고.** `final-report.md`: 커밋 목록, Ruling 이행 여부(Ruling 1~19. 20~27은 계획 2), 계획 2가 기대는 인터페이스(머리 "작업 수와 다음 계획")가 그대로인지, `[제안]` 문구 전체 목록(나중에 캔버스에 반영할 것), 못 한 확인, 조율 세션에 DB 반납 알림, push 여부를 소유자에게 묻는 한 줄.
-- [ ] **Step 5: 커밋.** `git commit -m "docs: 11/23 회의 (나) 탐색·프로필 반영을 공통 모델과 관련 설계에 적고 진행 기록 마무리"`
+- [x] **Step 1: 문서.** 위 개정 줄. 다른 묶음((가)·(다))이 같은 문서에 단 줄은 건드리지 않는다. `docs:` 커밋 하나.
+- [x] **Step 2: 전체 시험.** `cd api && yarn lint && yarn tsc --noEmit && yarn jest`, 허락 뒤 `yarn test:db && yarn test:e2e`. `./scripts/gen-api.sh` 뒤 생성물에 변화 없음 확인. `cd app && flutter analyze && flutter test`.
+- [x] **Step 3: 시뮬레이터 한 바퀴.** iPhone 15 Pro(A45ED678) 한 대, 가짜 어댑터 서버. 크리에이터: C1 전국 만들기 → 대표 게시물 3개 → 프로필 고치기(소개·블로그) → 08 짝 카드. 사장님: 둘러보기 카드 아래 탭 → 프로필 → 블로그 보기(앱 안) → 완료 → 제안하기(A5 열림까지). 라이트·다크·1.3배. `shots/final/`과 `shots/final/compare.md`(새 화면은 "캔버스 없음 — [제안] 문구 목록"으로). **(실행 메모 2026-11-26: `블로그 보기` 앱 안 브라우저는 이번엔 못 엶 — 0090이 0001의 지원자도 아니고 오늘 하루 목록에도 없음. 나머지는 `shots/final/compare.md`.)**
+- [x] **Step 4: 최종 보고.** `final-report.md`: 커밋 목록, Ruling 이행 여부(Ruling 1~19. 20~27은 계획 2), 계획 2가 기대는 인터페이스(머리 "작업 수와 다음 계획")가 그대로인지, `[제안]` 문구 전체 목록(나중에 캔버스에 반영할 것), 못 한 확인, 조율 세션에 DB 반납 알림, push 여부를 소유자에게 묻는 한 줄.
+- [x] **Step 5: 커밋.** `git commit -m "docs: 11/23 회의 (나) 탐색·프로필 반영을 공통 모델과 관련 설계에 적고 진행 기록 마무리"`
 
 **완료 기준:** 전체 시험 통과 출력, 시뮬레이터 대조표, 최종 검토(opus) 통과. 이 계획의 완료는 R4-2를 포함하지 않는다(R4-2의 완료 기준은 계획 2 Task 7).
 
