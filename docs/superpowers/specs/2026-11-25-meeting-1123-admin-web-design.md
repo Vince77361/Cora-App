@@ -22,7 +22,7 @@
 | 운영자가 대화방에 말하기 | **운영자를 방 참여자로 넣지 않는다.** 서버가 안내 줄(`SYSTEM`)을 새 코드 `OPERATOR_NOTE`로 넣고 "Cora 운영팀: …"으로 보인다. 지금 앱이 고칠 것 없이 보여 준다 |
 | 읽기 화면(MVP) | 처리할 일(홈) · 협업 목록 · 협업 상세 · 신고 목록 · 대화 보기 · 감사 기록. 알림·작업 실패 목록은 보류 |
 
-Ruling 수: 15(R1~R15).
+Ruling 수: 16(R1~R16).
 
 ---
 
@@ -234,8 +234,10 @@ api/admin-web/
 - 모든 `/admin/api/*` 핸들러는 `@Public()`(Supabase 가드를 건너뜀)과 `@UseGuards(AdminIpGuard, AdminSessionGuard)`(로그인·설정 경로는 IP 가드만)를 함께 단다. `@Public()`만 있고 운영자 가드가 빠진 핸들러가 없도록 **모듈 시험이 컨트롤러 메타데이터를 훑어 확인한다**(빠지면 실패).
 - `AdminModule`은 `OpsModule`(export된 `OpsRunner`)과 `ConversationsModule`(6장의 `postSystem`)을 import한다.
 - 정적 파일은 `setupApp`에서 `ADMIN_WEB_ENABLED`일 때만 `express.static(adminWebDir, { index: 'index.html', fallthrough: false })`로 `/admin`에 붙인다. `/admin/api`는 정적 서빙보다 Nest 라우터가 먼저 받게 순서를 맞춘다 `[확인 필요: Express 미들웨어와 Nest 라우터 순서 — 시험으로 확인]`.
+- 관리자 컨트롤러 전부(`admin-auth`·`admin-read`·`admin-commands`·`admin-conversations`)에 `@ApiExcludeController()`를 단다. Swagger 문서는 등록된 컨트롤러로 만들어지므로(`api/src/openapi.ts:6-11` [코드]) 달지 않으면 `ADMIN_WEB_ENABLED`가 켜진 세션에서만 `/admin/api` 경로가 OpenAPI에 들어가 `./scripts/gen-api.sh`가 `app/packages/cora_api`를 켜짐 여부에 따라 다르게 만든다. 이미 같은 방식이 있다(`payments.webhook.controller.ts:13`, `payments.dev.controller.ts` [코드]). 앱은 관리자 API를 쓰지 않는다.
 - 설정(`config/env.ts`): `ADMIN_WEB_ENABLED`(on|off, 기본 off), `ADMIN_WEB_ALLOWED_IPS`(문자열, 운영+on이면 필수), `ADMIN_TOTP_KEY`(32바이트 base64, 운영+on이면 필수, 형식 검사). `.env.example`에 키 이름과 설명만 더한다.
 - **Ruling R11: 관리자 웹은 운영에서 기본 꺼짐이고, 켤 때 IP 목록·TOTP 키가 없으면 서버가 시작을 거부한다 — 기존 "운영에서 가짜 구현이면 시작 거부"와 같은 방식으로 설정 실수를 시작 시점에 잡는다 — 틀리면 켜는 날 키 두 개를 더 넣는 수고.**
+- **Ruling R16: 관리자 API를 OpenAPI·생성 클라이언트에서 뺀다(`@ApiExcludeController()`) — 앱이 쓰지 않는 경로가 `app/packages/cora_api`에 섞이면 환경변수에 따라 생성물이 달라지고 다른 계획의 `gen-api` 커밋과 부딪힌다 — 틀리면(웹 쪽에서 타입이 필요해지면) 관리자 API는 손으로 쓴 JSON 모양을 `api/admin-web/api.js`에 둔다(웹은 바닐라 JS라 생성 클라이언트를 어차피 쓰지 않는다).**
 
 ### 5.1 DB (additive)
 

@@ -202,6 +202,7 @@ Ruling: 병렬 실행을 기본으로 허용하지 않고 `migrate dev`를 금�
 - `AdminIpGuard`: 허용 목록 밖이면 `NotFoundException`(404) + `ADMIN_DENIED reason IP`.
 - `AdminSessionGuard`: 쿠키 → 해시 → 세션(유휴 30분, 절대 8시간, `revoked_at`, 계정 `disabled_at`) → `req.operator = { id, login, role }`. `POST`·`DELETE`는 `X-Cora-Admin: 1`과 같은 출처 `Origin`을 요구(없으면 403 `ADMIN_DENIED reason CSRF`). 매 요청 `last_seen_at` 갱신.
 - `AdminModule`: `ADMIN_WEB_ENABLED=off`면 컨트롤러를 등록하지 않는다(`AdminModule.register(env)` 같은 동적 모듈).
+- 관리자 컨트롤러 전부(이 작업의 `admin-auth`, Task 6의 `admin-read`, Task 7의 `admin-commands`, Task 8의 `admin-conversations`)에 `@ApiExcludeController()`를 단다(설계 R16. 기존 예: `payments.webhook.controller.ts`). 앱의 생성 클라이언트(`app/packages/cora_api`)에 `/admin` 경로가 섞이지 않게 하고, 켜짐 여부로 생성물이 달라지는 것을 막는다. 이 계획은 `./scripts/gen-api.sh`를 돌리지 않는다.
 - `Secure` 쿠키: 운영은 항상. `NODE_ENV=development`에서 `http://localhost` 사파리 문제 `[확인 필요]`가 확인되면 개발에서만 뺀다.
 
 **Tests (e2e는 기존 `test/helpers`의 앱 만들기 방식을 따른다):**
@@ -215,10 +216,11 @@ Ruling: 병렬 실행을 기본으로 허용하지 않고 `migrate dev`를 금�
 - `it('answers 404 for every admin path when the admin web is off')`
 - `it('answers 404 to an address outside the allowed list')`
 - `it('every public admin handler also has the operator guards')`(모듈 시험: 컨트롤러 메타데이터 훑기)
+- `it('leaves every admin controller out of the OpenAPI document')`(`ADMIN_WEB_ENABLED=on`으로 앱을 만들고 `buildOpenApiDocument(app)`의 `paths`에 `/admin`으로 시작하는 경로가 없음을 확인. 모듈에 등록된 컨트롤러 전부를 훑어 `@ApiExcludeController()` 메타데이터가 없는 것이 있으면 실패 — 뒤 작업에서 컨트롤러가 늘어도 이 시험이 잡는다)
 - `it('never writes the password, code, setup code or token to the logs')`(로거 가짜로 출력 훑기)
 - `it('shows the TOTP secret only at setup start')`
 
-**완료 기준:** 단위 시험 통과 출력, 허락 뒤 `yarn test:e2e test/admin-auth` 통과 출력, 검토 통과(Review Focus 1·3·6·8). 커밋 `feat: 관리자 웹 로그인과 운영자 세션 가드를 만듦`
+**완료 기준:** 단위 시험 통과 출력, 허락 뒤 `yarn test:e2e test/admin-auth` 통과 출력, 검토 통과(Review Focus 1·3·6·8). 컨트롤러를 더하는 Task 6·7·8도 같은 데코레이터를 달고 이 시험이 계속 통과해야 한다. 커밋 `feat: 관리자 웹 로그인과 운영자 세션 가드를 만듦`
 
 ### Task 6: 서버 — 읽기 API (처리할 일·협업·신고·감사 기록)
 
