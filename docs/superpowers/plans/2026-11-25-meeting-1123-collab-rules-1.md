@@ -39,7 +39,7 @@
 
 ## `cora_test` 독점이 필요한 단계
 
-`yarn test:db`, `yarn test:e2e`, `yarn prisma migrate deploy`를 돌리는 단계: Task 1, 3, 4, 5, 6, 7, 8. 허락 전에는 SQL을 쓰고 `yarn prisma generate`, 타입 검사, DB 없는 단위 시험까지만 한다. `migrate dev`는 어느 단계에서도 쓰지 않는다(머리의 "실행 방식").
+`yarn test:db`, `yarn test:e2e`, `yarn prisma migrate deploy`를 돌리는 단계: Task 1, 3, 4, 5a, 5b, 6, 7, 8. 허락 전에는 SQL을 쓰고 `yarn prisma generate`, 타입 검사, DB 없는 단위 시험까지만 한다. `migrate dev`는 어느 단계에서도 쓰지 않는다(머리의 "실행 방식").
 
 ## 다른 계획과 겹치는 파일·인터페이스
 
@@ -68,12 +68,12 @@
 
 ## Review Focus
 
-1. **확인 전 지급** — `settle`, 고정 현금 한 걸음 정산, F4 `confirm`/`autoConfirm`, 운영 `resume-settlement`·`force-payout` 가운데 납품 `PENDING`·`DISPUTED`에서 장부가 움직이는 길이 없는가. 운영 명령은 운영자의 명시적 결정이라 관문을 지나지 않아도 된다(설계 4.4) — 그 예외가 코드 주석과 시험에 있는가. (T5, T6)
-2. **돈이 영영 묶임** — 자동 확인 작업이 빠져도 `settle`이 풀어 주는가. 제공 혜택만 협업이 `COUNTING`에 남지 않는가. (T4, T5)
-3. **옛 협업이 바뀜** — 배포 전에 제출한 `COUNTING` 협업(행 없음)이 옛 규칙 그대로 정산되는가. 날짜 없는 판본의 `submitDueAt`이 정확히 14일인가. (T2, T5)
+1. **확인 전 지급** — `settle`, 고정 현금 한 걸음 정산, F4 `confirm`/`autoConfirm`, 운영 `resume-settlement`·`force-payout` 가운데 납품 `PENDING`·`DISPUTED`에서 장부가 움직이는 길이 없는가. 운영 명령은 운영자의 명시적 결정이라 관문을 지나지 않아도 된다(설계 4.4) — 그 예외가 코드 주석과 시험에 있는가. (T5a, T6)
+2. **돈이 영영 묶임** — 자동 확인 작업이 빠져도 `settle`이 풀어 주는가. 제공 혜택만 협업이 `COUNTING`에 남지 않는가. (T5a, T5b, T7)
+3. **옛 협업이 바뀜** — 배포 전에 제출한 `COUNTING` 협업(행 없음)이 옛 규칙 그대로 정산되는가. 날짜 없는 판본의 `submitDueAt`이 정확히 14일인가. (T2, T5a)
 4. **기한 경계** — 납품일 그날 23:59:59.999 KST까지 제출을 받고 그 뒤로 거부, 미제출 환급이 정확히 그 시각에 도는가. 수락·결제의 여유 검사. (T2, T3)
-5. **동시성** — 사장님 확인과 자동 확인, 확인과 이의, 이의와 정산 작업이 겹칠 때 한 번만 이기고 진 쪽이 409/무동작인가. 잠금 순서(협업 → 확인 행)가 기존(오퍼 → 결제 → 협업)과 어긋나지 않는가. (T4)
-6. **권한** — 남의 협업 404, 크리에이터 403, 브랜드 계약 409. (T4)
+5. **동시성** — 사장님 확인과 자동 확인, 확인과 이의, 이의와 정산 작업이 겹칠 때 한 번만 이기고 진 쪽이 409/무동작인가. 잠금 순서(협업 → 확인 행)가 기존(오퍼 → 결제 → 협업)과 어긋나지 않는가. (T5a, T5b)
+6. **권한** — 남의 협업 404, 크리에이터 403, 브랜드 계약 409. (T5a, T5b)
 
 ---
 
@@ -174,24 +174,23 @@
 
 완료 기준: 시험 통과 출력, 검토 통과.
 
-### Task 5: 서버 — 링크 제출이 납품 확인을 요청하고, 확인·자동 확인·이의 API
+### Task 5a: 서버 — 링크 제출이 납품 확인을 요청하고, 사장님 확인·48시간 자동 확인
+
+교차 검토 M-11로 옛 Task 5를 둘로 나눴다. 나누는 선은 "커밋마다 시험이 통과한다"(CLAUDE.md)에 맞췄다: 제공 혜택만 협업이 제출 때 `COUNTING`으로 바뀌는 순간 기존 시험 4곳이 깨지므로, 그 시험을 다시 초록으로 만드는 "확인" 길(API + 자동 확인)까지 이 작업에 둔다. 이의는 Task 5b.
 
 **Files:**
-- Create: `api/src/settlements/deliveries.service.ts`, `delivery-rules.ts`(+spec: 상태 전이·권한 순수 함수), `jobs/delivery-auto-confirm.handler.ts`, `api/src/collaborations/delivery.controller.ts`(또는 `submissions.controller.ts`에 경로 둘), `dto/dispute-delivery.dto.ts`
-- Modify: `api/src/settlements/submissions.service.ts`(제공 혜택만 `FUNDED → COUNTING`, 같은 트랜잭션에서 확인 행, 커밋 뒤 자동 확인 작업, 가게 오퍼는 `DELIVERY_CONFIRM_REQUESTED`), `undoSubmission`(행 정리), `job-keys.ts`(`deliveryAutoConfirmJobKey`, `haltJobKeys`에 추가), `api/src/jobs/job-names.ts`, `settlements.module.ts`, `api/src/notifications/notification-catalog.ts`, `api/src/config/env.ts`(`DELIVERY_CONFIRMATION_ENABLED`, 기본 true), `api/.env.example`
+- Create: `api/src/settlements/deliveries.service.ts`(`requestOnSubmit`, `confirm`, `autoConfirm`), `delivery-rules.ts`(+spec: 상태 전이·권한 순수 함수), `jobs/delivery-auto-confirm.handler.ts`, `api/src/collaborations/delivery.controller.ts`(`POST /collaborations/:id/delivery/confirm`. 또는 `submissions.controller.ts`에 경로 하나)
+- Modify: `api/src/settlements/submissions.service.ts`(제공 혜택만 `FUNDED → COUNTING`, 같은 트랜잭션에서 확인 행, 커밋 뒤 자동 확인 작업, 가게 오퍼는 `DELIVERY_CONFIRM_REQUESTED`), `undoSubmission`(행 정리), `job-keys.ts`(`deliveryAutoConfirmJobKey`, `haltJobKeys`에 추가), `api/src/jobs/job-names.ts`, `settlements.module.ts`(`DeliveriesService`를 export — Task 5b의 읽기 복구와 Task 7의 운영 명령이 쓴다), `api/src/notifications/notification-catalog.ts`, `api/src/config/env.ts`(`DELIVERY_CONFIRMATION_ENABLED`, 기본 true), `api/.env.example`
 - Test: `api/src/settlements/delivery-rules.spec.ts`, `api/test/deliveries.e2e-spec.ts`(새), `api/test/settlements.e2e-spec.ts`, `api/test/keep-endings.e2e-spec.ts`, `api/test/collaborations.e2e-spec.ts`
 
-동작(설계 4.2): 확인 = `PENDING → CONFIRMED`(조건부) + 제공 혜택만이면 같은 트랜잭션에서 `COUNTING → SETTLED` + `endings.onEnded`; 커밋 뒤 크리에이터 알림, 자동 확인 작업 취소. 이의 = `PENDING → DISPUTED` + `COUNTING → HALTED`(사유 `DELIVERY_DISPUTED`, `stageBeforeHalt = COUNTING`) 한 트랜잭션, 커밋 뒤 `haltJobKeys` 취소, 운영자 메일, 양쪽 `COLLABORATION_HALTED`(기존 `haltedNoticeKey`). 스위치가 꺼져 있으면 행을 만들지 않고 제공 혜택만은 옛 길(`FUNDED → SETTLED`).
+동작(설계 4.2): 제출 = 확인 행 `PENDING`(`confirm_due_at = 제출 + 48h`). 확인 = `PENDING → CONFIRMED`(조건부) + 제공 혜택만이면 같은 트랜잭션에서 `COUNTING → SETTLED` + `endings.onEnded`; 커밋 뒤 크리에이터 알림, 자동 확인 작업 취소. 자동 확인 작업도 같은 서비스 메서드(`confirmed_by = AUTO`)를 부른다. 스위치가 꺼져 있으면 행을 만들지 않고 제공 혜택만은 옛 길(`FUNDED → SETTLED`).
 
 - [ ] **Step 1** 시험(새로):
   - `it('asks the owner to confirm the delivery when a link is submitted')`
   - `it('settles a voucher only collaboration when the owner confirms the delivery')`
   - `it('confirms the delivery automatically 48 hours after submission')`
   - `it('lets only one of the owner and the auto confirm win')`
-  - `it('halts the collaboration and alerts the operator when the owner disputes the delivery')`
-  - `it('refuses a dispute after the confirmation deadline with 409')`
-  - `it('refuses a second dispute or a confirm after a dispute with 409')`
-  - `it('returns 404 to a stranger, 403 to the creator and 409 for a brand contract')`
+  - `it('returns 404 to a stranger, 403 to the creator and 409 for a brand contract when confirming')`
   - `it('removes the confirmation row when the submission is undone because jobs failed')`
   - `it('keeps the old voucher only path when delivery confirmation is switched off')`
 - [ ] **Step 2** 깨지는 기존 시험 고치기(설계 4.8):
@@ -201,9 +200,30 @@
   - `keep-endings.e2e-spec.ts:980` 근처 기대 단계
 - [ ] **Step 3** 구현. 잠금 순서: 협업 → 확인 행.
 - [ ] **Step 4** `yarn test -- delivery-rules`, 허락 뒤 `yarn test:e2e -- deliveries settlements keep-endings collaborations`.
-- [ ] **Step 5** 커밋 `feat: 링크 제출 뒤 사장님 납품 확인과 48시간 자동 확인, 납품 이의를 더함`
+- [ ] **Step 5** 커밋 `feat: 링크 제출 뒤 사장님 납품 확인과 48시간 자동 확인을 더함`
 
 완료 기준: 시험 통과 출력(새 시험 + 고친 기존 시험), 검토 통과(Review Focus 1·2·5·6).
+
+### Task 5b: 서버 — 납품 이의
+
+**Files:**
+- Create: `api/src/collaborations/dto/dispute-delivery.dto.ts`
+- Modify: `api/src/settlements/deliveries.service.ts`(`dispute`), `delivery-rules.ts`(+spec), `api/src/collaborations/delivery.controller.ts`(`POST /collaborations/:id/delivery/dispute`)
+- Test: `api/src/settlements/delivery-rules.spec.ts`, `api/test/deliveries.e2e-spec.ts`
+
+동작(설계 4.2): 이의 = `PENDING → DISPUTED` + `COUNTING → HALTED`(사유 `DELIVERY_DISPUTED`, `stageBeforeHalt = COUNTING`) 한 트랜잭션, 커밋 뒤 `haltJobKeys` 취소(자동 확인 키 포함), 운영자 메일, 양쪽 `COLLABORATION_HALTED`(기존 `haltedNoticeKey`).
+
+- [ ] **Step 1** 시험(새로):
+  - `it('halts the collaboration and alerts the operator when the owner disputes the delivery')`
+  - `it('refuses a dispute after the confirmation deadline with 409')`
+  - `it('refuses a second dispute or a confirm after a dispute with 409')`
+  - `it('returns 404 to a stranger, 403 to the creator and 409 for a brand contract when disputing')`
+  - `it('cancels the auto confirm job when the delivery is disputed')`
+- [ ] **Step 2** 구현. 잠금 순서: 협업 → 확인 행(Task 5a와 같다).
+- [ ] **Step 3** `yarn test -- delivery-rules`, 허락 뒤 `yarn test:e2e -- deliveries`.
+- [ ] **Step 4** 커밋 `feat: 납품 이의로 협업을 멈추고 운영자에게 알림`
+
+완료 기준: 시험 통과 출력, 검토 통과(Review Focus 2·5·6).
 
 ### Task 6: 서버 — 정산 관문
 
