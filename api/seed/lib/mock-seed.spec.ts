@@ -695,6 +695,9 @@ describe('PrismaMockSeedDb.resetStoreFlow', () => {
     expect(at('deliveryConfirmation')).toBeLessThan(collaboration);
     expect(at('keepEntry')).toBeGreaterThan(-1);
     expect(at('keepEntry')).toBeLessThan(collaboration);
+    // 회고도 협업을 가리킨다(FK RESTRICT). 제공 혜택만 협업이 끝나면 양쪽이 쓸 수 있어 먼저 지워야 한다.
+    expect(at('retrospective')).toBeGreaterThan(-1);
+    expect(at('retrospective')).toBeLessThan(collaboration);
   });
 
   it('finds the seed collaborations by the payment markers and by the pending delivery links', async () => {
@@ -743,6 +746,7 @@ describe('PrismaMockSeedDb.resetStoreFlow', () => {
     expect(collaboration?.args).toMatchObject({
       where: {
         storeId: input.storeId,
+        creatorId: { in: input.mockCreatorIds },
         submittedUrl: {
           in: input.pendingDeliveries.map((p) => p.submittedUrl),
         },
@@ -758,6 +762,7 @@ describe('PrismaMockSeedDb.resetStoreFlow', () => {
 
     expect(byModel('deliveryConfirmation')).toEqual({ where: ofSeed });
     expect(byModel('keepEntry')).toEqual({ where: ofSeed });
+    expect(byModel('retrospective')).toEqual({ where: ofSeed });
 
     expect(byModel('conversation')).toEqual({ where: ofSeed });
     expect(byModel('contract')).toEqual({ where: ofSeed });

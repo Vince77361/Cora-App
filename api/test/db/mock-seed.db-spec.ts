@@ -179,6 +179,14 @@ describe('PrismaMockSeedDb', () => {
         endedAt: new Date(),
       },
     });
+    // 끝난 협업이라 양쪽이 회고를 남겼다(회고는 가게 오퍼 협업에도 쓸 수 있다).
+    await prisma.retrospective.createMany({
+      data: [owner, noodle].map((authorId) => ({
+        collaborationId: seeded[0].id,
+        authorId,
+        wantAgain: true,
+      })),
+    });
     const otherStore = await prisma.store.create({
       data: { ownerId: OTHER_OWNER },
     });
@@ -207,6 +215,16 @@ describe('PrismaMockSeedDb', () => {
     expect(rows).toHaveLength(2);
     expect(rows.every((r) => r.status === 'PENDING')).toBe(true);
     expect(await prisma.keepEntry.count()).toBe(0);
+    expect(await prisma.retrospective.count()).toBe(0);
+    // 같은 개수로 다시 만들어진다(두 번째 시드가 FK로 실패하지 않았다).
+    expect(
+      await prisma.collaboration.count({ where: { stage: 'COUNTING' } }),
+    ).toBe(3);
+    expect(
+      await prisma.collaboration.count({
+        where: { storeId: { not: otherStore.id } },
+      }),
+    ).toBe(3);
     expect(
       await prisma.deliveryConfirmation.count({
         where: { collaborationId: foreign.id },
@@ -215,6 +233,42 @@ describe('PrismaMockSeedDb', () => {
     expect(
       await prisma.collaboration.count({ where: { id: foreign.id } }),
     ).toBe(1);
+  });
+
+  it('keeps a collaboration of another store even when it has the same submitted link as a seed one', async () => {
+    await run();
+    const noodle = accountIds.get('010-0000-0006') as string;
+    const seededCash = await prisma.collaboration.findFirstOrThrow({
+      where: { settlementMethod: 'FIXED' },
+    });
+    const otherStore = await prisma.store.create({
+      data: { ownerId: OTHER_OWNER },
+    });
+    // 남의 가게의 협업이 시드와 같은 링크를 냈다. 가게가 달라 시드가 찾아 지우면 안 된다.
+    const sameLink = await prisma.collaboration.create({
+      data: {
+        kind: 'STORE_OFFER',
+        stage: 'COUNTING',
+        commissionerId: OTHER_OWNER,
+        creatorId: noodle,
+        storeId: otherStore.id,
+        terms: {},
+        settlementMethod: 'NONE',
+        submittedUrl: seededCash.submittedUrl,
+      },
+    });
+
+    await expect(run()).resolves.toBeUndefined();
+
+    expect(
+      await prisma.collaboration.count({ where: { id: sameLink.id } }),
+    ).toBe(1);
+    // 시드 협업은 새로 만들어져 모두 셋이다(남의 것 제외).
+    expect(
+      await prisma.collaboration.count({
+        where: { storeId: { not: otherStore.id } },
+      }),
+    ).toBe(3);
   });
 
   it('keeps the same row counts when run twice and ids of store and profiles', async () => {

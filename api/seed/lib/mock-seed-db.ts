@@ -312,6 +312,8 @@ export class PrismaMockSeedDb implements MockSeedDb {
     const previousSeedByLink = await this.prisma.collaboration.findMany({
       where: {
         storeId,
+        // 목업 크리에이터의 협업만: 같은 링크를 낸 다른 사람의 협업을 시드가 지우지 않게 범위를 더 좁힌다.
+        creatorId: { in: mockCreatorIds },
         submittedUrl: { in: pendingDeliveries.map((p) => p.submittedUrl) },
       },
       select: { id: true },
@@ -435,6 +437,9 @@ export class PrismaMockSeedDb implements MockSeedDb {
       // 있어 둘 다 협업보다 먼저 지운다. 보관함 줄은 사람이 읽는 기록이지만 시드 협업은 어차피 새 협업으로 바뀐다.
       this.prisma.deliveryConfirmation.deleteMany({ where: ofSeed }),
       this.prisma.keepEntry.deleteMany({ where: ofSeed }),
+      // 회고도 협업을 가리킨다(FK RESTRICT). 회고 서비스는 협업 종류를 안 보고 SETTLED면 받아서, 제공 혜택만 시드 협업을
+      // 시연 중 확인하면 양쪽이 회고를 남길 수 있다. 지우지 않으면 다음 시드가 P2003으로 실패한다.
+      this.prisma.retrospective.deleteMany({ where: ofSeed }),
       this.prisma.payment.deleteMany({ where: ofSeed }),
       this.prisma.cancelRequest.deleteMany({ where: ofSeed }),
       this.prisma.opsAuditLog.deleteMany({ where: ofSeed }),
