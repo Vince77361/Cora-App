@@ -8,6 +8,7 @@ import {
   RewardTerms,
   settlementMethodOfReward,
 } from '../stores/reward-terms';
+import { SUBMIT_DUE_DAYS, submitDueAtFor } from '../offers/delivery-date';
 
 // 협업 단계 규칙은 모두 순수 함수다. 시각은 인자로 받는다(Clock은 서비스가 쥔다).
 // 규칙의 원본은 공통 모델 1장의 두 그림이다.
@@ -16,7 +17,8 @@ type Stage = CollaborationStage;
 const DAY_MS = 24 * 60 * 60 * 1000;
 // 결제 대기 기한(오퍼 수락 뒤)과 링크 제출 기한(결제 뒤).
 export const PAYMENT_DUE_DAYS = 3;
-export const SUBMIT_DUE_DAYS = 14;
+// 링크 제출 기한의 기본 14일은 납품일 규칙 파일이 원본이다. 읽는 쪽이 이 파일에서 그대로 쓰도록 다시 내보낸다.
+export { SUBMIT_DUE_DAYS };
 
 // "끝난 협업" 범위. 이 밖의 단계는 모두 진행 중이다(브랜드 계약의 협의 단계도 진행 중이다).
 // 저장소가 끝 단계로 옮길 때 연결된 오퍼를 닫는 기준이기도 하다.
@@ -196,6 +198,8 @@ export interface InitialStoreOfferState {
 export function initialStoreOfferState(
   reward: Pick<RewardTerms, 'fixedCash' | 'perViewCap'>,
   now: Date,
+  // 수락된 판본의 합의 납품일('YYYY-MM-DD'). 비어 있으면 보관 시작 + 14일이다.
+  deliveryDueDate: string | null = null,
 ): InitialStoreOfferState {
   if (maxCashBurden(reward) > 0) {
     return {
@@ -211,6 +215,6 @@ export function initialStoreOfferState(
     stage: 'FUNDED',
     paymentDueAt: null,
     fundedAt: now,
-    submitDueAt: new Date(now.getTime() + SUBMIT_DUE_DAYS * DAY_MS),
+    submitDueAt: submitDueAtFor(deliveryDueDate, now),
   };
 }

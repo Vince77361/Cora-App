@@ -221,6 +221,20 @@ describe('initialStoreOfferState', () => {
   });
 });
 
+describe('initialStoreOfferState with an agreed delivery date', () => {
+  it('uses the agreed date end as the submit deadline for a voucher-only offer', () => {
+    expect(
+      initialStoreOfferState(voucherOnly, NOW, '2026-12-20').submitDueAt,
+    ).toEqual(new Date('2026-12-20T14:59:59.999Z'));
+  });
+
+  it('keeps the fourteen day deadline when the date is null', () => {
+    expect(initialStoreOfferState(voucherOnly, NOW, null).submitDueAt).toEqual(
+      new Date(NOW.getTime() + 14 * DAY),
+    );
+  });
+});
+
 describe('brandProgress', () => {
   it('maps every brand stage to the six step progress', () => {
     const table: [S, number, number | null, string | null][] = [
