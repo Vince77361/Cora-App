@@ -137,6 +137,7 @@ Map<String, Object?> _collaboration({
       : {'name': '모아 스튜디오', 'photoUrl': 'https://x/brand.jpg'},
   'countingEndsAt': null,
   'currentViews': null,
+  'delivery': null,
   'earnedSoFar': null,
   'escrowAmount': 0,
   'expectedRefund': null,

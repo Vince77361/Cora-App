@@ -13,9 +13,13 @@ part of cora_api;
 class AppConfigModel {
   /// Returns a new [AppConfigModel] instance.
   AppConfigModel({
+    required this.deliveryConfirmationEnabled,
     required this.feeRates,
     required this.reward,
   });
+
+  /// 납품 확인(링크 제출 뒤 사장님 확인) 기능이 켜져 있다. 꺼져 있으면 앱은 확인 상자와 확인 대기 글을 숨긴다.
+  bool deliveryConfirmationEnabled;
 
   FeeRatesModel feeRates;
 
@@ -25,19 +29,24 @@ class AppConfigModel {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is AppConfigModel &&
+          other.deliveryConfirmationEnabled == deliveryConfirmationEnabled &&
           other.feeRates == feeRates &&
           other.reward == reward;
 
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
-      (feeRates.hashCode) + (reward.hashCode);
+      (deliveryConfirmationEnabled.hashCode) +
+      (feeRates.hashCode) +
+      (reward.hashCode);
 
   @override
-  String toString() => 'AppConfigModel[feeRates=$feeRates, reward=$reward]';
+  String toString() =>
+      'AppConfigModel[deliveryConfirmationEnabled=$deliveryConfirmationEnabled, feeRates=$feeRates, reward=$reward]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
+    json[r'deliveryConfirmationEnabled'] = this.deliveryConfirmationEnabled;
     json[r'feeRates'] = this.feeRates;
     json[r'reward'] = this.reward;
     return json;
@@ -54,6 +63,10 @@ class AppConfigModel {
       // Note 1: the values aren't checked for validity beyond being non-null.
       // Note 2: this code is stripped in release mode!
       assert(() {
+        assert(json.containsKey(r'deliveryConfirmationEnabled'),
+            'Required key "AppConfigModel[deliveryConfirmationEnabled]" is missing from JSON.');
+        assert(json[r'deliveryConfirmationEnabled'] != null,
+            'Required key "AppConfigModel[deliveryConfirmationEnabled]" has a null value in JSON.');
         assert(json.containsKey(r'feeRates'),
             'Required key "AppConfigModel[feeRates]" is missing from JSON.');
         assert(json[r'feeRates'] != null,
@@ -66,6 +79,8 @@ class AppConfigModel {
       }());
 
       return AppConfigModel(
+        deliveryConfirmationEnabled:
+            mapValueOfType<bool>(json, r'deliveryConfirmationEnabled')!,
         feeRates: FeeRatesModel.fromJson(json[r'feeRates'])!,
         reward: RewardConfigModel.fromJson(json[r'reward'])!,
       );
@@ -124,6 +139,7 @@ class AppConfigModel {
 
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
+    'deliveryConfirmationEnabled',
     'feeRates',
     'reward',
   };

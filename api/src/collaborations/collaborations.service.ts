@@ -3,6 +3,7 @@ import {
   CancelRequest,
   Campaign,
   Collaboration,
+  SettlementConfirmer,
   TermsVersion,
 } from '@prisma/client';
 import { BrandProfileModel } from '../brands/dto/brand-profile.model';
@@ -28,7 +29,11 @@ import { SettlementsRepository } from '../settlements/settlements.repository';
 import { StoresService } from '../stores/stores.service';
 import { isMyTurn, termsMaxCash } from '../terms/terms-rules';
 import { TermsService } from '../terms/terms.service';
-import { hasViewPay, readTerms } from '../stores/reward-terms';
+import {
+  hasViewPay,
+  readDeliveryDueDate,
+  readTerms,
+} from '../stores/reward-terms';
 import { CancelRequestsRepository } from './cancel-requests.repository';
 import {
   brandProgress,
@@ -45,7 +50,10 @@ import {
   viewReportStatusOf,
 } from './collaboration-view';
 import { CollaborationScope } from './dto/collaboration-query.dto';
-import { CollaborationModel } from './dto/collaboration.model';
+import {
+  CollaborationModel,
+  DELIVERY_CONFIRMERS,
+} from './dto/collaboration.model';
 import { DropChoice } from './dto/drop-collaboration.dto';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -58,6 +66,14 @@ export const cancelRequestJobKey = (requestId: string): string =>
 // 취소 환급 재시도 작업의 키. 환급 행의 중복 방지 키와 같은 글자지만 서로 다른 곳(작업 큐, 환급 표)의 키다.
 export const cancelRefundKey = (collaborationId: string): string =>
   `cancel-refund:${collaborationId}`;
+
+// 납품 확인 행의 확인한 쪽. 이 표는 조회수 정산과 같은 enum을 쓰지만 납품 확인은 셋만 쓴다.
+// NOT_NEEDED가 오면 어긋난 데이터라 거짓 값을 내보내지 않고 비운다.
+function deliveryConfirmerOf(
+  by: SettlementConfirmer | null,
+): (typeof DELIVERY_CONFIRMERS)[number] | null {
+  return DELIVERY_CONFIRMERS.find((known) => known === by) ?? null;
+}
 
 type CancelOutcome = 'cancelled' | 'not-funded' | 'request-closed';
 
@@ -86,6 +102,8 @@ interface Context {
   latestDrafts: Map<string, number>;
   // 내가 회고를 남긴 협업(요청한 사람 기준이다).
   myRetrospectives: Set<string>;
+  // 가게 오퍼마다 납품 확인 행. 행이 없는 협업은 맵에 없다.
+  deliveries: Awaited<ReturnType<CollaborationsRepository['mapDeliveries']>>;
 }
 
 // 협업을 당사자에게 보여 주고(목록·상세), 결제 뒤에 그만두는(크리에이터의 취소, 사장님의 취소 요청과 동의) 서비스.
@@ -641,17 +659,22 @@ export class CollaborationsService {
     const brandIds = rows
       .filter((r) => r.kind === 'BRAND_CONTRACT')
       .map((r) => r.id);
-    const [guideShared, latestDrafts, myRetrospectives] = await Promise.all([
-      this.collaborations.mapGuideShared(brandIds),
-      this.collaborations.mapLatestDraftVersions(brandIds),
-      this.collaborations.mapMyRetrospectives(
-        rows.filter((r) => r.stage === 'SETTLED').map((r) => r.id),
-        userId,
-      ),
-    ]);
+    const [guideShared, latestDrafts, myRetrospectives, deliveries] =
+      await Promise.all([
+        this.collaborations.mapGuideShared(brandIds),
+        this.collaborations.mapLatestDraftVersions(brandIds),
+        this.collaborations.mapMyRetrospectives(
+          rows.filter((r) => r.stage === 'SETTLED').map((r) => r.id),
+          userId,
+        ),
+        this.collaborations.mapDeliveries(
+          rows.filter((r) => r.kind === 'STORE_OFFER').map((r) => r.id),
+        ),
+      ]);
     const context: Context = {
       ...brandContext,
       guideShared,
+      deliveries,
       latestDrafts,
       myRetrospectives,
       conversationIds,
@@ -708,6 +731,7 @@ export class CollaborationsService {
           }
         : await this.creatorCounterpart(row.creatorId, c);
 
+    const delivery = c.deliveries.get(row.id) ?? null;
     const pendingRequest =
       row.stage === 'FUNDED' ? c.pending.get(row.id) : null;
     const funded = row.kind === 'STORE_OFFER' && row.stage === 'FUNDED';
@@ -718,7 +742,8 @@ export class CollaborationsService {
       role,
       counterpart,
       store: card?.summary ?? null,
-      terms,
+      // 합의한 납품일은 조건 사본에 따로 남아 있어 읽는 모양(readTerms)에 섞지 않고 여기서 더한다.
+      terms: { ...terms, deliveryDueDate: readDeliveryDueDate(row.terms) },
       steps: buildSteps({
         kind: row.kind,
         stage: row.stage,
@@ -728,6 +753,7 @@ export class CollaborationsService {
         fundedAt: row.fundedAt,
         submittedAt: row.submittedAt,
         settledAt: confirmed?.settledAt ?? null,
+        deliveryConfirmedAt: delivery?.confirmedAt ?? null,
       }).map((step) => ({
         key: step.key,
         state: step.state,
@@ -775,6 +801,14 @@ export class CollaborationsService {
       extraRevisionsAllowed: row.extraRevisionsAllowed,
       guideShared: false,
       latestDraftVersion: null,
+      delivery: delivery
+        ? {
+            status: delivery.status,
+            confirmDueAt: delivery.confirmDueAt.toISOString(),
+            confirmedAt: delivery.confirmedAt?.toISOString() ?? null,
+            confirmedBy: deliveryConfirmerOf(delivery.confirmedBy),
+          }
+        : null,
       canWriteRetrospective: row.stage === 'SETTLED',
       hasMyRetrospective: c.myRetrospectives.has(row.id),
     };
@@ -900,6 +934,7 @@ export class CollaborationsService {
       extraRevisionsAllowed: row.extraRevisionsAllowed,
       guideShared: c.guideShared.has(row.id),
       latestDraftVersion: c.latestDrafts.get(row.id) ?? null,
+      delivery: null,
       canWriteRetrospective: row.stage === 'SETTLED',
       hasMyRetrospective: c.myRetrospectives.has(row.id),
     };

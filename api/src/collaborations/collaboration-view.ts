@@ -33,6 +33,9 @@ export interface StepInput {
   submittedAt: Date | null;
   // 정산 행의 시각. 식사권만 있는 오퍼는 정산 행이 없다.
   settledAt: Date | null;
+  // 납품 확인 행의 확인 시각. 식사권만 있는 오퍼는 정산 행이 없어 이 시각이 정산 시각이다(확인이 곧 끝이다).
+  // 확인 행이 없는 협업(이 변경 전에 제출했거나 스위치를 끈 채 제출한 협업)은 null이다.
+  deliveryConfirmedAt: Date | null;
 }
 
 const ENDED_WITHOUT_FINISH: CollaborationStage[] = [
@@ -48,6 +51,16 @@ const WORKING_STAGES: CollaborationStage[] = [
   'REVIEWING',
   'APPROVED',
 ];
+
+// 끝난 협업의 정산 시각. 정산 행이 있으면 그 시각이고, 식사권만 있는 오퍼는 납품 확인 시각이다.
+// 확인 행이 없는 옛 협업은 제출 때 곧바로 끝났으므로 제출 시각으로 읽는다.
+function settleTimeOf(input: StepInput): Date | null {
+  if (input.settledAt) return input.settledAt;
+  if (input.settlementMethod === 'NONE' && input.deliveryConfirmedAt) {
+    return input.deliveryConfirmedAt;
+  }
+  return input.submittedAt;
+}
 
 // 진행 막대의 다섯 단계. 항상 다섯 개다.
 // - 멈춘(HALTED) 협업은 멈추기 직전 단계에서 멈춘 모양으로 보인다.
@@ -91,7 +104,7 @@ export function buildSteps(input: StepInput): Step[] {
     {
       key: 'SETTLE',
       state: settleState,
-      at: settled ? (input.settledAt ?? input.submittedAt) : null,
+      at: settled ? settleTimeOf(input) : null,
     },
   ];
 }

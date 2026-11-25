@@ -262,6 +262,8 @@ class ApiClient {
           return CollaborationCampaignModel.fromJson(value);
         case 'CollaborationCounterpartModel':
           return CollaborationCounterpartModel.fromJson(value);
+        case 'CollaborationDeliveryModel':
+          return CollaborationDeliveryModel.fromJson(value);
         case 'CollaborationKind':
           return CollaborationKindTypeTransformer().decode(value);
         case 'CollaborationModel':
@@ -282,6 +284,8 @@ class ApiClient {
           return CollaborationStepModel.fromJson(value);
         case 'CollaborationStepState':
           return CollaborationStepStateTypeTransformer().decode(value);
+        case 'CollaborationTermsModel':
+          return CollaborationTermsModel.fromJson(value);
         case 'CollaborationViewReportStatus':
           return CollaborationViewReportStatusTypeTransformer().decode(value);
         case 'CommentPositionKind':
@@ -356,8 +360,12 @@ class ApiClient {
           return DecisionResultModel.fromJson(value);
         case 'DecisionTargetKind':
           return DecisionTargetKindTypeTransformer().decode(value);
+        case 'DeliveryConfirmedBy':
+          return DeliveryConfirmedByTypeTransformer().decode(value);
         case 'DeliveryDisputeReason':
           return DeliveryDisputeReasonTypeTransformer().decode(value);
+        case 'DeliveryStatus':
+          return DeliveryStatusTypeTransformer().decode(value);
         case 'DisputeDeliveryDto':
           return DisputeDeliveryDto.fromJson(value);
         case 'DisputeViewReportDto':

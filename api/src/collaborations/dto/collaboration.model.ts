@@ -1,5 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { CollaborationKind, CollaborationStage } from '@prisma/client';
+import {
+  CollaborationKind,
+  CollaborationStage,
+  DeliveryStatus,
+} from '@prisma/client';
 import { OfferTermsModel } from '../../stores/dto/offer-terms.model';
 import { StoreSummaryModel } from '../../stores/dto/store-public.model';
 import { NextAction } from '../collaboration-stage';
@@ -20,6 +24,12 @@ export const COLLABORATION_VIEW_REPORT_STATUSES = [
   'UNCONFIRMED',
   'CONFIRMED',
   'DISPUTED',
+] as const;
+// 납품 확인을 한 쪽. 확인 행이 쓰는 SettlementConfirmer 가운데 납품 확인에 쓰는 셋이다(NOT_NEEDED는 조회수 정산에만 쓴다).
+export const DELIVERY_CONFIRMERS = [
+  'COMMISSIONER',
+  'AUTO',
+  'OPERATOR',
 ] as const;
 export const PAYOUT_STATUSES = [
   'NONE',
@@ -44,6 +54,53 @@ export const BRAND_PROGRESS_NOTES = [
   'WAITING_OTHER_CONFIRM',
   'WAITING_CONTRACT',
 ] as const;
+
+// 협업이 수락할 때 사본으로 가진 조건. 오퍼 조건에 합의한 납품일이 더해진다(날짜는 협업을 읽을 때만 나가고 오퍼·가게 응답의 조건에는 없다).
+export class CollaborationTermsModel extends OfferTermsModel {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      '합의한 납품일(한국 시간 YYYY-MM-DD, 그날 끝까지 링크를 제출한다). 날짜 없이 합의했거나 옛 협업이면 null이고 결제 뒤 14일이다.',
+  })
+  deliveryDueDate!: string | null;
+}
+
+// 링크를 낸 뒤 사장님의 납품 확인. 협업 한 건의 확인 행 하나다.
+export class CollaborationDeliveryModel {
+  @ApiProperty({
+    enum: DeliveryStatus,
+    enumName: 'DeliveryStatus',
+    description:
+      'PENDING: 사장님 확인을 기다림, CONFIRMED: 확인됨, DISPUTED: 사장님이 문제가 있다고 알려 운영팀이 확인 중.',
+  })
+  status!: DeliveryStatus;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    description:
+      '확인 기한(링크 제출 + 48시간). 이 시각까지 확인하지 않으면 자동으로 확인된다.',
+  })
+  confirmDueAt!: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: '확인된 시각. 확인 전이거나 이의 중이면 null.',
+  })
+  confirmedAt!: string | null;
+
+  @ApiProperty({
+    enum: DELIVERY_CONFIRMERS,
+    enumName: 'DeliveryConfirmedBy',
+    nullable: true,
+    description:
+      '확인한 쪽. COMMISSIONER: 사장님, AUTO: 기한이 지나 자동 확인, OPERATOR: 운영팀. 확인 전이면 null.',
+  })
+  confirmedBy!: (typeof DELIVERY_CONFIRMERS)[number] | null;
+}
 
 export class CollaborationCounterpartModel {
   @ApiProperty({
@@ -188,12 +245,12 @@ export class CollaborationModel {
   store!: StoreSummaryModel | null;
 
   @ApiProperty({
-    type: OfferTermsModel,
+    type: CollaborationTermsModel,
     nullable: true,
     description:
       '수락할 때의 조건(사본). 가게 오퍼에만 있고 브랜드 계약은 null이다(브랜드 계약의 조건은 조건 판본이 담는다).',
   })
-  terms!: OfferTermsModel | null;
+  terms!: CollaborationTermsModel | null;
 
   @ApiProperty({
     type: [CollaborationStepModel],
@@ -386,6 +443,14 @@ export class CollaborationModel {
       '가장 최근에 제출한 초안 판본 번호. 제출한 초안이 없거나 가게 오퍼면 null.',
   })
   latestDraftVersion!: number | null;
+
+  @ApiProperty({
+    type: CollaborationDeliveryModel,
+    nullable: true,
+    description:
+      '납품 확인 상태. 링크를 제출한 가게 오퍼에만 있다. 브랜드 계약이거나, 이 기능 전에 제출했거나, 제출 전이면 null.',
+  })
+  delivery!: CollaborationDeliveryModel | null;
 
   @ApiProperty({
     description:

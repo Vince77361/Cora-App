@@ -59,6 +59,12 @@ class FakeCollaborationsRepository extends CollaborationsRepository {
   mapContractProgress() {
     return Promise.resolve(new Map<string, 'AWAITING_BRAND' | 'CONCLUDED'>());
   }
+  // 납품 확인 행도 이 spec이 보지 않는다(e2e가 확인한다).
+  mapDeliveries(): ReturnType<CollaborationsRepository['mapDeliveries']> {
+    const none: Awaited<ReturnType<CollaborationsRepository['mapDeliveries']>> =
+      new Map();
+    return Promise.resolve(none);
+  }
   advance(
     id: string,
     from: Collaboration['stage'],

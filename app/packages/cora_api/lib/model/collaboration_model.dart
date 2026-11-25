@@ -25,6 +25,7 @@ class CollaborationModel {
     required this.counterpart,
     required this.countingEndsAt,
     required this.currentViews,
+    required this.delivery,
     required this.earnedSoFar,
     required this.escrowAmount,
     required this.expectedRefund,
@@ -85,6 +86,9 @@ class CollaborationModel {
   /// 가장 최근에 읽은 조회수. 아직 읽은 값이 없으면 null.
   int? currentViews;
 
+  /// 납품 확인 상태. 링크를 제출한 가게 오퍼에만 있다. 브랜드 계약이거나, 이 기능 전에 제출했거나, 제출 전이면 null.
+  CollaborationDeliveryModel? delivery;
+
   /// 지금까지 받을 금액(원). 집계 중일 때 크리에이터에게만 숫자다.
   int? earnedSoFar;
 
@@ -142,7 +146,7 @@ class CollaborationModel {
   String? submittedUrl;
 
   /// 수락할 때의 조건(사본). 가게 오퍼에만 있고 브랜드 계약은 null이다(브랜드 계약의 조건은 조건 판본이 담는다).
-  OfferTermsModel? terms;
+  CollaborationTermsModel? terms;
 
   /// 브랜드 계약의 제목(최신 조건 판본의 제목). 가게 오퍼이거나 판본이 없으면 null.
   String? title;
@@ -166,6 +170,7 @@ class CollaborationModel {
           other.counterpart == counterpart &&
           other.countingEndsAt == countingEndsAt &&
           other.currentViews == currentViews &&
+          other.delivery == delivery &&
           other.earnedSoFar == earnedSoFar &&
           other.escrowAmount == escrowAmount &&
           other.expectedRefund == expectedRefund &&
@@ -205,6 +210,7 @@ class CollaborationModel {
       (counterpart.hashCode) +
       (countingEndsAt == null ? 0 : countingEndsAt!.hashCode) +
       (currentViews == null ? 0 : currentViews!.hashCode) +
+      (delivery == null ? 0 : delivery!.hashCode) +
       (earnedSoFar == null ? 0 : earnedSoFar!.hashCode) +
       (escrowAmount.hashCode) +
       (expectedRefund == null ? 0 : expectedRefund!.hashCode) +
@@ -231,7 +237,7 @@ class CollaborationModel {
 
   @override
   String toString() =>
-      'CollaborationModel[brandProgress=$brandProgress, campaign=$campaign, campaignBudgetLeft=$campaignBudgetLeft, canCancel=$canCancel, canRequestCancel=$canRequestCancel, canWriteRetrospective=$canWriteRetrospective, cancelRequest=$cancelRequest, contractStatus=$contractStatus, conversationId=$conversationId, counterpart=$counterpart, countingEndsAt=$countingEndsAt, currentViews=$currentViews, earnedSoFar=$earnedSoFar, escrowAmount=$escrowAmount, expectedRefund=$expectedRefund, extraRevisionsAllowed=$extraRevisionsAllowed, guideShared=$guideShared, hasMyRetrospective=$hasMyRetrospective, id=$id, kind=$kind, latestDraftVersion=$latestDraftVersion, nextAction=$nextAction, payoutScheduledFor=$payoutScheduledFor, payoutStatus=$payoutStatus, role=$role, securedAmount=$securedAmount, settlement=$settlement, stage=$stage, steps=$steps, store=$store, submitDueAt=$submitDueAt, submittedUrl=$submittedUrl, terms=$terms, title=$title, viewReportStatus=$viewReportStatus]';
+      'CollaborationModel[brandProgress=$brandProgress, campaign=$campaign, campaignBudgetLeft=$campaignBudgetLeft, canCancel=$canCancel, canRequestCancel=$canRequestCancel, canWriteRetrospective=$canWriteRetrospective, cancelRequest=$cancelRequest, contractStatus=$contractStatus, conversationId=$conversationId, counterpart=$counterpart, countingEndsAt=$countingEndsAt, currentViews=$currentViews, delivery=$delivery, earnedSoFar=$earnedSoFar, escrowAmount=$escrowAmount, expectedRefund=$expectedRefund, extraRevisionsAllowed=$extraRevisionsAllowed, guideShared=$guideShared, hasMyRetrospective=$hasMyRetrospective, id=$id, kind=$kind, latestDraftVersion=$latestDraftVersion, nextAction=$nextAction, payoutScheduledFor=$payoutScheduledFor, payoutStatus=$payoutStatus, role=$role, securedAmount=$securedAmount, settlement=$settlement, stage=$stage, steps=$steps, store=$store, submitDueAt=$submitDueAt, submittedUrl=$submittedUrl, terms=$terms, title=$title, viewReportStatus=$viewReportStatus]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -274,6 +280,11 @@ class CollaborationModel {
       json[r'currentViews'] = this.currentViews;
     } else {
       json[r'currentViews'] = null;
+    }
+    if (this.delivery != null) {
+      json[r'delivery'] = this.delivery;
+    } else {
+      json[r'delivery'] = null;
     }
     if (this.earnedSoFar != null) {
       json[r'earnedSoFar'] = this.earnedSoFar;
@@ -395,6 +406,8 @@ class CollaborationModel {
             'Required key "CollaborationModel[countingEndsAt]" is missing from JSON.');
         assert(json.containsKey(r'currentViews'),
             'Required key "CollaborationModel[currentViews]" is missing from JSON.');
+        assert(json.containsKey(r'delivery'),
+            'Required key "CollaborationModel[delivery]" is missing from JSON.');
         assert(json.containsKey(r'earnedSoFar'),
             'Required key "CollaborationModel[earnedSoFar]" is missing from JSON.');
         assert(json.containsKey(r'escrowAmount'),
@@ -482,6 +495,7 @@ class CollaborationModel {
             CollaborationCounterpartModel.fromJson(json[r'counterpart'])!,
         countingEndsAt: mapDateTime(json, r'countingEndsAt', r''),
         currentViews: mapValueOfType<int>(json, r'currentViews'),
+        delivery: CollaborationDeliveryModel.fromJson(json[r'delivery']),
         earnedSoFar: mapValueOfType<int>(json, r'earnedSoFar'),
         escrowAmount: mapValueOfType<int>(json, r'escrowAmount')!,
         expectedRefund: mapValueOfType<int>(json, r'expectedRefund'),
@@ -503,7 +517,7 @@ class CollaborationModel {
         store: StoreSummaryModel.fromJson(json[r'store']),
         submitDueAt: mapDateTime(json, r'submitDueAt', r''),
         submittedUrl: mapValueOfType<String>(json, r'submittedUrl'),
-        terms: OfferTermsModel.fromJson(json[r'terms']),
+        terms: CollaborationTermsModel.fromJson(json[r'terms']),
         title: mapValueOfType<String>(json, r'title'),
         viewReportStatus:
             CollaborationViewReportStatus.fromJson(json[r'viewReportStatus'])!,
@@ -575,6 +589,7 @@ class CollaborationModel {
     'counterpart',
     'countingEndsAt',
     'currentViews',
+    'delivery',
     'earnedSoFar',
     'escrowAmount',
     'expectedRefund',

@@ -15,6 +15,7 @@ import { PaymentPort } from '../src/integrations/payment/payment.port';
 import { PushPort } from '../src/integrations/push/push.port';
 import { JobScheduler } from '../src/jobs/job-scheduler';
 import { assertBalanced } from '../src/ledger/ledger-postings';
+import { DeliveriesRepository } from '../src/settlements/deliveries.repository';
 import { ViewReportService } from '../src/settlements/view-report.service';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
@@ -81,6 +82,12 @@ interface CollaborationBody {
   securedAmount: number | null;
   campaignBudgetLeft: { left: number; over: number } | null;
   nextAction: string | null;
+  delivery: {
+    status: string;
+    confirmDueAt: string;
+    confirmedAt: string | null;
+    confirmedBy: string | null;
+  } | null;
 }
 
 interface Seeded {
@@ -388,6 +395,7 @@ describe('collaborations', () => {
         usageRights: 'STORE_REPOST_3M',
         maxCashBurden: 100000,
         settlementMethod: 'PER_VIEW',
+        deliveryDueDate: null,
       });
     });
 
@@ -1631,6 +1639,164 @@ describe('collaborations', () => {
         },
       });
       expect(await repo.advance(brand.id, 'PUBLISHED', 'SETTLED')).toBe(true);
+    });
+  });
+
+  describe('delivery state', () => {
+    const HOUR = 60 * MINUTE;
+
+    // 링크를 이미 낸 가게 오퍼를 확인 행 없이 DB에 둔다(이 변경 전에 제출한 협업과 같다).
+    async function seedSubmittedWithoutRow(
+      stage: CollaborationStage = 'COUNTING',
+    ) {
+      const s = await seed({ rewardType: 'VOUCHER' });
+      await prisma.collaboration.update({
+        where: { id: s.collaborationId },
+        data: { stage, submittedUrl: REELS_URL, submittedAt: T0 },
+      });
+      return s;
+    }
+
+    it('shows the pending delivery with its auto confirm time to both parties', async () => {
+      const s = await seed({ rewardType: 'VOUCHER' });
+      await submit(s.collaborationId, REELS_URL).expect(200);
+      const due = new Date(T0.getTime() + 48 * HOUR).toISOString();
+      for (const auth of [creatorAuth, ownerAuth]) {
+        const body = bodyOf(await get(s.collaborationId, auth).expect(200));
+        expect(body.delivery).toEqual({
+          status: 'PENDING',
+          confirmDueAt: due,
+          confirmedAt: null,
+          confirmedBy: null,
+        });
+        // 확인을 기다리는 동안 마지막 단계는 아직 끝나지 않았고, 단계는 다섯 칸 그대로다.
+        expect(body.steps.map((x) => x.state)).toEqual([
+          'DONE',
+          'DONE',
+          'DONE',
+          'DONE',
+          'NOW',
+        ]);
+        expect(body.steps[4].at).toBeNull();
+        expect(body.terms.deliveryDueDate).toBeNull();
+      }
+    });
+
+    it('settles the last step at the owner confirmation time for a voucher-only offer', async () => {
+      const s = await seed({ rewardType: 'VOUCHER' });
+      await submit(s.collaborationId, REELS_URL).expect(200);
+      const confirmedAt = new Date(T0.getTime() + 5 * HOUR);
+      clock.set(confirmedAt);
+      const res = await confirmDelivery(s.collaborationId).expect(200);
+      expect(bodyOf(res).delivery).toEqual({
+        status: 'CONFIRMED',
+        confirmDueAt: new Date(T0.getTime() + 48 * HOUR).toISOString(),
+        confirmedAt: confirmedAt.toISOString(),
+        confirmedBy: 'COMMISSIONER',
+      });
+      const body = bodyOf(await get(s.collaborationId).expect(200));
+      expect(body.stage).toBe('SETTLED');
+      expect(body.steps.every((x) => x.state === 'DONE')).toBe(true);
+      // 제출 시각이 아니라 확인 시각이다.
+      expect(body.steps[3].at).toBe(T0.toISOString());
+      expect(body.steps[4].at).toBe(confirmedAt.toISOString());
+    });
+
+    it('carries the agreed delivery date in the terms', async () => {
+      const s = await seed();
+      const row = await collaborationOf(s.collaborationId);
+      await prisma.collaboration.update({
+        where: { id: s.collaborationId },
+        data: {
+          terms: {
+            ...(row.terms as Record<string, unknown>),
+            deliveryDueDate: '2026-12-20',
+          },
+        },
+      });
+      for (const auth of [creatorAuth, ownerAuth]) {
+        const body = bodyOf(await get(s.collaborationId, auth).expect(200));
+        expect(body.terms.deliveryDueDate).toBe('2026-12-20');
+      }
+    });
+
+    it('returns a null delivery for a brand contract and for a collaboration submitted before this change', async () => {
+      const old = await seedSubmittedWithoutRow();
+      const brand = await prisma.collaboration.create({
+        data: {
+          kind: 'BRAND_CONTRACT',
+          stage: 'PUBLISHED',
+          commissionerId: old.ownerId,
+          creatorId: old.creatorId,
+          terms: {},
+          settlementMethod: 'NONE',
+        },
+      });
+      const oldBody = bodyOf(await get(old.collaborationId).expect(200));
+      expect(oldBody.delivery).toBeNull();
+      expect(oldBody.terms.deliveryDueDate).toBeNull();
+      const brandBody = bodyOf(await get(brand.id).expect(200));
+      expect(brandBody.delivery).toBeNull();
+      expect(brandBody.terms).toBeNull();
+      const listed = listOf(await list('active').expect(200));
+      expect(listed.map((c) => c.delivery)).toEqual([null, null]);
+    });
+
+    it('lists active collaborations with their delivery state in one query per page', async () => {
+      const first = await seed({ rewardType: 'VOUCHER' });
+      await submit(first.collaborationId, REELS_URL).expect(200);
+      const extra = async (
+        status: 'PENDING' | 'DISPUTED',
+        stage: CollaborationStage,
+      ) => {
+        const collaboration = await prisma.collaboration.create({
+          data: {
+            kind: 'STORE_OFFER',
+            stage,
+            commissionerId: first.ownerId,
+            creatorId: first.creatorId,
+            storeId: first.storeId,
+            terms: (await collaborationOf(first.collaborationId))
+              .terms as object,
+            settlementMethod: 'NONE',
+            createdAt: new Date(T0.getTime() + HOUR),
+            submittedUrl: REELS_URL,
+            submittedAt: T0,
+          },
+        });
+        await prisma.deliveryConfirmation.create({
+          data: {
+            collaborationId: collaboration.id,
+            status,
+            confirmDueAt: new Date(T0.getTime() + 48 * HOUR),
+            ...(status === 'DISPUTED'
+              ? { disputeReason: 'LINK_BROKEN', disputedAt: T0 }
+              : {}),
+          },
+        });
+        return collaboration.id;
+      };
+      const pendingId = await extra('PENDING', 'COUNTING');
+      const disputedId = await extra('DISPUTED', 'HALTED');
+
+      const batch = jest.spyOn(
+        app.get(CollaborationsRepository),
+        'mapDeliveries',
+      );
+      const single = jest.spyOn(app.get(DeliveriesRepository), 'find');
+      const body = listOf(await list('active').expect(200));
+
+      expect(batch).toHaveBeenCalledTimes(1);
+      expect(new Set(batch.mock.calls[0][0])).toEqual(
+        new Set([first.collaborationId, pendingId, disputedId]),
+      );
+      // 협업마다 읽는 길은 쓰지 않는다.
+      expect(single).not.toHaveBeenCalled();
+      const statusOf = (id: string) =>
+        body.find((c) => c.id === id)?.delivery?.status;
+      expect(statusOf(first.collaborationId)).toBe('PENDING');
+      expect(statusOf(pendingId)).toBe('PENDING');
+      expect(statusOf(disputedId)).toBe('DISPUTED');
     });
   });
 });

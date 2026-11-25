@@ -38,6 +38,9 @@ export class AppConfigService {
         bid: this.feeRate('FEE_RATE_BID'),
         brandContract: this.feeRate('FEE_RATE_BRAND_CONTRACT'),
       },
+      // 정산 모듈의 스위치와 같은 환경 값을 읽는다(모듈 안쪽을 가져오지 않는다). 읽지 못하면 기본값(켜짐)이다.
+      deliveryConfirmationEnabled:
+        this.config.get<boolean>('DELIVERY_CONFIRMATION_ENABLED') !== false,
     };
   }
 

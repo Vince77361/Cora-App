@@ -32,6 +32,7 @@ Map<String, Object?> _json({String stage = 'COUNTING'}) => {
   'counterpart': {'name': '한그릇 라멘', 'photoUrl': 'https://example.test/s.jpg'},
   'countingEndsAt': '2026-11-18T12:00:00.000Z',
   'currentViews': 4320,
+  'delivery': null,
   'earnedSoFar': 43200,
   'escrowAmount': 100000,
   'expectedRefund': null,
@@ -68,6 +69,7 @@ Map<String, Object?> _json({String stage = 'COUNTING'}) => {
     'usageRights': 'STORE_REPOST_3M',
     'maxCashBurden': 100000,
     'settlementMethod': 'PER_VIEW',
+    'deliveryDueDate': null,
   },
 };
 

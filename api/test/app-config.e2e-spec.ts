@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import request from 'supertest';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 
@@ -33,7 +34,33 @@ describe('app config', () => {
         countingDays: 7,
       },
       feeRates: { storeOffer: 10, bid: 10, brandContract: 10 },
+      deliveryConfirmationEnabled: true,
     });
+  });
+
+  it('tells the app whether delivery confirmation is enabled', async () => {
+    const on = await request(httpOf(app)).get('/config').expect(200);
+    expect(
+      (on.body as { deliveryConfirmationEnabled: boolean })
+        .deliveryConfirmationEnabled,
+    ).toBe(true);
+
+    const config = app.get(ConfigService);
+    const read = config.get.bind(config);
+    jest
+      .spyOn(config, 'get')
+      .mockImplementation((key: string) =>
+        key === 'DELIVERY_CONFIRMATION_ENABLED' ? false : read(key),
+      );
+    try {
+      const off = await request(httpOf(app)).get('/config').expect(200);
+      expect(
+        (off.body as { deliveryConfirmationEnabled: boolean })
+          .deliveryConfirmationEnabled,
+      ).toBe(false);
+    } finally {
+      jest.restoreAllMocks();
+    }
   });
 
   it('lists the config in the OpenAPI document', async () => {

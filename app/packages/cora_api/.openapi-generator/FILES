@@ -36,6 +36,7 @@ doc/CancelRequestModel.md
 doc/CardDetailsApi.md
 doc/CollaborationCampaignModel.md
 doc/CollaborationCounterpartModel.md
+doc/CollaborationDeliveryModel.md
 doc/CollaborationDraftsApi.md
 doc/CollaborationKind.md
 doc/CollaborationModel.md
@@ -47,6 +48,7 @@ doc/CollaborationStage.md
 doc/CollaborationStepKey.md
 doc/CollaborationStepModel.md
 doc/CollaborationStepState.md
+doc/CollaborationTermsModel.md
 doc/CollaborationViewReportStatus.md
 doc/CollaborationsApi.md
 doc/CommentPositionKind.md
@@ -90,7 +92,9 @@ doc/CreatorsApi.md
 doc/DecisionResultModel.md
 doc/DecisionTargetKind.md
 doc/DeliveryApi.md
+doc/DeliveryConfirmedBy.md
 doc/DeliveryDisputeReason.md
+doc/DeliveryStatus.md
 doc/DiscoveryApi.md
 doc/DisputeDeliveryDto.md
 doc/DisputeViewReportDto.md
@@ -392,6 +396,7 @@ lib/model/campaign_terms_model.dart
 lib/model/cancel_request_model.dart
 lib/model/collaboration_campaign_model.dart
 lib/model/collaboration_counterpart_model.dart
+lib/model/collaboration_delivery_model.dart
 lib/model/collaboration_kind.dart
 lib/model/collaboration_model.dart
 lib/model/collaboration_next_action.dart
@@ -402,6 +407,7 @@ lib/model/collaboration_stage.dart
 lib/model/collaboration_step_key.dart
 lib/model/collaboration_step_model.dart
 lib/model/collaboration_step_state.dart
+lib/model/collaboration_terms_model.dart
 lib/model/collaboration_view_report_status.dart
 lib/model/comment_position_kind.dart
 lib/model/compare_field.dart
@@ -439,7 +445,9 @@ lib/model/creator_series_model.dart
 lib/model/creator_summary_model.dart
 lib/model/decision_result_model.dart
 lib/model/decision_target_kind.dart
+lib/model/delivery_confirmed_by.dart
 lib/model/delivery_dispute_reason.dart
+lib/model/delivery_status.dart
 lib/model/dispute_delivery_dto.dart
 lib/model/dispute_view_report_dto.dart
 lib/model/draft_approval_model.dart
@@ -674,6 +682,7 @@ test/cancel_request_model_test.dart
 test/card_details_api_test.dart
 test/collaboration_campaign_model_test.dart
 test/collaboration_counterpart_model_test.dart
+test/collaboration_delivery_model_test.dart
 test/collaboration_drafts_api_test.dart
 test/collaboration_kind_test.dart
 test/collaboration_model_test.dart
@@ -685,6 +694,7 @@ test/collaboration_stage_test.dart
 test/collaboration_step_key_test.dart
 test/collaboration_step_model_test.dart
 test/collaboration_step_state_test.dart
+test/collaboration_terms_model_test.dart
 test/collaboration_view_report_status_test.dart
 test/collaborations_api_test.dart
 test/comment_position_kind_test.dart
@@ -728,7 +738,9 @@ test/creators_api_test.dart
 test/decision_result_model_test.dart
 test/decision_target_kind_test.dart
 test/delivery_api_test.dart
+test/delivery_confirmed_by_test.dart
 test/delivery_dispute_reason_test.dart
+test/delivery_status_test.dart
 test/discovery_api_test.dart
 test/dispute_delivery_dto_test.dart
 test/dispute_view_report_dto_test.dart

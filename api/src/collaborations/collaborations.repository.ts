@@ -3,6 +3,7 @@ import {
   Collaboration,
   CollaborationKind,
   CollaborationStage,
+  DeliveryConfirmation,
   DropReason,
   Payment,
   Prisma,
@@ -171,6 +172,38 @@ export class CollaborationsRepository {
       select: { collaborationId: true },
     });
     return new Set(rows.map((r) => r.collaborationId));
+  }
+
+  // 협업마다 납품 확인 행(상태와 시각). 행이 없는 협업(브랜드 계약, 이 기능 전에 제출한 협업, 제출 전)은 맵에 없다.
+  // 목록 한 페이지의 id를 한 번의 질의로 읽는다(협업마다 읽지 않는다). 확인 행 표는 정산 모듈의 것이라 이 저장소가 직접 읽는다(회고 표를 읽는 것과 같다).
+  async mapDeliveries(
+    collaborationIds: string[],
+  ): Promise<
+    Map<
+      string,
+      Pick<
+        DeliveryConfirmation,
+        'status' | 'confirmDueAt' | 'confirmedAt' | 'confirmedBy'
+      >
+    >
+  > {
+    if (collaborationIds.length === 0) return new Map();
+    const rows = await this.prisma.deliveryConfirmation.findMany({
+      where: { collaborationId: { in: collaborationIds }, deletedAt: null },
+      select: {
+        collaborationId: true,
+        status: true,
+        confirmDueAt: true,
+        confirmedAt: true,
+        confirmedBy: true,
+      },
+    });
+    return new Map(
+      rows.map(({ collaborationId, ...delivery }) => [
+        collaborationId,
+        delivery,
+      ]),
+    );
   }
 
   // 내가 회고를 남긴 협업. 회고는 나만 보는 기록이라 작성자 id를 걸어 읽는다(상대의 회고는 읽지 않는다).

@@ -87,6 +87,12 @@ void main() {
       // TODO
     });
 
+    // 납품 확인 상태. 링크를 제출한 가게 오퍼에만 있다. 브랜드 계약이거나, 이 기능 전에 제출했거나, 제출 전이면 null.
+    // CollaborationDeliveryModel delivery
+    test('to test the property `delivery`', () async {
+      // TODO
+    });
+
     // 지금까지 받을 금액(원). 집계 중일 때 크리에이터에게만 숫자다.
     // int earnedSoFar
     test('to test the property `earnedSoFar`', () async {
@@ -204,7 +210,7 @@ void main() {
     });
 
     // 수락할 때의 조건(사본). 가게 오퍼에만 있고 브랜드 계약은 null이다(브랜드 계약의 조건은 조건 판본이 담는다).
-    // OfferTermsModel terms
+    // CollaborationTermsModel terms
     test('to test the property `terms`', () async {
       // TODO
     });

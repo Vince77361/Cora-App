@@ -23,6 +23,7 @@ function input(over: Partial<StepInput> = {}): StepInput {
     fundedAt: T1,
     submittedAt: null,
     settledAt: null,
+    deliveryConfirmedAt: null,
     ...over,
   };
 }
@@ -117,16 +118,61 @@ describe('buildSteps', () => {
     }
   });
 
-  it('settles a voucher-only offer on submission with the submit time as the settle time', () => {
+  it('settles a voucher-only offer at the delivery confirmation time', () => {
     const steps = buildSteps(
       input({
         settlementMethod: 'NONE',
         stage: 'SETTLED',
         submittedAt: T2,
+        deliveryConfirmedAt: T3,
       }),
     );
     expect(steps.every((s) => s.state === 'DONE')).toBe(true);
+    expect(steps).toHaveLength(5);
+    expect(steps[3].at).toEqual(T2);
+    expect(steps[4].at).toEqual(T3);
+  });
+
+  it('keeps the settle step open while a voucher-only delivery waits for confirmation', () => {
+    const steps = buildSteps(
+      input({
+        settlementMethod: 'NONE',
+        stage: 'COUNTING',
+        submittedAt: T2,
+      }),
+    );
+    expect(steps.map((s) => s.state)).toEqual([
+      'DONE',
+      'DONE',
+      'DONE',
+      'DONE',
+      'NOW',
+    ]);
+    expect(steps[4].at).toBeNull();
+  });
+
+  it('falls back to the submit time for a voucher-only offer settled before delivery confirmation existed', () => {
+    const steps = buildSteps(
+      input({
+        settlementMethod: 'NONE',
+        stage: 'SETTLED',
+        submittedAt: T2,
+        deliveryConfirmedAt: null,
+      }),
+    );
     expect(steps[4].at).toEqual(T2);
+  });
+
+  it('keeps the settlement row time for an offer that pays out', () => {
+    const steps = buildSteps(
+      input({
+        stage: 'SETTLED',
+        submittedAt: T2,
+        settledAt: T3,
+        deliveryConfirmedAt: T2,
+      }),
+    );
+    expect(steps[4].at).toEqual(T3);
   });
 
   it('keeps the step where a halted collaboration stopped', () => {

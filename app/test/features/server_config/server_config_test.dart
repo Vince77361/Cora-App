@@ -13,6 +13,7 @@ import '../../support/fake_http_client.dart';
 import 'fake_server_config_repository.dart';
 
 const _configJson = {
+  'deliveryConfirmationEnabled': true,
   'feeRates': {'storeOffer': 10, 'brandContract': 12, 'bid': 8},
   'reward': {
     'countingDays': 7,
