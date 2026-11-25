@@ -172,22 +172,24 @@
 ### Task 4: 서버 — 사장님용 크리에이터 공개 프로필 API와 운영 명령
 
 **Files:**
-- Modify: `api/src/recommendations/{card-details.controller,card-details.service}.ts`, `dto/card-details.model.ts`, `api/src/ops/commands/command-specs.ts`와 명령 처리기(기존 명령과 같은 자리), `api/openapi` 출력(있으면)
-- Test: `card-details.service.spec.ts`, `api/test/creator-profile.e2e-spec.ts`(작성, 실행은 허락 뒤), ops 명령 시험(기존 명령 시험 방식)
+- Modify: `api/src/recommendations/{card-details.controller,card-details.service}.ts`, `dto/card-details.model.ts`, `api/src/ops/commands/command-specs.ts`(spec 한 항목), `api/src/ops/ops.service.ts`(`clearCreatorText`), `api/src/ops/ops.repository.ts`(해당 열을 null로 쓰는 함수), **`api/src/ops/ops.runner.ts`(`dispatch`의 `case 'clear-creator-text'`와 보안 로그 `target`에 `v.user` 추가)**, `api/openapi` 출력(있으면)
+- Test: `card-details.service.spec.ts`, `api/test/creator-profile.e2e-spec.ts`(작성, 실행은 허락 뒤), `api/src/ops/ops.service.spec.ts`와 `api/src/ops/ops.runner.spec.ts`(없으면 만든다. 기존 명령 시험 방식)
 
 **Interfaces:**
 - `GET /creators/:id/profile` `operationId: getCreatorProfile` → `CreatorPublicProfileModel { creatorId; displayName; photoUrl: string|null; instagramHandle: string|null; followers: number|null; contentFocus: string|null; nationwide: boolean; regionSido: string|null; regionSigungu: string|null; tags: string[]; bio: string|null; blogUrl: string|null; posts: FeaturedPostModel[] }`. **완료 협업·조회수·정산·좋아요 수 필드를 두지 않는다**(시험이 키 목록을 못 박는다).
 - 역할 STORE만(403 "가게 계정만 볼 수 있어요."), 내 가게를 `requireMyStore`로 읽어 업종을 얻는다. 가시성 `creatorVisibleTo(id, {userId, kind:'STORE', industry})`가 거짓이거나 프로필이 없으면 404 "크리에이터를 찾을 수 없어요.". 내 결정(넘김 등)은 보지 않는다(설계 Ruling 18). UUID가 아니면 `ParseUUIDPipe`로 400.
 - 꼬리표는 카드가 쓰는 함수 그대로(원칙 없으면 `[]`), `posts`는 Task 3 규칙(1~3).
-- 운영 명령 `clear-creator-text --user <uuid> --field bio|blog`: 해당 열을 null로, 기존 명령처럼 감사 기록(`OpsAuditLog`)과 확인 출력.
+- 운영 명령 `clear-creator-text --user <uuid> --field bio|blog`: 해당 열을 null로, 기존 명령처럼 감사 기록(`OpsAuditLog`)과 확인 출력. 인자 `--user`는 `uuid` 종류, `--field`는 `text`이고 `bio`·`blog` 외 값은 서비스가 `OpsError`로 거절한다.
+- **명령 한 벌(교차 검토 I-6):** `ops.runner.ts`의 `dispatch` switch는 `spec.name`으로만 분기하고 모르는 이름은 "모르는 명령이에요"로 거절하므로(`ops.runner.ts:79-125`), spec만 더하면 CLI도 관리자 웹도 동작하지 않는다. `execute`의 보안 로그 `target`은 `collaboration`·`payout`·`refund`·`payment`·`report`·`conversation`만 읽으므로(`ops.runner.ts:35-42`) `v.user`를 더해야 대상이 `OPS_COMMAND` 로그에 남는다.
+- 시험은 서비스를 직접 부르지 않고 **`OpsRunner.execute`(파서를 거친 `ParsedOpsCommand`)를 거쳐** 부른다 — `case` 누락과 `target` 누락을 잡으려는 것이다.
 
-- [ ] **Step 1: 실패하는 시험.** `it('returns the public profile for a store owner')`, `it('has no performance fields in the response')`(키 목록 비교), `it('returns 404 for a creator who avoids the store industry')`, `it('returns 404 when blocked either way')`, `it('returns 404 for my own id')`, `it('shows a creator without principles to a store owner with empty tags')`, `it('ignores my pass decision')`, `it('returns 403 for brand and creator roles')`, `it('limits posts to three')`, `it('builds blogUrl from the blog id')`. ops: `it('clears the bio and writes an audit log')`, `it('rejects an unknown field')`.
+- [ ] **Step 1: 실패하는 시험.** `it('returns the public profile for a store owner')`, `it('has no performance fields in the response')`(키 목록 비교), `it('returns 404 for a creator who avoids the store industry')`, `it('returns 404 when blocked either way')`, `it('returns 404 for my own id')`, `it('shows a creator without principles to a store owner with empty tags')`, `it('ignores my pass decision')`, `it('returns 403 for brand and creator roles')`, `it('limits posts to three')`, `it('builds blogUrl from the blog id')`. ops(`OpsRunner.execute` 경유): `it('clears the bio through the runner and writes an audit log')`, `it('clears the blog id through the runner')`, `it('rejects an unknown field')`, `it('records the user id as the security log target')`, `it('is not rejected as an unknown command')`.
 - [ ] **Step 2: 실패를 본다.** `yarn jest src/recommendations src/ops` → FAIL.
 - [ ] **Step 3: 구현.**
 - [ ] **Step 4: 통과.** `yarn jest src/recommendations src/ops && yarn lint && yarn tsc --noEmit`. 허락 뒤 `yarn test:e2e test/creator-profile.e2e-spec.ts`.
 - [ ] **Step 5: 검토 → 커밋.** `git commit -m "feat: 사장님이 보는 크리에이터 공개 프로필 API와 소개·블로그 지우기 운영 명령 추가"`
 
-**완료 기준:** 통과 출력(e2e는 허락 뒤), 검토 통과(Review Focus 4·6).
+**완료 기준:** 통과 출력(e2e는 허락 뒤), 검토 통과(Review Focus 4·6). 새 명령이 `dispatch`에 연결되어 있고 로그 `target`에 사용자 id가 남는 것을 `OpsRunner.execute` 시험 출력으로 보인다.
 
 ---
 

@@ -197,6 +197,7 @@
 - C1 화면: `[제안] 소개 (선택)` 칸, 여러 줄, 오른쪽 아래 `{n}/100`.
 
 **Ruling 17: 운영 명령에 "크리에이터 소개·블로그 지우기"를 더한다(`yarn ops clear-creator-text --user <id> --field bio|blog`, 감사 기록 남김) — 이용자가 쓰는 공개 글이 새로 생겼고, 공통 19장의 신고·조치 체계(스토어 심사)에 맞춰 지울 수단이 있어야 한다. (다) 관리자 웹이 이 명령을 버튼으로 부를 수 있다 — 틀리면 비용: 명령 하나.**
+- 명령은 spec 한 항목, `ops.service.ts` 메서드, **`ops.runner.ts`의 `dispatch` `case`** 한 벌이다 [코드: `api/src/ops/ops.runner.ts:79-125`가 `spec.name`으로만 분기하고 모르는 이름은 거절한다]. 보안 로그 `target`은 지금 협업·지급·환급·결제·신고·대화 id만 읽으므로 `user`를 더한다 [코드: `ops.runner.ts:35-42`]. 시험은 `OpsRunner.execute`를 거친다.
 
 ---
 
