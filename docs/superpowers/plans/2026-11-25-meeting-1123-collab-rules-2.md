@@ -8,7 +8,7 @@
 
 **Tech Stack:** 앞 계획들과 같다. 새 패키지 없음.
 
-**Spec:** `docs/superpowers/specs/2026-11-25-meeting-1123-collab-rules-design.md` 5·6·7·8장(Ruling R10~R17) · 우선 규칙: `2026-11-11-collaboration-common-model.md` 1·9·25장(2026-11-25 개정) · 상위: `2026-11-11-chat-agreement-contract-design.md`, `2026-11-12-store-flow-revision-design.md` · 계약 상대: `2026-11-25-meeting-1123-admin-web-design.md` 6.3(K1~K6)
+**Spec:** `docs/superpowers/specs/2026-11-25-meeting-1123-collab-rules-design.md` 5·6·7·8장(Ruling R10~R17, 교차 검토로 더한 R20·R21) · 우선 규칙: `2026-11-11-collaboration-common-model.md` 1·9·25장(2026-11-25 개정) · 상위: `2026-11-11-chat-agreement-contract-design.md`, `2026-11-12-store-flow-revision-design.md` · 계약 상대: `2026-11-25-meeting-1123-admin-web-design.md` 6.3(K1~K6)
 
 **선행 조건:** `2026-11-25-meeting-1123-collab-rules-1.md`가 끝나 `main`에 있다.
 

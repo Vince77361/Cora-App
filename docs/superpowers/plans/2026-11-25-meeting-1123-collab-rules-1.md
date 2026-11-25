@@ -8,7 +8,7 @@
 
 **Tech Stack:** 앞 계획들과 같다. 새 패키지 없음.
 
-**Spec:** `docs/superpowers/specs/2026-11-25-meeting-1123-collab-rules-design.md` 3·4장(Ruling R1~R9) · 우선 규칙: `2026-11-11-collaboration-common-model.md` 1·2·24장(2026-11-25 개정) · 상위: `2026-11-12-store-flow-revision-design.md`, `2026-11-11-payment-escrow-payout-design.md`
+**Spec:** `docs/superpowers/specs/2026-11-25-meeting-1123-collab-rules-design.md` 3·4장(Ruling R1~R9, 교차 검토로 더한 R18·R19·R22) · 우선 규칙: `2026-11-11-collaboration-common-model.md` 1·2·24장(2026-11-25 개정) · 상위: `2026-11-12-store-flow-revision-design.md`, `2026-11-11-payment-escrow-payout-design.md`
 
 **선행 조건:** 공통 기반, 2~6번 계획, 가게 흐름 개정, 11/19 회의 반영, 네이버 가게 찾기, SNS 성과 1단계가 `main`에 있다.
 
