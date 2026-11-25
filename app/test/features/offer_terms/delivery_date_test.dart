@@ -1,8 +1,10 @@
+import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/features/negotiation/domain/brand_usage_rights.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/offer_terms/domain/proposal_draft.dart';
 import 'package:cora/features/offer_terms/presentation/offer_terms_text.dart';
 import 'package:cora/features/offer_terms/presentation/widgets/delivery_date_sheet.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_clock.dart';
@@ -90,7 +92,10 @@ void main() {
 
       await tester.tap(find.text('결제 후 14일 안'));
       await tester.pumpAndSettle();
-      expect(find.text('November 2026'), findsOneWidget);
+      // 앱 로캘이 한국어라 달력 머리와 요일이 한국어다.
+      expect(find.text('2026년 11월'), findsOneWidget);
+      expect(find.text('일'), findsWidgets);
+      expect(find.text('November 2026'), findsNothing);
 
       // 오늘+3일(11월 29일)은 너무 가깝다: 눌러도 골라지지 않고, 첫날(오늘+4일 = 11월 30일)이 남는다.
       await tester.tap(find.text('29'));
@@ -102,11 +107,11 @@ void main() {
       // 마지막 날은 오늘+60일(2027년 1월 25일)이다.
       await tester.tap(find.text('11월 30일까지'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Next month'));
+      await tester.tap(find.byTooltip('다음 달'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Next month'));
+      await tester.tap(find.byTooltip('다음 달'));
       await tester.pumpAndSettle();
-      expect(find.text('January 2027'), findsOneWidget);
+      expect(find.text('2027년 1월'), findsOneWidget);
       await tester.tap(find.text('26'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('이 날짜로 정하기'));
@@ -116,9 +121,9 @@ void main() {
 
       await tester.tap(find.text('11월 30일까지'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Next month'));
+      await tester.tap(find.byTooltip('다음 달'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Next month'));
+      await tester.tap(find.byTooltip('다음 달'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('25'));
       await tester.pumpAndSettle();
@@ -129,6 +134,26 @@ void main() {
       await tester.tap(find.text('이 조건으로 보내기'));
       await tester.pumpAndSettle();
       expect(recorder.sent.single.deliveryDueDate, DateTime(2027, 1, 25));
+    },
+  );
+
+  testWidgets(
+    'marks today in the calendar with the text color, not the accent',
+    (tester) async {
+      await pumpProposal(
+        tester,
+        start: ProposalStart.review,
+        target: _newOffer,
+        clock: _clockPastKstMidnight(),
+      );
+      await tester.tap(find.text('결제 후 14일 안'));
+      await tester.pumpAndSettle();
+
+      final context = tester.element(find.byType(CalendarDatePicker));
+      final theme = Theme.of(context).datePickerTheme;
+      // 라이트에서 라임 테두리는 흰 바탕에 거의 안 보인다.
+      expect(theme.todayBorder?.color, context.colors.text);
+      expect(theme.todayForegroundColor?.resolve({}), context.colors.text);
     },
   );
 

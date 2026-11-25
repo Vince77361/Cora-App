@@ -30,6 +30,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # 앱 로캘을 한국어로 정하는 데 쓰는 Flutter SDK 패키지(달력·내장 문구 번역).
+  flutter_localizations:
+    sdk: flutter
 
   flutter_riverpod: ^3.5.0
   go_router: ^18.1.4

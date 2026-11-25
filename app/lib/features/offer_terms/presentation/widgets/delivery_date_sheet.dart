@@ -76,6 +76,7 @@ class _DeliveryDateSheetState extends State<DeliveryDateSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     return OfferSheetFrame(
       title: DeliveryDateSheet.title,
       fields: [
@@ -84,14 +85,25 @@ class _DeliveryDateSheetState extends State<DeliveryDateSheet> {
           onTap: () =>
               Navigator.of(context).pop<({DateTime? date})>((date: null)),
         ),
-        // 달력은 보관함의 날짜 시트(AvailableDateSheet)와 같은 기본 달력이다. 앱이 한국어 로케일을 따로 정하지
-        // 않아 월·요일 이름이 영어로 나온다.
-        CalendarDatePicker(
-          initialDate: _chosen,
-          firstDate: _range.first,
-          lastDate: _range.last,
-          currentDate: widget.today,
-          onDateChanged: (date) => _chosen = _day(date),
+        // 달력은 보관함의 날짜 시트(AvailableDateSheet)와 같은 기본 달력이다. 기본 오늘 표시는 `primary`(라임)라
+        // 라이트에서 흰 바탕에 거의 안 보여, 오늘의 글자와 테두리만 본문색으로 바꾼다.
+        Theme(
+          data: Theme.of(context).copyWith(
+            datePickerTheme: DatePickerThemeData(
+              todayForegroundColor: WidgetStateProperty.resolveWith(
+                (states) =>
+                    states.contains(WidgetState.selected) ? null : colors.text,
+              ),
+              todayBorder: BorderSide(color: colors.text),
+            ),
+          ),
+          child: CalendarDatePicker(
+            initialDate: _chosen,
+            firstDate: _range.first,
+            lastDate: _range.last,
+            currentDate: widget.today,
+            onDateChanged: (date) => _chosen = _day(date),
+          ),
         ),
       ],
       actions: [

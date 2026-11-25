@@ -1,3 +1,4 @@
+import 'package:cora/core/l10n/cora_locale.dart';
 import 'package:cora/core/theme/cora_theme.dart';
 import 'package:cora/core/time/clock.dart';
 import 'package:cora/features/auth/domain/current_user_provider.dart';
@@ -82,6 +83,9 @@ Future<void> pumpProposal(
         ),
       ],
       child: MaterialApp(
+        locale: coraLocale,
+        supportedLocales: coraSupportedLocales,
+        localizationsDelegates: coraLocalizationsDelegates,
         theme: dark ? coraDarkTheme : coraLightTheme,
         builder: (context, app) => MediaQuery(
           data: MediaQuery.of(

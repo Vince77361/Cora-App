@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
+import '../../core/l10n/cora_locale.dart';
 import '../../core/theme/cora_theme.dart';
 import 'demo_router.dart';
 
@@ -19,6 +20,9 @@ class DemoApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp.router(
       title: 'Cora',
+      locale: coraLocale,
+      supportedLocales: coraSupportedLocales,
+      localizationsDelegates: coraLocalizationsDelegates,
       debugShowCheckedModeBanner: false,
       theme: coraLightTheme.copyWith(
         pageTransitionsTheme: _cupertino,

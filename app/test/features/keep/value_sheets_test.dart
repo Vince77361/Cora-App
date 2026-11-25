@@ -1,3 +1,4 @@
+import 'package:cora/core/l10n/cora_locale.dart';
 import 'package:cora/core/theme/cora_theme.dart';
 import 'package:cora/features/keep/presentation/widgets/value_sheets.dart';
 import 'package:flutter/material.dart';
@@ -16,6 +17,9 @@ Future<List<({DateTime? date})?>> _open(
   final results = <({DateTime? date})?>[];
   await tester.pumpWidget(
     MaterialApp(
+      locale: coraLocale,
+      supportedLocales: coraSupportedLocales,
+      localizationsDelegates: coraLocalizationsDelegates,
       theme: coraLightTheme,
       home: Builder(
         builder: (context) => Scaffold(
@@ -97,5 +101,21 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(results.single!.date, DateTime(2026, 12, 18));
+  });
+
+  testWidgets('shows the calendar with Korean month and weekday names', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      today: DateTime(2026, 12, 5),
+      initial: DateTime(2026, 12, 20),
+    );
+
+    expect(find.text('2026년 12월'), findsOneWidget);
+    expect(find.text('December 2026'), findsNothing);
+    for (final weekday in ['일', '월', '화', '수', '목', '금', '토']) {
+      expect(find.text(weekday), findsWidgets, reason: weekday);
+    }
   });
 }

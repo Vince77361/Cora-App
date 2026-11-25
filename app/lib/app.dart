@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/l10n/cora_locale.dart';
 import 'core/navigation/app_router.dart';
 import 'core/theme/cora_theme.dart';
 import 'features/chat/domain/realtime_lifecycle.dart';
@@ -15,6 +16,9 @@ class CoraApp extends ConsumerWidget {
     ref.watch(realtimeLifecycleProvider);
     return MaterialApp.router(
       title: 'Cora',
+      locale: coraLocale,
+      supportedLocales: coraSupportedLocales,
+      localizationsDelegates: coraLocalizationsDelegates,
       theme: coraLightTheme,
       darkTheme: coraDarkTheme,
       themeMode: ThemeMode.system,
