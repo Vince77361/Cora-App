@@ -11,6 +11,7 @@ Name | Type | Description | Notes
 **bestShootingTime** | **String** |  | 
 **canUndoDecline** | **bool** | 방금 거절해 30초 안에 되돌릴 수 있으면 true. | 
 **collaborationId** | **String** | 수락돼 만들어진 협업의 id. 수락 전이면 null. | 
+**deliveryDueDate** | **String** | 최신 판본의 합의 납품일(한국 날짜, YYYY-MM-DD). 비어 있으면 결제 후 14일이라 null이다. | 
 **id** | **String** |  | 
 **myTurn** | **bool** | 크리에이터가 응답할 차례이면 true. 답을 기다리는 오퍼에만 해당한다. | 
 **needsInstagram** | **bool** | 릴스·카드뉴스의 조회수 보상을 받으려면 인스타그램 연동이 필요한데 아직 연동하지 않았으면 true. true인 오퍼는 수락할 수 없다. 기다리는 중(WAITING)이 아닌 오퍼는 항상 false. | 

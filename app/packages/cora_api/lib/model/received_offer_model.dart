@@ -16,6 +16,7 @@ class ReceivedOfferModel {
     required this.bestShootingTime,
     required this.canUndoDecline,
     required this.collaborationId,
+    required this.deliveryDueDate,
     required this.id,
     required this.myTurn,
     required this.needsInstagram,
@@ -34,6 +35,9 @@ class ReceivedOfferModel {
 
   /// 수락돼 만들어진 협업의 id. 수락 전이면 null.
   String? collaborationId;
+
+  /// 최신 판본의 합의 납품일(한국 날짜, YYYY-MM-DD). 비어 있으면 결제 후 14일이라 null이다.
+  String? deliveryDueDate;
 
   String id;
 
@@ -65,6 +69,7 @@ class ReceivedOfferModel {
           other.bestShootingTime == bestShootingTime &&
           other.canUndoDecline == canUndoDecline &&
           other.collaborationId == collaborationId &&
+          other.deliveryDueDate == deliveryDueDate &&
           other.id == id &&
           other.myTurn == myTurn &&
           other.needsInstagram == needsInstagram &&
@@ -81,6 +86,7 @@ class ReceivedOfferModel {
       (bestShootingTime == null ? 0 : bestShootingTime!.hashCode) +
       (canUndoDecline.hashCode) +
       (collaborationId == null ? 0 : collaborationId!.hashCode) +
+      (deliveryDueDate == null ? 0 : deliveryDueDate!.hashCode) +
       (id.hashCode) +
       (myTurn.hashCode) +
       (needsInstagram.hashCode) +
@@ -93,7 +99,7 @@ class ReceivedOfferModel {
 
   @override
   String toString() =>
-      'ReceivedOfferModel[bestShootingTime=$bestShootingTime, canUndoDecline=$canUndoDecline, collaborationId=$collaborationId, id=$id, myTurn=$myTurn, needsInstagram=$needsInstagram, receivedAt=$receivedAt, store=$store, storeIntro=$storeIntro, terms=$terms, version=$version, view=$view]';
+      'ReceivedOfferModel[bestShootingTime=$bestShootingTime, canUndoDecline=$canUndoDecline, collaborationId=$collaborationId, deliveryDueDate=$deliveryDueDate, id=$id, myTurn=$myTurn, needsInstagram=$needsInstagram, receivedAt=$receivedAt, store=$store, storeIntro=$storeIntro, terms=$terms, version=$version, view=$view]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -107,6 +113,11 @@ class ReceivedOfferModel {
       json[r'collaborationId'] = this.collaborationId;
     } else {
       json[r'collaborationId'] = null;
+    }
+    if (this.deliveryDueDate != null) {
+      json[r'deliveryDueDate'] = this.deliveryDueDate;
+    } else {
+      json[r'deliveryDueDate'] = null;
     }
     json[r'id'] = this.id;
     json[r'myTurn'] = this.myTurn;
@@ -143,6 +154,8 @@ class ReceivedOfferModel {
             'Required key "ReceivedOfferModel[canUndoDecline]" has a null value in JSON.');
         assert(json.containsKey(r'collaborationId'),
             'Required key "ReceivedOfferModel[collaborationId]" is missing from JSON.');
+        assert(json.containsKey(r'deliveryDueDate'),
+            'Required key "ReceivedOfferModel[deliveryDueDate]" is missing from JSON.');
         assert(json.containsKey(r'id'),
             'Required key "ReceivedOfferModel[id]" is missing from JSON.');
         assert(json[r'id'] != null,
@@ -184,6 +197,7 @@ class ReceivedOfferModel {
         bestShootingTime: mapValueOfType<String>(json, r'bestShootingTime'),
         canUndoDecline: mapValueOfType<bool>(json, r'canUndoDecline')!,
         collaborationId: mapValueOfType<String>(json, r'collaborationId'),
+        deliveryDueDate: mapValueOfType<String>(json, r'deliveryDueDate'),
         id: mapValueOfType<String>(json, r'id')!,
         myTurn: mapValueOfType<bool>(json, r'myTurn')!,
         needsInstagram: mapValueOfType<bool>(json, r'needsInstagram')!,
@@ -252,6 +266,7 @@ class ReceivedOfferModel {
     'bestShootingTime',
     'canUndoDecline',
     'collaborationId',
+    'deliveryDueDate',
     'id',
     'myTurn',
     'needsInstagram',

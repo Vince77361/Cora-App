@@ -14,6 +14,7 @@ class SendOfferDto {
   /// Returns a new [SendOfferDto] instance.
   SendOfferDto({
     required this.creatorId,
+    this.deliveryDueDate,
     required this.format,
     required this.reward,
     this.usageRights,
@@ -21,6 +22,9 @@ class SendOfferDto {
 
   /// 오퍼를 받을 크리에이터의 ID.
   String creatorId;
+
+  /// 합의 납품일(한국 날짜, YYYY-MM-DD). 비우거나 null이면 결제 후 14일이다. 오늘+4일부터 오늘+60일까지 고를 수 있다.
+  String? deliveryDueDate;
 
   ContentFormat format;
 
@@ -40,6 +44,7 @@ class SendOfferDto {
       identical(this, other) ||
       other is SendOfferDto &&
           other.creatorId == creatorId &&
+          other.deliveryDueDate == deliveryDueDate &&
           other.format == format &&
           other.reward == reward &&
           other.usageRights == usageRights;
@@ -48,17 +53,23 @@ class SendOfferDto {
   int get hashCode =>
       // ignore: unnecessary_parenthesis
       (creatorId.hashCode) +
+      (deliveryDueDate == null ? 0 : deliveryDueDate!.hashCode) +
       (format.hashCode) +
       (reward.hashCode) +
       (usageRights == null ? 0 : usageRights!.hashCode);
 
   @override
   String toString() =>
-      'SendOfferDto[creatorId=$creatorId, format=$format, reward=$reward, usageRights=$usageRights]';
+      'SendOfferDto[creatorId=$creatorId, deliveryDueDate=$deliveryDueDate, format=$format, reward=$reward, usageRights=$usageRights]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
     json[r'creatorId'] = this.creatorId;
+    if (this.deliveryDueDate != null) {
+      json[r'deliveryDueDate'] = this.deliveryDueDate;
+    } else {
+      json[r'deliveryDueDate'] = null;
+    }
     json[r'format'] = this.format;
     json[r'reward'] = this.reward;
     if (this.usageRights != null) {
@@ -97,6 +108,7 @@ class SendOfferDto {
 
       return SendOfferDto(
         creatorId: mapValueOfType<String>(json, r'creatorId')!,
+        deliveryDueDate: mapValueOfType<String>(json, r'deliveryDueDate'),
         format: ContentFormat.fromJson(json[r'format'])!,
         reward: RewardInputDto.fromJson(json[r'reward'])!,
         usageRights: UsageRights.fromJson(json[r'usageRights']),

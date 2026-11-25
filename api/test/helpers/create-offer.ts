@@ -20,6 +20,8 @@ export interface TestOfferTerms {
   usageRights?: UsageRights;
   idea?: string | null;
   principles?: string[];
+  // 합의 납품일('YYYY-MM-DD'). 비우면 결제 후 14일이다.
+  deliveryDueDate?: string | null;
 }
 
 export type TestOfferInput = Omit<
@@ -46,6 +48,9 @@ export function termsOfInput(input: TestOfferTerms) {
     usageRights: input.usageRights ?? 'NONE',
     idea: input.idea ?? null,
     principles: input.principles ?? [],
+    ...(input.deliveryDueDate
+      ? { deliveryDueDate: new Date(`${input.deliveryDueDate}T00:00:00.000Z`) }
+      : {}),
   };
 }
 
@@ -63,6 +68,7 @@ export async function createOffer(prisma: Client, input: TestOfferInput) {
     usageRights,
     idea,
     principles,
+    deliveryDueDate,
     turn,
     initiatedBy,
     ...offer
@@ -79,6 +85,7 @@ export async function createOffer(prisma: Client, input: TestOfferInput) {
     usageRights,
     idea,
     principles,
+    deliveryDueDate,
   });
   const row = await prisma.offer.create({
     data: {
@@ -124,6 +131,7 @@ export async function addVersion(
     usageRights: prev.usageRights,
     idea: prev.idea,
     principles: prev.principles,
+    deliveryDueDate: prev.deliveryDueDate?.toISOString().slice(0, 10) ?? null,
     ...over,
   });
   await prisma.offerVersion.create({

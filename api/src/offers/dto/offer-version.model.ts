@@ -36,6 +36,15 @@ export class OfferVersionModel {
   @ApiProperty({ type: OfferTermsModel })
   terms!: OfferTermsModel;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '2026-12-20',
+    description:
+      '합의 납품일(한국 날짜, YYYY-MM-DD). 비어 있으면 결제 후 14일이다.',
+  })
+  deliveryDueDate!: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   idea!: string | null;
 

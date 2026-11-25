@@ -16,6 +16,12 @@ void main() {
   // final instance = ProposeVersionDto();
 
   group('test ProposeVersionDto', () {
+    // 합의 납품일(한국 날짜, YYYY-MM-DD). 비우면 앞 판본의 날짜를 그대로 쓰고, null이면 결제 후 14일로 되돌린다. 오늘+4일부터 오늘+60일까지 고를 수 있다.
+    // String deliveryDueDate
+    test('to test the property `deliveryDueDate`', () async {
+      // TODO
+    });
+
     // ContentFormat format
     test('to test the property `format`', () async {
       // TODO

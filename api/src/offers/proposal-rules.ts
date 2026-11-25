@@ -1,6 +1,7 @@
 import { ContentFormat, OfferParty, OfferVersion } from '@prisma/client';
 import { OfferTermsModel } from '../stores/dto/offer-terms.model';
 import { RewardDefaults, termsModelOf } from '../stores/reward-terms';
+import { deliveryDateFromColumn } from './delivery-date';
 import { OfferVersionModel } from './dto/offer-version.model';
 import { canUndoDecline, OfferTimes, storedStatusAt } from './offer-rules';
 
@@ -36,6 +37,7 @@ export type ChangedField =
   | 'FIXED_CASH'
   | 'VIEW_PAY'
   | 'USAGE_RIGHTS'
+  | 'DELIVERY_DUE_DATE'
   | 'IDEA'
   | 'PRINCIPLES'
   | 'SERIES';
@@ -65,6 +67,10 @@ export function changedFields(
     changed.push('VIEW_PAY');
   }
   if (a.usageRights !== b.usageRights) changed.push('USAGE_RIGHTS');
+  // 화면에서 납품일 줄은 사용권 줄 바로 아래다.
+  if (prev.deliveryDueDate !== next.deliveryDueDate) {
+    changed.push('DELIVERY_DUE_DATE');
+  }
   if (prev.idea !== next.idea) changed.push('IDEA');
   if (
     prev.principles.length !== next.principles.length ||
@@ -108,6 +114,7 @@ export function versionModelOf(row: OfferVersion): OfferVersionModel {
     number: row.number,
     authorParty: row.authorParty,
     terms: termsOfVersion(row),
+    deliveryDueDate: deliveryDateFromColumn(row.deliveryDueDate),
     idea: row.idea,
     principles: row.principles,
     series: hasSeries

@@ -65,7 +65,7 @@ export class ProposalDetailModel {
   @ApiProperty({
     type: [String],
     description:
-      '앞 판본과 달라진 항목(FORMAT, VOUCHER, FIXED_CASH, VIEW_PAY, USAGE_RIGHTS, IDEA, PRINCIPLES, SERIES). 화면이 보여 주는 순서다.',
+      '앞 판본과 달라진 항목(FORMAT, VOUCHER, FIXED_CASH, VIEW_PAY, USAGE_RIGHTS, DELIVERY_DUE_DATE, IDEA, PRINCIPLES, SERIES). 화면이 보여 주는 순서다.',
   })
   changed!: string[];
 

@@ -8,7 +8,7 @@ import 'package:cora_api/api.dart';
 ## Properties
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**changed** | **List<String>** | 앞 판본과 달라진 항목(FORMAT, VOUCHER, FIXED_CASH, VIEW_PAY, USAGE_RIGHTS, IDEA, PRINCIPLES, SERIES). 화면이 보여 주는 순서다. | [default to const []]
+**changed** | **List<String>** | 앞 판본과 달라진 항목(FORMAT, VOUCHER, FIXED_CASH, VIEW_PAY, USAGE_RIGHTS, DELIVERY_DUE_DATE, IDEA, PRINCIPLES, SERIES). 화면이 보여 주는 순서다. | [default to const []]
 **collaborationId** | **String** |  | 
 **counterpart** | [**ProposalPersonModel**](ProposalPersonModel.md) | 상대. 사장님에게는 크리에이터, 크리에이터에게는 가게의 사장님이다(이름과 사진은 가게의 것). | 
 **endKind** | [**ProposalEndKind**](ProposalEndKind.md) |  | 

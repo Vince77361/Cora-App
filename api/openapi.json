@@ -4550,6 +4550,12 @@
             "format": "date-time",
             "type": "string"
           },
+          "deliveryDueDate": {
+            "description": "합의 납품일(한국 날짜, YYYY-MM-DD). 비어 있으면 결제 후 14일이다.",
+            "example": "2026-12-20",
+            "nullable": true,
+            "type": "string"
+          },
           "idea": {
             "nullable": true,
             "type": "string"
@@ -4581,6 +4587,7 @@
           "number",
           "authorParty",
           "terms",
+          "deliveryDueDate",
           "idea",
           "principles",
           "series",
@@ -5092,7 +5099,7 @@
       "ProposalDetailModel": {
         "properties": {
           "changed": {
-            "description": "앞 판본과 달라진 항목(FORMAT, VOUCHER, FIXED_CASH, VIEW_PAY, USAGE_RIGHTS, IDEA, PRINCIPLES, SERIES). 화면이 보여 주는 순서다.",
+            "description": "앞 판본과 달라진 항목(FORMAT, VOUCHER, FIXED_CASH, VIEW_PAY, USAGE_RIGHTS, DELIVERY_DUE_DATE, IDEA, PRINCIPLES, SERIES). 화면이 보여 주는 순서다.",
             "items": {
               "type": "string"
             },
@@ -5605,6 +5612,12 @@
       },
       "ProposeVersionDto": {
         "properties": {
+          "deliveryDueDate": {
+            "description": "합의 납품일(한국 날짜, YYYY-MM-DD). 비우면 앞 판본의 날짜를 그대로 쓰고, null이면 결제 후 14일로 되돌린다. 오늘+4일부터 오늘+60일까지 고를 수 있다.",
+            "example": "2026-12-20",
+            "nullable": true,
+            "type": "string"
+          },
           "format": {
             "allOf": [
               {
@@ -5717,6 +5730,12 @@
             "nullable": true,
             "type": "string"
           },
+          "deliveryDueDate": {
+            "description": "최신 판본의 합의 납품일(한국 날짜, YYYY-MM-DD). 비어 있으면 결제 후 14일이라 null이다.",
+            "example": "2026-12-20",
+            "nullable": true,
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -5764,6 +5783,7 @@
           "storeIntro",
           "bestShootingTime",
           "terms",
+          "deliveryDueDate",
           "version",
           "myTurn",
           "view",
@@ -6205,6 +6225,12 @@
           "creatorId": {
             "description": "오퍼를 받을 크리에이터의 ID.",
             "format": "uuid",
+            "type": "string"
+          },
+          "deliveryDueDate": {
+            "description": "합의 납품일(한국 날짜, YYYY-MM-DD). 비우거나 null이면 결제 후 14일이다. 오늘+4일부터 오늘+60일까지 고를 수 있다.",
+            "example": "2026-12-20",
+            "nullable": true,
             "type": "string"
           },
           "format": {
@@ -6702,6 +6728,12 @@
       },
       "StoreProposalDto": {
         "properties": {
+          "deliveryDueDate": {
+            "description": "합의 납품일(한국 날짜, YYYY-MM-DD). 비우면 앞 판본의 날짜를 그대로 쓰고, null이면 결제 후 14일로 되돌린다. 오늘+4일부터 오늘+60일까지 고를 수 있다.",
+            "example": "2026-12-20",
+            "nullable": true,
+            "type": "string"
+          },
           "format": {
             "allOf": [
               {

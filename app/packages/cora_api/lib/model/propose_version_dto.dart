@@ -13,6 +13,7 @@ part of cora_api;
 class ProposeVersionDto {
   /// Returns a new [ProposeVersionDto] instance.
   ProposeVersionDto({
+    this.deliveryDueDate,
     required this.format,
     this.idea,
     this.principles = const [],
@@ -20,6 +21,9 @@ class ProposeVersionDto {
     this.seriesId,
     this.usageRights,
   });
+
+  /// 합의 납품일(한국 날짜, YYYY-MM-DD). 비우면 앞 판본의 날짜를 그대로 쓰고, null이면 결제 후 14일로 되돌린다. 오늘+4일부터 오늘+60일까지 고를 수 있다.
+  String? deliveryDueDate;
 
   ContentFormat format;
 
@@ -59,6 +63,7 @@ class ProposeVersionDto {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is ProposeVersionDto &&
+          other.deliveryDueDate == deliveryDueDate &&
           other.format == format &&
           other.idea == idea &&
           _deepEquality.equals(other.principles, principles) &&
@@ -69,6 +74,7 @@ class ProposeVersionDto {
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
+      (deliveryDueDate == null ? 0 : deliveryDueDate!.hashCode) +
       (format.hashCode) +
       (idea == null ? 0 : idea!.hashCode) +
       (principles.hashCode) +
@@ -78,10 +84,15 @@ class ProposeVersionDto {
 
   @override
   String toString() =>
-      'ProposeVersionDto[format=$format, idea=$idea, principles=$principles, reward=$reward, seriesId=$seriesId, usageRights=$usageRights]';
+      'ProposeVersionDto[deliveryDueDate=$deliveryDueDate, format=$format, idea=$idea, principles=$principles, reward=$reward, seriesId=$seriesId, usageRights=$usageRights]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
+    if (this.deliveryDueDate != null) {
+      json[r'deliveryDueDate'] = this.deliveryDueDate;
+    } else {
+      json[r'deliveryDueDate'] = null;
+    }
     json[r'format'] = this.format;
     if (this.idea != null) {
       json[r'idea'] = this.idea;
@@ -126,6 +137,7 @@ class ProposeVersionDto {
       }());
 
       return ProposeVersionDto(
+        deliveryDueDate: mapValueOfType<String>(json, r'deliveryDueDate'),
         format: ContentFormat.fromJson(json[r'format'])!,
         idea: mapValueOfType<String>(json, r'idea'),
         principles: json[r'principles'] is Iterable

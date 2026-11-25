@@ -30,6 +30,15 @@ export class ReceivedOfferModel {
   terms!: OfferTermsModel;
 
   @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '2026-12-20',
+    description:
+      '최신 판본의 합의 납품일(한국 날짜, YYYY-MM-DD). 비어 있으면 결제 후 14일이라 null이다.',
+  })
+  deliveryDueDate!: string | null;
+
+  @ApiProperty({
     type: 'integer',
     description: '최신 판본의 번호. 수락은 이 번호와 함께 보낸다.',
   })

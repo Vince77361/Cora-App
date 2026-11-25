@@ -53,6 +53,7 @@ interface VersionBody {
     maxCashBurden: number;
   };
   idea: string | null;
+  deliveryDueDate: string | null;
 }
 interface DetailBody {
   offerId: string;
@@ -463,6 +464,34 @@ describe('proposals', () => {
       expect(body.feeRate).toBe(
         Number(app.get(ConfigService).getOrThrow('FEE_RATE_STORE_OFFER')),
       );
+    });
+
+    it('adds the delivery date to the changed fields when it differs from the previous version', async () => {
+      const offer = await seedOffer(storeId, await seedCreator());
+      await addVersion(prisma, offer.id, 'CREATOR', {
+        usageRights: 'STORE_REPOST_3M',
+        deliveryDueDate: '2026-12-20',
+        idea: '신메뉴 소개',
+      });
+      const body = (await detail(offer.id).expect(200)).body as DetailBody;
+      // 화면 순서: 사용권 다음이 납품일이다.
+      expect(body.changed).toEqual([
+        'USAGE_RIGHTS',
+        'DELIVERY_DUE_DATE',
+        'IDEA',
+      ]);
+      expect(body.latest.deliveryDueDate).toBe('2026-12-20');
+      expect(body.previous?.deliveryDueDate).toBeNull();
+    });
+
+    it('does not mark the delivery date as changed when both versions share it', async () => {
+      const offer = await seedOffer(storeId, await seedCreator(), {
+        deliveryDueDate: '2026-12-20',
+      });
+      await addVersion(prisma, offer.id, 'CREATOR', { fixedCash: 30000 });
+      const body = (await detail(offer.id).expect(200)).body as DetailBody;
+      expect(body.changed).toEqual(['FIXED_CASH']);
+      expect(body.latest.deliveryDueDate).toBe('2026-12-20');
     });
 
     it('has no previous version and no changed fields for the first version', async () => {

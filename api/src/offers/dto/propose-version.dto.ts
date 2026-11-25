@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   MinLength,
   ValidateNested,
@@ -41,6 +42,18 @@ export class ProposeVersionDto {
   @IsOptional()
   @IsEnum(UsageRights)
   usageRights?: UsageRights;
+
+  @ApiProperty({
+    required: false,
+    type: String,
+    nullable: true,
+    example: '2026-12-20',
+    description:
+      '합의 납품일(한국 날짜, YYYY-MM-DD). 비우면 앞 판본의 날짜를 그대로 쓰고, null이면 결제 후 14일로 되돌린다. 오늘+4일부터 오늘+60일까지 고를 수 있다.',
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  deliveryDueDate?: string | null;
 
   @ApiProperty({
     required: false,

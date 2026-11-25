@@ -1074,6 +1074,76 @@ describe('offers', () => {
       await decline(randomUUID()).expect(403);
       await undo(randomUUID()).expect(403);
     });
+
+    it('saves the agreed delivery date on each new version', async () => {
+      const creatorId = await seedCreator('지원한 크리에이터');
+      const res = await send({
+        creatorId,
+        ...REELS_VOUCHER,
+        deliveryDueDate: '2026-12-20',
+      }).expect(201);
+      const [one] = await prisma.offerVersion.findMany({
+        where: { offerId: (res.body as SentBody).id },
+      });
+      // 날짜 칸은 한국 달력 날짜 그대로 저장한다(UTC 자정으로 읽힌다).
+      expect(one.deliveryDueDate).toEqual(new Date('2026-12-20T00:00:00.000Z'));
+    });
+
+    it('leaves the delivery date empty when the sender does not choose one', async () => {
+      const creatorId = await seedCreator('지원한 크리에이터');
+      const omitted = await send({ creatorId, ...REELS_VOUCHER }).expect(201);
+      const [one] = await prisma.offerVersion.findMany({
+        where: { offerId: (omitted.body as SentBody).id },
+      });
+      expect(one.deliveryDueDate).toBeNull();
+      // 명시한 null도 같다("결제 후 14일 안").
+      const other = await seedCreator('또 다른 크리에이터');
+      const explicit = await send({
+        creatorId: other,
+        ...REELS_VOUCHER,
+        deliveryDueDate: null,
+      }).expect(201);
+      const [two] = await prisma.offerVersion.findMany({
+        where: { offerId: (explicit.body as SentBody).id },
+      });
+      expect(two.deliveryDueDate).toBeNull();
+    });
+
+    it('rejects a version whose delivery date is too close or too far with 400', async () => {
+      const creatorId = await seedCreator('지원한 크리에이터');
+      // 시계는 12월 1일(한국)이라 고를 수 있는 날은 12월 5일부터 1월 30일까지다.
+      for (const deliveryDueDate of [
+        '2026-12-04',
+        '2026-12-01',
+        '2026-11-20',
+        '2026-12-31x',
+        '2027-01-31',
+        '2026-02-30',
+        'soon',
+      ]) {
+        const res = await send({
+          creatorId,
+          ...REELS_VOUCHER,
+          deliveryDueDate,
+        }).expect(400);
+        expect(codeOf(res)).toBe('VALIDATION_FAILED');
+      }
+      const tooClose = await send({
+        creatorId,
+        ...REELS_VOUCHER,
+        deliveryDueDate: '2026-12-04',
+      }).expect(400);
+      expect(
+        (tooClose.body as { error: { message: string } }).error.message,
+      ).toBe('납품일은 12월 5일부터 1월 30일까지 고를 수 있어요.');
+      // 경계(오늘+4일, 오늘+60일)는 통과한다.
+      await send({
+        creatorId,
+        ...REELS_VOUCHER,
+        deliveryDueDate: '2026-12-05',
+      }).expect(201);
+      expect(await prisma.offer.count()).toBe(1);
+    });
   });
 
   describe('as a store owner without a published store', () => {
@@ -1193,6 +1263,61 @@ describe('offers', () => {
         latestVersion: 3,
         turn: 'CREATOR',
       });
+    });
+
+    it('saves the agreed delivery date on each new version from either side', async () => {
+      const res = await propose(authB, offerId, {
+        ...STORE_VERSION,
+        deliveryDueDate: '2026-12-20',
+      }).expect(201);
+      expect(res.body).toMatchObject({
+        number: 2,
+        deliveryDueDate: '2026-12-20',
+      });
+      const back = await propose(auth, offerId, {
+        ...STORE_VERSION,
+        deliveryDueDate: '2026-12-25',
+      }).expect(201);
+      expect(back.body).toMatchObject({
+        number: 3,
+        deliveryDueDate: '2026-12-25',
+      });
+      const rows = await prisma.offerVersion.findMany({
+        where: { offerId },
+        orderBy: { number: 'asc' },
+      });
+      expect(rows.map((r) => r.deliveryDueDate?.toISOString() ?? null)).toEqual(
+        [null, '2026-12-20T00:00:00.000Z', '2026-12-25T00:00:00.000Z'],
+      );
+    });
+
+    it('keeps the previous date when omitted and clears it when null is sent', async () => {
+      await propose(authB, offerId, {
+        ...STORE_VERSION,
+        deliveryDueDate: '2026-12-20',
+      }).expect(201);
+      const kept = await propose(auth, offerId).expect(201);
+      expect(kept.body).toMatchObject({
+        number: 3,
+        deliveryDueDate: '2026-12-20',
+      });
+      const cleared = await propose(authB, offerId, {
+        ...STORE_VERSION,
+        deliveryDueDate: null,
+      }).expect(201);
+      expect(cleared.body).toMatchObject({ number: 4, deliveryDueDate: null });
+    });
+
+    it('rejects a version whose delivery date is too close or too far with 400', async () => {
+      for (const deliveryDueDate of ['2026-12-04', '2027-01-31', 'soon']) {
+        const res = await propose(authB, offerId, {
+          ...STORE_VERSION,
+          deliveryDueDate,
+        }).expect(400);
+        expect(codeOf(res)).toBe('VALIDATION_FAILED');
+      }
+      expect(await versionCount(offerId)).toBe(1);
+      expect(await offerRow(offerId)).toMatchObject({ latestVersion: 1 });
     });
 
     it('ignores idea and principles sent by the store', async () => {
@@ -2138,6 +2263,92 @@ describe('offers', () => {
       ).toBe('ACCEPTED');
     });
 
+    it('refuses to accept a version whose delivery date is now fewer than four days away', async () => {
+      // 12월 4일은 판본을 낼 때는 가능했을 날짜지만, 지금(12월 1일 09시)으로부터 4일이 안 남았다.
+      const offer = await seedOffer(store.id, USER_A, {
+        deliveryDueDate: '2026-12-04',
+      });
+      const res = await accept(offer.id).expect(409);
+      expect(res.body).toMatchObject({
+        error: {
+          code: 'CONFLICT',
+          message:
+            '납품일이 너무 가까워 수락할 수 없어요. 날짜를 바꿔 다시 제안해 주세요.',
+        },
+      });
+      expect(
+        (await prisma.offer.findUniqueOrThrow({ where: { id: offer.id } }))
+          .status,
+      ).toBe('SENT');
+      expect(await prisma.collaboration.count()).toBe(0);
+      expect(scheduler.pending()).toEqual([]);
+    });
+
+    it('accepts a delivery date that is exactly four days away at its end', async () => {
+      // 12월 5일 끝(14:59:59.999Z)은 지금 + 4일(12월 5일 00:00Z)보다 늦어 통과한다.
+      const offer = await seedOffer(store.id, USER_A, {
+        deliveryDueDate: '2026-12-05',
+      });
+      await accept(offer.id).expect(200);
+    });
+
+    it('shows the agreed delivery date on the received offer', async () => {
+      const offer = await seedOffer(store.id, USER_A, {
+        deliveryDueDate: '2026-12-20',
+      });
+      const rows = (await received('new').expect(200)).body as {
+        id: string;
+        deliveryDueDate: string | null;
+      }[];
+      expect(rows.find((r) => r.id === offer.id)?.deliveryDueDate).toBe(
+        '2026-12-20',
+      );
+    });
+
+    it('copies the accepted delivery date into the collaboration terms', async () => {
+      const offer = await seedOffer(store.id, USER_A, {
+        fixedCash: 30000,
+        deliveryDueDate: '2026-12-20',
+      });
+      await accept(offer.id).expect(200);
+      const collaboration = await prisma.collaboration.findUniqueOrThrow({
+        where: { offerId: offer.id },
+      });
+      expect(collaboration.terms).toMatchObject({
+        version: 1,
+        fixedCash: 30000,
+        deliveryDueDate: '2026-12-20',
+      });
+      // 결제할 것이 있으면 제출 기한은 결제 승인 때 정한다(결제 단계의 일).
+      expect(collaboration).toMatchObject({
+        stage: 'AWAITING_PAYMENT',
+        submitDueAt: null,
+      });
+    });
+
+    it('gives a voucher only collaboration the agreed date as its submit deadline', async () => {
+      const offer = await seedOffer(store.id, USER_A, {
+        deliveryDueDate: '2026-12-20',
+      });
+      await accept(offer.id).expect(200);
+      const collaboration = await prisma.collaboration.findUniqueOrThrow({
+        where: { offerId: offer.id },
+      });
+      // 합의한 날짜의 한국 시간 23:59:59.999.
+      const due = new Date('2026-12-20T14:59:59.999Z');
+      expect(collaboration).toMatchObject({
+        stage: 'FUNDED',
+        fundedAt: T0,
+        submitDueAt: due,
+      });
+      expect(collaboration.terms).toMatchObject({
+        deliveryDueDate: '2026-12-20',
+      });
+      expect(
+        scheduler.pending().find((j) => j.name === 'refund-unsubmitted')?.runAt,
+      ).toEqual(due);
+    });
+
     it('creates no collaboration when the accept loses the race', async () => {
       const offer = await seedOffer(store.id, USER_A);
       await Promise.all([accept(offer.id), accept(offer.id)]);
@@ -2641,6 +2852,27 @@ describe('offers', () => {
       await prisma.creatorProfile.create({
         data: { userId: OTHER, displayName: '하루 한 컵', ...REGION },
       });
+    });
+
+    it('saves the agreed delivery date on version 2 and leaves the recruiting terms version without one', async () => {
+      const res = await proposeTo(storeId, {
+        ...PROPOSAL,
+        deliveryDueDate: '2026-12-20',
+      }).expect(201);
+      const [one, two] = await versionsOf(
+        (res.body as { offerId: string }).offerId,
+      );
+      expect(one.deliveryDueDate).toBeNull();
+      expect(two.deliveryDueDate).toEqual(new Date('2026-12-20T00:00:00.000Z'));
+    });
+
+    it('rejects a proposal whose delivery date is out of range with 400', async () => {
+      const res = await proposeTo(storeId, {
+        ...PROPOSAL,
+        deliveryDueDate: '2026-12-04',
+      }).expect(400);
+      expect(codeOf(res)).toBe('VALIDATION_FAILED');
+      expect(await prisma.offer.count()).toBe(0);
     });
 
     it('creates an offer with the store terms as version 1 and the creator proposal as version 2', async () => {

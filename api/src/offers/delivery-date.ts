@@ -61,3 +61,13 @@ export function deliveryLeadOk(
   if (!deliveryDueDate) return true;
   return endOfKstDate(deliveryDueDate).getTime() >= now.getTime() + minMs;
 }
+
+// DB의 date 칸은 UTC 자정의 Date로 오간다. 한국 날짜 문자열('YYYY-MM-DD')과 서로 바꾸는 곳은 여기 둘뿐이라
+// 서버 시간대가 어떻든 날짜가 하루 밀리지 않는다.
+export function deliveryDateToColumn(day: string | null): Date | null {
+  return day ? new Date(`${day}T00:00:00.000Z`) : null;
+}
+
+export function deliveryDateFromColumn(column: Date | null): string | null {
+  return column ? column.toISOString().slice(0, 10) : null;
+}

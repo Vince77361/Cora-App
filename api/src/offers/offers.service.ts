@@ -27,6 +27,12 @@ import {
 } from '../stores/reward-terms';
 import { UsersService } from '../users/users.service';
 import { VisibilityService } from '../visibility/visibility.service';
+import {
+  DELIVERY_MIN_LEAD_DAYS,
+  deliveryDateFromColumn,
+  deliveryLeadOk,
+  validateDeliveryDateForVersion,
+} from './delivery-date';
 import { EndedOfferModel } from './dto/ended-offer.model';
 import { OfferVersionModel } from './dto/offer-version.model';
 import { ProposeVersionDto } from './dto/propose-version.dto';
@@ -118,6 +124,9 @@ export class OffersService {
     const terms = buildTerms(input, defaultsOfStore(store));
 
     const now = this.clock.now();
+    // 합의 납품일은 고를 수 있는 범위 안이어야 한다. 비우면 결제 후 14일이다.
+    const deliveryDueDate = input.deliveryDueDate ?? null;
+    if (deliveryDueDate) validateDeliveryDateForVersion(deliveryDueDate, now);
     // 기한이 지난 오퍼가 새 오퍼를 막지 않도록, 열린 오퍼를 보기 전에 만료를 저장한다.
     const open = await this.offers.findOpen(store.id, creator.userId, now);
     for (const row of open) {
@@ -137,6 +146,7 @@ export class OffersService {
         creatorId: creator.userId,
         applicationId,
         terms,
+        deliveryDueDate,
         // 보낸 시각을 DB 기본값이 아니라 Clock으로 정해, 만료 기한과 같은 기준을 쓴다.
         createdAt: now,
         expiresAt: new Date(
@@ -290,7 +300,7 @@ export class OffersService {
     return items;
   }
 
-  // 크리에이터도 사장님도 수락한다(차례인 쪽만). 검사 순서: 내 오퍼(아니면 404) → 역할 → 기한 → 상태 → 판본 번호 → 차례 → 인스타그램.
+  // 크리에이터도 사장님도 수락한다(차례인 쪽만). 검사 순서: 내 오퍼(아니면 404) → 역할 → 기한 → 상태 → 판본 번호 → 차례 → 납품일 → 인스타그램.
   // 판본 번호는 읽은 값과 갱신 조건에 모두 걸어, 읽은 뒤 새 판본이 나오면 수락이 0행이 되게 한다.
   // 응답은 받은 오퍼 모양이다. 사장님은 응답의 collaborationId로 결제 화면에 간다.
   async accept(
@@ -311,6 +321,19 @@ export class OffersService {
     // 응답할 차례가 아니면(내가 쓴 판본이 최신이면) 수락할 수 없다.
     if (row.turn !== party) throw this.notYourTurn();
     const terms = this.termsOf(row);
+    // 판본은 응답 기한이 7일이라 낼 때의 검사만으로는 수락 때 이미 가까워진 날짜를 막지 못한다. 수락 뒤 결제 기한(3일)과
+    // 하루를 더한 4일이 안 남았으면 결제하자마자 환급되는 협업이 생기므로 여기서 막는다. 날짜가 없으면 14일 규칙이라 통과다.
+    const deliveryDueDate = deliveryDateFromColumn(
+      latestVersionOf(row).deliveryDueDate,
+    );
+    if (
+      !deliveryLeadOk(deliveryDueDate, now, DELIVERY_MIN_LEAD_DAYS * DAY_MS)
+    ) {
+      throw new AppError(
+        'CONFLICT',
+        '납품일이 너무 가까워 수락할 수 없어요. 날짜를 바꿔 다시 제안해 주세요.',
+      );
+    }
     // 조회수 보상은 인스타그램 연결이 있어야 정산이 조회수를 읽을 수 있다. 수락 뒤에 알게 되지 않게 여기서 막는다.
     // 사장님이 수락할 때는 판본을 낸 뒤 크리에이터가 연동을 끊었을 수 있다.
     const connected =
@@ -324,7 +347,7 @@ export class OffersService {
       );
     }
     // 수락과 협업 만들기는 한 트랜잭션이다. 식사권만 있는 오퍼는 낼 돈이 없어 결제 기한 없이 바로 FUNDED로 시작한다.
-    const initial = initialStoreOfferState(terms, now);
+    const initial = initialStoreOfferState(terms, now, deliveryDueDate);
     // 안내 줄에 넣을 수락한 쪽의 이름(크리에이터면 활동 이름, 사장님이면 가게 이름). 트랜잭션 밖에서 읽어 둔다.
     const acceptedByName =
       party === 'CREATOR'
@@ -348,7 +371,7 @@ export class OffersService {
             offerId: row.id,
             storeId: row.storeId,
             // 수락된 판본의 조건과 번호를 그대로 사본으로 남긴다.
-            terms: copyOfTerms(terms, version),
+            terms: copyOfTerms(terms, version, deliveryDueDate),
             settlementMethod: initial.settlementMethod,
             fundedAt: initial.fundedAt,
             submitDueAt: initial.submitDueAt,
@@ -509,6 +532,15 @@ export class OffersService {
       );
     }
     const terms = buildTerms(input, defaultsOfVersion(latestVersionOf(row)));
+    // 납품일: 보내지 않으면 앞 판본의 날짜를 이어 가고, null이면 결제 후 14일로 되돌린다. 새로 고른 날짜만 범위를 본다
+    // (이어 가는 날짜가 그새 가까워졌으면 수락 때의 검사가 막는다).
+    if (input.deliveryDueDate) {
+      validateDeliveryDateForVersion(input.deliveryDueDate, now);
+    }
+    const deliveryDueDate =
+      input.deliveryDueDate === undefined
+        ? deliveryDateFromColumn(latestVersionOf(row).deliveryDueDate)
+        : input.deliveryDueDate;
     // 시리즈는 내 것만 고를 수 있다. 사장님의 판본에는 시리즈가 없어 보지 않는다.
     const series =
       party === 'CREATOR' && input.seriesId
@@ -532,6 +564,7 @@ export class OffersService {
       author: party,
       readVersion: row.latestVersion,
       terms,
+      deliveryDueDate,
       ...proposalExtras(party, input, series),
       now,
       expiresAt,
@@ -618,6 +651,9 @@ export class OffersService {
     // 새 오퍼: 비운 값은 가게의 모집 조건(판본 1)으로 채운다.
     const storeTerms = card.summary.defaultTerms;
     const terms = buildTerms(input, storeTerms);
+    // 모집 조건(판본 1)에는 날짜가 없고, 이 제안(판본 2)만 날짜를 가질 수 있다.
+    const deliveryDueDate = input.deliveryDueDate ?? null;
+    if (deliveryDueDate) validateDeliveryDateForVersion(deliveryDueDate, now);
     const series = input.seriesId
       ? await this.creators.requireMySeries(userId, input.seriesId)
       : null;
@@ -636,6 +672,7 @@ export class OffersService {
         creatorId: userId,
         storeTerms,
         terms,
+        deliveryDueDate,
         idea,
         principles,
         series,
@@ -1127,6 +1164,9 @@ export class OffersService {
       storeIntro: card.intro,
       bestShootingTime: card.bestShootingTime,
       terms,
+      deliveryDueDate: deliveryDateFromColumn(
+        latestVersionOf(row).deliveryDueDate,
+      ),
       version: row.latestVersion,
       myTurn: view === 'WAITING' && row.turn === 'CREATOR',
       view,

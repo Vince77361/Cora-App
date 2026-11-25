@@ -27,6 +27,12 @@ void main() {
       // TODO
     });
 
+    // 합의 납품일(한국 날짜, YYYY-MM-DD). 비어 있으면 결제 후 14일이다.
+    // String deliveryDueDate
+    test('to test the property `deliveryDueDate`', () async {
+      // TODO
+    });
+
     // String idea
     test('to test the property `idea`', () async {
       // TODO

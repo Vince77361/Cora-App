@@ -15,6 +15,7 @@ class OfferVersionModel {
   OfferVersionModel({
     required this.authorParty,
     required this.createdAt,
+    required this.deliveryDueDate,
     required this.idea,
     required this.number,
     this.principles = const [],
@@ -26,6 +27,9 @@ class OfferVersionModel {
   OfferParty authorParty;
 
   DateTime createdAt;
+
+  /// 합의 납품일(한국 날짜, YYYY-MM-DD). 비어 있으면 결제 후 14일이다.
+  String? deliveryDueDate;
 
   String? idea;
 
@@ -44,6 +48,7 @@ class OfferVersionModel {
       other is OfferVersionModel &&
           other.authorParty == authorParty &&
           other.createdAt == createdAt &&
+          other.deliveryDueDate == deliveryDueDate &&
           other.idea == idea &&
           other.number == number &&
           _deepEquality.equals(other.principles, principles) &&
@@ -55,6 +60,7 @@ class OfferVersionModel {
       // ignore: unnecessary_parenthesis
       (authorParty.hashCode) +
       (createdAt.hashCode) +
+      (deliveryDueDate == null ? 0 : deliveryDueDate!.hashCode) +
       (idea == null ? 0 : idea!.hashCode) +
       (number.hashCode) +
       (principles.hashCode) +
@@ -63,12 +69,17 @@ class OfferVersionModel {
 
   @override
   String toString() =>
-      'OfferVersionModel[authorParty=$authorParty, createdAt=$createdAt, idea=$idea, number=$number, principles=$principles, series=$series, terms=$terms]';
+      'OfferVersionModel[authorParty=$authorParty, createdAt=$createdAt, deliveryDueDate=$deliveryDueDate, idea=$idea, number=$number, principles=$principles, series=$series, terms=$terms]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
     json[r'authorParty'] = this.authorParty;
     json[r'createdAt'] = this.createdAt.toUtc().toIso8601String();
+    if (this.deliveryDueDate != null) {
+      json[r'deliveryDueDate'] = this.deliveryDueDate;
+    } else {
+      json[r'deliveryDueDate'] = null;
+    }
     if (this.idea != null) {
       json[r'idea'] = this.idea;
     } else {
@@ -104,6 +115,8 @@ class OfferVersionModel {
             'Required key "OfferVersionModel[createdAt]" is missing from JSON.');
         assert(json[r'createdAt'] != null,
             'Required key "OfferVersionModel[createdAt]" has a null value in JSON.');
+        assert(json.containsKey(r'deliveryDueDate'),
+            'Required key "OfferVersionModel[deliveryDueDate]" is missing from JSON.');
         assert(json.containsKey(r'idea'),
             'Required key "OfferVersionModel[idea]" is missing from JSON.');
         assert(json.containsKey(r'number'),
@@ -126,6 +139,7 @@ class OfferVersionModel {
       return OfferVersionModel(
         authorParty: OfferParty.fromJson(json[r'authorParty'])!,
         createdAt: mapDateTime(json, r'createdAt', r'')!,
+        deliveryDueDate: mapValueOfType<String>(json, r'deliveryDueDate'),
         idea: mapValueOfType<String>(json, r'idea'),
         number: mapValueOfType<int>(json, r'number')!,
         principles: json[r'principles'] is Iterable
@@ -193,6 +207,7 @@ class OfferVersionModel {
   static const requiredKeys = <String>{
     'authorParty',
     'createdAt',
+    'deliveryDueDate',
     'idea',
     'number',
     'principles',

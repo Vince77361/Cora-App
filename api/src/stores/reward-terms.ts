@@ -265,12 +265,15 @@ export function buildTerms(
 
 // 협업에 저장하는 조건 사본. 계산 값(최대 현금 부담, 정산 방식)은 넣지 않고 읽을 때 계산한다.
 // 오퍼에서 수락된 협업은 수락된 판본의 번호(version)를 함께 넣는다. 가게의 기본 조건처럼 판본이 없으면 넣지 않는다.
+// 합의 납품일('YYYY-MM-DD')은 날짜가 있을 때만 넣는다. 비어 있으면 옛 사본과 같은 모양이라 읽는 곳이 14일 규칙으로 읽는다.
 export function copyOfTerms(
   terms: OfferTermsModel,
   version?: number,
+  deliveryDueDate?: string | null,
 ): Prisma.InputJsonObject {
   return {
     ...(version === undefined ? {} : { version }),
+    ...(deliveryDueDate ? { deliveryDueDate } : {}),
     format: terms.format,
     pieces: terms.pieces,
     voucherName: terms.voucherName,
@@ -281,6 +284,16 @@ export function copyOfTerms(
     perViewCap: terms.perViewCap,
     usageRights: terms.usageRights,
   };
+}
+
+// 협업의 조건 사본에 남은 합의 납품일. 날짜가 없는 사본(옛 협업, 날짜 없이 합의한 판본)은 null이다.
+// readTerms의 결과(조건 모양)에 섞지 않고 따로 읽는다: 조건은 응답에 그대로 나가고, 날짜는 제출 기한 계산이 쓴다.
+export function readDeliveryDueDate(json: unknown): string | null {
+  if (typeof json !== 'object' || json === null) return null;
+  const value = (json as Record<string, unknown>).deliveryDueDate;
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? value
+    : null;
 }
 
 const LEGACY_REWARD_TYPES: readonly string[] = ['VOUCHER', 'PER_VIEW', 'BOTH'];

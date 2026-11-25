@@ -6,12 +6,15 @@ import {
   Prisma,
 } from '@prisma/client';
 import { OfferTermsModel } from '../stores/dto/offer-terms.model';
+import { deliveryDateToColumn } from './delivery-date';
 
 export interface NewOfferVersion {
   offerId: string;
   number: number;
   authorParty: OfferParty;
   terms: OfferTermsModel;
+  // 합의 납품일('YYYY-MM-DD'). 비우면 결제 후 14일이다.
+  deliveryDueDate?: string | null;
   idea?: string | null;
   principles?: string[];
   series?: {
@@ -46,6 +49,7 @@ export class OfferVersionsRepository {
         viewRatePerThousand: terms.viewRatePerThousand,
         perViewCap: terms.perViewCap,
         usageRights: terms.usageRights,
+        deliveryDueDate: deliveryDateToColumn(data.deliveryDueDate ?? null),
         idea: data.idea ?? null,
         principles: data.principles ?? [],
         seriesName: data.series?.name ?? null,

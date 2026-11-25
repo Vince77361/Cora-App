@@ -36,6 +36,7 @@ export interface NewOffer {
   creatorId: string;
   applicationId: string | null;
   terms: OfferTermsModel;
+  deliveryDueDate?: string | null;
   createdAt: Date;
   expiresAt: Date;
 }
@@ -46,8 +47,9 @@ export interface NewCreatorOffer {
   creatorId: string;
   // 판본 1: 가게가 공개한 모집 조건.
   storeTerms: OfferTermsModel;
-  // 판본 2: 크리에이터의 제안.
+  // 판본 2: 크리에이터의 제안. 판본 1(모집 조건)에는 날짜가 없다.
   terms: OfferTermsModel;
+  deliveryDueDate?: string | null;
   idea: string | null;
   principles: string[];
   series: SeriesCopy | null;
@@ -61,6 +63,7 @@ export interface NewProposal {
   author: OfferParty;
   readVersion: number;
   terms: OfferTermsModel;
+  deliveryDueDate?: string | null;
   idea: string | null;
   principles: string[];
   series?: SeriesCopy | null;
@@ -192,6 +195,7 @@ export class OffersRepository {
           number: 1,
           authorParty: 'STORE',
           terms: data.terms,
+          deliveryDueDate: data.deliveryDueDate,
           createdAt: data.createdAt,
         });
         return tx.offer.findUniqueOrThrow({
@@ -241,6 +245,7 @@ export class OffersRepository {
           number: 2,
           authorParty: 'CREATOR',
           terms: data.terms,
+          deliveryDueDate: data.deliveryDueDate,
           idea: data.idea,
           principles: data.principles,
           series: data.series,
@@ -284,6 +289,7 @@ export class OffersRepository {
         number,
         authorParty: data.author,
         terms: data.terms,
+        deliveryDueDate: data.deliveryDueDate,
         idea: data.idea,
         principles: data.principles,
         series: data.series,

@@ -6,6 +6,7 @@ import {
   IsObject,
   IsOptional,
   IsUUID,
+  Matches,
   ValidateNested,
 } from 'class-validator';
 import { RewardInputDto } from '../../stores/dto/reward-input.dto';
@@ -35,4 +36,16 @@ export class SendOfferDto {
   @IsOptional()
   @IsEnum(UsageRights)
   usageRights?: UsageRights;
+
+  @ApiProperty({
+    required: false,
+    type: String,
+    nullable: true,
+    example: '2026-12-20',
+    description:
+      '합의 납품일(한국 날짜, YYYY-MM-DD). 비우거나 null이면 결제 후 14일이다. 오늘+4일부터 오늘+60일까지 고를 수 있다.',
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  deliveryDueDate?: string | null;
 }

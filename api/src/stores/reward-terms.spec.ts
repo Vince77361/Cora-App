@@ -8,6 +8,7 @@ import {
   fromLegacyTerms,
   hasViewPay,
   maxCashBurden,
+  readDeliveryDueDate,
   readTerms,
   settlementMethodOfReward,
 } from './reward-terms';
@@ -438,5 +439,33 @@ describe('hasAnyRewardElement', () => {
     expect(hasAnyRewardElement({ ...none, voucherName: '식사권' })).toBe(true);
     expect(hasAnyRewardElement({ ...none, fixedCash: 30000 })).toBe(true);
     expect(hasAnyRewardElement({ ...none, perViewCap: 60000 })).toBe(true);
+  });
+});
+
+describe('the agreed delivery date in the terms copy', () => {
+  const terms = buildTerms({ format: 'REELS', reward: { voucher: {} } });
+
+  it('copies the accepted delivery date into the collaboration terms', () => {
+    const copy = copyOfTerms(terms, 2, '2026-12-20');
+    expect(copy).toMatchObject({ version: 2, deliveryDueDate: '2026-12-20' });
+    expect(readDeliveryDueDate(JSON.parse(JSON.stringify(copy)))).toBe(
+      '2026-12-20',
+    );
+    // 날짜는 조건 읽기(readTerms)의 결과를 바꾸지 않는다.
+    expect(readTerms(JSON.parse(JSON.stringify(copy)))).toEqual(terms);
+  });
+
+  it('leaves the key out of the copy when no date was agreed', () => {
+    expect(copyOfTerms(terms, 1, null)).not.toHaveProperty('deliveryDueDate');
+    expect(copyOfTerms(terms, 1)).not.toHaveProperty('deliveryDueDate');
+  });
+
+  it('reads an old terms copy without a delivery date as null', () => {
+    expect(readDeliveryDueDate(copyOfTerms(terms, 1))).toBeNull();
+    expect(readDeliveryDueDate({ format: 'REELS' })).toBeNull();
+    expect(readDeliveryDueDate(null)).toBeNull();
+    // 꼴이 틀린 값도 날짜로 읽지 않는다.
+    expect(readDeliveryDueDate({ deliveryDueDate: 'soon' })).toBeNull();
+    expect(readDeliveryDueDate({ deliveryDueDate: 20261220 })).toBeNull();
   });
 });

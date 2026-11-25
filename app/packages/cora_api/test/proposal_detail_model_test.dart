@@ -16,7 +16,7 @@ void main() {
   // final instance = ProposalDetailModel();
 
   group('test ProposalDetailModel', () {
-    // 앞 판본과 달라진 항목(FORMAT, VOUCHER, FIXED_CASH, VIEW_PAY, USAGE_RIGHTS, IDEA, PRINCIPLES, SERIES). 화면이 보여 주는 순서다.
+    // 앞 판본과 달라진 항목(FORMAT, VOUCHER, FIXED_CASH, VIEW_PAY, USAGE_RIGHTS, DELIVERY_DUE_DATE, IDEA, PRINCIPLES, SERIES). 화면이 보여 주는 순서다.
     // List<String> changed (default value: const [])
     test('to test the property `changed`', () async {
       // TODO

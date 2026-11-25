@@ -33,6 +33,12 @@ void main() {
       // TODO
     });
 
+    // 최신 판본의 합의 납품일(한국 날짜, YYYY-MM-DD). 비어 있으면 결제 후 14일이라 null이다.
+    // String deliveryDueDate
+    test('to test the property `deliveryDueDate`', () async {
+      // TODO
+    });
+
     // String id
     test('to test the property `id`', () async {
       // TODO
