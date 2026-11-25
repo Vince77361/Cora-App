@@ -12,6 +12,8 @@
 
 **선행 조건:** `2026-11-25-meeting-1123-collab-rules-1.md`가 끝나 `main`에 있다.
 
+**실행 방식(교차 검토 C-2):** 기본은 **직렬**이다. 다른 계획과의 병렬은 **소유자가 승인한 worktree + 별도 테스트 스키마(`cora_test_pN`)일 때만** 한다(이 계획은 (가)-1 뒤, (다) 관리자 웹 앞이 권장 순서라 병렬 짝으로 쓰지 않는 것을 추천한다). 같은 `main` 폴더·같은 `cora_test`·같은 개발 DB에서 두 세션이 `schema.prisma`를 고치지 않는다. **`prisma migrate dev`는 쓰지 않는다**(남의 미커밋 모델을 끌어넣고, 먼저 적용된 마이그레이션을 drift로 보고 DB 리셋을 묻는다). 마이그레이션 SQL은 손으로 쓰거나 `yarn prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma --script`로 만든 뒤 눈으로 고친다. **적용은 조율 세션이 정한 순서로 `yarn prisma migrate deploy`로만** 한다. 폴더 이름의 시각은 커밋 순서와 같게 매긴다.
+
 ## 소유자 준비·승인
 
 | 단계 | 필요한 것 |
@@ -38,7 +40,7 @@
 
 ## `cora_test` 독점이 필요한 단계
 
-Task 1, 2, 3, 4, 5, 6, 7(e2e·db 시험, 마이그레이션). 허락 전에는 SQL·`prisma generate`·타입 검사·단위 시험까지만.
+Task 1, 2, 3, 4, 5, 6, 7(e2e·db 시험, 마이그레이션). 허락 전에는 SQL·`prisma generate`·타입 검사·단위 시험까지만. 적용은 `migrate deploy`만, `migrate dev`는 쓰지 않는다(머리의 "실행 방식").
 
 ## 다른 계획과 겹치는 파일·인터페이스
 
@@ -98,7 +100,7 @@ Task 1, 2, 3, 4, 5, 6, 7(e2e·db 시험, 마이그레이션). 허락 전에는 S
   - `it('allows only one conversation per offer')`
   - `it('accepts OFFER_ENDED as a closed reason and rejects other text')`
   - 기존 `chat-contract-schema.db-spec.ts:183`·`:236`(협업 유일) 통과
-- [ ] **Step 2** SQL(설계 5.6 + 6장 + 7.2). **Step 3** `yarn prisma generate`, 타입 검사로 `room.collaboration`이 nullable이 되어 깨지는 곳 목록을 뽑아 Task 2의 범위로 적는다. 허락 뒤 `yarn prisma migrate dev`, `yarn test:db -- chat-contract-schema offer-conversation`.
+- [ ] **Step 2** SQL(설계 5.6 + 6장 + 7.2). **Step 3** `yarn prisma generate`, 타입 검사로 `room.collaboration`이 nullable이 되어 깨지는 곳 목록을 뽑아 Task 2의 범위로 적는다. 허락 뒤 조율 세션이 `yarn prisma migrate deploy`로 적용하고 `yarn test:db -- chat-contract-schema offer-conversation`. `migrate dev` 금지.
 - [ ] **Step 4** 커밋 `feat: 대화방을 오퍼에 붙일 수 있게 하고 제안 읽음·예약 필수 칸을 더함`
 
 완료 기준: db 시험 통과 출력, 검토 통과.

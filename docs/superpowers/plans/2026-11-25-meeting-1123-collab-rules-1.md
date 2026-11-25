@@ -14,6 +14,8 @@
 
 **다음 계획:** `2026-11-25-meeting-1123-collab-rules-2.md`(제안 대화방·읽음·면책·예약). 이 계획이 끝난 뒤 실행한다(둘 다 `offers.service.ts`를 고친다).
 
+**실행 방식(교차 검토 C-2):** 기본은 **직렬**이다. 다른 계획((나) 탐색·프로필, (다) 관리자 웹)과의 병렬은 **소유자가 승인한 worktree + 별도 테스트 스키마(`cora_test_pN`)일 때만** 한다. 같은 `main` 폴더·같은 `cora_test`·같은 개발 DB에서 두 세션이 `schema.prisma`를 고치지 않는다. **`prisma migrate dev`는 쓰지 않는다**(같은 폴더면 남의 미커밋 모델을 자기 마이그레이션에 넣고, 개발 DB에 다른 쪽 마이그레이션이 먼저 적용돼 있으면 drift로 보고 DB 리셋을 묻는다). 마이그레이션 SQL은 손으로 쓰거나 `yarn prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma --script`로 만든 뒤 눈으로 고친다. **적용은 조율 세션이 정한 순서로 `yarn prisma migrate deploy`로만** 한다. 폴더 이름의 시각은 커밋 순서와 같게 매긴다.
+
 ## 소유자 준비·승인
 
 | 단계 | 필요한 것 |
@@ -37,7 +39,7 @@
 
 ## `cora_test` 독점이 필요한 단계
 
-`yarn test:db`, `yarn test:e2e`, `yarn prisma migrate dev/deploy`를 돌리는 단계: Task 1, 3, 4, 5, 6, 7, 8. 허락 전에는 SQL을 쓰고 `yarn prisma generate`, 타입 검사, DB 없는 단위 시험까지만 한다.
+`yarn test:db`, `yarn test:e2e`, `yarn prisma migrate deploy`를 돌리는 단계: Task 1, 3, 4, 5, 6, 7, 8. 허락 전에는 SQL을 쓰고 `yarn prisma generate`, 타입 검사, DB 없는 단위 시험까지만 한다. `migrate dev`는 어느 단계에서도 쓰지 않는다(머리의 "실행 방식").
 
 ## 다른 계획과 겹치는 파일·인터페이스
 
@@ -57,7 +59,7 @@
 앞 계획들의 Global Constraints가 모두 적용된다. 이 계획에서 더해지는 것:
 
 - **돈 규칙이다.** 장부(`ledger_entries`)를 옮기는 코드는 바꾸지 않는다. 바뀌는 것은 "언제 옮겨도 되는가"(관문)와 "제출 기한이 언제인가"뿐이다. 관문을 지나지 않고 `ESCROW → CREATOR_PAYABLE`이 움직이는 길이 하나라도 있으면 그 작업은 실패다.
-- 같은 작업 폴더를 다른 세션이 쓸 수 있다. 내가 만든 파일만 `git add <경로>`로 올린다(`git add -A`·`git commit -a` 금지). 작업 트리의 `app/test/features/production/draft_upload_view_model_test.dart` 같은 남의 변경은 건드리지 않는다.
+- 이 계획은 직렬로 돈다(머리의 "실행 방식"). 그래도 작업 트리에 남의 미커밋 변경이 있을 수 있으니 내가 만든 파일만 `git add <경로>`로 올린다(`git add -A`·`git commit -a` 금지). 작업 트리의 `app/test/features/production/draft_upload_view_model_test.dart` 같은 남의 변경은 건드리지 않는다.
 - 비밀값 파일(`api/.env`, `app/config/dev.json`)을 읽지 않는다. 새 환경 키는 `api/.env.example`에 이름만 적는다.
 - 새 화면 문구는 설계의 `[제안]` 문구를 그대로 쓴다. 기존 화면의 다른 부분은 바꾸지 않는다. 새 줄·상자·시트는 `core/theme` 토큰과 공용 위젯으로만 만든다.
 - 화면 확인은 iPhone 15 Pro 시뮬레이터(A45ED678-1E3E-44DB-A804-C7D5EEE74127) 한 대로, 라이트·다크 둘 다. 화면에 넣는 전화번호는 `010-0000-XXXX`만.
@@ -109,7 +111,7 @@
   - `it('rejects a dispute note longer than 200 characters')`
   - `it('enables row level security on delivery_confirmations without policies')`(기존 `rls.db-spec.ts` 방식)
 - [ ] **Step 2** 스키마·SQL 작성(설계 4.9). `public.` 금지.
-- [ ] **Step 3** `yarn prisma generate`, 타입 검사. 허락 뒤 `yarn prisma migrate dev`와 `yarn test:db -- delivery-confirmation`.
+- [ ] **Step 3** `yarn prisma generate`(DB 안 씀), 타입 검사. 허락 뒤 조율 세션이 `yarn prisma migrate deploy`로 적용하고 `yarn test:db -- delivery-confirmation`. `migrate dev` 금지.
 - [ ] **Step 4** 커밋 `feat: 합의 납품일 칸과 납품 확인 표를 더함`
 
 완료 기준: db 시험 통과 출력, 검토 통과.
