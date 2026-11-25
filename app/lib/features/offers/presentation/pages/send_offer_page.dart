@@ -19,6 +19,21 @@ import '../viewmodels/send_offer_view_model.dart';
 class SendOfferArgs {
   const SendOfferArgs({this.creator, this.start});
 
+  /// 받는 사람만 채운 값. 저장함과 크리에이터 프로필이 같은 모양으로 A5를 열도록 한곳에서 만든다.
+  factory SendOfferArgs.forCreator({
+    required String userId,
+    required String displayName,
+    String? contentFocus,
+    String? photoUrl,
+  }) => SendOfferArgs(
+    creator: CreatorSummary(
+      userId: userId,
+      displayName: displayName,
+      contentFocus: contentFocus,
+      photoUrl: photoUrl,
+    ),
+  );
+
   /// 받는 사람. 없으면 사장님 홈의 지원자 목록에서 찾는다.
   final CreatorSummary? creator;
 

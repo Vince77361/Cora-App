@@ -12,6 +12,7 @@ import '../../features/chat/presentation/pages/chat_thread_page.dart';
 import '../../features/chat/presentation/pages/conversation_list_page.dart';
 import '../../features/chat/presentation/pages/message_request_page.dart';
 import '../../features/collaboration/presentation/pages/collaboration_page.dart';
+import '../../features/creator_public_profile/presentation/pages/creator_public_profile_page.dart';
 import '../../features/collaboration/presentation/pages/store_collaboration_page.dart';
 import '../../features/collaboration/presentation/pages/submit_link_page.dart';
 import '../../features/collaboration/presentation/pages/voucher_page.dart';
@@ -518,6 +519,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.storeDrafts,
         pageBuilder: (context, state) => CoraTransitions.push(
           const ContentDraftsPage(onboarding: false),
+          key: state.pageKey,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.storeCreatorPattern,
+        pageBuilder: (context, state) => CoraTransitions.push(
+          CreatorPublicProfilePage(creatorId: state.pathParameters['id']!),
           key: state.pageKey,
         ),
       ),

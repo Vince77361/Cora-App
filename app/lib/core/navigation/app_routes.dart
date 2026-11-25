@@ -46,6 +46,13 @@ abstract final class AppRoutes {
   static String storeOfferNew(String creatorId) =>
       '/store/offers/new/${Uri.encodeComponent(creatorId)}';
 
+  /// 사장님이 보는 크리에이터 [creatorId]의 프로필(B5). 저장함·둘러보기·지원자 목록이 연다.
+  static String storeCreator(String creatorId) =>
+      '/store/creators/${Uri.encodeComponent(creatorId)}';
+
+  /// [storeCreator]의 라우트 패턴.
+  static const storeCreatorPattern = '/store/creators/:id';
+
   /// 협업 [collaborationId]의 결제(A8). 제안함과 제안 상세에서 열고, 홈 위에 밀려 들어온다.
   static String storePay(String collaborationId) =>
       '/store/collaborations/${Uri.encodeComponent(collaborationId)}/pay';

@@ -16,7 +16,6 @@ import '../../../offers/presentation/pages/send_offer_page.dart';
 import '../../../proposals/domain/proposal.dart';
 import '../../../proposals/presentation/proposal_text.dart';
 import '../../../store_discover/presentation/pages/store_discover_page.dart';
-import '../../../store_home/domain/applicant.dart' show CreatorSummary;
 import '../../../store_discover/presentation/store_discover_text.dart';
 import '../../../world_cup/domain/world_cup_candidate.dart';
 import '../../../world_cup/presentation/widgets/world_cup_banner.dart';
@@ -79,14 +78,13 @@ class _StoreInterestsPageState extends ConsumerState<StoreInterestsPage> {
     if (mounted) unawaited(_vm.refresh());
   }
 
-  static SendOfferArgs _offerArgs(StoreInterest creator) => SendOfferArgs(
-    creator: CreatorSummary(
-      userId: creator.creatorId,
-      displayName: creator.name,
-      contentFocus: creator.contentFocus,
-      photoUrl: creator.photoUrl,
-    ),
-  );
+  static SendOfferArgs _offerArgs(StoreInterest creator) =>
+      SendOfferArgs.forCreator(
+        userId: creator.creatorId,
+        displayName: creator.name,
+        contentFocus: creator.contentFocus,
+        photoUrl: creator.photoUrl,
+      );
 
   /// 이상형 월드컵(G3): 저장한 사람 전부를 후보로 넘긴다. 서버 목록에 한 줄 설명(대표 게시물)이 없어 한 줄은 비워 둔다.
   /// 우승자에게 `제안하기`는 저장 줄의 `제안하기`와 같은 오퍼 작성(A5)이다.

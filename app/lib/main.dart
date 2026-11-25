@@ -29,6 +29,8 @@ import 'features/view_report/data/api_view_report_repository.dart';
 import 'features/view_report/domain/view_report_repository.dart';
 import 'features/creator_profile/data/api_creator_profile_repository.dart';
 import 'features/creator_profile/domain/creator_profile_repository.dart';
+import 'features/creator_public_profile/data/api_creator_public_profile_repository.dart';
+import 'features/creator_public_profile/domain/creator_public_profile_repository.dart';
 import 'features/featured_posts/data/api_featured_posts_repository.dart';
 import 'features/featured_posts/domain/featured_posts_repository.dart';
 import 'features/brand_onboarding/data/api_brand_repository.dart';
@@ -166,6 +168,10 @@ Future<void> main() async {
         ),
         creatorProfileRepositoryProvider.overrideWith(
           (ref) => ApiCreatorProfileRepository(ref.watch(apiClientProvider)),
+        ),
+        creatorPublicProfileRepositoryProvider.overrideWith(
+          (ref) =>
+              ApiCreatorPublicProfileRepository(ref.watch(apiClientProvider)),
         ),
         principlesRepositoryProvider.overrideWith(
           (ref) => ApiPrinciplesRepository(ref.watch(apiClientProvider)),

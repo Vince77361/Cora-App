@@ -14,13 +14,8 @@ abstract final class StoreDiscoverTexts {
 
   /// 형광색 줄: `{분야} · 팔로워 {n}`. 분야나 팔로워가 없으면 있는 쪽만 보이고 둘 다 없으면 비운다.
   /// 분야 없음·팔로워 없음 모양은 캔버스에 없다(둘 다 서버가 null을 줄 수 있다).
-  static String infoLine(String? contentFocus, int? followers) {
-    final focus = (contentFocus ?? '').trim();
-    return [
-      if (focus.isNotEmpty) focus,
-      if (followers != null) '팔로워 ${withCommas(followers)}',
-    ].join(' · ');
-  }
+  static String infoLine(String? contentFocus, int? followers) =>
+      creatorInfoLine(contentFocus, followers);
 
   /// 카드 전체의 접근성 이름(캔버스 밖).
   static String cardLabel(String name) => '$name의 대표 게시물';
