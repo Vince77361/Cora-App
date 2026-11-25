@@ -31,6 +31,14 @@ export class FeaturedPostDraftModel {
   @ApiProperty({ description: '원본 인스타그램 게시물 ID.' })
   instagramMediaId!: string;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      '블로그에서 가져왔으면 원본 글 주소(저장할 때 그대로 보낸다). 인스타그램은 null.',
+  })
+  sourceUrl!: string | null;
+
   @ApiProperty({ description: '카드에 보이는 그림의 주소(미리보기).' })
   photoUrl!: string;
 }

@@ -28,6 +28,19 @@ export class FeaturedPostsRepository {
     });
   }
 
+  // 본인 확인된 블로그 아이디. 확인 안 됐거나 프로필이 없으면 null. 블로그 게시물 저장 검사가 쓴다.
+  async findVerifiedBlogId(creatorId: string): Promise<string | null> {
+    const row = await this.prisma.creatorProfile.findFirst({
+      where: {
+        userId: creatorId,
+        deletedAt: null,
+        naverBlogVerifiedAt: { not: null },
+      },
+      select: { naverBlogId: true },
+    });
+    return row?.naverBlogId ?? null;
+  }
+
   // 여러 크리에이터의 것을 한 번에(카드 목록이 줄마다 읽지 않게). 남에게 보이는 읽기라 한도 안(1~3번)만 읽는다.
   listLiveForCreators(creatorIds: string[]): Promise<FeaturedPostRow[]> {
     if (creatorIds.length === 0) return Promise.resolve([]);

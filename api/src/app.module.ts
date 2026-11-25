@@ -14,6 +14,7 @@ import { CreatorsModule } from './creators/creators.module';
 import { DiscoveryModule } from './discovery/discovery.module';
 import { loadEnv } from './config/env';
 import { HealthModule } from './health/health.module';
+import { BlogImportModule } from './blog-import/blog-import.module';
 import { InstagramModule } from './instagram/instagram.module';
 import { IntegrationsModule } from './integrations/integrations.module';
 import { JobsModule } from './jobs/jobs.module';
@@ -64,6 +65,7 @@ import { WalletModule } from './wallet/wallet.module';
     ContentDraftsModule,
     ApplicationsModule,
     InstagramModule,
+    BlogImportModule,
     OffersModule,
     PaymentsModule,
     PayoutAccountsModule,

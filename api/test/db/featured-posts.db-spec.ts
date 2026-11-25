@@ -160,6 +160,7 @@ describe('FeaturedPostsRepository.replace', () => {
     thumbnailPath: null,
     caption: name,
     instagramMediaId: null,
+    sourceUrl: null,
   });
   const now: Clock = new FakeClock(new Date('2026-11-19T00:00:00Z'));
 

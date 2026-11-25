@@ -51,7 +51,7 @@ export class FeaturedPostInputDto {
   @ApiProperty({
     required: false,
     description:
-      '올린 파일의 경로. 사진첩은 POST /uploads/photos(FEATURED_POST)가 준 경로, 인스타그램은 가져오기가 준 경로.',
+      '올린 파일의 경로. 사진첩은 POST /uploads/photos(FEATURED_POST)가 준 경로, 인스타그램·블로그는 가져오기가 준 경로.',
   })
   @ValidateIf((o: FeaturedPostInputDto) => !o.id)
   @IsString()
@@ -66,7 +66,7 @@ export class FeaturedPostInputDto {
     required: false,
     nullable: true,
     maxLength: MAX_CAPTION,
-    description: '한 줄 설명. 사진첩 게시물은 필수.',
+    description: '한 줄 설명. 사진첩·블로그 게시물은 필수.',
   })
   @IsOptional()
   @Transform(trim)
@@ -78,6 +78,18 @@ export class FeaturedPostInputDto {
   @IsOptional()
   @IsString()
   instagramMediaId?: string | null;
+
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    maxLength: 200,
+    description:
+      '블로그 게시물의 글 주소(가져오기가 준 값). 본인 확인한 블로그의 글이어야 하고, 다른 출처는 비운다.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  sourceUrl?: string | null;
 }
 
 // 전체 교체다. 목록의 차례가 곧 순서(1번부터)이고, 빠진 기존 게시물은 대표 게시물에서 빠진다.

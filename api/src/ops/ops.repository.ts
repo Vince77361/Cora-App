@@ -39,6 +39,20 @@ export interface CollaborationSnapshot {
 
 // 운영 명령의 감사 기록과 트랜잭션, 읽기 전용 조회(show). Prisma는 여기서만 쓴다.
 // show는 결제·지급·환급·정산을 한 번에 읽어야 해서 이 저장소가 읽기만 한다(쓰기는 각 모듈의 서비스를 거친다).
+// clear-creator-text가 지울 열. 블로그 아이디를 지우면 그 블로그의 본인 확인(코드·시각)도 함께 지운다(설계 5-2.3):
+// 확인이 남으면 운영자가 지운 블로그의 사진을 다시 가져올 수 있다. 시험이 같은 목록을 쓰도록 내보낸다.
+export function creatorTextClearData(
+  field: 'bio' | 'blog',
+): Prisma.CreatorProfileUpdateManyMutationInput {
+  return field === 'bio'
+    ? { bio: null }
+    : {
+        naverBlogId: null,
+        naverBlogVerifyCode: null,
+        naverBlogVerifiedAt: null,
+      };
+}
+
 @Injectable()
 export class OpsRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -128,7 +142,7 @@ export class OpsRepository {
     if (!row) return null;
     await tx.creatorProfile.updateMany({
       where: { userId, deletedAt: null },
-      data: field === 'bio' ? { bio: null } : { naverBlogId: null },
+      data: creatorTextClearData(field),
     });
     return {
       hadValue: (field === 'bio' ? row.bio : row.naverBlogId) !== null,

@@ -13,6 +13,9 @@ export interface CreatorProfileData {
   nationwide: boolean;
   bio: string | null;
   naverBlogId: string | null;
+  // 블로그 아이디가 바뀌거나 지워질 때만 null로 보낸다(본인 확인을 다시 받게). 빠지면 그대로 둔다.
+  naverBlogVerifyCode?: null;
+  naverBlogVerifiedAt?: null;
 }
 
 export interface CreatorSeriesData {

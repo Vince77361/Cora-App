@@ -9,6 +9,8 @@ import {
 // 서비스 규칙만 보려고 메모리에 저장하는 손 구현. 차례대로 1..n을 매기는 것까지 흉내 낸다.
 export class FakeFeaturedPostsRepository extends FeaturedPostsRepository {
   readonly rows: FeaturedPostRow[] = [];
+  // 크리에이터별 본인 확인된 블로그 아이디(확인 안 됐으면 없음).
+  readonly verifiedBlogIds = new Map<string, string>();
 
   constructor() {
     super(null as never);
@@ -33,6 +35,10 @@ export class FakeFeaturedPostsRepository extends FeaturedPostsRepository {
         )
         .sort((a, b) => a.position - b.position),
     );
+  }
+
+  findVerifiedBlogId(creatorId: string): Promise<string | null> {
+    return Promise.resolve(this.verifiedBlogIds.get(creatorId) ?? null);
   }
 
   async replace(

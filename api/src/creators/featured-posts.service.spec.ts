@@ -259,6 +259,7 @@ describe('FeaturedPostsService', () => {
         thumbnailPath: null,
         caption: `게시물 ${position}`,
         instagramMediaId: null,
+        sourceUrl: null,
         createdAt: clock.now(),
         deletedAt: null,
       });
@@ -313,5 +314,47 @@ describe('FeaturedPostsService', () => {
     expect(copy?.headline).toBe('첫째');
     expect(copy?.photoPath).toMatch(new RegExp(`^featured-posts/${USER}/`));
     expect(await service.getFirstPostCopy(OTHER)).toBeNull();
+  });
+  it('saves a verified naver blog post, shows its url only to the owner and keeps it after verification is cleared', async () => {
+    const postUrl = 'https://blog.naver.com/min_closet/224000000002';
+    const blogItem = async (): Promise<
+      ReplaceFeaturedPostsDto['items'][number]
+    > => ({
+      source: 'NAVER_BLOG',
+      kind: 'PHOTO',
+      mediaPath: await uploaded(USER, 'png'),
+      caption: '성수 카페 후기',
+      sourceUrl: postUrl,
+    });
+
+    // 확인 전에는 새 블로그 게시물을 받지 않는다.
+    expect(
+      (await failureOf(service.replaceMine(USER, [await blogItem()]))).message,
+    ).toBe('블로그 본인 확인을 먼저 해 주세요.');
+
+    repo.verifiedBlogIds.set(USER, 'min_closet');
+    const saved = await service.replaceMine(USER, [await blogItem()]);
+    expect(saved[0]).toMatchObject({
+      source: 'NAVER_BLOG',
+      sourceUrl: postUrl,
+    });
+    expect((await service.listMine(USER))[0].sourceUrl).toBe(postUrl);
+    // 남에게 가는 카드 모델에는 글 주소가 없다.
+    const card = (await service.listForCreators([USER])).get(USER)?.[0];
+    expect(card).toBeDefined();
+    expect(card).not.toHaveProperty('sourceUrl');
+
+    // 확인이 풀린 뒤에도 순서만 바꿔 다시 보내는 것은 된다.
+    repo.verifiedBlogIds.delete(USER);
+    const reordered = await service.replaceMine(USER, [
+      await gallery('사진첩'),
+      { id: saved[0].id },
+    ]);
+    expect(reordered.map((p) => [p.position, p.source])).toEqual([
+      [1, 'GALLERY'],
+      [2, 'NAVER_BLOG'],
+    ]);
+    // 사진첩 게시물의 글 주소는 null이다.
+    expect(reordered[0].sourceUrl).toBeNull();
   });
 });

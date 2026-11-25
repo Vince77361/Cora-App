@@ -15,13 +15,31 @@ function draft(over: Partial<FeaturedPostDraft> = {}): FeaturedPostDraft {
     thumbnailPath: null,
     caption: '오늘의 한 줄',
     instagramMediaId: null,
+    sourceUrl: null,
     ...over,
   };
 }
 
-function failure(items: FeaturedPostDraft[]): AppError | undefined {
+const BLOG = 'min_closet';
+const POST_URL = `https://blog.naver.com/${BLOG}/224000000002`;
+
+function blogPost(over: Partial<FeaturedPostDraft> = {}): FeaturedPostDraft {
+  return draft({
+    source: 'NAVER_BLOG',
+    mediaPath: 'featured-posts/u/blog.png',
+    caption: '성수 카페 후기',
+    sourceUrl: POST_URL,
+    ...over,
+  });
+}
+
+function failure(
+  items: FeaturedPostDraft[],
+  verifiedBlogId: string | null = null,
+  saved: ReadonlyMap<string, string | null> = new Map(),
+): AppError | undefined {
   try {
-    validateReplacement(items);
+    validateReplacement(items, verifiedBlogId, saved);
   } catch (e) {
     return e as AppError;
   }
@@ -103,6 +121,95 @@ describe('featured post rules', () => {
           instagramMediaId: 'p1',
         }),
       ])?.code,
+    ).toBe('VALIDATION_FAILED');
+  });
+
+  it('accepts a naver blog post with a verified blog url', () => {
+    expect(failure([blogPost()], BLOG)).toBeUndefined();
+    // 모바일 주소도 같은 글이다.
+    expect(
+      failure(
+        [
+          blogPost({
+            sourceUrl: `https://m.blog.naver.com/${BLOG}/224000000003`,
+          }),
+        ],
+        BLOG,
+      ),
+    ).toBeUndefined();
+  });
+
+  it('rejects a naver blog post from another blog', () => {
+    const wrong = [
+      'https://blog.naver.com/other_blog/224000000002',
+      `http://blog.naver.com/${BLOG}/224000000002`,
+      `https://blog.naver.com/${BLOG}/abc`,
+      `https://blog.naver.com/${BLOG}/224000000002?x=1`,
+      `https://blog.naver.com.evil.example/${BLOG}/224000000002`,
+      `https://blog.naver.com/${BLOG}x/224000000002`,
+    ];
+    for (const sourceUrl of wrong) {
+      const error = failure([blogPost({ sourceUrl })], BLOG);
+      expect([sourceUrl, error?.code]).toEqual([
+        sourceUrl,
+        'VALIDATION_FAILED',
+      ]);
+    }
+    expect(failure([blogPost({ sourceUrl: null })], BLOG)?.code).toBe(
+      'VALIDATION_FAILED',
+    );
+  });
+
+  it('rejects a new naver blog post when the blog is not verified', () => {
+    const error = failure([blogPost()], null);
+    expect(error?.code).toBe('VALIDATION_FAILED');
+    expect(error?.message).toBe('블로그 본인 확인을 먼저 해 주세요.');
+  });
+
+  it('keeps an already saved naver blog post when reordering after verification is cleared', () => {
+    const saved = new Map([['featured-posts/u/blog.png', POST_URL]]);
+    // 확인이 풀렸어도(null) 이미 저장된 같은 파일·같은 글 주소의 행은 그대로 다시 보낼 수 있다.
+    expect(failure([draft(), blogPost()], null, saved)).toBeUndefined();
+    // 다른 아이디로 다시 확인한 뒤에도 옛 블로그 글은 남는다.
+    expect(failure([blogPost()], 'new_blog', saved)).toBeUndefined();
+    // 같은 파일이라도 글 주소를 바꿔 보내면 새 항목처럼 검사한다.
+    expect(
+      failure(
+        [blogPost({ sourceUrl: 'https://blog.naver.com/other_blog/1' })],
+        null,
+        saved,
+      )?.code,
+    ).toBe('VALIDATION_FAILED');
+  });
+
+  it('rejects a naver blog video', () => {
+    expect(failure([blogPost({ kind: 'VIDEO' })], BLOG)?.code).toBe(
+      'VALIDATION_FAILED',
+    );
+    // 한 줄 필수, 인스타 게시물 ID 없음.
+    expect(failure([blogPost({ caption: ' ' })], BLOG)?.code).toBe(
+      'VALIDATION_FAILED',
+    );
+    expect(failure([blogPost({ instagramMediaId: 'p1' })], BLOG)?.code).toBe(
+      'VALIDATION_FAILED',
+    );
+  });
+
+  it('rejects a source url on gallery and instagram posts', () => {
+    expect(failure([draft({ sourceUrl: POST_URL })], BLOG)?.code).toBe(
+      'VALIDATION_FAILED',
+    );
+    expect(
+      failure(
+        [
+          draft({
+            source: 'INSTAGRAM',
+            instagramMediaId: 'p1',
+            sourceUrl: POST_URL,
+          }),
+        ],
+        BLOG,
+      )?.code,
     ).toBe('VALIDATION_FAILED');
   });
 });

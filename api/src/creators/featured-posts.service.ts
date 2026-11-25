@@ -47,7 +47,9 @@ export class FeaturedPostsService {
   // 본인에게는 살아 있는 행 전부. 한도 3으로 줄기 전에 네 개를 저장한 사람의 4번째는 hidden으로 내려 앱이 "남에게 안 보임"을 알린다.
   async listMine(userId: string): Promise<FeaturedPostModel[]> {
     await this.assertCreator(userId);
-    return (await this.posts.listLive(userId)).map((row) => this.toModel(row));
+    return (await this.posts.listLive(userId)).map((row) =>
+      this.toMyModel(row),
+    );
   }
 
   // 목록 전체를 한 번에 바꾼다(부분 저장 없음). 목록의 차례가 곧 순서이고 항상 1..n이다.
@@ -57,9 +59,8 @@ export class FeaturedPostsService {
     items: ReplaceFeaturedPostsDto['items'],
   ): Promise<FeaturedPostModel[]> {
     await this.assertCreator(userId);
-    const live = new Map(
-      (await this.posts.listLive(userId)).map((row) => [row.id, row]),
-    );
+    const liveRows = await this.posts.listLive(userId);
+    const live = new Map(liveRows.map((row) => [row.id, row]));
     const drafts: FeaturedPostDraft[] = [];
     const plan: FeaturedPostPlanItem[] = [];
     const keptIds = new Set<string>();
@@ -94,12 +95,22 @@ export class FeaturedPostsService {
         thumbnailPath: blankToNull(item.thumbnailPath),
         caption: blankToNull(item.caption),
         instagramMediaId: blankToNull(item.instagramMediaId),
+        sourceUrl: blankToNull(item.sourceUrl),
       };
       this.assertOwnedFiles(userId, draft);
       drafts.push(draft);
       plan.push({ draft });
     }
-    validateReplacement(drafts);
+    // 블로그 게시물은 본인 확인된 블로그의 글만 새로 받는다. 이미 저장된 블로그 게시물은 확인이 풀려도 남는다.
+    const savedBlogPosts = new Map(
+      liveRows
+        .filter((row) => row.source === 'NAVER_BLOG')
+        .map((row) => [row.mediaPath, row.sourceUrl]),
+    );
+    const verifiedBlogId = drafts.some((d) => d.source === 'NAVER_BLOG')
+      ? await this.posts.findVerifiedBlogId(userId)
+      : null;
+    validateReplacement(drafts, verifiedBlogId, savedBlogPosts);
     await this.assertUploaded(plan);
 
     const saved = await this.posts.replace(userId, plan, this.clock.now());
@@ -107,7 +118,7 @@ export class FeaturedPostsService {
     if (!saved) {
       throw new AppError('NOT_FOUND', '대표 게시물을 찾을 수 없어요.');
     }
-    return saved.map((row) => this.toModel(row));
+    return saved.map((row) => this.toMyModel(row));
   }
 
   // 인스타그램에서 이미 대표 게시물로 가져온 원본 게시물 ID들(인스타 가져오기가 "가져옴"을 판단한다).
@@ -197,6 +208,11 @@ export class FeaturedPostsService {
       hidden: row.position > MAX_FEATURED_POSTS,
     };
   }
+
+  // 본인 목록에만 글 주소를 담는다. 남에게 가는 카드·프로필(toModel)에는 이 칸이 아예 없다(설계 Ruling 24).
+  private toMyModel(row: FeaturedPostRow): FeaturedPostModel {
+    return { ...this.toModel(row), sourceUrl: row.sourceUrl };
+  }
 }
 
 function toDraft(row: FeaturedPostRow): FeaturedPostDraft {
@@ -207,5 +223,6 @@ function toDraft(row: FeaturedPostRow): FeaturedPostDraft {
     thumbnailPath: row.thumbnailPath,
     caption: row.caption,
     instagramMediaId: row.instagramMediaId,
+    sourceUrl: row.sourceUrl,
   };
 }

@@ -3,7 +3,11 @@ import { FakeClock } from '../../test/support/fake-clock';
 import { securityLog } from '../common/logging/security-log';
 import { COMMAND_SPECS } from './commands/command-specs';
 import { ParsedOpsCommand, parseOpsArgs } from './ops-args';
-import { NewAuditRow, OpsRepository } from './ops.repository';
+import {
+  creatorTextClearData,
+  NewAuditRow,
+  OpsRepository,
+} from './ops.repository';
 import { OpsRunner } from './ops.runner';
 import { OpsService } from './ops.service';
 
@@ -17,6 +21,8 @@ const WHO = ['--operator', '김운영', '--reason', '신고 확인 후 처리'];
 interface ProfileText {
   bio: string | null;
   naverBlogId: string | null;
+  naverBlogVerifyCode: string | null;
+  naverBlogVerifiedAt: Date | null;
 }
 
 // 서비스·러너의 연결만 보려고 메모리에 쓰는 손 구현. 실제 열 쓰기는 ops e2e가 DB로 확인한다.
@@ -47,7 +53,8 @@ class FakeOpsRepository extends OpsRepository {
     if (!row) return Promise.resolve(null);
     const key = field === 'bio' ? 'bio' : 'naverBlogId';
     const hadValue = row[key] !== null;
-    row[key] = null;
+    // 실제 저장소가 쓰는 것과 같은 "지울 열" 목록을 쓴다(그 목록이 확인 열을 빠뜨리면 이 시험이 잡는다).
+    Object.assign(row, creatorTextClearData(field));
     return Promise.resolve({ hadValue });
   }
 }
@@ -63,6 +70,8 @@ function setup() {
   repository.profiles.set(USER, {
     bio: '소개 글이에요',
     naverBlogId: 'min_closet',
+    naverBlogVerifyCode: 'CORA-AB23CD',
+    naverBlogVerifiedAt: new Date('2026-11-24T03:00:00.000Z'),
   });
   const service = new OpsService(
     repository,
@@ -126,9 +135,11 @@ describe('clear-creator-text through OpsRunner.execute', () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.output.join('\n')).toContain('소개');
-    expect(repository.profiles.get(USER)).toEqual({
+    // 소개만 지우면 블로그 아이디와 본인 확인은 그대로다.
+    expect(repository.profiles.get(USER)).toMatchObject({
       bio: null,
       naverBlogId: 'min_closet',
+      naverBlogVerifyCode: 'CORA-AB23CD',
     });
     expect(repository.audits).toHaveLength(1);
     expect(repository.audits[0]).toMatchObject({
@@ -149,11 +160,29 @@ describe('clear-creator-text through OpsRunner.execute', () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.output.join('\n')).toContain('블로그');
-    expect(repository.profiles.get(USER)).toEqual({
+    expect(repository.profiles.get(USER)).toMatchObject({
       bio: '소개 글이에요',
       naverBlogId: null,
     });
     expect(repository.audits[0].detail).toMatchObject({ field: 'blog' });
+  });
+
+  it('clears verification when an operator clears the blog', async () => {
+    const { runner, repository } = setup();
+
+    const result = await runner.execute(
+      parsed('--user', USER, '--field', 'blog', ...WHO),
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(repository.profiles.get(USER)).toEqual({
+      bio: '소개 글이에요',
+      naverBlogId: null,
+      naverBlogVerifyCode: null,
+      naverBlogVerifiedAt: null,
+    });
+    // 소개를 지울 때는 확인 열을 건드리지 않는다.
+    expect(creatorTextClearData('bio')).toEqual({ bio: null });
   });
 
   it('rejects an unknown field and changes nothing', async () => {
@@ -163,7 +192,7 @@ describe('clear-creator-text through OpsRunner.execute', () => {
 
     expect(result.exitCode).toBe(1);
     expect(result.output.join('\n')).toContain('bio');
-    expect(repository.profiles.get(USER)).toEqual({
+    expect(repository.profiles.get(USER)).toMatchObject({
       bio: '소개 글이에요',
       naverBlogId: 'min_closet',
     });

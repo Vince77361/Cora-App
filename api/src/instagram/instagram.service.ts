@@ -217,6 +217,7 @@ export class InstagramService {
       thumbnailPath: isVideo ? path : null,
       caption: this.featuredPosts.captionFromInstagram(post.caption),
       instagramMediaId: post.id,
+      sourceUrl: null,
       photoUrl: this.storage.publicUrl(path),
     };
   }

@@ -34,6 +34,15 @@ export class FeaturedPostModel {
   instagramMediaId!: string | null;
 
   @ApiProperty({
+    required: false,
+    type: String,
+    nullable: true,
+    description:
+      '블로그에서 가져왔으면 원본 글 주소. 내 대표 게시물 목록에만 있고(다른 출처는 null), 남에게 가는 카드·프로필에는 이 칸이 없다.',
+  })
+  sourceUrl?: string | null;
+
+  @ApiProperty({
     description:
       '대표 게시물 한도(3개)를 넘는 옛 게시물이면 true. 본인 목록에서만 true가 될 수 있고, 남에게는 보이지 않는다.',
   })

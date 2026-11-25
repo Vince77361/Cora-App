@@ -266,26 +266,29 @@ model StoreContentDraft {
 // CHECK(creator_profiles_region_check)는 Prisma 스키마로 적을 수 없어 마이그레이션의 직접 SQL에 있다:
 // 전국이면 시·도·구·군이 모두 null이고, 아니면 시·도가 있어야 한다.
 model CreatorProfile {
-  id              String    @id @default(uuid()) @db.Uuid
-  userId          String    @unique @map("user_id") @db.Uuid
-  displayName     String    @map("display_name")
-  contentFocus    String?   @map("content_focus")
-  instagramHandle String?   @map("instagram_handle")
-  photoPath       String?   @map("photo_path")
-  regionSido      String?   @map("region_sido")
-  regionSigungu   String?   @map("region_sigungu")
+  id                  String    @id @default(uuid()) @db.Uuid
+  userId              String    @unique @map("user_id") @db.Uuid
+  displayName         String    @map("display_name")
+  contentFocus        String?   @map("content_focus")
+  instagramHandle     String?   @map("instagram_handle")
+  photoPath           String?   @map("photo_path")
+  regionSido          String?   @map("region_sido")
+  regionSigungu       String?   @map("region_sigungu")
   // 지역 상관없음. 켜면 시·도·구·군은 null이다.
-  nationwide      Boolean   @default(false)
+  nationwide          Boolean   @default(false)
   // 사장님이 프로필에서 보는 소개(100자). 연락처·주소 모양은 서비스가 거른다.
-  bio             String?
+  bio                 String?
   // 네이버 블로그 아이디만 저장한다. 주소는 서버가 만들어 내려 준다.
-  naverBlogId     String?   @map("naver_blog_id")
+  naverBlogId         String?   @map("naver_blog_id")
+  // 블로그 본인 확인(설계 5-2.3). 소개글에 붙여 넣을 코드와 RSS에서 그 코드를 찾은 시각. 아이디가 바뀌면 둘 다 null.
+  naverBlogVerifyCode String?   @map("naver_blog_verify_code")
+  naverBlogVerifiedAt DateTime? @map("naver_blog_verified_at") @db.Timestamptz(3)
   // 브랜드가 넘겨 보는 카드의 한 줄(40자까지)과 사진. 없으면 null.
-  cardHeadline    String?   @map("card_headline")
-  cardPhotoPath   String?   @map("card_photo_path")
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
+  cardHeadline        String?   @map("card_headline")
+  cardPhotoPath       String?   @map("card_photo_path")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id])
 
@@ -295,6 +298,7 @@ model CreatorProfile {
 enum FeaturedPostSource {
   INSTAGRAM
   GALLERY
+  NAVER_BLOG
 
   @@map("featured_post_source")
 }
@@ -321,6 +325,8 @@ model FeaturedPost {
   // 한 줄(40자까지). 인스타 글이 없으면 null, 사진첩 게시물은 필수.
   caption          String?
   instagramMediaId String?            @map("instagram_media_id")
+  // 블로그에서 가져온 게시물의 글 주소(본인 확인된 블로그의 글). 다른 출처는 null.
+  sourceUrl        String?            @map("source_url")
   createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   deletedAt        DateTime?          @map("deleted_at") @db.Timestamptz(3)
 

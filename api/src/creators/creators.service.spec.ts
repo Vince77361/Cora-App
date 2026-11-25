@@ -76,6 +76,9 @@ class FakeCreatorsRepository extends CreatorsRepository {
       // 옛 카드 열은 저장 요청이 건드리지 않는다.
       cardHeadline: before?.cardHeadline ?? null,
       cardPhotoPath: before?.cardPhotoPath ?? null,
+      // 본인 확인 열은 저장 요청이 지우라고 할 때(data에 null로 올 때)만 바뀐다.
+      naverBlogVerifyCode: before?.naverBlogVerifyCode ?? null,
+      naverBlogVerifiedAt: before?.naverBlogVerifiedAt ?? null,
       ...data,
       createdAt: now,
       updatedAt: now,
@@ -327,6 +330,37 @@ describe('CreatorsService', () => {
     expect(cleared).toMatchObject({ bio: null, naverBlogId: null });
   });
 
+  it('clears verification when the blog id changes', async () => {
+    const verifiedAt = new Date('2026-11-26T03:00:00.000Z');
+    const verify = (): void => {
+      const row = repo.rows.get(USER)!;
+      repo.rows.set(USER, {
+        ...row,
+        naverBlogVerifyCode: 'CORA-AB23CD',
+        naverBlogVerifiedAt: verifiedAt,
+      });
+    };
+    const verification = () => {
+      const row = repo.rows.get(USER)!;
+      return [row.naverBlogVerifyCode, row.naverBlogVerifiedAt];
+    };
+    await service.upsertMine(USER, { ...input, naverBlogId: 'min_closet' });
+    verify();
+
+    // 같은 아이디(대소문자·공백만 다른 것 포함)로 다시 저장하면 확인이 남는다.
+    await service.upsertMine(USER, { ...input, naverBlogId: ' Min_Closet ' });
+    expect(verification()).toEqual(['CORA-AB23CD', verifiedAt]);
+
+    // 아이디가 바뀌면 둘 다 지운다.
+    await service.upsertMine(USER, { ...input, naverBlogId: 'other_blog' });
+    expect(verification()).toEqual([null, null]);
+
+    // 아이디를 지워도(null) 둘 다 지운다.
+    verify();
+    await service.upsertMine(USER, { ...input, naverBlogId: '' });
+    expect(verification()).toEqual([null, null]);
+  });
+
   it('rejects a bio with a phone number or a bad blog id and saves nothing', async () => {
     expect(
       await codeOf(
@@ -449,6 +483,7 @@ describe('CreatorsService', () => {
         thumbnailPath: null,
         caption: `게시물 ${position}`,
         instagramMediaId: null,
+        sourceUrl: null,
         createdAt: new Date(),
         deletedAt: null,
       });
@@ -479,6 +514,7 @@ describe('CreatorsService', () => {
         thumbnailPath: null,
         caption: `게시물 ${position}`,
         instagramMediaId: null,
+        sourceUrl: null,
         createdAt: new Date(),
         deletedAt: null,
       });

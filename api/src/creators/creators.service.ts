@@ -97,6 +97,10 @@ export class CreatorsService {
     // 연결된 계정이 있으면 프로필의 인스타그램 아이디는 항상 그 계정이다. 직접 적은 값(없는 값 포함)은 무시한다.
     // 정산이 읽는 조회수와 가게가 보는 아이디가 어긋나지 않게 하려는 것이다.
     const connected = await this.creators.findConnectedHandle(userId);
+    // 블로그 아이디가 바뀌거나 지워지면 본인 확인도 푼다: 확인은 그 아이디의 블로그에 대한 것이다(설계 5-2.3).
+    // 지금 프로필이 없으면(처음 만들기, 지운 프로필 되살리기) 남아 있을 수 있는 옛 확인을 지운다.
+    const before = await this.creators.findActiveByUserId(userId);
+    const blogChanged = !before || before.naverBlogId !== naverBlogId;
     const row = await this.creators.upsert(userId, {
       displayName: input.displayName.trim(),
       contentFocus: blankToNull(input.contentFocus),
@@ -106,6 +110,9 @@ export class CreatorsService {
       ...region,
       bio,
       naverBlogId,
+      ...(blogChanged
+        ? { naverBlogVerifyCode: null, naverBlogVerifiedAt: null }
+        : {}),
     });
     return this.toProfile(row);
   }
