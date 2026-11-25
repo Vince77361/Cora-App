@@ -1,3 +1,4 @@
+import 'package:cora/features/negotiation/domain/brand_usage_rights.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/offer_terms/domain/proposal_draft.dart';
 import 'package:cora/features/offer_terms/presentation/offer_terms_text.dart';
@@ -204,11 +205,28 @@ void main() {
     expect(find.text('이 날짜로 정하기'), findsOneWidget);
   });
 
-  testWidgets('a recruit and a brand proposal have no delivery date line', (
-    tester,
-  ) async {
+  testWidgets('a recruit has no delivery date line', (tester) async {
     await pumpProposal(tester, start: ProposalStart.review);
     expect(find.text('납품일'), findsNothing);
+  });
+
+  testWidgets('a brand proposal has no delivery date line', (tester) async {
+    // 브랜드 제안의 보내기 길은 납품일을 서버에 보내지 않아서, 고르게 두면 값이 조용히 사라진다.
+    await pumpProposal(
+      tester,
+      start: ProposalStart.review,
+      target: const BrandProposalTarget(
+        recipientName: '서윤의 작은 취향',
+        recruitLine: '모아 스튜디오 · 나만의 아침 루틴 속 작은 포인트',
+        format: ContentFormat.reels,
+        usageRights: BrandUsageRights.repostOnly,
+        startFee: 300000,
+        startProductProvided: true,
+      ),
+    );
+    expect(find.text('모집'), findsOneWidget);
+    expect(find.text('납품일'), findsNothing);
+    expect(find.text('결제 후 14일 안'), findsNothing);
   });
 
   test('labels an empty date as fourteen days after payment', () {
