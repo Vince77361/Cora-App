@@ -38,10 +38,11 @@ Ruling: 병렬 실행을 기본으로 허용하지 않고 `migrate dev`를 금�
 
 | 파일·인터페이스 | 이 계획 | 겹치는 계획 | 규칙 |
 |---|---|---|---|
-| `api/src/conversations/system-lines.ts`(`SystemCode`, `SYSTEM_CODES`, `renderSystemLine`) | `OPERATOR_NOTE` 한 줄씩 추가(Task 8) | (가) 묶음(새 안내 줄 코드 가능) | 목록 끝에 줄만 더한다. 먼저 들어간 쪽 뒤에 이어 쓴다. 충돌하면 멈추고 조율 세션에 묻는다 |
-| `api/src/conversations/message-notifier.ts` | `OPERATOR_NOTE` 푸시 예외(Task 8) | (가) 묶음(제안 읽음 등) | 같은 함수를 둘 다 고쳐야 하면 조율 세션에 묻는다 |
+| `api/src/conversations/system-lines.ts`(`SystemCode`, `SYSTEM_CODES`, `renderSystemLine`) | `OPERATOR_NOTE` 한 줄씩 추가(Task 8) | 협업 규칙 2(C2: `OFFER_SENT`·`OFFER_VERSION`·`OFFER_ENDED`) | 세 곳(타입, 배열, 문구 분기) 모두 **끝에 줄만 더한다.** C2가 먼저 끝난 상태에서 시작하므로 C2의 줄 뒤에 이어 쓴다. 충돌하면 멈추고 조율 세션에 묻는다 |
+| `api/src/conversations/message-notifier.ts`(`onCreated`의 `SYSTEM` 제외 분기, `:88`) | `OPERATOR_NOTE` 푸시 예외(Task 8) | C2(`MessageCreated.collaborationId`를 `string \| null`로 바꿈, 제안 읽음) | C2 뒤에 고친다. 예외 분기는 협업 id에 기대지 않고 메시지의 `systemCode`만 본다(오퍼 단계 방은 협업 id가 null이다). 같은 함수를 둘 다 고쳐야 하면 조율 세션에 묻는다 |
 | `api/src/ops/ops.repository.ts` `readConversation`·`collaborationIdOfConversation` | 고치지 않는다(설계 6.3 K2) | (가) 묶음이 방을 오퍼 단위로 바꾸며 고친다 | 이 계획은 이 두 함수의 반환 모양에만 기댄다 |
-| `api/src/ops/{command-specs,ops-args,ops.runner,ops.service}.ts` | `cliOnly`, `operatorId`, `post-note`, `operator-*` | (가)·납품 확인 묶음이 새 운영 명령을 더할 수 있음 | `COMMAND_SPECS` 배열 끝에 더한다 |
+| `api/src/ops/{command-specs,ops-args,ops.runner,ops.service}.ts` | `cliOnly`, `operatorId`, `post-note`, `operator-*` | C1(`resolve-delivery`), 탐색·프로필 계획 D(`clear-creator-text`) | (1) `COMMAND_SPECS` 배열 **끝**에 더한다. (2) `ops.runner.ts`의 `dispatch` switch(`:79-125`)는 세 계획이 모두 `case`를 더하는 곳이다. 끝에 이어 쓰고, `default`("모르는 명령이에요") 앞에 둔다. 명령마다 `case`가 없으면 CLI·웹 둘 다 동작하지 않는다. (3) `execute`의 보안 로그 `target` 후보(`:35-42`)에는 `post-note`의 `--conversation`이 이미 들어 있어 A는 더하는 것이 없다. `clear-creator-text`의 `--user`는 D가 더한다. (4) `OpsActor`(`ops.service.ts:75`, 지금 `{ operator, reason }`)에 A가 `operatorId?`를 더한다. C1·D의 새 서비스 메서드는 칸을 따로 받지 말고 `actor: OpsActor` 그대로 받아야 A의 칸이 따라간다 |
+| `api/src/ops/ops.repository.ts` `writeAudit` | `operator_id`를 받아 저장 | C2(`readConversation` 멤버 기준 수정) | 다른 함수라 줄 충돌이 없다. `writeAudit`의 인자 모양은 A만 바꾼다 |
 | `api/src/config/env.ts`, `api/.env.example` | `ADMIN_*` 세 키 | 모든 계획 | 키 묶음 하나를 한 곳에 붙여 넣는다 |
 | `api/prisma/schema.prisma`, 마이그레이션 | 새 모델 2개, `OpsAuditLog.operatorId` | (가)·납품 확인 묶음 | 마이그레이션 폴더 이름의 시각은 커밋 순서와 같게, 만들기 직전에 `ls`로 확인. 적용은 `migrate deploy`만 |
 | `docs/superpowers/specs/2026-11-11-collaboration-common-model.md` 125행 | 이미 개정됨(설계 커밋) | (가) 묶음은 다른 줄 | 이 계획은 다시 고치지 않는다 |
