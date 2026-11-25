@@ -5,7 +5,7 @@ import { Clock } from '../common/clock';
 import { STORE_PAGE_POLICY } from '../common/collaboration-policy';
 import { RATE_LIMITED_MESSAGE } from '../common/errors/all-exceptions.filter';
 import { AppError } from '../common/errors/app-error';
-import { SIDO_LIST } from '../common/regions';
+import { regionTier, SIDO_LIST } from '../common/regions';
 import { CreatorsService } from '../creators/creators.service';
 import {
   PlaceSearchPort,
@@ -86,25 +86,6 @@ function limitList(
     .map((item) => item.trim().slice(0, length).trim())
     .filter((item) => item.length > 0)
     .slice(0, count);
-}
-
-// 지역 정렬 묶음: 구·군이 같으면 0, 시·도만 같으면 1, 그 밖은 2.
-function regionTier(
-  store: Store,
-  mine: {
-    regionSido: string | null;
-    regionSigungu: string | null;
-    nationwide?: boolean;
-  } | null,
-): number {
-  // 전국 크리에이터(시·도 null)의 순서 규칙은 지역 설계 Task 2가 정한다. 지금은 먼 사람과 같게 둔다.
-  if (!mine || !mine.regionSido || store.regionSido !== mine.regionSido) {
-    return 2;
-  }
-  return mine.regionSigungu !== null &&
-    store.regionSigungu === mine.regionSigungu
-    ? 0
-    : 1;
 }
 
 @Injectable()
@@ -517,7 +498,11 @@ export class StoresService {
         }
       : null;
     return rows
-      .map((row, index) => ({ row, index, tier: regionTier(row, mine) }))
+      .map((row, index) => ({
+        row,
+        index,
+        tier: mine ? regionTier(row, mine) : 2,
+      }))
       .sort((a, b) => a.tier - b.tier || a.index - b.index)
       .map(({ row }) => this.toSummary(row));
   }

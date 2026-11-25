@@ -2,6 +2,7 @@ import {
   CampaignFacts,
   feeBandRange,
   matchScore,
+  otherSido,
   Principles,
   regionMatch,
   storeScore,
@@ -113,7 +114,11 @@ describe('matchScore', () => {
 });
 
 describe('regionMatch', () => {
-  const creator = { regionSido: '서울특별시', regionSigungu: '성동구' };
+  const creator = {
+    regionSido: '서울특별시',
+    regionSigungu: '성동구',
+    nationwide: false,
+  };
 
   it('reports the same district only inside the same province', () => {
     expect(
@@ -140,9 +145,56 @@ describe('regionMatch', () => {
     expect(
       regionMatch(
         { regionSido: '서울특별시', regionSigungu: null },
-        { regionSido: '서울특별시', regionSigungu: null },
+        { regionSido: '서울특별시', regionSigungu: null, nationwide: false },
       ),
     ).toEqual({ sameSido: true, sameSigungu: false });
+  });
+
+  it('treats a nationwide creator as the same sido but never the same district', () => {
+    const nationwide = {
+      regionSido: null,
+      regionSigungu: null,
+      nationwide: true,
+    };
+    expect(
+      regionMatch(
+        { regionSido: '서울특별시', regionSigungu: '성동구' },
+        nationwide,
+      ),
+    ).toEqual({ sameSido: true, sameSigungu: false });
+    // 가게에 시·도가 없으면 전국이어도 맞는다고 보지 않는다.
+    expect(
+      regionMatch({ regionSido: null, regionSigungu: null }, nationwide),
+    ).toEqual({ sameSido: false, sameSigungu: false });
+  });
+});
+
+describe('otherSido', () => {
+  const store = { regionSido: '부산광역시' };
+
+  it('marks a store in another sido with its sido name', () => {
+    expect(
+      otherSido(store, {
+        regionSido: '서울특별시',
+        nationwide: false,
+      }),
+    ).toBe('부산광역시');
+    expect(
+      otherSido(store, { regionSido: '부산광역시', nationwide: false }),
+    ).toBeNull();
+  });
+
+  it('does not mark other-sido stores for a nationwide creator', () => {
+    expect(otherSido(store, { regionSido: null, nationwide: true })).toBeNull();
+  });
+
+  it('does not mark a store that has no sido', () => {
+    expect(
+      otherSido(
+        { regionSido: null },
+        { regionSido: '서울특별시', nationwide: false },
+      ),
+    ).toBeNull();
   });
 });
 
@@ -160,6 +212,21 @@ describe('storeScore', () => {
       storeScore(principles, store, { sameSigungu: true, sameSido: true }),
     ).toBe(3);
     expect(storeScore({ fields: ['BEAUTY'] }, store, none)).toBe(0);
+  });
+
+  it('gives a nationwide creator the same-sido store score but not the sigungu score', () => {
+    const nationwide = regionMatch(
+      { regionSido: '서울특별시', regionSigungu: '성동구' },
+      { regionSido: null, regionSigungu: null, nationwide: true },
+    );
+    const sameSido = regionMatch(
+      { regionSido: '서울특별시', regionSigungu: '성동구' },
+      { regionSido: '서울특별시', regionSigungu: '강남구', nationwide: false },
+    );
+    expect(storeScore(principles, store, nationwide)).toBe(
+      storeScore(principles, store, sameSido),
+    );
+    expect(storeScore(principles, store, nationwide)).toBe(2);
   });
 
   it('scores only the region when there are no principles yet', () => {

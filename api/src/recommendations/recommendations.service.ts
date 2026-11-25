@@ -47,6 +47,7 @@ import {
 import {
   CampaignFacts,
   matchScore,
+  otherSido,
   regionMatch,
   storeScore,
 } from './match-score';
@@ -535,10 +536,7 @@ function toStoreCard(
       industry: store.industry,
     }),
     tags: STORE_TAGS,
-    otherSido:
-      mine && store.regionSido && store.regionSido !== mine.regionSido
-        ? store.regionSido
-        : null,
+    otherSido: mine ? otherSido(store, mine) : null,
     rewardLine: storeRewardLine(store.defaultTerms),
   };
 }

@@ -35,8 +35,8 @@ export const INDUSTRY_KEYWORDS: Record<IndustryCategory, string[]> = {
 export interface ApplicantFacts {
   regionSido: string | null;
   regionSigungu: string | null;
-  // 동작 규칙은 지역 설계 Task 2가 바꾼다. 지금은 받아서 통과시키기만 한다.
-  nationwide?: boolean;
+  // 전국이면 시·도·구·군이 null이다. 같은 시·도로 점수를 받고 "같은 동네"는 아니다.
+  nationwide: boolean;
   contentFocus: string | null;
   hasPitch: boolean;
   finishedCount: number;
@@ -69,7 +69,8 @@ function sameDistrict(a: ApplicantFacts, store: StoreFacts): boolean {
 }
 
 function sameProvince(a: ApplicantFacts, store: StoreFacts): boolean {
-  return store.regionSido !== null && a.regionSido === store.regionSido;
+  if (store.regionSido === null) return false;
+  return a.nationwide || a.regionSido === store.regionSido;
 }
 
 function industryMatches(a: ApplicantFacts, store: StoreFacts): boolean {

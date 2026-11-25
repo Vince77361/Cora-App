@@ -1563,6 +1563,77 @@ describe('StoresService', () => {
       );
     });
 
+    it('orders published stores by recency only for a nationwide creator', async () => {
+      const at = (day: number) => new Date(Date.UTC(2026, 10, day));
+      const seoul = makeStore({
+        ownerId: randomUUID(),
+        status: 'PUBLISHED',
+        name: '서울 가게',
+        regionSido: '서울특별시',
+        regionSigungu: '마포구',
+        publishedAt: at(1),
+        defaultFormat: 'REELS',
+        defaultVoucherName: '식사권',
+        defaultVoucherValue: 40000,
+        defaultVoucherPeople: 2,
+      });
+      const busan = makeStore({
+        ownerId: randomUUID(),
+        status: 'PUBLISHED',
+        name: '부산 가게',
+        regionSido: '부산광역시',
+        regionSigungu: '해운대구',
+        publishedAt: at(3),
+        defaultFormat: 'REELS',
+        defaultVoucherName: '식사권',
+        defaultVoucherValue: 40000,
+        defaultVoucherPeople: 2,
+      });
+      const jeju = makeStore({
+        ownerId: randomUUID(),
+        status: 'PUBLISHED',
+        name: '제주 가게',
+        regionSido: '제주특별자치도',
+        regionSigungu: null,
+        publishedAt: at(2),
+        defaultFormat: 'REELS',
+        defaultVoucherName: '식사권',
+        defaultVoucherValue: 40000,
+        defaultVoucherPeople: 2,
+      });
+      repo.stores.push(seoul, busan, jeju);
+      creators.summary = {
+        regionSido: null,
+        regionSigungu: null,
+        nationwide: true,
+      } as CreatorSummaryModel;
+      const nationwideList = await service.listPublished(OTHER);
+      // 모두 같은 묶음이라 최근 공개 순 그대로다.
+      expect(nationwideList.map((s) => s.id)).toEqual([
+        busan.id,
+        jeju.id,
+        seoul.id,
+      ]);
+      // 같은 구·군이 있으면 전국보다 앞선다.
+      creators.summary = {
+        regionSido: '서울특별시',
+        regionSigungu: '마포구',
+        nationwide: false,
+      } as CreatorSummaryModel;
+      expect((await service.listPublished(OTHER)).map((s) => s.id)).toEqual([
+        seoul.id,
+        busan.id,
+        jeju.id,
+      ]);
+      // 프로필이 없으면 지역을 모르니 모두 같은 묶음이다.
+      creators.summary = null;
+      expect((await service.listPublished(OTHER)).map((s) => s.id)).toEqual([
+        busan.id,
+        jeju.id,
+        seoul.id,
+      ]);
+    });
+
     it("reads the viewer's live application status onto the detail", async () => {
       const published = makeStore({
         ownerId: OWNER,

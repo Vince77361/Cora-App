@@ -16,6 +16,7 @@ const STORE = {
 const BASE = {
   regionSido: '부산광역시',
   regionSigungu: '해운대구',
+  nationwide: false,
   contentFocus: null,
   hasPitch: false,
   finishedCount: 0,
@@ -87,6 +88,7 @@ describe('recommendation', () => {
         {
           regionSido: '서울특별시',
           regionSigungu: '성동구',
+          nationwide: false,
           contentFocus: '맛집',
           hasPitch: true,
           finishedCount: 5,
@@ -126,6 +128,40 @@ describe('recommendation', () => {
     expect(picked.map((c) => c.id)).toEqual(['local', 'pitched', 'plain']);
   });
 
+  it('scores a nationwide applicant like a same-sido applicant without the neighborhood reason', () => {
+    const nationwide = {
+      ...BASE,
+      regionSido: null,
+      regionSigungu: null,
+      nationwide: true,
+    };
+    const sameSido = {
+      ...BASE,
+      regionSido: '서울특별시',
+      regionSigungu: '강남구',
+    };
+    const sameDistrict = {
+      ...BASE,
+      regionSido: '서울특별시',
+      regionSigungu: '성동구',
+    };
+    expect(scoreApplicant(nationwide, STORE)).toBe(
+      scoreApplicant(sameSido, STORE),
+    );
+    expect(scoreApplicant(nationwide, STORE)).toBeLessThan(
+      scoreApplicant(sameDistrict, STORE),
+    );
+    expect(reasonsFor(nationwide, STORE)).toEqual([]);
+    // 가게에 시·도가 없으면 전국이어도 점수가 없다.
+    expect(
+      scoreApplicant(nationwide, {
+        ...STORE,
+        regionSido: null,
+        regionSigungu: null,
+      }),
+    ).toBe(0);
+  });
+
   it('writes reasons only from the facts used for the score', () => {
     expect(reasonsFor(BASE, STORE)).toEqual([]);
     expect(
@@ -133,6 +169,7 @@ describe('recommendation', () => {
         {
           regionSido: '서울특별시',
           regionSigungu: '성동구',
+          nationwide: false,
           contentFocus: '카페 릴스',
           hasPitch: true,
           finishedCount: 2,

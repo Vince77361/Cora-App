@@ -124,6 +124,7 @@ function creator(
   over: {
     sido?: string;
     sigungu?: string | null;
+    nationwide?: boolean;
     posts?: boolean;
     principles?: boolean;
   } = {},
@@ -145,9 +146,9 @@ function creator(
     displayName: `크리에이터${seq}`,
     contentFocus: '맛집',
     photoUrl: null,
-    regionSido: over.sido ?? '부산광역시',
-    regionSigungu: over.sigungu ?? null,
-    nationwide: false,
+    regionSido: over.nationwide ? null : (over.sido ?? '부산광역시'),
+    regionSigungu: over.nationwide ? null : (over.sigungu ?? null),
+    nationwide: over.nationwide ?? false,
     instagramConnected: true,
     followers: 2100,
   });
@@ -262,6 +263,30 @@ describe('RecommendationsService.listStoreCreators', () => {
     expect(ids.slice(3, 5).sort()).toEqual([...province].sort());
     expect(ids.slice(5).every((id) => far.includes(id))).toBe(true);
     expect(result.total).toBe(10);
+  });
+
+  it('ranks applied then same sigungu then same sido or nationwide then others', async () => {
+    const world = buildWorld();
+    // 전국이 가장 오래됐고 먼 사람이 그보다 최근이다: 전국이 먼 사람 묶음에 있으면 먼 사람이 앞선다.
+    const nationwide = creator(world, { nationwide: true });
+    const far = creator(world);
+    const sameSido = creator(world, { sido: '서울특별시', sigungu: '강남구' });
+    const sameSigungu = creator(world, {
+      sido: '서울특별시',
+      sigungu: '마포구',
+    });
+    const applicant = creator(world);
+    world.applicants.add(applicant);
+
+    const ids = (await world.service.listStoreCreators(OWNER)).cards.map(
+      (c) => c.creatorId,
+    );
+
+    expect(ids[0]).toBe(applicant);
+    expect(ids[1]).toBe(sameSigungu);
+    // 같은 시·도와 전국은 한 묶음이라 최근 가입 순이다.
+    expect(ids.slice(2, 4)).toEqual([sameSido, nationwide]);
+    expect(ids[4]).toBe(far);
   });
 
   it('shows the featured posts, field and followers on each card', async () => {
