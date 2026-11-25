@@ -228,9 +228,9 @@ Ruling: 병렬 실행을 기본으로 허용하지 않고 `migrate dev`를 금�
 - Create: `api/src/admin/admin-read.repository.ts`, `admin-read.service.ts`(+spec), `admin-read.controller.ts`, `dto/{todo.model,collaboration-row.model,collaboration-detail.model,report-row.model,audit-row.model,list-query.dto}.ts`
 - Test: `api/test/admin-read.e2e-spec.ts`
 
-**Interfaces (설계 4장 W3~W6·W8):**
-- `GET /admin/api/todo` → 묶음 여섯(멈춘 협업, 미처리 신고, `DISPUTED` 정산, `UNCONFIRMED`+`CAPTURE` 정산, 실패·지급일 지난 지급, `PENDING`·`FAILED` 환급) 각각 `{ count, items(최대 20) }`.
-- `GET /admin/api/collaborations?stage=&q=&cursor=` → 50개씩. 칸: `id, kind, stage, stageLabel, title(가게·캠페인 이름), escrowAmount, dueAt, updatedAt`. `q`는 uuid 앞부분 일치만(다른 검색 없음).
+**Interfaces (설계 4장 W3~W6·W8):** 납품 이의 묶음과 `confirm_due_at`은 (가) 계획 1의 `delivery_confirmations`를 읽으므로 그 계획이 끝난 뒤 실행한다. 먼저 실행하게 되면 이 둘은 빼고 (가) 뒤에 잇는다.
+- `GET /admin/api/todo` → 묶음 일곱(멈춘 협업(납품 이의 제외), **납품 이의**(멈춤 사유 `DELIVERY_DISPUTED`), 미처리 신고, `DISPUTED` 정산, `UNCONFIRMED`+`CAPTURE` 정산, 실패·지급일 지난 지급, `PENDING`·`FAILED` 환급) 각각 `{ count, items(최대 20) }`.
+- `GET /admin/api/collaborations?stage=&q=&cursor=` → 50개씩. 칸: `id, kind, stage, stageLabel, title(가게·캠페인 이름), escrowAmount, dueAt, updatedAt`. `dueAt`은 가게 오퍼 `submit_due_at` → 집계 중이면 `counting_ends_at` → 납품 확인 대기(단계 `COUNTING` + 확인 행 `PENDING`)이면 `confirm_due_at`. 납품 확인 대기이면 `stageLabel`에 "납품 확인 대기"를 덧붙인다(설계 4장 W4). `q`는 uuid 앞부분 일치만(다른 검색 없음).
 - `GET /admin/api/collaborations/:id` → `{ row, haltedReason | null, showLines: string[], audit: AuditRow[], conversationId | null }`(`haltedReason`은 W5가 납품 이의 버튼을 그릴지 정하는 근거). `showLines`는 `OpsRunner.execute`(`show`, 읽기 전용)의 출력 그대로.
 - `GET /admin/api/reports?resolved=false|true&cursor=` → `{ id, createdAt, targetKind, reason, collaborationId | null, detail | null }`. `detail`(신고자 글)은 OPERATOR 이상에게만, VIEWER에게는 null.
 - `GET /admin/api/audit-logs?cursor=` → 최근부터 100개.
@@ -239,6 +239,8 @@ Ruling: 병렬 실행을 기본으로 허용하지 않고 `migrate dev`를 금�
 
 **Tests:**
 - `it('lists halted collaborations, open reports and failed payouts in the todo')`
+- `it('lists a delivery dispute in its own todo group and not in the halted group')`
+- `it('shows the confirm due time as the deadline of a voucher only collaboration waiting for delivery confirmation')`
 - `it('pages collaborations by cursor and filters by stage')`
 - `it('returns the show output lines for a collaboration')`
 - `it('hides the reporter note from a viewer')`
@@ -332,7 +334,7 @@ Ruling: 병렬 실행을 기본으로 허용하지 않고 `migrate dev`를 금�
 - Create: `api/admin-web/views/{todo,collaborations,collaboration,audit}.js`, `api/admin-web/command-form.js`, `api/admin-web/command-form.test.mjs`(`node --test`)
 
 **내용(설계 4장 W3·W4·W5·W8, 3.8):**
-- W3: 묶음 여섯의 건수와 목록, 줄을 누르면 W5.
+- W3: 묶음 일곱(납품 이의 포함)의 건수와 목록, 줄을 누르면 W5.
 - W4: 단계 필터, id 검색, "더 보기"(커서).
 - W5: `show` 출력(`<pre>`), 감사 기록, 대화방 링크(OPERATOR 이상), 명령 버튼(`GET /admin/api/commands` 결과로만 그림). `haltedReason`이 `DELIVERY_DISPUTED`이고 목록에 `resolve-delivery`가 있으면 "납품 인정"·"납품 불인정·환급" 두 버튼(`--decision confirm|reject`, 돈 명령 확인 단계). 명령이 목록에 없으면 두 버튼을 그리지 않는다.
 - `command-form.js`: 플래그 목록으로 칸을 만들고(협업 id는 미리 채움), 이유 칸(5~500자). 돈 명령(`needsStepUp`)은 (1) 같은 화면의 `show` 출력을 위에 다시 보여 주고 (2) 협업 id 앞 8자 입력, `force-payout`은 지급액 두 번 입력이 맞아야 실행 버튼이 켜지며 (3) 인증 코드 칸. 대화 상자 문구는 설계 3.8 `[제안]` 그대로. 요청 중 버튼 끔. 결과 줄과 경고 줄을 보여 주고 W5를 새로 읽는다.
