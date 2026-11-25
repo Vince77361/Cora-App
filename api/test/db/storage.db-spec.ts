@@ -88,6 +88,80 @@ describe('SupabaseStorageAdapter against the dev Supabase drafts bucket', () => 
     });
   });
 
+  // 제출(complete) 뒤에도 업로드 토큰은 발급 시각부터 2시간 유효하다. 같은 토큰으로 이미 올라간 객체를 덮어쓸 수 있다면
+  // 승인 기록의 파일 번호가 내용을 고정하지 못하므로, 실제 Storage가 거절하는지 확인한다(2026-11-25 실측).
+  it('does not let a used upload token overwrite an object that already exists', async () => {
+    const path = `${prefix}/overwrite.mp4`;
+    created.push(path);
+    const first = Buffer.alloc(1024 * 1024, 0x41);
+    const second = Buffer.alloc(1024 * 1024, 0x42);
+    const upload = await adapter.createResumableUpload(
+      'drafts',
+      path,
+      'video/mp4',
+    );
+    const b64 = (value: string) => Buffer.from(value).toString('base64');
+    const tus = async (data: Buffer) => {
+      const metadata = [
+        ['bucketName', 'drafts'],
+        ['objectName', path],
+        ['contentType', 'video/mp4'],
+        ['cacheControl', '3600'],
+      ]
+        .map(([k, v]) => `${k} ${b64(v)}`)
+        .join(',');
+      const created = await fetch(upload.endpoint, {
+        method: 'POST',
+        headers: {
+          'Tus-Resumable': '1.0.0',
+          'x-signature': upload.token,
+          'Upload-Length': String(data.length),
+          'Upload-Metadata': metadata,
+        },
+      });
+      const location = created.headers.get('location');
+      if (created.status !== 201 || !location) return { patch: null };
+      const patched = await fetch(location, {
+        method: 'PATCH',
+        headers: {
+          'Tus-Resumable': '1.0.0',
+          'x-signature': upload.token,
+          'Content-Type': 'application/offset+octet-stream',
+          'Upload-Offset': '0',
+        },
+        body: new Uint8Array(data),
+      });
+      return { patch: patched.status };
+    };
+    const bytesAtPath = async () => {
+      const response = await fetch(
+        await adapter.signedReadUrl('drafts', path, 120),
+      );
+      return Buffer.from(await response.arrayBuffer());
+    };
+
+    // 처음 올리기는 된다.
+    expect((await tus(first)).patch).toBe(204);
+    expect((await bytesAtPath()).equals(first)).toBe(true);
+
+    // 같은 토큰으로 TUS를 다시 만들어도, 서명 업로드 PUT(upsert 헤더를 켜도)도 내용이 바뀌지 않는다.
+    expect((await tus(second)).patch).not.toBe(204);
+    const putUrl = `${url}/storage/v1/object/upload/sign/drafts/${path}?token=${upload.token}`;
+    const putHeaders: Record<string, string>[] = [
+      { 'Content-Type': 'video/mp4' },
+      { 'Content-Type': 'video/mp4', 'x-upsert': 'true' },
+    ];
+    for (const headers of putHeaders) {
+      const put = await fetch(putUrl, {
+        method: 'PUT',
+        headers,
+        body: new Uint8Array(second),
+      });
+      expect(put.status).toBeGreaterThanOrEqual(400);
+    }
+    expect((await bytesAtPath()).equals(first)).toBe(true);
+  });
+
   it('returns null stat for a path that was never uploaded', async () => {
     await expect(
       adapter.stat('drafts', `${prefix}/never-uploaded.mp4`),

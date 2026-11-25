@@ -56,7 +56,17 @@ describe('retrospective privacy', () => {
       expect({ path, status, leaked }).toEqual({ path, status, leaked: [] });
     }
   };
-  const ALL_VALUES = [CREATOR_FEE, CREATOR_DAY, BRAND_FEE, BRAND_DAY];
+  // 회고에서 고른 항목 이름(칩)도 상대의 응답에 없어야 한다.
+  const ALL_VALUES = [
+    CREATOR_FEE,
+    CREATOR_DAY,
+    BRAND_FEE,
+    BRAND_DAY,
+    ...RETRO.goodPoints,
+    ...RETRO.changePoints,
+    ...COMMISSIONER_RETRO.goodPoints,
+    ...COMMISSIONER_RETRO.changePoints,
+  ];
 
   beforeAll(async () => {
     prisma = new PrismaClient();
@@ -77,6 +87,32 @@ describe('retrospective privacy', () => {
     const { id } = await settledBrandCollaboration(app, prisma);
     const room = await prisma.conversation.findFirstOrThrow({
       where: { collaborationId: id },
+    });
+    // 판본 응답(`GET /drafts/:id`)도 상대가 읽는 길이라 판본 하나를 올려 둔다(끝난 협업에는 API로 올릴 수 없어 행으로 만든다).
+    const draft = await prisma.draftVersion.create({
+      data: {
+        collaborationId: id,
+        version: 1,
+        status: 'SUBMITTED',
+        submittedAt: NOON,
+        pieces: {
+          create: {
+            collaborationId: id,
+            pieceIndex: 1,
+            kind: 'VIDEO',
+            durationSec: 20,
+            fileCode: 'L66',
+            files: {
+              create: {
+                ordinal: 1,
+                path: `${id}/privacy-v1/1.mp4`,
+                contentType: 'video/mp4',
+                sizeBytes: 1_000_000,
+              },
+            },
+          },
+        },
+      },
     });
     // 크리에이터(user-b)가 회고를 남기면 보관함 줄에도 같은 값이 들어간다.
     await request(server)
@@ -108,7 +144,13 @@ describe('retrospective privacy', () => {
       read(`/collaborations/${id}/contract`, authBrand),
       read(`/collaborations/${id}/drafts`, authBrand),
       read(`/collaborations/${id}/guide`, authBrand),
+      read(`/drafts/${draft.id}`, authBrand),
     ]);
+    // 판본 응답이 실제로 열렸는지(404여서 비어 있는 게 아닌지) 확인한다.
+    expect(brandReads.at(-1)).toMatchObject({
+      path: `/drafts/${draft.id}`,
+      status: 200,
+    });
     expectNone(brandReads, ALL_VALUES);
     // 크리에이터가 같은 길로 읽는 응답에도 브랜드의 값이 없다.
     const creatorReads = await Promise.all([
@@ -118,7 +160,9 @@ describe('retrospective privacy', () => {
       read(`/conversations/${room.id}`, authCreator),
       read(`/collaborations/${id}/contract`, authCreator),
       read(`/collaborations/${id}/drafts`, authCreator),
+      read(`/drafts/${draft.id}`, authCreator),
     ]);
+    expect(creatorReads.at(-1)?.status).toBe(200);
     expectNone(creatorReads, ALL_VALUES);
 
     // 회고를 읽는 길은 작성자 본인에게만 열린다: 둘 다 자기 것만 본다.
