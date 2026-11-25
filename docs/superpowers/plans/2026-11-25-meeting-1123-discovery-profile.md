@@ -12,6 +12,8 @@
 
 **선행 조건:** 공통 기반, 2~6번, 가게 흐름 개정, 11/19 회의 반영, 네이버 가게 찾기가 `main`에 있다.
 
+**작업 수와 다음 계획(2026-11-25 R4-2 추가):** 이 계획은 **12개 작업 그대로**다. 소유자 지시("RSS로 블로그 사진 후보 가져오는 것도 설계에 넣어줘")로 설계 5-2장(R4-2 블로그 RSS 사진 후보)이 더해졌고, 그 작업 7개는 한 세션 크기를 넘지 않도록 **`docs/superpowers/plans/2026-11-25-meeting-1123-discovery-profile-2.md`로 나눴다.** 순서: **이 계획(T1~T12) → 계획 2(T1~T7)**, 계획 2는 이 계획이 모두 `main`에 들어간 뒤 새 세션에서 실행한다. 계획 2가 기대는 이 계획의 인터페이스: T1 `naver_blog_id`·`normalizeBlogId`, T3 `MAX_FEATURED_POSTS = 3`, T4 `clear-creator-text --field blog`, T7 대표 게시물 화면·`프로필 고치기`, T8 `InAppBrowser`. **이 계획의 작업은 이 인터페이스의 이름·모양을 계획 2와 맞게 유지한다**(바꾸면 계획 2의 해당 줄도 고친다).
+
 **실행 방식(교차 검토 C-2):** 기본은 **직렬**이다. 같은 날 (가) 협업 규칙·(다) 관리자 웹 계획과 병렬로 돌리는 것은 **소유자가 승인한 worktree + 별도 테스트 스키마(`cora_test_pN`)일 때만** 한다(권장 짝은 (가)-1 ∥ 이 계획 하나). 같은 `main` 폴더·같은 개발 DB에서 둘 이상이 `schema.prisma`를 고치지 않는다. **`prisma migrate dev`를 쓰지 않는다**(남의 미커밋 모델을 끌어넣고, 개발 DB에 먼저 적용된 마이그레이션이 있으면 drift로 DB 리셋을 묻는다). 마이그레이션 SQL은 손으로 쓰거나 `prisma migrate diff --from-migrations … --to-schema-datamodel …`로 만들고, **적용은 조율 세션이 정한 순서로 `prisma migrate deploy`로만** 한다(아래 "겹치는 파일").
 
 **구현 에이전트:** 코드를 쓰는 하위 에이전트는 **Sonnet 5.5, effort high**. 작업마다 구현 하나 + 검토 하나. 주 에이전트는 조율만 한다.
@@ -24,6 +26,7 @@
 | Task 1 Step 4 | **DB 쓰기(`yarn prisma migrate deploy`, `yarn test:db`)는 조율 세션 허락 뒤** | 마이그레이션 SQL·`prisma generate`·타입 검사·DB 없는 시험까지만 하고 다음 작업으로 간다. 허락이 나면 몰아서 돌린다 |
 | Task 4·11·12 | e2e·시뮬레이터용 서버(개발 DB) | 위와 같음. 시뮬레이터는 위젯 시험으로 대신하고 보고에 "시뮬레이터 못 봄" |
 | 부록 A | `webview_flutter` 추가 | **소유자 승인 전에는 하지 않는다.** 의존성을 먼저 추가하지 않는다 |
+| 계획 2(R4-2) | 블로그 RSS 사진 후보: 본인 확인 방식·사진 복사 허용(설계 소유자 질문 5·6), 새 패키지(`fast-xml-parser`·`undici`, 질문 7 — 기본은 들이지 않음), **실제 네이버 RSS 첫 호출(외부 호출 켜기, 계획 2 Task 7 Step 1)** | 이 계획에는 영향 없음. 계획 2 머리의 표를 따른다 |
 
 ## DB·마이그레이션 영향
 
@@ -48,6 +51,8 @@
 | `core/ui/swipe_deck/**`, 넘김 알림 `이유 남기기` | 11/23 후속 P3(속도·저장 큐)·P4(이유 남기기 제거) | Task 11은 `swipe_deck`을 고치지 않고 08 페이지·뷰모델에서만 다룬다. P4가 먼저 되면 짝 넘김의 이유 저장(Task 11)은 뺀다 |
 | `app/lib/features/featured_posts/**` | 7번 포트폴리오(미실행) | 7번이 실행될 때 한도 3과 `hidden`을 전제로 한다 |
 | `api/src/recommendations/card-details.*` | 7번 B5 | 7번이 브랜드 B5를 할 때 이 엔드포인트의 역할 검사를 넓힌다 |
+| `creator_profiles`(블로그 열), `featured-post-rules.ts`, `featured_posts/**` 화면, `core/browser/in_app_browser.dart`, `ops.service.ts`의 `clearCreatorText` | **계획 2(R4-2, 이 계획 뒤)** | 계획 2가 이 계획 위에 얹는다(확인 열 둘·`NAVER_BLOG`·`source_url` 마이그레이션 따로, 대표 게시물 화면에 줄 하나·표지 하나, `blog` 지울 때 확인 열도). 이 계획은 계획 2를 위해 미리 아무것도 더하지 않는다 |
+| `api/src/config/env.ts`, `integrations.module.ts`, `assert-no-fakes.spec.ts` | (가) C1(지금 고치는 중), 계획 2 T2(`BLOG_FEED_ADAPTER`) | 이 계획은 고치지 않는다. 계획 2는 (가) 커밋 뒤 |
 
 ## Global Constraints
 
@@ -358,10 +363,10 @@
 - [ ] **Step 1: 문서.** 위 개정 줄. 다른 묶음((가)·(다))이 같은 문서에 단 줄은 건드리지 않는다. `docs:` 커밋 하나.
 - [ ] **Step 2: 전체 시험.** `cd api && yarn lint && yarn tsc --noEmit && yarn jest`, 허락 뒤 `yarn test:db && yarn test:e2e`. `./scripts/gen-api.sh` 뒤 생성물에 변화 없음 확인. `cd app && flutter analyze && flutter test`.
 - [ ] **Step 3: 시뮬레이터 한 바퀴.** iPhone 15 Pro(A45ED678) 한 대, 가짜 어댑터 서버. 크리에이터: C1 전국 만들기 → 대표 게시물 3개 → 프로필 고치기(소개·블로그) → 08 짝 카드. 사장님: 둘러보기 카드 아래 탭 → 프로필 → 블로그 보기(앱 안) → 완료 → 제안하기(A5 열림까지). 라이트·다크·1.3배. `shots/final/`과 `shots/final/compare.md`(새 화면은 "캔버스 없음 — [제안] 문구 목록"으로).
-- [ ] **Step 4: 최종 보고.** `final-report.md`: 커밋 목록, Ruling 이행 여부, `[제안]` 문구 전체 목록(나중에 캔버스에 반영할 것), 못 한 확인, 조율 세션에 DB 반납 알림, push 여부를 소유자에게 묻는 한 줄.
+- [ ] **Step 4: 최종 보고.** `final-report.md`: 커밋 목록, Ruling 이행 여부(Ruling 1~19. 20~27은 계획 2), 계획 2가 기대는 인터페이스(머리 "작업 수와 다음 계획")가 그대로인지, `[제안]` 문구 전체 목록(나중에 캔버스에 반영할 것), 못 한 확인, 조율 세션에 DB 반납 알림, push 여부를 소유자에게 묻는 한 줄.
 - [ ] **Step 5: 커밋.** `git commit -m "docs: 11/23 회의 (나) 탐색·프로필 반영을 공통 모델과 관련 설계에 적고 진행 기록 마무리"`
 
-**완료 기준:** 전체 시험 통과 출력, 시뮬레이터 대조표, 최종 검토(opus) 통과.
+**완료 기준:** 전체 시험 통과 출력, 시뮬레이터 대조표, 최종 검토(opus) 통과. 이 계획의 완료는 R4-2를 포함하지 않는다(R4-2의 완료 기준은 계획 2 Task 7).
 
 ---
 
