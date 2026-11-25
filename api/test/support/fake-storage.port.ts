@@ -73,6 +73,15 @@ export class FakeStoragePort extends StoragePort {
         new AppError('VALIDATION_FAILED', '올릴 수 없는 파일 형식이에요.'),
       );
     }
+    // 실제 Storage는 이미 있는 객체에 서명 업로드 토큰을 주지 않는다(중복 오류). 다 올라간 파일을 다시 서명하는 경로를 시험하려고 흉내 낸다.
+    if (this.stats.has(path)) {
+      return Promise.reject(
+        new AppError(
+          'CONFLICT',
+          '이미 올라온 파일이 있어요. 이 판본을 그만두고 다시 올려 주세요.',
+        ),
+      );
+    }
     this.resumableUploads.push({ bucket, path, contentType });
     const { url, at } = this.fakeUrl(path, RESUMABLE_TTL_MS);
     return Promise.resolve({

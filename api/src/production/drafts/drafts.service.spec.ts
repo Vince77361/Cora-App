@@ -611,6 +611,44 @@ describe('DraftsService create/reissue/abandon/overview', () => {
     ).toBe('CONFLICT');
   });
 
+  it('does not sign again a file that is already fully uploaded and lists it as uploaded', async () => {
+    const t = build({ uploading: true });
+    const row = t.state.rows[0];
+    const file = row.pieces[0].files[0];
+    t.storage.markUploaded(file.path, file.sizeBytes, file.contentType);
+    const again = await t.service.reissueTokens(CREATOR, row.id);
+    expect(again.uploads).toEqual([]);
+    expect(again.uploadedFileIds).toEqual([file.id]);
+    expect(t.storage.resumableUploads).toEqual([]);
+  });
+
+  it('still signs a file that is only partly uploaded (not visible in storage yet)', async () => {
+    const t = build({ uploading: true });
+    const again = await t.service.reissueTokens(CREATOR, t.state.rows[0].id);
+    expect(again.uploads).toHaveLength(1);
+    expect(again.uploadedFileIds).toEqual([]);
+  });
+
+  it('refuses with 409, not 500, when an object that differs from the declaration already exists', async () => {
+    const big = build({ uploading: true });
+    const bigFile = big.state.rows[0].pieces[0].files[0];
+    big.storage.markUploaded(bigFile.path, 400_000_000, bigFile.contentType);
+    const bigRefusal = await refusal(
+      big.service.reissueTokens(CREATOR, big.state.rows[0].id),
+    );
+    expect(bigRefusal.code).toBe('CONFLICT');
+    const other = build({ uploading: true });
+    const file = other.state.rows[0].pieces[0].files[0];
+    other.storage.markUploaded(file.path, file.sizeBytes, 'image/png');
+    expect(
+      (
+        await refusal(
+          other.service.reissueTokens(CREATOR, other.state.rows[0].id),
+        )
+      ).code,
+    ).toBe('CONFLICT');
+  });
+
   it('refuses to reissue tokens after approval or while a direction revision is pending, but still lets the creator abandon', async () => {
     const approved = build({ uploading: true });
     const approvedId = approved.state.rows[0].id;

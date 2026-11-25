@@ -227,6 +227,7 @@ void main() {
                 'expiresAt': '2026-11-23T02:00:00.000Z',
               },
             ],
+            'uploadedFileIds': [],
           });
 
         final up = await _repo(fake).createVersion('col-1', const [
@@ -374,9 +375,13 @@ void main() {
           'draftId': 'draft-2',
           'version': 2,
           'uploads': [],
+          'uploadedFileIds': ['f1'],
         });
-      await _repo(fake2).reissueTokens('draft-2');
+      final again = await _repo(fake2).reissueTokens('draft-2');
       expect(fake2.requests.single.url.path, '/drafts/draft-2/upload-tokens');
+      // 이미 다 올라간 파일은 토큰 없이 id로만 온다.
+      expect(again.targets, isEmpty);
+      expect(again.uploadedFileIds, ['f1']);
     });
 
     test('contentTypeOfPath reads the extension the server chose', () {

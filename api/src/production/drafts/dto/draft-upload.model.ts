@@ -32,7 +32,16 @@ export class DraftUploadModel {
 
   @ApiProperty({
     type: [DraftUploadTargetModel],
-    description: '파일마다 하나. 편 순서, 편 안의 순서대로다.',
+    description:
+      '아직 올릴 파일마다 하나. 편 순서, 편 안의 순서대로다. 새 판본에서는 모든 파일이고, 토큰을 다시 받을 때는 이미 다 올라간 파일을 뺀다.',
   })
   uploads!: DraftUploadTargetModel[];
+
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description:
+      '토큰을 다시 받을 때 저장소가 선언한 크기·형식 그대로 가진 파일의 id. 이 파일은 다시 올리지 않고 제출(complete)만 하면 된다. 새 판본에서는 늘 빈 목록이다.',
+  })
+  uploadedFileIds!: string[];
 }

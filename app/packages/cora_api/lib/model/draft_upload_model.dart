@@ -14,13 +14,17 @@ class DraftUploadModel {
   /// Returns a new [DraftUploadModel] instance.
   DraftUploadModel({
     required this.draftId,
+    this.uploadedFileIds = const [],
     this.uploads = const [],
     required this.version,
   });
 
   String draftId;
 
-  /// 파일마다 하나. 편 순서, 편 안의 순서대로다.
+  /// 토큰을 다시 받을 때 저장소가 선언한 크기·형식 그대로 가진 파일의 id. 이 파일은 다시 올리지 않고 제출(complete)만 하면 된다. 새 판본에서는 늘 빈 목록이다.
+  List<String> uploadedFileIds;
+
+  /// 아직 올릴 파일마다 하나. 편 순서, 편 안의 순서대로다. 새 판본에서는 모든 파일이고, 토큰을 다시 받을 때는 이미 다 올라간 파일을 뺀다.
   List<DraftUploadTargetModel> uploads;
 
   /// 초안 판본 번호.
@@ -31,21 +35,26 @@ class DraftUploadModel {
       identical(this, other) ||
       other is DraftUploadModel &&
           other.draftId == draftId &&
+          _deepEquality.equals(other.uploadedFileIds, uploadedFileIds) &&
           _deepEquality.equals(other.uploads, uploads) &&
           other.version == version;
 
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
-      (draftId.hashCode) + (uploads.hashCode) + (version.hashCode);
+      (draftId.hashCode) +
+      (uploadedFileIds.hashCode) +
+      (uploads.hashCode) +
+      (version.hashCode);
 
   @override
   String toString() =>
-      'DraftUploadModel[draftId=$draftId, uploads=$uploads, version=$version]';
+      'DraftUploadModel[draftId=$draftId, uploadedFileIds=$uploadedFileIds, uploads=$uploads, version=$version]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
     json[r'draftId'] = this.draftId;
+    json[r'uploadedFileIds'] = this.uploadedFileIds;
     json[r'uploads'] = this.uploads;
     json[r'version'] = this.version;
     return json;
@@ -66,6 +75,10 @@ class DraftUploadModel {
             'Required key "DraftUploadModel[draftId]" is missing from JSON.');
         assert(json[r'draftId'] != null,
             'Required key "DraftUploadModel[draftId]" has a null value in JSON.');
+        assert(json.containsKey(r'uploadedFileIds'),
+            'Required key "DraftUploadModel[uploadedFileIds]" is missing from JSON.');
+        assert(json[r'uploadedFileIds'] != null,
+            'Required key "DraftUploadModel[uploadedFileIds]" has a null value in JSON.');
         assert(json.containsKey(r'uploads'),
             'Required key "DraftUploadModel[uploads]" is missing from JSON.');
         assert(json[r'uploads'] != null,
@@ -79,6 +92,11 @@ class DraftUploadModel {
 
       return DraftUploadModel(
         draftId: mapValueOfType<String>(json, r'draftId')!,
+        uploadedFileIds: json[r'uploadedFileIds'] is Iterable
+            ? (json[r'uploadedFileIds'] as Iterable)
+                .cast<String>()
+                .toList(growable: false)
+            : const [],
         uploads: DraftUploadTargetModel.listFromJson(json[r'uploads']),
         version: mapValueOfType<int>(json, r'version')!,
       );
@@ -138,6 +156,7 @@ class DraftUploadModel {
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
     'draftId',
+    'uploadedFileIds',
     'uploads',
     'version',
   };

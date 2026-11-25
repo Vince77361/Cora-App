@@ -37,6 +37,7 @@ interface UploadBody {
     token: string;
     expiresAt: string;
   }[];
+  uploadedFileIds: string[];
 }
 interface VersionBody {
   id: string;
@@ -341,6 +342,37 @@ describe('draft upload', () => {
     expect((await overview(id).expect(200)).body).toMatchObject({
       uploading: null,
     });
+  });
+
+  it('answers 200 without signing again when the file is already fully uploaded, and complete then succeeds', async () => {
+    const { id } = await guided();
+    const made = (await create(id).expect(201)).body as UploadBody;
+    expect(made.uploadedFileIds).toEqual([]);
+    // 마지막 조각까지 올라간 뒤(complete 전) 앱이 꺼졌다 돌아와 토큰을 다시 받는 경우.
+    storage.markUploaded(made.uploads[0].path, 30_000_000, 'video/mp4');
+    storage.resumableUploads.length = 0;
+    const again = (
+      await request(server)
+        .post(`/drafts/${made.draftId}/upload-tokens`)
+        .set(authCreator)
+        .expect(200)
+    ).body as UploadBody;
+    expect(again.uploads).toEqual([]);
+    expect(again.uploadedFileIds).toEqual([made.uploads[0].fileId]);
+    expect(storage.resumableUploads).toHaveLength(0);
+    await complete(made.draftId).expect(200);
+  });
+
+  it('answers 409 (not 500) when an object larger than declared already exists, and keeps the 300MB line at complete', async () => {
+    const { id } = await guided();
+    const made = (await create(id).expect(201)).body as UploadBody;
+    storage.markUploaded(made.uploads[0].path, 400_000_000, 'video/mp4');
+    const res = await request(server)
+      .post(`/drafts/${made.draftId}/upload-tokens`)
+      .set(authCreator)
+      .expect(409);
+    expect(codeOf(res)).toBe('CONFLICT');
+    await complete(made.draftId).expect(409);
   });
 
   it('refuses to reissue tokens after approval or while a direction revision is pending', async () => {

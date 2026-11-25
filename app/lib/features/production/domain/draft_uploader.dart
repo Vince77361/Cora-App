@@ -69,11 +69,17 @@ class DraftUpload {
     required this.draftId,
     required this.version,
     required this.targets,
+    this.uploadedFileIds = const [],
   });
 
   final String draftId;
   final int version;
+
+  /// 아직 올릴 파일. 토큰을 다시 받을 때는 이미 다 올라간 파일이 빠진다.
   final List<UploadTarget> targets;
+
+  /// 토큰을 다시 받을 때 서버가 선언한 크기·형식 그대로 가진 파일. 다시 올리지 않고 제출만 하면 된다.
+  final List<String> uploadedFileIds;
 }
 
 enum UploadState { running, paused, done, failed }

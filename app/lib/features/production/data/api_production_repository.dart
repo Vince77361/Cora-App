@@ -225,6 +225,7 @@ class ApiProductionRepository implements ProductionRepository {
   static DraftUpload _uploadFromModel(api.DraftUploadModel m) => DraftUpload(
     draftId: m.draftId,
     version: m.version,
+    uploadedFileIds: List.unmodifiable(m.uploadedFileIds),
     targets: List.unmodifiable([
       for (final u in m.uploads)
         UploadTarget(

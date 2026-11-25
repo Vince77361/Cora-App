@@ -622,12 +622,7 @@ export class DraftsService {
   private async assertUploaded(draft: DraftWithParts): Promise<void> {
     for (const piece of draft.pieces) {
       for (const file of piece.files) {
-        const stat = await this.storage.stat(DRAFTS_BUCKET, file.path);
-        if (
-          !stat ||
-          stat.sizeBytes !== file.sizeBytes ||
-          baseType(stat.contentType) !== file.contentType
-        ) {
+        if (!(await this.isFullyUploaded(file))) {
           throw new AppError('CONFLICT', NOT_UPLOADED_MESSAGE);
         }
       }
@@ -876,7 +871,7 @@ export class DraftsService {
     // 승인 뒤나 방향 수정 요청 중에는 마칠 수 없는 판본이라 새 토큰을 내주지 않는다. 버리는 길(abandon)은 막지 않는다.
     this.assertUploadable(collaboration.stage);
     await this.assertNoPendingRevision(collaboration.id);
-    return this.uploadsOf(draft);
+    return this.uploadsOf(draft, true);
   }
 
   async abandon(userId: string, draftId: string): Promise<void> {
@@ -1004,10 +999,19 @@ export class DraftsService {
   }
 
   // 파일마다 이어 올리기 토큰을 발급한다. 토큰은 응답에만 싣고 로그에 남기지 않는다.
-  private async uploadsOf(draft: DraftWithParts): Promise<DraftUploadModel> {
+  // skipUploaded(토큰 재발급)면 저장소가 선언한 크기·형식 그대로 가진 파일은 토큰을 주지 않고 uploadedFileIds로 알린다:
+  // Storage는 이미 있는 객체에 서명 업로드 주소를 만들어 주지 않고(중복 오류), 그 파일은 다시 올릴 필요도 없다.
+  // 크기나 형식이 다른 객체는 "올라감"으로 치지 않는다(300MB 방어선은 complete의 검사가 그대로 지킨다).
+  private async uploadsOf(
+    draft: DraftWithParts,
+    skipUploaded = false,
+  ): Promise<DraftUploadModel> {
     const files = draft.pieces.flatMap((p) => p.files);
-    const uploads = await Promise.all(
+    const entries = await Promise.all(
       files.map(async (file) => {
+        if (skipUploaded && (await this.isFullyUploaded(file))) {
+          return { fileId: file.id, upload: null };
+        }
         const target = await this.storage.createResumableUpload(
           DRAFTS_BUCKET,
           file.path,
@@ -1015,14 +1019,36 @@ export class DraftsService {
         );
         return {
           fileId: file.id,
-          path: file.path,
-          endpoint: target.endpoint,
-          token: target.token,
-          expiresAt: target.expiresAt.toISOString(),
+          upload: {
+            fileId: file.id,
+            path: file.path,
+            endpoint: target.endpoint,
+            token: target.token,
+            expiresAt: target.expiresAt.toISOString(),
+          },
         };
       }),
     );
-    return { draftId: draft.id, version: draft.version, uploads };
+    return {
+      draftId: draft.id,
+      version: draft.version,
+      uploads: entries.flatMap((e) => (e.upload ? [e.upload] : [])),
+      uploadedFileIds: entries.filter((e) => !e.upload).map((e) => e.fileId),
+    };
+  }
+
+  // complete가 보는 것과 같은 기준: 저장소의 실제 크기가 선언과 같고 형식이 같다.
+  private async isFullyUploaded(file: {
+    path: string;
+    sizeBytes: number;
+    contentType: string;
+  }): Promise<boolean> {
+    const stat = await this.storage.stat(DRAFTS_BUCKET, file.path);
+    return (
+      stat !== null &&
+      stat.sizeBytes === file.sizeBytes &&
+      baseType(stat.contentType) === file.contentType
+    );
   }
 
   // 버려진 판본의 파일 정리. 실패해도 요청은 성공이고, 남은 파일은 협업이 끝난 뒤 정리 작업이 지운다.

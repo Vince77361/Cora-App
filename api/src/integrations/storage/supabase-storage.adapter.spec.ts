@@ -228,4 +228,48 @@ describe('SupabaseStorageAdapter.createResumableUpload', () => {
       `https://x.test/storage/v1/upload/resumable/sign/drafts/c1/${encodeURIComponent('내 파일')}/a%20b.mp4`,
     );
   });
+
+  it('maps the already-exists failure of the signed upload url to CONFLICT, not INTERNAL', async () => {
+    const adapter = new SupabaseStorageAdapter('https://x.test', 'key');
+    (adapter as unknown as { client: unknown }).client = {
+      storage: {
+        from: () => ({
+          createSignedUploadUrl: () =>
+            Promise.resolve({
+              data: null,
+              error: {
+                statusCode: '409',
+                error: 'Duplicate',
+                message: 'The resource already exists',
+              },
+            }),
+        }),
+      },
+    };
+    expect(
+      await codeOf(
+        adapter.createResumableUpload('drafts', 'c1/p1/a.mp4', 'video/mp4'),
+      ),
+    ).toBe('CONFLICT');
+  });
+
+  it('keeps INTERNAL for other failures of the signed upload url', async () => {
+    const adapter = new SupabaseStorageAdapter('https://x.test', 'key');
+    (adapter as unknown as { client: unknown }).client = {
+      storage: {
+        from: () => ({
+          createSignedUploadUrl: () =>
+            Promise.resolve({
+              data: null,
+              error: { statusCode: '500', message: 'boom' },
+            }),
+        }),
+      },
+    };
+    expect(
+      await codeOf(
+        adapter.createResumableUpload('drafts', 'c1/p1/a.mp4', 'video/mp4'),
+      ),
+    ).toBe('INTERNAL');
+  });
 });

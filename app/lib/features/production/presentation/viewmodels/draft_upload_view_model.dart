@@ -470,6 +470,8 @@ class DraftUploadViewModel extends AsyncNotifier<DraftUploadState> {
 
   Future<void> _uploadAll(DraftUpload upload) async {
     final run = ++_run;
+    await _markAlreadyUploaded(upload);
+    if (!ref.mounted || run != _run) return;
     for (final target in upload.targets) {
       final path = _files[target.fileId];
       if (path == null || _done.contains(target.fileId)) continue;
@@ -507,6 +509,32 @@ class DraftUploadViewModel extends AsyncNotifier<DraftUploadState> {
       );
     }
     await _complete(upload.draftId);
+  }
+
+  /// 서버가 이미 다 올라갔다고 알린 파일(토큰 재발급 응답의 `uploadedFileIds`)은 다시 올리지 않는다. 끝난 것으로 적고
+  /// 진행률도 전체로 맞춘다. 서버는 이런 파일에 토큰을 주지 않으므로(저장소가 중복으로 거절) 올리려 해도 올릴 수 없다.
+  Future<void> _markAlreadyUploaded(DraftUpload upload) async {
+    final fresh = [
+      for (final id in upload.uploadedFileIds)
+        if (_files.containsKey(id) && !_done.contains(id)) id,
+    ];
+    if (fresh.isEmpty) return;
+    _done.addAll(fresh);
+    final s = state.value;
+    if (s != null) {
+      state = AsyncData(
+        s.copyWith(
+          sent: {
+            ...s.sent,
+            for (final id in fresh) id: s.total[id] ?? s.sent[id] ?? 0,
+          },
+        ),
+      );
+    }
+    await _sessions.write(
+      upload.draftId,
+      DraftUploadSession(version: upload.version, files: _files, done: _done),
+    );
   }
 
   Future<void> _complete(String draftId) async {

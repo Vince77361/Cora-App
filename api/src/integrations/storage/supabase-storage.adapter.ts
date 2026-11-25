@@ -55,6 +55,28 @@ function isNotFound(error: unknown): boolean {
   );
 }
 
+// Storage의 "이미 있음"(409 Duplicate). 상태 코드가 문자열·숫자로 오고 메시지로만 오는 경우도 있어 함께 본다.
+function isAlreadyExists(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const {
+    status,
+    statusCode,
+    message,
+    error: name,
+  } = error as {
+    status?: unknown;
+    statusCode?: unknown;
+    message?: unknown;
+    error?: unknown;
+  };
+  return (
+    String(status) === '409' ||
+    String(statusCode) === '409' ||
+    (typeof name === 'string' && /duplicate/i.test(name)) ||
+    (typeof message === 'string' && /already exists/i.test(message))
+  );
+}
+
 // 서명 업로드 토큰은 JWT이고 exp(초)가 만료다. 서버 시계를 쓰지 않고 Storage가 정한 만료를 그대로 믿는다.
 function expiryOfToken(token: string): Date | null {
   try {
@@ -182,6 +204,13 @@ export class SupabaseStorageAdapter extends StoragePort {
     const { data, error } = await this.storage()
       .from(bucket)
       .createSignedUploadUrl(path);
+    // 같은 경로에 객체가 이미 있으면 Storage가 중복 오류로 거절한다(서버 오류가 아니라 올리기 상태가 맞지 않는 것).
+    if (isAlreadyExists(error)) {
+      throw new AppError(
+        'CONFLICT',
+        '이미 올라온 파일이 있어요. 이 판본을 그만두고 다시 올려 주세요.',
+      );
+    }
     if (error || !data) {
       throw new AppError('INTERNAL', '파일 올릴 주소를 만들지 못했어요.');
     }
