@@ -10,7 +10,9 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-25-meeting-1123-discovery-profile-design.md` · 우선 규칙: `2026-11-11-collaboration-common-model.md`(단 이 설계가 고친 4·8·14·16장 줄은 설계가 우선, Task 12가 공통 모델에 옮김) · 관련: `2026-11-19-meeting-revision-design.md` 4·7장, `2026-11-11-portfolio-reels-bidding-design.md` B5
 
-**선행 조건:** 공통 기반, 2~6번, 가게 흐름 개정, 11/19 회의 반영, 네이버 가게 찾기가 `main`에 있다. 같은 날 (가) 협업 규칙·(다) 관리자 웹 계획이 따로 실행될 수 있다(아래 "겹치는 파일").
+**선행 조건:** 공통 기반, 2~6번, 가게 흐름 개정, 11/19 회의 반영, 네이버 가게 찾기가 `main`에 있다.
+
+**실행 방식(교차 검토 C-2):** 기본은 **직렬**이다. 같은 날 (가) 협업 규칙·(다) 관리자 웹 계획과 병렬로 돌리는 것은 **소유자가 승인한 worktree + 별도 테스트 스키마(`cora_test_pN`)일 때만** 한다(권장 짝은 (가)-1 ∥ 이 계획 하나). 같은 `main` 폴더·같은 개발 DB에서 둘 이상이 `schema.prisma`를 고치지 않는다. **`prisma migrate dev`를 쓰지 않는다**(남의 미커밋 모델을 끌어넣고, 개발 DB에 먼저 적용된 마이그레이션이 있으면 drift로 DB 리셋을 묻는다). 마이그레이션 SQL은 손으로 쓰거나 `prisma migrate diff --from-migrations … --to-schema-datamodel …`로 만들고, **적용은 조율 세션이 정한 순서로 `prisma migrate deploy`로만** 한다(아래 "겹치는 파일").
 
 **구현 에이전트:** 코드를 쓰는 하위 에이전트는 **Sonnet 5.5, effort high**. 작업마다 구현 하나 + 검토 하나. 주 에이전트는 조율만 한다.
 
@@ -30,6 +32,7 @@
   - `ALTER TABLE "creator_profiles" ALTER COLUMN "region_sido" DROP NOT NULL;`
   - `ALTER TABLE "creator_profiles" ADD COLUMN "bio" TEXT, ADD COLUMN "naver_blog_id" TEXT;`
   - `ALTER TABLE "creator_profiles" ADD CONSTRAINT "creator_profiles_region_check" CHECK (("nationwide" AND "region_sido" IS NULL AND "region_sigungu" IS NULL) OR (NOT "nationwide" AND "region_sido" IS NOT NULL));`
+- **SQL은 손으로 쓴다**(또는 `prisma migrate diff`로 만든 뒤 눈으로 고친다). `prisma migrate dev`는 쓰지 않는다(위 "실행 방식"). 폴더 이름의 시각은 (가)·(다) 마이그레이션과 **커밋 순서가 같게** 매긴다(병렬로 돌렸다면 합칠 때 이 폴더 이름을 조율 세션이 다시 매긴다).
 - additive(열 추가, NOT NULL 해제는 완화). 새 테이블 없음 → RLS 변경 없음. 직접 SQL에 `public.` 쓰지 않음. 기존 행은 모두 제약을 만족한다(nationwide false, 시·도 있음). 데이터를 지우거나 고치지 않는다(대표 게시물 4번째도 지우지 않음).
 - **`cora_test` 독점이 필요한 단계:** Task 1 Step 4(`test:db`), Task 3 Step 4(`test:db`), Task 4 Step 4(`test:e2e`), Task 12 Step 2(전체 `test:db`·`test:e2e`). 조율 세션이 허락한 시간에만, 다른 세션과 겹치지 않게.
 
@@ -40,7 +43,7 @@
 | `app/packages/cora_api/**`(생성물), `./scripts/gen-api.sh` | (가) 협업 규칙, (다) 관리자 웹 | 세 계획 모두 API를 바꾼다. **생성은 한 세션씩, 커밋 뒤 다음.** 시작 전 `git status`로 생성물의 미커밋 변경이 없는지 본다 |
 | `api/src/ops/commands/command-specs.ts`와 처리기 | (다) 관리자 웹 | Task 4가 한 항목만 더한다. 같은 시각에 고치지 않게 조율 세션이 순서를 정한다 |
 | `AppRoutes.storeOfferNew(creatorId)`와 `extra` 모양 | (가)(A5 납품일 칸) | 이 계획은 호출만 한다. (가)가 모양을 바꾸면 (가)가 세 호출부(저장함·월드컵·프로필)를 고친다 |
-| `api/prisma/schema.prisma`, `migrations/` | (가)(`OfferVersion` 납품일), (다) | 서로 다른 모델이라 내용은 안 겹치지만 **마이그레이션 타임스탬프 순서**가 커밋 순서와 같아야 한다. `migrate deploy` 전 조율 세션 확인 |
+| `api/prisma/schema.prisma`, `migrations/` | (가)-1(`OfferVersion` 납품일), (가)-2(`Conversation`·`Offer`·`Store`), (다)(`Operator` 등) | 서로 다른 모델이라 내용은 안 겹치지만 **마이그레이션 타임스탬프 순서**가 커밋 순서와 같아야 한다. **같은 폴더에서 둘 이상이 `schema.prisma`를 동시에 고치지 않는다.** `migrate dev` 금지, 적용은 조율 세션의 `migrate deploy`만. 병렬이면 worktree + 별도 테스트 스키마가 필수(소유자 승인) |
 | `core/ui/swipe_deck/**`, 넘김 알림 `이유 남기기` | 11/23 후속 P3(속도·저장 큐)·P4(이유 남기기 제거) | Task 11은 `swipe_deck`을 고치지 않고 08 페이지·뷰모델에서만 다룬다. P4가 먼저 되면 짝 넘김의 이유 저장(Task 11)은 뺀다 |
 | `app/lib/features/featured_posts/**` | 7번 포트폴리오(미실행) | 7번이 실행될 때 한도 3과 `hidden`을 전제로 한다 |
 | `api/src/recommendations/card-details.*` | 7번 B5 | 7번이 브랜드 B5를 할 때 이 엔드포인트의 역할 검사를 넓힌다 |
@@ -111,8 +114,8 @@
 
 - [ ] **Step 1: 실패하는 시험을 쓴다.** `creator-text-rules.spec.ts`: `it('trims the bio and turns blank into null')`, `it('rejects a bio over 100 characters')`, `it('rejects urls, emails and phone-like numbers in the bio')`, `it('accepts a bio with short numbers like 2 years')`, `it('lowercases the blog id and accepts letters digits dash underscore')`, `it('rejects a blog id with dots slashes or spaces')`, `it('builds the mobile blog url from the id')`. `creators.service.spec.ts`: `it('saves a nationwide creator with no sido or sigungu')`, `it('rejects sido together with nationwide')`, `it('still requires sido when not nationwide')`, `it('stores the sigungu trimmed and blank as null')`, `it('returns nationwide bio and blog id in the profile model')`. DB(`creator-profile-region.db-spec.ts`): `it('rejects a nationwide row that has a sido')`, `it('rejects a non-nationwide row without a sido')`, `it('keeps existing rows valid after the migration')`.
 - [ ] **Step 2: 실행해 실패를 본다.** `source ~/.nvm/nvm.sh && cd api && nvm use && yarn jest src/creators` → FAIL.
-- [ ] **Step 3: 구현.** 마이그레이션 SQL, 스키마, `yarn prisma generate`(DB 안 씀), DTO·모델·서비스·규칙 파일. 
-- [ ] **Step 4: 통과를 본다.** `yarn jest src/creators && yarn jest src/common src/recommendations src/applications src/stores && yarn lint && yarn tsc --noEmit`. **조율 세션 허락 뒤에만** `yarn prisma migrate deploy`(개발 DB)와 `yarn test:db test/db/creator-profile-region.db-spec.ts`.
+- [ ] **Step 3: 구현.** 마이그레이션 SQL(손으로 씀. `migrate dev` 금지), 스키마, `yarn prisma generate`(DB 안 씀), DTO·모델·서비스·규칙 파일.
+- [ ] **Step 4: 통과를 본다.** `yarn jest src/creators && yarn jest src/common src/recommendations src/applications src/stores && yarn lint && yarn tsc --noEmit`. **조율 세션 허락 뒤에만** `yarn prisma migrate deploy`(개발 DB. 적용은 조율 세션이 정한 순서로 한 번에)와 `yarn test:db test/db/creator-profile-region.db-spec.ts`.
 - [ ] **Step 5: 검토 → 커밋.** `git add api/prisma api/src/creators <타입 수정 파일> api/test/db/creator-profile-region.db-spec.ts && git commit -m "feat: 크리에이터 프로필에 전국·소개·블로그 아이디를 더하고 시·도를 전국일 때 비움"`
 
 **완료 기준:** 위 jest·lint·tsc 통과 출력, 검토 통과. DB 시험은 허락 뒤 통과 출력(허락 전이면 진행 기록에 "DB 시험 대기").
