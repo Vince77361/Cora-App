@@ -3,6 +3,7 @@ import { FeaturedPostKind, FeaturedPostSource } from '@prisma/client';
 
 // 가져와서 서버에 복사해 둔 게시물. 아직 대표 게시물이 아니라서 id와 순서가 없다.
 // 이 모양 그대로 PUT /creators/me/featured-posts의 새 게시물 항목으로 보내면 저장된다.
+// 인스타그램·블로그 가져오기가 함께 쓰므로 저장 규칙(featured-post-rules)이 있는 creators 모듈에 둔다.
 export class FeaturedPostDraftModel {
   @ApiProperty({ enum: FeaturedPostSource, enumName: 'FeaturedPostSource' })
   source!: FeaturedPostSource;
@@ -24,12 +25,16 @@ export class FeaturedPostDraftModel {
     type: String,
     nullable: true,
     maxLength: 40,
-    description: '인스타그램 글의 첫 줄(40자까지).',
+    description: '인스타그램 글의 첫 줄이나 블로그 글 제목(40자까지).',
   })
   caption!: string | null;
 
-  @ApiProperty({ description: '원본 인스타그램 게시물 ID.' })
-  instagramMediaId!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: '원본 인스타그램 게시물 ID. 블로그에서 가져왔으면 null.',
+  })
+  instagramMediaId!: string | null;
 
   @ApiProperty({
     type: String,

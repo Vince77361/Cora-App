@@ -12,6 +12,7 @@ import {
   FeaturedPostModel,
   MyFeaturedPostModel,
 } from './dto/featured-post.model';
+import { FeaturedPostDraftModel } from './dto/featured-post-draft.model';
 import { FeaturedPostsService } from './featured-posts.service';
 
 const USER = '11111111-1111-4111-8111-111111111111';
@@ -290,6 +291,22 @@ describe('FeaturedPostsService', () => {
       [3, false],
       [4, true],
     ]);
+  });
+
+  it('counts live featured posts including the hidden fourth', async () => {
+    expect(await service.countLive(USER)).toBe(0);
+    seedLegacyFour();
+    expect(await service.countLive(USER)).toBe(4);
+  });
+
+  it('documents the draft instagram media id as nullable for blog drafts', () => {
+    const meta = Reflect.getMetadata(
+      'swagger/apiModelProperties',
+      FeaturedPostDraftModel.prototype,
+      'instagramMediaId',
+    ) as { nullable?: boolean; type?: unknown };
+    expect(meta.nullable).toBe(true);
+    expect(meta.type).toBe(String);
   });
 
   it('keeps the first post copy unchanged', async () => {

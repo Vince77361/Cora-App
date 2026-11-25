@@ -15,7 +15,7 @@ import {
 } from '../integrations/instagram/instagram.port';
 import { StoragePort } from '../integrations/storage/storage.port';
 import { UsersService } from '../users/users.service';
-import { FeaturedPostDraftModel } from './dto/featured-post-draft.model';
+import { FeaturedPostDraftModel } from '../creators/dto/featured-post-draft.model';
 import { InstagramConnectionModel } from './dto/instagram-connection.model';
 import { InstagramPostModel } from './dto/instagram-post.model';
 import { InstagramRepository } from './instagram.repository';

@@ -47,6 +47,16 @@ export class FeaturedPostsService {
     return firstLine(text);
   }
 
+  // 블로그 글 제목에서 카드에 쓸 한 줄을 뽑는다(인스타와 같은 규칙: 첫 줄, 40자까지).
+  captionFromBlogTitle(title: string): string | null {
+    return firstLine(title);
+  }
+
+  // 살아 있는 대표 게시물 수(한도를 넘어 숨겨진 것 포함). 가져오기가 남은 칸(한도 − 이 수)을 계산한다.
+  async countLive(userId: string): Promise<number> {
+    return (await this.posts.listLive(userId)).length;
+  }
+
   // 본인에게는 살아 있는 행 전부. 한도 3으로 줄기 전에 네 개를 저장한 사람의 4번째는 hidden으로 내려 앱이 "남에게 안 보임"을 알린다.
   async listMine(userId: string): Promise<MyFeaturedPostModel[]> {
     await this.assertCreator(userId);
