@@ -261,17 +261,19 @@
 ### Task 8: 앱 — 사장님의 크리에이터 프로필 화면(B5)과 앱 안 브라우저 포트
 
 **Files:**
-- Create: `app/lib/core/browser/in_app_browser.dart`, `app/lib/features/creator_public_profile/{data,domain,presentation/{pages,viewmodels}}/…`, `creator_public_profile_text.dart`
+- Create: `app/lib/core/browser/in_app_browser.dart`, `app/lib/core/browser/openable_link.dart`(`openableLink`을 옮겨 옴), `app/lib/features/creator_public_profile/{data,domain,presentation/{pages,viewmodels}}/…`, `creator_public_profile_text.dart`
+- Modify: `app/lib/features/collaboration/presentation/link_launcher.dart`(`openableLink` 정의를 지우고 `export 'package:…/core/browser/openable_link.dart';` 한 줄. `ExternalLinkLauncher`는 그대로. 이 파일을 쓰는 세 화면은 고치지 않는다)
 - Modify: `app/lib/core/navigation/{app_routes,app_router}.dart`(`/store/creators/:id`, `AppRoutes.storeCreator(id)`)
-- Test: `app/test/core/browser/in_app_browser_test.dart`, `app/test/features/creator_public_profile/…`
+- Test: `app/test/core/browser/in_app_browser_test.dart`, `app/test/core/browser/openable_link_test.dart`, `app/test/features/creator_public_profile/…`
 
 **Interfaces:**
 - `abstract class InAppBrowser { Future<bool> open(Uri url); }`, `UrlLauncherInAppBrowser`(`launchUrl(url, mode: LaunchMode.inAppBrowserView)`, 예외·false → false), `inAppBrowserProvider`. 시험용 `FakeInAppBrowser`(연 주소 기록, 결과 지정).
-- `allowedBlogUrl(String? raw): Uri?` — `https`이고 호스트가 정확히 `m.blog.naver.com`이고 경로가 한 마디일 때만.
+- `openableLink(String? raw): Uri?`는 `core/browser/openable_link.dart`로 **옮긴다**(내용은 그대로: http·https만). 기존 `link_launcher.dart`는 이를 다시 내보내 세 화면의 import가 그대로 동작한다. `ExternalLinkLauncher`는 옮기지 않는다(설계 Ruling 19).
+- `allowedBlogUrl(String? raw): Uri?` — `openableLink`를 먼저 통과시킨 뒤 `https`이고 호스트가 정확히 `m.blog.naver.com`이고 경로가 한 마디일 때만.
 - 뷰모델 `CreatorPublicProfileViewModel`(`AsyncNotifier`, family: creatorId). 404는 별도 상태.
 - 화면: 설계 4.3 순서·문구 그대로. `제안하기` → `AppRoutes.storeOfferNew(creatorId)`(저장함의 `_offerArgs`와 같은 `extra` 모양 — 필요하면 저장함의 함수를 공용으로 옮긴다).
 
-- [ ] **Step 1: 실패하는 시험.** 포트: `it('opens only https m.blog.naver.com urls')`, `it('returns false when launching throws')`. 뷰모델: `it('loads the profile')`, `it('exposes not found for a 404')`, `it('retries after a failure')`. 페이지(라이트·다크): `it('shows name handle region tags bio and three posts')`, `it('shows 전국 for a nationwide creator')`, `it('shows the empty bio text')`, `it('hides the posts section when there are none')`, `it('opens the blog in the in-app browser')`, `it('shows an error when the blog cannot open')`, `it('opens the offer screen with the creator filled in')`, `it('has no performance numbers on screen')`, `it('lays out without overflow at text scale 1.3 with a 100 character bio')`, `it('labels each post for screen readers')`.
+- [ ] **Step 1: 실패하는 시험.** 포트: `it('opens only https m.blog.naver.com urls')`, `it('returns false when launching throws')`. 옮긴 검사: `it('accepts http and https links and rejects other schemes')`(옮기기 전 시험이 있으면 그대로 옮긴다), `it('still lets the collaboration link launcher export openableLink')`, `it('rejects a blog url that passes openableLink but is not m.blog.naver.com')`. 뷰모델: `it('loads the profile')`, `it('exposes not found for a 404')`, `it('retries after a failure')`. 페이지(라이트·다크): `it('shows name handle region tags bio and three posts')`, `it('shows 전국 for a nationwide creator')`, `it('shows the empty bio text')`, `it('hides the posts section when there are none')`, `it('opens the blog in the in-app browser')`, `it('shows an error when the blog cannot open')`, `it('opens the offer screen with the creator filled in')`, `it('has no performance numbers on screen')`, `it('lays out without overflow at text scale 1.3 with a 100 character bio')`, `it('labels each post for screen readers')`.
 - [ ] **Step 2~3: 실패 → 구현.** `flutter test test/core/browser test/features/creator_public_profile`
 - [ ] **Step 4: 통과.** `flutter analyze && flutter test`.
 - [ ] **Step 5: 시뮬레이터.** 라우트로 직접 열어(진입점은 Task 9) 프로필 — 일반·전국·소개 없음·게시물 없음·404, `블로그 보기`가 앱 안(SFSafariViewController)에서 열리고 "완료"로 돌아오는 것 — 라이트·다크·1.3배. `shots/task8/`.
