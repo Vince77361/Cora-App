@@ -48,6 +48,8 @@ class ApiReceivedOffersRepository implements ReceivedOffersRepository {
       throw ReceivedOffersFailure(
         conflict: e.isConflict || (e.isStaleVersion && e.latestVersion == null),
         staleVersion: e.isStaleVersion ? e.latestVersion : null,
+        // 409의 서버 문구는 화면에 그대로 보인다(예: 납품일이 너무 가까워 수락할 수 없어요).
+        message: e.isConflict ? e.message : null,
       );
     }
   }
@@ -57,7 +59,9 @@ class ApiReceivedOffersRepository implements ReceivedOffersRepository {
     store: summaryFromWire(m.store),
     storeIntro: m.storeIntro,
     bestShootingTime: m.bestShootingTime,
-    terms: offerTermsFromWire(m.terms),
+    terms: offerTermsFromWire(
+      m.terms,
+    ).withDeliveryDueDate(deliveryDateFromWire(m.deliveryDueDate)),
     view: switch (m.view) {
       api.OfferView.ACCEPTED => OfferView.accepted,
       api.OfferView.DECLINED => OfferView.declined,

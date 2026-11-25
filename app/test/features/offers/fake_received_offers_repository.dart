@@ -52,6 +52,9 @@ class FakeReceivedOffersRepository implements ReceivedOffersRepository {
 
   /// true이면 수락·거절·되돌리기가 서버에서 409를 받는다(그사이 [newOffers]는 그대로 둔다).
   bool conflictOnAnswer = false;
+
+  /// 설정하면 [conflictOnAnswer]의 409가 이 서버 문구를 싣는다.
+  String? conflictMessage;
   bool failAnswer = false;
 
   /// 설정하면 수락이 `STALE_VERSION`(이 번호가 최신 판본)으로 막히고, 그 뒤 [fetchNew]는 [afterStale]를 준다.
@@ -74,7 +77,9 @@ class FakeReceivedOffersRepository implements ReceivedOffersRepository {
   }
 
   void _check() {
-    if (conflictOnAnswer) throw const ReceivedOffersFailure(conflict: true);
+    if (conflictOnAnswer) {
+      throw ReceivedOffersFailure(conflict: true, message: conflictMessage);
+    }
     if (failAnswer) throw const ReceivedOffersFailure();
   }
 

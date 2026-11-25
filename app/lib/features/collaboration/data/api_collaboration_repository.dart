@@ -107,7 +107,11 @@ class ApiCollaborationRepository implements CollaborationRepository {
     },
     counterpartName: m.counterpart.name,
     counterpartPhotoUrl: m.counterpart.photoUrl,
-    terms: m.terms == null ? null : offerTermsFromWire(_offerTermsOf(m.terms!)),
+    terms: m.terms == null
+        ? null
+        : offerTermsFromWire(
+            _offerTermsOf(m.terms!),
+          ).withDeliveryDueDate(deliveryDateFromWire(m.terms!.deliveryDueDate)),
     title: m.title,
     campaign: m.campaign == null
         ? null
@@ -206,8 +210,8 @@ class ApiCollaborationRepository implements CollaborationRepository {
   );
 }
 
-/// 협업의 조건은 오퍼 조건에 합의한 납품일(deliveryDueDate)이 더해진 모양이다. 납품일은 이 화면들이 아직 읽지 않아
-/// 공통 변환(offerTermsFromWire)에 넘기려고 오퍼 조건 필드만 옮긴다.
+/// 협업의 조건은 오퍼 조건에 합의한 납품일(deliveryDueDate)이 더해진 모양이다. 공통 변환(offerTermsFromWire)에
+/// 넘기려고 오퍼 조건 필드만 옮기고, 납품일은 부르는 쪽이 따로 읽어 얹는다.
 api.OfferTermsModel _offerTermsOf(api.CollaborationTermsModel t) =>
     api.OfferTermsModel(
       format: t.format,

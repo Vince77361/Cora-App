@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cora/features/offers/data/api_received_offers_repository.dart';
 import 'package:cora/features/offers/domain/received_offers_repository.dart';
 import 'package:cora_api/api.dart' as api;
@@ -59,4 +61,69 @@ void main() {
       );
     },
   );
+
+  test('reads the agreed delivery date of a received offer', () async {
+    api.OfferTermsModel terms() => api.OfferTermsModel(
+      fixedCash: 0,
+      format: api.ContentFormat.REELS,
+      maxCashBurden: 0,
+      perViewCap: null,
+      pieces: 1,
+      settlementMethod: api.SettlementMethod.NONE,
+      usageRights: api.UsageRights.STORE_REPOST_3M,
+      viewRatePerThousand: null,
+      voucherName: '식사권',
+      voucherPeople: 2,
+      voucherValue: 40000,
+    );
+    api.ReceivedOfferModel offer(String? date) => api.ReceivedOfferModel(
+      bestShootingTime: null,
+      canUndoDecline: false,
+      collaborationId: null,
+      deliveryDueDate: date,
+      id: 'o1',
+      myTurn: true,
+      needsInstagram: false,
+      receivedAt: DateTime.utc(2026, 11, 20),
+      store: api.StoreSummaryModel(
+        category: null,
+        coverPhotoUrl: null,
+        defaultTerms: terms(),
+        id: 's1',
+        industry: api.IndustryCategory.FOOD_CAFE,
+        name: '한그릇 라멘',
+        neighborhood: '성수동',
+        regionSido: '서울특별시',
+        regionSigungu: '성동구',
+      ),
+      storeIntro: null,
+      terms: terms(),
+      version: 1,
+      view: api.OfferView.WAITING,
+    );
+    final fake = FakeHttpClient()
+      ..body = jsonEncode([offer('2026-12-20').toJson(), offer(null).toJson()]);
+
+    final rows = await _repo(fake).fetchNew();
+
+    expect(rows[0].terms.deliveryDueDate, DateTime(2026, 12, 20));
+    expect(rows[1].terms.deliveryDueDate, isNull);
+  });
+
+  test('keeps the server message of a refused accept', () async {
+    const message = '납품일이 너무 가까워 수락할 수 없어요. 날짜를 바꿔 다시 제안해 주세요.';
+    final fake = FakeHttpClient()
+      ..statusCode = 409
+      ..body =
+          '{"error":{"code":"CONFLICT","message":"$message","details":null}}';
+
+    await expectLater(
+      _repo(fake).accept('o1', 1),
+      throwsA(
+        isA<ReceivedOffersFailure>()
+            .having((f) => f.conflict, 'conflict', isTrue)
+            .having((f) => f.message, 'message', message),
+      ),
+    );
+  });
 }

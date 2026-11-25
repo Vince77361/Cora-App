@@ -588,6 +588,11 @@ class _Loaded extends ConsumerWidget {
         value: usageRightsLabel(terms.usageRights),
         changed: changed(ProposalField.usageRights),
       ),
+      TermsRow(
+        label: ReviewSendPage.deliveryLabel,
+        value: deliveryDateLabel(terms.deliveryDueDate),
+        changed: changed(ProposalField.deliveryDueDate),
+      ),
       if (byCreator) ...[
         TermsRow(
           label: ProposalDetailPage.ideaLabel,

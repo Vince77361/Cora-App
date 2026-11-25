@@ -35,6 +35,10 @@ class StorePaymentPage extends ConsumerStatefulWidget {
   static const viewPay = '조회수 수당 (최대)';
   static const fee = '서비스 수수료';
   static const total = '지금 결제할 금액';
+
+  /// 결제 내역 위의 안내. 날짜가 있을 때만 쓴다.
+  static String deliveryNote(DateTime date) =>
+      '납품일 ${deliveryDateLabel(date)} · 지나도 콘텐츠가 없으면 전액 돌려드려요';
   static const methodGroup = '결제 수단';
   static const methods = paymentMethodLabels;
   static const escrowNote =
@@ -220,8 +224,24 @@ class _Content extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
           child: _Title(quote: quote),
         ),
+        if (state.deliveryDueDate != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+            child: Semantics(
+              container: true,
+              child: Text(
+                StorePaymentPage.deliveryNote(state.deliveryDueDate!),
+                style: CoraTextStyles.meta.copyWith(color: context.colors.text),
+              ),
+            ),
+          ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            state.deliveryDueDate == null ? 20 : 12,
+            16,
+            0,
+          ),
           child: _Breakdown(quote: quote),
         ),
         Padding(

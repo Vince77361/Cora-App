@@ -131,6 +131,7 @@ class OfferTerms {
     this.pieces = 1,
     required this.reward,
     this.usageRights = UsageRights.storeRepost3m,
+    this.deliveryDueDate,
   });
 
   final ContentFormat format;
@@ -139,6 +140,11 @@ class OfferTerms {
   final int pieces;
   final Reward reward;
   final UsageRights usageRights;
+
+  /// 합의 납품일(한국 날짜, 시각 없이 연·월·일만 뜻한다). 비어 있으면 `결제 후 14일 안`이다.
+  /// 판본 하나의 값이라 가게의 모집 조건에는 없다. 서버는 판본을 낼 때 이 값이 비었는지 안 보냈는지를
+  /// 다르게 읽으므로(비움 = 14일, 안 보냄 = 앞 판본 값), 보내는 쪽은 늘 이 값을 그대로 싣는다.
+  final DateTime? deliveryDueDate;
 
   /// 블로그 글은 조회수를 셀 수 없어 조회수 수당을 쓸 수 없다(공통 모델).
   bool get viewPayAllowed => format != ContentFormat.blog;
@@ -153,6 +159,19 @@ class OfferTerms {
     pieces: pieces ?? this.pieces,
     reward: reward ?? this.reward,
     usageRights: usageRights ?? this.usageRights,
+    deliveryDueDate: deliveryDueDate,
+  );
+
+  /// 납품일만 바꾼 조건. [date]가 null이면 `결제 후 14일 안`으로 돌린다([copyWith]는 null을 "그대로"로
+  /// 읽어서 비우는 길이 따로 필요하다).
+  OfferTerms withDeliveryDueDate(DateTime? date) => OfferTerms(
+    format: format,
+    pieces: pieces,
+    reward: reward,
+    usageRights: usageRights,
+    deliveryDueDate: date == null
+        ? null
+        : DateTime(date.year, date.month, date.day),
   );
 
   @override
@@ -161,8 +180,10 @@ class OfferTerms {
       other.format == format &&
       other.pieces == pieces &&
       other.reward == reward &&
-      other.usageRights == usageRights;
+      other.usageRights == usageRights &&
+      other.deliveryDueDate == deliveryDueDate;
 
   @override
-  int get hashCode => Object.hash(format, pieces, reward, usageRights);
+  int get hashCode =>
+      Object.hash(format, pieces, reward, usageRights, deliveryDueDate);
 }

@@ -27,6 +27,9 @@ String offerRewardHeadline(Reward reward) {
   return parts.isEmpty ? '없음' : parts.join(' + ');
 }
 
+/// 보상 아래 한 줄: `납품일 12월 20일까지`.
+String offerDeliveryLine(DateTime date) => '납품일 ${deliveryDateLabel(date)}';
+
 /// 카드의 `{보상 요약}. {가게 소개}`. 조회수 수당이 있으면 그 줄(`1,000회당 2,000원, 최대 60,000원`)을,
 /// 없으면 식사권 한 줄을 쓴다(제목에는 식사권 이름과 인원만 있다). 요약할 것이 없으면(고정 현금만이면
 /// 제목이 이미 금액을 말한다) 소개만 쓴다.

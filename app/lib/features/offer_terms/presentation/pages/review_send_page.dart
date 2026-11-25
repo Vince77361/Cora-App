@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/navigation/app_routes.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_text_styles.dart';
+import '../../../../core/time/clock.dart';
+import '../../../../core/time/kst.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_secondary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
@@ -22,6 +24,7 @@ import '../../../negotiation/presentation/terms_text.dart'
 import '../brand_proposal_copy.dart';
 import '../offer_terms_text.dart';
 import '../viewmodels/proposal_draft_view_model.dart';
+import '../widgets/delivery_date_sheet.dart';
 import '../widgets/terms_summary.dart';
 import '../widgets/usage_rights_sheet.dart';
 
@@ -59,6 +62,7 @@ class ReviewSendPage extends ConsumerStatefulWidget {
   static const fixedCashLabel = '고정 현금';
   static const viewPayLabel = '조회수 수당';
   static const usageRightsLabel = '사용권';
+  static const deliveryLabel = '납품일';
   static const burdenLabel = '최대 현금 부담';
   static const none = '없음';
   static const editLabel = '고치기';
@@ -128,6 +132,19 @@ class _ReviewSendPageState extends ConsumerState<ReviewSendPage> {
         .setUsageRights(picked);
   }
 
+  /// `납품일` 줄을 눌렀다: 달력 시트에서 날짜를 고르거나 `결제 후 14일 안`으로 되돌린다. 오늘은 한국 날짜로 센다.
+  Future<void> _pickDeliveryDate(OfferTerms terms) async {
+    final picked = await showDeliveryDateSheet(
+      context,
+      today: kstDate(ref.read(clockProvider).now()),
+      selected: terms.deliveryDueDate,
+    );
+    if (picked == null || !mounted) return;
+    ref
+        .read(proposalDraftViewModelProvider(widget.target).notifier)
+        .setDeliveryDueDate(picked.date);
+  }
+
   /// 크리에이터가 조회수 수당이 켜진 제안을 보내려는데 인스타그램 연동이 없다. 서버 `needsInstagram`과 같은
   /// 규칙이다: 릴스와 카드뉴스의 조회수 수당만 연동으로 조회수를 읽는다(쇼츠와 블로그는 아니다). 연동을
   /// 읽는 중이거나 읽지 못했으면 막지 않는다(서버가 보낼 때 다시 확인한다).
@@ -188,6 +205,7 @@ class _ReviewSendPageState extends ConsumerState<ReviewSendPage> {
         failedMessage: _failedMessage,
         onSend: () => _send(draft.value!),
         onPickUsageRights: () => _pickUsageRights(draft.value!),
+        onPickDeliveryDate: () => _pickDeliveryDate(draft.value!),
         onEdit: () => Navigator.of(context).maybePop(),
         needsInstagram: _needsInstagram(draft.value!),
         onConnect: _connectInstagram,
@@ -239,6 +257,7 @@ class _Body extends StatelessWidget {
     required this.failedMessage,
     required this.onSend,
     required this.onPickUsageRights,
+    required this.onPickDeliveryDate,
     required this.onEdit,
     required this.needsInstagram,
     required this.onConnect,
@@ -254,6 +273,7 @@ class _Body extends StatelessWidget {
   final String? failedMessage;
   final VoidCallback onSend;
   final VoidCallback onPickUsageRights;
+  final VoidCallback onPickDeliveryDate;
   final VoidCallback onEdit;
 
   /// 인스타그램 연동이 필요해 보내기 버튼 자리에 `연동하기`가 보인다.
@@ -334,6 +354,13 @@ class _Body extends StatelessWidget {
               value: usageRightsLabel(terms.usageRights),
               onTap: onPickUsageRights,
             ),
+            // 판본마다 정하는 값이라 모집 조건(공개 모집)에는 없다.
+            if (!_recruit)
+              TermsRow(
+                label: ReviewSendPage.deliveryLabel,
+                value: deliveryDateLabel(terms.deliveryDueDate),
+                onTap: onPickDeliveryDate,
+              ),
             TermsRow(
               label: ReviewSendPage.burdenLabel,
               value: wonExact(burden),

@@ -15,15 +15,23 @@ abstract class ReceivedOffersRepository {
   Future<void> undoDecline(String id);
 }
 
-/// 서버에 닿지 못했거나 서버가 거절했다. 서버 응답의 문구는 담지 않는다.
+/// 서버에 닿지 못했거나 서버가 거절했다. 409(이미 처리됐거나 수락할 수 없는 오퍼)만 서버가 화면에 보이라고 보낸
+/// 문구를 [message]에 담는다.
 class ReceivedOffersFailure implements Exception {
-  const ReceivedOffersFailure({this.conflict = false, this.staleVersion});
+  const ReceivedOffersFailure({
+    this.conflict = false,
+    this.staleVersion,
+    this.message,
+  });
 
   /// 서버가 409로 답했다(이미 처리된 오퍼).
   final bool conflict;
 
   /// 수락하려던 판본이 최신이 아니다(409 `STALE_VERSION`). 서버가 알려 준 최신 판본 번호다.
   final int? staleVersion;
+
+  /// 409에 서버가 실어 보낸 문구(예: 납품일이 너무 가까워 수락할 수 없어요). 없으면 화면이 일반 문구를 쓴다.
+  final String? message;
 
   @override
   String toString() =>

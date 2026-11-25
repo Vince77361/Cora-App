@@ -98,6 +98,8 @@ void main() {
         'perView': {'ratePerThousand': 2000, 'cap': 60000},
       },
       'usageRights': 'STORE_REPOST_3M',
+      // 서버는 비운 값과 보내지 않은 값을 다르게 읽는다: 날짜가 없으면 null을 명시해 보낸다(결제 후 14일).
+      'deliveryDueDate': null,
       'idea': '손만 찍어요',
       'principles': ['얼굴출연없음'],
       'seriesId': 'series-1',
@@ -123,6 +125,54 @@ void main() {
       expect(body['principles'], isEmpty);
     },
   );
+
+  test(
+    'sends the chosen delivery date as a plain date with a new proposal',
+    () async {
+      final fake = FakeHttpClient()
+        ..statusCode = 201
+        ..body = '{"offerId":"o1","version":2}';
+
+      await _repo(fake).sendToStore(
+        's1',
+        CounterProposal(
+          terms: _terms.withDeliveryDueDate(DateTime(2026, 12, 5)),
+        ),
+      );
+
+      final body =
+          jsonDecode((fake.requests.single as http.Request).body)
+              as Map<String, dynamic>;
+      expect(body['deliveryDueDate'], '2026-12-05');
+    },
+  );
+
+  test('sends the date of the draft with every next version', () async {
+    final fake = FakeHttpClient()
+      ..body =
+          '{"id":"v","offerId":"o1","version":3,"author":"CREATOR","createdAt":"2026-11-13T00:00:00.000Z"}';
+
+    await _repo(fake)
+        .sendVersion(
+          'o1',
+          CounterProposal(
+            terms: _terms.withDeliveryDueDate(DateTime(2026, 12, 20)),
+          ),
+        )
+        .catchError((_) {});
+    await _repo(fake)
+        .sendVersion('o1', const CounterProposal(terms: _terms))
+        .catchError((_) {});
+
+    final bodies = [
+      for (final r in fake.requests)
+        jsonDecode((r as http.Request).body) as Map<String, dynamic>,
+    ];
+    expect(bodies[0]['deliveryDueDate'], '2026-12-20');
+    // 비운 날짜는 키를 빼는 것이 아니라 null이다(빼면 서버가 앞 판본의 날짜를 이어 쓴다).
+    expect(bodies[1].containsKey('deliveryDueDate'), isTrue);
+    expect(bodies[1]['deliveryDueDate'], isNull);
+  });
 
   test('keeps the server message of a rejected send', () async {
     final fake = FakeHttpClient()

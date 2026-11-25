@@ -10,6 +10,8 @@ import '../../../../core/navigation/cora_transitions.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
+import '../../../../core/time/clock.dart';
+import '../../../../core/time/kst.dart';
 import '../../../../core/ui/cora_network_photo.dart';
 import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_pressable.dart';
@@ -17,6 +19,8 @@ import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../offer_terms/domain/offer_terms.dart';
 import '../../../offer_terms/domain/proposal_draft.dart';
+import '../../../offer_terms/presentation/offer_terms_text.dart';
+import '../../../offer_terms/presentation/widgets/delivery_date_sheet.dart';
 import '../../../offer_terms/presentation/pages/reward_budget_page.dart';
 import '../../../offer_terms/presentation/pages/review_send_page.dart';
 import '../../../offer_terms/presentation/viewmodels/proposal_draft_view_model.dart';
@@ -226,6 +230,19 @@ class _BodyState extends ConsumerState<_Body> {
     if (picked != null) _vm.setPrinciples(picked);
   }
 
+  /// `납품일` 칸을 눌렀다: F2와 같은 달력 시트다. 오늘은 한국 날짜로 센다.
+  Future<void> _pickDeliveryDate() async {
+    final picked = await showDeliveryDateSheet(
+      context,
+      today: kstDate(ref.read(clockProvider).now()),
+      selected: widget.terms.deliveryDueDate,
+    );
+    if (picked == null || !mounted) return;
+    ref
+        .read(proposalDraftViewModelProvider(widget.target).notifier)
+        .setDeliveryDueDate(picked.date);
+  }
+
   Future<void> _addSeries() => showSeriesAddSheet(
     context,
     initialFormat: widget.terms.format,
@@ -334,6 +351,15 @@ class _BodyState extends ConsumerState<_Body> {
                         ),
                       ],
                     ),
+                  ),
+                ),
+                // 표현 원칙 아래의 같은 칸: 이 제안이 합의되면 지켜야 할 납품일(비우면 결제 후 14일).
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: _ValueTile(
+                    label: ReviewSendPage.deliveryLabel,
+                    value: deliveryDateLabel(terms.deliveryDueDate),
+                    onTap: _pickDeliveryDate,
                   ),
                 ),
               ],

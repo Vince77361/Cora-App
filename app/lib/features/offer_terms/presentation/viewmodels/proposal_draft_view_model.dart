@@ -60,7 +60,10 @@ class ProposalDraftViewModel extends AsyncNotifier<OfferTerms> {
       BrandProposalTarget(:final startTerms) => startTerms,
       _ => null,
     };
-    final start = given ?? store?.defaultTerms ?? config.defaultTerms;
+    var start = given ?? store?.defaultTerms ?? config.defaultTerms;
+    // 끝난 협업의 조건으로 다시 보내는 새 오퍼는 지난 납품일을 이어받지 않는다(이미 지난 날짜일 수 있다).
+    // 다음 판본(사장님의 답, 크리에이터의 역제안)은 앞 판본의 날짜에서 시작한다.
+    if (target is NewOfferTarget) start = start.withDeliveryDueDate(null);
     _remember(start.reward);
     return start;
   }
@@ -171,5 +174,12 @@ class ProposalDraftViewModel extends AsyncNotifier<OfferTerms> {
     final terms = _terms;
     if (terms == null) return;
     _set(terms.copyWith(usageRights: rights));
+  }
+
+  /// 합의 납품일을 정한다. null이면 `결제 후 14일 안`으로 돌아간다.
+  void setDeliveryDueDate(DateTime? date) {
+    final terms = _terms;
+    if (terms == null) return;
+    _set(terms.withDeliveryDueDate(date));
   }
 }

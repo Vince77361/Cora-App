@@ -51,6 +51,7 @@ class ApiCounterProposalRepository implements CounterProposalRepository {
         format: formatToWire(proposal.terms.format),
         reward: rewardToWire(proposal.terms.reward),
         usageRights: usageRightsToWire(proposal.terms.usageRights),
+        deliveryDueDate: deliveryDateToWire(proposal.terms.deliveryDueDate),
         idea: _idea(proposal),
         principles: proposal.principles,
         seriesId: proposal.seriesId,
@@ -69,6 +70,8 @@ class ApiCounterProposalRepository implements CounterProposalRepository {
             format: formatToWire(proposal.terms.format),
             reward: rewardToWire(proposal.terms.reward),
             usageRights: usageRightsToWire(proposal.terms.usageRights),
+            // 안 보내면 서버가 앞 판본의 날짜를 잇는다. 초안이 앞 판본의 날짜에서 시작하므로 늘 그 값을 싣는다.
+            deliveryDueDate: deliveryDateToWire(proposal.terms.deliveryDueDate),
             idea: _idea(proposal),
             principles: proposal.principles,
             seriesId: proposal.seriesId,

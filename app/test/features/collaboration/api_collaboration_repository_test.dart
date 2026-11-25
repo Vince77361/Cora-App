@@ -99,6 +99,16 @@ void main() {
     expect(c.payoutStatus, PayoutStatus.none);
   });
 
+  test('fetch reads the agreed delivery date from the terms', () async {
+    final json = _json();
+    (json['terms'] as Map<String, Object?>)['deliveryDueDate'] = '2026-12-20';
+    final fake = FakeHttpClient()..body = jsonEncode(json);
+
+    final c = await _repo(fake).fetch('col-1');
+
+    expect(c.terms!.deliveryDueDate, DateTime(2026, 12, 20));
+  });
+
   test(
     'fetch maps the retrospective flags and defaults them to false',
     () async {

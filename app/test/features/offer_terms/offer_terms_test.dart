@@ -163,4 +163,18 @@ void main() {
       }
     });
   });
+  test('delivery date is part of the terms and can be cleared', () {
+    const base = OfferTerms(
+      format: ContentFormat.reels,
+      reward: Reward(fixedCash: 30000),
+    );
+    final dated = base.withDeliveryDueDate(DateTime(2026, 12, 20));
+
+    expect(dated.deliveryDueDate, DateTime(2026, 12, 20));
+    expect(dated, isNot(base));
+    expect(dated, base.withDeliveryDueDate(DateTime(2026, 12, 20)));
+    // 다른 칸을 바꿔도 날짜는 따라온다.
+    expect(dated.copyWith(pieces: 2).deliveryDueDate, DateTime(2026, 12, 20));
+    expect(dated.withDeliveryDueDate(null), base);
+  });
 }

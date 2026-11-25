@@ -88,6 +88,11 @@ String usageRightsLabel(UsageRights rights) => switch (rights) {
   UsageRights.none => '사용 안 함',
 };
 
+/// 납품일 줄의 값. 비어 있으면 `결제 후 14일 안`, 있으면 `12월 20일까지`. 날짜는 한국 날짜 그대로라
+/// 시간대를 바꾸지 않는다.
+String deliveryDateLabel(DateTime? date) =>
+    date == null ? '결제 후 14일 안' : '${date.month}월 ${date.day}일까지';
+
 /// 목록 카드의 한 줄 요약. 있는 요소를 ` + `로 잇는다.
 /// `식사권 40,000원 · 2인 + 고정 현금 30,000원 + 조회수 수당`. 요소가 하나도 없으면 `없음`.
 String rewardHeadline(Reward reward) {

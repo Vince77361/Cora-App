@@ -1,4 +1,5 @@
 import 'package:cora/core/theme/cora_theme.dart';
+import 'package:cora/core/time/clock.dart';
 import 'package:cora/features/auth/domain/current_user_provider.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/offer_terms/domain/proposal_draft.dart';
@@ -11,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/fake_clock.dart';
 import '../../support/pump_cora_app.dart';
 import '../server_config/fake_server_config_repository.dart';
 import '../store_onboarding/fake_store_repository.dart';
@@ -65,6 +67,7 @@ Future<void> pumpProposal(
   FakeStoreRepository? stores,
   bool dark = false,
   double textScale = 1,
+  FakeClock? clock,
 }) async {
   usePhone(tester);
   final send = recorder ?? SendRecorder();
@@ -72,6 +75,7 @@ Future<void> pumpProposal(
     ProviderScope(
       overrides: [
         currentUserIdProvider.overrideWithValue('user-1'),
+        if (clock != null) clockProvider.overrideWithValue(clock),
         storeRepositoryProvider.overrideWithValue(stores ?? storeWith()),
         serverConfigRepositoryProvider.overrideWithValue(
           config ?? FakeServerConfigRepository(),

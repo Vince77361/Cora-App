@@ -9,6 +9,7 @@ import 'package:cora/features/store_browse/domain/store_detail.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/fake_clock.dart';
 import '../../support/load_app_fonts.dart';
 import '../instagram_connect/fake_instagram_repository.dart';
 import '../store_browse/creator_app_harness.dart';
@@ -251,6 +252,45 @@ void main() {
       '김 오르는 첫 숟가락을 슬로모션으로',
     );
   });
+
+  testWidgets(
+    'F6 shows the delivery date line under the principles and sends the picked date',
+    (tester) async {
+      final counter = FakeCounterProposalRepository(series: sampleSeries);
+      await pumpCreatorApp(
+        tester,
+        counter: counter,
+        instagram: FakeInstagramRepository(connection: _connected),
+        // 한국 시간으로 11월 12일 01:00: 오늘이 11월 12일이라 11월 16일부터 고를 수 있다.
+        clock: FakeClock()..current = DateTime.utc(2026, 11, 11, 16),
+      );
+      await _openCounter(tester);
+
+      expect(find.text('납품일'), findsOneWidget);
+      expect(find.text('결제 후 14일 안'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('납품일')).dy,
+        greaterThan(tester.getTopLeft(find.text('표현 원칙')).dy),
+      );
+
+      await tester.tap(find.text('결제 후 14일 안'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('20'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('이 날짜로 정하기'));
+      await tester.pumpAndSettle();
+      expect(find.text('11월 20일까지'), findsOneWidget);
+
+      await _review(tester);
+      expect(find.text('11월 20일까지'), findsOneWidget);
+      await tester.tap(find.text('이 조건으로 보내기'));
+      await tester.pumpAndSettle();
+      expect(
+        counter.sent.single.proposal.terms.deliveryDueDate,
+        DateTime(2026, 11, 20),
+      );
+    },
+  );
 
   testWidgets('F6 sends a new proposal through F2 as version 2', (
     tester,

@@ -166,4 +166,95 @@ void main() {
 
     expect(_terms(container).reward, const Reward(voucher: _voucher));
   });
+  test('a reply starts from the previous version delivery date', () async {
+    final container = _container();
+    final target = ReplyTarget(
+      offerId: 'o1',
+      counterpartName: '하루 한 컵',
+      nextVersion: 3,
+      start: const OfferTerms(
+        format: ContentFormat.reels,
+        reward: Reward(voucher: _voucher),
+      ).withDeliveryDueDate(DateTime(2026, 12, 20)),
+    );
+    final draft = await _open(container, target: target);
+
+    expect(
+      container
+          .read(proposalDraftViewModelProvider(target))
+          .requireValue
+          .deliveryDueDate,
+      DateTime(2026, 12, 20),
+    );
+    // 날짜를 비우면 결제 후 14일로 돌아가고, 다시 고를 수 있다.
+    draft.setDeliveryDueDate(null);
+    expect(
+      container
+          .read(proposalDraftViewModelProvider(target))
+          .requireValue
+          .deliveryDueDate,
+      isNull,
+    );
+    draft.setDeliveryDueDate(DateTime(2026, 12, 24));
+    expect(
+      container
+          .read(proposalDraftViewModelProvider(target))
+          .requireValue
+          .deliveryDueDate,
+      DateTime(2026, 12, 24),
+    );
+  });
+
+  test(
+    'a new offer never starts from the date of the last collaboration',
+    () async {
+      final container = _container();
+      final target = NewOfferTarget(
+        creatorId: 'c1',
+        creatorName: '하루 한 컵',
+        start: const OfferTerms(
+          format: ContentFormat.reels,
+          reward: Reward(voucher: _voucher),
+        ).withDeliveryDueDate(DateTime(2026, 10, 20)),
+      );
+      await _open(container, target: target);
+
+      expect(
+        container
+            .read(proposalDraftViewModelProvider(target))
+            .requireValue
+            .deliveryDueDate,
+        isNull,
+      );
+    },
+  );
+
+  test(
+    'the delivery date does not change when other terms are edited',
+    () async {
+      final container = _container();
+      final target = ReplyTarget(
+        offerId: 'o1',
+        counterpartName: '하루 한 컵',
+        nextVersion: 3,
+        start: const OfferTerms(
+          format: ContentFormat.reels,
+          reward: Reward(voucher: _voucher),
+        ).withDeliveryDueDate(DateTime(2026, 12, 20)),
+      );
+      final draft = await _open(container, target: target);
+
+      draft.setFixedCash(30000);
+      draft.setFormat(ContentFormat.blog);
+      draft.setUsageRights(UsageRights.none);
+
+      expect(
+        container
+            .read(proposalDraftViewModelProvider(target))
+            .requireValue
+            .deliveryDueDate,
+        DateTime(2026, 12, 20),
+      );
+    },
+  );
 }

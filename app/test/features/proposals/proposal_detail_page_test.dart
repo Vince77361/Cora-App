@@ -172,6 +172,95 @@ void main() {
     expect(find.bySemanticsLabel(RegExp(r'^사용권, .*, 바뀜$')), findsNothing);
   });
 
+  testWidgets(
+    'marks the delivery date as changed when the new version moved it',
+    (tester) async {
+      await _openStoreDetail(
+        tester,
+        _repo(
+          proposalDetail(
+            latest: OfferVersion(
+              number: 2,
+              authorParty: ProposalParty.creator,
+              terms: reelsTerms.withDeliveryDueDate(DateTime(2026, 12, 20)),
+            ),
+            previous: OfferVersion(
+              number: 1,
+              authorParty: ProposalParty.store,
+              terms: reelsTerms.withDeliveryDueDate(DateTime(2026, 12, 15)),
+            ),
+            changed: {ProposalField.deliveryDueDate},
+          ),
+        ),
+      );
+
+      expect(find.text('납품일'), findsOneWidget);
+      expect(find.text('12월 20일까지'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp(r'^납품일, 12월 20일까지, 바뀜$')),
+        findsOneWidget,
+      );
+      expect(find.text('바뀜'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'shows fourteen days after payment for a version without a date',
+    (tester) async {
+      await _openStoreDetail(tester, _repo(proposalDetail()));
+
+      expect(
+        find.bySemanticsLabel(RegExp(r'^납품일, 결제 후 14일 안$')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'shows the server message when acceptance fails because the delivery date is too close',
+    (tester) async {
+      const message = '납품일이 너무 가까워 수락할 수 없어요. 날짜를 바꿔 다시 제안해 주세요.';
+      final repo = _repo(
+        proposalDetail(myParty: ProposalParty.creator, latest: _v1()),
+      )..failAccept = const ProposalFailure(conflict: true, message: message);
+      await _openCreatorDetail(tester, repo);
+
+      await tester.tap(find.text('이 판본 수락'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(message), findsOneWidget);
+      expect(find.text('이미 처리된 제안이에요.'), findsNothing);
+      // 새 판본을 낼 길이 그대로 열려 있다.
+      expect(find.text('내 방식으로 제안'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'replying sends the previous version date with the next version',
+    (tester) async {
+      final repo = _repo(
+        proposalDetail(
+          latest: OfferVersion(
+            number: 2,
+            authorParty: ProposalParty.creator,
+            terms: _storeTerms.withDeliveryDueDate(DateTime(2026, 12, 20)),
+          ),
+        ),
+      );
+      await _openStoreDetail(tester, repo);
+
+      await tester.tap(find.text('고쳐서 다시 보내기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('검토하고 보내기'));
+      await tester.pumpAndSettle();
+      expect(find.text('12월 20일까지'), findsOneWidget);
+      await tester.tap(find.text('이 조건으로 보내기'));
+      await tester.pumpAndSettle();
+
+      expect(repo.replies.single.terms.deliveryDueDate, DateTime(2026, 12, 20));
+    },
+  );
+
   testWidgets('detail shows the owner three actions on their turn', (
     tester,
   ) async {

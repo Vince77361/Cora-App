@@ -229,7 +229,9 @@ class _NewTab extends StatelessWidget {
     final c = context.colors;
     final current = state.current;
     final notice = switch (state.notice) {
-      ReceivedOffersNotice.alreadyHandled => ReceivedOffersPage.alreadyHandled,
+      // 서버가 이유를 말해 줬으면 그대로 보인다(예: 납품일이 너무 가까워 수락할 수 없어요).
+      ReceivedOffersNotice.alreadyHandled =>
+        state.noticeMessage ?? ReceivedOffersPage.alreadyHandled,
       ReceivedOffersNotice.failed => ReceivedOffersPage.actionFailed,
       null => null,
     };
@@ -425,6 +427,12 @@ class _OfferCard extends ConsumerWidget {
                       color: c.accent,
                     ),
                   ),
+                  // 보상 아래 한 줄. 날짜가 없으면(결제 후 14일) 줄이 없다.
+                  if (offer.terms.deliveryDueDate != null)
+                    Text(
+                      offerDeliveryLine(offer.terms.deliveryDueDate!),
+                      style: muted.copyWith(color: c.onPhoto),
+                    ),
                   Text(
                     offerDescription(offer.terms, offer.storeIntro),
                     style: muted.copyWith(

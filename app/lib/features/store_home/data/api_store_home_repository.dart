@@ -60,6 +60,7 @@ class ApiStoreHomeRepository implements StoreHomeRepository {
             format: formatToWire(terms.format),
             reward: rewardToWire(terms.reward),
             usageRights: usageRightsToWire(terms.usageRights),
+            deliveryDueDate: deliveryDateToWire(terms.deliveryDueDate),
           ),
         );
       });

@@ -261,6 +261,55 @@ void main() {
       expect(find.text('새 오퍼 1'), findsOneWidget);
     });
 
+    testWidgets('shows the agreed delivery date under the reward', (
+      tester,
+    ) async {
+      final offers = FakeReceivedOffersRepository(
+        newOffers: [
+          receivedOffer(
+            id: 'o1',
+            terms: const OfferTerms(
+              format: ContentFormat.reels,
+              reward: Reward(
+                voucher: Voucher(name: '식사권', value: 40000, people: 2),
+              ),
+            ).withDeliveryDueDate(DateTime(2026, 12, 20)),
+          ),
+        ],
+      );
+      await _openInbox(tester, offers: offers);
+
+      expect(find.text('납품일 12월 20일까지'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('납품일 12월 20일까지')).dy,
+        greaterThan(tester.getTopLeft(find.text('식사권 2인')).dy),
+      );
+    });
+
+    testWidgets('leaves the delivery date line out when there is none', (
+      tester,
+    ) async {
+      await _openInbox(tester, offers: _twoOffers());
+
+      expect(find.textContaining('납품일'), findsNothing);
+    });
+
+    testWidgets('shows the server message when accepting is refused', (
+      tester,
+    ) async {
+      const message = '납품일이 너무 가까워 수락할 수 없어요. 날짜를 바꿔 다시 제안해 주세요.';
+      final offers = _twoOffers()
+        ..conflictOnAnswer = true
+        ..conflictMessage = message;
+      await _openInbox(tester, offers: offers);
+
+      await tester.tap(find.text('수락하기'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(message), findsOneWidget);
+      expect(find.text('이미 처리된 오퍼예요.'), findsNothing);
+    });
+
     testWidgets('shows a message when answering fails', (tester) async {
       final offers = _twoOffers()..failAnswer = true;
       await _openInbox(tester, offers: offers);

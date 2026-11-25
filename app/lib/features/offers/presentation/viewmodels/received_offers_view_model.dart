@@ -36,6 +36,7 @@ class ReceivedOffersState {
     this.busy = false,
     this.accepted = false,
     this.notice,
+    this.noticeMessage,
     this.staleVersion,
   });
 
@@ -50,6 +51,9 @@ class ReceivedOffersState {
   /// 방금 수락했다: `수락했어요.` 안내를 보여 주는 중.
   final bool accepted;
   final ReceivedOffersNotice? notice;
+
+  /// [notice]에 서버가 보낸 문구가 있으면 화면은 정해 둔 문구 대신 이것을 보인다.
+  final String? noticeMessage;
 
   /// 수락하려던 판본이 최신이 아니었다: 카드 자리에 `이전 판본이라 수락할 수 없어요`를 보이는 중이다.
   /// 값은 상대가 보낸 최신 판본 번호다.
@@ -67,6 +71,7 @@ class ReceivedOffersState {
     bool? busy,
     bool? accepted,
     ReceivedOffersNotice? notice,
+    String? noticeMessage,
     bool clearNotice = false,
     int? staleVersion,
     bool clearStaleVersion = false,
@@ -76,6 +81,7 @@ class ReceivedOffersState {
     busy: busy ?? this.busy,
     accepted: accepted ?? this.accepted,
     notice: clearNotice ? null : (notice ?? this.notice),
+    noticeMessage: clearNotice ? null : (noticeMessage ?? this.noticeMessage),
     staleVersion: clearStaleVersion
         ? null
         : (staleVersion ?? this.staleVersion),
@@ -204,7 +210,10 @@ class ReceivedOffersViewModel extends AsyncNotifier<ReceivedOffersState> {
           latest.copyWith(busy: false, clearNotice: true, staleVersion: stale),
         );
       } else if (error.conflict) {
-        await _refreshWith(ReceivedOffersNotice.alreadyHandled);
+        await _refreshWith(
+          ReceivedOffersNotice.alreadyHandled,
+          message: error.message,
+        );
       } else {
         final latest = state.value ?? current;
         state = AsyncData(
@@ -223,17 +232,26 @@ class ReceivedOffersViewModel extends AsyncNotifier<ReceivedOffersState> {
   }
 
   /// 목록을 서버의 지금 상태로 맞추고 [notice]를 알린다(이미 처리된 오퍼를 눌렀을 때).
-  Future<void> _refreshWith(ReceivedOffersNotice notice) async {
+  Future<void> _refreshWith(
+    ReceivedOffersNotice notice, {
+    String? message,
+  }) async {
     final current = state.value;
     try {
       final loaded = await _load();
       if (!ref.mounted) return;
-      final next = loaded.copyWith(tab: current?.tab, notice: notice);
+      final next = loaded.copyWith(
+        tab: current?.tab,
+        notice: notice,
+        noticeMessage: message,
+      );
       state = AsyncData(next);
       _armIfDeclined(next);
     } catch (_) {
       if (!ref.mounted || current == null) return;
-      state = AsyncData(current.copyWith(busy: false, notice: notice));
+      state = AsyncData(
+        current.copyWith(busy: false, notice: notice, noticeMessage: message),
+      );
     }
   }
 

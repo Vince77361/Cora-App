@@ -22,6 +22,7 @@ enum ProposalField {
   fixedCash,
   viewPay,
   usageRights,
+  deliveryDueDate,
   idea,
   principles,
   series,

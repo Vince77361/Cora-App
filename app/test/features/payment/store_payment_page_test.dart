@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:cora/core/config/app_config.dart';
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/theme/cora_colors.dart';
+import 'package:cora/features/collaboration/domain/collaboration.dart';
+import 'package:cora/features/collaboration/domain/collaboration_repository.dart';
 import 'package:cora/features/notifications/domain/app_notification.dart';
+import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/payment/domain/payment_repository.dart';
 import 'package:cora/features/payment/presentation/checkout_launcher.dart';
 import 'package:cora/features/payment/presentation/viewmodels/payment_view_model.dart';
@@ -14,6 +17,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../support/load_app_fonts.dart';
 import '../../support/pump_cora_app.dart';
+import '../collaboration/fake_collaboration_repository.dart';
 import '../notifications/fake_notification_repository.dart';
 import '../notifications/notifications_harness.dart'
     show pumpStoreNotifications;
@@ -68,6 +72,81 @@ void main() {
     );
     expect(find.text(_submit), findsOneWidget);
   });
+
+  testWidgets('shows the agreed delivery date above the payment amount', (
+    tester,
+  ) async {
+    final collaborations = FakeCollaborationRepository(
+      active: [
+        collaboration(
+          id: 'col-1',
+          role: CollaborationRole.commissioner,
+          stage: CollaborationStage.awaitingPayment,
+          terms: const OfferTerms(
+            format: ContentFormat.reels,
+            reward: Reward(
+              voucher: Voucher(name: '식사권', value: 40000, people: 2),
+              viewPay: ViewPay(ratePerThousand: 2000, cap: 60000),
+            ),
+          ).withDeliveryDueDate(DateTime(2026, 12, 20)),
+        ),
+      ],
+    );
+    await pumpPayment(
+      tester,
+      overrides: [
+        collaborationRepositoryProvider.overrideWithValue(collaborations),
+      ],
+    );
+
+    const line = '납품일 12월 20일까지 · 지나도 콘텐츠가 없으면 전액 돌려드려요';
+    expect(find.text(line), findsOneWidget);
+    // 결제 내역 카드 위에 있다.
+    expect(
+      tester.getBottomLeft(find.text(line)).dy,
+      lessThan(tester.getTopLeft(find.text('콘텐츠')).dy),
+    );
+    expect(find.text(_submit), findsOneWidget);
+  });
+
+  testWidgets('leaves the delivery date line out when the offer has none', (
+    tester,
+  ) async {
+    final collaborations = FakeCollaborationRepository(
+      active: [
+        collaboration(
+          id: 'col-1',
+          role: CollaborationRole.commissioner,
+          stage: CollaborationStage.awaitingPayment,
+        ),
+      ],
+    );
+    await pumpPayment(
+      tester,
+      overrides: [
+        collaborationRepositoryProvider.overrideWithValue(collaborations),
+      ],
+    );
+
+    expect(find.textContaining('납품일'), findsNothing);
+    expect(find.text('릴스 1편'), findsOneWidget);
+  });
+
+  testWidgets(
+    'shows the quote without the date line when the collaboration cannot be read',
+    (tester) async {
+      final collaborations = FakeCollaborationRepository()..failFetch = true;
+      await pumpPayment(
+        tester,
+        overrides: [
+          collaborationRepositoryProvider.overrideWithValue(collaborations),
+        ],
+      );
+
+      expect(find.textContaining('납품일'), findsNothing);
+      expect(find.text('릴스 1편'), findsOneWidget);
+    },
+  );
 
   testWidgets('uses the right particle for a name ending in a vowel', (
     tester,

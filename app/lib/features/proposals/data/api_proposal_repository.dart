@@ -65,6 +65,8 @@ class ApiProposalRepository implements ProposalRepository {
         format: formatToWire(terms.format),
         reward: rewardToWire(terms.reward),
         usageRights: usageRightsToWire(terms.usageRights),
+        // 안 보내면 서버가 앞 판본의 날짜를 잇는다. 초안이 앞 판본의 날짜에서 시작하므로 늘 그 값을 싣는다.
+        deliveryDueDate: deliveryDateToWire(terms.deliveryDueDate),
       ),
     );
   });
@@ -137,7 +139,9 @@ class ApiProposalRepository implements ProposalRepository {
   static OfferVersion _version(api.OfferVersionModel m) => OfferVersion(
     number: m.number,
     authorParty: _party(m.authorParty),
-    terms: offerTermsFromWire(m.terms),
+    terms: offerTermsFromWire(
+      m.terms,
+    ).withDeliveryDueDate(deliveryDateFromWire(m.deliveryDueDate)),
     idea: m.idea,
     principles: m.principles,
     series: m.series == null
@@ -190,6 +194,7 @@ class ApiProposalRepository implements ProposalRepository {
     'FIXED_CASH' => ProposalField.fixedCash,
     'VIEW_PAY' => ProposalField.viewPay,
     'USAGE_RIGHTS' => ProposalField.usageRights,
+    'DELIVERY_DUE_DATE' => ProposalField.deliveryDueDate,
     'IDEA' => ProposalField.idea,
     'PRINCIPLES' => ProposalField.principles,
     'SERIES' => ProposalField.series,

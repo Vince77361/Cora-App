@@ -10,3 +10,9 @@ String kstMonthDay(DateTime at) {
   final kst = toKst(at);
   return '${kst.month}월 ${kst.day}일';
 }
+
+/// [at]의 한국 날짜(시각 없이 연·월·일만, 기기 시간대 값). 날짜끼리 비교하거나 달력에 넘기려고 쓴다.
+DateTime kstDate(DateTime at) {
+  final kst = toKst(at);
+  return DateTime(kst.year, kst.month, kst.day);
+}

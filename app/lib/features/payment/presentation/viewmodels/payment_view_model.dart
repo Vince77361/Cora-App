@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/domain/current_user_provider.dart';
+import '../../../collaboration/domain/collaboration_repository.dart';
 import '../../domain/payment_quote.dart';
 import '../../domain/payment_repository.dart';
 import '../checkout_launcher.dart';
@@ -62,12 +63,16 @@ enum PaymentPhase {
 class PaymentState {
   const PaymentState({
     required this.quote,
+    this.deliveryDueDate,
     this.method = PaymentMethod.card,
     this.phase = PaymentPhase.idle,
     this.problem,
   });
 
   final PaymentQuote quote;
+
+  /// 합의한 납품일(한국 날짜). 없거나 읽지 못했으면 null이라 안내 줄을 그리지 않는다.
+  final DateTime? deliveryDueDate;
   final PaymentMethod method;
   final PaymentPhase phase;
   final PaymentProblem? problem;
@@ -81,6 +86,7 @@ class PaymentState {
     bool clearProblem = false,
   }) => PaymentState(
     quote: quote,
+    deliveryDueDate: deliveryDueDate,
     method: method ?? this.method,
     phase: phase ?? this.phase,
     problem: clearProblem ? null : (problem ?? this.problem),
@@ -107,7 +113,23 @@ class PaymentViewModel extends AsyncNotifier<PaymentState> {
   @override
   Future<PaymentState> build() async {
     ref.watch(currentUserIdProvider);
-    return PaymentState(quote: await _repo.fetchQuote(collaborationId));
+    final quote = await _repo.fetchQuote(collaborationId);
+    return PaymentState(
+      quote: quote,
+      deliveryDueDate: await _agreedDeliveryDate(),
+    );
+  }
+
+  /// 견적에는 납품일이 없어서 협업의 조건 사본에서 읽는다. 읽지 못하면 안내 줄만 빠진다(결제는 서버가 막고 푼다).
+  Future<DateTime?> _agreedDeliveryDate() async {
+    try {
+      final collaboration = await ref
+          .read(collaborationRepositoryProvider)
+          .fetch(collaborationId);
+      return collaboration.terms?.deliveryDueDate;
+    } on Object {
+      return null;
+    }
   }
 
   void selectMethod(PaymentMethod method) {
