@@ -264,7 +264,7 @@ api/admin-web/
 
 ### 6.2 규칙
 
-- 명령: 새 운영 명령 `post-note`(14번째). 플래그 `--conversation <uuid>`, `--text <text>`, `--operator`, `--reason`. CLI와 웹 둘 다. 감사 기록에 한 줄(`detail`에 글자 수만, 본문은 메시지 행에 있으므로 중복 저장하지 않는다).
+- 명령: 새 운영 명령 `post-note`. 플래그 `--conversation <uuid>`, `--text <text>`, `--operator`, `--reason`. CLI와 웹 둘 다. 감사 기록에 한 줄(`detail`에 글자 수만, 본문은 메시지 행에 있으므로 중복 저장하지 않는다).
 - 글: 앞뒤 공백 제거 뒤 1~500자(코드 포인트), 제어 문자 거절(기존 `text-validation.ts` 규칙).
 - 문구(서버 `renderSystemLine`): `OPERATOR_NOTE` → `Cora 운영팀: ${text}` `[제안]`. 보는 사람이 누구든 같다.
 - 보낼 수 있는 방: 상태가 `OPEN`인 방. 닫힌 방(차단)·요청 방(`REQUESTED`)·거절된 방은 409 "지금은 이 대화방에 메시지를 보낼 수 없어요." `[제안]`.
