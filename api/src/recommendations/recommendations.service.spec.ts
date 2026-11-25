@@ -114,6 +114,7 @@ function post(creatorId: string): FeaturedPostModel {
     mediaUrl: `https://cdn.test/${creatorId}.jpg`,
     caption: `한 줄 ${creatorId}`,
     instagramMediaId: null,
+    hidden: false,
   };
 }
 

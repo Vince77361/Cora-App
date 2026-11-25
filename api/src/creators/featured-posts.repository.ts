@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { FeaturedPost } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { MAX_FEATURED_POSTS } from './featured-post-rules';
 import type { FeaturedPostDraft } from './featured-post-rules';
 
 export type FeaturedPostRow = FeaturedPost;
@@ -19,7 +20,7 @@ const TEMP_POSITION_OFFSET = 1000;
 export class FeaturedPostsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  // 살아 있는 대표 게시물, 순서대로.
+  // 살아 있는 대표 게시물 전부, 순서대로. 본인 목록용이라 한도를 넘는 옛 행도 담는다(남에게 가는 읽기는 아래 listLiveForCreators).
   listLive(creatorId: string): Promise<FeaturedPostRow[]> {
     return this.prisma.featuredPost.findMany({
       where: { creatorId, deletedAt: null },
@@ -27,11 +28,15 @@ export class FeaturedPostsRepository {
     });
   }
 
-  // 여러 크리에이터의 것을 한 번에(카드 목록이 줄마다 읽지 않게).
+  // 여러 크리에이터의 것을 한 번에(카드 목록이 줄마다 읽지 않게). 남에게 보이는 읽기라 한도 안(1~3번)만 읽는다.
   listLiveForCreators(creatorIds: string[]): Promise<FeaturedPostRow[]> {
     if (creatorIds.length === 0) return Promise.resolve([]);
     return this.prisma.featuredPost.findMany({
-      where: { creatorId: { in: creatorIds }, deletedAt: null },
+      where: {
+        creatorId: { in: creatorIds },
+        deletedAt: null,
+        position: { lte: MAX_FEATURED_POSTS },
+      },
       orderBy: [{ creatorId: 'asc' }, { position: 'asc' }],
     });
   }

@@ -217,20 +217,20 @@ describe('FeaturedPostsRepository.replace', () => {
     ]);
   });
 
-  it('keeps positions 1..n within four when two saves arrive at once', async () => {
+  it('keeps positions 1..n within three when two saves arrive at once', async () => {
     const items = (prefix: string, n: number) =>
       Array.from({ length: n }, (_, i) => ({ draft: draft(`${prefix}${i}`) }));
     await Promise.all([
-      repo().replace(CREATOR, items('x', 4), now.now()),
-      repo().replace(CREATOR, items('y', 3), now.now()),
-      repo().replace(CREATOR, items('z', 4), now.now()),
+      repo().replace(CREATOR, items('x', 3), now.now()),
+      repo().replace(CREATOR, items('y', 2), now.now()),
+      repo().replace(CREATOR, items('z', 3), now.now()),
     ]);
     const live = await prisma.featuredPost.findMany({
       where: { creatorId: CREATOR, deletedAt: null },
       orderBy: { position: 'asc' },
     });
     // 저장이 차례로 일어났으므로 마지막에 끝난 저장 하나의 전체가 남는다.
-    expect(live.length === 3 || live.length === 4).toBe(true);
+    expect(live.length === 2 || live.length === 3).toBe(true);
     expect(live.map((r) => r.position)).toEqual(
       Array.from({ length: live.length }, (_, i) => i + 1),
     );

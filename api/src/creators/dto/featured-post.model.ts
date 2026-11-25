@@ -6,7 +6,7 @@ export class FeaturedPostModel {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
-  @ApiProperty({ type: 'integer', minimum: 1, maximum: 4 })
+  @ApiProperty({ type: 'integer', minimum: 1 })
   position!: number;
 
   @ApiProperty({ enum: FeaturedPostSource, enumName: 'FeaturedPostSource' })
@@ -32,4 +32,10 @@ export class FeaturedPostModel {
     description: '인스타그램에서 가져왔으면 원본 게시물 ID.',
   })
   instagramMediaId!: string | null;
+
+  @ApiProperty({
+    description:
+      '대표 게시물 한도(3개)를 넘는 옛 게시물이면 true. 본인 목록에서만 true가 될 수 있고, 남에게는 보이지 않는다.',
+  })
+  hidden!: boolean;
 }

@@ -444,7 +444,6 @@ describe('instagram', () => {
         'fake-post-3',
         'fake-post-5',
         'fake-post-7',
-        'fake-post-9',
       ]).expect(400);
       await importPosts(['fake-post-1', 'fake-post-1']).expect(400);
       await importPosts('fake-post-1').expect(400);

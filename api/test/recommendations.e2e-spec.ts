@@ -471,6 +471,7 @@ describe('recommendations', () => {
             mediaUrl: `https://fake-storage.test/public/featured-posts/${creatorId}/a.jpg`,
             caption: 'card의 한 줄',
             instagramMediaId: null,
+            hidden: false,
           },
         ],
         feeBand: 'W400K',

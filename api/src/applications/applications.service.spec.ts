@@ -303,6 +303,7 @@ class FakeCreatorsService extends CreatorsService {
           mediaUrl: 'https://img.test/p.jpg',
           caption: i === 0 ? card.headline : null,
           instagramMediaId: null,
+          hidden: false,
         })),
         joinedAt: card.joinedAt,
       })),

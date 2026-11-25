@@ -213,7 +213,7 @@ describe('FeaturedPostsService', () => {
     expect(error.code).toBe('VALIDATION_FAILED');
   });
 
-  it('rejects the same existing post twice and a fifth post', async () => {
+  it('rejects the same existing post twice and four posts', async () => {
     const [mine] = await service.replaceMine(USER, [await gallery()]);
     expect(
       (
@@ -222,16 +222,74 @@ describe('FeaturedPostsService', () => {
         )
       ).code,
     ).toBe('VALIDATION_FAILED');
-    const five = [
-      await gallery(),
+    const four = [
       await gallery(),
       await gallery(),
       await gallery(),
       await gallery(),
     ];
-    expect((await failureOf(service.replaceMine(USER, five))).code).toBe(
+    expect((await failureOf(service.replaceMine(USER, four))).code).toBe(
       'VALIDATION_FAILED',
     );
+  });
+
+  it('rejects saving four featured posts', async () => {
+    const four = [
+      await gallery('1'),
+      await gallery('2'),
+      await gallery('3'),
+      await gallery('4'),
+    ];
+    const error = await failureOf(service.replaceMine(USER, four));
+    expect(error.code).toBe('VALIDATION_FAILED');
+    expect(error.message).toBe('대표 게시물은 3개까지예요.');
+    expect(repo.rows).toHaveLength(0);
+  });
+
+  // 한도가 4에서 3으로 줄기 전에 네 개를 저장한 사람: 행은 지우지 않고 4번째만 남에게 숨긴다.
+  function seedLegacyFour(userId = USER): void {
+    for (let position = 1; position <= 4; position += 1) {
+      repo.rows.push({
+        id: randomUUID(),
+        creatorId: userId,
+        position,
+        source: 'GALLERY',
+        kind: 'PHOTO',
+        mediaPath: `featured-posts/${userId}/${position}.jpg`,
+        thumbnailPath: null,
+        caption: `게시물 ${position}`,
+        instagramMediaId: null,
+        createdAt: clock.now(),
+        deletedAt: null,
+      });
+    }
+  }
+
+  it('shows only the first three posts on cards for a creator who still has four', async () => {
+    seedLegacyFour();
+    const map = await service.listForCreators([USER]);
+    expect(map.get(USER)?.map((p) => p.position)).toEqual([1, 2, 3]);
+    expect(map.get(USER)?.every((p) => !p.hidden)).toBe(true);
+    // 행 자체는 남아 있다.
+    expect(repo.rows).toHaveLength(4);
+  });
+
+  it('returns the fourth post to its owner marked hidden', async () => {
+    seedLegacyFour();
+    const mine = await service.listMine(USER);
+    expect(mine.map((p) => [p.position, p.hidden])).toEqual([
+      [1, false],
+      [2, false],
+      [3, false],
+      [4, true],
+    ]);
+  });
+
+  it('keeps the first post copy unchanged', async () => {
+    seedLegacyFour();
+    const copy = await service.getFirstPostCopy(USER);
+    expect(copy?.headline).toBe('게시물 1');
+    expect(copy?.photoPath).toBe(`featured-posts/${USER}/1.jpg`);
   });
 
   it('refuses a store or a brand', async () => {

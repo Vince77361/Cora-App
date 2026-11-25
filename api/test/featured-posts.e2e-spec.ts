@@ -139,17 +139,16 @@ describe('featured posts', () => {
     expect(await prisma.featuredPost.count()).toBe(2);
   });
 
-  it('rejects a fifth post with 400', async () => {
-    const five = [
+  it('rejects a fourth post with 400', async () => {
+    const four = [
       await gallery('1'),
       await gallery('2'),
       await gallery('3'),
       await gallery('4'),
-      await gallery('5'),
     ];
-    const res = await put(five).expect(400);
+    const res = await put(four).expect(400);
     expect(codeOf(res)).toBe('VALIDATION_FAILED');
-    await put(five.slice(0, 4)).expect(200);
+    await put(four.slice(0, 3)).expect(200);
   });
 
   it('rejects a caption over 40 characters, a gallery video and a gallery post without a caption', async () => {

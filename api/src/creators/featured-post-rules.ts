@@ -1,6 +1,7 @@
 import { AppError } from '../common/errors/app-error';
 
-export const MAX_FEATURED_POSTS = 4;
+// 한도는 4에서 3으로 줄었다. 이미 네 개를 저장한 사람의 행은 지우지 않고, 남에게 보이는 읽기에서만 position <= 이 값으로 자른다.
+export const MAX_FEATURED_POSTS = 3;
 export const MAX_CAPTION = 40;
 
 export type FeaturedPostSourceValue = 'INSTAGRAM' | 'GALLERY';

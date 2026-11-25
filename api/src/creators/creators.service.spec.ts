@@ -435,6 +435,29 @@ describe('CreatorsService', () => {
     expect(withPost.photoUrl).toBe(withPost.posts[0].photoUrl);
   });
 
+  it('shows only the first three posts on cards for a creator who still has four', async () => {
+    await service.upsertMine(USER, { ...input, photoPath: PHOTO });
+    // 한도가 줄기 전에 네 개를 저장한 사람: 4번째 행은 남아 있지만 카드 재료에는 나가지 않는다.
+    for (let position = 1; position <= 4; position += 1) {
+      featuredRepo.rows.push({
+        id: randomUUID(),
+        creatorId: USER,
+        position,
+        source: 'GALLERY',
+        kind: 'PHOTO',
+        mediaPath: `featured-posts/${USER}/${position}.jpg`,
+        thumbnailPath: null,
+        caption: `게시물 ${position}`,
+        instagramMediaId: null,
+        createdAt: new Date(),
+        deletedAt: null,
+      });
+    }
+    const [card] = await service.findCardSources([USER]);
+    expect(card.posts.map((p) => p.position)).toEqual([1, 2, 3]);
+    expect(card.headline).toBe('게시물 1');
+  });
+
   it('requires the CREATOR role for reading and writing', async () => {
     users.role = 'STORE';
     expect(await codeOf(service.getMine(USER))).toBe('FORBIDDEN');

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { MAX_FEATURED_POSTS } from '../../src/creators/featured-post-rules';
 import {
   FeaturedPostPlanItem,
   FeaturedPostRow,
@@ -23,7 +24,14 @@ export class FakeFeaturedPostsRepository extends FeaturedPostsRepository {
 
   listLiveForCreators(ids: string[]): Promise<FeaturedPostRow[]> {
     return Promise.resolve(
-      this.rows.filter((r) => ids.includes(r.creatorId) && !r.deletedAt),
+      this.rows
+        .filter(
+          (r) =>
+            ids.includes(r.creatorId) &&
+            !r.deletedAt &&
+            r.position <= MAX_FEATURED_POSTS,
+        )
+        .sort((a, b) => a.position - b.position),
     );
   }
 

@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { FeaturedPostsService } from '../../creators/featured-posts.service';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -13,12 +14,12 @@ export class ImportInstagramPostsDto {
   @ApiProperty({
     type: [String],
     minItems: 1,
-    maxItems: 4,
+    maxItems: FeaturedPostsService.MAX_POSTS,
     description: '가져올 인스타그램 게시물 ID. 같은 ID를 두 번 보낼 수 없다.',
   })
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(4)
+  @ArrayMaxSize(FeaturedPostsService.MAX_POSTS)
   @ArrayUnique()
   @IsString({ each: true })
   @MinLength(1, { each: true })

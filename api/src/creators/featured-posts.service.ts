@@ -11,6 +11,7 @@ import { FeaturedPostModel } from './dto/featured-post.model';
 import type { ReplaceFeaturedPostsDto } from './dto/replace-featured-posts.dto';
 import {
   FeaturedPostDraft,
+  MAX_FEATURED_POSTS,
   firstLine,
   validateReplacement,
 } from './featured-post-rules';
@@ -27,6 +28,9 @@ function blankToNull(value: string | null | undefined): string | null {
 
 @Injectable()
 export class FeaturedPostsService {
+  // 다른 모듈(인스타 가져오기 입력 한도)이 creators 내부 규칙 파일을 import하지 않고 한도를 읽도록 내보낸다.
+  static readonly MAX_POSTS = MAX_FEATURED_POSTS;
+
   constructor(
     private readonly posts: FeaturedPostsRepository,
     private readonly users: UsersService,
@@ -40,6 +44,7 @@ export class FeaturedPostsService {
     return firstLine(text);
   }
 
+  // 본인에게는 살아 있는 행 전부. 한도 3으로 줄기 전에 네 개를 저장한 사람의 4번째는 hidden으로 내려 앱이 "남에게 안 보임"을 알린다.
   async listMine(userId: string): Promise<FeaturedPostModel[]> {
     await this.assertCreator(userId);
     return (await this.posts.listLive(userId)).map((row) => this.toModel(row));
@@ -188,6 +193,8 @@ export class FeaturedPostsService {
       mediaUrl: this.storage.publicUrl(row.mediaPath),
       caption: row.caption,
       instagramMediaId: row.instagramMediaId,
+      // 남에게 가는 읽기에는 한도를 넘는 행이 아예 나오지 않으니 거기서는 늘 false다.
+      hidden: row.position > MAX_FEATURED_POSTS,
     };
   }
 }

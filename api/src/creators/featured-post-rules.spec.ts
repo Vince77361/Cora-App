@@ -33,14 +33,17 @@ describe('featured post rules', () => {
     expect(() => validateReplacement([])).not.toThrow();
   });
 
-  it('accepts four valid posts', () => {
+  it('accepts three valid posts', () => {
     const items = Array.from({ length: MAX_FEATURED_POSTS }, () => draft());
     expect(() => validateReplacement(items)).not.toThrow();
   });
 
-  it('rejects a fifth post', () => {
-    const items = Array.from({ length: MAX_FEATURED_POSTS + 1 }, () => draft());
-    expect(failure(items)?.code).toBe('VALIDATION_FAILED');
+  it('rejects saving four featured posts', () => {
+    // 한도가 4에서 3으로 줄었으므로 숫자를 상수에 기대지 않고 고정해 둔다.
+    expect(MAX_FEATURED_POSTS).toBe(3);
+    const error = failure(Array.from({ length: 4 }, () => draft()));
+    expect(error?.code).toBe('VALIDATION_FAILED');
+    expect(error?.message).toBe('대표 게시물은 3개까지예요.');
   });
 
   it('rejects a caption longer than 40 characters', () => {
