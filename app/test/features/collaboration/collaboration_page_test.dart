@@ -539,6 +539,22 @@ void main() {
       expect(find.text('집계를 확인하고 있어요'), findsNothing);
     });
 
+    testWidgets(
+      'says the same checking line under the step and on the button for a pending delivery halted for another reason',
+      (tester) async {
+        final halted = voucherOnlyCounting(
+          stage: CollaborationStage.halted,
+          delivery: delivery(),
+        );
+        await pumpCollaboration(tester, repo: _repo(halted));
+
+        // 단계 아래 글과 아래 큰 단추가 같은 말이고, 사장님을 기다린다는 말은 없다.
+        expect(find.text('집계를 확인하고 있어요'), findsNWidgets(2));
+        expect(find.textContaining('자동 확인'), findsNothing);
+        expect(find.text('사장님 확인을 기다려요'), findsNothing);
+      },
+    );
+
     testWidgets('keeps checking the count for a halt that is not a dispute', (
       tester,
     ) async {

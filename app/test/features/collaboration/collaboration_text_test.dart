@@ -169,27 +169,35 @@ void main() {
       },
     );
 
-    test('says the owner confirmed or it was confirmed automatically', () {
-      final byOwner = counting(
-        delivery: delivery(
-          status: DeliveryStatus.confirmed,
-          confirmedAt: now,
-          confirmedBy: DeliveryConfirmedBy.commissioner,
-        ),
-      );
-      final auto = counting(
-        delivery: delivery(
-          status: DeliveryStatus.confirmed,
-          confirmedAt: now,
-          confirmedBy: DeliveryConfirmedBy.auto,
-        ),
-      );
+    test(
+      'says the owner confirmed only when the commissioner did, and confirmed otherwise',
+      () {
+        Collaboration confirmedBy(DeliveryConfirmedBy by) => counting(
+          delivery: delivery(
+            status: DeliveryStatus.confirmed,
+            confirmedAt: now,
+            confirmedBy: by,
+          ),
+        );
+        final byOwner = confirmedBy(DeliveryConfirmedBy.commissioner);
 
-      expect(stepSubtitle(byOwner, StepKey.submit), '사장님이 확인했어요');
-      expect(stepSubtitle(auto, StepKey.submit), '확인됐어요');
-      // 사장님 쪽 진행 화면은 같은 사실을 사장님 말로 쓴다.
-      expect(storeStepSubtitle(byOwner, StepKey.submit), '납품을 확인했어요');
-    });
+        expect(stepSubtitle(byOwner, StepKey.submit), '사장님이 확인했어요');
+        // 자동 확인과 운영팀 확인은 사장님이 한 일이 아니라 같은 말이다(알림의 "납품이 확인됐어요"와 맞춤).
+        expect(
+          stepSubtitle(confirmedBy(DeliveryConfirmedBy.auto), StepKey.submit),
+          '확인됐어요',
+        );
+        expect(
+          stepSubtitle(
+            confirmedBy(DeliveryConfirmedBy.operator),
+            StepKey.submit,
+          ),
+          '확인됐어요',
+        );
+        // 사장님 쪽 진행 화면은 같은 사실을 사장님 말로 쓴다.
+        expect(storeStepSubtitle(byOwner, StepKey.submit), '납품을 확인했어요');
+      },
+    );
 
     test('says the team is checking when the delivery is disputed', () {
       final c = withDelivery(
@@ -201,6 +209,33 @@ void main() {
       expect(stepSubtitle(c, StepKey.submit), '운영팀이 확인하고 있어요');
       expect(storeStepSubtitle(c, StepKey.submit), '운영팀이 확인하고 있어요');
     });
+
+    test(
+      'says the team is checking the count under the submit step when a pending delivery is halted for another reason',
+      () {
+        // 신고·운영 멈춤: 확인 행은 아직 대기인데 협업이 멈췄다. 탭 줄과 같은 말을 한다.
+        final c = withDelivery(
+          counting(delivery: null),
+          delivery(),
+          stage: CollaborationStage.halted,
+        );
+
+        expect(stepSubtitle(c, StepKey.submit), '집계를 확인하고 있어요');
+        expect(activeRowSubtitle(c, now), '집계를 확인하고 있어요');
+      },
+    );
+
+    test(
+      'keeps the auto confirm time while a pending delivery is counting',
+      () {
+        final c = counting(delivery: delivery());
+
+        expect(
+          stepSubtitle(c, StepKey.submit),
+          '사장님 확인을 기다려요 · 12월 3일 09시 자동 확인',
+        );
+      },
+    );
 
     test('keeps the due date under the submit step without a delivery row', () {
       // 확인 행이 없는 협업(배포 전 제출, 스위치를 끄고 제출)은 지금 글 그대로다.

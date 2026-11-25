@@ -45,7 +45,7 @@ class CollaborationPage extends ConsumerStatefulWidget {
 
   /// 캔버스에 없는 상태의 문구.
   static const waitingPayment = '결제를 기다리고 있어요';
-  static const checking = '집계를 확인하고 있어요';
+  static const checking = checkingCountText;
   static const payoutChecking = '지급을 확인하고 있어요';
   static const settledDone = '정산이 끝났어요';
   static const ended = '끝난 협업이에요';
