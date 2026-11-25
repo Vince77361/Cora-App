@@ -463,8 +463,8 @@ export const NOTIFICATION_CATALOG: Record<NotificationKind, CatalogEntry> = {
     render: ({ actorName }) =>
       `${josa(actorName ?? OTHER_FALLBACK, '이/가')} 수정을 한 번 더 허용했어요. 초안을 다시 올릴 수 있어요.`,
   },
-  // 제작 시작일에서 14일이 지나도 초안이 없다(크리에이터에게, 그날 한국 시간 10:00). 같은 줄. 가는 곳은 기획 가이드(13, id = 협업 id):
-  // 아직 올린 초안이 없어 초안 검토(14)로 보낼 판본이 없고, 13에서 초안 올리기로 이어진다. 상대 이름이 문구에 없다.
+  // 제작 시작일에서 14일이 지나도 초안이 없다(크리에이터에게, 그날 한국 시간 10:00). 같은 줄. 가는 곳은 기획 가이드(13, id = 협업 id), 방향을 검토 요청한 뒤(GUIDED)에는 협업(id = 협업 id):
+  // 아직 올린 초안이 없어 초안 검토(14)로 보낼 판본이 없고, 13은 검토 요청 뒤 읽기 전용이라 07로 가서 `초안 올리기`로 이어진다. 상대 이름이 문구에 없다.
   DRAFT_DUE_REMINDER: {
     tab: 'COLLABORATION',
     switch: 'ESSENTIAL',

@@ -31,7 +31,12 @@ export class DraftDueReminderHandler {
       userId: collaboration.creatorId,
       role: 'CREATOR',
       kind: 'DRAFT_DUE_REMINDER',
-      target: { kind: 'GUIDE', id },
+      // CONTRACTED는 기획 가이드(13)로. GUIDED는 13이 "검토 요청한 방향" 읽기 전용이라 올리기로 가는 길이 없으므로,
+      // 협업 목적지로 보내 앱이 협업 진행(07, `초안 올리기`)을 열게 한다(새 알림 목적지 없이 있는 것만 쓴다).
+      target:
+        collaboration.stage === 'GUIDED'
+          ? { kind: 'COLLABORATION', id }
+          : { kind: 'GUIDE', id },
       dedupeKey: `draft-due:${id}`,
     });
   }

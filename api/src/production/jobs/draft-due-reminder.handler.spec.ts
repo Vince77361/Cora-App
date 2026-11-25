@@ -43,9 +43,13 @@ function build(
 }
 
 describe('DraftDueReminderHandler', () => {
-  it.each<CollaborationStage>(['CONTRACTED', 'GUIDED'])(
+  // CONTRACTED는 기획 가이드(13)를 쓸 수 있는 단계라 13으로, GUIDED는 13이 읽기 전용이라 올리기로 이어지는 협업 진행(07)으로 보낸다.
+  it.each<[CollaborationStage, { kind: string; id: string }]>([
+    ['CONTRACTED', { kind: 'GUIDE', id: COLLAB }],
+    ['GUIDED', { kind: 'COLLABORATION', id: COLLAB }],
+  ])(
     'reminds the creator once while the stage is %s and no draft is submitted',
-    async (stage) => {
+    async (stage, target) => {
       const { handler, sent } = build({ stage });
       await handler.run({ collaborationId: COLLAB });
       expect(sent).toEqual([
@@ -53,7 +57,7 @@ describe('DraftDueReminderHandler', () => {
           userId: CREATOR,
           role: 'CREATOR',
           kind: 'DRAFT_DUE_REMINDER',
-          target: { kind: 'GUIDE', id: COLLAB },
+          target,
           dedupeKey: `draft-due:${COLLAB}`,
         },
       ]);

@@ -154,6 +154,11 @@ describe('draft deadline reminders and file cleanup', () => {
       clock.set(DUE_AT);
       await scheduler.runDue(clock.now());
       expect(pushesTo(OTHER, DUE_TEXT)).toHaveLength(1);
+      // GUIDED에서는 13이 읽기 전용(올리기로 가는 길 없음)이라 협업 진행(07)으로 이어지는 협업 목적지로 간다.
+      expect(pushesTo(OTHER, DUE_TEXT)[0].data).toMatchObject({
+        targetKind: 'COLLABORATION',
+        targetId: id,
+      });
       expect(await stageOf(id)).toBe('GUIDED');
     });
 
