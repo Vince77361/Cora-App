@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { OperatorAccountsModule } from '../admin/operator-accounts.module';
 import { CollaborationsModule } from '../collaborations/collaborations.module';
 import { JobsModule } from '../jobs/jobs.module';
 import { KeepModule } from '../keep/keep.module';
@@ -17,6 +18,8 @@ import { OpsService } from './ops.service';
   imports: [
     KeepModule,
     CollaborationsModule,
+    // 운영자 계정 명령(operator-*). 계정 모듈은 OpsModule을 모르므로 순환이 없다.
+    OperatorAccountsModule,
     JobsModule,
     LedgerModule,
     PaymentsModule,

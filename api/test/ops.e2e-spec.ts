@@ -27,6 +27,7 @@ import { FakeJobScheduler } from './support/fake-job-scheduler';
 import { FakePushPort } from './support/fake-push.port';
 import { USER_A } from './support/fake-token-verifier';
 import { createOffer } from './helpers/create-offer';
+import { sha256Hex } from '../src/admin/operator-credentials';
 
 const auth = { Authorization: 'Bearer user-a' };
 // 한국 시간 낮 12시(화): 방해 금지 시간이 아니다.
@@ -2218,6 +2219,121 @@ describe('ops commands', () => {
       await prisma.ledgerEntry.deleteMany({
         where: { collaborationId: b.collaborationId },
       });
+    });
+  });
+
+  describe('operator accounts', () => {
+    const setupCodeOf = (r: { output: string[] }) =>
+      /설정 코드: ([A-Z2-9]{24})/.exec(text(r))?.[1];
+
+    it('creates an operator with only the setup code hash and audits it in the same run', async () => {
+      const r = await withWho(
+        'operator-add',
+        '--login',
+        'kim.ops',
+        '--name',
+        '김운영',
+        '--role',
+        'OPERATOR',
+      );
+
+      expect(r.exitCode).toBe(0);
+      const code = setupCodeOf(r);
+      expect(code).toBeDefined();
+      const row = await prisma.operator.findUniqueOrThrow({
+        where: { login: 'kim.ops' },
+      });
+      expect(row).toMatchObject({
+        displayName: '김운영',
+        role: 'OPERATOR',
+        passwordHash: null,
+        setupTokenHash: sha256Hex(code!),
+        setupExpiresAt: new Date(T0.getTime() + DAY),
+      });
+      const rows = await audits();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        command: 'operator-add',
+        collaborationId: null,
+        operatorId: null,
+        detail: { login: 'kim.ops', role: 'OPERATOR' },
+      });
+      expect(JSON.stringify(rows)).not.toContain(code!);
+
+      const dup = await withWho(
+        'operator-add',
+        '--login',
+        'kim.ops',
+        '--name',
+        '다른 사람',
+        '--role',
+        'ADMIN',
+      );
+      expect(dup.exitCode).toBe(1);
+      expect(text(dup)).toContain('이미');
+      expect(await audits()).toHaveLength(1);
+    });
+
+    it('disables and resets an operator, ending their sessions', async () => {
+      await withWho(
+        'operator-add',
+        '--login',
+        'kim.ops',
+        '--name',
+        '김운영',
+        '--role',
+        'ADMIN',
+      );
+      const op = await prisma.operator.findUniqueOrThrow({
+        where: { login: 'kim.ops' },
+      });
+      const session = (tokenHash: string) =>
+        prisma.operatorSession.create({
+          data: {
+            operatorId: op.id,
+            tokenHash,
+            ip: '127.0.0.1',
+            createdAt: T0,
+            lastSeenAt: T0,
+            expiresAt: new Date(T0.getTime() + DAY),
+          },
+        });
+      await session('a'.repeat(64));
+      await prisma.operator.update({
+        where: { id: op.id },
+        data: { passwordHash: 'scrypt$x', totpSecretSealed: 'sealed' },
+      });
+
+      const reset = await withWho('operator-reset', '--login', 'kim.ops');
+      expect(reset.exitCode).toBe(0);
+      const code = setupCodeOf(reset);
+      expect(
+        await prisma.operator.findUniqueOrThrow({ where: { id: op.id } }),
+      ).toMatchObject({
+        passwordHash: null,
+        totpSecretSealed: null,
+        setupTokenHash: sha256Hex(code!),
+      });
+
+      await session('b'.repeat(64));
+      const off = await withWho('operator-disable', '--login', 'kim.ops');
+      expect(off.exitCode).toBe(0);
+      expect(
+        await prisma.operator.findUniqueOrThrow({ where: { id: op.id } }),
+      ).toMatchObject({ disabledAt: T0, setupTokenHash: null });
+      expect(
+        await prisma.operatorSession.count({
+          where: { operatorId: op.id, revokedAt: null },
+        }),
+      ).toBe(0);
+      expect((await audits()).map((a) => a.command)).toEqual([
+        'operator-add',
+        'operator-reset',
+        'operator-disable',
+      ]);
+      expect(
+        (await withWho('operator-disable', '--login', 'nobody')).exitCode,
+      ).toBe(1);
     });
   });
 });

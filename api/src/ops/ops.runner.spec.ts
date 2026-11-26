@@ -1,5 +1,8 @@
 import { Prisma } from '@prisma/client';
 import { FakeClock } from '../../test/support/fake-clock';
+import { FakeOperatorsRepository } from '../../test/support/fake-operators.repository';
+import { OperatorAccountsService } from '../admin/operator-accounts.service';
+import { sha256Hex } from '../admin/operator-credentials';
 import { securityLog } from '../common/logging/security-log';
 import { COMMAND_SPECS } from './commands/command-specs';
 import { ParsedOpsCommand, parseOpsArgs } from './ops-args';
@@ -65,8 +68,13 @@ function untouchable(): never {
 }
 const trap = new Proxy({}, { get: untouchable });
 
+const NOW = new Date('2026-11-25T03:00:00.000Z');
+const SETUP_CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+
 function setup() {
   const repository = new FakeOpsRepository();
+  const operators = new FakeOperatorsRepository();
+  const clock = new FakeClock(NOW);
   repository.profiles.set(USER, {
     bio: '소개 글이에요',
     naverBlogId: 'min_closet',
@@ -83,14 +91,16 @@ function setup() {
     trap as never,
     trap as never,
     trap as never,
-    new FakeClock(new Date('2026-11-25T03:00:00.000Z')),
+    clock,
     trap as never,
     trap as never,
     trap as never,
     trap as never,
     trap as never,
+    // 설정 코드를 고정해 출력·저장 값을 그대로 비교한다.
+    new OperatorAccountsService(operators, clock, () => SETUP_CODE),
   );
-  return { repository, runner: new OpsRunner(service) };
+  return { repository, operators, runner: new OpsRunner(service) };
 }
 
 // 서비스를 직접 부르지 않고 파서를 거친 명령을 러너의 execute로 부른다: dispatch의 case와 로그 target이 빠진 것을 잡으려는 것이다.
@@ -244,5 +254,198 @@ describe('clear-creator-text through OpsRunner.execute', () => {
     ]);
 
     expect(result.ok).toBe(false);
+  });
+});
+
+const OPERATOR_ID = '22222222-2222-4222-8222-222222222222';
+
+function command(...argv: string[]): ParsedOpsCommand {
+  const result = parseOpsArgs(argv);
+  if (!result.ok) throw new Error(result.error);
+  return result.command;
+}
+
+const addKim = (role = 'ADMIN') =>
+  command(
+    'operator-add',
+    '--login',
+    'kim.ops',
+    '--name',
+    '김운영',
+    '--role',
+    role,
+    ...WHO,
+  );
+
+describe('operator account commands through OpsRunner.execute', () => {
+  beforeEach(() => logged.mockClear());
+
+  it('prints a setup code once and stores only its hash', async () => {
+    const { runner, repository, operators } = setup();
+
+    const result = await runner.execute(addKim());
+
+    expect(result.exitCode).toBe(0);
+    const out = result.output.join('\n');
+    expect(out.split(SETUP_CODE)).toHaveLength(2);
+    expect(operators.operators).toHaveLength(1);
+    expect(operators.operators[0]).toMatchObject({
+      login: 'kim.ops',
+      displayName: '김운영',
+      role: 'ADMIN',
+      setupTokenHash: sha256Hex(SETUP_CODE),
+      setupExpiresAt: new Date(NOW.getTime() + 24 * 60 * 60 * 1000),
+    });
+    expect(JSON.stringify(operators.operators)).not.toContain(SETUP_CODE);
+    // 감사 기록에는 아이디와 역할만 남고 코드는 남지 않는다.
+    expect(repository.audits).toHaveLength(1);
+    expect(repository.audits[0]).toMatchObject({
+      command: 'operator-add',
+      collaborationId: null,
+      operator: '김운영',
+      reason: '신고 확인 후 처리',
+      operatorId: null,
+    });
+    expect(repository.audits[0].detail).toEqual({
+      login: 'kim.ops',
+      role: 'ADMIN',
+    });
+    expect(JSON.stringify(repository.audits)).not.toContain(SETUP_CODE);
+    // 보안 로그에도 코드와 아이디가 없다.
+    expect(JSON.stringify(logged.mock.calls)).not.toContain(SETUP_CODE);
+    expect(JSON.stringify(logged.mock.calls)).not.toContain('kim.ops');
+    expect(logged).toHaveBeenCalledWith('OPS_COMMAND', {
+      target: undefined,
+      result: 'ALLOWED',
+      reason: 'operator-add',
+    });
+  });
+
+  it('rejects an unknown role', async () => {
+    const { runner, repository, operators } = setup();
+    // 명령줄은 파서가 먼저 거절하고, 파서를 거치지 않은 값(관리자 웹 등)은 서비스가 OpsError로 거절한다.
+    const parsedRole = parseOpsArgs([
+      'operator-add',
+      '--login',
+      'kim.ops',
+      '--name',
+      '김운영',
+      '--role',
+      'OWNER',
+      ...WHO,
+    ]);
+    const handBuiltRole: ParsedOpsCommand = {
+      ...addKim(),
+      values: { login: 'kim.ops', name: '김운영', role: 'admin' },
+    };
+
+    const result = await runner.execute(handBuiltRole);
+
+    expect(parsedRole.ok).toBe(false);
+    expect(result.exitCode).toBe(1);
+    expect(result.output.join('\n')).toContain('VIEWER');
+    expect(logged).toHaveBeenCalledWith('OPS_COMMAND', {
+      target: undefined,
+      result: 'DENIED',
+      reason: 'operator-add',
+    });
+    expect(operators.operators).toHaveLength(0);
+    expect(repository.audits).toHaveLength(0);
+  });
+
+  it('rejects adding a login that already exists', async () => {
+    const { runner, repository, operators } = setup();
+    await runner.execute(addKim());
+
+    const again = await runner.execute(addKim('VIEWER'));
+
+    expect(again.exitCode).toBe(1);
+    expect(again.output.join('\n')).toContain('이미');
+    expect(again.output.join('\n')).not.toContain(SETUP_CODE);
+    expect(operators.operators).toHaveLength(1);
+    expect(operators.operators[0].role).toBe('ADMIN');
+    expect(repository.audits).toHaveLength(1);
+  });
+
+  it('disables an operator and ends their sessions', async () => {
+    const { runner, repository, operators } = setup();
+    await runner.execute(addKim());
+    const id = operators.operators[0].id;
+    operators.sessions.push(
+      { id: 's1', operatorId: id, revokedAt: null },
+      { id: 's2', operatorId: id, revokedAt: null },
+      { id: 's3', operatorId: OPERATOR_ID, revokedAt: null },
+    );
+
+    const result = await runner.execute(
+      command('operator-disable', '--login', 'kim.ops', ...WHO),
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(operators.operators[0].disabledAt).toEqual(NOW);
+    expect(operators.operators[0].setupTokenHash).toBeNull();
+    expect(operators.sessions.map((s) => s.revokedAt)).toEqual([
+      NOW,
+      NOW,
+      null,
+    ]);
+    expect(repository.audits[1]).toMatchObject({
+      command: 'operator-disable',
+      collaborationId: null,
+      detail: { login: 'kim.ops' },
+    });
+    const missing = await runner.execute(
+      command('operator-disable', '--login', 'nobody', ...WHO),
+    );
+    expect(missing.exitCode).toBe(1);
+    expect(repository.audits).toHaveLength(2);
+  });
+
+  it('resets an operator and prints the new setup code once', async () => {
+    const { runner, repository, operators } = setup();
+    await runner.execute(addKim());
+    operators.operators[0].passwordHash = 'scrypt$…';
+
+    const result = await runner.execute(
+      command('operator-reset', '--login', 'kim.ops', ...WHO),
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(result.output.join('\n').split(SETUP_CODE)).toHaveLength(2);
+    expect(operators.operators[0].passwordHash).toBeNull();
+    expect(repository.audits[1]).toMatchObject({
+      command: 'operator-reset',
+      detail: { login: 'kim.ops' },
+    });
+    expect(JSON.stringify(repository.audits)).not.toContain(SETUP_CODE);
+  });
+
+  it('records operator_id in the audit log when the runner is given one', async () => {
+    const { runner, repository } = setup();
+
+    await runner.execute(parsed('--user', USER, '--field', 'bio', ...WHO));
+    await runner.execute({
+      ...parsed('--user', USER, '--field', 'blog', ...WHO),
+      operatorId: OPERATOR_ID,
+    });
+
+    // 명령줄 실행은 null, 관리자 웹이 채운 실행은 그 운영자 id다.
+    expect(repository.audits.map((a) => a.operatorId)).toEqual([
+      null,
+      OPERATOR_ID,
+    ]);
+  });
+
+  it('refuses a cli-only command when it comes with an operator id', async () => {
+    const { runner, operators, repository } = setup();
+
+    const result = await runner.execute({
+      ...addKim(),
+      operatorId: OPERATOR_ID,
+    });
+
+    expect(result.exitCode).toBe(1);
+    expect(operators.operators).toHaveLength(0);
+    expect(repository.audits).toHaveLength(0);
   });
 });

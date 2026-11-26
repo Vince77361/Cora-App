@@ -25,6 +25,7 @@ const service = new OpsService(
   trap as never,
   trap as never,
   trap as never,
+  trap as never,
 );
 
 describe('OpsService input checks', () => {
@@ -103,6 +104,19 @@ describe('OpsService input checks', () => {
         operator: '김운영',
         reason: ' ',
       }),
+    ).rejects.toBeInstanceOf(OpsError);
+  });
+
+  it('refuses the operator account commands without operator and reason before touching anything', async () => {
+    const add = { login: 'kim.ops', name: '김운영', role: 'ADMIN' };
+    await expect(
+      service.addOperator(add, { operator: '', reason: '확인' }),
+    ).rejects.toBeInstanceOf(OpsError);
+    await expect(
+      service.disableOperator('kim.ops', { operator: '김운영', reason: ' ' }),
+    ).rejects.toBeInstanceOf(OpsError);
+    await expect(
+      service.resetOperator('kim.ops', { operator: ' ', reason: '확인' }),
     ).rejects.toBeInstanceOf(OpsError);
   });
 });

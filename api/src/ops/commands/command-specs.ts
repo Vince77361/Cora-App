@@ -15,6 +15,8 @@ export interface CommandSpec {
   summary: string;
   // 읽기 전용 명령(show)만 --operator·--reason을 받지 않는다.
   readOnly?: boolean;
+  // 서버의 명령줄(yarn ops)에서만 실행한다. 관리자 웹은 목록에 보이지 않고 실행도 거절한다(운영자 계정 명령).
+  cliOnly?: boolean;
   flags: FlagSpec[];
 }
 
@@ -145,5 +147,39 @@ export const COMMAND_SPECS: CommandSpec[] = [
       '협업의 단계, 장부 계정별 잔액, 결제·지급·환급 상태, 정산 상태·자료 출처·캡처·이의 사유를 보여 준다(읽기 전용).',
     readOnly: true,
     flags: [{ name: 'collaboration', kind: 'uuid', help: '협업 id' }],
+  },
+  {
+    name: 'operator-add',
+    summary:
+      '관리자 웹 운영자 계정을 만들고, 처음 설정에 쓸 설정 코드(24자, 24시간 유효)를 한 번만 출력한다. 코드는 다시 볼 수 없고 DB에는 해시만 남는다. 감사 기록에는 아이디와 역할만 남는다.',
+    cliOnly: true,
+    flags: [
+      {
+        name: 'login',
+        kind: 'text',
+        help: '아이디(영어 소문자·숫자·점·하이픈 3~40자)',
+      },
+      { name: 'name', kind: 'text', help: '표시 이름(40자 이하)' },
+      {
+        name: 'role',
+        kind: 'text',
+        help: 'VIEWER, OPERATOR 또는 ADMIN',
+        choices: ['VIEWER', 'OPERATOR', 'ADMIN'],
+      },
+    ],
+  },
+  {
+    name: 'operator-disable',
+    summary:
+      '운영자 계정을 끄고 그 계정의 로그인 세션을 모두 끝낸다. 남은 설정 코드도 무효가 된다.',
+    cliOnly: true,
+    flags: [{ name: 'login', kind: 'text', help: '아이디' }],
+  },
+  {
+    name: 'operator-reset',
+    summary:
+      '운영자의 암호와 인증 앱(TOTP) 등록을 지우고 새 설정 코드(24자, 24시간 유효)를 한 번만 출력한다. 로그인 세션은 모두 끝난다. 꺼진 계정은 꺼진 채로 둔다.',
+    cliOnly: true,
+    flags: [{ name: 'login', kind: 'text', help: '아이디' }],
   },
 ];

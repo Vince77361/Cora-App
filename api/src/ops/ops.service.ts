@@ -58,6 +58,12 @@ import { settlesOnDeliveryConfirm } from '../settlements/delivery-rules';
 import { SettlementsService } from '../settlements/settlements.service';
 import { ViewReportService } from '../settlements/view-report.service';
 import { hasViewPay } from '../stores/reward-terms';
+import {
+  IssuedSetupCode,
+  NewOperatorInput,
+  OperatorAccountError,
+  OperatorAccountsService,
+} from '../admin/operator-accounts.service';
 import { OpsError } from './ops-error';
 import { formatSnapshot } from './ops-format';
 import { OpsRepository } from './ops.repository';
@@ -78,6 +84,8 @@ const FORCEABLE_STAGES: CollaborationStage[] = ['FUNDED', 'COUNTING', 'HALTED'];
 export interface OpsActor {
   operator: string;
   reason: string;
+  // 관리자 웹에서 실행한 운영자 계정 id. 명령줄 실행은 없다(감사 기록에 null).
+  operatorId?: string;
 }
 
 // lines는 운영자에게 보여 줄 결과이고, warnings는 커밋된 뒤의 단계(작업 등록, PG 호출)에서 난 문제다.
@@ -112,6 +120,7 @@ export class OpsService {
     private readonly endings: CollaborationEndingsService,
     private readonly drafts: DraftsService,
     private readonly deliveries: DeliveriesService,
+    private readonly accounts: OperatorAccountsService,
   ) {}
 
   // 돈을 보관 중인 협업을 멈춘다. 등록된 정산·집계·제출 기한 작업을 취소한다.
@@ -1021,6 +1030,7 @@ export class OpsService {
           command: 'resolve-report',
           collaborationId,
           operator: actor.operator.trim(),
+          operatorId: actor.operatorId ?? null,
           reason: actor.reason.trim(),
           detail: {
             reportId: report.id,
@@ -1066,6 +1076,7 @@ export class OpsService {
           command: 'clear-creator-text',
           collaborationId: null,
           operator: actor.operator.trim(),
+          operatorId: actor.operatorId ?? null,
           reason: actor.reason.trim(),
           detail: { userId, field, hadValue: cleared.hadValue },
           createdAt: this.clock.now(),
@@ -1115,6 +1126,7 @@ export class OpsService {
           command: 'show-conversation',
           collaborationId: found.conversation.collaborationId,
           operator: actor.operator.trim(),
+          operatorId: actor.operatorId ?? null,
           reason: actor.reason.trim(),
           detail: {
             conversationId,
@@ -1185,6 +1197,102 @@ export class OpsService {
     });
   }
 
+  // 관리자 웹 운영자 계정을 만든다(서버 전용). 설정 코드는 출력에 한 번만 쓰고 감사 기록에는 아이디와 역할만 남긴다.
+  // 계정 행과 감사 기록은 한 트랜잭션이다: 기록 없이 계정이 생기거나 계정 없이 기록이 남지 않는다.
+  async addOperator(
+    input: NewOperatorInput,
+    actor: OpsActor,
+  ): Promise<OpsResult> {
+    this.assertActor(actor);
+    const issued = await this.repository.transaction(async (tx) => {
+      const made = await this.accountStep(() => this.accounts.add(input, tx));
+      await this.writeAccountAudit(tx, 'operator-add', actor, {
+        login: made.login,
+        role: made.role,
+      });
+      return made;
+    });
+    return {
+      lines: [
+        `운영자 계정을 만들었어요. (아이디: ${issued.login}, 역할: ${issued.role})`,
+        ...setupCodeLines(issued),
+      ],
+      warnings: [],
+    };
+  }
+
+  // 운영자 계정을 끄고 로그인 세션을 모두 끝낸다(서버 전용).
+  async disableOperator(login: string, actor: OpsActor): Promise<OpsResult> {
+    this.assertActor(actor);
+    const done = await this.repository.transaction(async (tx) => {
+      const off = await this.accountStep(() =>
+        this.accounts.disable(login, tx),
+      );
+      await this.writeAccountAudit(tx, 'operator-disable', actor, {
+        login: off.login,
+      });
+      return off;
+    });
+    return {
+      lines: [
+        `운영자 계정을 껐어요. 열린 로그인 세션도 모두 끝냈어요. (아이디: ${done.login})`,
+      ],
+      warnings: [],
+    };
+  }
+
+  // 운영자의 암호·TOTP를 지우고 새 설정 코드를 낸다(서버 전용). 세션은 모두 끝난다.
+  async resetOperator(login: string, actor: OpsActor): Promise<OpsResult> {
+    this.assertActor(actor);
+    const issued = await this.repository.transaction(async (tx) => {
+      const made = await this.accountStep(() => this.accounts.reset(login, tx));
+      await this.writeAccountAudit(tx, 'operator-reset', actor, {
+        login: made.login,
+      });
+      return made;
+    });
+    return {
+      lines: [
+        `운영자의 암호와 인증 앱 등록을 지웠어요. 열린 로그인 세션도 모두 끝냈어요. (아이디: ${issued.login})`,
+        ...setupCodeLines(issued),
+      ],
+      warnings: [],
+    };
+  }
+
+  // 계정 모듈의 거절을 운영 명령의 거절로 바꾼다(러너가 DENIED로 기록하고 메시지를 그대로 보여 준다).
+  private async accountStep<T>(run: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
+    } catch (error) {
+      if (error instanceof OperatorAccountError) {
+        throw new OpsError(error.message);
+      }
+      throw error;
+    }
+  }
+
+  // 운영자 계정 명령의 감사 기록. 협업과 무관하다(collaboration_id null). detail에 설정 코드를 넣지 않는다.
+  private async writeAccountAudit(
+    tx: Prisma.TransactionClient,
+    command: string,
+    actor: OpsActor,
+    detail: Prisma.InputJsonObject,
+  ): Promise<void> {
+    await this.repository.writeAudit(
+      {
+        command,
+        collaborationId: null,
+        operator: actor.operator.trim(),
+        operatorId: actor.operatorId ?? null,
+        reason: actor.reason.trim(),
+        detail,
+        createdAt: this.clock.now(),
+      },
+      tx,
+    );
+  }
+
   // 명령의 끝: 감사 기록을 남기고 그 협업의 장부를 검산한다. 어긋나면 던져서 트랜잭션 전체를 되돌린다.
   private async finish(
     tx: Prisma.TransactionClient,
@@ -1198,6 +1306,7 @@ export class OpsService {
         command,
         collaborationId,
         operator: actor.operator.trim(),
+        operatorId: actor.operatorId ?? null,
         reason: actor.reason.trim(),
         detail,
         createdAt: this.clock.now(),
@@ -1352,6 +1461,14 @@ function describeMessage(m: Message): string {
   if (m.kind === 'TEXT') return m.text ?? '';
   if (m.kind === 'CONTENT_CARD') return `[콘텐츠 카드] ${m.cardTitle ?? ''}`;
   return `[${m.systemCode ?? 'SYSTEM'}] ${JSON.stringify(m.systemParams ?? {})}`;
+}
+
+// 설정 코드를 보여 주는 줄. 이 출력이 코드를 볼 수 있는 유일한 곳이다(DB에는 해시만, 로그·감사 기록에는 없다).
+function setupCodeLines(issued: IssuedSetupCode): string[] {
+  return [
+    `설정 코드: ${issued.setupCode}`,
+    `이 코드는 다시 보여 주지 않아요. ${issued.expiresAt.toISOString()}까지 관리자 웹의 처음 설정에서 아이디와 함께 넣게 운영자에게 따로 전해 주세요.`,
+  ];
 }
 
 const won = (n: number): string => n.toLocaleString('en-US');

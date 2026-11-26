@@ -8,6 +8,9 @@ export interface ParsedOpsCommand {
   reason: string;
   // 명령별 값. uuid·text는 문자열, int는 숫자다.
   values: Record<string, string | number>;
+  // 관리자 웹에서 실행한 운영자 계정 id. 감사 기록의 operator_id가 된다.
+  // 명령줄로는 받지 않는다(--operator-id는 모르는 옵션으로 거절): 셸에서 남의 계정으로 기록을 남길 수 없게 웹 서비스만 채운다.
+  operatorId?: string;
 }
 
 export type ParseResult =
@@ -106,6 +109,7 @@ export function usageLines(): string[] {
   return [
     '사용법: yarn ops <명령> [옵션]   (먼저 yarn build)',
     '읽기 전용인 show를 뺀 모든 명령은 --operator <이름> --reason <사유>가 필수이고, 감사 기록을 남긴다.',
+    '(서버 전용) 명령은 관리자 웹에서는 쓸 수 없고 서버의 yarn ops로만 실행한다.',
     '',
     ...COMMAND_SPECS.flatMap((s) => [
       `  ${s.name} ${[
@@ -113,6 +117,7 @@ export function usageLines(): string[] {
           f.optional ? `[--${f.name} <${f.help}>]` : `--${f.name} <${f.help}>`,
         ),
         ...(s.readOnly ? [] : ['--operator <이름> --reason <사유>']),
+        ...(s.cliOnly ? ['(서버 전용)'] : []),
       ].join(' ')}`,
       `      ${s.summary}`,
     ]),

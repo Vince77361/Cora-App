@@ -231,4 +231,57 @@ describe('parseOpsArgs', () => {
       expect(parseOpsArgs([name, `--${flag}`, ID, ...who]).ok).toBe(true);
     }
   });
+
+  it('parses the operator account commands with login, name and role', () => {
+    expect(
+      parseOpsArgs([
+        'operator-add',
+        '--login',
+        'kim.ops',
+        '--name',
+        '김운영',
+        '--role',
+        'ADMIN',
+        ...who,
+      ]),
+    ).toMatchObject({
+      ok: true,
+      command: {
+        spec: { name: 'operator-add', cliOnly: true },
+        values: { login: 'kim.ops', name: '김운영', role: 'ADMIN' },
+      },
+    });
+    for (const name of ['operator-disable', 'operator-reset']) {
+      expect(parseOpsArgs([name, '--login', 'kim.ops', ...who])).toMatchObject({
+        ok: true,
+        command: { spec: { name, cliOnly: true } },
+      });
+      // 계정 명령도 감사 기록을 남기므로 --operator·--reason이 필수다.
+      expect(parseOpsArgs([name, '--login', 'kim.ops']).ok).toBe(false);
+    }
+  });
+
+  it('does not accept --operator-id from the command line', () => {
+    for (const flag of [['--operator-id', ID], [`--operator-id=${ID}`]]) {
+      const r = parseOpsArgs(['halt', '--collaboration', ID, ...flag, ...who]);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toContain('--operator-id');
+    }
+    // 명령줄로 읽은 명령에는 운영자 계정 id가 없다(관리자 웹 서비스만 채운다).
+    const ok = parseOpsArgs(['halt', '--collaboration', ID, ...who]);
+    expect(ok.ok && ok.command.operatorId).toBeFalsy();
+    expect(ok.ok && 'operatorId' in ok.command).toBe(false);
+  });
+
+  it('lists cli-only commands in usage but marks them as server-only', () => {
+    const lines = usageLines();
+    for (const name of ['operator-add', 'operator-disable', 'operator-reset']) {
+      const line = lines.find((l) => l.startsWith(`  ${name} `));
+      expect(line).toBeDefined();
+      expect(line).toContain('(서버 전용)');
+    }
+    const halt = lines.find((l) => l.startsWith('  halt '));
+    expect(halt).toBeDefined();
+    expect(halt).not.toContain('서버 전용');
+  });
 });

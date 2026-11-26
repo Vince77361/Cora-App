@@ -19,6 +19,9 @@ export interface NewAuditRow {
   command: string;
   collaborationId: string | null;
   operator: string;
+  // 관리자 웹에서 실행했으면 그 운영자 계정 id, 명령줄 실행이면 null(설계 2026-11-25 관리자 웹 5.1).
+  // 필수 칸으로 두어 감사 기록을 쓰는 곳마다 빠뜨리지 않게 한다.
+  operatorId: string | null;
   reason: string;
   detail: Prisma.InputJsonValue;
   createdAt: Date;

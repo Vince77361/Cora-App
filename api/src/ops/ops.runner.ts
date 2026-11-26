@@ -75,7 +75,20 @@ export class OpsRunner {
   }
 
   private dispatch(command: ParsedOpsCommand): Promise<OpsResult> {
-    const actor = { operator: command.operator, reason: command.reason };
+    // 관리자 웹이 실행한 명령(operatorId가 있다)은 서버 전용 명령을 거절한다. 웹 서비스도 먼저 막지만,
+    // 그 검사가 빠져도 웹 세션으로 운영자 계정을 만들거나 재설정할 수 없게 여기서 한 번 더 막는다.
+    if (command.operatorId !== undefined && command.spec.cliOnly) {
+      return Promise.reject(
+        new OpsError(
+          `${command.spec.name}은(는) 서버에서 yarn ops로만 실행할 수 있어요.`,
+        ),
+      );
+    }
+    const actor = {
+      operator: command.operator,
+      reason: command.reason,
+      operatorId: command.operatorId,
+    };
     const v = command.values;
     switch (command.spec.name) {
       case 'halt':
@@ -132,6 +145,19 @@ export class OpsRunner {
         );
       case 'show':
         return this.service.show(v.collaboration as string);
+      case 'operator-add':
+        return this.service.addOperator(
+          {
+            login: v.login as string,
+            name: v.name as string,
+            role: v.role as string,
+          },
+          actor,
+        );
+      case 'operator-disable':
+        return this.service.disableOperator(v.login as string, actor);
+      case 'operator-reset':
+        return this.service.resetOperator(v.login as string, actor);
       default:
         return Promise.reject(
           new OpsError(`모르는 명령이에요: ${command.spec.name}`),
