@@ -344,12 +344,12 @@ ALTER TYPE "notification_kind" ADD VALUE 'DELIVERY_CONFIRMED';
 | 일 | 규칙 |
 |---|---|
 | 참가자 | 가게 주인(오퍼의 가게 `ownerId`)과 크리에이터. `conversation_members` 두 줄. 권한은 지금처럼 **멤버 기준**(`requireMember`) |
-| 열림 | 오퍼가 생길 때 `OPEN`. 두 사람 사이에 차단이 있으면 처음부터 `CLOSED(BLOCKED)`(지금 `openForCollaboration`과 같다) |
+| 열림 | 오퍼가 생길 때 `OPEN`. 두 사람 사이에 차단이 있으면 처음부터 `CLOSED(BLOCKED)`(지금 `openForCollaboration`과 같다). (2026-11-26 구현 Ruling) 새 오퍼는 만들 때 두 사람 사이 차단이 보이면 만들지 않고 받는 사람 확인과 같은 404를 준다. 두 사람 advisory lock으로 차단과 오퍼 생성을 줄 세운다. 그래서 "처음부터 `CLOSED(BLOCKED)`"는 옛 오퍼의 "대화하기"로 그때 만드는 방에만 쓰인다 |
 | 안내 줄 | 오퍼 생성 "{이름}님이 제안을 보냈어요."(`OFFER_SENT`), 새 판본 "{이름}님이 판본 {n}을 보냈어요."(`OFFER_VERSION`), 수락(기존 `OFFER_ACCEPTED`), 종료 "제안이 종료됐어요."(`OFFER_ENDED`) [제안] |
-| 끝난 제안 | 오퍼가 협업 없이 끝나면(`DECLINED`·`CANCELLED`·`EXPIRED`) 방을 `CLOSED(OFFER_ENDED)`로 닫는다. 읽기만 된다. 만료는 응답 기한 작업과 "읽을 때 만료" 두 길이 모두 `OffersService.settle` → `OffersRepository.expire`로 저장하므로, 방 닫기를 그 `expire`의 같은 트랜잭션(`alongWith`)에 넣는다(R20) |
+| 끝난 제안 | 오퍼가 협업 없이 끝나면(`DECLINED`·`CANCELLED`·`EXPIRED`) 방을 `CLOSED(OFFER_ENDED)`로 닫는다. 읽기만 된다. 만료는 응답 기한 작업과 "읽을 때 만료" 두 길이 모두 `OffersService.settle` → `OffersRepository.expire`로 저장하므로, 방 닫기를 그 `expire`의 같은 트랜잭션(`alongWith`)에 넣는다(R20). (2026-11-26 구현 Ruling) 거절은 누른 순간이 아니라 30초 되돌리기가 끝나 확정될 때 방을 닫는다 |
 | 수락 | 오퍼 수락 트랜잭션에서 방에 `collaboration_id`를 채운다. 방이 없으면(옛 오퍼) 그때 만든다 |
-| 옛 오퍼 | 배포 전에 만든 `SENT` 오퍼는 방이 없다. `POST /offers/:id/conversation`(당사자만, 멱등: `offer_id` 유일)이 있으면 돌려주고 없으면 만든다. 앱의 "대화하기"가 이것을 부른다 |
-| 차단 | 오퍼 방에서 차단하면 방을 닫고 **열린 오퍼(`SENT`)도 끝낸다**(종료 사유 `BLOCKED` 추가, 상대에게는 "제안이 종료됐어요"만). 수락된 오퍼(협업 `AWAITING_PAYMENT`)는 지금 규칙(결제 전이라 차단 가능 여부는 공통 9장 그대로) |
+| 옛 오퍼 | 배포 전에 만든 `SENT` 오퍼는 방이 없다. `POST /offers/:id/conversation`(당사자만, 멱등: `offer_id` 유일)이 있으면 돌려주고 없으면 만든다. 앱의 "대화하기"가 이것을 부른다. (2026-11-26 구현 Ruling) 이미 끝난 옛 오퍼면 "제안이 종료됐어요." 줄 하나가 있는 `CLOSED(OFFER_ENDED)` 방을 돌려준다 |
+| 차단 | 오퍼 방에서 차단하면 방을 닫고 **열린 오퍼(`SENT`)도 끝낸다**(종료 사유 `BLOCKED` 추가, 상대에게는 "제안이 종료됐어요"만). 수락된 오퍼(협업 `AWAITING_PAYMENT`)는 지금 규칙(결제 전이라 차단 가능 여부는 공통 9장 그대로). (2026-11-26 구현 Ruling) 차단으로 끝난 오퍼의 저장 모양은 보통 종료와 같다: 차단한 쪽이 응답할 차례였으면 `DECLINED`, 최신 판본을 쓴 쪽이면 `CANCELLED`, `endedBy` = 차단한 쪽, 사유 `BLOCKED`. 제안함에서 차단한 쪽은 "차단해서 종료", 상대는 "협의 종료"를 보고 상대는 보통의 `OFFER_ENDED` 알림만 받는다. 상대 쪽에서 구별되지 않게 사유 없는 끝은 모두 "협의 종료"다(사장님 자신의 결제 전 취소 포함, 소유자 확인 전). 거절 30초 되돌리기 동안의 차단은 거절을 확정하고(방을 "제안이 종료됐어요." 줄과 함께 닫음) 되돌리기를 거부한다 |
 | 신고 | 오퍼 방 신고는 돈이 없으므로 멈춤 없이 저장·운영자 메일만(`safety.service.ts:316-333`가 이미 `collaborationId = null`을 다룬다 [코드]) |
 | 방 머리 | 가게 이름, 최신 판본 요약 한 줄("판본 {n} · {형식} {편 수}편 · 최대 {금액}원"), 상태 한 줄("내가 응답할 차례" / "상대 대기"), 버튼 "제안 보기"(제안 상세로) [제안]. 조건 수정 버튼 없음. 차례는 F3 제안함과 **같은 함수**(`proposalGroup`)로 계산한다(R21) |
 | 대화 목록 | 오퍼 방도 같은 목록. 이름 옆 꼬리 "제안 중" [제안]. `unreadCount` 계산은 그대로(멤버의 `lastReadSeq`) |
@@ -408,7 +408,7 @@ ALTER TYPE "offer_end_reason" ADD VALUE 'BLOCKED';
 ## 6. ⑤ 제안 읽음 — "상대가 봤어요"
 
 - `offers`에 `seen_version int NULL`, `seen_at timestamptz NULL`을 더한다. 판본 행은 고치지 않는다(공통 7장 "판본은 고칠 수 없다").
-- 받는 쪽(최신 판본을 쓰지 않은 쪽)이 제안 상세(F3에서 엶) 또는 받은 오퍼 상세(A6→D2)를 열어 **최신 판본이 화면에 보이면** 앱이 `POST /offers/:id/seen { version }`을 부른다. 서버는 당사자이고 차례인 쪽이며 `version = latest_version`일 때만 `seen_version = version, seen_at = now`(조건부, 이미 같으면 아무 일도 안 함). 그 밖에는 204로 조용히 무시한다(앱이 늦게 부른 경우). 조회(GET)가 상태를 바꾸지 않게 따로 둔다.
+- 받는 쪽(최신 판본을 쓰지 않은 쪽)이 제안 상세(F3에서 엶) 또는 받은 오퍼 상세(A6→D2)를 열어 **최신 판본이 화면에 보이면** 앱이 `POST /offers/:id/seen { version }`을 부른다. 서버는 당사자이고 차례인 쪽이며 `version = latest_version`일 때만 `seen_version = version, seen_at = now`(조건부, 이미 같으면 아무 일도 안 함). 그 밖에는 204로 조용히 무시한다(앱이 늦게 부른 경우). 조회(GET)가 상태를 바꾸지 않게 따로 둔다. (2026-11-26 구현 Ruling) 기록은 열린 제안(`SENT`, 응답 기한 전)에서 차례인 쪽이 부를 때만 한다. 끝난 제안에도 값이 남으므로 앱은 상대 답을 기다리는 열린 제안에서만 표시한다.
 - 보낸 쪽이 보는 것: F3 "상대 대기" 줄 설명 끝에 " · 상대가 봤어요"(`seen_version = latest_version`일 때), 제안 상세 상태 줄 "상대가 봤어요 · {M월 D일 HH:mm}" [제안]. 새 판본을 내면 `latest_version`이 올라가 표시가 저절로 사라진다.
 - 제안함 줄 모델 `ProposalRowModel`·상세 모델에 `seenByCounterpart: boolean`, `seenAt: string | null`(보낸 쪽에게만 값, 받는 쪽에게는 false/null).
 - 대화 말풍선의 읽음은 하지 않는다(대화 설계 24행 유지).
@@ -421,14 +421,14 @@ ALTER TYPE "offer_end_reason" ADD VALUE 'BLOCKED';
 ### 7.1 R26 면책
 
 - 서버 `GET /config`에 `notices.collaborationDisclaimer: string`을 더한다. 기본값 [제안]: "Cora는 협업을 연결하고 대금을 보관해요. 방문·체험 중 생긴 사고나 손해는 가게와 크리에이터가 직접 해결해야 해요. 자세한 내용은 이용약관을 확인해 주세요." 앱을 다시 빌드하지 않고 문구를 바꿀 수 있게 서버 설정(`COLLAB_DISCLAIMER_TEXT`, 비면 기본값)으로 둔다.
-- 보이는 곳(작은 글씨 한 줄, 공용 안내 위젯): F2 보내기 전 검토의 안내 아래, 제안 상세의 수락 버튼 위, A8 결제 버튼 위.
+- 보이는 곳(작은 글씨 한 줄, 공용 안내 위젯): F2 보내기 전 검토의 안내 아래, 제안 상세의 수락 버튼 위, A8 결제 버튼 위. (2026-11-26 구현 Ruling) F2는 가게 오퍼 쪽(새 오퍼, 다음 판본, 역제안, 공개 모집)에서만 보이고 브랜드 제안으로 연 F2에서는 보이지 않는다(문구가 가게 방문·체험을 말한다).
 - 약관 본문은 소유자가 쓴다(9번 계획). [코드] 앱에는 약관 화면이 없다(경로 표 `core/navigation/app_routes.dart`에 없음, 로그인 화면의 "이용약관"도 밑줄 모양 글일 뿐 누르는 곳이 없다 `features/auth/presentation/pages/login_page.dart:318-340`). 그래서 이 줄의 "이용약관"은 **링크 없이 글만** 둔다. 약관 화면이 생기는 계획(계정·설정)에서 링크를 붙인다.
 - Ruling R16: **면책 문구는 서버가 내려 주는 한 줄을 세 화면에 둔다** — 법 문구는 소유자·법률 확인 전이라 바뀔 가능성이 커서 빌드 없이 바꿀 수 있어야 한다 — 틀리면 문구만 서버 설정으로 고친다. 이 한 줄은 법적 효력을 보장하지 않는다(결제 설계 6장 법적 확인 목록에 "면책 고지의 효력"을 더한다).
 
 ### 7.2 R28 예약 안내
 
 - `stores.reservation_required boolean NOT NULL DEFAULT false`를 더한다(additive).
-- 사장님: A3 가게 페이지(고치기)에 스위치 줄 "예약이 필요한 가게예요" [제안].
+- 사장님: A3 가게 페이지(고치기)에 스위치 줄 "예약이 필요한 가게예요" [제안]. (2026-11-26 구현 Ruling) 스위치는 A3 고치기 화면에 있고 다른 칸과 함께 "저장"으로 보낸다.
 - 크리에이터: D2 가게 상세의 방문 정보 아래, A7의 "방문하고 촬영하기" 단계 아래 글에 "예약이 필요한 가게예요. 방문 전에 가게에 예약해 주세요." [제안]. A7은 협업 모델에 `store.reservationRequired`를 더해 읽는다.
 - Ruling R17: **예약 필수는 가게의 켜고 끄는 값 하나와 안내 한 줄** — 회의가 "그냥 예약하라고 안내"로 정했고 예약 기능을 만들지 않는다 — 틀리면 값 하나와 줄 하나.
 - A3·D2 화면은 (나) 묶음이 고치지 않는다(8.2). 겹치는 것은 `stores.service.ts`의 다른 함수뿐이다.
