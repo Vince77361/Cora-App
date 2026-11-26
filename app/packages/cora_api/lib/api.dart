@@ -131,6 +131,7 @@ part 'model/contract_status.dart';
 part 'model/conversation_counterpart_model.dart';
 part 'model/conversation_detail_model.dart';
 part 'model/conversation_last_message_model.dart';
+part 'model/conversation_offer_head_model.dart';
 part 'model/conversation_section.dart';
 part 'model/conversation_status.dart';
 part 'model/conversation_summary_model.dart';

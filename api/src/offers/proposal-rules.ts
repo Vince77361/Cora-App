@@ -1,9 +1,19 @@
 import { ContentFormat, OfferParty, OfferVersion } from '@prisma/client';
+import {
+  PROPOSAL_GROUPS,
+  proposalGroup,
+  type ProposalGroup,
+  type ProposalOfferState,
+} from '../common/offer-turn';
 import { OfferTermsModel } from '../stores/dto/offer-terms.model';
 import { RewardDefaults, termsModelOf } from '../stores/reward-terms';
 import { deliveryDateFromColumn } from './delivery-date';
 import { OfferVersionModel } from './dto/offer-version.model';
-import { canUndoDecline, OfferTimes, storedStatusAt } from './offer-rules';
+import { OfferTimes, storedStatusAt } from './offer-rules';
+
+// 차례 판정은 대화 모듈(오퍼 방 머리)도 쓰는 공용 규칙(common/offer-turn)이 원본이다. 기존 import가 그대로 되게 다시 내보낸다.
+export { PROPOSAL_GROUPS, proposalGroup };
+export type { ProposalGroup, ProposalOfferState };
 
 // 판본을 주고받는 규칙은 모두 순수 함수다. 시각과 DB를 모른다.
 
@@ -163,34 +173,11 @@ export function proposalExtras(
   };
 }
 
-// 제안함의 묶음. 차례가 나인 것, 상대가 답할 차례인 것, 끝난 것.
-export const PROPOSAL_GROUPS = ['MY_TURN', 'WAITING', 'ENDED'] as const;
-export type ProposalGroup = (typeof PROPOSAL_GROUPS)[number];
-
 // 끝난 까닭의 갈래. 합의(수락), 사유를 골라 끝냄(거절·취소), 기한이 지나 끝남.
 export const END_KINDS = ['AGREED', 'ENDED', 'EXPIRED'] as const;
 export type EndKind = (typeof END_KINDS)[number];
 
-export interface ProposalOfferState extends OfferTimes {
-  turn: OfferParty;
-}
-
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-// 제안함에서 이 오퍼가 어느 묶음인가. 저장된 상태가 아니라 지금 시각의 상태로 본다(만료는 저장이 뒤처질 수 있어서).
-// 크리에이터가 방금 거절해 30초 안에 되돌릴 수 있는 오퍼는 사장님에게 아직 거절로 보이지 않아 기다리는 중이다.
-export function proposalGroup(
-  offer: ProposalOfferState,
-  me: OfferParty,
-  now: Date,
-): ProposalGroup {
-  const status = storedStatusAt(offer, now);
-  if (status === 'SENT') return offer.turn === me ? 'MY_TURN' : 'WAITING';
-  if (status === 'DECLINED' && me === 'STORE' && canUndoDecline(offer, now)) {
-    return 'WAITING';
-  }
-  return 'ENDED';
-}
 
 // 끝난 오퍼가 어떻게 끝났는가. 수락은 "합의 완료"(AGREED)다. 끝나지 않았으면 null.
 export function endKind(offer: OfferTimes, now: Date): EndKind | null {

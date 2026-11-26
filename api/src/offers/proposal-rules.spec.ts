@@ -1,4 +1,5 @@
 import { OfferVersion } from '@prisma/client';
+import * as offerTurn from '../common/offer-turn';
 import { OfferVersionModel } from './dto/offer-version.model';
 import {
   changedFields,
@@ -13,7 +14,6 @@ import {
   turnAfter,
   versionModelOf,
 } from './proposal-rules';
-import type { ProposalOfferState } from './proposal-rules';
 
 const T0 = new Date('2026-12-01T00:00:00.000Z');
 const DAY = 24 * 60 * 60 * 1000;
@@ -260,54 +260,8 @@ describe('defaultsOfVersion', () => {
 });
 
 describe('proposalGroup', () => {
-  const offer = (
-    over: Partial<ProposalOfferState> = {},
-  ): ProposalOfferState => ({
-    status: 'SENT',
-    turn: 'CREATOR',
-    expiresAt: new Date(T0.getTime() + 3 * DAY),
-    paymentDueAt: null,
-    declinedAt: null,
-    ...over,
-  });
-
-  it('groups an offer by whose turn it is', () => {
-    expect(proposalGroup(offer({ turn: 'CREATOR' }), 'CREATOR', T0)).toBe(
-      'MY_TURN',
-    );
-    expect(proposalGroup(offer({ turn: 'CREATOR' }), 'STORE', T0)).toBe(
-      'WAITING',
-    );
-    expect(proposalGroup(offer({ turn: 'STORE' }), 'STORE', T0)).toBe(
-      'MY_TURN',
-    );
-  });
-
-  it('puts accepted, declined, cancelled and expired offers in the ended group', () => {
-    for (const status of ['ACCEPTED', 'DECLINED', 'CANCELLED'] as const) {
-      expect(proposalGroup(offer({ status }), 'CREATOR', T0)).toBe('ENDED');
-      expect(proposalGroup(offer({ status }), 'STORE', T0)).toBe('ENDED');
-    }
-    expect(proposalGroup(offer({ status: 'EXPIRED' }), 'STORE', T0)).toBe(
-      'ENDED',
-    );
-  });
-
-  it('treats an unanswered offer past its deadline as ended even before it is stored', () => {
-    const late = offer({ expiresAt: new Date(T0.getTime() - 1) });
-    expect(proposalGroup(late, 'CREATOR', T0)).toBe('ENDED');
-    expect(endKind(late, T0)).toBe('EXPIRED');
-  });
-
-  it('keeps a decline waiting for the store until the creator can no longer undo it', () => {
-    const declined = offer({
-      status: 'DECLINED',
-      declinedAt: new Date(T0.getTime() - 10 * 1000),
-    });
-    expect(proposalGroup(declined, 'STORE', T0)).toBe('WAITING');
-    expect(proposalGroup(declined, 'CREATOR', T0)).toBe('ENDED');
-    const later = new Date(T0.getTime() + 25 * 1000);
-    expect(proposalGroup(declined, 'STORE', later)).toBe('ENDED');
+  it('is the shared turn rule that the conversation room head also uses', () => {
+    expect(proposalGroup).toBe(offerTurn.proposalGroup);
   });
 });
 
@@ -324,6 +278,15 @@ describe('endKind', () => {
     expect(endKind({ ...base, status: 'DECLINED' }, T0)).toBe('ENDED');
     expect(endKind({ ...base, status: 'CANCELLED' }, T0)).toBe('ENDED');
     expect(endKind({ ...base, status: 'EXPIRED' }, T0)).toBe('EXPIRED');
+  });
+
+  it('calls an unanswered offer past its deadline expired even before it is stored', () => {
+    const late = {
+      ...base,
+      status: 'SENT' as const,
+      expiresAt: new Date(T0.getTime() - 1),
+    };
+    expect(endKind(late, T0)).toBe('EXPIRED');
   });
 
   it('is null while the offer is still open', () => {

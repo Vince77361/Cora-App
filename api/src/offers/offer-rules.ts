@@ -1,14 +1,21 @@
 import { ContentFormat, OfferStatus } from '@prisma/client';
 import { PAYMENT_DUE_DAYS } from '../collaborations/collaboration-stage';
 import { PROPOSAL_POLICY } from '../common/collaboration-policy';
+import {
+  canUndoDecline,
+  type OfferTimes,
+  storedStatusAt,
+} from '../common/offer-turn';
 
 // 오퍼 상태 규칙은 모두 순수 함수다. 시각은 인자로 받는다(Clock은 서비스가 쥔다).
 // 결제 기한은 협업의 첫 상태를 정하는 collaboration-stage가 원본이다. 읽는 쪽이 이 파일에서 그대로 쓰도록 다시 내보낸다.
 export { PAYMENT_DUE_DAYS };
+// 지금 상태와 거절 되돌리기는 대화 모듈도 쓰는 공용 규칙(common/offer-turn)이 원본이다. 기존 import가 그대로 되게 다시 내보낸다.
+export { canUndoDecline, storedStatusAt };
+export type { OfferTimes };
 export const DECLINE_UNDO_SECONDS = PROPOSAL_POLICY.declineUndoSeconds;
 
-const SECOND_MS = 1000;
-const DAY_MS = 24 * 60 * 60 * SECOND_MS;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const OFFER_VIEWS = [
   'WAITING',
@@ -18,40 +25,6 @@ export const OFFER_VIEWS = [
   'CANCELLED',
 ] as const;
 export type OfferView = (typeof OFFER_VIEWS)[number];
-
-// 규칙이 보는 오퍼의 필드만. Prisma Offer 행이 그대로 들어간다.
-export interface OfferTimes {
-  status: OfferStatus;
-  expiresAt: Date;
-  paymentDueAt: Date | null;
-  declinedAt: Date | null;
-}
-
-// 저장된 상태가 아니라 "지금 이 시각이면 어떤 상태여야 하는가". 만료는 시각이 지나면 저절로 되므로
-// 저장된 값이 뒤처질 수 있고, 읽는 곳이 이 값과 저장된 값이 다르면 그 자리에서 맞춰 저장한다.
-export function storedStatusAt(offer: OfferTimes, now: Date): OfferStatus {
-  if (offer.status === 'SENT' && offer.expiresAt.getTime() <= now.getTime()) {
-    return 'EXPIRED';
-  }
-  if (
-    offer.status === 'ACCEPTED' &&
-    offer.paymentDueAt !== null &&
-    offer.paymentDueAt.getTime() <= now.getTime()
-  ) {
-    return 'EXPIRED';
-  }
-  return offer.status;
-}
-
-// 거절 직후 30초는 되돌릴 수 있는 시간이다. 그동안 사장님에게는 거절이 보이지 않는다.
-export function canUndoDecline(offer: OfferTimes, now: Date): boolean {
-  return (
-    offer.status === 'DECLINED' &&
-    offer.declinedAt !== null &&
-    offer.declinedAt.getTime() + DECLINE_UNDO_SECONDS * SECOND_MS >
-      now.getTime()
-  );
-}
 
 function viewOf(status: OfferStatus): OfferView {
   return status === 'SENT' ? 'WAITING' : status;

@@ -8,6 +8,7 @@ import { Clock } from '../src/common/clock';
 import { PushPort } from '../src/integrations/push/push.port';
 import { RedisIoAdapter } from '../src/realtime/redis-io.adapter';
 import { MAX_SOCKETS_PER_USER } from '../src/realtime/realtime.gateway';
+import { createOffer } from './helpers/create-offer';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { setCardPost } from './helpers/featured-posts';
 import { flushMessages } from './helpers/flush-messages';
@@ -154,6 +155,52 @@ describe('realtime gateway', () => {
     return room.id;
   }
 
+  // 제안 단계의 가게 오퍼 방: 가게 주인(user-a)과 크리에이터(user-b) 사이에 협업 없이 오퍼만 가진 열린 방.
+  async function seedOfferRoom(): Promise<string> {
+    await prisma.user.createMany({
+      data: [
+        { id: USER_A, role: 'STORE' },
+        { id: OTHER, role: 'CREATOR' },
+      ],
+    });
+    await prisma.creatorProfile.create({
+      data: {
+        userId: OTHER,
+        displayName: '하루 한 컵',
+        regionSido: '서울특별시',
+      },
+    });
+    const store = await prisma.store.create({
+      data: {
+        ownerId: USER_A,
+        status: 'PUBLISHED',
+        onboardingStep: 'DONE',
+        name: '한그릇 라멘',
+        regionSido: '서울특별시',
+        defaultFormat: 'REELS',
+        publishedAt: T0,
+      },
+    });
+    const offer = await createOffer(prisma, {
+      storeId: store.id,
+      creatorId: OTHER,
+      status: 'SENT',
+      voucherName: '식사권',
+      voucherValue: 40000,
+      voucherPeople: 2,
+      // 응답 기한 7일.
+      expiresAt: new Date(T0.getTime() + 7 * 24 * 60 * 60 * 1000),
+    });
+    const room = await prisma.conversation.create({
+      data: {
+        offerId: offer.id,
+        status: 'OPEN',
+        members: { create: [{ userId: USER_A }, { userId: OTHER }] },
+      },
+    });
+    return room.id;
+  }
+
   const send = (
     target: INestApplication,
     auth: Record<string, string>,
@@ -254,6 +301,62 @@ describe('realtime gateway', () => {
       await wait(150);
       expect(stranger.received).toHaveLength(0);
       expect(STRANGER).not.toBe(USER_A);
+    });
+
+    it('pushes a new offer room message to both members over the socket', async () => {
+      const roomId = await seedOfferRoom();
+      const owner = await connect('user-a');
+      const b = await connect('user-b');
+      const stranger = await connect('user-c');
+
+      await send(app, creator, roomId, '촬영은 평일 저녁도 되나요?').expect(
+        201,
+      );
+      await until(
+        () =>
+          eventsOf(owner, 'message.created').length === 1 &&
+          eventsOf(b, 'message.created').length === 1,
+      );
+      expect(eventsOf(owner, 'message.created')[0].payload).toMatchObject({
+        conversationId: roomId,
+        message: { seq: 1, mine: false, text: '촬영은 평일 저녁도 되나요?' },
+      });
+      expect(eventsOf(b, 'message.created')[0].payload.message).toMatchObject({
+        seq: 1,
+        mine: true,
+      });
+      // 읽음은 읽은 사람에게만 간다.
+      await request(httpOf(app))
+        .post(`/conversations/${roomId}/read`)
+        .set(brand)
+        .send({ seq: 1 })
+        .expect(204);
+      await until(() => eventsOf(owner, 'conversation.updated').length === 1);
+      expect(eventsOf(owner, 'conversation.updated')[0].payload).toEqual({
+        conversationId: roomId,
+        reason: 'READ',
+      });
+      await wait(150);
+      expect(eventsOf(b, 'conversation.updated')).toHaveLength(0);
+      expect(stranger.received).toHaveLength(0);
+    });
+
+    it('pushes an offer room message to the store owner when the owner is offline', async () => {
+      const roomId = await seedOfferRoom();
+      await send(app, creator, roomId, '안녕하세요 사장님').expect(201);
+      await flushMessages(app);
+      expect(push.sent).toHaveLength(1);
+      // 제목은 보낸 크리에이터의 이름, 받는 역할은 가게(협업 없는 방도 역할을 안다).
+      expect(push.sent[0]).toMatchObject({
+        userId: USER_A,
+        title: '하루 한 컵',
+        body: '안녕하세요 사장님',
+        data: {
+          targetKind: 'CONVERSATION',
+          targetId: roomId,
+          role: 'STORE',
+        },
+      });
     });
 
     it('does not let a stranger hear another conversation', async () => {

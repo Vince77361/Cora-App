@@ -74,6 +74,7 @@ doc/ContractsApi.md
 doc/ConversationCounterpartModel.md
 doc/ConversationDetailModel.md
 doc/ConversationLastMessageModel.md
+doc/ConversationOfferHeadModel.md
 doc/ConversationSection.md
 doc/ConversationStatus.md
 doc/ConversationSummaryModel.md
@@ -439,6 +440,7 @@ lib/model/contract_status.dart
 lib/model/conversation_counterpart_model.dart
 lib/model/conversation_detail_model.dart
 lib/model/conversation_last_message_model.dart
+lib/model/conversation_offer_head_model.dart
 lib/model/conversation_section.dart
 lib/model/conversation_status.dart
 lib/model/conversation_summary_model.dart
@@ -738,6 +740,7 @@ test/contracts_api_test.dart
 test/conversation_counterpart_model_test.dart
 test/conversation_detail_model_test.dart
 test/conversation_last_message_model_test.dart
+test/conversation_offer_head_model_test.dart
 test/conversation_section_test.dart
 test/conversation_status_test.dart
 test/conversation_summary_model_test.dart

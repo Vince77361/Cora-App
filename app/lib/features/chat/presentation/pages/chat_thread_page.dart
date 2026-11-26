@@ -178,7 +178,10 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
 
   void _proposeTerms(ConversationDetail detail) {
     setState(() => _attachOpen = false);
-    context.push(AppRoutes.collaborationTermsPropose(detail.collaborationId));
+    // 조건 수정 제안은 브랜드 협업 방에만 열린다(협업이 없는 방은 canProposeTerms가 false).
+    final collaborationId = detail.collaborationId;
+    if (collaborationId == null) return;
+    context.push(AppRoutes.collaborationTermsPropose(collaborationId));
   }
 
   @override
@@ -331,9 +334,9 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
       summary: summary,
       status: statusLine(d),
       // 조건 합의(12)는 조건 판본이 있는 브랜드 계약만 연다. 가게 오퍼의 판본 주고받기는 대화방이 열리기 전에 끝난다.
-      onTap: !inquiry && d.terms != null
+      onTap: !inquiry && d.terms != null && d.collaborationId != null
           ? () => context.push(
-              AppRoutes.collaborationAgreement(d.collaborationId),
+              AppRoutes.collaborationAgreement(d.collaborationId!),
             )
           : null,
       onLike: d.canLikeCampaign ? _vm.likeCampaign : null,

@@ -31,9 +31,12 @@ class ConversationDetailModel {
     required this.lastSeq,
     required this.muted,
     required this.myRole,
+    required this.offerHead,
+    required this.offerId,
     required this.requestedByMe,
     required this.section,
     required this.stage,
+    required this.stageLabel,
     required this.status,
     required this.storeTerms,
     required this.terms,
@@ -61,7 +64,8 @@ class ConversationDetailModel {
   /// 크리에이터가 콘텐츠 카드를 보낼 수 있으면 true(카드가 있다).
   bool canSendContentCard;
 
-  String collaborationId;
+  /// 방의 협업. 협업 없이 오퍼만 가진 방(제안 단계)은 null.
+  String? collaborationId;
 
   /// 캠페인 한 줄 또는 가게 이름.
   String contextLabel;
@@ -87,13 +91,22 @@ class ConversationDetailModel {
   /// 내 쪽. COMMISSIONER는 맡긴 쪽(사장님·브랜드), CREATOR는 크리에이터.
   CollaborationRole myRole;
 
+  /// 협업 없이 오퍼만 가진 방(제안 단계)의 머리. 협업이 붙은 방은 null.
+  ConversationOfferHeadModel? offerHead;
+
+  /// 방의 가게 오퍼. 오퍼 없이 생긴 방(브랜드 등)은 null.
+  String? offerId;
+
   /// 내가 먼저 보낸 메시지 요청이면 true.
   bool requestedByMe;
 
   /// REQUEST: 내가 답해야 하는 메시지 요청(목록 맨 위에 모인다). 그 밖은 NORMAL.
   ConversationSection section;
 
-  CollaborationStage stage;
+  CollaborationStage? stage;
+
+  /// 이름 옆 꼬리. 협업 없이 오퍼만 가진 방(제안 단계)은 \"제안 중\", 그 밖은 null.
+  String? stageLabel;
 
   ConversationStatus status;
 
@@ -128,9 +141,12 @@ class ConversationDetailModel {
           other.lastSeq == lastSeq &&
           other.muted == muted &&
           other.myRole == myRole &&
+          other.offerHead == offerHead &&
+          other.offerId == offerId &&
           other.requestedByMe == requestedByMe &&
           other.section == section &&
           other.stage == stage &&
+          other.stageLabel == stageLabel &&
           other.status == status &&
           other.storeTerms == storeTerms &&
           other.terms == terms &&
@@ -146,7 +162,7 @@ class ConversationDetailModel {
       (canProposeTerms.hashCode) +
       (canSend.hashCode) +
       (canSendContentCard.hashCode) +
-      (collaborationId.hashCode) +
+      (collaborationId == null ? 0 : collaborationId!.hashCode) +
       (contextLabel.hashCode) +
       (contractStatus.hashCode) +
       (counterpart.hashCode) +
@@ -157,9 +173,12 @@ class ConversationDetailModel {
       (lastSeq.hashCode) +
       (muted.hashCode) +
       (myRole.hashCode) +
+      (offerHead == null ? 0 : offerHead!.hashCode) +
+      (offerId == null ? 0 : offerId!.hashCode) +
       (requestedByMe.hashCode) +
       (section.hashCode) +
-      (stage.hashCode) +
+      (stage == null ? 0 : stage!.hashCode) +
+      (stageLabel == null ? 0 : stageLabel!.hashCode) +
       (status.hashCode) +
       (storeTerms == null ? 0 : storeTerms!.hashCode) +
       (terms == null ? 0 : terms!.hashCode) +
@@ -167,7 +186,7 @@ class ConversationDetailModel {
 
   @override
   String toString() =>
-      'ConversationDetailModel[blockedByMe=$blockedByMe, campaignTerms=$campaignTerms, canDrop=$canDrop, canLikeCampaign=$canLikeCampaign, canProposeTerms=$canProposeTerms, canSend=$canSend, canSendContentCard=$canSendContentCard, collaborationId=$collaborationId, contextLabel=$contextLabel, contractStatus=$contractStatus, counterpart=$counterpart, id=$id, kind=$kind, lastMessage=$lastMessage, lastReadSeq=$lastReadSeq, lastSeq=$lastSeq, muted=$muted, myRole=$myRole, requestedByMe=$requestedByMe, section=$section, stage=$stage, status=$status, storeTerms=$storeTerms, terms=$terms, unreadCount=$unreadCount]';
+      'ConversationDetailModel[blockedByMe=$blockedByMe, campaignTerms=$campaignTerms, canDrop=$canDrop, canLikeCampaign=$canLikeCampaign, canProposeTerms=$canProposeTerms, canSend=$canSend, canSendContentCard=$canSendContentCard, collaborationId=$collaborationId, contextLabel=$contextLabel, contractStatus=$contractStatus, counterpart=$counterpart, id=$id, kind=$kind, lastMessage=$lastMessage, lastReadSeq=$lastReadSeq, lastSeq=$lastSeq, muted=$muted, myRole=$myRole, offerHead=$offerHead, offerId=$offerId, requestedByMe=$requestedByMe, section=$section, stage=$stage, stageLabel=$stageLabel, status=$status, storeTerms=$storeTerms, terms=$terms, unreadCount=$unreadCount]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -182,7 +201,11 @@ class ConversationDetailModel {
     json[r'canProposeTerms'] = this.canProposeTerms;
     json[r'canSend'] = this.canSend;
     json[r'canSendContentCard'] = this.canSendContentCard;
-    json[r'collaborationId'] = this.collaborationId;
+    if (this.collaborationId != null) {
+      json[r'collaborationId'] = this.collaborationId;
+    } else {
+      json[r'collaborationId'] = null;
+    }
     json[r'contextLabel'] = this.contextLabel;
     json[r'contractStatus'] = this.contractStatus;
     json[r'counterpart'] = this.counterpart;
@@ -197,9 +220,28 @@ class ConversationDetailModel {
     json[r'lastSeq'] = this.lastSeq;
     json[r'muted'] = this.muted;
     json[r'myRole'] = this.myRole;
+    if (this.offerHead != null) {
+      json[r'offerHead'] = this.offerHead;
+    } else {
+      json[r'offerHead'] = null;
+    }
+    if (this.offerId != null) {
+      json[r'offerId'] = this.offerId;
+    } else {
+      json[r'offerId'] = null;
+    }
     json[r'requestedByMe'] = this.requestedByMe;
     json[r'section'] = this.section;
-    json[r'stage'] = this.stage;
+    if (this.stage != null) {
+      json[r'stage'] = this.stage;
+    } else {
+      json[r'stage'] = null;
+    }
+    if (this.stageLabel != null) {
+      json[r'stageLabel'] = this.stageLabel;
+    } else {
+      json[r'stageLabel'] = null;
+    }
     json[r'status'] = this.status;
     if (this.storeTerms != null) {
       json[r'storeTerms'] = this.storeTerms;
@@ -254,8 +296,6 @@ class ConversationDetailModel {
             'Required key "ConversationDetailModel[canSendContentCard]" has a null value in JSON.');
         assert(json.containsKey(r'collaborationId'),
             'Required key "ConversationDetailModel[collaborationId]" is missing from JSON.');
-        assert(json[r'collaborationId'] != null,
-            'Required key "ConversationDetailModel[collaborationId]" has a null value in JSON.');
         assert(json.containsKey(r'contextLabel'),
             'Required key "ConversationDetailModel[contextLabel]" is missing from JSON.');
         assert(json[r'contextLabel'] != null,
@@ -294,6 +334,10 @@ class ConversationDetailModel {
             'Required key "ConversationDetailModel[myRole]" is missing from JSON.');
         assert(json[r'myRole'] != null,
             'Required key "ConversationDetailModel[myRole]" has a null value in JSON.');
+        assert(json.containsKey(r'offerHead'),
+            'Required key "ConversationDetailModel[offerHead]" is missing from JSON.');
+        assert(json.containsKey(r'offerId'),
+            'Required key "ConversationDetailModel[offerId]" is missing from JSON.');
         assert(json.containsKey(r'requestedByMe'),
             'Required key "ConversationDetailModel[requestedByMe]" is missing from JSON.');
         assert(json[r'requestedByMe'] != null,
@@ -304,8 +348,8 @@ class ConversationDetailModel {
             'Required key "ConversationDetailModel[section]" has a null value in JSON.');
         assert(json.containsKey(r'stage'),
             'Required key "ConversationDetailModel[stage]" is missing from JSON.');
-        assert(json[r'stage'] != null,
-            'Required key "ConversationDetailModel[stage]" has a null value in JSON.');
+        assert(json.containsKey(r'stageLabel'),
+            'Required key "ConversationDetailModel[stageLabel]" is missing from JSON.');
         assert(json.containsKey(r'status'),
             'Required key "ConversationDetailModel[status]" is missing from JSON.');
         assert(json[r'status'] != null,
@@ -329,7 +373,7 @@ class ConversationDetailModel {
         canProposeTerms: mapValueOfType<bool>(json, r'canProposeTerms')!,
         canSend: mapValueOfType<bool>(json, r'canSend')!,
         canSendContentCard: mapValueOfType<bool>(json, r'canSendContentCard')!,
-        collaborationId: mapValueOfType<String>(json, r'collaborationId')!,
+        collaborationId: mapValueOfType<String>(json, r'collaborationId'),
         contextLabel: mapValueOfType<String>(json, r'contextLabel')!,
         contractStatus: ContractProgress.fromJson(json[r'contractStatus'])!,
         counterpart:
@@ -342,9 +386,12 @@ class ConversationDetailModel {
         lastSeq: mapValueOfType<int>(json, r'lastSeq')!,
         muted: mapValueOfType<bool>(json, r'muted')!,
         myRole: CollaborationRole.fromJson(json[r'myRole'])!,
+        offerHead: ConversationOfferHeadModel.fromJson(json[r'offerHead']),
+        offerId: mapValueOfType<String>(json, r'offerId'),
         requestedByMe: mapValueOfType<bool>(json, r'requestedByMe')!,
         section: ConversationSection.fromJson(json[r'section'])!,
-        stage: CollaborationStage.fromJson(json[r'stage'])!,
+        stage: CollaborationStage.fromJson(json[r'stage']),
+        stageLabel: mapValueOfType<String>(json, r'stageLabel'),
         status: ConversationStatus.fromJson(json[r'status'])!,
         storeTerms: OfferTermsModel.fromJson(json[r'storeTerms']),
         terms: TermsVersionModel.fromJson(json[r'terms']),
@@ -423,9 +470,12 @@ class ConversationDetailModel {
     'lastSeq',
     'muted',
     'myRole',
+    'offerHead',
+    'offerId',
     'requestedByMe',
     'section',
     'stage',
+    'stageLabel',
     'status',
     'storeTerms',
     'terms',

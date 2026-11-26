@@ -54,6 +54,12 @@ void main() {
       // TODO
     });
 
+    // 이름 옆 꼬리. 협업 없이 오퍼만 가진 방(제안 단계)은 \"제안 중\", 그 밖은 null.
+    // String stageLabel
+    test('to test the property `stageLabel`', () async {
+      // TODO
+    });
+
     // ConversationStatus status
     test('to test the property `status`', () async {
       // TODO

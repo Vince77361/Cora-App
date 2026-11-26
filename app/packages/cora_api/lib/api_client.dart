@@ -328,6 +328,8 @@ class ApiClient {
           return ConversationDetailModel.fromJson(value);
         case 'ConversationLastMessageModel':
           return ConversationLastMessageModel.fromJson(value);
+        case 'ConversationOfferHeadModel':
+          return ConversationOfferHeadModel.fromJson(value);
         case 'ConversationSection':
           return ConversationSectionTypeTransformer().decode(value);
         case 'ConversationStatus':

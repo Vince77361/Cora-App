@@ -15,6 +15,7 @@ enum OfferEndReason {
   TERMS._(r'TERMS'),
   OTHER_PARTNER._(r'OTHER_PARTNER'),
   NO_REASON._(r'NO_REASON'),
+  BLOCKED._(r'BLOCKED'),
   ;
 
   /// Instantiate a new enum with the provided value.
@@ -87,6 +88,8 @@ class OfferEndReasonTypeTransformer {
           return OfferEndReason.OTHER_PARTNER;
         case r'NO_REASON':
           return OfferEndReason.NO_REASON;
+        case r'BLOCKED':
+          return OfferEndReason.BLOCKED;
         default:
           if (!allowNull) {
             throw ArgumentError('Unknown enum value to decode: $data');

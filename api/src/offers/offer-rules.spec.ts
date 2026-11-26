@@ -1,7 +1,5 @@
-import { OfferStatus } from '@prisma/client';
 import { PROPOSAL_POLICY } from '../common/collaboration-policy';
 import {
-  canUndoDecline,
   DECLINE_UNDO_SECONDS,
   needsInstagram,
   OfferTimes,
@@ -69,16 +67,6 @@ describe('offer rules', () => {
     expect(viewForCreator(offer, at(4 * DAY))).toBe('EXPIRED');
   });
 
-  it('does not expire an accepted offer by the 7 day response deadline', () => {
-    // 응답 기한(expiresAt)은 SENT에만 걸린다. 수락 뒤에는 결제 기한이 대신한다.
-    const offer = sent({
-      status: 'ACCEPTED',
-      expiresAt: at(DAY),
-      paymentDueAt: at(5 * DAY),
-    });
-    expect(storedStatusAt(offer, at(2 * DAY))).toBe('ACCEPTED');
-  });
-
   it('hides a decline from the store for 30 seconds', () => {
     const offer = declined(T0);
     expect(viewForStore(offer, at(29 * SECOND))).toBe('WAITING');
@@ -87,25 +75,6 @@ describe('offer rules', () => {
 
   it('shows a decline to the creator immediately', () => {
     expect(viewForCreator(declined(T0), T0)).toBe('DECLINED');
-  });
-
-  it('allows undo only within 30 seconds', () => {
-    const offer = declined(T0);
-    expect(canUndoDecline(offer, at(29 * SECOND))).toBe(true);
-    expect(canUndoDecline(offer, at(30 * SECOND))).toBe(false);
-  });
-
-  it('never allows undo for an offer that is not declined', () => {
-    const statuses: OfferStatus[] = [
-      'SENT',
-      'ACCEPTED',
-      'EXPIRED',
-      'CANCELLED',
-    ];
-    for (const status of statuses) {
-      expect(canUndoDecline(sent({ status, declinedAt: T0 }), T0)).toBe(false);
-    }
-    expect(canUndoDecline(sent({ status: 'DECLINED' }), T0)).toBe(false);
   });
 
   it('maps cancelled offers to CANCELLED for both sides', () => {

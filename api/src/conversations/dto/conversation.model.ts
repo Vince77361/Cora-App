@@ -78,6 +78,38 @@ export class ConversationSummaryModel {
 
   @ApiProperty({ description: '이 방의 알림을 꺼 두었으면 true.' })
   muted!: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      '이름 옆 꼬리. 협업 없이 오퍼만 가진 방(제안 단계)은 "제안 중", 그 밖은 null.',
+  })
+  stageLabel!: string | null;
+}
+
+// 제안 단계 오퍼 방의 머리. 앱이 "판본 {n} · {형식} {편 수}편 · 최대 {금액}원"과 차례 한 줄로 그린다.
+export class ConversationOfferHeadModel {
+  @ApiProperty({ type: 'integer', description: '최신 판본의 번호.' })
+  version!: number;
+
+  @ApiProperty({ enum: ContentFormat, enumName: 'ContentFormat' })
+  format!: ContentFormat;
+
+  @ApiProperty({ type: 'integer', description: '편 수.' })
+  pieces!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    description: '최대 현금 부담(원): 고정 현금 + 조회수 수당 상한.',
+  })
+  maxCashBurden!: number;
+
+  @ApiProperty({
+    description:
+      '내가 응답할 차례면 true(제안함의 MY_TURN과 같은 계산). 기한이 지났거나 끝난 제안은 false.',
+  })
+  myTurn!: boolean;
 }
 
 export class CampaignTermsModel {
@@ -95,11 +127,37 @@ export class CampaignTermsModel {
 }
 
 export class ConversationDetailModel extends ConversationSummaryModel {
-  @ApiProperty({ format: 'uuid' })
-  collaborationId!: string;
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: '방의 협업. 협업 없이 오퍼만 가진 방(제안 단계)은 null.',
+  })
+  collaborationId!: string | null;
 
-  @ApiProperty({ enum: CollaborationStage, enumName: 'CollaborationStage' })
-  stage!: CollaborationStage;
+  @ApiProperty({
+    enum: CollaborationStage,
+    enumName: 'CollaborationStage',
+    // 공유 열거형에 설명을 달면 다른 모델의 설명과 오가므로 적지 않는다. 협업이 없는 방(제안 단계 오퍼 방)은 null.
+    nullable: true,
+  })
+  stage!: CollaborationStage | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: '방의 가게 오퍼. 오퍼 없이 생긴 방(브랜드 등)은 null.',
+  })
+  offerId!: string | null;
+
+  @ApiProperty({
+    type: ConversationOfferHeadModel,
+    nullable: true,
+    description:
+      '협업 없이 오퍼만 가진 방(제안 단계)의 머리. 협업이 붙은 방은 null.',
+  })
+  offerHead!: ConversationOfferHeadModel | null;
 
   @ApiProperty({
     enum: COLLABORATION_ROLES,

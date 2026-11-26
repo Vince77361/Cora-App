@@ -126,7 +126,9 @@ class ConversationDetail {
   });
 
   final String id;
-  final String collaborationId;
+
+  /// 제안 단계의 가게 오퍼 방은 아직 협업이 없어 null이다.
+  final String? collaborationId;
   final CollaborationKind kind;
   final String counterpartName;
   final String? counterpartPhotoUrl;

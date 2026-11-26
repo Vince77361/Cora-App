@@ -43,10 +43,16 @@ import { SendMessageDto } from './dto/send-message.dto';
 import {
   ConversationsRepository,
   isUniqueViolation,
-  RoomWithCollaboration,
 } from './conversations.repository';
 import { MessageCreated, MessageEvents } from './message-events';
 import { previewOf } from './message-preview';
+import {
+  offerHeadOf,
+  partiesOf,
+  Room,
+  RoomParties,
+  roomSubjectOf,
+} from './room-subject';
 import {
   renderSystemLine,
   SystemCode,
@@ -57,6 +63,8 @@ import {
 type Role = 'COMMISSIONER' | 'CREATOR';
 
 const CARD_PREVIEW = '콘텐츠 카드를 보냈어요.';
+// 협업 없이 오퍼만 가진 방(제안 단계)의 목록 꼬리 [제안].
+const PROPOSING_LABEL = '제안 중';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // 읽는 동안 같은 상대·캠페인·가게를 다시 읽지 않게 모아 둔다(목록 한 번에 한 벌).
@@ -101,8 +109,8 @@ const notFound = (): AppError =>
 const requestAnswered = (): AppError =>
   new AppError('CONFLICT', '이미 답한 메시지 요청이에요.');
 
-// 대화방과 메시지. 방은 협업 하나에 하나이고 참가자(맡기는 쪽, 크리에이터) 둘만 읽고 쓴다.
-// 참가자가 아니면 방이 없는 것과 같다(404).
+// 대화방과 메시지. 방은 협업 하나 또는 (제안 단계의) 가게 오퍼 하나에 하나이고 참가자(맡기는 쪽, 크리에이터) 둘만 읽고 쓴다.
+// 참가자가 아니면 방이 없는 것과 같다(404). 협업 방이든 오퍼 방이든 권한은 참가자 여부 하나로 정한다.
 @Injectable()
 export class ConversationsService {
   private readonly logger = new Logger(ConversationsService.name);
@@ -189,7 +197,12 @@ export class ConversationsService {
   async participantView(
     userId: string,
     id: string,
-  ): Promise<{ id: string; collaborationId: string; counterpartId: string }> {
+  ): Promise<{
+    id: string;
+    // 제안 단계의 오퍼 방은 협업이 없어 null이다(신고는 협업 멈춤 없이 저장한다).
+    collaborationId: string | null;
+    counterpartId: string;
+  }> {
     const room = await this.requireMember(userId, id);
     const other = room.members.find((m) => m.userId !== userId);
     if (!other) throw notFound();
@@ -384,27 +397,35 @@ export class ConversationsService {
   }
 
   // 내 방이고, 내가 보낸 요청이 아니고, 아직 답하지 않은 메시지 요청일 때만 돌려준다.
+  // 메시지 요청은 늘 협업(INQUIRY)의 방이다: 오퍼 방은 처음부터 열린 방이라 요청 상태가 없다.
   private async requireReceiver(
     userId: string,
     id: string,
-  ): Promise<RoomWithCollaboration> {
+  ): Promise<Room & { collaborationId: string }> {
     const room = await this.requireMember(userId, id);
     if (room.requestedById === userId) {
       throw new AppError('FORBIDDEN', '내가 보낸 요청은 내가 답할 수 없어요.');
     }
-    if (room.status !== 'REQUESTED') throw requestAnswered();
-    return room;
+    const { collaborationId } = room;
+    if (room.status !== 'REQUESTED' || collaborationId === null) {
+      throw requestAnswered();
+    }
+    return { ...room, collaborationId };
   }
 
-  private roleOf(room: RoomWithCollaboration, userId: string): UserRole {
-    const { collaboration } = room;
-    if (collaboration.creatorId === userId) return 'CREATOR';
-    return collaboration.kind === 'BRAND_CONTRACT' ? 'BRAND' : 'STORE';
+  private partiesOf(room: Room): RoomParties {
+    return partiesOf(roomSubjectOf(room));
+  }
+
+  private roleOf(room: Room, userId: string): UserRole {
+    const parties = this.partiesOf(room);
+    if (parties.creatorId === userId) return 'CREATOR';
+    return parties.kind === 'BRAND_CONTRACT' ? 'BRAND' : 'STORE';
   }
 
   // 안내 줄과 알림에 쓸 내 이름 사본. 못 읽으면 null이라 쓰는 쪽이 기본 이름으로 대신한다(수락이 되돌아가지 않게).
   private async actorOf(
-    room: RoomWithCollaboration,
+    room: Room,
     userId: string,
   ): Promise<{
     userId: string;
@@ -525,7 +546,7 @@ export class ConversationsService {
       const last = lastById.get(room.id) ?? null;
       const summary: ConversationSummaryModel = {
         id: room.id,
-        kind: room.collaboration.kind,
+        kind: this.partiesOf(room).kind,
         status: room.status,
         section: this.sectionOf(room, userId),
         counterpart: header.counterpart,
@@ -542,6 +563,7 @@ export class ConversationsService {
           : null,
         unreadCount: unread.get(room.id) ?? 0,
         muted: member.mutedAt !== null,
+        stageLabel: this.stageLabelOf(room),
       };
       return { summary, room };
     });
@@ -564,7 +586,11 @@ export class ConversationsService {
     await this.preload([room], lookups);
     const header = this.headerOf(room, userId, lookups);
     const member = this.memberOf(room, userId);
-    const collaboration = room.collaboration;
+    const subject = roomSubjectOf(room);
+    // 제안 단계의 오퍼 방은 협업이 없다: 단계·계약·조건 칸은 비우고, 머리는 오퍼의 최신 판본과 차례로 채운다.
+    const collaboration =
+      subject.kind === 'COLLABORATION' ? subject.collaboration : null;
+    const brandContract = collaboration?.kind === 'BRAND_CONTRACT';
     const [unread, lastMessages, latestTerms, progress, blockedByMe] =
       await Promise.all([
         this.repository.unreadCounts(userId, [
@@ -575,27 +601,29 @@ export class ConversationsService {
           },
         ]),
         this.repository.lastMessages([room]),
-        collaboration.kind === 'BRAND_CONTRACT'
+        collaboration && brandContract
           ? this.terms.latest(collaboration.id)
           : Promise.resolve(null),
-        this.collaborations.mapContractProgress([collaboration.id]),
+        this.collaborations.mapContractProgress(
+          collaboration ? [collaboration.id] : [],
+        ),
         this.repository.hasBlocked(userId, header.counterpart.userId),
       ]);
-    const previousTerms = latestTerms
-      ? await this.terms.versionBefore(collaboration.id, latestTerms.version)
-      : null;
+    const previousTerms =
+      collaboration && latestTerms
+        ? await this.terms.versionBefore(collaboration.id, latestTerms.version)
+        : null;
     const viewer: SystemViewer = { userId, role: header.role };
     const last = lastMessages[0] ?? null;
-    const campaign = collaboration.campaignId
+    const campaign = collaboration?.campaignId
       ? (lookups.campaigns.get(collaboration.campaignId) ?? null)
       : null;
     const isCreator = header.role === 'CREATOR';
     const open = room.status === 'OPEN';
-    const brandContract = collaboration.kind === 'BRAND_CONTRACT';
     const card = isCreator ? await this.creators.getCardCopy(userId) : null;
     return {
       id: room.id,
-      kind: collaboration.kind,
+      kind: this.partiesOf(room).kind,
       status: room.status,
       section: this.sectionOf(room, userId),
       counterpart: header.counterpart,
@@ -609,22 +637,29 @@ export class ConversationsService {
         : null,
       unreadCount: unread.get(room.id) ?? 0,
       muted: member.mutedAt !== null,
-      collaborationId: collaboration.id,
-      stage: collaboration.stage,
+      stageLabel: this.stageLabelOf(room),
+      collaborationId: collaboration?.id ?? null,
+      stage: collaboration?.stage ?? null,
+      offerId: room.offerId,
+      offerHead:
+        subject.kind === 'OFFER'
+          ? offerHeadOf(subject.offer, userId, this.clock.now())
+          : null,
       myRole: header.role,
       requestedByMe: room.requestedById === userId,
       blockedByMe,
       lastSeq: room.lastSeq,
       lastReadSeq: member.lastReadSeq,
-      terms: latestTerms
-        ? toTermsVersionModel(
-            latestTerms,
-            collaboration.commissionerId,
-            previousTerms,
-          )
-        : null,
+      terms:
+        collaboration && latestTerms
+          ? toTermsVersionModel(
+              latestTerms,
+              collaboration.commissionerId,
+              previousTerms,
+            )
+          : null,
       campaignTerms:
-        brandContract && collaboration.stage === 'INQUIRY' && campaign
+        brandContract && collaboration?.stage === 'INQUIRY' && campaign
           ? {
               fee: campaign.fee,
               format: campaign.format,
@@ -632,22 +667,32 @@ export class ConversationsService {
               startFrom: campaign.startFrom.toISOString().slice(0, 10),
             }
           : null,
-      // 가게 오퍼는 수락된 판본의 조건 사본이 방 머리의 보상이다.
+      // 가게 오퍼는 수락된 판본의 조건 사본이 방 머리의 보상이다. 수락 전(오퍼 방)에는 조건 사본이 없다.
       storeTerms:
-        collaboration.kind === 'STORE_OFFER'
+        collaboration?.kind === 'STORE_OFFER'
           ? readTerms(collaboration.terms)
           : null,
-      contractStatus: progress.get(collaboration.id) ?? 'NONE',
+      contractStatus: collaboration
+        ? (progress.get(collaboration.id) ?? 'NONE')
+        : 'NONE',
       canSend: open,
       canSendContentCard: open && isCreator && !!card?.headline,
+      // 오퍼 방에서는 조건을 바꾸지 않는다(판본은 제안 화면에서 낸다, 설계 R12).
       canProposeTerms:
-        open && brandContract && negotiableStages.includes(collaboration.stage),
+        open &&
+        brandContract &&
+        !!collaboration &&
+        negotiableStages.includes(collaboration.stage),
       canDrop:
         open &&
         brandContract &&
+        !!collaboration &&
         preContractStages.includes(collaboration.stage),
       canLikeCampaign:
-        open && isCreator && brandContract && collaboration.stage === 'INQUIRY',
+        open &&
+        isCreator &&
+        brandContract &&
+        collaboration?.stage === 'INQUIRY',
     };
   }
 
@@ -782,10 +827,7 @@ export class ConversationsService {
     return { muted };
   }
 
-  private async requireMember(
-    userId: string,
-    id: string,
-  ): Promise<RoomWithCollaboration> {
+  private async requireMember(userId: string, id: string): Promise<Room> {
     const room = UUID.test(id)
       ? await this.repository.findForMember(id, userId)
       : null;
@@ -793,25 +835,27 @@ export class ConversationsService {
     return room;
   }
 
-  private memberOf(room: RoomWithCollaboration, userId: string) {
+  private memberOf(room: Room, userId: string) {
     const member = room.members.find((m) => m.userId === userId);
     if (!member) throw notFound();
     return member;
   }
 
-  private viewerOf(room: RoomWithCollaboration, userId: string): SystemViewer {
+  private viewerOf(room: Room, userId: string): SystemViewer {
     return {
       userId,
       role:
-        room.collaboration.creatorId === userId ? 'CREATOR' : 'COMMISSIONER',
+        this.partiesOf(room).creatorId === userId ? 'CREATOR' : 'COMMISSIONER',
     };
   }
 
+  // 목록에서 이름 옆에 붙는 꼬리. 협업 없이 오퍼만 가진 방(제안 단계)만 "제안 중"이다.
+  private stageLabelOf(room: Room): string | null {
+    return roomSubjectOf(room).kind === 'OFFER' ? PROPOSING_LABEL : null;
+  }
+
   // 내가 답해야 하는 메시지 요청만 위에 모인다. 내가 보낸 요청은 일반 목록에서 "수락을 기다리고 있어요"로 보인다.
-  private sectionOf(
-    room: RoomWithCollaboration,
-    userId: string,
-  ): 'REQUEST' | 'NORMAL' {
+  private sectionOf(room: Room, userId: string): 'REQUEST' | 'NORMAL' {
     return room.status === 'REQUESTED' && room.requestedById !== userId
       ? 'REQUEST'
       : 'NORMAL';
@@ -871,16 +915,11 @@ export class ConversationsService {
   }
 
   // 방마다 읽지 않고 한 번에 읽어 둔다(브랜드 프로필은 한꺼번에, 나머지는 한 건씩 한 번만).
-  private async preload(
-    rooms: RoomWithCollaboration[],
-    lookups: Lookups,
-  ): Promise<void> {
-    const brandRooms = rooms.filter(
-      (r) => r.collaboration.kind === 'BRAND_CONTRACT',
-    );
-    const brandIds = [
-      ...new Set(brandRooms.map((r) => r.collaboration.commissionerId)),
-    ];
+  // 오퍼 방은 협업 방과 같은 모양(partiesOf)으로 읽어 가게·크리에이터를 같은 길로 채운다.
+  private async preload(rooms: Room[], lookups: Lookups): Promise<void> {
+    const parties = rooms.map((room) => this.partiesOf(room));
+    const brandParties = parties.filter((p) => p.kind === 'BRAND_CONTRACT');
+    const brandIds = [...new Set(brandParties.map((p) => p.commissionerId))];
     if (brandIds.length > 0) {
       const profiles = await this.brands.findProfiles(brandIds);
       for (const [id, profile] of profiles) {
@@ -890,9 +929,7 @@ export class ConversationsService {
         });
       }
     }
-    const creatorIds = [
-      ...new Set(rooms.map((r) => r.collaboration.creatorId)),
-    ];
+    const creatorIds = [...new Set(parties.map((p) => p.creatorId))];
     await Promise.all([
       ...creatorIds.map(async (id) => {
         const summary = await this.creators.getSummary(id);
@@ -905,19 +942,13 @@ export class ConversationsService {
       }),
       ...[
         ...new Set(
-          brandRooms.flatMap((r) =>
-            r.collaboration.campaignId ? [r.collaboration.campaignId] : [],
-          ),
+          brandParties.flatMap((p) => (p.campaignId ? [p.campaignId] : [])),
         ),
       ].map(async (id) => {
         lookups.campaigns.set(id, await this.campaigns.getById(id));
       }),
       ...[
-        ...new Set(
-          rooms.flatMap((r) =>
-            r.collaboration.storeId ? [r.collaboration.storeId] : [],
-          ),
-        ),
+        ...new Set(parties.flatMap((p) => (p.storeId ? [p.storeId] : []))),
       ].map(async (id) => {
         const store = await this.stores.getPartyCard(id);
         lookups.stores.set(
@@ -929,18 +960,15 @@ export class ConversationsService {
   }
 
   // 상대 줄(이름·사진)과 맥락 줄. 프로필이 지워졌으면 역할 이름으로 대신한다.
-  private headerOf(
-    room: RoomWithCollaboration,
-    userId: string,
-    lookups: Lookups,
-  ): Header {
-    const { collaboration } = room;
+  // 오퍼 방은 가게 오퍼 협업 방과 같다: 크리에이터에게는 가게, 사장님에게는 크리에이터가 상대다.
+  private headerOf(room: Room, userId: string, lookups: Lookups): Header {
+    const parties = this.partiesOf(room);
     const role = this.viewerOf(room, userId).role;
-    const creator = lookups.creators.get(collaboration.creatorId) ?? null;
-    if (collaboration.kind === 'BRAND_CONTRACT') {
-      const brand = lookups.brands.get(collaboration.commissionerId) ?? null;
-      const campaign = collaboration.campaignId
-        ? (lookups.campaigns.get(collaboration.campaignId) ?? null)
+    const creator = lookups.creators.get(parties.creatorId) ?? null;
+    if (parties.kind === 'BRAND_CONTRACT') {
+      const brand = lookups.brands.get(parties.commissionerId) ?? null;
+      const campaign = parties.campaignId
+        ? (lookups.campaigns.get(parties.campaignId) ?? null)
         : null;
       return {
         role,
@@ -948,19 +976,19 @@ export class ConversationsService {
         counterpart:
           role === 'CREATOR'
             ? {
-                userId: collaboration.commissionerId,
+                userId: parties.commissionerId,
                 name: brand?.name ?? '브랜드',
                 photoUrl: brand?.photoUrl ?? null,
               }
             : {
-                userId: collaboration.creatorId,
+                userId: parties.creatorId,
                 name: creator?.name ?? '크리에이터',
                 photoUrl: creator?.photoUrl ?? null,
               },
       };
     }
-    const store = collaboration.storeId
-      ? (lookups.stores.get(collaboration.storeId) ?? null)
+    const store = parties.storeId
+      ? (lookups.stores.get(parties.storeId) ?? null)
       : null;
     return {
       role,
@@ -968,12 +996,12 @@ export class ConversationsService {
       counterpart:
         role === 'CREATOR'
           ? {
-              userId: collaboration.commissionerId,
+              userId: parties.commissionerId,
               name: store?.name ?? '가게',
               photoUrl: store?.photoUrl ?? null,
             }
           : {
-              userId: collaboration.creatorId,
+              userId: parties.creatorId,
               name: creator?.name ?? '크리에이터',
               photoUrl: creator?.photoUrl ?? null,
             },

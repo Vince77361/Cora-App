@@ -1930,6 +1930,93 @@ describe('ops commands', () => {
       expect(await audits()).toHaveLength(2);
     });
 
+    it('prints an offer room without a collaboration in show-conversation', async () => {
+      // 제안 단계의 오퍼 방: 협업 없이 오퍼만 있고, 두 사람은 참가자에서 읽는다.
+      const ownerId = randomUUID();
+      await prisma.user.createMany({
+        data: [
+          { id: ownerId, role: 'STORE' },
+          { id: USER_A, role: 'CREATOR' },
+        ],
+      });
+      const store = await prisma.store.create({
+        data: {
+          ownerId,
+          status: 'PUBLISHED',
+          onboardingStep: 'DONE',
+          name: '한그릇 라멘',
+          ...REGION,
+          defaultFormat: 'REELS',
+          publishedAt: T0,
+        },
+      });
+      const offer = await createOffer(prisma, {
+        storeId: store.id,
+        creatorId: USER_A,
+        status: 'SENT',
+        voucherName: '식사권',
+        voucherValue: 40000,
+        voucherPeople: 2,
+        expiresAt: new Date(T0.getTime() + 7 * DAY),
+      });
+      const room = await prisma.conversation.create({
+        data: {
+          offerId: offer.id,
+          status: 'OPEN',
+          lastSeq: 2,
+          members: { create: [{ userId: ownerId }, { userId: USER_A }] },
+        },
+      });
+      await prisma.message.createMany({
+        data: [
+          {
+            conversationId: room.id,
+            seq: 1,
+            senderId: ownerId,
+            clientId: randomUUID(),
+            kind: 'TEXT',
+            text: '조건 보시고 편하게 물어보세요.',
+          },
+          {
+            conversationId: room.id,
+            seq: 2,
+            senderId: USER_A,
+            clientId: randomUUID(),
+            kind: 'TEXT',
+            text: '촬영은 평일 저녁도 되나요?',
+          },
+        ],
+      });
+      const r = await withWho('show-conversation', '--conversation', room.id);
+      expect(r.exitCode).toBe(0);
+      expect(r.output[0]).toContain(room.id);
+      expect(r.output[0]).toContain(`협업 없음(제안 중 · 오퍼 ${offer.id})`);
+      expect(r.output[1]).toContain('[맡긴 쪽] 조건 보시고 편하게 물어보세요.');
+      expect(r.output[2]).toContain('[크리에이터] 촬영은 평일 저녁도 되나요?');
+      const rows = await audits();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        command: 'show-conversation',
+        collaborationId: null,
+        detail: { conversationId: room.id, messageCount: 2 },
+      });
+    });
+
+    it('prints the offer of an accepted store offer room next to its collaboration', async () => {
+      const s = await seed('COUNTING');
+      const room = await seedRoom(s);
+      const { offerId } = await collaborationOf(s.collaborationId);
+      await prisma.conversation.update({
+        where: { id: room.id },
+        data: { offerId },
+      });
+      const r = await withWho('show-conversation', '--conversation', room.id);
+      expect(r.exitCode).toBe(0);
+      expect(r.output[0]).toContain(
+        `협업 ${s.collaborationId} · 오퍼 ${offerId}`,
+      );
+    });
+
     it('prints only the last messages when a limit is given', async () => {
       const s = await seed('COUNTING');
       const room = await seedRoom(s);

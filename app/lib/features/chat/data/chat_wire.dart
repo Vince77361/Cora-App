@@ -126,7 +126,8 @@ ConversationDetail conversationDetailFromWire(api.ConversationDetailModel m) =>
       myRole: m.myRole == api.CollaborationRole.COMMISSIONER
           ? ChatRole.commissioner
           : ChatRole.creator,
-      stage: _stage(m.stage),
+      // 협업이 없는 방(제안 단계 오퍼 방)은 단계가 없다.
+      stage: m.stage == null ? ConversationStage.other : _stage(m.stage!),
       contractStatus: switch (m.contractStatus) {
         api.ContractProgress.AWAITING_BRAND => ContractProgress.awaitingBrand,
         api.ContractProgress.CONCLUDED => ContractProgress.concluded,

@@ -587,9 +587,12 @@ class ChatThreadViewModel extends AsyncNotifier<ChatThreadState> {
     if (current == null || current.liking || current.likeSent) return;
     state = AsyncData(current.copyWith(liking: true, clearNotice: true));
     try {
+      // 관심 보내기는 브랜드 협업 방에만 있다. 협업이 없는 방이면 실패로 알린다.
+      final collaborationId = current.detail.collaborationId;
+      if (collaborationId == null) throw const DiscoveryFailure();
       final collaboration = await ref
           .read(collaborationRepositoryProvider)
-          .fetch(current.detail.collaborationId);
+          .fetch(collaborationId);
       final campaignId = collaboration.campaign?.id;
       if (campaignId == null) throw const DiscoveryFailure();
       final result = await ref

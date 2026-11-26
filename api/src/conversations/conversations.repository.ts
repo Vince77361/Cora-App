@@ -1,15 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
-  Collaboration,
   Conversation,
-  ConversationMember,
   ConversationStatus,
   Message,
   MessageKind,
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { Room } from './room-subject';
 
 export function isUniqueViolation(error: unknown): boolean {
   if (
@@ -26,22 +25,22 @@ export function isUniqueViolation(error: unknown): boolean {
   );
 }
 
-export type RoomWithCollaboration = Conversation & {
-  collaborationId: string;
-  collaboration: Collaboration;
-  members: ConversationMember[];
-};
-
-// 방의 주인이 "협업 또는 오퍼"로 넓어졌지만(설계 2026-11-25 5.2) 이 모듈의 읽기는 아직 협업 방만 다룬다.
-// 협업이 없는 오퍼 방은 남의 방처럼 찾지 못한 것으로 두어(404) 지금 동작을 그대로 지킨다. 오퍼 방을 읽는 일은 다음 작업 몫이다.
-function isCollaborationRoom(
-  room: Conversation & {
-    collaboration: Collaboration | null;
-    members: ConversationMember[];
+// 방을 읽을 때 함께 읽는 것: 협업(있으면), 오퍼(협업 없는 제안 단계 방이면 최신 판본과 가게 주인까지), 참가자.
+// 오퍼 방의 머리(판본 요약·차례)와 이름을 같은 읽기 한 번으로 만들려고 오퍼를 함께 읽는다.
+const ROOM_INCLUDE = {
+  collaboration: true,
+  offer: {
+    include: {
+      store: { select: { id: true, ownerId: true } },
+      versions: {
+        where: { deletedAt: null },
+        orderBy: { number: 'desc' },
+        take: 1,
+      },
+    },
   },
-): room is RoomWithCollaboration {
-  return room.collaborationId !== null && room.collaboration !== null;
-}
+  members: { where: { deletedAt: null } },
+} satisfies Prisma.ConversationInclude;
 
 export interface NewMessage {
   conversationId: string;
@@ -236,40 +235,30 @@ export class ConversationsRepository {
     return room;
   }
 
-  // 내가 참가자인 방(협업과 참가자 포함). 내가 참가자가 아니면 null이라 호출하는 쪽이 404로 답한다.
-  async findForMember(
-    id: string,
-    userId: string,
-  ): Promise<RoomWithCollaboration | null> {
-    const room = await this.prisma.conversation.findFirst({
+  // 내가 참가자인 방(협업·오퍼와 참가자 포함). 협업 방이든 오퍼 방이든 권한은 참가자 여부 하나로 정한다.
+  // 내가 참가자가 아니면 null이라 호출하는 쪽이 404로 답한다.
+  findForMember(id: string, userId: string): Promise<Room | null> {
+    return this.prisma.conversation.findFirst({
       where: {
         id,
         deletedAt: null,
         members: { some: { userId, deletedAt: null } },
       },
-      include: {
-        collaboration: true,
-        members: { where: { deletedAt: null } },
-      },
+      include: ROOM_INCLUDE,
     });
-    return room && isCollaborationRoom(room) ? room : null;
   }
 
-  // 참가자 확인 없이 방과 참가자를 읽는다(커밋된 메시지를 구독자에게 알릴 때).
-  async findWithMembers(id: string): Promise<RoomWithCollaboration | null> {
-    const room = await this.prisma.conversation.findFirst({
+  // 참가자 확인 없이 방과 참가자를 읽는다(커밋된 메시지를 구독자에게 알릴 때). 받는 사람은 이 방의 참가자뿐이다.
+  findWithMembers(id: string): Promise<Room | null> {
+    return this.prisma.conversation.findFirst({
       where: { id, deletedAt: null },
-      include: {
-        collaboration: true,
-        members: { where: { deletedAt: null } },
-      },
+      include: ROOM_INCLUDE,
     });
-    return room && isCollaborationRoom(room) ? room : null;
   }
 
   // 목록의 재료. 내가 거절한 요청(내가 요청자가 아닌 DECLINED)은 뺀다.
-  async listForMember(userId: string): Promise<RoomWithCollaboration[]> {
-    const rooms = await this.prisma.conversation.findMany({
+  listForMember(userId: string): Promise<Room[]> {
+    return this.prisma.conversation.findMany({
       where: {
         deletedAt: null,
         members: { some: { userId, deletedAt: null } },
@@ -278,12 +267,8 @@ export class ConversationsRepository {
           requestedById: { not: userId },
         },
       },
-      include: {
-        collaboration: true,
-        members: { where: { deletedAt: null } },
-      },
+      include: ROOM_INCLUDE,
     });
-    return rooms.filter(isCollaborationRoom);
   }
 
   // 방마다 마지막 번호의 메시지.

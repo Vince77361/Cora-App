@@ -1128,13 +1128,15 @@ export class OpsService {
       return found;
     });
     const { conversation, messages } = read;
+    // 두 사람은 방의 참가자다. 참가자가 아닌 보낸 사람은 있을 수 없지만, 있으면 맡긴 쪽으로 잘못 적지 않게 따로 표시한다.
     const who = (senderId: string | null): string => {
       if (senderId === null) return '안내';
-      return senderId === read.creatorId ? '크리에이터' : '맡긴 쪽';
+      if (senderId === read.creatorId) return '크리에이터';
+      return read.memberIds.includes(senderId) ? '맡긴 쪽' : '참가자 아님';
     };
     return {
       lines: [
-        `대화방 ${conversation.id} · 협업 ${conversation.collaborationId} · 상태 ${conversation.status}${
+        `대화방 ${conversation.id} · ${ownerOfRoom(conversation)} · 상태 ${conversation.status}${
           conversation.closedReason ? `(${conversation.closedReason})` : ''
         } · 메시지 ${messages.length}개 (마지막 번호 ${conversation.lastSeq})`,
         ...messages.map(
@@ -1333,6 +1335,19 @@ export class OpsService {
 }
 
 // 메시지 한 줄의 내용. 글은 그대로, 카드는 제목, 안내 줄은 저장된 코드와 값이다.
+// 방의 주인. 협업 방은 협업(수락된 가게 오퍼의 방은 오퍼도), 제안 단계의 오퍼 방은 협업이 없다(설계 8.1 K1·K4).
+function ownerOfRoom(room: {
+  collaborationId: string | null;
+  offerId: string | null;
+}): string {
+  if (room.collaborationId === null) {
+    return `협업 없음(제안 중 · 오퍼 ${room.offerId ?? '-'})`;
+  }
+  return room.offerId === null
+    ? `협업 ${room.collaborationId}`
+    : `협업 ${room.collaborationId} · 오퍼 ${room.offerId}`;
+}
+
 function describeMessage(m: Message): string {
   if (m.kind === 'TEXT') return m.text ?? '';
   if (m.kind === 'CONTENT_CARD') return `[콘텐츠 카드] ${m.cardTitle ?? ''}`;

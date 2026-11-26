@@ -8,10 +8,10 @@ import { CreatorsService } from '../creators/creators.service';
 import {
   ConversationsRepository,
   NewMessage,
-  RoomWithCollaboration,
 } from './conversations.repository';
 import { ConversationsService } from './conversations.service';
 import { MessageCreated, MessageEvents } from './message-events';
+import { Room } from './room-subject';
 
 const BRAND = '11111111-1111-4111-8111-111111111111';
 const CREATOR = '22222222-2222-4222-8222-222222222222';
@@ -21,7 +21,7 @@ const T0 = new Date('2026-12-01T00:00:00.000Z');
 
 // 서비스 규칙만 보려고 메모리에 두는 손 구현. 번호 부여(SQL)와 동시성은 e2e가 확인한다.
 class FakeRepository extends ConversationsRepository {
-  room: RoomWithCollaboration;
+  room: Room;
   readonly messages: Message[] = [];
 
   constructor() {
@@ -55,6 +55,7 @@ class FakeRepository extends ConversationsRepository {
         commissionerId: BRAND,
         creatorId: CREATOR,
       } as Collaboration,
+      offer: null,
       members: [member(BRAND), member(CREATOR)],
     };
   }

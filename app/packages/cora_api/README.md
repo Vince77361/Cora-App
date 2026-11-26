@@ -269,6 +269,7 @@ Class | Method | HTTP request | Description
  - [ConversationCounterpartModel](doc//ConversationCounterpartModel.md)
  - [ConversationDetailModel](doc//ConversationDetailModel.md)
  - [ConversationLastMessageModel](doc//ConversationLastMessageModel.md)
+ - [ConversationOfferHeadModel](doc//ConversationOfferHeadModel.md)
  - [ConversationSection](doc//ConversationSection.md)
  - [ConversationStatus](doc//ConversationStatus.md)
  - [ConversationSummaryModel](doc//ConversationSummaryModel.md)

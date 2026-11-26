@@ -87,24 +87,28 @@ export class OpsRepository {
   }
 
   // 대화방과 최근 메시지(번호 오름차순). 운영자가 신고를 확인할 때 읽는다. 읽은 사실의 감사 기록과 같은 트랜잭션에서 부른다.
+  // 방의 두 사람은 참가자(conversation_members)에서 읽는다: 제안 단계의 오퍼 방은 협업이 없다(설계 2026-11-25 8.1 K2).
+  // 누가 크리에이터인지는 방의 협업, 없으면 오퍼에서 읽는다. 다른 한 사람이 맡긴 쪽이다.
   async readConversation(
     conversationId: string,
     limit: number,
     tx: Prisma.TransactionClient,
   ): Promise<{
     conversation: Conversation;
-    commissionerId: string;
-    creatorId: string;
+    memberIds: string[];
+    creatorId: string | null;
     messages: Message[];
   } | null> {
     const conversation = await tx.conversation.findFirst({
       where: { id: conversationId, deletedAt: null },
-      include: { collaboration: true },
+      include: {
+        members: { where: { deletedAt: null }, select: { userId: true } },
+        collaboration: { select: { creatorId: true } },
+        offer: { select: { creatorId: true } },
+      },
     });
-    // 두 사람을 협업에서 읽으므로 협업이 아직 없는 오퍼 방은 지금은 찾지 못한 것으로 둔다.
-    // 멤버 기준으로 읽게 바꾸는 일은 오퍼 방을 다루는 다음 작업 몫이다(설계 2026-11-25 8.1 K2).
-    if (!conversation?.collaboration) return null;
-    const { collaboration, ...room } = conversation;
+    if (!conversation) return null;
+    const { members, collaboration, offer, ...room } = conversation;
     const latest = await tx.message.findMany({
       where: { conversationId, deletedAt: null },
       orderBy: { seq: 'desc' },
@@ -112,8 +116,8 @@ export class OpsRepository {
     });
     return {
       conversation: room,
-      commissionerId: collaboration.commissionerId,
-      creatorId: collaboration.creatorId,
+      memberIds: members.map((m) => m.userId),
+      creatorId: collaboration?.creatorId ?? offer?.creatorId ?? null,
       messages: latest.reverse(),
     };
   }

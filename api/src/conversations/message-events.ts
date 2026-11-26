@@ -5,7 +5,8 @@ import { Message } from '@prisma/client';
 // 저장된 행 그대로 싣는다: 안내 줄의 문구는 읽는 사람마다 달라 받는 쪽이 사람별로 만든다.
 export interface MessageCreated {
   conversationId: string;
-  collaborationId: string;
+  // 제안 단계의 오퍼 방은 협업이 없어 null이다.
+  collaborationId: string | null;
   message: Message;
   // 방의 참가자 전부(보낸 사람 포함).
   memberIds: string[];

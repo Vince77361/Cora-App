@@ -15,6 +15,7 @@ import {
 import { PushPort } from '../src/integrations/push/push.port';
 import { PresenceService } from '../src/realtime/presence.service';
 import { RealtimePublisher } from '../src/realtime/realtime-publisher';
+import { addVersion, createOffer } from './helpers/create-offer';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { setCardPost } from './helpers/featured-posts';
 import { flushMessages } from './helpers/flush-messages';
@@ -23,10 +24,14 @@ import { FakeClock } from './support/fake-clock';
 import { FakePresence } from './support/fake-presence';
 import { FakePushPort } from './support/fake-push.port';
 import { FakeRealtimePublisher } from './support/fake-realtime-publisher';
-import { OTHER, USER_A } from './support/fake-token-verifier';
+import { OTHER, STRANGER, USER_A } from './support/fake-token-verifier';
 
 const authBrand = { Authorization: 'Bearer user-a' };
 const authCreator = { Authorization: 'Bearer user-b' };
+// 오퍼 방 시험에서 user-a는 가게 주인이다(같은 토큰, 다른 이름으로 읽기 쉽게).
+const authOwner = authBrand;
+const authStranger = { Authorization: 'Bearer user-c' };
+const DAY = 24 * 60 * 60 * 1000;
 const T0 = new Date('2026-12-01T00:00:00.000Z');
 
 interface Msg {
@@ -41,6 +46,7 @@ interface Msg {
 }
 interface Summary {
   id: string;
+  kind: string;
   status: string;
   section: string;
   counterpart: { userId: string; name: string; photoUrl: string | null };
@@ -48,10 +54,20 @@ interface Summary {
   lastMessage: { kind: string; preview: string; at: string } | null;
   unreadCount: number;
   muted: boolean;
+  stageLabel: string | null;
+}
+interface OfferHead {
+  version: number;
+  format: string;
+  pieces: number;
+  maxCashBurden: number;
+  myTurn: boolean;
 }
 interface Detail extends Summary {
-  collaborationId: string;
-  stage: string;
+  collaborationId: string | null;
+  offerId: string | null;
+  offerHead: OfferHead | null;
+  stage: string | null;
   myRole: string;
   requestedByMe: boolean;
   blockedByMe: boolean;
@@ -212,6 +228,64 @@ describe('conversations', () => {
       },
     });
     return room.id;
+  }
+
+  // 제안 단계의 가게 오퍼 방: 가게 주인(user-a)과 크리에이터(user-b) 사이에 협업 없이 오퍼만 가진 방.
+  // 오퍼가 생길 때 방을 여는 일은 다음 작업(openForOffer)이라 여기서는 DB에 바로 만든다.
+  async function seedOfferRoom(): Promise<{
+    storeId: string;
+    offerId: string;
+    roomId: string;
+  }> {
+    await prisma.user.createMany({
+      data: [
+        { id: USER_A, role: 'STORE' },
+        { id: OTHER, role: 'CREATOR' },
+      ],
+    });
+    await prisma.creatorProfile.create({
+      data: {
+        userId: OTHER,
+        displayName: '하루 한 컵',
+        regionSido: '서울특별시',
+      },
+    });
+    await setCardPost(prisma, OTHER, {
+      caption: '출근길 한 컵',
+      mediaPath: `featured-posts/${OTHER}/card.jpg`,
+    });
+    const store = await prisma.store.create({
+      data: {
+        ownerId: USER_A,
+        status: 'PUBLISHED',
+        onboardingStep: 'DONE',
+        name: '한그릇 라멘',
+        industry: 'FOOD_CAFE',
+        regionSido: '서울특별시',
+        defaultFormat: 'REELS',
+        publishedAt: T0,
+      },
+    });
+    const offer = await createOffer(prisma, {
+      storeId: store.id,
+      creatorId: OTHER,
+      status: 'SENT',
+      format: 'REELS',
+      voucherName: '식사권',
+      voucherValue: 40000,
+      voucherPeople: 2,
+      fixedCash: 50000,
+      expiresAt: new Date(T0.getTime() + 7 * DAY),
+      createdAt: T0,
+    });
+    const room = await prisma.conversation.create({
+      data: {
+        offerId: offer.id,
+        status: 'OPEN',
+        members: { create: [{ userId: USER_A }, { userId: OTHER }] },
+      },
+    });
+    return { storeId: store.id, offerId: offer.id, roomId: room.id };
   }
 
   beforeAll(async () => {
@@ -834,9 +908,192 @@ describe('conversations', () => {
         campaignTerms: null,
         canProposeTerms: false,
         canDrop: false,
+        collaborationId: collaboration.id,
+        stage: 'FUNDED',
+        // 협업 방은 오퍼 머리 대신 수락된 조건을 보인다.
+        offerId: null,
+        offerHead: null,
+        stageLabel: null,
       });
       const asOwner = await detail(authBrand, room.id);
       expect(asOwner.counterpart.name).toBe('하루 한 컵');
+    });
+  });
+
+  describe('offer rooms', () => {
+    type ProposalRow = { offerId: string; group: string };
+    const proposalRows = async (auth: Record<string, string>) => {
+      const rows: ProposalRow[] = [];
+      for (const tab of ['active', 'ended']) {
+        const res = await request(server)
+          .get(`/offers/proposals?tab=${tab}`)
+          .set(auth)
+          .expect(200);
+        rows.push(...(res.body as ProposalRow[]));
+      }
+      return rows;
+    };
+
+    it('lists an offer room with the store name and a proposing label', async () => {
+      const { roomId } = await seedOfferRoom();
+      const forCreator = await list(authCreator);
+      expect(forCreator).toHaveLength(1);
+      expect(forCreator[0]).toMatchObject({
+        id: roomId,
+        kind: 'STORE_OFFER',
+        status: 'OPEN',
+        section: 'NORMAL',
+        counterpart: { userId: USER_A, name: '한그릇 라멘' },
+        contextLabel: '한그릇 라멘',
+        stageLabel: '제안 중',
+        lastMessage: null,
+        unreadCount: 0,
+      });
+      const forOwner = await list(authOwner);
+      expect(forOwner[0]).toMatchObject({
+        id: roomId,
+        counterpart: { userId: OTHER, name: '하루 한 컵' },
+        contextLabel: '한그릇 라멘',
+        stageLabel: '제안 중',
+      });
+    });
+
+    it('shows the latest version summary and whose turn it is in an offer room head', async () => {
+      const { offerId, roomId } = await seedOfferRoom();
+      // 크리에이터가 판본 2를 보냈다: 이제 사장님 차례다.
+      await addVersion(prisma, offerId, 'CREATOR', {
+        format: 'SHORTS',
+        pieces: 2,
+        fixedCash: 30000,
+        viewRatePerThousand: 2000,
+        perViewCap: 60000,
+      });
+      const asOwner = await detail(authOwner, roomId);
+      expect(asOwner).toMatchObject({
+        kind: 'STORE_OFFER',
+        collaborationId: null,
+        stage: null,
+        offerId,
+        offerHead: {
+          version: 2,
+          format: 'SHORTS',
+          pieces: 2,
+          maxCashBurden: 90000,
+          myTurn: true,
+        },
+        myRole: 'COMMISSIONER',
+        counterpart: { userId: OTHER, name: '하루 한 컵' },
+        stageLabel: '제안 중',
+        terms: null,
+        campaignTerms: null,
+        storeTerms: null,
+        contractStatus: 'NONE',
+        canSend: true,
+        canSendContentCard: false,
+        // 대화방에서는 조건을 바꾸지 않는다(판본은 제안 화면에서 낸다).
+        canProposeTerms: false,
+        canDrop: false,
+        canLikeCampaign: false,
+      });
+      const asCreator = await detail(authCreator, roomId);
+      expect(asCreator).toMatchObject({
+        myRole: 'CREATOR',
+        counterpart: { userId: USER_A, name: '한그릇 라멘' },
+        offerHead: { version: 2, myTurn: false },
+        canSend: true,
+        canSendContentCard: true,
+      });
+    });
+
+    it('shows the same turn in the room head as in the proposal box', async () => {
+      const { offerId, roomId } = await seedOfferRoom();
+      const compare = async () => {
+        for (const auth of [authOwner, authCreator]) {
+          const head = (await detail(auth, roomId)).offerHead;
+          const row = (await proposalRows(auth)).find(
+            (r) => r.offerId === offerId,
+          );
+          expect(row).toBeDefined();
+          expect(head?.myTurn).toBe(row?.group === 'MY_TURN');
+        }
+      };
+      // 판본 1(사장님이 보냄): 크리에이터 차례.
+      expect((await detail(authCreator, roomId)).offerHead?.myTurn).toBe(true);
+      await compare();
+      // 판본 2(크리에이터가 보냄): 사장님 차례.
+      await addVersion(prisma, offerId, 'CREATOR', { fixedCash: 30000 });
+      expect((await detail(authOwner, roomId)).offerHead?.myTurn).toBe(true);
+      await compare();
+      // 응답 기한이 지나면 아무의 차례도 아니다(제안함은 끝난 제안으로 옮긴다).
+      clock.set(new Date(T0.getTime() + 8 * DAY));
+      expect((await detail(authOwner, roomId)).offerHead?.myTurn).toBe(false);
+      await compare();
+    });
+
+    it('lets both members send, read and mark read in an offer room', async () => {
+      const { roomId } = await seedOfferRoom();
+      await send(authOwner, roomId, text('사장님 글')).expect(201);
+      await send(authCreator, roomId, text('크리에이터 글')).expect(201);
+      await send(authCreator, roomId, text('하나 더')).expect(201);
+      const seen = await messages(authOwner, roomId);
+      expect(seen.map((m) => [m.seq, m.text, m.mine])).toEqual([
+        [1, '사장님 글', true],
+        [2, '크리에이터 글', false],
+        [3, '하나 더', false],
+      ]);
+      expect((await messages(authCreator, roomId)).map((m) => m.mine)).toEqual([
+        false,
+        true,
+        true,
+      ]);
+      expect((await list(authOwner))[0]).toMatchObject({
+        unreadCount: 2,
+        lastMessage: { kind: 'TEXT', preview: '하나 더' },
+      });
+      await request(server)
+        .post(`/conversations/${roomId}/read`)
+        .set(authOwner)
+        .send({ seq: 3 })
+        .expect(204);
+      expect((await list(authOwner))[0].unreadCount).toBe(0);
+      expect((await detail(authOwner, roomId)).lastReadSeq).toBe(3);
+      await request(server)
+        .put(`/conversations/${roomId}/mute`)
+        .set(authCreator)
+        .send({ muted: true })
+        .expect(200);
+      expect((await detail(authCreator, roomId)).muted).toBe(true);
+      // 받는 쪽에게는 실시간과 푸시가 간다(협업 방과 같다).
+      await flushMessages(app);
+      expect(realtime.receivedBy(OTHER, 'message.created')).toHaveLength(3);
+      expect(realtime.receivedBy(USER_A, 'message.created')).toHaveLength(3);
+      expect(push.sent.length).toBeGreaterThan(0);
+    });
+
+    it('returns 404 for an offer room to anyone who is not a member', async () => {
+      const { roomId } = await seedOfferRoom();
+      await prisma.user.create({ data: { id: STRANGER, role: 'CREATOR' } });
+      await request(server)
+        .get(`/conversations/${roomId}`)
+        .set(authStranger)
+        .expect(404);
+      await request(server)
+        .get(`/conversations/${roomId}/messages`)
+        .set(authStranger)
+        .expect(404);
+      await send(authStranger, roomId, text()).expect(404);
+      await request(server)
+        .post(`/conversations/${roomId}/read`)
+        .set(authStranger)
+        .send({ seq: 0 })
+        .expect(404);
+      await request(server)
+        .put(`/conversations/${roomId}/mute`)
+        .set(authStranger)
+        .send({ muted: true })
+        .expect(404);
+      expect(await prisma.message.count()).toBe(0);
+      expect(await list(authStranger)).toEqual([]);
     });
   });
 

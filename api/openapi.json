@@ -1792,7 +1792,9 @@
             "type": "boolean"
           },
           "collaborationId": {
+            "description": "방의 협업. 협업 없이 오퍼만 가진 방(제안 단계)은 null.",
             "format": "uuid",
+            "nullable": true,
             "type": "string"
           },
           "contextLabel": {
@@ -1848,6 +1850,22 @@
             ],
             "description": "내 쪽. COMMISSIONER는 맡긴 쪽(사장님·브랜드), CREATOR는 크리에이터."
           },
+          "offerHead": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConversationOfferHeadModel"
+              }
+            ],
+            "description": "협업 없이 오퍼만 가진 방(제안 단계)의 머리. 협업이 붙은 방은 null.",
+            "nullable": true,
+            "type": "object"
+          },
+          "offerId": {
+            "description": "방의 가게 오퍼. 오퍼 없이 생긴 방(브랜드 등)은 null.",
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
           "requestedByMe": {
             "description": "내가 먼저 보낸 메시지 요청이면 true.",
             "type": "boolean"
@@ -1865,7 +1883,13 @@
               {
                 "$ref": "#/components/schemas/CollaborationStage"
               }
-            ]
+            ],
+            "nullable": true
+          },
+          "stageLabel": {
+            "description": "이름 옆 꼬리. 협업 없이 오퍼만 가진 방(제안 단계)은 \"제안 중\", 그 밖은 null.",
+            "nullable": true,
+            "type": "string"
           },
           "status": {
             "allOf": [
@@ -1909,8 +1933,11 @@
           "lastMessage",
           "unreadCount",
           "muted",
+          "stageLabel",
           "collaborationId",
           "stage",
+          "offerId",
+          "offerHead",
           "myRole",
           "requestedByMe",
           "blockedByMe",
@@ -1950,6 +1977,41 @@
           "kind",
           "preview",
           "at"
+        ],
+        "type": "object"
+      },
+      "ConversationOfferHeadModel": {
+        "properties": {
+          "format": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ContentFormat"
+              }
+            ]
+          },
+          "maxCashBurden": {
+            "description": "최대 현금 부담(원): 고정 현금 + 조회수 수당 상한.",
+            "type": "integer"
+          },
+          "myTurn": {
+            "description": "내가 응답할 차례면 true(제안함의 MY_TURN과 같은 계산). 기한이 지났거나 끝난 제안은 false.",
+            "type": "boolean"
+          },
+          "pieces": {
+            "description": "편 수.",
+            "type": "integer"
+          },
+          "version": {
+            "description": "최신 판본의 번호.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "format",
+          "pieces",
+          "maxCashBurden",
+          "myTurn"
         ],
         "type": "object"
       },
@@ -2011,6 +2073,11 @@
             ],
             "description": "REQUEST: 내가 답해야 하는 메시지 요청(목록 맨 위에 모인다). 그 밖은 NORMAL."
           },
+          "stageLabel": {
+            "description": "이름 옆 꼬리. 협업 없이 오퍼만 가진 방(제안 단계)은 \"제안 중\", 그 밖은 null.",
+            "nullable": true,
+            "type": "string"
+          },
           "status": {
             "allOf": [
               {
@@ -2032,7 +2099,8 @@
           "contextLabel",
           "lastMessage",
           "unreadCount",
-          "muted"
+          "muted",
+          "stageLabel"
         ],
         "type": "object"
       },
@@ -4958,7 +5026,8 @@
           "SCHEDULE",
           "TERMS",
           "OTHER_PARTNER",
-          "NO_REASON"
+          "NO_REASON",
+          "BLOCKED"
         ],
         "type": "string"
       },

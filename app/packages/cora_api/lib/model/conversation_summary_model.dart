@@ -20,6 +20,7 @@ class ConversationSummaryModel {
     required this.lastMessage,
     required this.muted,
     required this.section,
+    required this.stageLabel,
     required this.status,
     required this.unreadCount,
   });
@@ -41,6 +42,9 @@ class ConversationSummaryModel {
   /// REQUEST: 내가 답해야 하는 메시지 요청(목록 맨 위에 모인다). 그 밖은 NORMAL.
   ConversationSection section;
 
+  /// 이름 옆 꼬리. 협업 없이 오퍼만 가진 방(제안 단계)은 \"제안 중\", 그 밖은 null.
+  String? stageLabel;
+
   ConversationStatus status;
 
   /// 내 읽은 번호 뒤에 상대나 안내로 온 메시지의 수.
@@ -57,6 +61,7 @@ class ConversationSummaryModel {
           other.lastMessage == lastMessage &&
           other.muted == muted &&
           other.section == section &&
+          other.stageLabel == stageLabel &&
           other.status == status &&
           other.unreadCount == unreadCount;
 
@@ -70,12 +75,13 @@ class ConversationSummaryModel {
       (lastMessage == null ? 0 : lastMessage!.hashCode) +
       (muted.hashCode) +
       (section.hashCode) +
+      (stageLabel == null ? 0 : stageLabel!.hashCode) +
       (status.hashCode) +
       (unreadCount.hashCode);
 
   @override
   String toString() =>
-      'ConversationSummaryModel[contextLabel=$contextLabel, counterpart=$counterpart, id=$id, kind=$kind, lastMessage=$lastMessage, muted=$muted, section=$section, status=$status, unreadCount=$unreadCount]';
+      'ConversationSummaryModel[contextLabel=$contextLabel, counterpart=$counterpart, id=$id, kind=$kind, lastMessage=$lastMessage, muted=$muted, section=$section, stageLabel=$stageLabel, status=$status, unreadCount=$unreadCount]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -90,6 +96,11 @@ class ConversationSummaryModel {
     }
     json[r'muted'] = this.muted;
     json[r'section'] = this.section;
+    if (this.stageLabel != null) {
+      json[r'stageLabel'] = this.stageLabel;
+    } else {
+      json[r'stageLabel'] = null;
+    }
     json[r'status'] = this.status;
     json[r'unreadCount'] = this.unreadCount;
     return json;
@@ -132,6 +143,8 @@ class ConversationSummaryModel {
             'Required key "ConversationSummaryModel[section]" is missing from JSON.');
         assert(json[r'section'] != null,
             'Required key "ConversationSummaryModel[section]" has a null value in JSON.');
+        assert(json.containsKey(r'stageLabel'),
+            'Required key "ConversationSummaryModel[stageLabel]" is missing from JSON.');
         assert(json.containsKey(r'status'),
             'Required key "ConversationSummaryModel[status]" is missing from JSON.');
         assert(json[r'status'] != null,
@@ -153,6 +166,7 @@ class ConversationSummaryModel {
             ConversationLastMessageModel.fromJson(json[r'lastMessage']),
         muted: mapValueOfType<bool>(json, r'muted')!,
         section: ConversationSection.fromJson(json[r'section'])!,
+        stageLabel: mapValueOfType<String>(json, r'stageLabel'),
         status: ConversationStatus.fromJson(json[r'status'])!,
         unreadCount: mapValueOfType<int>(json, r'unreadCount')!,
       );
@@ -218,6 +232,7 @@ class ConversationSummaryModel {
     'lastMessage',
     'muted',
     'section',
+    'stageLabel',
     'status',
     'unreadCount',
   };

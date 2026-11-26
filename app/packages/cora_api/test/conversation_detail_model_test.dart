@@ -58,6 +58,7 @@ void main() {
       // TODO
     });
 
+    // 방의 협업. 협업 없이 오퍼만 가진 방(제안 단계)은 null.
     // String collaborationId
     test('to test the property `collaborationId`', () async {
       // TODO
@@ -117,6 +118,18 @@ void main() {
       // TODO
     });
 
+    // 협업 없이 오퍼만 가진 방(제안 단계)의 머리. 협업이 붙은 방은 null.
+    // ConversationOfferHeadModel offerHead
+    test('to test the property `offerHead`', () async {
+      // TODO
+    });
+
+    // 방의 가게 오퍼. 오퍼 없이 생긴 방(브랜드 등)은 null.
+    // String offerId
+    test('to test the property `offerId`', () async {
+      // TODO
+    });
+
     // 내가 먼저 보낸 메시지 요청이면 true.
     // bool requestedByMe
     test('to test the property `requestedByMe`', () async {
@@ -131,6 +144,12 @@ void main() {
 
     // CollaborationStage stage
     test('to test the property `stage`', () async {
+      // TODO
+    });
+
+    // 이름 옆 꼬리. 협업 없이 오퍼만 가진 방(제안 단계)은 \"제안 중\", 그 밖은 null.
+    // String stageLabel
+    test('to test the property `stageLabel`', () async {
       // TODO
     });
 
