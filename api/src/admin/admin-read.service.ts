@@ -156,7 +156,8 @@ function pageOf<T>(
 // 크리에이터 소개의 연락처 검사(creator-text-rules)와 같은 모양을 쓰지만, 그쪽은 거절이고 여기는 가림이라 따로 둔다.
 // 끝의 최상위 도메인은 글자만 본다(뒤따르는 쉼표·마침표까지 가리지 않게).
 const EMAIL_LIKE = /[^\s@]+@[^\s@]+\.[A-Za-z]{2,}/g;
-const DIGIT_RUN = /\d(?:[-\s.]*\d)*/g;
+// 괄호도 구분자로 본다: (010) 1234-5678 같은 모양이 둘로 끊겨 빠지지 않게(앞 여는 괄호까지 가린다).
+const DIGIT_RUN = /\(?\d(?:[-\s.()]*\d)*/g;
 const CONTACT_MIN_DIGITS = 9;
 const MASK = '[연락처 가림]';
 
@@ -166,6 +167,25 @@ export function maskContacts(text: string): string {
     .replace(DIGIT_RUN, (run) =>
       run.replace(/\D/g, '').length >= CONTACT_MIN_DIGITS ? MASK : run,
     );
+}
+
+// 사용자가 쓴 자유 글(신고자 글, 정산 이의 사유)은 OPERATOR 이상만 본다(설계 3.10, 검토 Ruling A12).
+function canReadUserText(operator: AdminOperator): boolean {
+  return operator.role === 'OPERATOR' || operator.role === 'ADMIN';
+}
+
+export const HIDDEN_TEXT = '(운영자만 볼 수 있어요)';
+
+// show 출력에서 정해진 글(정산 이의 사유)을 글자 그대로 찾아 바꾼다. 연락처 모양으로 가리면 uuid 조각·시각까지 망가지므로
+// DB에서 읽은 사유 원문만 바꾼다. CLI의 show 출력(ops-format)은 그대로 둔다. 긴 글부터 바꿔 짧은 사유가 긴 사유의 일부를 먼저 지우지 않게 한다.
+export function hideTexts(lines: string[], texts: string[]): string[] {
+  const targets = [...new Set(texts.filter((t) => t.length > 0))].sort(
+    (a, b) => b.length - a.length,
+  );
+  if (targets.length === 0) return lines;
+  return lines.map((line) =>
+    targets.reduce((acc, t) => acc.split(t).join(HIDDEN_TEXT), line),
+  );
 }
 
 // 관리자 웹 읽기 화면(설계 2026-11-25 관리자 웹 4장 W3~W6·W8). 모두 읽기 전용이고 감사 기록을 남기지 않는다(설계 3.10: 목록 읽기는 남기지 않는다).
@@ -237,7 +257,10 @@ export class AdminReadService {
   }
 
   // show는 운영 명령을 그대로 부른다(같은 출력을 두 번 만들지 않는다). show는 읽기 전용이라 감사 기록이 없다.
-  async collaboration(id: string): Promise<CollaborationDetailModel> {
+  async collaboration(
+    id: string,
+    operator: AdminOperator,
+  ): Promise<CollaborationDetailModel> {
     const record = await this.repository.collaboration(id);
     if (!record) throw new AppError('NOT_FOUND', '협업을 찾을 수 없어요.');
     const parsed = parseOpsArgs(['show', `--collaboration=${id}`]);
@@ -245,16 +268,19 @@ export class AdminReadService {
       // id는 컨트롤러가 uuid로 확인했으므로 여기 오면 프로그래밍 실수다.
       throw new Error(`show 명령을 만들지 못했어요: ${parsed.error}`);
     }
-    const [show, audit, conversationId] = await Promise.all([
+    const [show, audit, conversationId, disputeReasons] = await Promise.all([
       this.runner.execute(parsed.command),
       this.repository.auditOfCollaboration(id, DETAIL_AUDIT),
       this.repository.conversationOf(id, record.offerId),
+      canReadUserText(operator)
+        ? Promise.resolve([])
+        : this.repository.disputeReasonsOf(id),
     ]);
     return {
       row: this.toRow(record),
       // 재개한 협업에 지난 사유가 남아 있어도 내지 않는다(웹이 납품 이의 버튼을 잘못 그리지 않게).
       haltedReason: record.stage === 'HALTED' ? record.haltedReason : null,
-      showLines: show.output,
+      showLines: hideTexts(show.output, disputeReasons),
       audit: audit.map((a) => this.toAudit(a)),
       conversationId,
     };
@@ -309,8 +335,7 @@ export class AdminReadService {
 
   // 신고자 글은 OPERATOR 이상에게만(설계 3.10). 볼 수 있어도 연락처 모양은 가린다.
   private toReport(r: ReportRecord, operator: AdminOperator): ReportRowModel {
-    const canReadNote =
-      operator.role === 'OPERATOR' || operator.role === 'ADMIN';
+    const canReadNote = canReadUserText(operator);
     return {
       id: r.id,
       createdAt: r.createdAt.toISOString(),

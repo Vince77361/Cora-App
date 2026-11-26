@@ -48,8 +48,9 @@ export class AdminReadController {
   @Get('collaborations/:id')
   collaboration(
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentOperator() operator: AdminOperator,
   ): Promise<CollaborationDetailModel> {
-    return this.read.collaboration(id);
+    return this.read.collaboration(id, operator);
   }
 
   @Get('reports')

@@ -114,9 +114,13 @@ const COLLABORATION_SELECT = {
   deliveryConfirmation: {
     select: { status: true, confirmDueAt: true, deletedAt: true },
   },
-  // 보관을 시작시킨 결제를 고르려고 승인 결제를 오래된 순으로 읽는다(PaymentsRepository.mapFundingPayments와 같은 기준).
+  // 보관을 시작시킨 결제를 고르려고 PG 거래가 있는 승인 결제를 오래된 순으로 읽는다(PaymentsRepository.mapFundingPayments와 같은 조건).
   payments: {
-    where: { status: 'APPROVED', deletedAt: null },
+    where: {
+      status: 'APPROVED',
+      pgTransactionId: { not: null },
+      deletedAt: null,
+    },
     select: { amountEscrow: true, approvedAt: true },
     orderBy: { createdAt: 'asc' },
   },
@@ -160,13 +164,14 @@ function titleSourceOf(row: TitleRow): TitleSource {
 }
 
 function toCollaborationRecord(row: CollaborationRow): CollaborationRecord {
-  const funding =
-    row.payments.find(
-      (p) =>
-        p.approvedAt !== null &&
-        row.fundedAt !== null &&
-        p.approvedAt.getTime() === row.fundedAt.getTime(),
-    ) ?? row.payments[0];
+  // 승인 시각이 보관 시작 시각과 같은 결제만 보관액의 근거다. 못 찾으면 null이다: 협업에 반영되지 못한 승인 결제
+  // (refund-payment 대상)의 금액을 보관액처럼 보이지 않게 가장 오래된 승인 결제로 물러서지 않는다.
+  const funding = row.payments.find(
+    (p) =>
+      p.approvedAt !== null &&
+      row.fundedAt !== null &&
+      p.approvedAt.getTime() === row.fundedAt.getTime(),
+  );
   const delivery = row.deliveryConfirmation;
   return {
     ...titleSourceOf(row),
@@ -185,16 +190,18 @@ function toCollaborationRecord(row: CollaborationRow): CollaborationRecord {
   };
 }
 
-// (시각, id) 내림차순 페이지의 "이 커서 다음" 조건. 같은 시각이면 id로 가른다.
-function olderThan(
-  field: 'createdAt' | 'updatedAt',
-  after: PageCursor | null,
-): object {
+// (created_at, id) 내림차순 페이지의 "이 커서 다음" 조건. 같은 시각이면 id로 가른다.
+// 신고·감사 기록의 where(ReportWhereInput, OpsAuditLogWhereInput)에 그대로 펼쳐 넣을 수 있는 모양이다.
+interface CreatedBefore {
+  OR?: [{ createdAt: { lt: Date } }, { createdAt: Date; id: { lt: string } }];
+}
+
+function createdBefore(after: PageCursor | null): CreatedBefore {
   if (!after) return {};
   return {
     OR: [
-      { [field]: { lt: after.at } },
-      { [field]: after.at, id: { lt: after.id } },
+      { createdAt: { lt: after.at } },
+      { createdAt: after.at, id: { lt: after.id } },
     ],
   };
 }
@@ -296,7 +303,7 @@ export class AdminReadRepository {
       where: {
         deletedAt: null,
         resolvedAt: query.resolved ? { not: null } : null,
-        ...olderThan('createdAt', query.after),
+        ...createdBefore(query.after),
       },
       select: REPORT_SELECT,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -413,7 +420,7 @@ export class AdminReadRepository {
     take: number;
   }): Promise<AuditRecord[]> {
     return this.prisma.opsAuditLog.findMany({
-      where: { deletedAt: null, ...olderThan('createdAt', query.after) },
+      where: { deletedAt: null, ...createdBefore(query.after) },
       select: AUDIT_SELECT,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: query.take,
@@ -430,6 +437,15 @@ export class AdminReadRepository {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take,
     });
+  }
+
+  // 협업의 정산 이의 사유(사용자가 쓴 글). show 출력에서 VIEWER에게 가릴 글을 찾는 데만 쓴다.
+  async disputeReasonsOf(collaborationId: string): Promise<string[]> {
+    const rows = await this.prisma.settlementDispute.findMany({
+      where: { collaborationId, deletedAt: null },
+      select: { reason: true },
+    });
+    return rows.map((r) => r.reason);
   }
 
   // 협업의 대화방. 협업 방이거나, 수락된 오퍼 방이면 협업이 같은 방에 붙는다(둘 다 찾는다).

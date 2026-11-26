@@ -520,6 +520,38 @@ describe('admin web read API (e2e)', () => {
     ]);
     expect(body.conversationId).toBe(room.id);
 
+    // 보관액은 보관을 시작시킨 결제(PG 거래가 있고 승인 시각 = 보관 시작)만 근거로 한다. 아니면 null이다.
+    const escrowOf = async (id: string) =>
+      (
+        (await get(`/admin/api/collaborations/${id}`, cookie).expect(200))
+          .body as { row: { escrowAmount: number | null } }
+      ).row.escrowAmount;
+    const approved = (
+      collaborationId: string,
+      over: { approvedAt: Date; pgTransactionId: string | null },
+    ) =>
+      prisma.payment.create({
+        data: {
+          collaborationId,
+          amountEscrow: 50000,
+          amountFee: 5000,
+          feeRate: 10,
+          method: 'CARD',
+          status: 'APPROVED',
+          requestedAt: T0,
+          ...over,
+        },
+      });
+    const lateOnly = await seedCollab({});
+    await approved(lateOnly.id, {
+      approvedAt: new Date(T0.getTime() + HOUR),
+      pgTransactionId: `pg-${randomUUID()}`,
+    });
+    expect(await escrowOf(lateOnly.id)).toBeNull();
+    const noPg = await seedCollab({});
+    await approved(noPg.id, { approvedAt: T0, pgTransactionId: null });
+    expect(await escrowOf(noPg.id)).toBeNull();
+
     await get(`/admin/api/collaborations/${randomUUID()}`, cookie).expect(404);
     await get('/admin/api/collaborations/not-a-uuid', cookie).expect(400);
   });
@@ -635,6 +667,39 @@ describe('admin web read API (e2e)', () => {
     expect(all).not.toContain('연무장길');
     // 가린 자리는 남는다(운영자가 연락처가 적혀 있었다는 사실은 본다).
     expect(all).toContain('[연락처 가림]');
+
+    // 정산 이의 사유(사용자가 쓴 글)는 show 출력에서 VIEWER에게만 가린다. CLI 출력과 운영자 화면은 원문 그대로다.
+    const disputedCollab = await seedCollab({ stage: 'COUNTING' });
+    const disputeReason =
+      '조회수가 이상해요. 010-0000-6666이나 dispute@example.com으로 연락 주세요';
+    await prisma.settlementDispute.create({
+      data: {
+        collaborationId: disputedCollab.id,
+        raisedById: creatorId,
+        reason: disputeReason,
+      },
+    });
+    const detailOf = async (role: OperatorRole) => {
+      const res = await get(
+        `/admin/api/collaborations/${disputedCollab.id}`,
+        await sessionOf(role),
+      ).expect(200);
+      return res.body as { showLines: string[] };
+    };
+    const viewerDetail = await detailOf('VIEWER');
+    const viewerJson = JSON.stringify(viewerDetail);
+    expect(viewerJson).not.toMatch(/010[-\s.]?0000/);
+    expect(viewerJson).not.toMatch(/@example\.com/);
+    expect(viewerDetail.showLines.join('\n')).toContain(
+      '사유: (운영자만 볼 수 있어요)',
+    );
+    const operatorDetail = await detailOf('OPERATOR');
+    expect(operatorDetail.showLines.join('\n')).toContain(
+      `사유: ${disputeReason}`,
+    );
+    expect(operatorDetail.showLines).toEqual(
+      await admin.showLines(disputedCollab.id),
+    );
   });
 
   it('answers 401 without a session', async () => {

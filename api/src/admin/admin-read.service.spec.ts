@@ -13,6 +13,7 @@ import {
   decodeCursor,
   dueAtOf,
   encodeCursor,
+  HIDDEN_TEXT,
   maskContacts,
   stageLabelOf,
   stagesOf,
@@ -77,19 +78,27 @@ class FakeAdminReadRepository {
     return Promise.resolve(null);
   }
 
+  disputeReasons: string[] = [];
+  disputeReasonCalls = 0;
+  disputeReasonsOf(): Promise<string[]> {
+    this.disputeReasonCalls += 1;
+    return Promise.resolve(this.disputeReasons);
+  }
+
   reportPage(query: { take: number }): Promise<ReportRecord[]> {
     return Promise.resolve(this.reports.slice(0, query.take));
   }
 }
 
 class FakeOpsRunner {
+  output = ['협업 줄'];
   calls: string[][] = [];
   execute(command: {
     spec: { name: string };
     values: Record<string, unknown>;
   }) {
     this.calls.push([command.spec.name, String(command.values.collaboration)]);
-    return Promise.resolve({ exitCode: 0, output: ['협업 줄'] });
+    return Promise.resolve({ exitCode: 0, output: this.output });
   }
 }
 
@@ -173,6 +182,10 @@ describe('AdminReadService', () => {
     ).toBe('번호 [연락처 가림], 메일 [연락처 가림], 계좌 [연락처 가림] 로');
     // 짧은 숫자(금액·날짜)는 그대로 둔다.
     expect(maskContacts('3만 원을 12월 3일에')).toBe('3만 원을 12월 3일에');
+    // 괄호로 지역 번호를 묶어 써도 하나의 번호로 본다.
+    expect(maskContacts('전화 (010) 1234-5678 주세요')).toBe(
+      '전화 [연락처 가림] 주세요',
+    );
   });
 
   it('gives the reporter note only to operators and admins', async () => {
@@ -221,20 +234,47 @@ describe('AdminReadService', () => {
   });
 
   it('answers not found for a missing collaboration without running show', async () => {
-    await expect(service.collaboration(ID)).rejects.toMatchObject({
+    await expect(
+      service.collaboration(ID, operatorOf('VIEWER')),
+    ).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
     expect(runner.calls).toEqual([]);
     repository.collaborations = [
       record({ stage: 'HALTED', haltedReason: 'X' }),
     ];
-    const detail = await service.collaboration(ID);
+    const detail = await service.collaboration(ID, operatorOf('VIEWER'));
     expect(runner.calls).toEqual([['show', ID]]);
     expect(detail).toMatchObject({ haltedReason: 'X', showLines: ['협업 줄'] });
     // 멈추지 않은 협업의 지난 사유는 내지 않는다(웹이 납품 이의 버튼을 잘못 그리지 않게).
     repository.collaborations = [
       record({ stage: 'FUNDED', haltedReason: 'X' }),
     ];
-    expect((await service.collaboration(ID)).haltedReason).toBeNull();
+    expect(
+      (await service.collaboration(ID, operatorOf('VIEWER'))).haltedReason,
+    ).toBeNull();
+  });
+
+  it('hides settlement dispute reasons in the show lines from a viewer only', async () => {
+    repository.collaborations = [record({ stage: 'COUNTING' })];
+    repository.disputeReasons = ['010-0000-1234로 연락 주세요', '연락'];
+    runner.output = [
+      `협업 ${ID}`,
+      '  2026-12-01 12:00 KST 사유: 010-0000-1234로 연락 주세요 / 처리 전',
+      '  2026-12-01 13:00 KST 사유: 연락 / 처리 전',
+    ];
+    const viewer = await service.collaboration(ID, operatorOf('VIEWER'));
+    expect(viewer.showLines).toEqual([
+      `협업 ${ID}`,
+      `  2026-12-01 12:00 KST 사유: ${HIDDEN_TEXT} / 처리 전`,
+      `  2026-12-01 13:00 KST 사유: ${HIDDEN_TEXT} / 처리 전`,
+    ]);
+    for (const role of ['OPERATOR', 'ADMIN'] as const) {
+      const calls = repository.disputeReasonCalls;
+      const seen = await service.collaboration(ID, operatorOf(role));
+      expect(seen.showLines).toEqual(runner.output);
+      // 운영자에게는 사유를 읽지도 않는다.
+      expect(repository.disputeReasonCalls).toBe(calls);
+    }
   });
 });
