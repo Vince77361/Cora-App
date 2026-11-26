@@ -1334,7 +1334,6 @@ export class OpsService {
   }
 }
 
-// 메시지 한 줄의 내용. 글은 그대로, 카드는 제목, 안내 줄은 저장된 코드와 값이다.
 // 방의 주인. 협업 방은 협업(수락된 가게 오퍼의 방은 오퍼도), 제안 단계의 오퍼 방은 협업이 없다(설계 8.1 K1·K4).
 function ownerOfRoom(room: {
   collaborationId: string | null;
@@ -1348,6 +1347,7 @@ function ownerOfRoom(room: {
     : `협업 ${room.collaborationId} · 오퍼 ${room.offerId}`;
 }
 
+// 메시지 한 줄의 내용. 글은 그대로, 카드는 제목, 안내 줄은 저장된 코드와 값이다.
 function describeMessage(m: Message): string {
   if (m.kind === 'TEXT') return m.text ?? '';
   if (m.kind === 'CONTENT_CARD') return `[콘텐츠 카드] ${m.cardTitle ?? ''}`;

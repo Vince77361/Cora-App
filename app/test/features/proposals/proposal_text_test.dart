@@ -78,8 +78,7 @@ void main() {
       '다른 분과 진행해 종료',
     );
     expect(endedText(ProposalEndKind.ended, EndReason.noReason), '종료');
-    // 상대가 차단해 끝난 제안도 사유가 오지 않는다. 사유를 모르는 끝은 `협의 종료`다(설계 R14).
-    expect(endedText(ProposalEndKind.ended, null), '협의 종료');
+    expect(endedText(ProposalEndKind.ended, null), '종료');
     expect(endedText(ProposalEndKind.expired, null), '기한이 지나 종료');
   });
 
@@ -132,7 +131,7 @@ void main() {
       rowSubtitle(
         proposalRow(group: ProposalGroup.ended, endKind: ProposalEndKind.ended),
       ),
-      '협의 종료',
+      '종료',
     );
   });
 

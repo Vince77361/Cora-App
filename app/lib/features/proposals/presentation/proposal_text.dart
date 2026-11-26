@@ -75,8 +75,9 @@ String? seenLine(ProposalDetail detail) {
 }
 
 /// 끝난 제안이 어떻게 끝났는지. 합의했으면 계약으로 간다는 말, 아니면 고른 사유. 내가 차단해 끝냈으면
-/// `차단해서 종료`이고, 사유를 모르면(상대가 차단해 끝났거나 사유 없이 취소된 제안) `협의 종료`다 — 차단 사실은
-/// 상대에게 알리지 않으므로 상대 쪽은 다른 종료와 구별되지 않아야 한다(설계 R14).
+/// `차단해서 종료`다. 상대가 차단해 끝낸 제안은 서버가 사유를 `이유 없이`로 주므로 보통의 `종료`와 같게 보인다
+/// — 차단 사실은 상대에게 알리지 않는다(설계 R14, 2026-11-26 구현 Ruling). 사유가 없는 끝(사유 없이 취소된
+/// 제안)도 `종료`다.
 String endedText(
   ProposalEndKind? kind,
   EndReason? reason, {
@@ -94,8 +95,7 @@ String endedText(
         EndReason.schedule => '일정이 맞지 않아 종료',
         EndReason.terms => '조건이 맞지 않아 종료',
         EndReason.otherPartner => '다른 분과 진행해 종료',
-        EndReason.noReason => '종료',
-        null => '협의 종료',
+        EndReason.noReason || null => '종료',
       };
   }
 }

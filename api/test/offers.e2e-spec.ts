@@ -3797,6 +3797,31 @@ describe('offers', () => {
       await expectEnded(offer.id);
     });
 
+    it('leaves the same ended line in an old ended offer room that opens closed because of a block', async () => {
+      // 배포 전에 보낸 오퍼가 이미 끝났고, 그 뒤 두 사람이 차단한 사이다. 방은 차단으로 닫힌 채 생기지만, 보통 끝난
+      // 옛 오퍼의 방과 같은 "제안이 종료됐어요." 줄 하나가 있어야 차단이 드러나지 않는다.
+      const offer = await seedOffer(storeId, OTHER);
+      clock.advance(7 * DAY);
+      await prisma.block.create({
+        data: { blockerId: USER_A, blockedId: OTHER },
+      });
+      const opened = (await openRoom(authB, offer.id).expect(200)).body as {
+        conversationId: string;
+      };
+      const room = await roomOf(offer.id);
+      expect(room).toMatchObject({
+        id: opened.conversationId,
+        status: 'CLOSED',
+        closedReason: 'BLOCKED',
+        collaborationId: null,
+      });
+      expect(room.messages.map((m) => m.systemCode)).toEqual(['OFFER_ENDED']);
+      await say(authB, room.id).expect(409);
+      // 다시 열어도 같은 방이고 줄은 늘지 않는다.
+      await openRoom(auth, offer.id).expect(200);
+      expect(await codesOf(offer.id)).toEqual(['OFFER_ENDED']);
+    });
+
     it('refuses to create an offer when a block was saved right after the recipient check', async () => {
       // 받는 사람 확인을 지난 직후에 차단이 저장된 경쟁을 흉내 낸다(보통은 차단한 상대에게 오퍼를 보낼 수 없다).
       // 오퍼를 만드는 트랜잭션이 차단을 보면 오퍼도 방도 만들지 않고, 받는 사람 확인과 같은 404로 답한다(차단을 드러내지 않는다).

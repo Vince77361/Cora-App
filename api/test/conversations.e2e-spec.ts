@@ -958,6 +958,27 @@ describe('conversations', () => {
       });
     });
 
+    it('drops the proposing label once the proposal ended and the room closed', async () => {
+      const { offerId, roomId } = await seedOfferRoom();
+      // 판본 1을 쓴 사장님이 끝낸다: 방이 닫힌다.
+      await request(server)
+        .post(`/offers/${offerId}/end`)
+        .set(authOwner)
+        .send({ reason: 'SCHEDULE' })
+        .expect(200);
+      for (const auth of [authOwner, authCreator]) {
+        const [row] = await list(auth);
+        expect(row).toMatchObject({
+          id: roomId,
+          kind: 'STORE_OFFER',
+          status: 'CLOSED',
+          contextLabel: '한그릇 라멘',
+          stageLabel: null,
+        });
+        expect((await detail(auth, roomId)).stageLabel).toBeNull();
+      }
+    });
+
     it('shows the latest version summary and whose turn it is in an offer room head', async () => {
       const { offerId, roomId } = await seedOfferRoom();
       // 크리에이터가 판본 2를 보냈다: 이제 사장님 차례다.

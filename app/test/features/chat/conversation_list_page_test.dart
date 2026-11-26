@@ -102,6 +102,29 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets(
+    'shows the store name instead of the proposing tail once the offer room closed',
+    (tester) async {
+      // 제안이 끝나 닫힌 오퍼 방은 서버가 꼬리를 비운다(stageLabel null). 꼬리 자리는 가게 이름이다.
+      final chat = FakeChatRepository(
+        list: [
+          summary(
+            'o1',
+            name: '하루 한 컵',
+            contextLabel: '한그릇 라멘',
+            status: ConversationStatus.closed,
+            preview: '제안이 종료됐어요.',
+          ),
+        ],
+      );
+      await pumpChatApp(tester, role: UserRole.store, chat: chat);
+      await openChatTab(tester);
+
+      expect(find.textContaining('하루 한 컵  한그릇 라멘'), findsOneWidget);
+      expect(find.textContaining('제안 중'), findsNothing);
+    },
+  );
+
   testWidgets('tells the requester that the request waits or was declined', (
     tester,
   ) async {

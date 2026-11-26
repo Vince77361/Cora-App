@@ -200,13 +200,15 @@ export function endKind(offer: OfferTimes, now: Date): EndKind | null {
 }
 
 // 끝난 제안에서 이 사람이 보는 종료 사유. 차단으로 끝난 제안(BLOCKED)은 차단한 쪽에게만 사유가 보이고
-// (화면 "차단해서 종료"), 상대에게는 사유가 없다(화면 "협의 종료" — 차단 사실은 상대에게 알리지 않는다, 설계 R14).
+// (화면 "차단해서 종료"), 상대에게는 "이유 없이"(NO_REASON)로 보인다. 사유를 비워 두면 사유 없는 끝이 사장님
+// 자신의 취소뿐이라 "사유 없음 + 종료 알림"의 짝으로 차단을 알아챌 수 있었다. NO_REASON이면 저장 상태·알림·방 줄·
+// 사유가 모두 "차단한 쪽이 이유 없이 끝냄"과 같아진다(설계 R14, 2026-11-26 구현 Ruling).
 // 고른 사유(일정·조건·다른 분·이유 없이)는 지금처럼 양쪽 모두 본다.
 export function endReasonSeenBy(
   offer: { endReason: OfferEndReason | null; endedBy: OfferParty | null },
   me: OfferParty,
 ): OfferEndReason | null {
-  if (offer.endReason === 'BLOCKED' && offer.endedBy !== me) return null;
+  if (offer.endReason === 'BLOCKED' && offer.endedBy !== me) return 'NO_REASON';
   return offer.endReason;
 }
 

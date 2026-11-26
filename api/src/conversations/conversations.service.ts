@@ -1006,9 +1006,12 @@ export class ConversationsService {
     };
   }
 
-  // 목록에서 이름 옆에 붙는 꼬리. 협업 없이 오퍼만 가진 방(제안 단계)만 "제안 중"이다.
+  // 목록에서 이름 옆에 붙는 꼬리. 협업 없이 오퍼만 가진 방(제안 단계)이 열려 있을 때만 "제안 중"이다. 제안이 끝나
+  // 닫힌 오퍼 방은 더 이상 제안 중이 아니므로 꼬리를 비워, 앱이 가게 이름(contextLabel)을 대신 보이게 한다(새 문구 없음).
   private stageLabelOf(room: Room): string | null {
-    return roomSubjectOf(room).kind === 'OFFER' ? PROPOSING_LABEL : null;
+    return roomSubjectOf(room).kind === 'OFFER' && room.status !== 'CLOSED'
+      ? PROPOSING_LABEL
+      : null;
   }
 
   // 내가 답해야 하는 메시지 요청만 위에 모인다. 내가 보낸 요청은 일반 목록에서 "수락을 기다리고 있어요"로 보인다.

@@ -306,16 +306,16 @@ describe('endKind', () => {
 });
 
 describe('endReasonSeenBy', () => {
-  it('shows a block only to the side that blocked', () => {
+  it('shows a block only to the side that blocked and an ordinary no-reason end to the other side', () => {
     const blocked = {
       endReason: 'BLOCKED' as const,
       endedBy: 'CREATOR' as const,
     };
     expect(endReasonSeenBy(blocked, 'CREATOR')).toBe('BLOCKED');
-    expect(endReasonSeenBy(blocked, 'STORE')).toBeNull();
+    expect(endReasonSeenBy(blocked, 'STORE')).toBe('NO_REASON');
     expect(
       endReasonSeenBy({ endReason: 'BLOCKED', endedBy: 'STORE' }, 'CREATOR'),
-    ).toBeNull();
+    ).toBe('NO_REASON');
   });
 
   it('shows a chosen reason to both sides as before', () => {

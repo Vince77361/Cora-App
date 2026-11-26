@@ -899,7 +899,9 @@ export class OffersService {
             { ended },
           );
           opened.created = created;
-          if (created && room.closedReason === 'OFFER_ENDED') {
+          // 끝난 옛 오퍼의 방은 닫힌 채 만들고 "제안이 종료됐어요." 줄 하나를 단다. 두 사람이 차단한 사이라 방이
+          // CLOSED(BLOCKED)로 생겨도 같은 줄을 단다 — 줄이 없으면 보통 끝난 옛 오퍼의 방과 달라 차단이 드러난다.
+          if (created && ended && room.status === 'CLOSED') {
             const line = await this.conversations.postSystem(
               room.id,
               'OFFER_ENDED',

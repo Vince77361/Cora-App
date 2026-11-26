@@ -474,8 +474,7 @@ void main() {
       expect(repo.cancelled, ['p1']);
       expect(find.text('이 오퍼를 취소할까요?'), findsNothing);
       expect(find.text('오퍼 취소'), findsNothing);
-      // 사유 없는 취소는 상대가 차단해 끝난 제안과 구별되지 않아야 해서 같은 `협의 종료`다(설계 R14).
-      expect(find.text('협의 종료'), findsOneWidget);
+      expect(find.text('종료'), findsOneWidget);
     });
 
     testWidgets('the cancel sheet status line says how many days are left', (
@@ -1126,7 +1125,7 @@ void main() {
         ),
       );
       expect(find.textContaining('상대가 봤어요'), findsNothing);
-      expect(find.text('협의 종료'), findsOneWidget);
+      expect(find.text('종료'), findsOneWidget);
     });
 
     testWidgets('tells the blocker that the block ended the proposal', (

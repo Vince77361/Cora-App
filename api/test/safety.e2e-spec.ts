@@ -1229,7 +1229,8 @@ describe('safety (block and report)', () => {
         declinedAt: null,
       });
       await flushMessages(app);
-      // 사장님(차단당한 쪽)은 여느 종료와 같은 것만 본다: 닫힌 방, "제안이 종료됐어요." 줄, 이유 없는 종료.
+      // 사장님(차단당한 쪽)은 여느 종료와 같은 것만 본다: 닫힌 방, "제안이 종료됐어요." 줄, 크리에이터가 "이유 없이"를
+      // 골라 끝낸 것과 같은 사유(NO_REASON). 사유를 비우면 사유 없는 끝이 사장님 자신의 취소뿐이라 차단이 드러난다.
       const room = await detail(roomId, authA);
       expect(room).toMatchObject({
         status: 'CLOSED',
@@ -1247,11 +1248,15 @@ describe('safety (block and report)', () => {
       expect(seen).toMatchObject({
         group: 'ENDED',
         endKind: 'ENDED',
-        endReason: null,
+        endReason: 'NO_REASON',
       });
       const rows = await endedRows(authA);
       expect(rows).toEqual([
-        expect.objectContaining({ offerId, endKind: 'ENDED', endReason: null }),
+        expect.objectContaining({
+          offerId,
+          endKind: 'ENDED',
+          endReason: 'NO_REASON',
+        }),
       ]);
       // 알림은 여느 종료와 같은 "제안이 종료됐어요" 하나뿐이다. 차단한 쪽에는 아무것도 가지 않는다.
       const notices = await prisma.notification.findMany();
