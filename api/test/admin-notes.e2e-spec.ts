@@ -305,7 +305,10 @@ describe('admin web conversations and operator notes (e2e)', () => {
       });
     }
     const viewed = await read(s.cookie, room.id).expect(200);
-    expect(resultOf(viewed).lines.join('\n')).toContain('[OPERATOR_NOTE]');
+    // 대화 보기에도 앱과 같은 문구로 보인다(저장된 코드·값 원문이 아니다, Ruling A14).
+    const viewedText = resultOf(viewed).lines.join('\n');
+    expect(viewedText).toContain(`[안내] Cora 운영팀: ${NOTE}`);
+    expect(viewedText).not.toContain('[OPERATOR_NOTE]');
   });
 
   it('refuses an operator note in a closed or requested room', async () => {

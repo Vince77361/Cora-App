@@ -343,6 +343,7 @@ export class AdminReadService {
       targetKind: r.targetKind,
       reason: r.reason,
       collaborationId: r.collaborationId,
+      conversationId: r.conversationId,
       detail: canReadNote && r.detail !== null ? maskContacts(r.detail) : null,
     };
   }

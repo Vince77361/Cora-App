@@ -1158,7 +1158,7 @@ export class OpsService {
         } · 메시지 ${messages.length}개 (마지막 번호 ${conversation.lastSeq})`,
         ...messages.map(
           (m) =>
-            `#${m.seq} ${m.createdAt.toISOString()} [${who(m.senderId)}] ${describeMessage(m)}`,
+            `#${m.seq} ${m.createdAt.toISOString()} [${who(m.senderId)}] ${describeMessage(m, this.conversations.systemTextForOperator(m))}`,
         ),
       ],
       warnings: [],
@@ -1517,10 +1517,12 @@ function ownerOfRoom(room: {
     : `협업 ${room.collaborationId} · 오퍼 ${room.offerId}`;
 }
 
-// 메시지 한 줄의 내용. 글은 그대로, 카드는 제목, 안내 줄은 저장된 코드와 값이다.
-function describeMessage(m: Message): string {
+// 메시지 한 줄의 내용. 글은 그대로, 카드는 제목, 안내 줄은 앱과 같은 문구(systemText, 예: "Cora 운영팀: …")다(Ruling A14).
+// 문구를 만들 수 없는 모르는 코드만 저장된 코드와 값을 그대로 보인다.
+function describeMessage(m: Message, systemText: string | null): string {
   if (m.kind === 'TEXT') return m.text ?? '';
   if (m.kind === 'CONTENT_CARD') return `[콘텐츠 카드] ${m.cardTitle ?? ''}`;
+  if (systemText !== null) return systemText;
   return `[${m.systemCode ?? 'SYSTEM'}] ${JSON.stringify(m.systemParams ?? {})}`;
 }
 

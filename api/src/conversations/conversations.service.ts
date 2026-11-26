@@ -55,6 +55,7 @@ import {
 } from './room-subject';
 import {
   renderSystemLine,
+  SYSTEM_CODES,
   SystemCode,
   SystemParams,
   SystemViewer,
@@ -115,6 +116,10 @@ const notFound = (): AppError =>
 
 const requestAnswered = (): AppError =>
   new AppError('CONFLICT', '이미 답한 메시지 요청이에요.');
+
+// 운영자가 안내 줄을 볼 때의 눈. 어느 사람의 id와도 같지 않아 본인 문구가 나오지 않는다.
+// 역할은 MATCHED에서 상대 이름을 고르는 데만 쓰인다(맡긴 쪽 눈 → 크리에이터 이름).
+const OPERATOR_VIEWER: SystemViewer = { userId: '', role: 'COMMISSIONER' };
 
 // 대화방과 메시지. 방은 협업 하나 또는 (제안 단계의) 가게 오퍼 하나에 하나이고 참가자(맡기는 쪽, 크리에이터) 둘만 읽고 쓴다.
 // 참가자가 아니면 방이 없는 것과 같다(404). 협업 방이든 오퍼 방이든 권한은 참가자 여부 하나로 정한다.
@@ -1025,6 +1030,15 @@ export class ConversationsService {
     if (message.kind === 'TEXT') return previewOf(message.text ?? '');
     if (message.kind === 'CONTENT_CARD') return CARD_PREVIEW;
     return previewOf(this.systemText(message, viewer));
+  }
+
+  // 운영 명령 show-conversation(CLI·관리자 웹 W7)이 안내 줄을 앱과 같은 문구로 보이게 한다. 저장된 코드·값 원문
+  // ([OPERATOR_NOTE] {"text":…})을 교수·PM이 읽지 않게, 문구 규칙은 이 모듈 한 곳에 둔다(Ruling A14).
+  // 운영자는 방의 사람이 아니라서 방에 없는 사람의 눈으로 만든다: 보는 사람에 따라 갈리는 줄은 이름이 든 3인칭 쪽이 나온다.
+  // 모르는 코드(옛 줄 등)면 null을 돌려 부르는 쪽이 저장된 코드와 값을 그대로 보이게 한다.
+  systemTextForOperator(message: Message): string | null {
+    if (!SYSTEM_CODES.includes(message.systemCode as SystemCode)) return null;
+    return this.systemText(message, OPERATOR_VIEWER);
   }
 
   private systemText(message: Message, viewer: SystemViewer): string {

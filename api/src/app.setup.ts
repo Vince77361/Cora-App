@@ -50,6 +50,17 @@ function isAdminApiPath(rawPath: string): boolean {
   return path === '/api' || path.startsWith('/api/');
 }
 
+// 화면 옆에 있는 Node 시험 파일(*.test.mjs)인가. 화면이 쓰지 않으므로 내보내지 않는다(최종 검토 M5, 비밀은 없지만 내보낼 까닭도 없다).
+// 정적 서빙이 디코드한 뒤 파일을 찾고 개발 기기(macOS)의 파일 이름은 대소문자를 가리지 않으므로, 디코드·소문자로 바꿔 본다.
+// 디코드가 실패하는 경로는 정적 서빙도 파일로 내주지 않는다(400).
+function isAdminTestFilePath(rawPath: string): boolean {
+  try {
+    return decodeURIComponent(rawPath).toLowerCase().endsWith('.test.mjs');
+  } catch {
+    return false;
+  }
+}
+
 function serveAdminWeb(app: INestApplication, env: Env): void {
   const allowed = parseAllowedIps(env.ADMIN_WEB_ALLOWED_IPS, {
     production: env.NODE_ENV === 'production',
@@ -60,6 +71,11 @@ function serveAdminWeb(app: INestApplication, env: Env): void {
     if (isAdminApiPath(req.path)) return next();
     if (isAllowed(allowed, req.ip ?? '')) return next();
     securityLog('ADMIN_DENIED', { result: 'DENIED', reason: 'IP' });
+    next(new NotFoundException(`Cannot ${req.method} ${req.originalUrl}`));
+  });
+  // 허용 IP에도 시험 파일은 없는 경로와 같은 404로 답한다(정적 서빙보다 먼저 거른다).
+  app.use('/admin', (req: Request, _res: Response, next: NextFunction) => {
+    if (!isAdminTestFilePath(req.path)) return next();
     next(new NotFoundException(`Cannot ${req.method} ${req.originalUrl}`));
   });
   (app as NestExpressApplication).useStaticAssets(ADMIN_WEB_DIR, {

@@ -339,4 +339,32 @@ describe('ConversationsService', () => {
       });
     });
   });
+
+  it('renders a stored system line for an operator with the app wording and leaves an unknown code to the caller', () => {
+    const system = (systemCode: string, systemParams: object) =>
+      ({
+        kind: 'SYSTEM',
+        senderId: null,
+        systemCode,
+        systemParams,
+      }) as unknown as Message;
+    expect(
+      service.systemTextForOperator(
+        system('OPERATOR_NOTE', { text: '확인 중이에요' }),
+      ),
+    ).toBe('Cora 운영팀: 확인 중이에요');
+    // 보는 사람마다 갈리는 줄은 방에 없는 사람의 눈(이름이 든 3인칭)으로 나온다.
+    expect(
+      service.systemTextForOperator(
+        system('TERMS_PROPOSED', {
+          name: '하루 한 컵',
+          version: 2,
+          proposerId: randomUUID(),
+        }),
+      ),
+    ).toBe('하루 한 컵님이 조건 버전 2를 제안했어요.');
+    expect(
+      service.systemTextForOperator(system('NOT_A_CODE', { a: 1 })),
+    ).toBeNull();
+  });
 });

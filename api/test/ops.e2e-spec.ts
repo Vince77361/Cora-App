@@ -1916,7 +1916,8 @@ describe('ops commands', () => {
       expect(lines[1]).toContain('#1');
       expect(lines[1]).toContain('[크리에이터] 촬영은 언제 하면 될까요?');
       expect(lines[2]).toContain('[맡긴 쪽] 다음 주 화요일이요.');
-      expect(lines[3]).toContain('[안내] [TERMS_AGREED] {"version":2}');
+      // 안내 줄은 저장된 코드·값이 아니라 앱과 같은 문구다(Ruling A14).
+      expect(lines[3]).toContain('[안내] 양쪽이 조건 버전 2를 확인했어요.');
       const rows = await audits();
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({

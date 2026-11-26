@@ -1,10 +1,12 @@
-// W6 신고 목록(설계 4장): 미처리/처리됨 탭, 칸 — 접수 시각·대상 종류·사유·협업(W5 링크)·신고자 글(OPERATOR 이상),
+// W6 신고 목록(설계 4장): 미처리/처리됨 탭, 칸 — 접수 시각·대상 종류·사유·대상의 협업(W5 링크)·신고자 글(OPERATOR 이상),
 // "처리 완료"(resolve-report, 이유 입력). 50개씩 "더 보기"(커서). 탭은 주소(#/reports?resolved=true)에 둔다.
+// 대화방 신고에는 OPERATOR 이상에게 "대화 보기"(W7) 링크를 대상 종류 옆에 둔다(Ruling A11 개정: 제안 단계 방은 협업이 없어
+// W5를 거쳐 W7에 닿을 수 없다).
 // "처리 완료"는 GET /admin/api/commands 목록에 resolve-report가 있을 때만(OPERATOR 이상) 그린다. 서버가 역할을 다시 검사한다.
 import { ApiError } from '../api.js';
 import { openCommandForm } from '../command-form.js';
 import { h, setNotice } from '../dom.js';
-import { TARGET_LABELS, resolveReportSpec } from '../mediation.js';
+import { TARGET_LABELS, conversationHashOf, resolveReportSpec } from '../mediation.js';
 import { collaborationHash, collaborationLink, empty, formatTime, linkRow, table } from './common.js';
 
 const TABS = [
@@ -24,6 +26,8 @@ export async function render(container, ctx) {
   const resolveSpec = resolved ? null : resolveReportSpec(commands);
   // 신고자 글은 OPERATOR 이상만(서버가 VIEWER에게는 null을 준다). 칸도 그 역할에만 그린다.
   const withDetail = ctx.can('OPERATOR');
+  // 대화 보기(W7)는 OPERATOR 이상만 연다(설계 3.7). 링크도 그 역할에만 그린다(서버가 역할·열람 조건을 다시 검사한다).
+  const withRoomLink = ctx.can('OPERATOR');
 
   const notice = h('p', { class: 'notice', role: 'alert' });
   const resultHost = h('section', { class: 'command-result', hidden: true, 'aria-live': 'polite' });
@@ -54,12 +58,14 @@ export async function render(container, ctx) {
   let cursor = null;
   let form = null;
   let busy = false;
+  // 읽기 세대. 처리 완료 뒤 다시 읽기와 "더 보기"가 겹치면 늦게 온 앞 세대 응답이 새 표에 붙지 않게 버린다(T11 Minor 4).
+  let generation = 0;
 
   const headers = [
     '접수 시각',
-    '대상',
+    '대상 종류',
     '사유',
-    '협업',
+    '대상의 협업',
     ...(withDetail ? ['신고자 글'] : []),
     ...(resolveSpec ? ['처리'] : []),
   ];
@@ -70,12 +76,17 @@ export async function render(container, ctx) {
     return button;
   }
 
+  function roomLink(report) {
+    const hash = withRoomLink ? conversationHashOf(report) : null;
+    return hash ? [' · ', h('a', { href: hash }, '대화 보기')] : null;
+  }
+
   function row(report) {
     const tr = h(
       'tr',
       {},
       h('td', { class: 'nowrap' }, formatTime(report.createdAt)),
-      h('td', {}, TARGET_LABELS[report.targetKind] ?? report.targetKind),
+      h('td', {}, TARGET_LABELS[report.targetKind] ?? report.targetKind, roomLink(report)),
       h('td', {}, report.reason),
       h('td', {}, collaborationLink(report.collaborationId)),
       withDetail ? h('td', { class: 'report-detail' }, report.detail ?? '—') : null,
@@ -129,12 +140,15 @@ export async function render(container, ctx) {
   }
 
   async function load() {
+    generation += 1;
+    const mine = generation;
     moreButton.disabled = true;
     setNotice(notice, '');
     try {
       const params = new URLSearchParams({ resolved: String(resolved) });
       if (cursor) params.set('cursor', cursor);
       const page = await ctx.api.get(`/admin/api/reports?${params}`, { signal: ctx.signal });
+      if (mine !== generation) return;
       const rows = page.items.map(row);
       if (tbody === null) {
         const tableEl = table(headers, rows);
@@ -149,11 +163,12 @@ export async function render(container, ctx) {
       emptyLine.hidden = tbody.childElementCount !== 0;
       listHost.hidden = tbody.childElementCount === 0;
     } catch (error) {
+      if (mine !== generation) return;
       if (error?.name === 'AbortError') return;
       if (error instanceof ApiError && error.isSessionRequired) return;
       setNotice(notice, messageOf(error));
     } finally {
-      moreButton.disabled = false;
+      if (mine === generation) moreButton.disabled = false;
     }
   }
 

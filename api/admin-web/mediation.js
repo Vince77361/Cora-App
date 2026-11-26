@@ -82,6 +82,15 @@ export function resolveReportSpec(commands) {
   return list.find((c) => c && c.name === 'resolve-report') ?? null;
 }
 
+// 신고 줄의 "대화 보기" 링크 주소. 대화방 신고이고 방 id가 uuid 모양일 때만(주소 조작 없이 W7 경로 하나로만 간다).
+// 제안 단계 방은 협업이 없어 이 링크로만 W7에 닿는다(Ruling A11 개정). 역할 확인(OPERATOR 이상)은 부르는 쪽이 한다.
+const ROOM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function conversationHashOf(report) {
+  if (!report || report.targetKind !== 'CONVERSATION') return null;
+  const id = String(report.conversationId ?? '');
+  return ROOM_ID.test(id) ? `#/conversations/${id.toLowerCase()}` : null;
+}
+
 // 대화 화면의 403·409에 보여 줄 문구. 서버가 JSON 오류를 주면 그 문구를(역할 403은 역할 문구다),
 // JSON이 아니라 문구를 모르면(code UNKNOWN, 프록시 등) 설계 문구를 쓴다. 그 밖의 상태는 서버 문구 그대로.
 export function roomErrorText(status, code, serverMessage) {

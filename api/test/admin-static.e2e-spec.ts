@@ -140,6 +140,24 @@ describe('admin web static files (e2e)', () => {
     );
   });
 
+  it('answers 404 for the Node test files next to the admin pages', async () => {
+    // *.test.mjs는 Node에서만 돌리는 시험이라 허용 IP에도 내보내지 않는다(최종 검토 M5). 인코딩·대소문자를 바꿔도 같다.
+    for (const path of [
+      '/admin/command-form.test.mjs',
+      '/admin/mediation.test.mjs',
+      '/admin/dom.test.mjs',
+      '/admin/command-form.test%2emjs',
+      '/admin/COMMAND-FORM.TEST.MJS',
+    ]) {
+      const res = await get(on, path).expect(404);
+      expect((res.body as { error: { code: string } }).error.code).toBe(
+        'NOT_FOUND',
+      );
+    }
+    // 화면이 쓰는 스크립트는 그대로 나간다.
+    await get(on, '/admin/command-form.js').expect(200);
+  });
+
   it('answers 404 for the admin pages outside the allowed IPs', async () => {
     const listed = await createApp({
       ...ON_ENV,

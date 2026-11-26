@@ -22,7 +22,9 @@ const DELIVERY_BUTTONS = [
 // 일반 버튼으로 그리지 않는 명령.
 // - resolve-delivery: 납품 이의 두 버튼으로만 연다(멈춤 사유가 납품 이의일 때만 뜻이 있다).
 // - resolve-report: 신고 목록(W6)의 "처리 완료"가 연다. 협업 상세의 대상이 아니다.
-const NOT_GENERAL = new Set([RESOLVE_DELIVERY, 'resolve-report']);
+// - clear-creator-text: 협업과 무관하고(크리에이터 사용자 id를 받는다) 그 id 전체가 웹 어디에도 보이지 않아 쓸 길이 없다
+//   (Ruling A13). 서버 역할 표·명령 경로는 그대로라 CLI에서는 쓴다.
+const NOT_GENERAL = new Set([RESOLVE_DELIVERY, 'resolve-report', 'clear-creator-text']);
 
 // 설계 3.8 [제안] 문구 그대로.
 export const MONEY_DIALOG = {
@@ -30,6 +32,9 @@ export const MONEY_DIALOG = {
   body: '실행하면 돈이 바로 움직이고 되돌릴 수 없어요. 대상과 금액을 확인해 주세요.',
 };
 export const WRITE_DIALOG = { title: '실행할까요?', body: '' };
+// 돈 명령인데 앞 8자를 다시 적을 id 칸이 없을 때 실행 버튼을 끈 채 보이는 줄 [제안]. 지금 돈 명령은 모두 id 칸이 있지만,
+// 칸 없는 돈 명령이 생기면 대상 확인 단계를 건너뛰고 켜지는(fail-open) 대신 막는다(T10 Minor 1).
+export const MONEY_TARGET_MISSING = '확인할 대상 칸이 없어 이 화면에서는 실행할 수 없어요.';
 const RUN = '실행';
 const CANCEL = '취소';
 
@@ -40,7 +45,7 @@ const TOTP = /^\d{6}$/;
 const ONE_LINE_TEXT = /^[^\u0000-\u001F\u007F-\u009F\u2028\u2029]*$/;
 
 // 명령 목록과 멈춤 사유로 그릴 버튼을 정한다.
-// general: 목록 순서대로 쓰기 명령(읽기 전용 show와 위 NOT_GENERAL은 뺀다).
+// general: 목록 순서대로 쓰기 명령(읽기 전용 show와 위 NOT_GENERAL은 뺀다). show는 지금 서버 목록에도 없다(전용 경로).
 // delivery: 멈춤 사유가 납품 이의이고 목록에 resolve-delivery가 있을 때만 두 버튼.
 export function decideCommandButtons(commands, haltedReason) {
   const list = Array.isArray(commands) ? commands : [];
@@ -109,7 +114,9 @@ export function formProblems(spec, state) {
   }
   if (spec.needsStepUp) {
     const target = confirmTargetOf(spec);
-    if (target && !targetMatches(state.targetConfirm, values[target.flag])) {
+    if (!target) {
+      problems.push(MONEY_TARGET_MISSING);
+    } else if (!targetMatches(state.targetConfirm, values[target.flag])) {
       problems.push(`${target.help} 앞 8자를 똑같이 적어 주세요.`);
     }
     if (needsAmountTwice(spec)) {

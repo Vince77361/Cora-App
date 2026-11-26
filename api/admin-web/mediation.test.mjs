@@ -6,6 +6,7 @@ import {
   FORBIDDEN_ROOM,
   ROOM_NOT_OPEN,
   collaborationIdOfHeader,
+  conversationHashOf,
   hasMore,
   noteLength,
   noteProblem,
@@ -26,7 +27,8 @@ describe('parseConversationLines', () => {
       HEADER,
       '#1 2026-11-20T01:02:03.000Z [맡긴 쪽] 안녕하세요',
       '#2 2026-11-20T01:03:00.000Z [크리에이터] 네 [반가워요]',
-      '#3 2026-11-20T01:04:00.000Z [안내] [OPERATOR_NOTE] {"text":"확인 중이에요"}',
+      // 서버는 안내 줄을 앱과 같은 문구로 낸다(Ruling A14). 표식 [안내]로 나누고 내용은 그대로 둔다.
+      '#3 2026-11-20T01:04:00.000Z [안내] Cora 운영팀: 확인 중이에요 [급함]',
     ]);
     assert.equal(header, HEADER);
     assert.deepEqual(
@@ -34,7 +36,7 @@ describe('parseConversationLines', () => {
       ['의뢰자', '크리에이터', '안내'],
     );
     assert.equal(messages[1].content, '네 [반가워요]');
-    assert.equal(messages[2].content, '[OPERATOR_NOTE] {"text":"확인 중이에요"}');
+    assert.equal(messages[2].content, 'Cora 운영팀: 확인 중이에요 [급함]');
     assert.equal(messages[0].seq, 1);
     assert.equal(messages[0].at, '2026-11-20T01:02:03.000Z');
   });
@@ -124,5 +126,18 @@ describe('roomErrorText', () => {
     assert.equal(roomErrorText(403, 'UNKNOWN', '요청이 실패했어요. (403)'), FORBIDDEN_ROOM);
     assert.equal(roomErrorText(409, 'UNKNOWN', ''), ROOM_NOT_OPEN);
     assert.equal(roomErrorText(400, 'VALIDATION_FAILED', '사유를 확인해 주세요.'), '사유를 확인해 주세요.');
+  });
+});
+
+describe('conversationHashOf', () => {
+  it('links a conversation report to its room and nothing else', () => {
+    assert.equal(
+      conversationHashOf({ targetKind: 'CONVERSATION', conversationId: ROOM.toUpperCase() }),
+      `#/conversations/${ROOM}`,
+    );
+    assert.equal(conversationHashOf({ targetKind: 'USER', conversationId: ROOM }), null);
+    assert.equal(conversationHashOf({ targetKind: 'CONVERSATION', conversationId: null }), null);
+    assert.equal(conversationHashOf({ targetKind: 'CONVERSATION', conversationId: '../audit' }), null);
+    assert.equal(conversationHashOf(undefined), null);
   });
 });

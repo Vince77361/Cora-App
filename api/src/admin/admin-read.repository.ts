@@ -58,6 +58,8 @@ export interface ReportRecord {
   detail: string | null;
   // 대화방 신고면 그 방의 협업. 제안 단계의 오퍼 방, 사용자 신고는 null.
   collaborationId: string | null;
+  // 대화방 신고면 그 방 id(사람 정보가 아니다). 제안 단계 방은 협업이 없어 이 id로만 대화 보기(W7)에 닿는다(Ruling A11 개정).
+  conversationId: string | null;
 }
 
 // 협업 제목을 만들 값. 정산·지급·환급 줄이 함께 싣는다.
@@ -533,7 +535,7 @@ export class AdminReadRepository {
     });
   }
 
-  // 대화방 신고의 협업을 한 번에 찾는다. 사용자 신고는 어느 협업인지 정할 수 없어 null이다.
+  // 대화방 신고의 협업을 한 번에 찾는다. 사용자 신고는 어느 협업(방)인지 정할 수 없어 둘 다 null이다.
   private async withCollaborations(rows: ReportRow[]): Promise<ReportRecord[]> {
     const roomIds = rows
       .filter((r) => r.targetKind === 'CONVERSATION')
@@ -554,6 +556,7 @@ export class AdminReadRepository {
         r.targetKind === 'CONVERSATION'
           ? (collaborationOf.get(targetId) ?? null)
           : null,
+      conversationId: r.targetKind === 'CONVERSATION' ? targetId : null,
     }));
   }
 }

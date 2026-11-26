@@ -203,6 +203,7 @@ describe('AdminReadService', () => {
         reason: 'ABUSE',
         detail: '010-0000-1234로 연락하래요',
         collaborationId: null,
+        conversationId: null,
       },
     ];
     const viewer = await service.reports(

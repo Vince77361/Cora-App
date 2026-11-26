@@ -8,6 +8,7 @@ import {
 } from '@prisma/client';
 import request from 'supertest';
 import { hashSessionToken } from '../src/admin/operators.repository';
+import { createOffer } from './helpers/create-offer';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
 import { FakeClock } from './support/fake-clock';
@@ -570,6 +571,7 @@ describe('admin web read API (e2e)', () => {
       targetKind: string;
       reason: string;
       collaborationId: string | null;
+      conversationId: string | null;
       detail: string | null;
     };
     const reportsOf = async (cookie: string) =>
@@ -585,6 +587,7 @@ describe('admin web read API (e2e)', () => {
         targetKind: 'CONVERSATION',
         reason: 'ABUSE',
         collaborationId: c.id,
+        conversationId: room.id,
         detail: null,
       }),
     ]);
@@ -606,6 +609,44 @@ describe('admin web read API (e2e)', () => {
     ).body as { items: ReportRow[] };
     expect(resolved.items).toEqual([]);
     await get('/admin/api/reports?resolved=maybe', operator).expect(400);
+  });
+
+  it('gives the room id of a conversation report even for an offer-stage room without a collaboration', async () => {
+    // 제안 단계의 오퍼 방(협업 없음)은 이 id로만 대화 보기에 닿는다(Ruling A11 개정).
+    const creatorId = await newUser('CREATOR');
+    const offer = await createOffer(prisma, {
+      storeId,
+      creatorId,
+      status: 'SENT',
+      expiresAt: new Date(T0.getTime() + 7 * DAY),
+    });
+    const room = await prisma.conversation.create({
+      data: { offerId: offer.id, status: 'OPEN' },
+    });
+    const roomReport = await seedReport({ conversationId: room.id });
+    const userReport = await seedReport({});
+    const items = (
+      (
+        await get(
+          '/admin/api/reports?resolved=false',
+          await sessionOf('VIEWER'),
+        ).expect(200)
+      ).body as {
+        items: {
+          id: string;
+          collaborationId: string | null;
+          conversationId: string | null;
+        }[];
+      }
+    ).items;
+    expect(items.find((r) => r.id === roomReport.id)).toMatchObject({
+      collaborationId: null,
+      conversationId: room.id,
+    });
+    expect(items.find((r) => r.id === userReport.id)).toMatchObject({
+      collaborationId: null,
+      conversationId: null,
+    });
   });
 
   it('never includes phone numbers, emails or account numbers', async () => {

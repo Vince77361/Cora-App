@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   DELIVERY_DISPUTED,
+  MONEY_TARGET_MISSING,
   buildRequestBody,
   confirmTargetOf,
   decideCommandButtons,
@@ -52,8 +53,13 @@ const RESOLVE_DELIVERY = spec(
   { needsStepUp: true },
 );
 
-const ADMIN_LIST = [HALT, RESUME, FORCE_REFUND, FORCE_PAYOUT, RESOLVE_DELIVERY, RESOLVE_REPORT, SHOW];
-const OPERATOR_LIST = [SHOW, HALT, RESUME, RESOLVE_REPORT];
+const CLEAR_CREATOR_TEXT = spec('clear-creator-text', [
+  { name: 'user', kind: 'uuid', help: '크리에이터의 사용자 id', optional: false, choices: null },
+  { name: 'field', kind: 'text', help: 'bio(소개) 또는 blog(블로그 아이디)', optional: false, choices: ['bio', 'blog'] },
+]);
+
+const ADMIN_LIST = [HALT, RESUME, CLEAR_CREATOR_TEXT, FORCE_REFUND, FORCE_PAYOUT, RESOLVE_DELIVERY, RESOLVE_REPORT, SHOW];
+const OPERATOR_LIST = [SHOW, HALT, RESUME, CLEAR_CREATOR_TEXT, RESOLVE_REPORT];
 
 describe('decideCommandButtons', () => {
   it('draws the delivery dispute buttons only when the reason is DELIVERY_DISPUTED and the command is listed', () => {
@@ -82,7 +88,7 @@ describe('decideCommandButtons', () => {
     );
   });
 
-  it('draws only the listed write commands in the listed order, leaving out show and resolve-report', () => {
+  it('draws only the listed write commands in the listed order, leaving out show, resolve-report and clear-creator-text', () => {
     assert.deepEqual(
       decideCommandButtons(ADMIN_LIST, null).general.map((c) => c.name),
       ['halt', 'resume', 'force-refund', 'force-payout'],
@@ -141,6 +147,14 @@ describe('formProblems', () => {
     assert.notDeepEqual(formProblems(FORCE_REFUND, { ...money, stepUpCode: '12345' }), []);
     assert.notDeepEqual(formProblems(FORCE_REFUND, { ...money, stepUpCode: '' }), []);
     assert.notDeepEqual(formProblems(FORCE_REFUND, { ...money, busy: true }), []);
+  });
+
+  it('keeps a money command without an id flag to confirm off', () => {
+    const noTarget = spec('force-something', [{ name: 'amount', kind: 'int', help: '금액', optional: false, choices: null }], {
+      needsStepUp: true,
+    });
+    const problems = formProblems(noTarget, { ...base, values: { amount: '1000' }, stepUpCode: '123456' });
+    assert.deepEqual(problems, [MONEY_TARGET_MISSING]);
   });
 
   it('keeps force-payout off until the amount is typed twice and both are equal', () => {
