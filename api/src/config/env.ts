@@ -45,6 +45,7 @@ const BLANK_MEANS_DEFAULT_KEYS = [
   'NAVER_SEARCH_API',
   'DELIVERY_CONFIRMATION_ENABLED',
   'COLLAB_DISCLAIMER_TEXT',
+  'ADMIN_WEB_ENABLED',
 ] as const;
 const DEV_DEFAULT_REDIS_URL = 'redis://127.0.0.1:6379';
 
@@ -63,6 +64,10 @@ const needsSnsTokenKey = (env: Env) =>
 
 const isProductionWithRealPlaceSearch = (env: Env) =>
   isProduction(env) && env.PLACE_SEARCH_ADAPTER === 'real';
+
+// 운영에서 관리자 웹을 켜면 IP 목록과 TOTP 키가 반드시 있어야 한다(설계 R6·R11).
+const isProductionWithAdminWeb = (env: Env) =>
+  isProduction(env) && env.ADMIN_WEB_ENABLED === 'on';
 
 export class Env {
   @Expose()
@@ -322,6 +327,35 @@ export class Env {
   @IsInt()
   @Min(1)
   RATE_LIMIT_USER_PER_MIN: number = 120;
+
+  // 운영자 전용 관리자 웹(/admin)의 스위치. 공격면이 늘어나므로 켜겠다고 적었을 때만 연다.
+  @Expose()
+  @IsIn(['on', 'off'])
+  ADMIN_WEB_ENABLED: 'on' | 'off' = 'off';
+
+  // 관리자 웹에 들어올 수 있는 IP·CIDR(쉼표 구분). 해석은 admin/admin-ip.ts가 한다.
+  // 운영에서 켰는데 비어 있으면 시작을 거부한다: 모두 허용은 *를 직접 적어 의식적으로 고르게 한다(설계 R6).
+  // 공백뿐인 값이 "적었다"로 통과하지 않도록 앞뒤 공백을 뗀다.
+  @Expose()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @ValidateIf(isProductionWithAdminWeb)
+  @IsString()
+  @IsNotEmpty()
+  ADMIN_WEB_ALLOWED_IPS?: string;
+
+  // 운영자 TOTP 비밀을 봉하는 AES-256-GCM 키(32바이트 base64). 다른 봉인 키와 다른 값이어야 한다.
+  // 운영에서 켰으면 필수이고, 값을 적었다면 개발에서도 형식을 검사한다(SNS_TOKEN_KEY와 같은 방식).
+  @Expose()
+  @ValidateIf(
+    (env: Env) => isProductionWithAdminWeb(env) || !!env.ADMIN_TOTP_KEY,
+  )
+  @IsString()
+  @Matches(/^[A-Za-z0-9+/]{43}=$/, {
+    message: 'ADMIN_TOTP_KEY는 32바이트를 base64로 인코딩한 값이어야 해요.',
+  })
+  ADMIN_TOTP_KEY?: string;
 }
 
 // process.env에는 PATH 같은 무관한 키가 많아서, Env에 선언한 키만 골라 검증한다.

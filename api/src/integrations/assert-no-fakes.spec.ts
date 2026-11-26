@@ -31,6 +31,7 @@ const env: Env = {
   RATE_LIMIT_USER_PER_MIN: 120,
   DELIVERY_CONFIRMATION_ENABLED: true,
   COLLAB_DISCLAIMER_TEXT: '면책 문구',
+  ADMIN_WEB_ENABLED: 'off',
 };
 
 describe('assertNoFakesInProduction', () => {

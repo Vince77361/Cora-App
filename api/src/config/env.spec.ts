@@ -538,3 +538,94 @@ describe('loadEnv collaboration disclaimer', () => {
     ).toBe('다른 문구예요.');
   });
 });
+
+describe('loadEnv admin web', () => {
+  const totpKey = Buffer.alloc(32, 7).toString('base64');
+  const adminOnInProduction = {
+    ...productionBase,
+    ADMIN_WEB_ENABLED: 'on',
+    ADMIN_WEB_ALLOWED_IPS: '203.0.113.0/24',
+    ADMIN_TOTP_KEY: totpKey,
+  };
+
+  it('defaults the admin web to off', () => {
+    expect(loadEnv(valid).ADMIN_WEB_ENABLED).toBe('off');
+    expect(loadEnv({ ...valid, ADMIN_WEB_ENABLED: '' }).ADMIN_WEB_ENABLED).toBe(
+      'off',
+    );
+    expect(loadEnv(productionBase).ADMIN_WEB_ENABLED).toBe('off');
+    expect(
+      loadEnv({ ...valid, ADMIN_WEB_ENABLED: 'on' }).ADMIN_WEB_ENABLED,
+    ).toBe('on');
+    expect(() => loadEnv({ ...valid, ADMIN_WEB_ENABLED: 'true' })).toThrow(
+      /ADMIN_WEB_ENABLED/,
+    );
+  });
+
+  it('refuses to start in production when the admin web is on without an IP list', () => {
+    expect(loadEnv(adminOnInProduction).ADMIN_WEB_ALLOWED_IPS).toBe(
+      '203.0.113.0/24',
+    );
+    for (const ips of [undefined, '', '   ']) {
+      expect(() =>
+        loadEnv({ ...adminOnInProduction, ADMIN_WEB_ALLOWED_IPS: ips }),
+      ).toThrow(/ADMIN_WEB_ALLOWED_IPS/);
+    }
+    // 모두 허용은 *를 직접 적었을 때만 통과한다.
+    expect(
+      loadEnv({ ...adminOnInProduction, ADMIN_WEB_ALLOWED_IPS: '*' })
+        .ADMIN_WEB_ALLOWED_IPS,
+    ).toBe('*');
+    // 꺼져 있거나 개발이면 목록이 없어도 시작한다.
+    expect(() =>
+      loadEnv({
+        ...adminOnInProduction,
+        ADMIN_WEB_ENABLED: 'off',
+        ADMIN_WEB_ALLOWED_IPS: undefined,
+      }),
+    ).not.toThrow();
+    expect(() => loadEnv({ ...valid, ADMIN_WEB_ENABLED: 'on' })).not.toThrow();
+  });
+
+  it('refuses to start in production when the admin web is on without a TOTP key', () => {
+    for (const key of [undefined, '']) {
+      expect(() =>
+        loadEnv({ ...adminOnInProduction, ADMIN_TOTP_KEY: key }),
+      ).toThrow(/ADMIN_TOTP_KEY/);
+    }
+    expect(loadEnv(adminOnInProduction).ADMIN_TOTP_KEY).toBe(totpKey);
+    expect(() =>
+      loadEnv({
+        ...adminOnInProduction,
+        ADMIN_WEB_ENABLED: 'off',
+        ADMIN_TOTP_KEY: undefined,
+      }),
+    ).not.toThrow();
+  });
+
+  it('rejects a TOTP key that is not 32 bytes of base64', () => {
+    for (const bad of [
+      'short',
+      Buffer.alloc(16, 1).toString('base64'),
+      'not base64 at all!!',
+    ]) {
+      expect(() => loadEnv({ ...valid, ADMIN_TOTP_KEY: bad })).toThrow(
+        /ADMIN_TOTP_KEY/,
+      );
+      expect(() =>
+        loadEnv({ ...adminOnInProduction, ADMIN_TOTP_KEY: bad }),
+      ).toThrow(/ADMIN_TOTP_KEY/);
+    }
+    // 키 값이 오류 문구에 새지 않아야 한다.
+    try {
+      loadEnv({ ...valid, ADMIN_TOTP_KEY: 'super-secret-totp-key' });
+      throw new Error('expected loadEnv to throw');
+    } catch (e) {
+      expect((e as Error).message).toMatch(/ADMIN_TOTP_KEY/);
+      expect((e as Error).message).not.toContain('super-secret-totp-key');
+    }
+    expect(loadEnv({ ...valid, ADMIN_TOTP_KEY: totpKey }).ADMIN_TOTP_KEY).toBe(
+      totpKey,
+    );
+  });
+});
