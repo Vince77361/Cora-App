@@ -3611,6 +3611,30 @@ describe('offers', () => {
       }
     });
 
+    it('closes a declined offer room when the final decline is discovered on read', async () => {
+      const offerId = await sendToB();
+      await post(authB, `/offers/${offerId}/decline`).expect(200);
+      // 거절 알림 작업은 돌리지 않는다. 30초가 지나 거절이 확정된 뒤 양쪽이 제안함·목록을 동시에 읽는다.
+      clock.advance(30 * SECOND);
+      await Promise.all([
+        request(server)
+          .get('/offers/proposals?tab=ended')
+          .set(auth)
+          .expect(200),
+        request(server)
+          .get('/offers/proposals?tab=ended')
+          .set(authB)
+          .expect(200),
+        sentList().expect(200),
+      ]);
+      await expectEnded(offerId);
+      expect(await codesOf(offerId)).toEqual(['OFFER_SENT', 'OFFER_ENDED']);
+      // 늦게 돈 거절 알림 작업과 다시 읽기도 줄을 더하지 않는다.
+      await scheduler.runDue(clock.now());
+      await request(server).get(`/offers/${offerId}`).set(authB).expect(200);
+      expect(await codesOf(offerId)).toEqual(['OFFER_SENT', 'OFFER_ENDED']);
+    });
+
     it('keeps the room open when an accepted offer expires for missing payment', async () => {
       const offerId = await sendToB({
         format: 'REELS',

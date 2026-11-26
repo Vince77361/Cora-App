@@ -39,6 +39,7 @@ class FakeOffersRepository extends OffersRepository {
   // 읽을 때는 비어 있었는데 만들 때 다른 요청이 먼저 만든 경우(부분 유니크 위반)를 흉내 낸다.
   loseCreateRace = false;
   appStatus = new Map<string, 'OFFERED' | 'CLOSED'>();
+  readonly expiredInTransaction: boolean[] = [];
 
   constructor() {
     super(null as never, null as never);
@@ -203,6 +204,8 @@ class FakeOffersRepository extends OffersRepository {
     from: OfferRow['status'],
     alongWith?: InSameTransaction,
   ) {
+    // 만료 저장이 대화형 트랜잭션(같은 트랜잭션의 할 일)을 열었는지 기록한다.
+    this.expiredInTransaction.push(alongWith !== undefined);
     const row = this.rows.find((r) => r.id === id);
     if (row?.status !== from) return false;
     row.status = 'EXPIRED';
@@ -702,6 +705,33 @@ describe('OffersService', () => {
     clock.advance(7 * DAY);
     await service.listSent(OWNER);
     expect(applications.closed).toEqual([]);
+  });
+
+  it('expires an offer without an open room in one statement and closes an open room in the same transaction', async () => {
+    await service.send(OWNER, { ...REELS });
+    const [offer] = repo.rows;
+    clock.advance(7 * DAY);
+    // 방이 없는 옛 오퍼: 목록을 읽을 때 만료가 트랜잭션을 열지 않는다.
+    await service.listSent(OWNER);
+    expect(repo.expiredInTransaction).toEqual([false]);
+    expect(conversations.closed).toEqual([]);
+
+    // 열린 방(협업 없음)이 있는 오퍼: 만료와 방 닫기가 한 트랜잭션이다.
+    Object.assign(offer, {
+      status: 'SENT',
+      conversation: { id: 'room-1', status: 'OPEN', collaborationId: null },
+    });
+    await service.listSent(OWNER);
+    expect(repo.expiredInTransaction).toEqual([false, true]);
+    expect(conversations.closed).toEqual([offer.id]);
+
+    // 이미 닫힌 방이면 닫을 일이 없어 트랜잭션을 열지 않는다.
+    Object.assign(offer, {
+      status: 'SENT',
+      conversation: { id: 'room-1', status: 'CLOSED', collaborationId: null },
+    });
+    await service.listSent(OWNER);
+    expect(repo.expiredInTransaction).toEqual([false, true, false]);
   });
 
   it('puts the application back to APPLIED when the create loses a race', async () => {

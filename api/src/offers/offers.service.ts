@@ -1068,8 +1068,15 @@ export class OffersService {
       // 답을 기다리던 제안(SENT)이 기한을 넘겨 만료되면 협업이 없으므로 방을 같은 트랜잭션에서 닫는다(설계 R20).
       // 응답 기한 작업(expireUnanswered)도, 목록·상세·제안함을 읽을 때 만료도 모두 이 길을 거친다.
       // 결제 기한 만료(ACCEPTED → EXPIRED)는 협업이 붙은 방이라 닫지 않는다(공통 9장).
+      // 닫을 방(읽어 둔 방이 열려 있고 협업이 없음)이 있을 때만 트랜잭션을 연다: 목록은 오퍼마다 동시에 정리하므로(settleAll)
+      // 방 없는 오퍼까지 트랜잭션을 열면 만료가 밀렸을 때 연결 풀이 마른다. 읽은 뒤에 방이 생기는 경쟁은
+      // "대화하기"가 잠근 뒤 끝난 오퍼를 닫힌 방으로 만들고, 남은 것은 다음 정리의 closeEndedRoom이 닫는다.
       const closed: { line?: RoomLine | null } = {};
-      const closesRoom = row.status === 'SENT' && target === 'EXPIRED';
+      const closesRoom =
+        row.status === 'SENT' &&
+        target === 'EXPIRED' &&
+        row.conversation?.status === 'OPEN' &&
+        row.conversation.collaborationId === null;
       if (closesRoom) {
         alongWith = async (tx) => {
           closed.line = await this.conversations.closeForOffer(row.id, tx);
