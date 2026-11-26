@@ -4,6 +4,7 @@ import 'package:cora/features/demo/demo_role.dart';
 import 'package:cora/features/demo/demo_router.dart';
 import 'package:cora/features/demo/shared/demo_collab_rules.dart';
 import 'package:cora/features/demo/shared/demo_delivery.dart';
+import 'package:cora/features/demo/shared/demo_discovery_profile.dart';
 import 'package:cora/features/demo/shared/demo_ui.dart';
 import 'package:flutter/material.dart' show Scrollable;
 import 'package:flutter/services.dart';
@@ -26,11 +27,13 @@ void main() {
     demoRedirectFallbacks.clear();
     resetDemoDelivery();
     resetDemoReservation();
+    resetDemoDiscoveryProfile();
   });
   tearDown(() {
     demoRole.value = null;
     resetDemoDelivery();
     resetDemoReservation();
+    resetDemoDiscoveryProfile();
   });
 
   Future<void> settle(WidgetTester tester) async {

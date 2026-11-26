@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../demo_role.dart';
 import '../shared/demo_collab_rules.dart';
 import '../shared/demo_delivery.dart';
+import '../shared/demo_discovery_profile.dart';
 import '../shared/demo_ui.dart';
 import 'g7_ui.dart';
 
@@ -88,6 +89,8 @@ class SettingsPage extends StatelessWidget {
         // 역할과 함께 그 역할이 고른 납품일과 예약 필수도 처음으로 돌린다.
         resetDemoDelivery();
         resetDemoReservation();
+        // 크리에이터가 바꾼 대표 게시물·블로그 확인, 짝 카드에서 고른 가게도 처음으로 돌린다.
+        resetDemoDiscoveryProfile();
         demoReset(context, file);
       },
       child: Padding(

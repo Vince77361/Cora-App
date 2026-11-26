@@ -8,6 +8,7 @@ import 'package:cora/features/demo/demo_router.dart';
 import 'package:cora/features/demo/g2/chat_thread_page.dart';
 import 'package:cora/features/demo/shared/demo_collab_rules.dart';
 import 'package:cora/features/demo/shared/demo_delivery.dart';
+import 'package:cora/features/demo/shared/demo_discovery_profile.dart';
 import 'package:cora/features/demo/shared/demo_ui.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart'
     show ContentFormat;
@@ -36,11 +37,13 @@ void main() {
     demoRedirectFallbacks.clear();
     resetDemoDelivery();
     resetDemoReservation();
+    resetDemoDiscoveryProfile();
   });
   tearDown(() {
     demoRole.value = null;
     resetDemoDelivery();
     resetDemoReservation();
+    resetDemoDiscoveryProfile();
   });
 
   Future<void> settle(WidgetTester tester) async {

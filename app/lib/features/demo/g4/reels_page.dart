@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../demo_role.dart';
+import '../shared/demo_discovery_profile.dart';
 import '../shared/demo_role_nav.dart';
 import '../shared/demo_ui.dart';
 import 'g4_style.dart';
@@ -224,7 +225,14 @@ class _ReelsPageState extends State<ReelsPage> {
                       children: [
                         GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onTap: () => demoGo(context, 'NCreatorView.dc.html'),
+                          onTap: () {
+                            // 사장님은 B5 대신 크리에이터 프로필을 보므로 지금 릴스의 사람을 넘긴다. 브랜드의 B5는
+                            // 이 값을 읽지 않는다(캔버스 그대로).
+                            demoCreatorProfilePick.value = DemoCreators.byName(
+                              _items[_i].name,
+                            );
+                            demoGo(context, 'NCreatorView.dc.html');
+                          },
                           child: const SizedBox(
                             width: 52,
                             height: 52,

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../demo_role.dart';
 import '../shared/demo_collab_rules.dart';
 import '../shared/demo_delivery.dart';
+import '../shared/demo_discovery_profile.dart';
 import '../shared/demo_ui.dart';
 import 'g6_ui.dart';
 
@@ -135,6 +136,8 @@ class _RolePageState extends State<RolePage> {
                   // 역할이 바뀌면 앞 역할이 고른 납품일과 A3에서 바꾼 예약 필수를 버린다.
                   resetDemoDelivery();
                   resetDemoReservation();
+                  // 크리에이터가 바꾼 대표 게시물·블로그 확인, 짝 카드에서 고른 가게도 처음으로 돌린다.
+                  resetDemoDiscoveryProfile();
                   demoReset(context, cur.href);
                 },
               ),

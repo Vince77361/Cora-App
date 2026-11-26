@@ -60,17 +60,21 @@ final Set<String> _storeOnly = {
   DemoPaths.aiOrder,
   // S19 사장님 협업 진행(11/23 회의, 시연 전용). 납품 확인은 맡긴 사장님만 한다(설계 4.2).
   DemoPaths.storeCollab,
+  // 사장님이 보는 크리에이터 프로필(11/23 회의 (나) 설계 4.3, 시연 전용). 사장님은 이 화면이 B5를 대신한다.
+  DemoPaths.creatorProfile,
 };
 
-/// B1·B5는 맡기는 쪽(사장님·브랜드)이 함께 쓴다.
+/// B1은 맡기는 쪽(사장님·브랜드)이 함께 쓴다.
 final Set<String> _storeAndBrand = {
   DemoPaths.reels,
-  DemoPaths.creatorView,
   // F1 보상·예산은 브랜드도 쓴다(2026-11-12 가게 흐름 개정 설계).
   DemoPaths.budget,
 };
 
 final Set<String> _brandOnly = {
+  // B5 캔버스(받은 좋아요·완료 협업 숫자)는 브랜드만 본다. 사장님은 숫자 없는 크리에이터 프로필을 본다
+  // (11/23 회의 (나) 설계 Ruling 8). 브랜드 화면은 광고주 통합 개편 전까지 그대로 둔다.
+  DemoPaths.creatorView,
   DemoPaths.brandDiscover,
   DemoPaths.pass,
   DemoPaths.likes,
@@ -100,6 +104,10 @@ final Set<String> _creatorOnly = {
   DemoPaths.editProfile,
   DemoPaths.wallet,
   DemoPaths.counter,
+  // 대표 게시물·블로그 본인 확인·블로그에서 가져오기(11/23 회의 (나) 설계 3장·5-2.8, 시연 전용).
+  DemoPaths.featuredPosts,
+  DemoPaths.blogVerify,
+  DemoPaths.blogPick,
 };
 
 /// [role]이 열 수 있는 화면 경로.
@@ -165,6 +173,9 @@ final Map<DemoRole, Map<String, String>> _redirects = {
     '${DemoPaths.metrics}>${DemoPaths.escrow}': DemoPaths.result,
     // 설정의 뒤로는 크리에이터의 프로필. 사장님은 홈으로.
     '${DemoPaths.settings}>${DemoPaths.profile}': DemoPaths.storeHome,
+    // B5 캔버스(A9 프로필, B1 프로필 단추가 가리킴)는 성과 숫자가 있어 브랜드만 본다. 사장님은 숫자 없는
+    // 크리에이터 프로필로 간다(11/23 회의 (나) 설계 4.3·Ruling 8).
+    '*>${DemoPaths.creatorView}': DemoPaths.creatorProfile,
   },
   DemoRole.brand: {
     // 11 메시지 요청은 크리에이터가 받는 화면이다. 브랜드가 첫 인사를 보내면 그 크리에이터와의 대화(D3)가 열린다.

@@ -158,10 +158,18 @@ class G4HeaderButton extends StatelessWidget {
 
 /// 가운데 제목이 있는 상단 줄: `grid-template-columns: 60px 1fr 60px`.
 class G4TitleHeader extends StatelessWidget {
-  const G4TitleHeader({super.key, required this.title, required this.leading});
+  const G4TitleHeader({
+    super.key,
+    required this.title,
+    required this.leading,
+    this.trailing,
+  });
 
   final String title;
   final Widget leading;
+
+  /// 오른쪽 60 칸에 오른쪽 정렬로 놓인다(대표 게시물의 `n / 3`처럼).
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -184,7 +192,10 @@ class G4TitleHeader extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 60),
+            SizedBox(
+              width: 60,
+              child: Align(alignment: Alignment.centerRight, child: trailing),
+            ),
           ],
         ),
       ),

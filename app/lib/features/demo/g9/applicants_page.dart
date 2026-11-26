@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../creator_public_profile/presentation/creator_public_profile_text.dart';
+import '../shared/demo_discovery_profile.dart';
 import '../shared/demo_ui.dart';
 import 'g9_common.dart';
 
@@ -136,6 +138,12 @@ class _ApplicantsPageState extends State<ApplicantsPage> {
     );
   }
 
+  /// 누른 지원자의 프로필을 연다. 프로필 화면이 이 사람을 한 번 읽는다.
+  void _openProfile(_Applicant it) {
+    demoCreatorProfilePick.value = DemoCreators.byName(it.name);
+    demoGo(context, 'NCreatorProfile.dc.html');
+  }
+
   /// 추천 카드: 대표 릴스 사진 위에 한 줄 제안과 이유, 이름·거리·팔로워.
   Widget _card(_Applicant it) {
     return Container(
@@ -153,8 +161,18 @@ class _ApplicantsPageState extends State<ApplicantsPage> {
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
+          // 11/23 회의 (나) 설계 Ruling 15: 지원자의 사진·이름을 누르면 그 크리에이터의 프로필이 열린다(기존 오퍼
+          // 버튼은 그대로).
           Positioned.fill(
-            child: DemoPhoto(DemoImages.forBlob(it.blob), x: 50, y: 30),
+            child: Semantics(
+              button: true,
+              label: CreatorPublicProfileText.photoLabel(it.name),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _openProfile(it),
+                child: DemoPhoto(DemoImages.forBlob(it.blob), x: 50, y: 30),
+              ),
+            ),
           ),
           const G9PhotoShade(
             height: 380,
@@ -190,9 +208,17 @@ class _ApplicantsPageState extends State<ApplicantsPage> {
                   style: g9Text(14, G9Palette.onPhotoSub, height: 1.5),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  '${it.name} · ${it.meta}',
-                  style: g9Text(13, G9Palette.onPhotoSub),
+                Semantics(
+                  button: true,
+                  label: it.name,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _openProfile(it),
+                    child: Text(
+                      '${it.name} · ${it.meta}',
+                      style: g9Text(13, G9Palette.onPhotoSub),
+                    ),
+                  ),
                 ),
               ],
             ),

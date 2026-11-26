@@ -1,3 +1,4 @@
+import 'package:cora/core/ui/cora_step_header.dart';
 import 'package:cora/features/demo/demo_app.dart';
 import 'package:cora/features/demo/demo_paths.dart';
 import 'package:cora/features/demo/demo_role.dart';
@@ -5,6 +6,8 @@ import 'package:cora/features/demo/demo_router.dart';
 import 'package:cora/features/demo/shared/demo_ui.dart';
 import 'package:cora/features/demo/shared/demo_collab_rules.dart';
 import 'package:cora/features/demo/shared/demo_delivery.dart';
+import 'package:cora/features/demo/shared/demo_discovery_profile.dart';
+import 'package:cora/features/featured_posts/presentation/widgets/featured_post_icon.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,9 +32,17 @@ const Map<String, String> _canvasBack = {
   'NChatThread': 'Chat',
   'NContract': 'Agreement',
   'NCounter': 'NStoreView',
+  // 사장님이 보는 크리에이터 프로필은 캔버스 파일이 없는 시연 전용 화면이다(11/23 회의 (나)). A9 지원자 줄에서
+  // 열리므로 뒤로는 A9.
+  'NCreatorProfile': 'NStoreHome',
   'NCreatorView': 'NReels',
   'NEditProfile': 'NSettings',
   'NEscrow': 'NOfferInbox',
+  // 대표 게시물·블로그 본인 확인·블로그에서 가져오기는 시연 전용 화면이다(11/23 회의 (나)). 대표 게시물은 B2
+  // 포트폴리오에서, 블로그 두 화면은 대표 게시물에서 열린다.
+  'NFeaturedPosts': 'NProfile',
+  'NBlogVerify': 'NFeaturedPosts',
+  'NBlogPick': 'NFeaturedPosts',
   'NHelp': 'NSettings',
   'NInstagram': 'NProfile',
   'NKeepList': 'Retro',
@@ -69,12 +80,15 @@ Future<void> _loadFonts() async {
   await loader.load();
 }
 
-/// 머리 왼쪽의 화살표(`<`)나 X 그림. 모든 묶음이 같은 path를 쓴다.
+/// 머리 왼쪽의 화살표(`<`)나 X 그림. 캔버스 묶음은 모두 같은 path를 쓰고, 캔버스 없이 실제 앱 머리를 쓰는 시연 전용
+/// 화면(11/23 회의 (나))은 실제 앱의 뒤로 단추(`CoraBackButton`)나 닫기 그림(`FeaturedPostGlyph.close`)이다.
 final Finder _backIcon = find.byWidgetPredicate(
   (w) =>
-      w is DemoSvg &&
-      (w.svg.contains('M15 5l-7 7 7 7') ||
-          w.svg.contains('M6 6l12 12M18 6L6 18')),
+      (w is DemoSvg &&
+          (w.svg.contains('M15 5l-7 7 7 7') ||
+              w.svg.contains('M6 6l12 12M18 6L6 18'))) ||
+      w is CoraBackButton ||
+      (w is FeaturedPostIcon && w.glyph == FeaturedPostGlyph.close),
 );
 
 void main() {
@@ -84,6 +98,7 @@ void main() {
     // 고른 납품일도 전역 값이라 처음으로 돌린다.
     resetDemoDelivery();
     resetDemoReservation();
+    resetDemoDiscoveryProfile();
     demoRedirectFallbacks.clear();
   });
   tearDown(() => demoRole.value = null);

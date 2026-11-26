@@ -4,7 +4,16 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/cora_colors.dart';
+import '../../../core/theme/cora_shadows.dart';
+import '../../../core/theme/cora_shapes.dart';
+import '../../../core/theme/cora_swipe_tokens.dart';
+import '../../../core/theme/cora_text_styles.dart';
+import '../../../core/theme/cora_world_cup_tokens.dart';
+import '../../discovery/presentation/creator_discovery_text.dart';
+import '../../discovery/presentation/widgets/store_pair_card.dart';
 import '../demo_role.dart';
+import '../shared/demo_discovery_profile.dart';
 import '../shared/demo_role_nav.dart';
 import '../shared/demo_ui.dart';
 import 'g3_common.dart';
@@ -44,7 +53,23 @@ class _Card {
     this.asset,
     this.shapes = const [],
     this.darkShapeOverrides = const {},
-  });
+  }) : pair = null;
+
+  /// 가게 둘을 위·아래 반쪽으로 보이는 짝 카드(11/23 회의 (나) 설계 6.3). 반쪽이 각자 D2를 연다.
+  _Card.pair(this.pair)
+    : href = 'NStoreView.dc.html',
+      name = '',
+      title = '',
+      price = '',
+      tags = const [],
+      bg = const Color(0xFFF6E3C8),
+      mutual = false,
+      asset = null,
+      shapes = const [],
+      darkShapeOverrides = const {};
+
+  /// 짝 카드의 위·아래 가게. 짝이 아니면 null.
+  final (DemoStore, DemoStore)? pair;
 
   final String href;
   final String name;
@@ -75,7 +100,7 @@ const String _holdSvg =
 const String _likeSvg =
     '<svg width="46" height="46" viewBox="0 0 24 24" fill="currentColor"><path d="M12 20.5s-7.5-4.6-7.5-10.4A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.7c0 5.8-7.5 10.4-7.5 10.4z"></path></svg>';
 
-const List<_Card> _cards = [
+final List<_Card> _cards = [
   _Card(
     href: 'NCampaign.dc.html',
     name: '모아 스튜디오',
@@ -107,16 +132,9 @@ const List<_Card> _cards = [
       _Shape(0, 400, 390, 70, bg: Color(0xFF24493A)),
     ],
   ),
-  _Card(
-    href: 'NStoreView.dc.html',
-    name: '한그릇 라멘',
-    title: '김이 오르는\n첫 숟가락',
-    price: '식사권 + 조회수 수당',
-    tags: ['소상공인', '팔로워무관'],
-    bg: Color(0xFFF6E3C8),
-    mutual: false,
-    asset: DemoImages.ramen,
-  ),
+  // 11/23 회의 (나) 설계 6.3: 가게 카드는 차례대로 둘씩 묶어 한 화면에 보인다. 캔버스의 한그릇 라멘 카드 자리에
+  // 한그릇 라멘과 둘째 가게의 짝 카드가 놓인다(짝은 첫 가게의 자리).
+  _Card.pair((DemoStores.ramen, DemoStores.cafe)),
   _Card(
     href: 'Proposal.dc.html',
     name: '결 리빙',
@@ -210,7 +228,7 @@ class _CreatorDiscoverPageState extends State<CreatorDiscoverPage> {
   double _dy = 0;
   bool _dragging = false;
   final List<int> _history = [];
-  String? _toast; // pass | like | hold | match
+  String? _toast; // pass | like | hold | match | pairHint
   bool _busy = false;
   Timer? _t;
   Timer? _t2;
@@ -242,14 +260,31 @@ class _CreatorDiscoverPageState extends State<CreatorDiscoverPage> {
     });
   }
 
+  /// 맨 위 카드가 가게 짝 카드인가.
+  bool get _topIsPair => _i < _cards.length && _cards[_i].pair != null;
+
+  /// 관심·보류를 누르거나 그 방향으로 밀었을 때. 짝 카드는 어느 가게인지 알 수 없어 받지 않고 제자리로 돌려놓고
+  /// 반쪽을 눌러 고르라는 안내를 띄운다(설계 Ruling 13, 실제 앱 `pairPickHint`).
+  void _likeOrHold(String kind) {
+    if (_busy) return;
+    if (!_topIsPair) return _fling(kind);
+    setState(() {
+      _dx = 0;
+      _dy = 0;
+      _dragging = false;
+      _toast = 'pairHint';
+    });
+  }
+
   void _up() {
     if (_busy) return;
     if (_dx > 110) {
-      _fling('like');
+      _likeOrHold('like');
     } else if (_dx < -110) {
+      // 짝 카드의 왼쪽 밀기는 두 가게를 모두 넘긴다(설계 Ruling 13).
       _fling('pass');
     } else if (_dy < -140 && _dx.abs() < 80) {
-      _fling('hold');
+      _likeOrHold('hold');
     } else {
       setState(() {
         _dx = 0;
@@ -495,9 +530,12 @@ class _CreatorDiscoverPageState extends State<CreatorDiscoverPage> {
       key: ValueKey('card$idx'),
       child: DemoCardGestures(
         behavior: HitTestBehavior.opaque,
-        onTap: () {
-          if (!_busy) demoGo(context, _cards[idx].href);
-        },
+        // 짝 카드는 반쪽이 각자 누름을 받는다. 카드 전체의 누름은 어느 가게인지 알 수 없어 받지 않는다.
+        onTap: _cards[idx].pair != null
+            ? null
+            : () {
+                if (!_busy) demoGo(context, _cards[idx].href);
+              },
         onPanDown: (_) => _down(),
         onPanUpdate: _move,
         onPanEnd: (_) => _up(),
@@ -529,6 +567,8 @@ class _CreatorDiscoverPageState extends State<CreatorDiscoverPage> {
     double holdOp,
   ) {
     final c = _cards[idx];
+    final pair = c.pair;
+    if (pair != null) return _pairBody(pair, passOp);
     const shadow = [
       Shadow(color: Color(0x47000000), offset: Offset(0, 1), blurRadius: 14),
     ];
@@ -719,6 +759,190 @@ class _CreatorDiscoverPageState extends State<CreatorDiscoverPage> {
     );
   }
 
+  /// 가게 짝 카드(11/23 회의 (나) 설계 6.3). 실제 앱 `StorePairCard`는 네트워크 사진(`CoraNetworkPhoto`)만 그려
+  /// 시연의 앱 자산 사진을 넣을 수 없어, 같은 토큰(모서리·그림자·어둡게 덮개)·같은 배치·같은 문구로 옮겼다.
+  /// 왼쪽으로 밀 때는 두 가게를 넘기므로 넘김 도장만 보인다.
+  Widget _pairBody((DemoStore, DemoStore) pair, double passOp) {
+    final (first, second) = pair;
+    return Semantics(
+      container: true,
+      label: CreatorDiscoveryTexts.pairLabel,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Column(
+              spacing: StorePairCard.gap,
+              children: [
+                Expanded(
+                  child: _pairHalf(
+                    first,
+                    badge: CreatorDiscoveryTexts.pairBadge,
+                  ),
+                ),
+                // 아래 버튼 줄이 아래 반쪽의 글자를 가리지 않게 한 장 카드와 같은 만큼 비운다(실제 앱과 같다).
+                Expanded(
+                  child: _pairHalf(
+                    second,
+                    bottomInset: CoraSwipeTokens.textInsetBottom - 16,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            right: 22,
+            top: 70,
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: passOp,
+                child: Transform.rotate(
+                  angle: 14 * math.pi / 180,
+                  child: _stamp('넘김', _white, _white, const Color(0x8C17181C)),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 짝 카드의 가게 반쪽. 누르면 그 가게의 D2가 열린다.
+  Widget _pairHalf(DemoStore store, {String? badge, double bottomInset = 0}) {
+    final c = context.colors;
+    void open() {
+      if (_busy) return;
+      demoStoreViewPick.value = store;
+      demoGo(context, 'NStoreView.dc.html');
+    }
+
+    final half = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(CoraRadius.xxl),
+        boxShadow: CoraShadows.swipeCard,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(CoraRadius.xxl),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ColoredBox(
+              color: c.photoPlaceholder,
+              child: DemoPhoto(
+                store.asset,
+                // 실제 짝 카드의 사진 기준점(`Alignment(0, -0.5)` = 50% 25%).
+                y: (StorePairCard.photoAlignment.y + 1) * 50,
+              ),
+            ),
+            // 글자가 읽히도록 아래쪽을 어둡게 눕힌다(월드컵 토큰).
+            const Align(
+              alignment: Alignment.bottomCenter,
+              child: FractionallySizedBox(
+                heightFactor: 0.7,
+                widthFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: CoraWorldCupTokens.scrim,
+                      stops: CoraWorldCupTokens.scrimStops,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            // 맨 위 반쪽은 위쪽도 어둡게 눕혀 표지 글자가 밝은 사진에서도 읽히게 한다(08 카드와 같은 토큰).
+            if (badge != null) ...[
+              const Align(
+                alignment: Alignment.topCenter,
+                child: SizedBox(
+                  height: CoraSwipeTokens.topScrimHeight,
+                  width: double.infinity,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: CoraSwipeTokens.topScrim,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 16,
+                right: 14,
+                top: 20,
+                child: ExcludeSemantics(
+                  child: Text(
+                    badge,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: CoraTextStyles.caption.copyWith(color: c.onPhoto),
+                  ),
+                ),
+              ),
+            ],
+            Positioned(
+              left: 18,
+              right: 18,
+              bottom: 16 + bottomInset,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                spacing: 4,
+                children: [
+                  Text(
+                    store.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: CoraTextStyles.display.copyWith(
+                      fontSize: 22,
+                      letterSpacing: -0.6,
+                      height: 1.2,
+                      color: c.onPhoto,
+                      shadows: [CoraSwipeTokens.textShadow],
+                    ),
+                  ),
+                  Text(
+                    store.cardReward,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: CoraTextStyles.display.copyWith(
+                      fontSize: 15,
+                      letterSpacing: 0,
+                      height: CoraTextStyles.label.height,
+                      color: c.accent,
+                      shadows: [CoraSwipeTokens.textShadow],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    return Semantics(
+      key: ValueKey('demo-pair-half-${store.id}'),
+      container: true,
+      button: true,
+      // 실제 앱 `pairHalfLabel`과 같은 `{가게 이름}, {보상 줄}`.
+      label: '${store.name}, ${store.cardReward}',
+      hint: CreatorDiscoveryTexts.pairHalfHint,
+      onTap: open,
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: open,
+          child: half,
+        ),
+      ),
+    );
+  }
+
   Widget _stamp(
     String label,
     Color border,
@@ -773,6 +997,10 @@ class _CreatorDiscoverPageState extends State<CreatorDiscoverPage> {
     late final String link;
     late final String file;
     switch (_toast) {
+      case 'pairHint':
+        msg = CreatorDiscoveryTexts.pairPickHint;
+        link = '';
+        file = '';
       case 'pass':
         msg = '넘겼어요. 브랜드에는 알리지 않아요.';
         link = '이유 남기기';
@@ -829,19 +1057,22 @@ class _CreatorDiscoverPageState extends State<CreatorDiscoverPage> {
                 ),
               ),
             ),
-            const SizedBox(width: 10),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => demoGo(context, file),
-              child: Text(
-                link,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: match ? FontWeight.w900 : FontWeight.w700,
-                  color: linkColor,
+            // 짝 카드 안내에는 따라갈 곳이 없다.
+            if (link.isNotEmpty) ...[
+              const SizedBox(width: 10),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => demoGo(context, file),
+                child: Text(
+                  link,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: match ? FontWeight.w900 : FontWeight.w700,
+                    color: linkColor,
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -869,7 +1100,14 @@ class _CreatorDiscoverPageState extends State<CreatorDiscoverPage> {
           const SizedBox(width: 16),
           _actionButton('넘기기', _passSvg, _white, 64, 42, () => _fling('pass')),
           const SizedBox(width: 16),
-          _actionButton('보류', _holdSvg, _white, 52, 32, () => _fling('hold')),
+          _actionButton(
+            '보류',
+            _holdSvg,
+            _white,
+            52,
+            32,
+            () => _likeOrHold('hold'),
+          ),
           const SizedBox(width: 16),
           _actionButton(
             '관심 있어요',
@@ -877,7 +1115,7 @@ class _CreatorDiscoverPageState extends State<CreatorDiscoverPage> {
             _lime,
             64,
             46,
-            () => _fling('like'),
+            () => _likeOrHold('like'),
           ),
         ],
       ),

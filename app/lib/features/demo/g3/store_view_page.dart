@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/cora_text_styles.dart';
 import '../../store_browse/presentation/pages/store_detail_page.dart';
 import '../shared/demo_collab_rules.dart';
+import '../shared/demo_discovery_profile.dart';
 import '../shared/demo_ui.dart';
 import 'campaign_page.dart' show g3CampaignBackSvg;
 import 'g3_common.dart';
@@ -18,6 +19,17 @@ class StoreViewPage extends StatefulWidget {
 class _StoreViewPageState extends State<StoreViewPage> {
   bool _applied = false;
   final _pitchFocus = FocusNode();
+
+  /// 이 화면이 보이는 가게. 08 짝 카드의 반쪽을 눌러 열었으면 그 가게, 아니면 캔버스의 한그릇 라멘이다.
+  late final DemoStore _store;
+
+  @override
+  void initState() {
+    super.initState();
+    // 짝 카드가 남긴 값은 한 번만 쓴다: 다른 길(받은 오퍼, 보관함)로 연 D2가 캔버스 그대로 한그릇 라멘이게.
+    _store = demoStoreViewPick.value;
+    demoStoreViewPick.value = DemoStores.ramen;
+  }
 
   @override
   void dispose() {
@@ -102,7 +114,7 @@ class _StoreViewPageState extends State<StoreViewPage> {
               focusNode: _pitchFocus,
               cursorColor: p.text,
               style: TextStyle(fontSize: 15, color: p.text),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isDense: true,
                 isCollapsed: true,
                 border: InputBorder.none,
@@ -110,9 +122,12 @@ class _StoreViewPageState extends State<StoreViewPage> {
                 focusedBorder: InputBorder.none,
                 contentPadding: EdgeInsets.zero,
                 filled: false,
-                hintText: '김 오르는 첫 숟가락을 슬로모션으로',
+                hintText: _store.pitchHint,
                 // 브라우저 기본 placeholder 색.
-                hintStyle: TextStyle(fontSize: 15, color: Color(0xFF757575)),
+                hintStyle: const TextStyle(
+                  fontSize: 15,
+                  color: Color(0xFF757575),
+                ),
               ),
             ),
           ],
@@ -207,8 +222,8 @@ class _StoreViewPageState extends State<StoreViewPage> {
       decoration: const BoxDecoration(color: Color(0xFFF6E3C8)),
       child: Stack(
         children: [
-          const Positioned.fill(
-            child: DemoPhoto(DemoImages.ramen, x: 50, y: 45),
+          Positioned.fill(
+            child: DemoPhoto(_store.asset, x: 50, y: _store.photoY),
           ),
           Positioned(
             left: 0,
@@ -279,13 +294,16 @@ class _StoreViewPageState extends State<StoreViewPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  '라멘집, 성수동',
-                  style: TextStyle(fontSize: 13, color: Color(0xFFE4E6EA)),
+                Text(
+                  _store.place,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFFE4E6EA),
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '한그릇 라멘',
+                  _store.name,
                   style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w900,
@@ -336,18 +354,20 @@ class _StoreViewPageState extends State<StoreViewPage> {
                 Text('보상', style: TextStyle(fontSize: 12, color: p.text)),
                 const SizedBox(height: 4),
                 Text(
-                  '식사권 40,000원 · 2인 + 조회수 수당',
+                  _store.reward,
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
                     color: p.text,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  '1,000회당 2,000원 · 1인 최대 60,000원',
-                  style: TextStyle(fontSize: 13, color: p.text),
-                ),
+                if (_store.rewardNote != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    _store.rewardNote!,
+                    style: TextStyle(fontSize: 13, color: p.text),
+                  ),
+                ],
               ],
             ),
           ),
@@ -373,11 +393,13 @@ class _StoreViewPageState extends State<StoreViewPage> {
                   )
                 : const SizedBox.shrink(),
           ),
-          const SizedBox(height: 14),
-          Text(
-            '진한 국물을 12시간 끓이는 작은 라멘집이에요. 김이 오르는 첫 숟가락 장면을 담아주세요.',
-            style: TextStyle(fontSize: 14, height: 1.6, color: p.sub),
-          ),
+          if (_store.about != null) ...[
+            const SizedBox(height: 14),
+            Text(
+              _store.about!,
+              style: TextStyle(fontSize: 14, height: 1.6, color: p.sub),
+            ),
+          ],
         ],
       ),
     );

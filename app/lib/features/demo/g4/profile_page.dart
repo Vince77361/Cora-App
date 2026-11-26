@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../featured_posts/presentation/featured_posts_text.dart';
 import '../demo_role.dart';
+import '../shared/demo_discovery_profile.dart';
 import '../shared/demo_role_nav.dart';
 import '../shared/demo_ui.dart';
 import 'g4_style.dart';
@@ -122,6 +124,12 @@ class ProfilePage extends StatelessWidget {
                       ),
                     ],
                   ),
+                ),
+                // 11/23 회의 (나) 설계 3장: 가게 사장님에게 가장 먼저 보이는 대표 게시물(최대 3개)로 가는 줄. 실제 앱의
+                // 프로필 설정 `대표 게시물` 줄과 같은 모양(이름, 지금 개수 `n / 3`, 오른쪽 화살표)이다.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                  child: _FeaturedPostsRow(c: c),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 22, 16, 10),
@@ -389,6 +397,56 @@ class _AddCell extends StatelessWidget {
           borderRadius: G4CornerRadii.forIndex(index, 6),
         ),
         child: DemoSvg(ProfilePage._plusCell, color: c.sub, size: 24),
+      ),
+    );
+  }
+}
+
+/// 대표 게시물 화면으로 가는 줄. 이름은 실제 앱 화면 제목(`대표 게시물`), 값은 저장한 개수(`n / 3`)다.
+class _FeaturedPostsRow extends StatelessWidget {
+  const _FeaturedPostsRow({required this.c});
+
+  final G4Colors c;
+
+  static const _chevron =
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>';
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      button: true,
+      child: GestureDetector(
+        key: const ValueKey('demo-profile-featured-posts'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => demoGo(context, 'NFeaturedPosts.dc.html'),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: c.fill,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  FeaturedPostsText.title,
+                  style: g4Style(15, weight: FontWeight.w500, color: c.text),
+                ),
+              ),
+              // 저장한 개수를 보인다. 대표 게시물 화면에서 저장하지 않고 나간 바뀜은 세지 않는다.
+              ValueListenableBuilder(
+                valueListenable: demoFeaturedSaved,
+                builder: (context, posts, _) => Text(
+                  FeaturedPostsText.counter(posts.length),
+                  style: g4Style(13, color: c.sub),
+                ),
+              ),
+              const SizedBox(width: 6),
+              DemoSvg(_chevron, color: c.sub, size: 18),
+            ],
+          ),
+        ),
       ),
     );
   }

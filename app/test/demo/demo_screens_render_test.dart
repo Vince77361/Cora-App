@@ -6,6 +6,7 @@ import 'package:cora/features/demo/demo_role.dart';
 import 'package:cora/features/demo/demo_router.dart';
 import 'package:cora/features/demo/shared/demo_collab_rules.dart';
 import 'package:cora/features/demo/shared/demo_delivery.dart';
+import 'package:cora/features/demo/shared/demo_discovery_profile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +29,7 @@ void main() {
     // 고른 납품일도 전역 값이라 처음으로 돌린다.
     resetDemoDelivery();
     resetDemoReservation();
+    resetDemoDiscoveryProfile();
   });
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
     for (final path in DemoPaths.all) {

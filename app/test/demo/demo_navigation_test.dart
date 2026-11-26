@@ -5,6 +5,7 @@ import 'package:cora/features/demo/demo_router.dart';
 import 'package:cora/features/demo/g7/g7_ui.dart';
 import 'package:cora/features/demo/shared/demo_collab_rules.dart';
 import 'package:cora/features/demo/shared/demo_delivery.dart';
+import 'package:cora/features/demo/shared/demo_discovery_profile.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,6 +28,7 @@ void main() {
     // 고른 납품일도 전역 값이라 처음으로 돌린다.
     resetDemoDelivery();
     resetDemoReservation();
+    resetDemoDiscoveryProfile();
   });
 
   Future<void> settle(WidgetTester tester) async {

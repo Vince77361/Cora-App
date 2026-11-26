@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../demo_role.dart';
 import '../shared/demo_delivery.dart';
+import '../shared/demo_discovery_profile.dart';
 import '../shared/demo_role_nav.dart';
 import '../shared/demo_ui.dart';
 import 'g5_common.dart';
@@ -453,7 +454,13 @@ class _StoreHomePageState extends State<StoreHomePage> {
           const SizedBox(width: 12),
           GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => demoGo(context, r.href),
+            onTap: () {
+              // `프로필`(B5 캔버스 → 사장님은 크리에이터 프로필)은 누른 사람의 프로필이 열리게 이름을 넘긴다.
+              if (r.href == 'NCreatorView.dc.html') {
+                demoCreatorProfilePick.value = DemoCreators.byName(r.name);
+              }
+              demoGo(context, r.href);
+            },
             child: Container(
               height: 38,
               padding: const EdgeInsets.symmetric(horizontal: 14),

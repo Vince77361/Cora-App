@@ -176,6 +176,20 @@ abstract final class DemoPaths {
   /// 11/23 회의 (가) 설계 4.6의 사장님 화면(납품 확인)이다. 실제 앱 `StoreCollaborationPage`를 시연 모양으로 옮겼다.
   static const storeCollab = '/store-collab';
 
+  /// 대표 게시물 · 크리에이터 (`NFeaturedPosts.dc.html` — 캔버스 파일이 없는 시연 전용 이름).
+  /// 11/23 회의 (나) 설계 3장·5-2.8의 화면이다. 실제 앱 `FeaturedPostsPage`를 시연 모양으로 옮겼다.
+  static const featuredPosts = '/featured-posts';
+
+  /// 블로그 본인 확인 · 크리에이터 (`NBlogVerify.dc.html` — 시연 전용 이름). 실제 앱 `BlogVerifyPage`(설계 5-2.8).
+  static const blogVerify = '/blog-verify';
+
+  /// 블로그에서 가져오기 · 크리에이터 (`NBlogPick.dc.html` — 시연 전용 이름). 실제 앱 `BlogPickPage`(설계 5-2.8).
+  static const blogPick = '/blog-pick';
+
+  /// 사장님이 보는 크리에이터 프로필 (`NCreatorProfile.dc.html` — 시연 전용 이름). 실제 앱
+  /// `CreatorPublicProfilePage`(설계 4.3). 사장님은 성과 숫자가 있는 캔버스 B5 대신 이 화면을 본다(Ruling 8).
+  static const creatorProfile = '/creator-profile';
+
   /// 모든 화면 경로. 화면 전체를 도는 테스트가 쓴다.
   static const List<String> all = [
     login,
@@ -225,6 +239,10 @@ abstract final class DemoPaths {
     directory,
     outreach,
     storeCollab,
+    featuredPosts,
+    blogVerify,
+    blogPick,
+    creatorProfile,
   ];
 
   /// artifact 링크(`NSettings.dc.html`, `DarkNSettings.dc.html`)를 경로로 바꾼다.
@@ -294,5 +312,9 @@ abstract final class DemoPaths {
     'NOutreach': outreach,
     // 캔버스 파일이 없는 시연 전용 화면.
     'NStoreCollab': storeCollab,
+    'NFeaturedPosts': featuredPosts,
+    'NBlogVerify': blogVerify,
+    'NBlogPick': blogPick,
+    'NCreatorProfile': creatorProfile,
   };
 }
