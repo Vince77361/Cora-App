@@ -2,10 +2,14 @@ import { DynamicModule, Module, Type } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SecretBox } from '../common/crypto/secret-box';
 import { Env } from '../config/env';
+import { OpsModule } from '../ops/ops.module';
 import { AdminAuthController } from './admin-auth.controller';
 import { AdminHeaderGuard } from './admin-header.guard';
 import { parseAllowedIps } from './admin-ip';
 import { ADMIN_ALLOWED_IPS, AdminIpGuard } from './admin-ip.guard';
+import { AdminReadController } from './admin-read.controller';
+import { AdminReadRepository } from './admin-read.repository';
+import { AdminReadService } from './admin-read.service';
 import { AdminSessionGuard } from './admin-session.guard';
 import { OperatorAccountsModule } from './operator-accounts.module';
 import { ADMIN_TOTP_BOX, OperatorAuthService } from './operator-auth.service';
@@ -14,7 +18,10 @@ import { ADMIN_TOTP_BOX, OperatorAuthService } from './operator-auth.service';
 // 모두 @ApiExcludeController() + @Public() + AdminIpGuard(+ 로그인 뒤 경로는 AdminSessionGuard, 로그인 전 POST는 AdminHeaderGuard)를 달아야 하고,
 // Cache-Control: no-store는 AdminIpGuard가 목록을 통과한 요청에만 붙인다.
 // admin.module.spec.ts가 메타데이터를 훑어 빠진 것이 있으면 실패한다.
-export const ADMIN_CONTROLLERS: Type<unknown>[] = [AdminAuthController];
+export const ADMIN_CONTROLLERS: Type<unknown>[] = [
+  AdminAuthController,
+  AdminReadController,
+];
 
 // register는 모듈을 정의하는 시점(AppModule import)에 불리므로 검증 전 process.env를 받는다.
 export interface AdminWebEnv {
@@ -51,7 +58,8 @@ export class AdminModule {
     });
     return {
       module: AdminModule,
-      imports: [OperatorAccountsModule],
+      // OpsModule: 협업 상세의 show(OpsRunner). AdminModule → OpsModule → OperatorAccountsModule 한 방향이다.
+      imports: [OperatorAccountsModule, OpsModule],
       controllers: [...ADMIN_CONTROLLERS],
       providers: [
         { provide: ADMIN_ALLOWED_IPS, useValue: allowedIps },
@@ -61,6 +69,8 @@ export class AdminModule {
           useFactory: adminTotpBox,
         },
         OperatorAuthService,
+        AdminReadRepository,
+        AdminReadService,
         AdminIpGuard,
         AdminHeaderGuard,
         AdminSessionGuard,
