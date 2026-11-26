@@ -157,6 +157,17 @@ describe('admin web static files (e2e)', () => {
         });
         expect(outside.headers['cache-control']).toBeUndefined();
       }
+      // /api/로 시작하는 것처럼 보여도 디코드·정규화하면 화면 파일인 경로는 IP 검사를 건너뛰지 못한다
+      // (정적 서빙은 디코드한 뒤 점 구간을 접어 login.html을 내준다).
+      for (const path of [
+        '/admin/api/%2e%2e/login.html',
+        '/admin/api/..%2flogin.html',
+      ]) {
+        const sneaky = await get(listed, path, '198.51.100.7').expect(404);
+        expect((sneaky.body as { error: { code: string } }).error.code).toBe(
+          'NOT_FOUND',
+        );
+      }
       await get(listed, '/admin/login.html', '203.0.113.7').expect(200);
     } finally {
       await listed.close();

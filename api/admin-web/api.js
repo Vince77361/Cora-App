@@ -15,7 +15,8 @@ export const NETWORK_FAILED_MESSAGE =
 const LOGIN_PAGE = './login.html';
 // 세션이 끝나 로그인 화면으로 갈 때 보던 화면(해시)을 기억했다가 로그인 뒤 돌아온다. 탭이 닫히면 사라진다.
 const RETURN_KEY = 'cora-admin-return';
-const ROUTE_HASH = /^#\/[A-Za-z0-9/-]{0,200}$/;
+// 화면 경로(+ 선택: ?쿼리). 같은 페이지 안의 해시만 받는다(다른 주소로 보내지지 않게).
+const ROUTE_HASH = /^#\/[A-Za-z0-9/-]{0,200}(\?[A-Za-z0-9=&._%+-]{0,500})?$/;
 
 // 서버 오류 응답 모양: { error: { code, message, details, requestId } }(AllExceptionsFilter).
 export class ApiError extends Error {

@@ -5,6 +5,8 @@
 //        export async function render(container, ctx) { ... }
 //      - container: 비어 있는 <main>. 화면 조각을 붙인다(dom.js의 h()로 만들고 글은 텍스트로만 넣는다).
 //      - ctx.params: 경로의 잡힌 값 배열(예: #/collaborations/<id> → [id]).
+//      - ctx.query: 해시의 ? 뒤(URLSearchParams). 예: #/collaborations?stage=HALTED → ctx.query.get('stage').
+//        경로를 맞출 때는 ? 앞만 본다. 거름·커서를 주소에 두려면 ctx.navigate('#/collaborations?' + params)로 간다.
 //      - ctx.me: { login, displayName, role } — 로그인한 운영자.
 //      - ctx.can(role): 역할이 role 이상이면 true('VIEWER' < 'OPERATOR' < 'ADMIN'). 버튼 숨김용일 뿐이고 서버가 다시 검사한다.
 //      - ctx.api: api.js의 api(get·post·del). 요청에 { signal: ctx.signal }을 넘기면 화면을 떠날 때 끊긴다.
@@ -55,13 +57,27 @@ let me = null;
 // 지금 화면의 정리 함수와 요청 취소기. 화면이 바뀌면 앞 화면의 늦은 응답이 새 화면을 덮지 않게 끊는다.
 let current = { controller: null, cleanup: null, seq: 0 };
 
+// 해시를 경로와 쿼리로 나눠 맞는 줄을 찾는다. 쿼리는 경로 맞추기에 쓰지 않는다.
 export function matchRoute(hash) {
-  const path = hash.replace(/^#/, '');
+  const raw = hash.replace(/^#/, '');
+  const mark = raw.indexOf('?');
+  const path = mark === -1 ? raw : raw.slice(0, mark);
+  const query = new URLSearchParams(mark === -1 ? '' : raw.slice(mark + 1));
   for (const route of ROUTES) {
     const m = route.pattern.exec(path);
-    if (m) return { route, params: m.slice(1) };
+    if (m) return { route, params: m.slice(1), query };
   }
   return null;
+}
+
+// 화면 정리 함수를 부른다. 정리가 실패해도 다음 화면은 그린다.
+function runCleanup(cleanup) {
+  if (typeof cleanup !== 'function') return;
+  try {
+    cleanup();
+  } catch {
+    // 정리 실패는 화면에 띄우지 않는다(이미 떠난 화면의 일이다).
+  }
 }
 
 function can(role) {
@@ -81,13 +97,7 @@ function markMenu(menu) {
 
 function leaveCurrent() {
   current.controller?.abort();
-  if (typeof current.cleanup === 'function') {
-    try {
-      current.cleanup();
-    } catch {
-      // 앞 화면 정리가 실패해도 다음 화면은 그린다.
-    }
-  }
+  runCleanup(current.cleanup);
   current = { controller: null, cleanup: null, seq: current.seq + 1 };
 }
 
@@ -110,7 +120,7 @@ async function renderRoute() {
     view.append(h('p', { class: 'secondary' }, NOT_FOUND));
     return;
   }
-  const { route, params } = matched;
+  const { route, params, query } = matched;
   setTitle(route.title);
   if (route.view === null) {
     view.append(h('h1', {}, route.title), h('p', { class: 'secondary' }, NOT_READY));
@@ -119,6 +129,7 @@ async function renderRoute() {
 
   const ctx = {
     params,
+    query,
     me,
     can,
     api,
@@ -134,7 +145,8 @@ async function renderRoute() {
     if (seq !== current.seq) return;
     const cleanup = await module.render(view, ctx);
     if (seq !== current.seq) {
-      if (typeof cleanup === 'function') cleanup();
+      // 그리는 사이 다른 화면으로 갔다. 늦게 끝난 이 화면의 정리도 같은 방식으로 감싼다.
+      runCleanup(cleanup);
       return;
     }
     current.cleanup = cleanup ?? null;

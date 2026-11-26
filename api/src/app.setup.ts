@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import {
   INestApplication,
   NotFoundException,
@@ -32,6 +32,24 @@ export const ADMIN_WEB_DIR = join(__dirname, '..', 'admin-web');
 // 관리자 웹 정적 파일을 /admin에 붙인다. ADMIN_WEB_ENABLED=on일 때만 부른다(꺼져 있으면 /admin 아래가 모두 없는 경로의 404다).
 // express를 직접 import하지 않고 NestExpressApplication.useStaticAssets를 쓴다(express는 직접 의존성이 아니다).
 // fallthrough는 기본값(true) 그대로다: 파일이 없는 /admin/api/*는 404로 끝나지 않고 뒤의 Nest 라우터(관리자 가드)로 넘어간다.
+// /admin 아래 경로(마운트 기준, 예: '/api/me')가 관리자 API인가.
+// 정적 서빙(send)은 경로를 디코드하고 점 구간(..)을 접은 뒤 파일을 찾는다. 그래서 날것의 경로만 보면
+// '/api/%2e%2e/login.html'이 API처럼 보여 IP 검사를 건너뛰고도 login.html로 나간다.
+// 디코드한 경로가 이미 정규화된 모양일 때만 API로 본다. 디코드가 실패하거나 점 구간이 있으면 화면 파일로 보고 IP를 검사한다.
+function isAdminApiPath(rawPath: string): boolean {
+  let path: string;
+  try {
+    path = decodeURIComponent(rawPath);
+  } catch {
+    return false;
+  }
+  if (posix.normalize(path) !== path) return false;
+  if (path.split('/').some((segment) => segment === '.' || segment === '..')) {
+    return false;
+  }
+  return path === '/api' || path.startsWith('/api/');
+}
+
 function serveAdminWeb(app: INestApplication, env: Env): void {
   const allowed = parseAllowedIps(env.ADMIN_WEB_ALLOWED_IPS, {
     production: env.NODE_ENV === 'production',
@@ -39,7 +57,7 @@ function serveAdminWeb(app: INestApplication, env: Env): void {
   // 허용 목록 밖에서는 화면 파일도 없는 경로와 같은 404로 답한다(설계 3.6: 관리자 웹이 있다는 것도 드러내지 않는다).
   // /admin/api/*는 AdminIpGuard가 같은 일을 하므로 여기서 보지 않는다(보안 로그가 두 번 남지 않게).
   app.use('/admin', (req: Request, _res: Response, next: NextFunction) => {
-    if (req.path === '/api' || req.path.startsWith('/api/')) return next();
+    if (isAdminApiPath(req.path)) return next();
     if (isAllowed(allowed, req.ip ?? '')) return next();
     securityLog('ADMIN_DENIED', { result: 'DENIED', reason: 'IP' });
     next(new NotFoundException(`Cannot ${req.method} ${req.originalUrl}`));
