@@ -138,6 +138,23 @@ describe('renderSystemLine', () => {
     ]);
   });
 
+  it('renders an operator note as Cora operations team for both sides', () => {
+    // 운영자는 방의 참여자가 아니고 이름도 드러내지 않는다: 보는 사람이 누구든 같은 글이다(설계 6.2, R12).
+    for (const viewer of [COMMISSIONER, CREATOR]) {
+      expect(
+        renderSystemLine(
+          'OPERATOR_NOTE',
+          { text: '두 분 모두 확인 부탁드려요.' },
+          viewer,
+        ),
+      ).toBe('Cora 운영팀: 두 분 모두 확인 부탁드려요.');
+    }
+    // 다른 계획이 뒤에 이어 붙이므로 운영자 줄은 제안 단계 줄 바로 뒤, 목록 끝에 있다.
+    expect(SYSTEM_CODES[SYSTEM_CODES.indexOf('OFFER_ENDED') + 1]).toBe(
+      'OPERATOR_NOTE',
+    );
+  });
+
   it('tells the one who dropped and the other side apart without a reason', () => {
     const params = { droppedById: 'creator-1' };
     expect(renderSystemLine('DROPPED', params, CREATOR)).toBe(

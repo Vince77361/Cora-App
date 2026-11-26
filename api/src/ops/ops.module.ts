@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { OperatorAccountsModule } from '../admin/operator-accounts.module';
 import { CollaborationsModule } from '../collaborations/collaborations.module';
+import { ConversationsModule } from '../conversations/conversations.module';
 import { JobsModule } from '../jobs/jobs.module';
 import { KeepModule } from '../keep/keep.module';
 import { LedgerModule } from '../ledger/ledger.module';
@@ -20,6 +21,8 @@ import { OpsService } from './ops.service';
     CollaborationsModule,
     // 운영자 계정 명령(operator-*). 계정 모듈은 OpsModule을 모르므로 순환이 없다.
     OperatorAccountsModule,
+    // 운영팀 메시지(post-note)의 안내 줄과 그 전달. 대화 모듈은 OpsModule을 모르므로 순환이 없다.
+    ConversationsModule,
     JobsModule,
     LedgerModule,
     PaymentsModule,

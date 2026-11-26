@@ -27,7 +27,7 @@ export function isCommandValues(value: unknown): boolean {
 // NUL이 섞이면 감사 기록을 쓰는 Postgres가 거절해 500이 되고 확인 코드만 소모되므로, 확인 단계 전에 400으로 막는다.
 // 줄바꿈은 감사 기록 화면의 한 줄을 여러 줄로 보이게 할 수 있어 함께 막는다.
 // eslint-disable-next-line no-control-regex
-const ONE_LINE_TEXT = /^[^\u0000-\u001F\u007F-\u009F\u2028\u2029]*$/;
+export const ONE_LINE_TEXT = /^[^\u0000-\u001F\u007F-\u009F\u2028\u2029]*$/;
 
 // POST /admin/api/commands/:name 본문(설계 3.9). 실행한 사람(--operator)과 역할은 받지 않는다 — 서버가 세션의 운영자로 채운다.
 // 그 밖의 칸은 전역 ValidationPipe(whitelist + forbidNonWhitelisted)가 400으로 막는다.

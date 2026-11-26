@@ -6,6 +6,8 @@ import { OpsModule } from '../ops/ops.module';
 import { AdminAuthController } from './admin-auth.controller';
 import { AdminCommandsController } from './admin-commands.controller';
 import { AdminCommandsService } from './admin-commands.service';
+import { AdminConversationsController } from './admin-conversations.controller';
+import { AdminConversationsService } from './admin-conversations.service';
 import { AdminHeaderGuard } from './admin-header.guard';
 import { parseAllowedIps } from './admin-ip';
 import { ADMIN_ALLOWED_IPS, AdminIpGuard } from './admin-ip.guard';
@@ -24,6 +26,7 @@ export const ADMIN_CONTROLLERS: Type<unknown>[] = [
   AdminAuthController,
   AdminReadController,
   AdminCommandsController,
+  AdminConversationsController,
 ];
 
 // register는 모듈을 정의하는 시점(AppModule import)에 불리므로 검증 전 process.env를 받는다.
@@ -75,6 +78,7 @@ export class AdminModule {
         AdminReadRepository,
         AdminReadService,
         AdminCommandsService,
+        AdminConversationsService,
         AdminIpGuard,
         AdminHeaderGuard,
         AdminSessionGuard,

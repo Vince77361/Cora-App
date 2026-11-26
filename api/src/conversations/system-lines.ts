@@ -16,7 +16,9 @@ export type SystemCode =
   // 가게 오퍼의 제안 단계 방(협업 규칙 2). 다른 계획이 뒤에 이어 붙이므로 끝에 둔다.
   | 'OFFER_SENT'
   | 'OFFER_VERSION'
-  | 'OFFER_ENDED';
+  | 'OFFER_ENDED'
+  // 운영팀 메시지(관리자 웹 설계 6장, R12). 운영자는 참여자가 아니라 안내 줄로 넣는다. 다른 계획은 이 뒤에 이어 붙인다.
+  | 'OPERATOR_NOTE';
 
 export const SYSTEM_CODES: readonly SystemCode[] = [
   'MATCHED',
@@ -32,6 +34,7 @@ export const SYSTEM_CODES: readonly SystemCode[] = [
   'OFFER_SENT',
   'OFFER_VERSION',
   'OFFER_ENDED',
+  'OPERATOR_NOTE',
 ];
 
 export type SystemParams = Record<string, string | number>;
@@ -52,7 +55,8 @@ const versionWithJosa = (params: SystemParams): string =>
 // 저장하는 값(params)의 키:
 // MATCHED { commissionerName, creatorName } · OFFER_ACCEPTED { by, name } · REQUEST_ACCEPTED { name, byId }
 // TERMS_PROPOSED { name, version, proposerId } · TERMS_CONFIRMED { name, version } · TERMS_AGREED { version }
-// CREATOR_CONSENTED { name } · DROPPED { droppedById } · OFFER_SENT { name } · OFFER_VERSION { name, version }. 나머지는 값이 없다.
+// CREATOR_CONSENTED { name } · DROPPED { droppedById } · OFFER_SENT { name } · OFFER_VERSION { name, version } · OPERATOR_NOTE { text }.
+// 나머지는 값이 없다.
 // OFFER_SENT·OFFER_VERSION의 name은 보낸 쪽의 이름이다(가게면 가게 이름, 크리에이터면 활동 이름). 두 사람에게 같은 글로 보인다.
 export function renderSystemLine(
   code: SystemCode,
@@ -102,5 +106,8 @@ export function renderSystemLine(
     case 'OFFER_ENDED':
       // 끝난 까닭(거절·취소·만료·차단)은 쓰지 않는다: 차단 사실을 상대에게 알리지 않는다.
       return '제안이 종료됐어요.';
+    case 'OPERATOR_NOTE':
+      // 어느 운영자가 썼는지는 드러내지 않는다(감사 기록에만 있다). 보는 사람이 누구든 같은 글이다.
+      return `Cora 운영팀: ${text(params, 'text')}`;
   }
 }

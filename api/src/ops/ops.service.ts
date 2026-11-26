@@ -18,6 +18,8 @@ import {
 } from '../collaborations/collaboration-stage';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { Clock } from '../common/clock';
+import { hasUnsafeControlChars } from '../common/text-validation';
+import { ConversationsService } from '../conversations/conversations.service';
 import { kstMidnightOfDay } from '../common/kst';
 import { JobScheduler } from '../jobs/job-scheduler';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
@@ -74,6 +76,8 @@ const MAX_OPERATOR = 100;
 const MAX_REASON = 1000;
 const SHOW_CONVERSATION_DEFAULT = 50;
 const SHOW_CONVERSATION_MAX = 200;
+// 운영팀 메시지의 글자 수(코드 포인트, 앞뒤 공백을 지운 뒤). 관리자 웹 설계 6.2.
+const NOTE_MAX = 500;
 
 // 운영자가 멈춘 협업의 사유. 조회수를 읽지 못해 멈춘 것(VIEW_COUNT_UNAVAILABLE)과 구별한다.
 export const OPERATOR_HALT_REASON = 'OPERATOR_HALT';
@@ -121,6 +125,7 @@ export class OpsService {
     private readonly drafts: DraftsService,
     private readonly deliveries: DeliveriesService,
     private readonly accounts: OperatorAccountsService,
+    private readonly conversations: ConversationsService,
   ) {}
 
   // 돈을 보관 중인 협업을 멈춘다. 등록된 정산·집계·제출 기한 작업을 취소한다.
@@ -1155,6 +1160,62 @@ export class OpsService {
           (m) =>
             `#${m.seq} ${m.createdAt.toISOString()} [${who(m.senderId)}] ${describeMessage(m)}`,
         ),
+      ],
+      warnings: [],
+    };
+  }
+
+  // 열린 대화방에 운영팀 메시지("Cora 운영팀: …" 안내 줄)를 남긴다(관리자 웹 설계 6.2, R12). 운영자는 방의 참여자가 되지 않는다.
+  // 방 행을 잠근 트랜잭션에서 상태를 보고 안내 줄과 감사 기록을 함께 남기고, 커밋된 뒤에만 두 사람에게 전한다(푸시는 MessageNotifier).
+  // 감사 기록에는 글자 수만 남긴다: 글은 메시지 행에 있고, 사용자에게 보낸 글의 사본을 다른 표에 두지 않는다. 로그에도 글을 넣지 않는다.
+  async postNote(
+    conversationId: string,
+    text: string,
+    actor: OpsActor,
+  ): Promise<OpsResult> {
+    this.assertActor(actor);
+    this.assertUuid(conversationId, '대화방');
+    const body = (text ?? '').trim();
+    const length = Array.from(body).length;
+    if (length < 1 || length > NOTE_MAX) {
+      throw new OpsError(`--text는 1자 이상 ${NOTE_MAX}자 이하여야 해요.`);
+    }
+    if (hasUnsafeControlChars(body)) {
+      throw new OpsError('--text에는 제어 문자를 쓸 수 없어요.');
+    }
+    const messageId = await this.repository.transaction(async (tx) => {
+      const room = await this.repository.lockConversation(conversationId, tx);
+      if (!room) throw new OpsError('대화방을 찾을 수 없어요.');
+      // 닫힌 방(차단)·요청 방·거절된 방에는 넣지 않는다. 두 사람이 서로 쓸 수 없는 방에 운영팀만 말하게 되기 때문이다(설계 6.3 K6).
+      if (room.status !== 'OPEN') {
+        throw new OpsError('지금은 이 대화방에 메시지를 보낼 수 없어요.');
+      }
+      const line = await this.conversations.postSystem(
+        conversationId,
+        'OPERATOR_NOTE',
+        { text: body },
+        tx,
+      );
+      await this.repository.writeAudit(
+        {
+          command: 'post-note',
+          // 제안 단계의 오퍼 방은 협업이 없어 null이다(설계 6.3 K4).
+          collaborationId: room.collaborationId,
+          operator: actor.operator.trim(),
+          operatorId: actor.operatorId ?? null,
+          reason: actor.reason.trim(),
+          detail: { conversationId, length },
+          createdAt: this.clock.now(),
+        },
+        tx,
+      );
+      return line.id;
+    });
+    // 커밋된 뒤라 실패해도 메시지는 남는다. publishCreated는 전달 실패를 던지지 않는다(다음에 방을 열면 보인다).
+    await this.conversations.publishCreated(messageId);
+    return {
+      lines: [
+        `대화방 ${conversationId}에 운영팀 메시지를 남겼어요. (${length}자)`,
       ],
       warnings: [],
     };

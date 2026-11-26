@@ -182,4 +182,13 @@ export const COMMAND_SPECS: CommandSpec[] = [
     cliOnly: true,
     flags: [{ name: 'login', kind: 'text', help: '아이디' }],
   },
+  {
+    name: 'post-note',
+    summary:
+      '열린(OPEN) 대화방에 "Cora 운영팀: …" 안내 줄을 남기고 두 사람 모두에게 푸시한다(방별 알림 끄기와 상관없이). 글은 앞뒤 공백을 지운 뒤 1~500자, 제어 문자는 쓸 수 없다. 감사 기록에는 대화방 id와 글자 수만 남는다(글은 메시지에만 있다).',
+    flags: [
+      { name: 'conversation', kind: 'uuid', help: '대화방 id' },
+      { name: 'text', kind: 'text', help: '보낼 글(1~500자)' },
+    ],
+  },
 ];

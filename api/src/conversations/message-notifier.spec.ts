@@ -173,6 +173,53 @@ describe('MessageNotifier', () => {
     expect(realtime.sent).toHaveLength(2);
   });
 
+  it('pushes an operator note to both members even when the room is muted', async () => {
+    conversations.deliveries = {
+      conversationId: ROOM,
+      status: 'OPEN',
+      deliveries: [
+        delivery(BRAND, { muted: true, isSender: false }),
+        delivery(CREATOR, { isSender: false }),
+      ],
+    };
+    await notifier.onCreated(
+      event({
+        senderId: null,
+        kind: 'SYSTEM',
+        systemCode: 'OPERATOR_NOTE',
+        systemParams: { text: '두 분 모두 확인 부탁드려요.' },
+      }),
+    );
+    expect(realtime.sent).toHaveLength(2);
+    // 글 본문은 푸시에 싣지 않는다. 방의 알림 끄기는 무시한다(설계 Q4).
+    const operatorPush = (userId: string, role: 'BRAND' | 'CREATOR') => ({
+      userId,
+      role,
+      kind: 'MESSAGE',
+      params: { preview: 'Cora 운영팀이 메시지를 보냈어요.' },
+      actor: { userId: '', name: 'Cora 운영팀', photoPath: null },
+      target: { kind: 'CONVERSATION', id: ROOM },
+      roomMuted: false,
+    });
+    expect(notifications.sent).toEqual(
+      expect.arrayContaining([
+        operatorPush(BRAND, 'BRAND'),
+        operatorPush(CREATOR, 'CREATOR'),
+      ]),
+    );
+    expect(notifications.sent).toHaveLength(2);
+  });
+
+  it('does not push other system lines', async () => {
+    for (const systemCode of ['OFFER_SENT', 'TERMS_AGREED', 'DROPPED']) {
+      await notifier.onCreated(
+        event({ senderId: null, kind: 'SYSTEM', systemCode }),
+      );
+    }
+    expect(notifications.sent).toHaveLength(0);
+    expect(realtime.sent).toHaveLength(6);
+  });
+
   it('does not push the first message of a message request that is not accepted yet', async () => {
     conversations.deliveries = {
       conversationId: ROOM,

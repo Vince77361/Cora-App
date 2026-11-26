@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   Collaboration,
   Conversation,
+  ConversationStatus,
   DeliveryConfirmation,
   Message,
   OpsAuditLog,
@@ -135,6 +136,27 @@ export class OpsRepository {
       select: { collaborationId: true },
     });
     return room?.collaborationId ?? null;
+  }
+
+  // 운영팀 메시지를 넣기 전에 방 행을 잠그고 상태를 읽는다. 잠근 채로 상태를 보고 안내 줄을 넣어야, 그사이 차단으로 닫힌 방에
+  // 줄이 들어가지 않는다(안내 줄 쓰기 자체는 열린 방 조건을 보지 않는다). 지워진 방은 없는 것이라 null이다.
+  async lockConversation(
+    conversationId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<{
+    status: ConversationStatus;
+    collaborationId: string | null;
+  } | null> {
+    const rows = await tx.$queryRaw<
+      { status: ConversationStatus; collaboration_id: string | null }[]
+    >`
+      SELECT status, collaboration_id FROM conversations
+      WHERE id = ${conversationId}::uuid AND deleted_at IS NULL
+      FOR UPDATE`;
+    const row = rows[0];
+    return row
+      ? { status: row.status, collaborationId: row.collaboration_id }
+      : null;
   }
 
   // 크리에이터 프로필의 소개 또는 블로그 아이디를 null로 쓴다. 지워진 프로필은 없는 것이라 null을 돌려준다.

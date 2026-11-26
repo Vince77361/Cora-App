@@ -19,6 +19,7 @@ export type SecurityEvent =
   | 'ADMIN_LOGIN'
   | 'ADMIN_LOGOUT'
   // ADMIN_DENIED reason: IP | ROLE | CSRF | SESSION | STEP_UP(돈 명령의 확인 코드가 없거나 틀리거나 이미 쓴 것)
+  //   | MEDIATE(신고·멈춤·이의가 없는 대화방을 관리자 웹에서 열려고 함)
   | 'ADMIN_DENIED'
   // 처음 설정(설정 코드 → TOTP → 암호). reason: START | FINISH | BAD_SETUP
   | 'ADMIN_SETUP';

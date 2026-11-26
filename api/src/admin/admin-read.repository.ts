@@ -464,6 +464,58 @@ export class AdminReadRepository {
     return room?.id ?? null;
   }
 
+  // 관리자 웹이 이 대화방을 읽고 운영팀 메시지를 보낼 수 있는가(설계 6.2, R13). 아래 중 하나면 참이다.
+  // - 그 방에 걸린 신고, 또는 방의 두 사람(conversation_members, 설계 6.3 K2) 중 한 사람에게 걸린 신고(처리 여부 무관)
+  // - 방의 협업이 HALTED
+  // - 방의 협업의 정산이 DISPUTED
+  // 방의 협업은 방의 collaboration_id, 또는 같은 오퍼로 생긴 협업이다(수락된 오퍼 방, K1). 제안 단계의 오퍼 방은 협업이 없어
+  // 신고로만 열린다(K5). 없는 방·지워진 방은 거짓이다(있는지 드러내지 않게 부르는 쪽이 같은 403으로 답한다).
+  // (가) 묶음이 방과 협업의 연결이나 신고 대상 종류를 바꾸면 이 질의만 고친다(K1·K5).
+  async canMediate(conversationId: string): Promise<boolean> {
+    const room = await this.prisma.conversation.findFirst({
+      where: { id: conversationId, deletedAt: null },
+      select: {
+        collaborationId: true,
+        offerId: true,
+        // 방을 나간 사람의 행(deleted_at)도 그 방의 사람이다: 신고된 뒤 나갔어도 중재할 수 있게 거르지 않는다.
+        members: { select: { userId: true } },
+      },
+    });
+    if (!room) return false;
+    const reports = await this.prisma.report.count({
+      where: {
+        deletedAt: null,
+        OR: [
+          { targetKind: 'CONVERSATION', targetId: conversationId },
+          {
+            targetKind: 'USER',
+            targetId: { in: room.members.map((m) => m.userId) },
+          },
+        ],
+      },
+    });
+    if (reports > 0) return true;
+    const owners: Prisma.CollaborationWhereInput[] = [
+      ...(room.collaborationId === null ? [] : [{ id: room.collaborationId }]),
+      ...(room.offerId === null ? [] : [{ offerId: room.offerId }]),
+    ];
+    if (owners.length === 0) return false;
+    const troubled = await this.prisma.collaboration.count({
+      where: {
+        OR: owners,
+        AND: {
+          OR: [
+            { stage: 'HALTED' },
+            {
+              settlement: { is: { status: 'DISPUTED', deletedAt: null } },
+            },
+          ],
+        },
+      },
+    });
+    return troubled > 0;
+  }
+
   private async collaborationsByIds(
     ids: string[],
   ): Promise<CollaborationRecord[]> {

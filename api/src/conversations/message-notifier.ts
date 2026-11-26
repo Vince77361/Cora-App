@@ -12,12 +12,18 @@ import { MessageCreated, MessageEvents } from './message-events';
 
 const SHUTDOWN_WAIT_MS = 3_000;
 
+// 운영팀 메시지의 푸시. 글 본문은 싣지 않고(잠금 화면에 보이지 않게) 운영자 이름 대신 "Cora 운영팀"으로 보낸다(설계 6.2 [제안]).
+export const OPERATOR_NOTE_PUSH_NAME = 'Cora 운영팀';
+export const OPERATOR_NOTE_PUSH_PREVIEW = 'Cora 운영팀이 메시지를 보냈어요.';
+
 // 저장된 메시지(안내 줄 포함)를 두 가지로 전한다.
 // 1) 참가자 둘의 화면에 message.created를 밀어 준다(받는 사람 기준으로 mine을 맞춰 따로 보낸다). 방에 없는 사람에게는 가지 않는다.
 // 2) 보낸 사람이 아닌 쪽이 앱에 연결돼 있지 않으면 푸시를 한다. 푸시는 NotificationsService.notify({ kind: 'MESSAGE', roomMuted })를 지난다:
 //    대화 메시지 스위치와 방의 알림 끄기가 둘 다 허용해야 나가고, 알림함에는 남지 않는다.
 // 푸시를 하지 않는 경우: 안내 줄(조건·계약 사건의 알림은 협업 알림이 따로 보내서 같은 일로 두 번 울리지 않게 한다),
 // 아직 수락하지 않은 메시지 요청의 첫 메시지(MESSAGE_REQUEST가 이미 갔다).
+// 예외: 운영팀 메시지(OPERATOR_NOTE) 안내 줄은 두 사람 모두에게 푸시한다(운영팀 연락은 놓치면 안 된다, 관리자 웹 설계 6.2).
+// 제안 단계 방은 협업이 없으므로 협업 id가 아니라 안내 줄의 코드만 보고 가른다.
 @Injectable()
 export class MessageNotifier implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(MessageNotifier.name);
@@ -85,6 +91,23 @@ export class MessageNotifier implements OnModuleInit, OnModuleDestroy {
           .catch((error: unknown) => this.warn('실시간 전달', error)),
       ),
     );
+    if (
+      event.message.kind === 'SYSTEM' &&
+      event.message.systemCode === 'OPERATOR_NOTE'
+    ) {
+      await Promise.all(
+        deliveries.map((delivery) =>
+          this.push(conversationId, null, {
+            ...delivery,
+            preview: OPERATOR_NOTE_PUSH_PREVIEW,
+            senderName: () => Promise.resolve(OPERATOR_NOTE_PUSH_NAME),
+            // 설계 Q4: 방별 알림 끄기를 무시한다. 소유자가 반대하면 이 줄을 지운다(delivery.muted를 그대로 쓴다).
+            muted: false,
+          }),
+        ),
+      );
+      return;
+    }
     if (event.message.kind === 'SYSTEM' || delivered.status === 'REQUESTED') {
       return;
     }

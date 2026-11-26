@@ -56,6 +56,18 @@ export function webCommandsFor(
     }));
 }
 
+// 역할 표로 이 명령을 실행할 수 있는지 보고, 아니면 403과 보안 로그를 남긴다. 대화 전용 경로(Task 8)는 열람 조건을 보기 전에
+// 이것을 먼저 불러, 권한 없는 사람이 방의 사정(신고·분쟁이 있는지)을 응답 차이로 알 수 없게 한다.
+export function assertRoleCanRun(operator: AdminOperator, name: string): void {
+  if (canRun(operator.role, name)) return;
+  securityLog('ADMIN_DENIED', {
+    userId: operator.id,
+    result: 'DENIED',
+    reason: 'ROLE',
+  });
+  throw new AppError('FORBIDDEN', ROLE_DENIED_MESSAGE);
+}
+
 // 관리자 웹의 운영 명령 실행(설계 3.7~3.9). 새 돈 규칙을 만들지 않고 명령줄과 같은 parseOpsArgs → OpsRunner.execute를 부른다(R9).
 // 여기서 더하는 것은 웹만의 문: 명령 확인 → 역할 → 값 이름 → (돈 명령) 확인 코드 → 명령줄 조립이다.
 // Task 8(대화 보기 show-conversation, 운영팀 메시지 post-note)은 열람 조건을 확인한 전용 경로에서 run을 그대로 부른다
@@ -99,14 +111,7 @@ export class AdminCommandsService {
     if (!spec || spec.cliOnly) {
       throw new AppError('NOT_FOUND', COMMAND_NOT_FOUND_MESSAGE);
     }
-    if (!canRun(operator.role, spec.name)) {
-      securityLog('ADMIN_DENIED', {
-        userId: operator.id,
-        result: 'DENIED',
-        reason: 'ROLE',
-      });
-      throw new AppError('FORBIDDEN', ROLE_DENIED_MESSAGE);
-    }
+    assertRoleCanRun(operator, spec.name);
 
     // values의 키는 그 명령의 플래그 이름만 된다. operator·reason·operator-id처럼 명령줄에서 뜻이 있는 이름을 값으로 끼워
     // 실행한 사람이나 사유를 바꾸지 못하게 한다(실행한 사람은 세션의 운영자, 사유는 본문의 reason뿐이다).

@@ -158,6 +158,12 @@ export class OpsRunner {
         return this.service.disableOperator(v.login as string, actor);
       case 'operator-reset':
         return this.service.resetOperator(v.login as string, actor);
+      case 'post-note':
+        return this.service.postNote(
+          v.conversation as string,
+          v.text as string,
+          actor,
+        );
       default:
         return Promise.reject(
           new OpsError(`모르는 명령이에요: ${command.spec.name}`),

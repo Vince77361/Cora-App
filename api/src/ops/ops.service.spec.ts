@@ -26,6 +26,7 @@ const service = new OpsService(
   trap as never,
   trap as never,
   trap as never,
+  trap as never,
 );
 
 describe('OpsService input checks', () => {
@@ -105,6 +106,23 @@ describe('OpsService input checks', () => {
         reason: ' ',
       }),
     ).rejects.toBeInstanceOf(OpsError);
+  });
+
+  it('refuses an operator note without operator and reason, with an empty, over-long or control-character text before touching anything', async () => {
+    await expect(
+      service.postNote(ID, '안내', { operator: '', reason: '확인' }),
+    ).rejects.toBeInstanceOf(OpsError);
+    await expect(service.postNote('abc', '안내', actor)).rejects.toThrow(
+      /id 형식/,
+    );
+    await expect(service.postNote(ID, '   ', actor)).rejects.toThrow(/1자/);
+    // 글자 수는 코드 포인트로 센다: 이모지 500개는 받고 501개는 거절한다.
+    await expect(service.postNote(ID, '😀'.repeat(501), actor)).rejects.toThrow(
+      /500자/,
+    );
+    await expect(service.postNote(ID, '안내\u0000', actor)).rejects.toThrow(
+      /제어 문자/,
+    );
   });
 
   it('refuses the operator account commands without operator and reason before touching anything', async () => {
