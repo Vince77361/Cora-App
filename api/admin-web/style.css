@@ -1,0 +1,383 @@
+/*
+ * 관리자 웹 공통 스타일(설계 2장 R1 세부).
+ * 색은 앱 토큰(app/lib/core/theme/cora_colors.dart의 CoraColors.light/dark) 값만 옮겨 적는다. 다른 색을 쓰지 않는다.
+ * 모양은 표·버튼·대화 상자 세 가지뿐이다(디자이너 손은 나중). 데스크톱 1024px 이상 기준.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* CoraColors.light */
+  --color-background: #ffffff;
+  --color-text: #17181c;
+  --color-text-secondary: #5c6068;
+  --color-accent: #c6ff3d;
+  --color-on-accent: #1f2a00;
+  --color-surface: #f8f9fa;
+  --color-surface-selected: #e3e5e9;
+  --color-on-surface-selected: #17181c;
+  --color-surface-muted: #f2f3f5;
+  --color-on-surface-muted: #17181c;
+  --color-line: #e6e8eb;
+  --color-primary-action: #c6ff3d;
+  --color-on-primary-action: #1f2a00;
+  --color-scrim: #17181c;
+
+  /* CoraRadius(cora_shapes.dart) */
+  --radius-sm: 14px;
+  --radius-field: 20px;
+  --radius-panel: 22px;
+  --radius-pill: 999px;
+
+  --font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+    "Noto Sans KR", "Malgun Gothic", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* CoraColors.dark. 시스템 설정(prefers-color-scheme)을 따른다. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background: #0f1012;
+    --color-text: #f2f3f5;
+    --color-text-secondary: #a0a4ad;
+    --color-accent: #c6ff3d;
+    --color-on-accent: #1f2a00;
+    --color-surface: #1c1e22;
+    --color-surface-selected: #f2f3f5;
+    --color-on-surface-selected: #0f1012;
+    --color-surface-muted: #f2f3f5;
+    --color-on-surface-muted: #17181c;
+    --color-line: #2a2d33;
+    --color-primary-action: #f2f3f5;
+    --color-on-primary-action: #17181c;
+    --color-scrim: #000000;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+body {
+  min-width: 1024px;
+}
+
+a {
+  color: inherit;
+}
+
+/* 키보드로 옮겨 다닐 때 지금 위치가 보여야 한다. 앱의 focusRing은 다크에서 안 보여 글자색을 쓴다. */
+:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0 0 12px;
+  line-height: 1.3;
+}
+
+h1 {
+  font-size: 22px;
+}
+
+h2 {
+  font-size: 18px;
+}
+
+.secondary {
+  color: var(--color-text-secondary);
+}
+
+pre,
+code {
+  font-family: var(--font-mono);
+}
+
+pre {
+  margin: 0;
+  padding: 16px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+}
+
+/* ---------- 버튼 ---------- */
+
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 18px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+button:hover:not(:disabled),
+.button:hover {
+  background: var(--color-surface-selected);
+  color: var(--color-on-surface-selected);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+button.primary,
+.button.primary {
+  color: var(--color-on-primary-action);
+  background: var(--color-primary-action);
+  border-color: var(--color-primary-action);
+}
+
+button.primary:hover:not(:disabled),
+.button.primary:hover {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+}
+
+/* ---------- 입력 칸(폼) ---------- */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.field .hint {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+input,
+textarea,
+select {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-background);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-field);
+}
+
+textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+/* 오류·안내 문구. 앱 토큰에 경고색이 없어 굵은 글자와 테두리로만 가른다. */
+.notice {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  font-weight: 600;
+  background: var(--color-surface);
+  border: 1px solid var(--color-text);
+  border-radius: var(--radius-sm);
+}
+
+.notice:empty {
+  display: none;
+}
+
+/* ---------- 표 ---------- */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--color-line);
+}
+
+th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  background: var(--color-surface);
+}
+
+tbody tr:hover {
+  background: var(--color-surface);
+}
+
+/* ---------- 대화 상자 ---------- */
+
+dialog {
+  width: min(560px, calc(100vw - 48px));
+  padding: 24px;
+  color: var(--color-text);
+  background: var(--color-background);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+}
+
+dialog::backdrop {
+  background: color-mix(in srgb, var(--color-scrim) 48%, transparent);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+/* ---------- 로그인·처음 설정 화면 ---------- */
+
+.auth-page {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 96px 24px;
+}
+
+.auth-card {
+  width: 420px;
+  padding: 32px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+}
+
+.auth-card .brand {
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.auth-card button[type="submit"] {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.auth-card .links {
+  margin-top: 20px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.secret-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.secret-row code {
+  flex: 1;
+  padding: 10px 14px;
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  word-break: break-all;
+  background: var(--color-background);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+}
+
+/* ---------- 공통 틀(index.html) ---------- */
+
+.shell-header {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 0 32px;
+  min-height: 64px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.shell-header .brand {
+  font-weight: 700;
+}
+
+.shell-nav {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+}
+
+.shell-nav a {
+  padding: 8px 14px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  border-radius: var(--radius-pill);
+}
+
+.shell-nav a:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.shell-nav a[aria-current="page"] {
+  color: var(--color-on-surface-selected);
+  background: var(--color-surface-selected);
+}
+
+.shell-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.shell-user .role {
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border-radius: var(--radius-pill);
+}
+
+.shell-main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 32px;
+}
+
+.shell-status {
+  margin: 16px 32px 0;
+}

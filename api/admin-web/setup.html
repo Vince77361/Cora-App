@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>처음 설정 · Cora 관리자</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./setup.js"></script>
+  </head>
+  <body>
+    <!--
+      W2 처음 설정(설계 3.3·4장). 소유자가 CLI(operator-add)로 준 설정 코드로 시작한다.
+      1) 아이디 + 설정 코드 → 2) 서버가 한 번만 주는 TOTP 키를 인증 앱에 넣음 → 3) 새 암호 + 첫 코드.
+      설정 코드는 입력 칸으로만 받고 주소에 넣지 않는다.
+    -->
+    <main class="auth-page">
+      <section class="auth-card" aria-labelledby="setup-title">
+        <p class="brand">Cora 관리자</p>
+        <h1 id="setup-title">처음 설정</h1>
+        <p class="notice" id="setup-error" role="alert"></p>
+
+        <form id="setup-start-form" method="post" novalidate>
+          <div class="field">
+            <label for="setup-login">아이디</label>
+            <input id="setup-login" name="login" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40" required autofocus />
+          </div>
+          <div class="field">
+            <label for="setup-code">설정 코드</label>
+            <input id="setup-code" name="setupCode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" required />
+          </div>
+          <button class="primary" type="submit" id="setup-start-submit">다음</button>
+        </form>
+
+        <form id="setup-finish-form" method="post" novalidate hidden>
+          <div class="field">
+            <span class="field-title"><strong>인증 앱 설정 키</strong></span>
+            <div class="secret-row">
+              <code id="setup-secret"></code>
+              <button type="button" id="setup-copy">복사</button>
+            </div>
+            <p class="hint">인증 앱에 '설정 키 직접 입력'으로 넣어 주세요.</p>
+            <p class="hint" id="setup-copy-status" role="status"></p>
+          </div>
+          <!-- 비밀번호 관리자가 새 암호를 이 아이디로 저장하게 한다(화면에는 보이지 않는다). -->
+          <input id="setup-finish-login" name="username" type="text" autocomplete="username" hidden readonly />
+          <div class="field">
+            <label for="setup-password">새 암호</label>
+            <input id="setup-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required />
+            <span class="hint">12자 이상</span>
+          </div>
+          <div class="field">
+            <label for="setup-password-again">새 암호 확인</label>
+            <input id="setup-password-again" name="passwordAgain" type="password" autocomplete="new-password" minlength="12" maxlength="128" required />
+          </div>
+          <div class="field">
+            <label for="setup-first-code">인증 코드</label>
+            <input id="setup-first-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+            <span class="hint">인증 앱에 보이는 6자리</span>
+          </div>
+          <button class="primary" type="submit" id="setup-finish-submit">설정 마치기</button>
+        </form>
+
+        <div id="setup-done" hidden>
+          <p>설정을 마쳤어요. 새 암호와 인증 코드로 로그인해 주세요.</p>
+          <a class="button primary" href="./login.html">로그인</a>
+        </div>
+
+        <p class="links" id="setup-links"><a href="./login.html">로그인 화면으로</a></p>
+      </section>
+    </main>
+  </body>
+</html>
