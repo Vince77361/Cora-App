@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { OperatorRole } from '@prisma/client';
+import { Operator, OperatorRole } from '@prisma/client';
 import { Clock } from '../common/clock';
 import { SecretBox } from '../common/crypto/secret-box';
 import { AppError } from '../common/errors/app-error';
@@ -9,6 +9,7 @@ import {
   newOpaqueToken,
   newTotpSecret,
   sha256Hex,
+  TotpResult,
   verifyPassword,
   verifyTotp,
 } from './operator-credentials';
@@ -102,13 +103,12 @@ export class OperatorAuthService {
       throw this.loginDenied('LOCKED', op.id);
     }
 
-    const secret = this.openSecret(op.totpSecretSealed!);
-    // DB의 bigint를 verifyTotp가 받는 number로 바꾼다(칸 번호는 Number 안전 범위 안이다).
-    const lastStep = op.totpLastStep === null ? null : Number(op.totpLastStep);
-    const totp =
-      secret === null
-        ? { ok: false as const }
-        : verifyTotp(secret, input.code, now, lastStep);
+    const { secret, lastStep, totp } = this.checkFreshCode(
+      op.totpSecretSealed!,
+      op.totpLastStep,
+      input.code,
+      now,
+    );
     if (!passwordOk || !totp.ok) {
       await this.operators.recordFailure(op.id, now);
       // 이미 쓴 칸의 코드였는지는 로그에서 공격을 알아보려고 따로 적는다(응답은 같다).
@@ -217,6 +217,45 @@ export class OperatorAuthService {
     });
   }
 
+  // 돈 명령의 확인 단계(설계 3.8 3단계): 세션과 별도로 인증 앱의 새 코드를 한 번 더 받는다.
+  // 로그인과 같은 비밀값·같은 마지막 칸(totp_last_step)을 쓰므로 로그인에 쓴 코드나 앞서 확인에 쓴 코드는 거절된다.
+  // 틀린 코드는 로그인 실패와 같은 횟수로 세고 같은 잠금에 걸린다. 세션을 훔친 사람이 6자리를 차례로 대입해
+  // 돈을 움직이지 못하게 하려는 것이다(잠긴 동안에는 맞는 코드도 거절하고 횟수를 늘리지 않는다).
+  // 코드는 어떤 로그에도 넣지 않는다. 결과만 돌려주고 응답 문구는 부르는 쪽이 정한다.
+  async verifyStepUp(
+    operatorId: string,
+    code: string | undefined,
+  ): Promise<boolean> {
+    const now = this.clock.now();
+    const op = await this.operators.findById(operatorId);
+    if (
+      op === null ||
+      op.disabledAt !== null ||
+      op.deletedAt !== null ||
+      op.totpSecretSealed === null
+    ) {
+      return this.stepUpDenied(operatorId);
+    }
+    if (op.lockedUntil !== null && op.lockedUntil > now) {
+      return this.stepUpDenied(op.id);
+    }
+    // 코드를 아예 보내지 않은 요청은 대입 시도가 아니라(웹이 확인 단계를 건너뛴 것) 횟수에 넣지 않는다.
+    if (code === undefined) return this.stepUpDenied(op.id);
+    const { totp } = this.checkFreshCode(
+      op.totpSecretSealed,
+      op.totpLastStep,
+      code,
+      now,
+    );
+    // 같은 코드로 두 요청이 동시에 와도 칸 저장은 하나만 된다(로그인과 같은 조건부 갱신).
+    if (!totp.ok || !(await this.operators.setTotpStep(op.id, totp.step))) {
+      await this.operators.recordFailure(op.id, now);
+      return this.stepUpDenied(op.id);
+    }
+    if (op.failedCount > 0) await this.operators.clearFailures(op.id);
+    return true;
+  }
+
   // 쿠키 토큰으로 살아 있는 세션을 찾는다. 끝났거나(로그아웃·끄기·재설정) 유휴 30분·절대 8시간이 지났거나
   // 계정이 꺼졌으면 null이다. 로그는 이유를 아는 가드가 남긴다.
   async findLiveSession(token: string): Promise<LiveSession | null> {
@@ -257,6 +296,31 @@ export class OperatorAuthService {
       userId: session.operator.id,
       result: 'ALLOWED',
     });
+  }
+
+  // 로그인과 확인 단계가 같이 쓰는 코드 확인: 봉인을 열고, 마지막으로 받은 칸보다 뒤의 칸에서 맞는 코드인지 본다.
+  // 봉인을 열 수 없으면 실패로 다룬다(openSecret 참고).
+  private checkFreshCode(
+    sealed: string,
+    totpLastStep: Operator['totpLastStep'],
+    code: string,
+    now: Date,
+  ): { secret: string | null; lastStep: number | null; totp: TotpResult } {
+    const secret = this.openSecret(sealed);
+    // DB의 bigint를 verifyTotp가 받는 number로 바꾼다(칸 번호는 Number 안전 범위 안이다).
+    const lastStep = totpLastStep === null ? null : Number(totpLastStep);
+    const totp: TotpResult =
+      secret === null ? { ok: false } : verifyTotp(secret, code, now, lastStep);
+    return { secret, lastStep, totp };
+  }
+
+  private stepUpDenied(operatorId: string): false {
+    securityLog('ADMIN_DENIED', {
+      userId: operatorId,
+      result: 'DENIED',
+      reason: 'STEP_UP',
+    });
+    return false;
   }
 
   // 키가 바뀌었거나 값이 망가져 열 수 없으면 로그인 실패로 다룬다. 500으로 답하면 암호가 맞았다는 것이 드러난다.

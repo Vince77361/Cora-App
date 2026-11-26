@@ -343,4 +343,86 @@ describe('OperatorAuthService', () => {
     expect(await service.findLiveSession(off)).toBeNull();
     expect(await service.findLiveSession('not-a-token')).toBeNull();
   });
+
+  describe('verifyStepUp', () => {
+    it('accepts a fresh code once and remembers its step', async () => {
+      const { op, secret } = await readyOperator();
+      clock.advance(30_000);
+      const code = codeNow(secret);
+      expect(await service.verifyStepUp(op.id, code)).toBe(true);
+      expect(op.totpLastStep).toBe(BigInt(stepOf(clock.now())));
+      // 같은 코드는 한 번만 된다.
+      expect(await service.verifyStepUp(op.id, code)).toBe(false);
+    });
+
+    it('rejects the code that was used to log in', async () => {
+      const { op, secret } = await readyOperator();
+      const code = codeNow(secret);
+      await service.login({ login: 'ops.kim', password: PASSWORD, code }, IP);
+      expect(await service.verifyStepUp(op.id, code)).toBe(false);
+      expect(op.failedCount).toBe(1);
+    });
+
+    it('rejects a missing, wrong or malformed code and counts only real attempts', async () => {
+      const { op, secret } = await readyOperator();
+      expect(await service.verifyStepUp(op.id, undefined)).toBe(false);
+      expect(op.failedCount).toBe(0);
+      const wrong = codeNow(secret) === '000000' ? '111111' : '000000';
+      expect(await service.verifyStepUp(op.id, wrong)).toBe(false);
+      expect(await service.verifyStepUp(op.id, 'abcdef')).toBe(false);
+      expect(op.failedCount).toBe(2);
+      expect(op.totpLastStep).toBeNull();
+    });
+
+    it('locks after five wrong codes like the login and refuses even a good code while locked', async () => {
+      const { op, secret } = await readyOperator();
+      const wrong = codeNow(secret) === '000000' ? '111111' : '000000';
+      for (let i = 0; i < 5; i++) {
+        expect(await service.verifyStepUp(op.id, wrong)).toBe(false);
+      }
+      const lockedUntil = new Date(T0.getTime() + 15 * 60_000);
+      expect(op).toMatchObject({ failedCount: 5, lockedUntil });
+      clock.advance(60_000);
+      expect(await service.verifyStepUp(op.id, codeNow(secret))).toBe(false);
+      // 잠긴 동안에는 횟수·잠금 시각을 늘리지 않고 칸도 쓰지 않는다.
+      expect(op).toMatchObject({ failedCount: 5, lockedUntil });
+      expect(op.totpLastStep).toBeNull();
+
+      clock.set(new Date(lockedUntil.getTime() + 1));
+      expect(await service.verifyStepUp(op.id, codeNow(secret))).toBe(true);
+      expect(op).toMatchObject({ failedCount: 0, lockedUntil: null });
+    });
+
+    it('refuses a disabled, unknown or not yet set up operator', async () => {
+      const { op, secret } = await readyOperator();
+      op.disabledAt = T0;
+      expect(await service.verifyStepUp(op.id, codeNow(secret))).toBe(false);
+      expect(await service.verifyStepUp('no-such-id', '123456')).toBe(false);
+      const fresh = await readyOperator('ops.new');
+      fresh.op.totpSecretSealed = null;
+      expect(
+        await service.verifyStepUp(fresh.op.id, codeNow(fresh.secret)),
+      ).toBe(false);
+    });
+
+    it('logs a refused step-up without the code', async () => {
+      const warns: string[] = [];
+      jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation((m: unknown) => void warns.push(String(m)));
+      const { op, secret } = await readyOperator();
+      const code = codeNow(secret);
+      await service.login({ login: 'ops.kim', password: PASSWORD, code }, IP);
+      await service.verifyStepUp(op.id, code);
+      const denied = warns.filter((w) => w.includes('"STEP_UP"'));
+      expect(denied).toHaveLength(1);
+      expect(JSON.parse(denied[0])).toMatchObject({
+        event: 'ADMIN_DENIED',
+        userId: op.id,
+        result: 'DENIED',
+        reason: 'STEP_UP',
+      });
+      expect(warns.join('\n')).not.toContain(code);
+    });
+  });
 });

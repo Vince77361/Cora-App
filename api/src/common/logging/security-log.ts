@@ -18,7 +18,7 @@ export type SecurityEvent =
   // ADMIN_LOGIN reason: BAD_CREDENTIALS | LOCKED | TOTP_REUSED
   | 'ADMIN_LOGIN'
   | 'ADMIN_LOGOUT'
-  // ADMIN_DENIED reason: IP | ROLE | CSRF | SESSION
+  // ADMIN_DENIED reason: IP | ROLE | CSRF | SESSION | STEP_UP(돈 명령의 확인 코드가 없거나 틀리거나 이미 쓴 것)
   | 'ADMIN_DENIED'
   // 처음 설정(설정 코드 → TOTP → 암호). reason: START | FINISH | BAD_SETUP
   | 'ADMIN_SETUP';

@@ -4,6 +4,8 @@ import { SecretBox } from '../common/crypto/secret-box';
 import { Env } from '../config/env';
 import { OpsModule } from '../ops/ops.module';
 import { AdminAuthController } from './admin-auth.controller';
+import { AdminCommandsController } from './admin-commands.controller';
+import { AdminCommandsService } from './admin-commands.service';
 import { AdminHeaderGuard } from './admin-header.guard';
 import { parseAllowedIps } from './admin-ip';
 import { ADMIN_ALLOWED_IPS, AdminIpGuard } from './admin-ip.guard';
@@ -21,6 +23,7 @@ import { ADMIN_TOTP_BOX, OperatorAuthService } from './operator-auth.service';
 export const ADMIN_CONTROLLERS: Type<unknown>[] = [
   AdminAuthController,
   AdminReadController,
+  AdminCommandsController,
 ];
 
 // register는 모듈을 정의하는 시점(AppModule import)에 불리므로 검증 전 process.env를 받는다.
@@ -58,7 +61,7 @@ export class AdminModule {
     });
     return {
       module: AdminModule,
-      // OpsModule: 협업 상세의 show(OpsRunner). AdminModule → OpsModule → OperatorAccountsModule 한 방향이다.
+      // OpsModule: 협업 상세의 show와 명령 실행(OpsRunner). AdminModule → OpsModule → OperatorAccountsModule 한 방향이다.
       imports: [OperatorAccountsModule, OpsModule],
       controllers: [...ADMIN_CONTROLLERS],
       providers: [
@@ -71,6 +74,7 @@ export class AdminModule {
         OperatorAuthService,
         AdminReadRepository,
         AdminReadService,
+        AdminCommandsService,
         AdminIpGuard,
         AdminHeaderGuard,
         AdminSessionGuard,
