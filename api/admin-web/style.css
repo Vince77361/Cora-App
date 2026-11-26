@@ -549,3 +549,40 @@ pre.warning {
   font-weight: 600;
   border-color: var(--color-text);
 }
+
+/* 신고 목록(W6)의 미처리/처리됨 탭. 위쪽 메뉴와 같은 모양. */
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+.tabs a {
+  padding: 8px 14px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+}
+
+.tabs a:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.tabs a[aria-current="page"] {
+  color: var(--color-on-surface-selected);
+  background: var(--color-surface-selected);
+}
+
+/* 대화 메시지·신고자 글: 사용자가 쓴 줄바꿈을 그대로 보이고 긴 낱말은 칸 안에서 끊는다. */
+.message-text,
+.report-detail {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.conversation-header {
+  overflow-wrap: anywhere;
+}

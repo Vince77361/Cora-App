@@ -32,12 +32,12 @@ export const ROUTES = [
     title: '협업',
     view: './views/collaboration.js',
   },
-  { pattern: /^\/reports$/, menu: 'reports', title: '신고', view: null },
+  { pattern: /^\/reports$/, menu: 'reports', title: '신고', view: './views/reports.js' },
   {
     pattern: new RegExp(`^/conversations/${UUID}$`),
     menu: 'reports',
     title: '대화 보기',
-    view: null,
+    view: './views/conversation.js',
   },
   { pattern: /^\/audit$/, menu: 'audit', title: '감사 기록', view: './views/audit.js' },
 ];
