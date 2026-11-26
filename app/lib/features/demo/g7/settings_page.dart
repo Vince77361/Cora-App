@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../demo_role.dart';
+import '../shared/demo_delivery.dart';
 import '../shared/demo_ui.dart';
 import 'g7_ui.dart';
 
@@ -83,6 +84,8 @@ class SettingsPage extends StatelessWidget {
         if (file != 'NLogin.dc.html') return demoGo(context, file);
         // 로그아웃하면 역할도 비운다. 다음 로그인에서 A1이 다시 고르게 한다.
         demoRole.value = null;
+        // 역할과 함께 그 역할이 고른 납품일도 비운다.
+        resetDemoDelivery();
         demoReset(context, file);
       },
       child: Padding(

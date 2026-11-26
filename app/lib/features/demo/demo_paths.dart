@@ -172,6 +172,10 @@ abstract final class DemoPaths {
   /// C2 미가입 계정에 연락 (`NOutreach.dc.html`)
   static const outreach = '/outreach';
 
+  /// S19 사장님 협업 진행 (`NStoreCollab.dc.html` — 캔버스 파일이 없는 시연 전용 이름).
+  /// 11/23 회의 (가) 설계 4.6의 사장님 화면(납품 확인)이다. 실제 앱 `StoreCollaborationPage`를 시연 모양으로 옮겼다.
+  static const storeCollab = '/store-collab';
+
   /// 모든 화면 경로. 화면 전체를 도는 테스트가 쓴다.
   static const List<String> all = [
     login,
@@ -220,6 +224,7 @@ abstract final class DemoPaths {
     help,
     directory,
     outreach,
+    storeCollab,
   ];
 
   /// artifact 링크(`NSettings.dc.html`, `DarkNSettings.dc.html`)를 경로로 바꾼다.
@@ -287,5 +292,7 @@ abstract final class DemoPaths {
     'NCounter': counter,
     'NDirectory': directory,
     'NOutreach': outreach,
+    // 캔버스 파일이 없는 시연 전용 화면.
+    'NStoreCollab': storeCollab,
   };
 }

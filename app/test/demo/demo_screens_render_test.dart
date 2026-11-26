@@ -4,6 +4,7 @@ import 'package:cora/core/theme/cora_theme.dart';
 import 'package:cora/features/demo/demo_paths.dart';
 import 'package:cora/features/demo/demo_role.dart';
 import 'package:cora/features/demo/demo_router.dart';
+import 'package:cora/features/demo/shared/demo_delivery.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,7 +22,11 @@ Future<void> _loadFonts() async {
 void main() {
   final shots = Platform.environment['SHOTS'] == '1';
   setUpAll(_loadFonts);
-  setUp(() => demoRole.value = null);
+  setUp(() {
+    demoRole.value = null;
+    // 고른 납품일도 전역 값이라 처음으로 돌린다.
+    resetDemoDelivery();
+  });
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
     for (final path in DemoPaths.all) {
       testWidgets('${mode.name} $path renders', (tester) async {

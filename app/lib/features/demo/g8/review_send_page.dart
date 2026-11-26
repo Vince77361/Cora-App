@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../offer_terms/presentation/offer_terms_text.dart';
+import '../../offer_terms/presentation/pages/review_send_page.dart' as real;
+import '../../offer_terms/presentation/widgets/delivery_date_sheet.dart';
 import '../demo_role.dart';
+import '../shared/demo_delivery.dart';
 import '../shared/demo_ui.dart';
 import 'g8_common.dart';
 
@@ -90,7 +94,7 @@ class ReviewSendPage extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      for (var i = 0; i < rows.length; i++)
+                      for (var i = 0; i < rows.length; i++) ...[
                         G8KeyValueRow(
                           pal: pal,
                           term: rows[i].$1,
@@ -98,6 +102,11 @@ class ReviewSendPage extends StatelessWidget {
                           first: i == 0,
                           bold: i == rows.length - 1,
                         ),
+                        // 11/23 회의: 사용권 줄 아래 납품일 줄(설계 3.3). 브랜드 계약에는 납품일이 없어 그대로 둔다.
+                        // 브랜드가 아니면 모두 보인다(역할 없이 경로로 연 화면 확인도 사장님 판본이라 보인다).
+                        if (!brand && rows[i].$1 == '사용권')
+                          _DeliveryRow(pal: pal),
+                      ],
                     ],
                   ),
                 ),
@@ -212,6 +221,43 @@ class ReviewSendPage extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// F2 `납품일` 줄: 값은 `결제 후 14일 안` 또는 `{M월 D일}까지`이고, 누르면 실제 앱의 달력 시트가 열린다.
+/// 시연의 오늘은 [DemoDelivery.today]다.
+class _DeliveryRow extends StatelessWidget {
+  const _DeliveryRow({required this.pal});
+
+  final G8Palette pal;
+
+  Future<void> _pick(BuildContext context) async {
+    final picked = await showDeliveryDateSheet(
+      context,
+      today: DemoDelivery.today,
+      selected: demoDeliveryDate.value,
+    );
+    if (picked == null) return;
+    demoDeliveryDate.value = picked.date;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<DateTime?>(
+      valueListenable: demoDeliveryDate,
+      builder: (context, date, _) => Semantics(
+        button: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _pick(context),
+          child: G8KeyValueRow(
+            pal: pal,
+            term: real.ReviewSendPage.deliveryLabel,
+            value: deliveryDateLabel(date),
+          ),
+        ),
       ),
     );
   }

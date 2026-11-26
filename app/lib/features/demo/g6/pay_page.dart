@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../payment/presentation/pages/store_payment_page.dart';
+import '../shared/demo_delivery.dart';
 import '../shared/demo_ui.dart';
 import 'g6_ui.dart';
 
@@ -19,7 +21,13 @@ class _PayPageState extends State<PayPage> {
   int _method = 0;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<DateTime?>(
+    // 쌓인 화면 아래에 있어도 F2에서 바꾼 납품일을 따른다.
+    valueListenable: demoDeliveryDate,
+    builder: (context, deliveryDate, _) => _page(context, deliveryDate),
+  );
+
+  Widget _page(BuildContext context, DateTime? deliveryDate) {
     final p = G6Palette.of(context);
     return DemoFrame(
       background: p.bg,
@@ -61,8 +69,23 @@ class _PayPageState extends State<PayPage> {
                     ],
                   ),
                 ),
+                // 11/23 회의: 내역 위의 납품일 한 줄(설계 3.3, 실제 앱 A8과 같은 글). F2에서 고른 납품일을 따르고,
+                // `결제 후 14일 안`(날짜 없음)이면 줄이 없다. 줄이 있으면 실제 앱처럼 내역과의 간격을 12로 줄인다.
+                if (deliveryDate != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                    child: Text(
+                      StorePaymentPage.deliveryNote(deliveryDate),
+                      style: g6Text(13, p.text, height: 1.5),
+                    ),
+                  ),
                 Container(
-                  margin: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+                  margin: EdgeInsets.fromLTRB(
+                    16,
+                    deliveryDate == null ? 20 : 12,
+                    16,
+                    0,
+                  ),
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
                     color: p.card,

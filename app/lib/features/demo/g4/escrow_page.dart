@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../collaboration/domain/collaboration.dart'
+    show Delivery, DeliveryStatus;
+import '../../collaboration/presentation/collaboration_text.dart';
 import '../demo_role.dart';
+import '../shared/demo_delivery.dart';
 import '../shared/demo_ui.dart';
 import 'g4_style.dart';
 
@@ -15,19 +19,32 @@ class EscrowPage extends StatefulWidget {
       '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path></svg>';
 
   // [제목, 부제, 상태]
-  static const _rows = [
+  // A7은 이미 합의·결제가 끝난 협업의 고정된 이야기라 F2·F6에서 고른 날짜가 아니라 합의 납품일
+  // (DemoDelivery)을 보인다. 기한 글은 실제 앱의 `dueLabel`로 만들어 캔버스의 "11월 23일까지"와 같다.
+  static final _rows = [
     ['오퍼 수락', '11월 10일', 'done'],
     ['가게 결제 완료', 'Cora가 금액을 보관해요', 'done'],
     ['방문하고 촬영하기', '식사권은 방문 때 보여주세요', 'now'],
-    ['콘텐츠 올리고 링크 제출', '11월 23일까지', 'todo'],
+    ['콘텐츠 올리고 링크 제출', dueLabel(DemoDelivery.submitDueAt), 'todo'],
     ['7일간 조회수 집계 후 지급', '최대 6만 원', 'todo'],
   ];
 
-  static const _submittedRows = [
+  /// 링크를 낸 뒤. 11/23 회의(설계 4.6): 제출 단계 아래 기한 글을 납품 확인 상태 글이 대신한다. 글은 실제 앱 A7의
+  /// `deliveryStateLabel`(사장님 확인을 기다려요 · {M월 D일 HH시} 자동 확인)이다.
+  static final _submittedRows = [
     ['오퍼 수락', '11월 10일', 'done'],
     ['가게 결제 완료', 'Cora가 금액을 보관해요', 'done'],
     ['방문하고 촬영하기', '식사권은 방문 때 보여주세요', 'done'],
-    ['콘텐츠 올리고 링크 제출', '11월 23일까지', 'done'],
+    [
+      '콘텐츠 올리고 링크 제출',
+      deliveryStateLabel(
+        Delivery(
+          status: DeliveryStatus.pending,
+          confirmDueAt: DemoDelivery.confirmDueAt,
+        ),
+      ),
+      'done',
+    ],
     ['7일간 조회수 집계 후 지급', '최대 6만 원', 'now'],
   ];
 
@@ -91,7 +108,12 @@ class _EscrowPageState extends State<EscrowPage> {
                   child: Column(
                     children: [
                       for (var i = 0; i < rows.length; i++)
-                        _Step(c: c, index: i, row: rows[i]),
+                        EscrowStepRow(
+                          c: c,
+                          index: i,
+                          row: rows[i],
+                          last: i == rows.length - 1,
+                        ),
                     ],
                   ),
                 ),
@@ -214,11 +236,11 @@ class _Summary extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: _Stat(c: c, label: '지금 받을 금액', value: '25,000원'),
+                  child: EscrowStat(c: c, label: '지금 받을 금액', value: '25,000원'),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: _Stat(c: c, label: '조회수', value: '12,500회'),
+                  child: EscrowStat(c: c, label: '조회수', value: '12,500회'),
                 ),
               ],
             ),
@@ -229,8 +251,14 @@ class _Summary extends StatelessWidget {
   }
 }
 
-class _Stat extends StatelessWidget {
-  const _Stat({required this.c, required this.label, required this.value});
+/// 보관 상자 아래의 작은 값 한 칸. S19 사장님 협업 진행도 같은 모양을 쓴다.
+class EscrowStat extends StatelessWidget {
+  const EscrowStat({
+    super.key,
+    required this.c,
+    required this.label,
+    required this.value,
+  });
 
   final G4Colors c;
   final String label;
@@ -252,18 +280,27 @@ class _Stat extends StatelessWidget {
   }
 }
 
-class _Step extends StatelessWidget {
-  const _Step({required this.c, required this.index, required this.row});
+/// 캔버스 A7의 단계 한 줄(`[제목, 부제, done|now|todo]`). S19 사장님 협업 진행도 같은 막대를 쓴다.
+class EscrowStepRow extends StatelessWidget {
+  const EscrowStepRow({
+    super.key,
+    required this.c,
+    required this.index,
+    required this.row,
+    required this.last,
+  });
 
   final G4Colors c;
   final int index;
   final List<String> row;
 
+  /// 마지막 단계는 아래 선이 없다.
+  final bool last;
+
   @override
   Widget build(BuildContext context) {
     final done = row[2] == 'done';
     final now = row[2] == 'now';
-    final isLast = index == EscrowPage._rows.length - 1;
     final Color dotBg;
     final Color dotFg;
     if (c.dark) {
@@ -314,7 +351,7 @@ class _Step extends StatelessWidget {
                 Expanded(
                   child: Container(
                     width: 2,
-                    color: isLast ? Colors.transparent : c.line,
+                    color: last ? Colors.transparent : c.line,
                   ),
                 ),
               ],
@@ -334,8 +371,11 @@ class _Step extends StatelessWidget {
                         color: titleColor,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(row[1], style: g4Style(13, color: c.sub)),
+                    // 부제가 없는 단계(S19의 결제·방문)는 줄을 그리지 않는다.
+                    if (row[1].isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(row[1], style: g4Style(13, color: c.sub)),
+                    ],
                   ],
                 ),
               ),

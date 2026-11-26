@@ -7,6 +7,7 @@ import 'instagram_page.dart';
 import 'offer_inbox_page.dart';
 import 'profile_page.dart';
 import 'reels_page.dart';
+import 'store_collab_page.dart';
 import 'upload_page.dart';
 
 /// 이 묶음의 시연 화면 경로. 묶음을 맡은 작업자만 고친다.
@@ -24,4 +25,8 @@ final List<RouteBase> g4Routes = <RouteBase>[
     builder: (_, _) => const CreatorViewPage(),
   ),
   GoRoute(path: DemoPaths.reels, builder: (_, _) => const ReelsPage()),
+  GoRoute(
+    path: DemoPaths.storeCollab,
+    builder: (_, _) => const StoreCollabPage(),
+  ),
 ];

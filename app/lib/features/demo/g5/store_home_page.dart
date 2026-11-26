@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../demo_role.dart';
+import '../shared/demo_delivery.dart';
 import '../shared/demo_role_nav.dart';
 import '../shared/demo_ui.dart';
 import 'g5_common.dart';
@@ -151,6 +152,36 @@ class _StoreHomePageState extends State<StoreHomePage> {
                             onTap: () => demoGo(context, 'NResult.dc.html'),
                           ),
                         ),
+                      ],
+                    ),
+                  ),
+                ),
+                // 11/23 회의: 납품 확인 요청 알림(DELIVERY_CONFIRM_REQUESTED)과 같은 글로 S19 협업 진행을 연다.
+                // 캔버스 A9에는 없는 줄이라 아래 체험단 줄과 같은 모양을 쓴다. 일부러 고정된 줄이다: S19의 확인·이의
+                // 상태는 S19 안에만 있고(다시 열면 확인 대기부터), A9는 시연의 입구만 맡는다.
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => demoGo(context, 'NStoreCollab.dc.html'),
+                  child: Container(
+                    margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: pal.card,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            DemoDelivery.confirmRequestedNotice(),
+                            style: g5Text(13, pal.text, height: 1.5),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text('›', style: g5Text(13, pal.sub)),
                       ],
                     ),
                   ),

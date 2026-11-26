@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../offers/presentation/received_offers_text.dart';
 import '../demo_role.dart';
+import '../shared/demo_delivery.dart';
 import '../shared/demo_role_nav.dart';
 import '../shared/demo_ui.dart';
 import 'g4_style.dart';
@@ -171,6 +173,24 @@ class _OfferCard extends StatelessWidget {
                     weight: FontWeight.w900,
                     color: G4Colors.lime,
                   ),
+                ),
+                // 11/23 회의: 보상 아래 한 줄(설계 3.3, 실제 앱 A6와 같은 글). F2에서 고른 납품일을 따르고,
+                // `결제 후 14일 안`(날짜 없음)이면 줄이 없다.
+                ValueListenableBuilder<DateTime?>(
+                  valueListenable: demoDeliveryDate,
+                  builder: (context, date, _) => date == null
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Text(
+                            offerDeliveryLine(date),
+                            style: g4Style(
+                              14,
+                              weight: FontWeight.w500,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
                 ),
                 const SizedBox(height: 10),
                 Text(

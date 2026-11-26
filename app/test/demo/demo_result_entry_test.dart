@@ -4,6 +4,7 @@ import 'package:cora/features/demo/demo_role.dart';
 import 'package:cora/features/demo/demo_router.dart';
 import 'package:cora/features/demo/g9/g9_common.dart';
 import 'package:cora/features/demo/shared/demo_ui.dart';
+import 'package:cora/features/demo/shared/demo_delivery.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,8 @@ void main() {
   setUpAll(_loadFonts);
   setUp(() {
     demoRole.value = null;
+    // 고른 납품일도 전역 값이라 처음으로 돌린다.
+    resetDemoDelivery();
     demoRedirectFallbacks.clear();
   });
   tearDown(() => demoRole.value = null);

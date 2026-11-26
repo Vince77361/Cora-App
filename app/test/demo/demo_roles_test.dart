@@ -3,6 +3,7 @@ import 'package:cora/features/demo/demo_paths.dart';
 import 'package:cora/features/demo/demo_role.dart';
 import 'package:cora/features/demo/demo_router.dart';
 import 'package:cora/features/demo/shared/demo_ui.dart';
+import 'package:cora/features/demo/shared/demo_delivery.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,8 @@ void main() {
   // 시연 앱의 역할은 전역 값이라 테스트마다 비운다.
   setUp(() {
     demoRole.value = null;
+    // 고른 납품일도 전역 값이라 처음으로 돌린다.
+    resetDemoDelivery();
     demoRedirectFallbacks.clear();
   });
   tearDown(() => demoRole.value = null);

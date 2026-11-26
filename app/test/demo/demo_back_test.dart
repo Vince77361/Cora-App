@@ -3,6 +3,7 @@ import 'package:cora/features/demo/demo_paths.dart';
 import 'package:cora/features/demo/demo_role.dart';
 import 'package:cora/features/demo/demo_router.dart';
 import 'package:cora/features/demo/shared/demo_ui.dart';
+import 'package:cora/features/demo/shared/demo_delivery.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -43,6 +44,8 @@ const Map<String, String> _canvasBack = {
   'NReviewSend': 'NBudget',
   'NSettings': 'NProfile',
   'NStoreAI': 'NStorePage',
+  // S19는 캔버스 파일이 없는 시연 전용 화면이다. 사장님 홈(A9)의 알림 줄에서 열리므로 뒤로는 A9.
+  'NStoreCollab': 'NStoreHome',
   'NStoreLink': 'NRole',
   'NStoreManual': 'NStoreLink',
   'NStorePage': 'NStoreLink',
@@ -77,6 +80,8 @@ void main() {
   setUpAll(_loadFonts);
   setUp(() {
     demoRole.value = null;
+    // 고른 납품일도 전역 값이라 처음으로 돌린다.
+    resetDemoDelivery();
     demoRedirectFallbacks.clear();
   });
   tearDown(() => demoRole.value = null);

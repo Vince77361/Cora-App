@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../offer_terms/presentation/offer_terms_text.dart';
+import '../../offer_terms/presentation/pages/review_send_page.dart';
+import '../../offer_terms/presentation/widgets/delivery_date_sheet.dart';
+import '../shared/demo_delivery.dart';
 import '../shared/demo_ui.dart';
 import 'g9_common.dart';
 
@@ -31,6 +35,16 @@ class _CounterPageState extends State<CounterPage> {
     _idea.dispose();
     _ideaFocus.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickDeliveryDate() async {
+    final picked = await showDeliveryDateSheet(
+      context,
+      today: DemoDelivery.today,
+      selected: demoDeliveryDate.value,
+    );
+    if (picked == null || !mounted) return;
+    demoDeliveryDate.value = picked.date;
   }
 
   @override
@@ -72,6 +86,26 @@ class _CounterPageState extends State<CounterPage> {
                         const SizedBox(width: 8),
                         Expanded(child: _fact(pal, '표현 원칙', '#얼굴출연없음')),
                       ],
+                    ),
+                  ),
+                ),
+                // 11/23 회의: 표현 원칙 아래의 납품일 칸(설계 3.3). 실제 앱 F6과 같은 달력 시트가 열리고,
+                // 고른 날짜는 F2 검토로 이어진다.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: ValueListenableBuilder<DateTime?>(
+                    valueListenable: demoDeliveryDate,
+                    builder: (context, date, _) => Semantics(
+                      button: true,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _pickDeliveryDate,
+                        child: _fact(
+                          pal,
+                          ReviewSendPage.deliveryLabel,
+                          deliveryDateLabel(date),
+                        ),
+                      ),
                     ),
                   ),
                 ),

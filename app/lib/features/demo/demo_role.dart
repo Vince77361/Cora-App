@@ -58,6 +58,8 @@ final Set<String> _storeOnly = {
   DemoPaths.applicants,
   DemoPaths.switchReport,
   DemoPaths.aiOrder,
+  // S19 사장님 협업 진행(11/23 회의, 시연 전용). 납품 확인은 맡긴 사장님만 한다(설계 4.2).
+  DemoPaths.storeCollab,
 };
 
 /// B1·B5는 맡기는 쪽(사장님·브랜드)이 함께 쓴다.
