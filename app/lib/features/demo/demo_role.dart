@@ -43,6 +43,8 @@ final Set<String> _shared = {
 };
 
 final Set<String> _storeOnly = {
+  // 가게 등록의 첫 단계(네이버에서 내 가게 찾기). 가게 계정만 찾을 수 있다(서버도 STORE 역할만 받는다).
+  DemoPaths.naverSearch,
   DemoPaths.storeLink,
   DemoPaths.storePage,
   DemoPaths.storeAI,

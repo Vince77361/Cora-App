@@ -106,8 +106,11 @@ void main() {
   testWidgets('store owner stays inside store screens from E1 to logout', (
     tester,
   ) async {
-    await signIn(tester, '가게를 알리고 싶어요', '가게 링크로 시작하기', DemoPaths.storeLink);
+    await signIn(tester, '가게를 알리고 싶어요', '가게 링크로 시작하기', DemoPaths.naverSearch);
     expect(demoRole.value, DemoRole.store);
+    // 네이버에서 내 가게 찾기(N1) 아래의 링크로 A2를 연다.
+    await tapText(tester, '링크로 시작하기');
+    expect(path(), DemoPaths.storeLink);
     await tapText(tester, '가게 페이지 만들기');
     expect(path(), DemoPaths.storePage);
     await tapText(tester, 'AI로 직접 제작');
@@ -266,7 +269,7 @@ void main() {
     expect(path(), DemoPaths.role);
     await tapText(tester, '가게를 알리고 싶어요');
     await tapText(tester, '가게 링크로 시작하기');
-    expect(path(), DemoPaths.storeLink);
+    expect(path(), DemoPaths.naverSearch);
     expect(demoRole.value, DemoRole.store);
     expect(stack().length, 1);
   });

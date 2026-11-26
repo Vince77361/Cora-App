@@ -88,6 +88,11 @@ abstract final class DemoPaths {
   /// B5 다른 크리에이터 프로필 (논의 중) (`NCreatorView.dc.html`)
   static const creatorView = '/creator-view';
 
+  /// N1 네이버에서 내 가게 찾기 (`NNaverSearch.dc.html` — 캔버스 파일이 없는 시연 전용 이름).
+  /// 가게 사장님 등록의 첫 단계다. 실제 앱 `StoreNaverSearchPage`(N1Search~N3Empty)를 시연 모양으로 옮겼고,
+  /// 서버 정의값이 있으면 로컬 서버로 실제 네이버 검색을 한다.
+  static const naverSearch = '/naver-search';
+
   /// A2 가게 링크 입력 (`NStoreLink.dc.html`)
   static const storeLink = '/store-link';
 
@@ -221,6 +226,7 @@ abstract final class DemoPaths {
     profile,
     instagram,
     creatorView,
+    naverSearch,
     storeLink,
     storePage,
     storeAI,
@@ -316,5 +322,6 @@ abstract final class DemoPaths {
     'NBlogVerify': blogVerify,
     'NBlogPick': blogPick,
     'NCreatorProfile': creatorProfile,
+    'NNaverSearch': naverSearch,
   };
 }

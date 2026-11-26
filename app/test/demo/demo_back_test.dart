@@ -47,6 +47,8 @@ const Map<String, String> _canvasBack = {
   'NInstagram': 'NProfile',
   'NKeepList': 'Retro',
   'NMetrics': 'NEscrow',
+  // N1 네이버에서 내 가게 찾기는 캔버스 파일이 없는 시연 전용 화면이다. A1 역할 고르기에서 열리므로 뒤로는 A1.
+  'NNaverSearch': 'NRole',
   'NNotify': 'Main',
   'NNotifySettings': 'NSettings',
   'NOutreach': 'NDirectory',
@@ -58,7 +60,8 @@ const Map<String, String> _canvasBack = {
   'NStoreAI': 'NStorePage',
   // S19는 캔버스 파일이 없는 시연 전용 화면이다. 사장님 홈(A9)의 알림 줄에서 열리므로 뒤로는 A9.
   'NStoreCollab': 'NStoreHome',
-  'NStoreLink': 'NRole',
+  // A2의 캔버스 뒤로는 A1이지만, A2는 이제 N1의 아래 링크로 열리므로 시연은 N1로 돌아간다.
+  'NStoreLink': 'NNaverSearch',
   'NStoreManual': 'NStoreLink',
   'NStorePage': 'NStoreLink',
   'NStoreView': 'CreatorDiscover',

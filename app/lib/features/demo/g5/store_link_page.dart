@@ -43,7 +43,10 @@ class _StoreLinkPageState extends State<StoreLinkPage> {
               children: [
                 G5Header(
                   pal: pal,
-                  onBack: () => demoBack(context, fallback: 'NRole.dc.html'),
+                  // 캔버스의 뒤로는 A1이지만, 가게 등록이 이제 네이버에서 내 가게 찾기(N1)로 시작하고 A2는 그 화면의
+                  // 아래 링크로만 열린다. 쌓인 화면 없이 열렸을 때도 한 단계 앞인 N1로 돌아간다.
+                  onBack: () =>
+                      demoBack(context, fallback: 'NNaverSearch.dc.html'),
                   center: const SizedBox.shrink(),
                   right: '1 / 3',
                 ),

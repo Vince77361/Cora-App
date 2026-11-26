@@ -81,7 +81,8 @@ void main() {
     expect(path(), DemoPaths.role);
     expect(find.text('가게를 알리고 싶어요'), findsOneWidget);
     await tapText(tester, '가게 링크로 시작하기');
-    expect(path(), DemoPaths.storeLink);
+    // 가게 등록은 네이버에서 내 가게 찾기(N1)로 시작한다.
+    expect(path(), DemoPaths.naverSearch);
     // 역할 첫 화면에서는 로그인 쪽 화면이 비어 뒤로 갈 곳이 없다.
     expect(demoRouter.canPop(), isFalse);
     expect(stackSize(), 1);

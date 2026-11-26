@@ -30,7 +30,8 @@ class _RolePageState extends State<RolePage> {
       '일을 맡기는 쪽',
       '가게를 알리고 싶어요',
       '식당, 미용실, 공방 같은 동네 가게',
-      'NStoreLink.dc.html',
+      // 가게 등록은 네이버에서 내 가게 찾기(실제 앱의 첫 화면)로 시작한다. 링크로 시작하기(A2)는 그 화면 아래 링크다.
+      'NNaverSearch.dc.html',
       '가게 링크로 시작하기',
     ),
     _Role(
