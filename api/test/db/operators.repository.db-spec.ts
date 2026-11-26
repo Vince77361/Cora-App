@@ -22,14 +22,39 @@ describe('OperatorsRepository', () => {
     });
   }
 
-  function openSession(operatorId: string) {
-    return repo.createSession({
+  // 세션은 확인한 암호가 아직 그대로인 계정에만 열린다. 암호가 없는 계정이면 시험용 해시를 넣고 연다.
+  async function openSession(operatorId: string) {
+    const row = await prisma.operator.findUniqueOrThrow({
+      where: { id: operatorId },
+    });
+    const passwordHash = row.passwordHash ?? 'p-hash';
+    if (row.passwordHash === null) {
+      await prisma.operator.update({
+        where: { id: operatorId },
+        data: { passwordHash },
+      });
+    }
+    const session = await repo.createSession({
       operatorId,
+      passwordHash,
       tokenHash: hashSessionToken(randomBytes(32).toString('base64url')),
       ip: '203.0.113.7',
       now: NOW,
       expiresAt: new Date(NOW.getTime() + 8 * 60 * MINUTE),
     });
+    if (!session) throw new Error('세션이 열리지 않았어요.');
+    return session;
+  }
+
+  function sessionInput(operatorId: string, passwordHash: string) {
+    return {
+      operatorId,
+      passwordHash,
+      tokenHash: hashSessionToken(randomBytes(32).toString('base64url')),
+      ip: '203.0.113.7',
+      now: NOW,
+      expiresAt: new Date(NOW.getTime() + 8 * 60 * MINUTE),
+    };
   }
 
   it('locks the account after five consecutive failures', async () => {
@@ -181,8 +206,13 @@ describe('OperatorsRepository', () => {
     const token = randomBytes(32).toString('base64url');
     const tokenHash = hashSessionToken(token);
     expect(tokenHash).toMatch(/^[0-9a-f]{64}$/);
+    await prisma.operator.update({
+      where: { id: op.id },
+      data: { passwordHash: 'p-hash' },
+    });
     await repo.createSession({
       operatorId: op.id,
+      passwordHash: 'p-hash',
       tokenHash,
       ip: '203.0.113.7',
       now: NOW,
@@ -206,5 +236,75 @@ describe('OperatorsRepository', () => {
     // 세션 조회는 암호 해시·TOTP 비밀값을 가져오지 않는다.
     expect(found?.operator).not.toHaveProperty('passwordHash');
     expect(found?.operator).not.toHaveProperty('totpSecretSealed');
+  });
+  it('opens a session only while the checked password still stands', async () => {
+    const op = await addOperator();
+    await prisma.operator.update({
+      where: { id: op.id },
+      data: { passwordHash: 'p-hash' },
+    });
+    // 확인한 암호와 다르면(그 사이 바뀌었으면) 열지 않는다.
+    expect(await repo.createSession(sessionInput(op.id, 'other'))).toBeNull();
+    expect(
+      await repo.createSession(sessionInput(op.id, 'p-hash')),
+    ).toMatchObject({ operatorId: op.id, revokedAt: null });
+
+    // 재설정으로 암호가 지워졌으면 열지 않는다.
+    const expiresAt = new Date(NOW.getTime() + 24 * 60 * MINUTE);
+    await repo.issueSetupCode(op.id, 'new-hash', expiresAt, NOW);
+    expect(await repo.createSession(sessionInput(op.id, 'p-hash'))).toBeNull();
+
+    // 꺼진 계정은 암호가 같아도 열지 않는다.
+    const other = await addOperator('ops.lee');
+    await prisma.operator.update({
+      where: { id: other.id },
+      data: { passwordHash: 'p-hash' },
+    });
+    await repo.disable(other.id, NOW);
+    expect(
+      await repo.createSession(sessionInput(other.id, 'p-hash')),
+    ).toBeNull();
+  });
+
+  it('leaves no live session when a reset commits while a login opens one', async () => {
+    const op = await addOperator();
+    await prisma.operator.update({
+      where: { id: op.id },
+      data: { passwordHash: 'p-hash' },
+    });
+
+    // 재설정 트랜잭션을 흉내 낸다: 운영자 행을 고치고(행 잠금), 열린 세션을 끝낸 뒤, 커밋 전에 멈춘다.
+    // 이 틈에 들어온 로그인이 잠금 없이 옛 암호를 읽으면 세션이 끝내기 뒤에 생겨 살아남는다.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let locked!: () => void;
+    const lockTaken = new Promise<void>((resolve) => (locked = resolve));
+    const reset = prisma.$transaction(
+      async (tx) => {
+        await tx.operator.update({
+          where: { id: op.id },
+          data: { passwordHash: null, totpSecretSealed: null },
+        });
+        await tx.operatorSession.updateMany({
+          where: { operatorId: op.id, revokedAt: null },
+          data: { revokedAt: NOW },
+        });
+        locked();
+        await gate;
+      },
+      { maxWait: 10_000, timeout: 30_000 },
+    );
+    await lockTaken;
+    const login = repo.createSession(sessionInput(op.id, 'p-hash'));
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    release();
+    await reset;
+
+    expect(await login).toBeNull();
+    expect(
+      await prisma.operatorSession.count({
+        where: { operatorId: op.id, revokedAt: null },
+      }),
+    ).toBe(0);
   });
 });

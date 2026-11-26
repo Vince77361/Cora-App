@@ -1,0 +1,321 @@
+import { randomBytes } from 'node:crypto';
+import { Logger } from '@nestjs/common';
+import { Operator } from '@prisma/client';
+import { FakeOperatorsRepository } from '../../test/support/fake-operators.repository';
+import { FakeClock } from '../../test/support/fake-clock';
+import { AppError } from '../common/errors/app-error';
+import { SecretBox } from '../common/crypto/secret-box';
+import * as credentials from './operator-credentials';
+import { hashPassword, sha256Hex, totpAt } from './operator-credentials';
+import {
+  ADMIN_SESSION_IDLE_MS,
+  ADMIN_SESSION_MAX_MS,
+  DUMMY_PASSWORD_HASH,
+  LOGIN_FAILED_MESSAGE,
+  OperatorAuthService,
+} from './operator-auth.service';
+
+const T0 = new Date('2026-12-01T03:00:00.000Z');
+const PASSWORD = 'correct horse battery';
+const SETUP_CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const IP = '203.0.113.7';
+
+const stepOf = (d: Date) => Math.floor(d.getTime() / 30_000);
+
+describe('OperatorAuthService', () => {
+  let repo: FakeOperatorsRepository;
+  let clock: FakeClock;
+  let box: SecretBox;
+  let service: OperatorAuthService;
+
+  beforeEach(() => {
+    repo = new FakeOperatorsRepository();
+    clock = new FakeClock(T0);
+    box = new SecretBox(randomBytes(32).toString('base64'));
+    service = new OperatorAuthService(repo, clock, box);
+    jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  // 설정을 마친 운영자(암호·TOTP 있음)를 바로 만든다. 마지막 칸은 비어 있어 지금 칸의 코드로 들어올 수 있다.
+  async function readyOperator(login = 'ops.kim'): Promise<{
+    op: Operator;
+    secret: string;
+  }> {
+    const op = await repo.create({
+      login,
+      displayName: '김운영',
+      role: 'OPERATOR',
+      setupCodeHash: sha256Hex(SETUP_CODE),
+      setupExpiresAt: new Date(T0.getTime() + 24 * 3600_000),
+    });
+    const secret = credentials.newTotpSecret();
+    Object.assign(op, {
+      passwordHash: await hashPassword(PASSWORD),
+      totpSecretSealed: box.seal(secret),
+      setupTokenHash: null,
+      setupExpiresAt: null,
+    });
+    return { op, secret };
+  }
+
+  const codeNow = (secret: string) => totpAt(secret, stepOf(clock.now()));
+
+  async function loginError(
+    login: string,
+    password: string,
+    code: string,
+  ): Promise<AppError> {
+    const error = await service
+      .login({ login, password, code }, IP)
+      .then(() => null)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AppError);
+    return error as AppError;
+  }
+
+  it('opens a session with the right password and code and remembers the code step', async () => {
+    const { op, secret } = await readyOperator();
+    const { token, maxAgeSec } = await service.login(
+      { login: 'ops.kim', password: PASSWORD, code: codeNow(secret) },
+      IP,
+    );
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(maxAgeSec).toBe(ADMIN_SESSION_MAX_MS / 1000);
+    expect(op.totpLastStep).toBe(BigInt(stepOf(T0)));
+    expect(repo.sessions).toHaveLength(1);
+    expect(repo.sessions[0]).toMatchObject({
+      operatorId: op.id,
+      ip: IP,
+      expiresAt: new Date(T0.getTime() + ADMIN_SESSION_MAX_MS),
+    });
+    // DB에는 토큰 원문이 아니라 해시만 간다.
+    expect(repo.sessions[0].tokenHash).toBe(sha256Hex(token));
+
+    const live = await service.findLiveSession(token);
+    expect(live).toEqual({
+      sessionId: repo.sessions[0].id,
+      operator: {
+        id: op.id,
+        login: 'ops.kim',
+        displayName: '김운영',
+        role: 'OPERATOR',
+      },
+    });
+  });
+
+  it('answers the same error for an unknown login, a disabled account and a wrong password, spending the same password work', async () => {
+    const verify = jest.spyOn(credentials, 'verifyPassword');
+    const { secret } = await readyOperator();
+    const disabled = await readyOperator('ops.off');
+    disabled.op.disabledAt = T0;
+
+    const errors = [
+      await loginError('nobody', PASSWORD, codeNow(secret)),
+      await loginError('ops.off', PASSWORD, codeNow(disabled.secret)),
+      await loginError('ops.kim', 'wrong password!', codeNow(secret)),
+      await loginError('ops.kim', PASSWORD, '000000'),
+    ];
+    for (const e of errors) {
+      expect(e.code).toBe('UNAUTHENTICATED');
+      expect(e.message).toBe(LOGIN_FAILED_MESSAGE);
+    }
+    // 없는 아이디·꺼진 계정도 가짜 해시로 암호 계산을 똑같이 한다(응답 시간으로 계정이 드러나지 않게).
+    expect(verify.mock.calls.map((c) => c[1])).toEqual([
+      DUMMY_PASSWORD_HASH,
+      DUMMY_PASSWORD_HASH,
+      expect.stringMatching(/^scrypt\$/),
+      expect.stringMatching(/^scrypt\$/),
+    ]);
+    // 가짜 해시는 진짜 해시와 같은 모양이라 verifyPassword가 일찍 끝나지 않고 scrypt를 끝까지 돈다.
+    const real = await hashPassword('anything');
+    const shape = /^scrypt\$17\$8\$1\$[A-Za-z0-9+/]{22}==\$[A-Za-z0-9+/]{43}=$/;
+    expect(real).toMatch(shape);
+    expect(DUMMY_PASSWORD_HASH).toMatch(shape);
+    expect(
+      await credentials.verifyPassword(PASSWORD, DUMMY_PASSWORD_HASH),
+    ).toBe(false);
+  });
+
+  it('does not count failures while the account is locked', async () => {
+    const { op, secret } = await readyOperator();
+    for (let i = 0; i < 5; i++) {
+      await loginError('ops.kim', 'wrong password!', codeNow(secret));
+    }
+    const lockedUntil = new Date(T0.getTime() + 15 * 60_000);
+    expect(op).toMatchObject({ failedCount: 5, lockedUntil });
+
+    // 잠긴 동안에는 맞는 값도 막고, 틀려도 횟수·잠금 시각을 늘리지 않는다(잠금을 계속 밀 수 없게).
+    clock.advance(60_000);
+    const locked = await loginError('ops.kim', PASSWORD, codeNow(secret));
+    expect(locked.message).toBe(LOGIN_FAILED_MESSAGE);
+    await loginError('ops.kim', 'wrong password!', codeNow(secret));
+    expect(op).toMatchObject({ failedCount: 5, lockedUntil });
+    expect(repo.sessions).toHaveLength(0);
+
+    clock.set(new Date(lockedUntil.getTime() + 1));
+    await service.login(
+      { login: 'ops.kim', password: PASSWORD, code: codeNow(secret) },
+      IP,
+    );
+    expect(op).toMatchObject({ failedCount: 0, lockedUntil: null });
+  });
+
+  it('rejects a code that was already used', async () => {
+    const { op, secret } = await readyOperator();
+    const code = codeNow(secret);
+    await service.login({ login: 'ops.kim', password: PASSWORD, code }, IP);
+    const reused = await loginError('ops.kim', PASSWORD, code);
+    expect(reused.message).toBe(LOGIN_FAILED_MESSAGE);
+    expect(op.failedCount).toBe(1);
+    expect(repo.sessions).toHaveLength(1);
+  });
+
+  it('refuses a session when the password changed after it was checked', async () => {
+    const { op, secret } = await readyOperator();
+    // 암호를 확인한 뒤 세션을 열기 전에 재설정이 끼어든 것처럼 암호를 지운다.
+    const setStep = repo.setTotpStep.bind(repo);
+    jest.spyOn(repo, 'setTotpStep').mockImplementation(async (id, step) => {
+      const ok = await setStep(id, step);
+      op.passwordHash = null;
+      return ok;
+    });
+    const error = await loginError('ops.kim', PASSWORD, codeNow(secret));
+    expect(error.message).toBe(LOGIN_FAILED_MESSAGE);
+    expect(repo.sessions).toHaveLength(0);
+  });
+
+  it('stages a sealed secret for a trimmed, upper-cased setup code and shows it once', async () => {
+    const op = await repo.create({
+      login: 'ops.new',
+      displayName: '새운영',
+      role: 'VIEWER',
+      setupCodeHash: sha256Hex(SETUP_CODE),
+      setupExpiresAt: new Date(T0.getTime() + 24 * 3600_000),
+    });
+    const started = await service.startSetup(
+      'ops.new',
+      `  ${SETUP_CODE.toLowerCase()} `,
+    );
+    expect(started.totpSecret).toMatch(/^[A-Z2-7]{32}$/);
+    expect(started.otpauthUri).toBe(
+      `otpauth://totp/Cora%20Admin:ops.new?secret=${started.totpSecret}&issuer=Cora%20Admin&algorithm=SHA1&digits=6&period=30`,
+    );
+    // 저장되는 것은 봉인한 값뿐이고 아직 암호가 없어 로그인할 수 없다(확정 전).
+    expect(op.totpSecretSealed).not.toContain(started.totpSecret);
+    expect(box.open(op.totpSecretSealed!)).toBe(started.totpSecret);
+    expect(op.passwordHash).toBeNull();
+
+    await expect(
+      service.startSetup('ops.new', 'WRONGCODEWRONGCODEWRONGC'),
+    ).rejects.toMatchObject({
+      code: 'UNAUTHENTICATED',
+    });
+    await expect(
+      service.startSetup('nobody', SETUP_CODE),
+    ).rejects.toMatchObject({
+      code: 'UNAUTHENTICATED',
+    });
+  });
+
+  it('refuses setup for a disabled operator', async () => {
+    const op = await repo.create({
+      login: 'ops.new',
+      displayName: '새운영',
+      role: 'VIEWER',
+      setupCodeHash: sha256Hex(SETUP_CODE),
+      setupExpiresAt: new Date(T0.getTime() + 24 * 3600_000),
+    });
+    op.disabledAt = T0;
+    await expect(
+      service.startSetup('ops.new', SETUP_CODE),
+    ).rejects.toMatchObject({
+      code: 'UNAUTHENTICATED',
+    });
+    expect(op.totpSecretSealed).toBeNull();
+  });
+
+  it('finishes setup with the first code and keeps that code from logging in', async () => {
+    const op = await repo.create({
+      login: 'ops.new',
+      displayName: '새운영',
+      role: 'VIEWER',
+      setupCodeHash: sha256Hex(SETUP_CODE),
+      setupExpiresAt: new Date(T0.getTime() + 24 * 3600_000),
+    });
+    const { totpSecret } = await service.startSetup('ops.new', SETUP_CODE);
+
+    await expect(
+      service.finishSetup('ops.new', SETUP_CODE, PASSWORD, '000000'),
+    ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    expect(op.passwordHash).toBeNull();
+
+    const first = codeNow(totpSecret);
+    await service.finishSetup('ops.new', SETUP_CODE, PASSWORD, first);
+    expect(op).toMatchObject({
+      setupTokenHash: null,
+      totpLastStep: BigInt(stepOf(T0)),
+    });
+    expect(await credentials.verifyPassword(PASSWORD, op.passwordHash!)).toBe(
+      true,
+    );
+    // 설정 끝은 세션을 만들지 않는다. 같은 코드로는 로그인할 수 없고 다음 칸 코드로 들어온다.
+    expect(repo.sessions).toHaveLength(0);
+    await loginError('ops.new', PASSWORD, first);
+    clock.advance(30_000);
+    await service.login(
+      { login: 'ops.new', password: PASSWORD, code: codeNow(totpSecret) },
+      IP,
+    );
+    // 설정 코드는 한 번만 쓴다.
+    await expect(
+      service.startSetup('ops.new', SETUP_CODE),
+    ).rejects.toMatchObject({
+      code: 'UNAUTHENTICATED',
+    });
+  });
+
+  it('treats idle, expired, revoked and disabled sessions as no session', async () => {
+    const { op, secret } = await readyOperator();
+    const login = async () => {
+      clock.advance(30_000);
+      return (
+        await service.login(
+          { login: 'ops.kim', password: PASSWORD, code: codeNow(secret) },
+          IP,
+        )
+      ).token;
+    };
+
+    // 유휴: 마지막 요청 뒤 30분까지는 살아 있고 그보다 늦으면 끝난다.
+    const idle = await login();
+    clock.advance(ADMIN_SESSION_IDLE_MS);
+    expect(await service.findLiveSession(idle)).not.toBeNull();
+    clock.advance(1);
+    expect(await service.findLiveSession(idle)).toBeNull();
+
+    // 절대: 계속 쓰고 있어도 로그인 뒤 8시간이면 끝난다.
+    const busy = await login();
+    const live = await service.findLiveSession(busy);
+    for (let t = 0; t + 25 * 60_000 < ADMIN_SESSION_MAX_MS; t += 25 * 60_000) {
+      clock.advance(25 * 60_000);
+      expect(await service.touch(live!.sessionId)).toBe(true);
+    }
+    expect(await service.findLiveSession(busy)).not.toBeNull();
+    clock.set(new Date(repo.sessions.at(-1)!.expiresAt!.getTime()));
+    expect(await service.findLiveSession(busy)).toBeNull();
+
+    // 로그아웃하면 끝난다.
+    const out = await login();
+    await service.logout((await service.findLiveSession(out))!);
+    expect(await service.findLiveSession(out)).toBeNull();
+
+    // 계정을 끄면 끝난다.
+    const off = await login();
+    op.disabledAt = clock.now();
+    expect(await service.findLiveSession(off)).toBeNull();
+    expect(await service.findLiveSession('not-a-token')).toBeNull();
+  });
+});

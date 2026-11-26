@@ -13,7 +13,15 @@ export type SecurityEvent =
   | 'WEBHOOK_REJECTED'
   | 'CONSENT_RECORDED'
   | 'ACCOUNT_DELETION_REQUESTED'
-  | 'OPS_COMMAND';
+  | 'OPS_COMMAND'
+  // 관리자 웹(설계 3.10). userId 칸에는 운영자 id만 넣고 아이디·암호·코드·설정 코드·토큰은 넣지 않는다.
+  // ADMIN_LOGIN reason: BAD_CREDENTIALS | LOCKED | TOTP_REUSED
+  | 'ADMIN_LOGIN'
+  | 'ADMIN_LOGOUT'
+  // ADMIN_DENIED reason: IP | ROLE | CSRF | SESSION
+  | 'ADMIN_DENIED'
+  // 처음 설정(설정 코드 → TOTP → 암호). reason: START | FINISH | BAD_SETUP
+  | 'ADMIN_SETUP';
 
 export interface SecurityLogFields {
   userId?: string;

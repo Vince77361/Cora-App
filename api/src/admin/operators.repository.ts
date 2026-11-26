@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   Operator,
@@ -36,6 +36,8 @@ export interface OperatorCredentials {
 
 export interface NewOperatorSession {
   operatorId: string;
+  // 로그인이 확인한 암호 해시. 그 사이 재설정·끄기가 커밋됐으면 이 값이 달라져 세션을 열지 않는다.
+  passwordHash: string;
   // hashSessionToken(토큰). 이 저장소는 토큰 원문을 받지 않는다.
   tokenHash: string;
   ip: string;
@@ -234,17 +236,28 @@ export class OperatorsRepository {
     return count === 1;
   }
 
-  createSession(input: NewOperatorSession): Promise<OperatorSession> {
-    return this.prisma.operatorSession.create({
-      data: {
-        operatorId: input.operatorId,
-        tokenHash: input.tokenHash,
-        ip: input.ip,
-        createdAt: input.now,
-        lastSeenAt: input.now,
-        expiresAt: input.expiresAt,
-      },
-    });
+  // 로그인이 암호·코드를 확인한 뒤 세션을 연다. 확인과 열기 사이에 재설정(operator-reset)이나 끄기가 커밋되면
+  // 그 명령의 "세션 모두 끝내기"가 아직 없던 이 세션을 못 보고 지나가, 옛 암호로 연 세션이 살아남을 수 있다.
+  // 그래서 운영자 행을 FOR SHARE로 잠그고 같은 문장에서 암호가 그대로인지·꺼지지 않았는지 본다.
+  // 재설정이 행을 쥐고 있으면 커밋까지 기다린 뒤 바뀐 행으로 다시 판단해 열지 않고(null),
+  // 이 문장이 먼저 잠그면 재설정은 이 세션이 커밋된 뒤에 시작해 함께 끝낸다.
+  async createSession(
+    input: NewOperatorSession,
+  ): Promise<OperatorSession | null> {
+    const id = randomUUID();
+    const inserted = await this.prisma.$executeRaw`
+      INSERT INTO operator_sessions
+        (id, operator_id, token_hash, created_at, last_seen_at, expires_at, ip)
+      SELECT ${id}::uuid, o.id, ${input.tokenHash}, ${input.now}::timestamptz,
+        ${input.now}::timestamptz, ${input.expiresAt}::timestamptz, ${input.ip}
+      FROM operators o
+      WHERE o.id = ${input.operatorId}::uuid
+        AND o.password_hash = ${input.passwordHash}
+        AND o.disabled_at IS NULL
+        AND o.deleted_at IS NULL
+      FOR SHARE`;
+    if (inserted !== 1) return null;
+    return this.prisma.operatorSession.findUnique({ where: { id } });
   }
 
   // 끝난 세션도 그대로 돌려준다. 끝남·만료·계정 끔 판단은 Clock을 가진 가드가 한다.

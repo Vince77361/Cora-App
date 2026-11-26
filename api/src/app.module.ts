@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { AdminModule } from './admin/admin.module';
 import { AppConfigModule } from './app-config/app-config.module';
 import { ApplicationsModule } from './applications/applications.module';
 import { AuthModule } from './auth/auth.module';
@@ -81,6 +82,8 @@ import { WalletModule } from './wallet/wallet.module';
     WalletModule,
     OpsModule,
     PaymentsDevModule.register(process.env),
+    // 관리자 웹 API. ADMIN_WEB_ENABLED=on일 때만 라우트가 생긴다(기본 꺼짐 → /admin 404).
+    AdminModule.register(process.env),
   ],
 })
 export class AppModule {}
