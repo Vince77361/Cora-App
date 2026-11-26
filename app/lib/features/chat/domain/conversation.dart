@@ -60,6 +60,7 @@ class ConversationSummary {
     required this.section,
     required this.status,
     required this.unreadCount,
+    this.stageLabel,
   });
 
   final String id;
@@ -69,6 +70,9 @@ class ConversationSummary {
   /// 캠페인 한 줄 또는 가게 이름.
   final String contextLabel;
   final ConversationLastMessage? lastMessage;
+
+  /// 서버가 정한 단계 꼬리(제안 단계의 가게 오퍼 방은 `제안 중`). 없으면 null이다.
+  final String? stageLabel;
 
   /// 이 방의 알림을 꺼 두었다.
   final bool muted;
@@ -92,6 +96,28 @@ class CampaignTerms {
 
   /// 제작 시작. 날짜만 뜻이 있다.
   final DateTime startFrom;
+}
+
+/// 제안 단계 가게 오퍼 방의 머리 요약. 최신 판본 한 줄과 차례다.
+class OfferHead {
+  const OfferHead({
+    required this.version,
+    required this.format,
+    required this.pieces,
+    required this.maxCashBurden,
+    required this.myTurn,
+  });
+
+  /// 최신 판본의 번호.
+  final int version;
+  final ContentFormat format;
+  final int pieces;
+
+  /// 최대 현금 부담(원).
+  final int maxCashBurden;
+
+  /// 내가 응답할 차례다(제안함의 `응답하기`와 같은 계산). 끝난 제안은 false.
+  final bool myTurn;
 }
 
 /// 대화방 하나의 머리와 내 처지. 메시지는 [ChatRepository.fetchMessages]가 따로 준다.
@@ -123,6 +149,8 @@ class ConversationDetail {
     this.terms,
     this.storeTerms,
     this.campaignTerms,
+    this.offerId,
+    this.offerHead,
   });
 
   final String id;
@@ -166,6 +194,15 @@ class ConversationDetail {
   /// 서로 관심 전의 캠페인 조건. 그 밖은 null.
   final CampaignTerms? campaignTerms;
 
+  /// 이 방이 딸린 가게 오퍼. 브랜드 방과 이 변경 전에 수락된 오퍼의 방은 null이다.
+  final String? offerId;
+
+  /// 제안 단계(협업 전) 오퍼 방의 머리 요약. 수락돼 협업이 붙으면 null이다.
+  final OfferHead? offerHead;
+
+  /// 협업 없이 오퍼만 있는 방(제안 단계이거나 협업 없이 끝난 제안)이다.
+  bool get isOfferRoom => collaborationId == null && offerId != null;
+
   /// 내가 답해야 하는 메시지 요청이다(11이 이 방을 연다).
   bool get isRequestForMe =>
       status == ConversationStatus.requested && !requestedByMe;
@@ -204,5 +241,7 @@ class ConversationDetail {
     terms: terms,
     storeTerms: storeTerms,
     campaignTerms: campaignTerms,
+    offerId: offerId,
+    offerHead: offerHead,
   );
 }

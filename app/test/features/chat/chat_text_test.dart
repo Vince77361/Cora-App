@@ -1,6 +1,7 @@
 import 'package:cora/features/chat/domain/conversation.dart';
 import 'package:cora/features/chat/presentation/chat_text.dart';
-import 'package:cora/features/offer_terms/domain/offer_terms.dart' show ViewPay;
+import 'package:cora/features/offer_terms/domain/offer_terms.dart'
+    show ContentFormat, ViewPay;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'chat_fixtures.dart';
@@ -162,5 +163,48 @@ void main() {
     expect(requestDeliverable(terms), '릴스 1편');
     expect(requestFee(terms), '30만 원');
     expect(requestShooting(terms), '11/16 이후');
+  });
+
+  group('offer room head', () {
+    const head = OfferHead(
+      version: 3,
+      format: ContentFormat.cardNews,
+      pieces: 1,
+      maxCashBurden: 110000,
+      myTurn: true,
+    );
+
+    test('summarizes the latest version with the maximum cash burden', () {
+      expect(plainText(offerHeadSummary(head)), '판본 3 · 카드뉴스 1편 · 최대 110,000원');
+    });
+
+    test('breaks the summary only between its parts', () {
+      final parts = offerHeadSummary(head).split(' · ');
+      expect(parts, hasLength(3));
+      // 조각 안에는 보통 공백이 없고, 글자 사이마다 낱말 잇기 문자가 있다.
+      for (final part in parts) {
+        expect(part.contains(' '), isFalse);
+      }
+      expect(
+        parts.last,
+        '최\u2060대\u2060\u00A0\u20601\u20601\u20600\u2060,\u20600\u20600\u20600\u2060원',
+      );
+    });
+
+    test('tells whose turn it is', () {
+      expect(offerHeadStatus(head), '내가 응답할 차례');
+      expect(
+        offerHeadStatus(
+          const OfferHead(
+            version: 3,
+            format: ContentFormat.cardNews,
+            pieces: 1,
+            maxCashBurden: 110000,
+            myTurn: false,
+          ),
+        ),
+        '상대 대기',
+      );
+    });
   });
 }

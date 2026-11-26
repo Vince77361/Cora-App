@@ -10,12 +10,17 @@ import 'package:cora/features/discovery/domain/discovery_target.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart'
     show ContentFormat, OfferTerms, Reward, Voucher;
 import 'package:cora/features/onboarding/domain/user_role.dart';
+import 'package:cora/features/proposals/domain/offer_version.dart'
+    show ProposalParty;
+import 'package:cora/features/proposals/domain/proposal_repository.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/load_app_fonts.dart';
 import '../collaboration/fake_collaboration_repository.dart';
 import '../discovery/fake_discovery_repository.dart';
+import '../proposals/fake_proposal_repository.dart';
 import '../store_home/store_home_harness.dart' show topPath;
 import 'chat_fixtures.dart';
 import 'chat_harness.dart';
@@ -54,10 +59,12 @@ Future<void> _open(
   FakeDiscoveryRepository? discovery,
   FakeCollaborationRepository? collaborations,
   bool largeText = false,
+  List<Override> overrides = const [],
 }) async {
   await pumpChatApp(
     tester,
     role: role,
+    overrides: overrides,
     chat: chat,
     realtime: realtime,
     discovery: discovery,
@@ -66,6 +73,11 @@ Future<void> _open(
   );
   await pushRoute(tester, AppRoutes.chat(_room));
 }
+
+/// 보이지 않는 묶음 문자(낱말 잇기, 줄바꿈 없는 공백)를 걷어 낸 글이 [text]인 Text.
+Finder _plainText(String text) => find.byWidgetPredicate(
+  (w) => w is Text && w.data != null && plainText(w.data!) == text,
+);
 
 Future<void> _type(WidgetTester tester, String text) async {
   await tester.enterText(find.byType(TextField), text);
@@ -133,6 +145,205 @@ void main() {
     await tester.tap(find.textContaining('2인 식사권'));
     await tester.pumpAndSettle();
     expect(topPath(tester), AppRoutes.chat(_room));
+  });
+
+  testWidgets(
+    'shows the version summary and a link to the proposal in an offer room head',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      final chat = _chat(detail: offerRoomDetail(id: _room));
+      await _open(
+        tester,
+        chat,
+        role: UserRole.store,
+        overrides: [
+          proposalRepositoryProvider.overrideWithValue(
+            FakeProposalRepository(
+              details: {'offer-1': proposalDetail(offerId: 'offer-1')},
+            ),
+          ),
+        ],
+      );
+
+      // 머리는 기존 대로 상대 이름과 가게 이름, 아래 상자는 최신 판본 한 줄과 차례, `제안 보기`다.
+      expect(find.text('하루 한 컵'), findsOneWidget);
+      expect(find.text('한그릇 라멘'), findsOneWidget);
+      expect(
+        _plainText('판본 2 · 릴스 1편 · 최대 60,000원\n내가 응답할 차례'),
+        findsOneWidget,
+      );
+      expect(find.text('제안 보기'), findsOneWidget);
+      expect(find.text('메시지를 입력하세요'), findsOneWidget);
+
+      await tester.tap(find.text('제안 보기'));
+      await tester.pumpAndSettle();
+      expect(topPath(tester), AppRoutes.storeProposal('offer-1'));
+      handle.dispose();
+    },
+  );
+
+  testWidgets('shows the waiting line and opens the creator proposal', (
+    tester,
+  ) async {
+    final chat = _chat(
+      detail: offerRoomDetail(
+        id: _room,
+        myRole: ChatRole.creator,
+        head: const OfferHead(
+          version: 1,
+          format: ContentFormat.cardNews,
+          pieces: 1,
+          maxCashBurden: 30000,
+          myTurn: false,
+        ),
+      ),
+    );
+    await _open(
+      tester,
+      chat,
+      overrides: [
+        proposalRepositoryProvider.overrideWithValue(
+          FakeProposalRepository(
+            details: {
+              'offer-1': proposalDetail(
+                offerId: 'offer-1',
+                myParty: ProposalParty.creator,
+              ),
+            },
+          ),
+        ),
+      ],
+    );
+
+    expect(_plainText('판본 1 · 카드뉴스 1편 · 최대 30,000원\n상대 대기'), findsOneWidget);
+    await tester.tap(find.text('제안 보기'));
+    await tester.pumpAndSettle();
+    expect(topPath(tester), AppRoutes.creatorProposal('offer-1'));
+  });
+
+  testWidgets('offers no terms change in an offer room', (tester) async {
+    // 서버가 잘못 켜 보내도 오퍼 방에서는 조건을 바꾸는 길이 없다(R12). 판본은 제안 상세에서만 낸다.
+    final chat = _chat(
+      detail: offerRoomDetail(
+        id: _room,
+        myRole: ChatRole.creator,
+        canSendContentCard: true,
+        canProposeTerms: true,
+      ),
+    );
+    await _open(tester, chat);
+
+    await tester.tap(find.bySemanticsLabel('콘텐츠 카드 보내기'));
+    await tester.pumpAndSettle();
+    expect(find.text('내 콘텐츠 카드'), findsOneWidget);
+    expect(find.text('조건 수정 제안'), findsNothing);
+
+    await tester.tap(find.bySemanticsLabel('대화 관리'));
+    await tester.pumpAndSettle();
+    expect(find.text('조건 수정 제안'), findsNothing);
+    expect(find.text('협의 그만두기'), findsNothing);
+    expect(find.text('차단하기'), findsOneWidget);
+  });
+
+  testWidgets('has no attach button in an offer room without a content card', (
+    tester,
+  ) async {
+    final chat = _chat(
+      detail: offerRoomDetail(id: _room, canProposeTerms: true),
+    );
+    await _open(tester, chat, role: UserRole.store);
+
+    expect(find.bySemanticsLabel('콘텐츠 카드 보내기'), findsNothing);
+  });
+
+  testWidgets(
+    'replaces the composer with an ended notice in a closed offer room',
+    (tester) async {
+      final chat = _chat(
+        detail: offerRoomDetail(
+          id: _room,
+          status: ConversationStatus.closed,
+          head: const OfferHead(
+            version: 2,
+            format: ContentFormat.reels,
+            pieces: 1,
+            maxCashBurden: 60000,
+            myTurn: false,
+          ),
+        ),
+        messages: [
+          message(seq: 1),
+          systemLine(seq: 2, text: '제안이 종료됐어요.'),
+        ],
+      );
+      await _open(tester, chat, role: UserRole.store);
+
+      expect(find.text('제안이 종료돼 대화를 보낼 수 없어요.'), findsOneWidget);
+      expect(find.text('대화가 종료됐어요.'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      // 서버 안내 줄은 그대로 보이고, 끝난 제안에는 차례 줄이 없다.
+      expect(find.text('제안이 종료됐어요.'), findsOneWidget);
+      expect(_plainText('판본 2 · 릴스 1편 · 최대 60,000원'), findsOneWidget);
+      expect(find.textContaining('상대 대기'), findsNothing);
+      expect(find.text('제안 보기'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'keeps the blocked notice for the side that blocked an offer room',
+    (tester) async {
+      final chat = _chat(
+        detail: offerRoomDetail(
+          id: _room,
+          status: ConversationStatus.closed,
+          blockedByMe: true,
+        ),
+      );
+      await _open(tester, chat, role: UserRole.store);
+
+      expect(find.text('차단한 대화예요.'), findsOneWidget);
+      expect(find.text('제안이 종료돼 대화를 보낼 수 없어요.'), findsNothing);
+    },
+  );
+
+  testWidgets('keeps the closed notice in a closed collaboration room', (
+    tester,
+  ) async {
+    final chat = _chat(
+      detail: roomDetail(
+        id: _room,
+        kind: CollaborationKind.storeOffer,
+        stage: ConversationStage.contracted,
+        status: ConversationStatus.closed,
+        canProposeTerms: false,
+        storeTerms: _storeTerms,
+      ),
+    );
+    await _open(tester, chat, role: UserRole.store);
+
+    expect(find.text('대화가 종료됐어요.'), findsOneWidget);
+    expect(find.text('제안이 종료돼 대화를 보낼 수 없어요.'), findsNothing);
+  });
+
+  testWidgets('renders an offer room in the dark theme', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await _open(tester, _chat(detail: offerRoomDetail(id: _room)));
+
+    expect(find.text('제안 보기'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('fits the offer room head at 1.3x text scale', (tester) async {
+    await _open(
+      tester,
+      _chat(detail: offerRoomDetail(id: _room)),
+      role: UserRole.store,
+      largeText: true,
+    );
+
+    expect(find.text('제안 보기'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('shows a retry action on a failed bubble', (tester) async {

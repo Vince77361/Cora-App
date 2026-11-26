@@ -22,6 +22,9 @@ abstract class ProposalRepository {
 
   /// 내 차례에 [terms]로 다음 판본을 낸다(사장님이 고쳐서 다시 보내기).
   Future<void> reply(String offerId, OfferTerms terms);
+
+  /// 이 제안의 대화방 id. 방이 없던 옛 제안이면 서버가 이때 만든다(여러 번 불러도 같은 방).
+  Future<String> openConversation(String offerId);
 }
 
 /// 서버에 닿지 못했거나 서버가 거절했다.

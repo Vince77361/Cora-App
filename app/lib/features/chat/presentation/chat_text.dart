@@ -62,6 +62,12 @@ abstract final class ChatTexts {
   static const composerWaiting = '상대가 수락하면 대화를 이어갈 수 있어요.';
   static const composerBlocked = '차단한 대화예요.';
 
+  // 제안 단계 오퍼 방(설계 2026-11-25 5.3 [제안])
+  static const viewProposal = '제안 보기';
+  static const offerMyTurn = '내가 응답할 차례';
+  static const offerWaiting = '상대 대기';
+  static const composerOfferEnded = '제안이 종료돼 대화를 보낼 수 없어요.';
+
   // 차단 확인 시트
   static String blockTitle(String name) => '$name님을 차단할까요?';
   static const blockBody = '이 대화방에서 서로 메시지를 보낼 수 없고, 추천에도 나오지 않아요.';
@@ -165,6 +171,30 @@ String campaignSummary(CampaignTerms terms) {
 
 /// 가게 오퍼 대화방 머리의 보상 줄. 수락된 판본의 보상 요약이다.
 String storeHeaderLine(OfferTerms terms) => rewardHeadline(terms.reward);
+
+/// 제안 단계 오퍼 방 머리의 판본 요약 한 줄. `판본 2 · 릴스 1편 · 최대 60,000원`.
+/// 형식 이름과 금액은 제안 상세와 같은 문구(`formatLabel`, `wonExact`)다. 오른쪽 `제안 보기` 알약 때문에 이 줄은 늘
+/// 접히는데, 한글은 글자마다 줄이 갈려 `최` / `대 110,000원`처럼 보인다. 그래서 ` · `로 나눈 조각마다 한 덩어리로
+/// 묶어 조각 사이에서만 접히게 한다.
+String offerHeadSummary(OfferHead head) => [
+  '판본 ${head.version}',
+  '${formatLabel(head.format)} ${head.pieces}편',
+  '최대 ${wonExact(head.maxCashBurden)}',
+].map(_unbreakable).join(' · ');
+
+/// 줄이 안에서 갈리지 않는 덩어리: 글자 사이에 낱말 잇기 문자(U+2060), 띄어쓰기는 줄바꿈 없는 공백(U+00A0).
+/// 둘 다 화면에 보이지 않고 보통 글과 똑같이 그려진다.
+String _unbreakable(String text) => text.runes
+    .map((r) => r == 0x20 ? offerHeadNoBreakSpace : String.fromCharCode(r))
+    .join(offerHeadWordJoiner);
+
+/// [offerHeadSummary]가 덩어리를 묶는 데 쓰는 보이지 않는 문자들.
+const offerHeadWordJoiner = '\u2060';
+const offerHeadNoBreakSpace = '\u00A0';
+
+/// 제안 단계 오퍼 방 머리의 차례 한 줄.
+String offerHeadStatus(OfferHead head) =>
+    head.myTurn ? ChatTexts.offerMyTurn : ChatTexts.offerWaiting;
 
 /// 대화방 머리의 상태 한 줄. 가게 오퍼는 조건 판본이 없어 null이다.
 ///

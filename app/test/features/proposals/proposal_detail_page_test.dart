@@ -1,5 +1,7 @@
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/ui/cora_state_view.dart';
+import 'package:cora/features/chat/domain/chat_repository.dart';
+import 'package:cora/features/chat/domain/realtime_connection.dart';
 import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/collaboration/domain/collaboration_repository.dart';
 import 'package:cora/features/instagram_connect/domain/instagram_connection.dart';
@@ -14,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/load_app_fonts.dart';
 import '../../support/pump_cora_app.dart';
+import '../chat/chat_fixtures.dart';
 import '../collaboration/fake_collaboration_repository.dart';
 import '../instagram_connect/fake_instagram_repository.dart';
 import '../payment/fake_payment_repository.dart';
@@ -757,6 +760,85 @@ void main() {
     expect(topPath(tester), AppRoutes.creatorStoreProposal('1'));
   });
 
+  group('chat button', () {
+    List<Override> chatOverrides() => [
+      chatRepositoryProvider.overrideWithValue(
+        FakeChatRepository(
+          details: {'room-1': offerRoomDetail(id: 'room-1', offerId: 'p1')},
+          messages: {'room-1': []},
+        ),
+      ),
+      realtimeConnectionProvider.overrideWithValue(FakeRealtimeConnection()),
+    ];
+
+    testWidgets('opens the offer room from the proposal detail', (
+      tester,
+    ) async {
+      final repo = _repo(proposalDetail());
+      await _openStoreDetail(tester, repo, overrides: chatOverrides());
+
+      // 대화하기는 응답 버튼과 함께 첫 화면에 있다.
+      expect(find.text('대화하기'), findsOneWidget);
+      expect(find.text('이 판본 수락').hitTestable(), findsOneWidget);
+      expect(find.text('제안 종료').hitTestable(), findsOneWidget);
+
+      await tester.tap(find.text('대화하기'));
+      await tester.pumpAndSettle();
+
+      expect(repo.openedConversations, ['p1']);
+      expect(topPath(tester), AppRoutes.chat('room-1'));
+      expect(find.text('제안 보기'), findsOneWidget);
+    });
+
+    testWidgets('the creator opens the room of a waiting proposal', (
+      tester,
+    ) async {
+      final repo = _repo(
+        proposalDetail(
+          myParty: ProposalParty.creator,
+          latest: _v1(),
+          group: ProposalGroup.waiting,
+        ),
+      )..conversationId = 'room-1';
+      await _openCreatorDetail(tester, repo, overrides: chatOverrides());
+
+      await tester.tap(find.text('대화하기'));
+      await tester.pumpAndSettle();
+
+      expect(repo.openedConversations, ['p1']);
+      expect(topPath(tester), AppRoutes.chat('room-1'));
+    });
+
+    testWidgets('an ended proposal still opens its room', (tester) async {
+      final repo = _repo(
+        proposalDetail(
+          group: ProposalGroup.ended,
+          status: OfferView.expired,
+          endKind: ProposalEndKind.expired,
+        ),
+      );
+      await _openStoreDetail(tester, repo, overrides: chatOverrides());
+
+      await tester.tap(find.text('대화하기'));
+      await tester.pumpAndSettle();
+      expect(topPath(tester), AppRoutes.chat('room-1'));
+    });
+
+    testWidgets('stays and says so when the room cannot be opened', (
+      tester,
+    ) async {
+      final repo = _repo(proposalDetail())
+        ..failOpenConversation = const ProposalFailure();
+      await _openStoreDetail(tester, repo, overrides: chatOverrides());
+
+      await tester.tap(find.text('대화하기'));
+      await tester.pumpAndSettle();
+
+      expect(topPath(tester), AppRoutes.storeProposal('p1'));
+      expect(find.text('처리하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    });
+  });
+
   testWidgets('shows not found for a proposal that is not mine', (
     tester,
   ) async {
@@ -776,5 +858,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('이 판본 수락'), findsOneWidget);
+    expect(find.text('대화하기'), findsOneWidget);
+    expect(find.text('제안 종료').hitTestable(), findsOneWidget);
   });
 }

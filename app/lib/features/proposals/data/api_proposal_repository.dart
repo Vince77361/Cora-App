@@ -71,6 +71,13 @@ class ApiProposalRepository implements ProposalRepository {
     );
   });
 
+  @override
+  Future<String> openConversation(String offerId) => _guard(() async {
+    final m = await _offers.openOfferConversation(offerId);
+    if (m == null) throw const ProposalFailure();
+    return m.conversationId;
+  });
+
   /// 4xx의 서버 문구는 화면에 그대로 보인다. 5xx 본문과 연결 문제는 문구 없이 일반 실패다.
   static Future<T> _guard<T>(Future<T> Function() call) async {
     try {

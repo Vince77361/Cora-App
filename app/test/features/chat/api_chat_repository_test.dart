@@ -60,7 +60,11 @@ const _summaryJson = {
   'unreadCount': 2,
 };
 
-Map<String, Object?> _detailJson({Object? terms, Object? campaignTerms}) => {
+Map<String, Object?> _detailJson({
+  Object? terms,
+  Object? campaignTerms,
+  Map<String, Object?> overrides = const {},
+}) => {
   'id': 'room-1',
   'blockedByMe': false,
   'campaignTerms': campaignTerms,
@@ -89,6 +93,7 @@ Map<String, Object?> _detailJson({Object? terms, Object? campaignTerms}) => {
   'storeTerms': null,
   'terms': terms,
   'unreadCount': 1,
+  ...overrides,
 };
 
 const _messageJson = {
@@ -148,6 +153,54 @@ void main() {
     expect(detail.campaignTerms?.startFrom, DateTime(2026, 11, 16));
     expect(detail.terms, isNull);
   });
+
+  test('maps the proposing tail of an offer room row', () async {
+    final rows = await _repo(
+      _Client(200, [
+        {..._summaryJson, 'kind': 'STORE_OFFER', 'stageLabel': '제안 중'},
+      ]),
+    ).fetchList();
+
+    expect(rows.single.stageLabel, '제안 중');
+  });
+
+  test(
+    'maps the offer head of an offer room without a collaboration',
+    () async {
+      final detail = await _repo(
+        _Client(
+          200,
+          _detailJson(
+            overrides: {
+              'collaborationId': null,
+              'kind': 'STORE_OFFER',
+              'stage': null,
+              'section': 'NORMAL',
+              'status': 'OPEN',
+              'offerId': 'offer-1',
+              'offerHead': {
+                'version': 2,
+                'format': 'CARD_NEWS',
+                'pieces': 1,
+                'maxCashBurden': 60000,
+                'myTurn': true,
+              },
+            },
+          ),
+        ),
+      ).fetch('room-1');
+
+      expect(detail.collaborationId, isNull);
+      expect(detail.offerId, 'offer-1');
+      expect(detail.isOfferRoom, isTrue);
+      expect(detail.kind, CollaborationKind.storeOffer);
+      expect(detail.offerHead?.version, 2);
+      expect(detail.offerHead?.format, ContentFormat.cardNews);
+      expect(detail.offerHead?.pieces, 1);
+      expect(detail.offerHead?.maxCashBurden, 60000);
+      expect(detail.offerHead?.myTurn, isTrue);
+    },
+  );
 
   test('reads messages after a sequence number', () async {
     final client = _Client(200, [_messageJson]);

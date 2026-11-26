@@ -254,6 +254,11 @@ class ChatThreadViewModel extends AsyncNotifier<ChatThreadState> {
       case MessageCreated(:final conversationId, :final message)
           when conversationId == _id:
         _receive([message]);
+        // 오퍼 방의 새 판본 줄은 방 갱신 알림 없이 메시지로만 온다. 머리의 판본·차례를 맞추려고 다시 읽는다.
+        if (message.kind == MessageKind.system &&
+            state.value?.detail.isOfferRoom == true) {
+          unawaited(_refreshDetail());
+        }
       // 읽음은 내 다른 기기가 읽었다는 알림이라 이 화면이 바꿀 것이 없다.
       case ConversationUpdated(:final conversationId, :final reason)
           when conversationId == _id && reason != ConversationUpdateReason.read:

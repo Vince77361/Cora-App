@@ -67,6 +67,9 @@ class ProposalDetailPage extends ConsumerStatefulWidget {
   static const principlesLabel = '표현 원칙';
   static const seriesLabel = '시리즈';
 
+  /// 설계 2026-11-25 5.3 [제안]: 이 제안의 대화방을 연다.
+  static const chatLabel = '대화하기';
+
   /// 캔버스에 없는 상태의 문구.
   static const sent = '제안을 보냈어요.';
   static const notFound = '제안을 찾을 수 없어요.';
@@ -175,6 +178,14 @@ class _ProposalDetailPageState extends ConsumerState<ProposalDetailPage> {
     );
   }
 
+  /// `대화하기`: 이 제안의 대화방(D3)을 연다. 돌아오면 그사이 방에서 판본이 오갔을 수 있어 다시 읽는다.
+  Future<void> _openChat() async {
+    final conversationId = await _vm.openConversation();
+    if (!mounted || conversationId == null) return;
+    await context.push(AppRoutes.chat(conversationId));
+    if (mounted) await _vm.reload();
+  }
+
   /// 크리에이터가 수락한 뒤의 `확인`: 협업 화면(A7)으로 간다.
   void _openCollaboration(String? collaborationId) {
     if (collaborationId == null) {
@@ -244,6 +255,7 @@ class _ProposalDetailPageState extends ConsumerState<ProposalDetailPage> {
       onEnd: _end,
       onOpenContract: () => _openContract(state.detail),
       onCancelOffer: () => _cancelOffer(state.detail),
+      onChat: _openChat,
     );
   }
 }
@@ -357,6 +369,7 @@ class _Loaded extends ConsumerWidget {
     required this.onEnd,
     required this.onOpenContract,
     required this.onCancelOffer,
+    required this.onChat,
   });
 
   final ProposalDetailState state;
@@ -368,6 +381,7 @@ class _Loaded extends ConsumerWidget {
   final ValueChanged<String> onEnd;
   final VoidCallback onOpenContract;
   final VoidCallback onCancelOffer;
+  final VoidCallback onChat;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -410,6 +424,17 @@ class _Loaded extends ConsumerWidget {
                         : ProposalDetailPage.senderLabel,
                     name: detail.counterpart.name,
                     photoUrl: detail.counterpart.photoUrl,
+                  ),
+                ),
+                // 대화하기는 받는 사람 카드 바로 아래, 스크롤 영역에 둔다. 아래에 붙은 응답 버튼 묶음을 늘리지 않아 작은
+                // 화면에서도 수락·끝내기 버튼이 첫 화면에 남는다.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                  child: CoraSecondaryButton(
+                    label: ProposalDetailPage.chatLabel,
+                    tone: CoraSecondaryTone.subtle,
+                    buttonHeight: 52,
+                    onPressed: state.busy ? null : onChat,
                   ),
                 ),
                 Padding(

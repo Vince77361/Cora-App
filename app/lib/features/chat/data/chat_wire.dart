@@ -90,6 +90,7 @@ ConversationSummary conversationSummaryFromWire(
   section: _section(m.section),
   status: _status(m.status),
   unreadCount: m.unreadCount,
+  stageLabel: m.stageLabel,
 );
 
 ConversationStage _stage(api.CollaborationStage s) => switch (s) {
@@ -148,6 +149,16 @@ ConversationDetail conversationDetailFromWire(api.ConversationDetailModel m) =>
       storeTerms: m.storeTerms == null
           ? null
           : offerTermsFromWire(m.storeTerms!),
+      offerId: m.offerId,
+      offerHead: m.offerHead == null
+          ? null
+          : OfferHead(
+              version: m.offerHead!.version,
+              format: formatFromWire(m.offerHead!.format),
+              pieces: m.offerHead!.pieces,
+              maxCashBurden: m.offerHead!.maxCashBurden,
+              myTurn: m.offerHead!.myTurn,
+            ),
       campaignTerms: m.campaignTerms == null
           ? null
           : CampaignTerms(

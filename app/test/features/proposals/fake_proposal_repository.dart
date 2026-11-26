@@ -101,6 +101,11 @@ class FakeProposalRepository implements ProposalRepository {
   ProposalFailure? failEnd;
   ProposalFailure? failReply;
   ProposalFailure? failCancel;
+  ProposalFailure? failOpenConversation;
+
+  /// [openConversation]이 돌려주는 대화방 id.
+  String conversationId = 'room-1';
+  final openedConversations = <String>[];
 
   /// 수락이 돌려주는 협업 id.
   String? acceptedCollaborationId = 'collab-1';
@@ -158,5 +163,13 @@ class FakeProposalRepository implements ProposalRepository {
     if (failure != null) throw failure;
     replies.add((offerId: offerId, terms: terms));
     afterChange?.call(offerId);
+  }
+
+  @override
+  Future<String> openConversation(String offerId) async {
+    final failure = failOpenConversation;
+    if (failure != null) throw failure;
+    openedConversations.add(offerId);
+    return conversationId;
   }
 }

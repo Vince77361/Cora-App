@@ -11,6 +11,8 @@ import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/collaboration/domain/collaboration_repository.dart';
 import 'package:cora/features/discovery/domain/discovery_repository.dart';
 import 'package:cora/features/discovery/domain/discovery_target.dart';
+import 'package:cora/features/offer_terms/domain/offer_terms.dart'
+    show ContentFormat;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -359,6 +361,37 @@ void main() {
     await h.settle();
 
     expect(h.state.detail.stage, ConversationStage.agreed);
+  });
+
+  test('refreshes the offer room head when a system line arrives', () async {
+    // 새 판본 안내 줄은 방 갱신(conversation.updated) 없이 메시지로만 온다. 머리의 판본·차례가 낡지 않게 다시 읽는다.
+    final h = _Harness(
+      chat: FakeChatRepository(
+        details: {_room: offerRoomDetail(id: _room)},
+        messages: {
+          _room: [message(seq: 1)],
+        },
+      ),
+    );
+    addTearDown(h.dispose);
+    await h.open();
+    expect(h.state.detail.offerHead?.version, 2);
+    h.chat.details[_room] = offerRoomDetail(
+      id: _room,
+      head: const OfferHead(
+        version: 3,
+        format: ContentFormat.reels,
+        pieces: 1,
+        maxCashBurden: 70000,
+        myTurn: false,
+      ),
+    );
+
+    h.deliver(systemLine(seq: 2, text: '하루 한 컵님이 판본 3을 보냈어요.'));
+    await h.settle();
+
+    expect(h.state.detail.offerHead?.version, 3);
+    expect(h.state.detail.offerHead?.myTurn, isFalse);
   });
 
   test('ignores events of other conversations', () async {

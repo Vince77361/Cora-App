@@ -237,6 +237,30 @@ class ProposalDetailViewModel extends AsyncNotifier<ProposalDetailState> {
     await reload();
   }
 
+  /// `대화하기`: 이 제안의 대화방 id를 받는다(옛 제안은 서버가 이때 방을 만든다). 실패하면 버튼 위에 문구를 보이고
+  /// null이다.
+  Future<String?> openConversation() async {
+    final current = state.value;
+    if (current == null || current.busy) return null;
+    state = AsyncData(current.copyWith(busy: true, clearNotice: true));
+    try {
+      final id = await _repo.openConversation(_offerId);
+      if (ref.mounted) {
+        state = AsyncData((state.value ?? current).copyWith(busy: false));
+      }
+      return id;
+    } on ProposalFailure catch (failure) {
+      if (!ref.mounted) return null;
+      state = AsyncData(
+        (state.value ?? current).copyWith(
+          busy: false,
+          notice: failure.message ?? proposalActionFailed,
+        ),
+      );
+      return null;
+    }
+  }
+
   /// 사장님이 고쳐서 다시 보내는 다음 판본. F2의 마지막 버튼이 부른다. 실패하면 F2가 이유에 맞는 문구를 보이도록
   /// [ProposalSendFailure]로 알린다.
   Future<void> reply(OfferTerms terms) async {

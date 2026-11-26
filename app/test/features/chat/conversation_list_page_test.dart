@@ -73,6 +73,35 @@ void main() {
     expect(find.byKey(const ValueKey('muted-c1')), findsNothing);
   });
 
+  testWidgets('lists an offer room with the proposing tail', (tester) async {
+    final handle = tester.ensureSemantics();
+    final chat = FakeChatRepository(
+      list: [
+        summary(
+          'o1',
+          name: '하루 한 컵',
+          contextLabel: '한그릇 라멘',
+          stageLabel: '제안 중',
+          preview: '하루 한 컵님이 판본 2를 보냈어요.',
+        ),
+        summary('c1', name: '조용한 사진관', contextLabel: '느린 결 캠페인'),
+      ],
+    );
+    await pumpChatApp(tester, role: UserRole.store, chat: chat);
+    await openChatTab(tester);
+
+    // 제안 단계 방은 협업 방과 같은 목록에 있고, 이름 옆 꼬리가 `제안 중`이다.
+    expect(find.textContaining('하루 한 컵  제안 중'), findsOneWidget);
+    expect(find.textContaining('조용한 사진관  느린 결 캠페인'), findsOneWidget);
+    expect(find.text('하루 한 컵님이 판본 2를 보냈어요.'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^하루 한 컵, 제안 중')), findsOneWidget);
+
+    await tester.tap(find.textContaining('하루 한 컵  제안 중'));
+    await tester.pumpAndSettle();
+    expect(topPath(tester), AppRoutes.chat('o1'));
+    handle.dispose();
+  });
+
   testWidgets('tells the requester that the request waits or was declined', (
     tester,
   ) async {

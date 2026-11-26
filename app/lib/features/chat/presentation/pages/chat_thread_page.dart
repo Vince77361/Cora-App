@@ -120,7 +120,8 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
       context,
       muted: detail.muted,
       canBlock: !detail.blockedByMe,
-      canDrop: detail.canDrop,
+      // 협의 그만두기는 브랜드 협업의 것이다. 오퍼 방은 제안 상세의 `제안 종료`·`거절`이 맡는다.
+      canDrop: detail.canDrop && !detail.isOfferRoom,
     );
     if (!mounted || action == null) return;
     switch (action) {
@@ -233,9 +234,9 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
   Widget _body(BuildContext context, ChatThreadState state) {
     final detail = state.detail;
     final closedText = _closedText(detail);
+    final canProposeTerms = _canProposeTerms(detail);
     final canAttach =
-        closedText == null &&
-        (detail.canSendContentCard || detail.canProposeTerms);
+        closedText == null && (detail.canSendContentCard || canProposeTerms);
     return Stack(
       children: [
         SafeArea(
@@ -299,7 +300,7 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
               onContentCard: detail.canSendContentCard
                   ? _sendContentCard
                   : null,
-              onProposeTerms: detail.canProposeTerms
+              onProposeTerms: canProposeTerms
                   ? () => _proposeTerms(detail)
                   : null,
             ),
@@ -308,6 +309,11 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
       ],
     );
   }
+
+  /// 조건 수정 제안은 협업이 있는 브랜드 방만이다. 오퍼 방에서는 서버 값과 상관없이 조건을 바꾸는 길을 두지 않는다
+  /// (R12: 판본은 제안 상세·F6·F1에서만 낸다).
+  bool _canProposeTerms(ConversationDetail d) =>
+      d.canProposeTerms && d.collaborationId != null && !d.isOfferRoom;
 
   bool _insideComposer(Offset global) {
     final box = _composerKey.currentContext?.findRenderObject();
@@ -318,6 +324,9 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
   /// 머리 아래 조건 요약 상자. 조건이 없는 방(아직 판본이 없는 협업)은 상자가 없다.
   Widget _terms(BuildContext context, ChatThreadState state) {
     final d = state.detail;
+    final head = d.offerHead;
+    final offerId = d.offerId;
+    if (head != null && offerId != null) return _offerHead(d, head, offerId);
     final inquiry = d.stage == ConversationStage.inquiry;
     final String? summary;
     if (inquiry && d.campaignTerms != null) {
@@ -339,9 +348,25 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
               AppRoutes.collaborationAgreement(d.collaborationId!),
             )
           : null,
-      onLike: d.canLikeCampaign ? _vm.likeCampaign : null,
-      likeEnabled: !state.liking && !state.likeSent,
-      likeLabel: state.likeSent ? ChatTexts.likeSent : ChatTexts.likeCampaign,
+      onAction: d.canLikeCampaign ? _vm.likeCampaign : null,
+      actionEnabled: !state.liking && !state.likeSent,
+      actionLabel: state.likeSent ? ChatTexts.likeSent : ChatTexts.likeCampaign,
+    );
+  }
+
+  /// 제안 단계 오퍼 방의 머리 상자: 최신 판본 한 줄, 차례 한 줄, `제안 보기`(제안 상세로). 조건을 바꾸는 버튼은
+  /// 없다(R12). 끝난 제안의 방은 차례가 없어 차례 줄을 두지 않는다.
+  Widget _offerHead(ConversationDetail d, OfferHead head, String offerId) {
+    final ended = d.status == ConversationStatus.closed;
+    return ChatTermsBar(
+      summary: offerHeadSummary(head),
+      status: ended ? null : offerHeadStatus(head),
+      actionLabel: ChatTexts.viewProposal,
+      onAction: () => context.push(
+        d.myRole == ChatRole.commissioner
+            ? AppRoutes.storeProposal(offerId)
+            : AppRoutes.creatorProposal(offerId),
+      ),
     );
   }
 
@@ -406,7 +431,10 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
       ConversationStatus.requested =>
         d.requestedByMe ? ChatTexts.composerWaiting : null,
       ConversationStatus.declined => ChatTexts.notOpened,
-      ConversationStatus.closed => ChatTexts.closed,
+      // 협업 없이 닫힌 오퍼 방은 제안이 끝난 방이다. 차단으로 닫혔어도 차단당한 쪽에는 같은 말만 보인다(닫힌 까닭은
+      // 서버가 보내지 않는다).
+      ConversationStatus.closed =>
+        d.isOfferRoom ? ChatTexts.composerOfferEnded : ChatTexts.closed,
     };
   }
 }

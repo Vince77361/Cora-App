@@ -11,6 +11,10 @@ import 'package:cora/features/negotiation/domain/terms_version.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart'
     show ContentFormat, OfferTerms, ViewPay;
 
+/// 오퍼 방 머리 요약에 든 보이지 않는 묶음 문자를 걷어 낸 글(보이는 그대로).
+String plainText(String text) =>
+    text.replaceAll('\u2060', '').replaceAll('\u00A0', ' ');
+
 /// 목록 줄. 기본은 열린 방, 마지막 메시지가 있고 읽지 않은 것이 없다.
 ConversationSummary summary(
   String id, {
@@ -22,8 +26,10 @@ ConversationSummary summary(
   DateTime? at,
   int unread = 0,
   bool muted = false,
+  String? stageLabel,
 }) => ConversationSummary(
   id: id,
+  stageLabel: stageLabel,
   counterpartName: name,
   contextLabel: contextLabel,
   lastMessage: preview == null
@@ -137,6 +143,49 @@ ConversationDetail roomDetail({
   terms: terms,
   storeTerms: storeTerms,
   campaignTerms: campaignTerms,
+);
+
+/// 제안 단계 가게 오퍼 방(협업 없음). 기본은 사장님이 본, 크리에이터의 역제안(판본 2)에 답할 차례인 열린 방이다.
+ConversationDetail offerRoomDetail({
+  String id = 'room-1',
+  String offerId = 'offer-1',
+  ChatRole myRole = ChatRole.commissioner,
+  ConversationStatus status = ConversationStatus.open,
+  bool blockedByMe = false,
+  bool canSendContentCard = false,
+  bool canProposeTerms = false,
+  bool canDrop = false,
+  OfferHead? head = const OfferHead(
+    version: 2,
+    format: ContentFormat.reels,
+    pieces: 1,
+    maxCashBurden: 60000,
+    myTurn: true,
+  ),
+}) => ConversationDetail(
+  id: id,
+  collaborationId: null,
+  kind: CollaborationKind.storeOffer,
+  counterpartName: '하루 한 컵',
+  contextLabel: '한그릇 라멘',
+  status: status,
+  section: ConversationSection.normal,
+  requestedByMe: false,
+  myRole: myRole,
+  stage: ConversationStage.other,
+  contractStatus: ContractProgress.none,
+  lastSeq: 3,
+  lastReadSeq: 3,
+  unreadCount: 0,
+  muted: false,
+  blockedByMe: blockedByMe,
+  canSend: status == ConversationStatus.open && !blockedByMe,
+  canSendContentCard: canSendContentCard,
+  canProposeTerms: canProposeTerms,
+  canDrop: canDrop,
+  canLikeCampaign: false,
+  offerId: offerId,
+  offerHead: head,
 );
 
 TermsVersion termsVersion({

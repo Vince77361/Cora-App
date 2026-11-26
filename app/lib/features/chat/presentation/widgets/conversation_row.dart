@@ -9,7 +9,7 @@ import '../../domain/conversation.dart';
 import '../chat_text.dart';
 
 /// 대화 목록의 한 줄(캔버스에 없는 화면이라 기존 목록 줄 `CoraListRow`의 크기와 토큰을 따른다): 지름 46 사진,
-/// 이름과 `{캠페인 한 줄 또는 가게 이름}` 꼬리, 마지막 메시지, 오른쪽에 시각과 안 읽은 수. 알림을 끈 방은 이름
+/// 이름과 `{캠페인 한 줄 또는 가게 이름}` 꼬리(제안 단계 오퍼 방은 서버가 준 `제안 중`), 마지막 메시지, 오른쪽에 시각과 안 읽은 수. 알림을 끈 방은 이름
 /// 옆에 종 꺼짐 아이콘이 붙는다.
 class ConversationRow extends StatelessWidget {
   const ConversationRow({
@@ -31,13 +31,15 @@ class ConversationRow extends StatelessWidget {
     final last = row.lastMessage;
     final message = rowMessage(row);
     final unread = row.unreadCount;
+    // 오퍼 방의 가게 이름은 크리에이터에게는 이름과 같고 사장님에게는 자기 가게라, 꼬리 자리를 단계(`제안 중`)에 쓴다.
+    final tail = row.stageLabel ?? row.contextLabel;
     return Semantics(
       container: true,
       button: true,
       onTap: onTap,
       label: [
         row.counterpartName,
-        row.contextLabel,
+        tail,
         message,
         if (row.muted) ChatTexts.mutedLabel,
         if (unread > 0) '안 읽은 메시지 $unread개',
@@ -69,7 +71,7 @@ class ConversationRow extends StatelessWidget {
                                     ),
                                   ),
                                   TextSpan(
-                                    text: '  ${row.contextLabel}',
+                                    text: '  $tail',
                                     style: CoraTextStyles.caption.copyWith(
                                       fontWeight: FontWeight.w400,
                                       color: c.textSecondary,
