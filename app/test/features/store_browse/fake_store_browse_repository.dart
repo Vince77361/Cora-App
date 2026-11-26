@@ -46,6 +46,9 @@ class FakeStoreBrowseRepository implements StoreBrowseRepository {
   String? intro = '진한 국물을 12시간 끓이는 작은 라멘집이에요. 김이 오르는 첫 숟가락 장면을 담아주세요.';
   String? bestShootingTime = '오후 3시 – 5시';
 
+  /// 예약이 필요한 가게인지(사장님이 A3에서 켠다).
+  bool reservationRequired = false;
+
   bool failFetch = false;
   bool failApply = false;
 
@@ -76,6 +79,7 @@ class FakeStoreBrowseRepository implements StoreBrowseRepository {
       myOpenOffer: openOffers[storeId],
       intro: intro,
       bestShootingTime: bestShootingTime,
+      reservationRequired: reservationRequired,
     );
   }
 

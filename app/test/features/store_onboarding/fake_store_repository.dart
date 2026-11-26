@@ -26,6 +26,7 @@ MyStore sampleStore({
   TrialInfo? trialInfo,
   TrialBannerKind? trialBanner,
   OfferTerms? defaultTerms,
+  bool reservationRequired = false,
 }) => MyStore(
   id: 'store-1',
   status: status,
@@ -52,6 +53,7 @@ MyStore sampleStore({
   trialInfo: trialInfo,
   trialBanner: trialBanner,
   defaultTerms: defaultTerms,
+  reservationRequired: reservationRequired,
   sourceLinks:
       sourceLinks ??
       const [
@@ -180,6 +182,7 @@ MyStore _copy(
   bool replaceTrial = false,
   TrialInfo? trialInfo,
   TrialBannerKind? trialBanner,
+  bool? reservationRequired,
 }) => MyStore(
   id: s.id,
   status: status ?? s.status,
@@ -209,6 +212,7 @@ MyStore _copy(
   // 체험단 정보는 지울 수 있어야 해서 [replaceTrial]일 때만 바꾼다(null이 지운다는 뜻).
   trialInfo: replaceTrial ? trialInfo : s.trialInfo,
   trialBanner: replaceTrial ? trialBanner : s.trialBanner,
+  reservationRequired: reservationRequired ?? s.reservationRequired,
 );
 
 /// 서버가 체험단 줄과 계약 정보를 바꾼 것을 흉내 낸다.
@@ -440,6 +444,7 @@ class FakeStoreRepository implements StoreRepository {
       tags: edit.tags,
       customerPhrases: edit.customerPhrases,
       recruitLine: edit.recruitLine,
+      reservationRequired: edit.reservationRequired,
     );
   }
 

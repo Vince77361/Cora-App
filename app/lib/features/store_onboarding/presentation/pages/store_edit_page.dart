@@ -44,6 +44,7 @@ class StoreEditPage extends ConsumerWidget {
   static const photoFailed = '사진을 올리지 못했어요. 다시 시도해 주세요.';
   static const uploadingPhoto = '사진을 올리는 중이에요';
   static const changePhoto = '사진 바꾸기';
+  static const reservationRequired = '예약이 필요한 가게예요';
   static const sidoListKey = ValueKey<String>('storeEdit.sidoList');
 
   @override
@@ -238,6 +239,13 @@ class _EditFormState extends ConsumerState<_EditForm> {
                           box(StoreTextField.bestShootingTime, '찍기 좋은 시간', 50),
                         ),
                         box(StoreTextField.intro, '소개', 300, multiline: true),
+                        // R17: 켜면 크리에이터에게 방문 전 예약 안내가 보인다. 저장 버튼으로 다른 칸과 함께 보낸다.
+                        _ReservationSwitchBox(
+                          on: state.reservationRequired,
+                          onTap: () => vm.setReservationRequired(
+                            !state.reservationRequired,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -402,6 +410,81 @@ class _CoverPicker extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// `예약이 필요한 가게예요` 스위치 줄. 입력 칸과 같은 상자(모서리 field, 안쪽 18/14)에 왼쪽 글자, 오른쪽에 앱의
+/// 스위치 그림(48 x 28, 켜짐 `accent`·꺼짐 `switchTrackOff`, 손잡이 22)이다.
+class _ReservationSwitchBox extends StatelessWidget {
+  const _ReservationSwitchBox({required this.on, required this.onTap});
+
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      container: true,
+      toggled: on,
+      label: StoreEditPage.reservationRequired,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: CoraPressable(
+          onTap: onTap,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(CoraRadius.field),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Row(
+                spacing: 12,
+                children: [
+                  Expanded(
+                    child: Text(
+                      StoreEditPage.reservationRequired,
+                      style: CoraTextStyles.bodyLarge.copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: c.text,
+                      ),
+                    ),
+                  ),
+                  DecoratedBox(
+                    key: const ValueKey('storeEdit.reservationRequired.track'),
+                    decoration: BoxDecoration(
+                      color: on ? c.accent : c.switchTrackOff,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: SizedBox(
+                      width: 48,
+                      height: 28,
+                      child: Stack(
+                        children: [
+                          Positioned(
+                            top: 3,
+                            left: on ? 23 : 3,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: c.switchKnob,
+                                shape: BoxShape.circle,
+                                boxShadow: CoraShadows.switchKnob,
+                              ),
+                              child: const SizedBox.square(dimension: 22),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

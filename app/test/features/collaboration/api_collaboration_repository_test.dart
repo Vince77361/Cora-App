@@ -99,6 +99,28 @@ void main() {
     expect(c.payoutStatus, PayoutStatus.none);
   });
 
+  test('fetch reads the reservation flag from the store', () async {
+    final json = _json();
+    json['store'] = {
+      'id': 'store-1',
+      'name': '한그릇 라멘',
+      'category': '라멘집',
+      'coverPhotoUrl': null,
+      'industry': 'FOOD_CAFE',
+      'neighborhood': '성수동',
+      'regionSido': '서울특별시',
+      'regionSigungu': '성동구',
+      'reservationRequired': true,
+      'defaultTerms': json['terms'],
+    };
+    final on = FakeHttpClient()..body = jsonEncode(json);
+    // 브랜드 협업처럼 가게가 없으면(null) 예약 안내가 없다.
+    final none = FakeHttpClient()..body = jsonEncode(_json());
+
+    expect((await _repo(on).fetch('col-1')).reservationRequired, isTrue);
+    expect((await _repo(none).fetch('col-1')).reservationRequired, isFalse);
+  });
+
   test('fetch reads the agreed delivery date from the terms', () async {
     final json = _json();
     (json['terms'] as Map<String, Object?>)['deliveryDueDate'] = '2026-12-20';

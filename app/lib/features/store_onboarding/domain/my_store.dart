@@ -59,6 +59,7 @@ class MyStore {
     this.recruitLine,
     this.trialInfo,
     this.trialBanner,
+    this.reservationRequired = false,
   });
 
   final String id;
@@ -104,6 +105,9 @@ class MyStore {
 
   /// 사장님 홈에 보일 체험단 줄. 언제 보일지는 서버가 정한다. 없으면 null.
   final TrialBannerKind? trialBanner;
+
+  /// 예약이 필요한 가게다. 켜면 크리에이터의 가게 상세(D2)와 협업 진행(A7)에 방문 전 예약 안내가 보인다(R17).
+  final bool reservationRequired;
 
   bool get isPublished => status == StoreStatus.published;
 
@@ -154,6 +158,7 @@ class StoreEdit {
     this.tags,
     this.customerPhrases,
     this.recruitLine,
+    this.reservationRequired,
   });
 
   final String? name;
@@ -180,6 +185,9 @@ class StoreEdit {
   final List<String>? customerPhrases;
   final String? recruitLine;
 
+  /// 예약이 필요한 가게인지. null이면 서버가 그대로 둔다.
+  final bool? reservationRequired;
+
   /// 보낼 칸이 하나도 없다(아무것도 바꾸지 않았다). 칸을 더하면 여기에도 더한다.
   bool get isEmpty =>
       name == null &&
@@ -197,7 +205,8 @@ class StoreEdit {
       coverPhotoPath == null &&
       tags == null &&
       customerPhrases == null &&
-      recruitLine == null;
+      recruitLine == null &&
+      reservationRequired == null;
 }
 
 /// 같은 이름의 가게 중 하나(F7 지점 고르기). 서버가 지점 이름과 동네·지역을 준다.

@@ -34,6 +34,9 @@ class StoreDetailPage extends ConsumerStatefulWidget {
   static const shootingLabel = '찍기 좋은 시간';
   static const conditionLabel = '지원 조건';
   static const conditionValue = '팔로워 무관';
+
+  /// 예약이 필요한 가게의 방문 전 안내(R17). 방문 정보 칸 바로 아래 한 줄이다.
+  static const reservationNotice = '예약이 필요한 가게예요. 방문 전에 가게에 예약해 주세요.';
   static const pitchLabel = '이 가게라면 이렇게 찍겠다 · 한 줄 · 조회수가 없어도 지원할 수 있어요';
   static const pitchHint = '김 오르는 첫 숟가락을 슬로모션으로';
   static const pitchMaxLength = 100;
@@ -325,6 +328,15 @@ class _Loaded extends StatelessWidget {
                                   ],
                                 ),
                               ),
+                              if (detail.reservationRequired) ...[
+                                const SizedBox(height: 10),
+                                Text(
+                                  StoreDetailPage.reservationNotice,
+                                  style: CoraTextStyles.meta.copyWith(
+                                    color: c.text,
+                                  ),
+                                ),
+                              ],
                               if (intro.isNotEmpty) ...[
                                 const SizedBox(height: 14),
                                 Text(

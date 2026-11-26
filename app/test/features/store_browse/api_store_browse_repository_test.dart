@@ -12,7 +12,10 @@ ApiStoreBrowseRepository _repo(FakeHttpClient fake) => ApiStoreBrowseRepository(
   api.ApiClient(basePath: 'http://127.0.0.1:3000')..client = fake,
 );
 
-String _detail({Map<String, Object?>? myOpenOffer}) => jsonEncode({
+String _detail({
+  Map<String, Object?>? myOpenOffer,
+  bool reservationRequired = false,
+}) => jsonEncode({
   'id': 's1',
   'name': '한그릇 라멘',
   'industry': 'FOOD_CAFE',
@@ -27,7 +30,7 @@ String _detail({Map<String, Object?>? myOpenOffer}) => jsonEncode({
   'hours': null,
   'seats': null,
   'signatureMenu': null,
-  'reservationRequired': false,
+  'reservationRequired': reservationRequired,
   'myApplicationStatus': 'OFFERED',
   'myOpenOffer': myOpenOffer,
   'defaultTerms': {
@@ -80,6 +83,14 @@ void main() {
       const MyOpenOffer(offerId: 'o1', latestVersion: 2, myTurn: false),
     );
     expect(detail.myApplicationStatus, MyApplicationStatus.offered);
+  });
+
+  test('reads whether the store needs a reservation', () async {
+    final off = FakeHttpClient()..body = _detail();
+    final on = FakeHttpClient()..body = _detail(reservationRequired: true);
+
+    expect((await _repo(off).fetchDetail('s1')).reservationRequired, isFalse);
+    expect((await _repo(on).fetchDetail('s1')).reservationRequired, isTrue);
   });
 
   test('has no open offer when the server sends none', () async {

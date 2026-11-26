@@ -233,6 +233,8 @@ class ApiCollaborationRepository implements CollaborationRepository {
           ),
     expectedRefund: m.expectedRefund,
     delivery: m.delivery == null ? null : _deliveryOf(m.delivery!),
+    // 브랜드 계약은 가게가 없다(null). 그때는 예약 안내가 없다.
+    reservationRequired: m.store?.reservationRequired ?? false,
     conversationId: m.conversationId,
     viewReportStatus: switch (m.viewReportStatus) {
       api.CollaborationViewReportStatus.COUNTING => ViewReportStatus.counting,

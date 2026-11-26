@@ -218,6 +218,7 @@ class _PartialUpdate extends api.UpdateStoreDto {
       'tags': ?e.tags,
       'customerPhrases': ?e.customerPhrases,
       'recruitLine': ?e.recruitLine,
+      'reservationRequired': ?e.reservationRequired,
     };
   }
 }
@@ -253,6 +254,7 @@ MyStore _toStore(api.MyStoreModel m) => MyStore(
   tags: m.tags,
   customerPhrases: m.customerPhrases,
   recruitLine: m.recruitLine,
+  reservationRequired: m.reservationRequired,
   trialInfo: _toTrialInfo(m.trialInfo),
   trialBanner: switch (m.trialBanner) {
     api.TrialBanner.COMPARE => TrialBannerKind.compare,

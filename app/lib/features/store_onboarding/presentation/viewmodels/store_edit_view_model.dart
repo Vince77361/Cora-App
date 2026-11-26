@@ -41,6 +41,8 @@ class StoreEditState {
     required this.initialValues,
     required this.initialIndustry,
     required this.initialRegionSido,
+    this.reservationRequired = false,
+    this.initialReservationRequired = false,
     this.coverPreview,
     this.coverPhotoPath,
     this.uploadingPhoto = false,
@@ -58,6 +60,10 @@ class StoreEditState {
   final Map<StoreTextField, String> initialValues;
   final IndustryCategory initialIndustry;
   final String? initialRegionSido;
+
+  /// 예약이 필요한 가게인지(스위치). 열었을 때 값과 다를 때만 보낸다.
+  final bool reservationRequired;
+  final bool initialReservationRequired;
 
   /// 지금 가게의 대표 사진 주소.
   final String? coverPhotoUrl;
@@ -93,6 +99,8 @@ class StoreEditState {
     initialValues: values,
     initialIndustry: industry,
     initialRegionSido: regionSido,
+    reservationRequired: reservationRequired,
+    initialReservationRequired: reservationRequired,
     coverPreview: coverPreview,
     uploadingPhoto: uploadingPhoto,
     photoProblem: photoProblem,
@@ -102,6 +110,7 @@ class StoreEditState {
     Map<StoreTextField, String>? values,
     IndustryCategory? industry,
     String? Function()? regionSido,
+    bool? reservationRequired,
     Uint8List? coverPreview,
     String? coverPhotoPath,
     bool? uploadingPhoto,
@@ -116,6 +125,8 @@ class StoreEditState {
     initialValues: initialValues,
     initialIndustry: initialIndustry,
     initialRegionSido: initialRegionSido,
+    reservationRequired: reservationRequired ?? this.reservationRequired,
+    initialReservationRequired: initialReservationRequired,
     coverPreview: coverPreview ?? this.coverPreview,
     coverPhotoPath: coverPhotoPath ?? this.coverPhotoPath,
     uploadingPhoto: uploadingPhoto ?? this.uploadingPhoto,
@@ -151,6 +162,8 @@ class StoreEditViewModel extends AsyncNotifier<StoreEditState> {
       initialValues: values,
       initialIndustry: store.industry,
       initialRegionSido: store.regionSido,
+      reservationRequired: store.reservationRequired,
+      initialReservationRequired: store.reservationRequired,
     );
   }
 
@@ -175,6 +188,14 @@ class StoreEditViewModel extends AsyncNotifier<StoreEditState> {
     final current = state.value;
     if (current == null) return;
     state = AsyncData(current.copyWith(regionSido: () => sido));
+  }
+
+  void setReservationRequired(bool required) {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncData(
+      current.copyWith(reservationRequired: required, saveFailed: false),
+    );
   }
 
   /// 사진 보관함에서 한 장 골라 올린다. 올린 위치는 [save]가 서버에 보낸다.
@@ -241,6 +262,10 @@ class StoreEditViewModel extends AsyncNotifier<StoreEditState> {
       bestShootingTime: sent(StoreTextField.bestShootingTime),
       intro: sent(StoreTextField.intro),
       coverPhotoPath: current.coverPhotoPath,
+      reservationRequired:
+          current.reservationRequired == current.initialReservationRequired
+          ? null
+          : current.reservationRequired,
     );
     // 보낼 칸이 없으면 서버를 부르지 않는다. saving을 켜기 전에 돌려보내 상태가 남지 않게 한다.
     if (edit.isEmpty) return true;

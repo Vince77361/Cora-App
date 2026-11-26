@@ -76,6 +76,7 @@ Collaboration collaboration({
   bool canWriteRetrospective = false,
   bool hasMyRetrospective = false,
   Delivery? delivery,
+  bool reservationRequired = false,
 }) => Collaboration(
   id: id,
   kind: kind,
@@ -119,6 +120,7 @@ Collaboration collaboration({
   canWriteRetrospective: canWriteRetrospective,
   hasMyRetrospective: hasMyRetrospective,
   delivery: delivery,
+  reservationRequired: reservationRequired,
 );
 
 /// [c]의 납품 확인 행과 단계를 바꾼 사본(서버가 확인·이의 뒤 돌려주는 모양을 흉내 낸다).

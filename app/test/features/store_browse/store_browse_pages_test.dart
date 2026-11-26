@@ -425,6 +425,35 @@ void main() {
       expect(find.text('아직 없어요'), findsOneWidget);
     });
 
+    testWidgets(
+      'tells the creator to book before visiting on the store detail',
+      (tester) async {
+        const notice = '예약이 필요한 가게예요. 방문 전에 가게에 예약해 주세요.';
+        await pumpCreatorApp(
+          tester,
+          stores: FakeStoreBrowseRepository()..reservationRequired = true,
+        );
+        await _openFirstStore(tester);
+
+        expect(find.text(notice), findsOneWidget);
+        // 방문 정보(찍기 좋은 시간) 바로 아래, 소개 글 위에 있다.
+        final visitInfo = tester.getBottomLeft(find.text('오후 3시 – 5시'));
+        final line = tester.getTopLeft(find.text(notice));
+        final intro = tester.getTopLeft(find.textContaining('진한 국물을 12시간'));
+        expect(line.dy, greaterThan(visitInfo.dy));
+        expect(line.dy, lessThan(intro.dy));
+      },
+    );
+
+    testWidgets('leaves out the booking line when no reservation is needed', (
+      tester,
+    ) async {
+      await pumpCreatorApp(tester);
+      await _openFirstStore(tester);
+
+      expect(find.textContaining('예약'), findsNothing);
+    });
+
     testWidgets('back returns to the discovery screen', (tester) async {
       await pumpCreatorApp(tester);
       await _openFirstStore(tester);
@@ -441,9 +470,10 @@ void main() {
       await pumpCreatorApp(
         tester,
         smallPhoneLargeText: true,
+        // 예약 안내 줄까지 있는 가장 긴 모양으로 본다.
         stores: FakeStoreBrowseRepository(
           stores: [ramenStore(regionSido: '부산광역시')],
-        ),
+        )..reservationRequired = true,
       );
       expect(tester.takeException(), isNull);
 

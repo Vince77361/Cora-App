@@ -37,6 +37,7 @@ class StoreDetail {
     this.intro,
     this.bestShootingTime,
     this.myOpenOffer,
+    this.reservationRequired = false,
   });
 
   final StoreSummary summary;
@@ -49,11 +50,15 @@ class StoreDetail {
   final String? intro;
   final String? bestShootingTime;
 
+  /// 예약이 필요한 가게다. 방문 정보 아래에 방문 전 예약 안내를 보인다(R17).
+  final bool reservationRequired;
+
   StoreDetail withStatus(MyApplicationStatus status) => StoreDetail(
     summary: summary,
     myApplicationStatus: status,
     intro: intro,
     bestShootingTime: bestShootingTime,
     myOpenOffer: myOpenOffer,
+    reservationRequired: reservationRequired,
   );
 }

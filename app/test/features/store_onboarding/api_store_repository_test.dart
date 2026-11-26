@@ -21,6 +21,7 @@ String _storeJson({
   String step = 'PAGE',
   String? address,
   List<String> naverFilledFields = const [],
+  bool reservationRequired = false,
 }) => jsonEncode({
   'id': 'store-1',
   'status': status,
@@ -44,7 +45,7 @@ String _storeJson({
   'tags': ['진한국물'],
   'customerPhrases': ['국물이 진해요'],
   'recruitLine': null,
-  'reservationRequired': false,
+  'reservationRequired': reservationRequired,
   'trialInfo': null,
   'trialBanner': null,
   'defaultTerms': {
@@ -482,6 +483,26 @@ void main() {
         expect(store.name, '한그릇 라멘');
       },
     );
+
+    test('fetchMine reads whether the store needs a reservation', () async {
+      final off = FakeHttpClient()..body = _storeJson();
+      final on = FakeHttpClient()..body = _storeJson(reservationRequired: true);
+
+      expect((await _stores(off).fetchMine())!.reservationRequired, isFalse);
+      expect((await _stores(on).fetchMine())!.reservationRequired, isTrue);
+    });
+
+    test('update sends the reservation switch only when given', () async {
+      final fake = FakeHttpClient()..body = _storeJson();
+
+      await _stores(fake).update(const StoreEdit(reservationRequired: true));
+      await _stores(fake).update(const StoreEdit(reservationRequired: false));
+      await _stores(fake).update(const StoreEdit(hours: '11:00'));
+
+      expect(_bodyOf(fake.requests[0]), {'reservationRequired': true});
+      expect(_bodyOf(fake.requests[1]), {'reservationRequired': false});
+      expect(_bodyOf(fake.requests[2]), {'hours': '11:00'});
+    });
 
     test(
       'update sends the tags, phrases and recruit line when given',

@@ -170,6 +170,7 @@ class Collaboration {
     this.canWriteRetrospective = false,
     this.hasMyRetrospective = false,
     this.delivery,
+    this.reservationRequired = false,
   });
 
   final String id;
@@ -258,6 +259,10 @@ class Collaboration {
 
   /// 납품 확인. 가게 오퍼가 링크를 낸 뒤에만 있고, 그 밖에는 null이다.
   final Delivery? delivery;
+
+  /// 가게 오퍼만: 예약이 필요한 가게다. A7 `방문하고 촬영하기` 아래에 예약 안내를 보인다(R17). 브랜드 계약은
+  /// 가게가 없어 늘 false다.
+  final bool reservationRequired;
 
   /// 사장님 확인을 기다리는 중이다(링크는 냈고 확인도 이의도 아직).
   bool get awaitsDeliveryConfirmation =>

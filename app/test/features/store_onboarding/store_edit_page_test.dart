@@ -136,6 +136,67 @@ void main() {
     expect(find.text('10:00 – 20:00'), findsOneWidget);
   });
 
+  testWidgets('lets the owner switch reservation required on and off', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final stores = FakeStoreRepository(store: sampleStore());
+    await _openEdit(tester, stores: stores);
+
+    final row = _inEdit(find.bySemanticsLabel('예약이 필요한 가게예요'));
+    await _scrollTo(tester, row);
+    expect(
+      tester.getSemantics(row),
+      isSemantics(hasToggledState: true, isToggled: false, hasTapAction: true),
+    );
+
+    await tester.tap(row);
+    await tester.pump();
+    expect(
+      tester.getSemantics(row),
+      isSemantics(hasToggledState: true, isToggled: true),
+    );
+    await tester.tap(_text('저장'));
+    await tester.pumpAndSettle();
+
+    // 스위치만 바꾸면 스위치 값만 보낸다(다른 칸의 "네이버" 표시를 지우지 않게).
+    expect(stores.edits.single.reservationRequired, isTrue);
+    expect(stores.edits.single.name, isNull);
+    expect(stores.store!.reservationRequired, isTrue);
+
+    // 다시 열면 켜진 채로 보이고, 끄고 저장하면 꺼진다.
+    await tester.tap(find.text('대표 메뉴'));
+    await tester.pumpAndSettle();
+    await _scrollTo(tester, row);
+    expect(
+      tester.getSemantics(row),
+      isSemantics(hasToggledState: true, isToggled: true),
+    );
+    await tester.tap(row);
+    await tester.pump();
+    await tester.tap(_text('저장'));
+    await tester.pumpAndSettle();
+
+    expect(stores.edits, hasLength(2));
+    expect(stores.edits.last.reservationRequired, isFalse);
+    expect(stores.store!.reservationRequired, isFalse);
+    semantics.dispose();
+  });
+
+  testWidgets('does not send the reservation switch when it is untouched', (
+    tester,
+  ) async {
+    final stores = FakeStoreRepository(store: sampleStore());
+    await _openEdit(tester, stores: stores);
+
+    await tester.enterText(_input('hours'), '10:00 – 20:00');
+    await tester.pump();
+    await tester.tap(_text('저장'));
+    await tester.pumpAndSettle();
+
+    expect(stores.edits.single.reservationRequired, isNull);
+  });
+
   testWidgets('the save button is off while the store name is empty', (
     tester,
   ) async {

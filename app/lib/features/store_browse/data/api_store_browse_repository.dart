@@ -45,6 +45,7 @@ class ApiStoreBrowseRepository implements StoreBrowseRepository {
       },
       intro: m.intro,
       bestShootingTime: m.bestShootingTime,
+      reservationRequired: m.reservationRequired,
       myOpenOffer: switch (m.myOpenOffer) {
         final open? => MyOpenOffer(
           offerId: open.id,

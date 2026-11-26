@@ -18,8 +18,7 @@ String stepTitle(StepKey key) => switch (key) {
 String? stepSubtitle(Collaboration c, StepKey key) => switch (key) {
   StepKey.accepted => _monthDay(c.step(StepKey.accepted)?.at),
   StepKey.paid => 'Cora가 금액을 보관해요',
-  // 캔버스 문구는 식사권이 있는 협업의 것이다. 식사권이 없으면 보여 줄 말이 없다.
-  StepKey.visit => c.hasVoucher ? '식사권은 방문 때 보여주세요' : null,
+  StepKey.visit => _visitSubtitle(c),
   // 링크를 낸 뒤에는 납품 확인 상태가 기한 글을 대신한다. 확인 행이 없는 협업은 지금 글 그대로다.
   StepKey.submit =>
     c.delivery != null
@@ -29,6 +28,19 @@ String? stepSubtitle(Collaboration c, StepKey key) => switch (key) {
   StepKey.settle =>
     c.hasPerView ? '최대 ${won(c.offerTerms.reward.viewPay!.cap)}' : null,
 };
+
+/// 예약이 필요한 가게의 방문 전 안내(R17). D2 가게 상세에도 같은 말이 있다.
+const reservationNoticeText = '예약이 필요한 가게예요. 방문 전에 가게에 예약해 주세요.';
+
+/// `방문하고 촬영하기` 아래 글. 예약이 방문보다 먼저라 예약 안내가 위, 식사권 안내(캔버스 문구, 식사권이 있는
+/// 협업만)가 아래다. 둘 다 없으면 null이다.
+String? _visitSubtitle(Collaboration c) {
+  final lines = [
+    if (c.reservationRequired) reservationNoticeText,
+    if (c.hasVoucher) '식사권은 방문 때 보여주세요',
+  ];
+  return lines.isEmpty ? null : lines.join('\n');
+}
 
 /// 크리에이터가 사장님 확인을 기다린다(탭 줄 설명과 아래 큰 단추가 쓴다).
 const waitingOwnerConfirmText = '사장님 확인을 기다려요';

@@ -35,6 +35,40 @@ void main() {
     expect(stepSubtitle(c, StepKey.visit), isNull);
   });
 
+  test(
+    'adds the booking note under the visit step for a reservation store',
+    () {
+      const booking = '예약이 필요한 가게예요. 방문 전에 가게에 예약해 주세요.';
+      // 식사권도 있으면 두 줄: 예약이 방문보다 먼저라 예약 안내가 위다.
+      final withVoucher = collaboration(reservationRequired: true);
+      expect(
+        stepSubtitle(withVoucher, StepKey.visit),
+        '$booking\n식사권은 방문 때 보여주세요',
+      );
+
+      final cashOnly = collaboration(
+        reservationRequired: true,
+        terms: const OfferTerms(
+          format: ContentFormat.reels,
+          reward: Reward(viewPay: ViewPay(ratePerThousand: 2000, cap: 100000)),
+        ),
+      );
+      expect(stepSubtitle(cashOnly, StepKey.visit), booking);
+
+      // 결제 전에도 방문 단계 아래에 미리 보인다.
+      final awaiting = collaboration(
+        reservationRequired: true,
+        stage: CollaborationStage.awaitingPayment,
+        now: StepKey.paid,
+      );
+      expect(stepSubtitle(awaiting, StepKey.visit), startsWith(booking));
+
+      // 다른 단계 글은 그대로다.
+      expect(stepSubtitle(withVoucher, StepKey.submit), '11월 23일까지');
+      expect(stepSubtitle(collaboration(), StepKey.visit), '식사권은 방문 때 보여주세요');
+    },
+  );
+
   test('formats the held amount and the due date', () {
     expect(heldLabel(collaboration()), '100,000원');
     expect(
