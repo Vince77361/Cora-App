@@ -40,6 +40,6 @@ export class AdminCommandsController {
     @Body() body: RunCommandDto,
     @CurrentOperator() operator: AdminOperator,
   ): Promise<CommandResultModel> {
-    return this.commands.run(operator, name, body);
+    return this.commands.runFromCommandsEndpoint(operator, name, body);
   }
 }

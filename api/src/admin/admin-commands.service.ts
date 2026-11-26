@@ -19,6 +19,14 @@ export const REASON_REQUIRED_MESSAGE = '사유를 5자 이상 적어 주세요.'
 // 코드가 없든, 틀렸든, 이미 썼든(로그인 코드 포함), 잠겼든 같은 문구다(설계 3.8 [제안]).
 export const STEP_UP_FAILED_MESSAGE = '인증 코드를 확인해 주세요.';
 
+// 대화 명령은 설계 6.2의 열람 조건(신고·멈춤·이의가 걸린 방만)을 확인하는 전용 경로(Task 8)로만 실행한다.
+// 일반 경로(GET·POST /admin/api/commands)에 두면 그 조건을 건너뛰어 아무 방이나 읽고 쓸 수 있으므로,
+// 목록에서 빼고 일반 실행은 모르는 명령과 같은 404로 답한다(역할 표에는 그대로 두어 전용 경로의 역할 검사가 같은 표를 쓴다).
+export const DEDICATED_ROUTE_COMMANDS: ReadonlySet<string> = new Set([
+  'show-conversation',
+  'post-note',
+]);
+
 export interface RunCommandInput {
   values: Record<string, string | number>;
   reason?: string;
@@ -50,7 +58,8 @@ export function webCommandsFor(
 
 // 관리자 웹의 운영 명령 실행(설계 3.7~3.9). 새 돈 규칙을 만들지 않고 명령줄과 같은 parseOpsArgs → OpsRunner.execute를 부른다(R9).
 // 여기서 더하는 것은 웹만의 문: 명령 확인 → 역할 → 값 이름 → (돈 명령) 확인 코드 → 명령줄 조립이다.
-// Task 8(대화 보기 show-conversation, 운영팀 메시지 post-note)도 자기 경로에서 run을 그대로 부른다.
+// Task 8(대화 보기 show-conversation, 운영팀 메시지 post-note)은 열람 조건을 확인한 전용 경로에서 run을 그대로 부른다
+// (일반 경로는 runFromCommandsEndpoint로 이 둘을 막는다).
 @Injectable()
 export class AdminCommandsService {
   constructor(
@@ -59,7 +68,23 @@ export class AdminCommandsService {
   ) {}
 
   list(operator: AdminOperator): CommandSpecModel[] {
-    return webCommandsFor(operator.role, COMMAND_SPECS);
+    return webCommandsFor(operator.role, COMMAND_SPECS).filter(
+      (command) => !DEDICATED_ROUTE_COMMANDS.has(command.name),
+    );
+  }
+
+  // POST /admin/api/commands/:name. 전용 경로가 있는 대화 명령은 여기서 막고, 나머지는 run과 같다.
+  runFromCommandsEndpoint(
+    operator: AdminOperator,
+    name: string,
+    input: RunCommandInput,
+  ): Promise<CommandResultModel> {
+    if (DEDICATED_ROUTE_COMMANDS.has(name)) {
+      return Promise.reject(
+        new AppError('NOT_FOUND', COMMAND_NOT_FOUND_MESSAGE),
+      );
+    }
+    return this.run(operator, name, input);
   }
 
   // 순서가 규칙이다. 모르는 명령·서버 전용은 역할을 보기 전에 404(명령이 있는지와 권한을 섞지 않는다),

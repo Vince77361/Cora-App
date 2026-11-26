@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { INestApplication, Logger } from '@nestjs/common';
 import { CollaborationStage, OperatorRole, PrismaClient } from '@prisma/client';
 import request from 'supertest';
+import { DEDICATED_ROUTE_COMMANDS } from '../src/admin/admin-commands.service';
 import { ROLE_COMMANDS } from '../src/admin/admin-roles';
 import {
   hashPassword,
@@ -583,8 +584,11 @@ describe('admin web commands (e2e)', () => {
     const known = new Set(COMMAND_SPECS.map((c) => c.name));
     // 역할 표에는 있지만 명령이 아직 없는 것(지금은 Task 8의 post-note).
     const missing = [...ROLE_COMMANDS.ADMIN].filter((n) => !known.has(n));
+    // 대화 명령은 전용 경로(Task 8)로만 실행하므로 일반 목록에서도 빠진다.
     expect(listed.sort()).toEqual(
-      [...ROLE_COMMANDS.ADMIN].filter((n) => known.has(n)).sort(),
+      [...ROLE_COMMANDS.ADMIN]
+        .filter((n) => known.has(n) && !DEDICATED_ROUTE_COMMANDS.has(n))
+        .sort(),
     );
     for (const name of missing) {
       expect(listed).not.toContain(name);
@@ -731,6 +735,50 @@ describe('admin web commands (e2e)', () => {
         reason,
       }),
     ]);
+  });
+
+  it('answers 404 to an operator calling show-conversation on the generic path and does not list it', async () => {
+    const s = await sessionOf('OPERATOR');
+    // 신고·멈춤·이의가 없는 보통 대화방. 설계 6.2에 따라 웹에서는 열 수 없어야 한다.
+    const { id } = await seedFunded();
+    const room = await prisma.conversation.create({
+      data: { collaborationId: id, status: 'OPEN' },
+    });
+    const listed = ((await list(s).expect(200)).body as { name: string }[]).map(
+      (c) => c.name,
+    );
+    expect(listed).not.toContain('show-conversation');
+    expect(listed).not.toContain('post-note');
+    const res = await run(s, 'show-conversation', {
+      values: { conversation: room.id },
+      reason: REASON,
+    }).expect(404);
+    expect(errorOf(res)).toMatchObject({
+      code: 'NOT_FOUND',
+      message: '모르는 명령이에요.',
+    });
+    await run(s, 'post-note', {
+      values: { conversation: room.id, text: '운영팀입니다' },
+      reason: REASON,
+    }).expect(404);
+    // 대화를 읽은 감사 기록이 남지 않았다(실행되지 않았다).
+    expect(await prisma.opsAuditLog.count()).toBe(0);
+  });
+
+  it('rejects a reason with control characters before using the step-up code', async () => {
+    const s = await sessionOf('ADMIN');
+    const { id } = await seedFunded();
+    const before = await lastStepOf(s.operatorId);
+    for (const reason of [`${REASON}\u0000`, `${REASON}\n두 번째 줄`]) {
+      const res = await run(s, 'force-refund', {
+        values: { collaboration: id },
+        reason,
+        stepUpCode: totpAt(s.secret, stepOf(clock.now()) + 1),
+      }).expect(400);
+      expect(errorOf(res).code).toBe('VALIDATION_FAILED');
+    }
+    await expectNoMoneyMoved(id, 'COUNTING');
+    expect(await lastStepOf(s.operatorId)).toBe(before);
   });
 
   it('returns the rule message when the command is refused', async () => {

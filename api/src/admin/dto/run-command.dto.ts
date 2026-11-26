@@ -1,5 +1,11 @@
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, Length, ValidateBy } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  ValidateBy,
+} from 'class-validator';
 import { AdminTotpCodeField } from './admin-fields';
 
 // values는 키마다 문자열이나 안전한 정수 하나만 받는다. 배열·객체·불리언·소수·null은 명령줄 값으로 옮길 수 없어 요청에서 막는다.
@@ -16,6 +22,12 @@ export function isCommandValues(value: unknown): boolean {
       (typeof v === 'number' && Number.isSafeInteger(v)),
   );
 }
+
+// 사유는 한 줄 글이다. 제어 문자(C0·DEL·C1, 줄바꿈·탭 포함)와 줄·문단 구분자를 받지 않는다.
+// NUL이 섞이면 감사 기록을 쓰는 Postgres가 거절해 500이 되고 확인 코드만 소모되므로, 확인 단계 전에 400으로 막는다.
+// 줄바꿈은 감사 기록 화면의 한 줄을 여러 줄로 보이게 할 수 있어 함께 막는다.
+// eslint-disable-next-line no-control-regex
+const ONE_LINE_TEXT = /^[^\u0000-\u001F\u007F-\u009F\u2028\u2029]*$/;
 
 // POST /admin/api/commands/:name 본문(설계 3.9). 실행한 사람(--operator)과 역할은 받지 않는다 — 서버가 세션의 운영자로 채운다.
 // 그 밖의 칸은 전역 ValidationPipe(whitelist + forbidNonWhitelisted)가 400으로 막는다.
@@ -37,6 +49,9 @@ export class RunCommandDto {
   )
   @IsString({ message: '사유를 확인해 주세요.' })
   @Length(5, 500, { message: '사유는 5자 이상 500자 이하로 적어 주세요.' })
+  @Matches(ONE_LINE_TEXT, {
+    message: '사유에는 줄바꿈이나 제어 문자를 쓸 수 없어요.',
+  })
   reason?: string;
 
   // 돈 명령의 확인 단계에서 보내는 인증 앱의 새 코드(숫자 6자리). 오류 문구에 값을 넣지 않는다.

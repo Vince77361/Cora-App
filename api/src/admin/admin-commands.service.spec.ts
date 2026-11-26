@@ -6,6 +6,7 @@ import type { OpsRunner, OpsRunResult } from '../ops/ops.runner';
 import {
   AdminCommandsService,
   COMMAND_NOT_FOUND_MESSAGE,
+  DEDICATED_ROUTE_COMMANDS,
   REASON_REQUIRED_MESSAGE,
   ROLE_DENIED_MESSAGE,
   STEP_UP_FAILED_MESSAGE,
@@ -136,6 +137,50 @@ describe('AdminCommandsService', () => {
           webCommandsFor('OPERATOR', COMMAND_SPECS).map((c) => c.name),
         ).not.toContain('post-note');
       }
+    });
+  });
+
+  describe('runFromCommandsEndpoint', () => {
+    it('answers 404 for conversation commands on the generic path and leaves them out of the list', async () => {
+      expect([...DEDICATED_ROUTE_COMMANDS].sort()).toEqual([
+        'post-note',
+        'show-conversation',
+      ]);
+      for (const role of ['OPERATOR', 'ADMIN'] as const) {
+        const names = service.list(operatorOf(role)).map((c) => c.name);
+        for (const name of DEDICATED_ROUTE_COMMANDS) {
+          expect(names).not.toContain(name);
+          const error = await errorOf(
+            service.runFromCommandsEndpoint(operatorOf(role), name, {
+              values: { conversation: ID },
+              reason: REASON,
+            }),
+          );
+          expect(error.code).toBe('NOT_FOUND');
+          expect(error.message).toBe(COMMAND_NOT_FOUND_MESSAGE);
+        }
+      }
+      expect(runner.calls).toEqual([]);
+      // 전용 경로(Task 8)가 조건을 확인한 뒤 부르는 내부 run은 그대로 실행한다.
+      await service.run(operatorOf('OPERATOR'), 'show-conversation', {
+        values: { conversation: ID },
+        reason: REASON,
+      });
+      expect(runner.calls).toHaveLength(1);
+      expect(runner.calls[0].spec.name).toBe('show-conversation');
+    });
+
+    it('runs other commands on the generic path the same way as run', async () => {
+      const result = await service.runFromCommandsEndpoint(
+        operatorOf('OPERATOR'),
+        'halt',
+        { values: { collaboration: ID }, reason: REASON },
+      );
+      expect(result).toEqual({ exitCode: 0, lines: ['처리했어요.'] });
+      expect(runner.calls[0]).toMatchObject({
+        operator: 'web:ops.kim',
+        operatorId: 'op-1',
+      });
     });
   });
 
