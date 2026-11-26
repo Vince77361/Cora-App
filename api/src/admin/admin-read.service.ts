@@ -268,14 +268,15 @@ export class AdminReadService {
       // id는 컨트롤러가 uuid로 확인했으므로 여기 오면 프로그래밍 실수다.
       throw new Error(`show 명령을 만들지 못했어요: ${parsed.error}`);
     }
-    const [show, audit, conversationId, disputeReasons] = await Promise.all([
+    const [show, audit, conversationId] = await Promise.all([
       this.runner.execute(parsed.command),
       this.repository.auditOfCollaboration(id, DETAIL_AUDIT),
       this.repository.conversationOf(id, record.offerId),
-      canReadUserText(operator)
-        ? Promise.resolve([])
-        : this.repository.disputeReasonsOf(id),
     ]);
+    // 가릴 사유는 show **뒤에** 읽는다. 함께 읽으면 그 사이 들어온 이의 사유가 show에는 실리고 가릴 목록에서는 빠진다.
+    const disputeReasons = canReadUserText(operator)
+      ? []
+      : await this.repository.disputeReasonsOf(id);
     return {
       row: this.toRow(record),
       // 재개한 협업에 지난 사유가 남아 있어도 내지 않는다(웹이 납품 이의 버튼을 잘못 그리지 않게).

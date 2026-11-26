@@ -80,7 +80,8 @@ export class OperatorAuthService {
     @Inject(ADMIN_TOTP_BOX) private readonly totpBox: SecretBox,
   ) {}
 
-  // 순서: 계정 찾기 → (항상) 암호 계산 → 잠금 확인 → TOTP(마지막 칸 이후만) → 칸 저장(재사용 막기) → 세션.
+  // 순서: 계정 찾기 → (항상) 암호 계산 → 시도 예약(잠금 확인과 횟수 세기를 한 문장으로) → TOTP(마지막 칸 이후만)
+  // → 칸 저장(재사용 막기) → 세션. 확인 전에 세므로 틀린 경우에 따로 실패를 기록하지 않는다(최종 검토 I1).
   async login(
     input: LoginInput,
     ip: string,
@@ -98,8 +99,8 @@ export class OperatorAuthService {
     const passwordOk = await verifyPassword(input.password, checkedHash);
     if (!ready) throw this.loginDenied('BAD_CREDENTIALS', op?.id);
 
-    // 잠긴 동안의 실패는 세지 않는다(Ruling A9). 세면 잠금 시각이 계속 밀려 주인도 영영 못 들어온다.
-    if (op.lockedUntil !== null && op.lockedUntil > now) {
+    // 잠긴 동안에는 예약이 되지 않고 세지도 않는다(Ruling A9). 세면 잠금 시각이 계속 밀려 주인도 영영 못 들어온다.
+    if (!(await this.operators.reserveAttempt(op.id, now))) {
       throw this.loginDenied('LOCKED', op.id);
     }
 
@@ -110,7 +111,6 @@ export class OperatorAuthService {
       now,
     );
     if (!passwordOk || !totp.ok) {
-      await this.operators.recordFailure(op.id, now);
       // 이미 쓴 칸의 코드였는지는 로그에서 공격을 알아보려고 따로 적는다(응답은 같다).
       const reused =
         passwordOk &&
@@ -121,7 +121,6 @@ export class OperatorAuthService {
     }
     // 같은 코드로 두 로그인이 동시에 와도 칸 저장은 하나만 된다.
     if (!(await this.operators.setTotpStep(op.id, totp.step))) {
-      await this.operators.recordFailure(op.id, now);
       throw this.loginDenied('TOTP_REUSED', op.id);
     }
 
@@ -219,8 +218,9 @@ export class OperatorAuthService {
 
   // 돈 명령의 확인 단계(설계 3.8 3단계): 세션과 별도로 인증 앱의 새 코드를 한 번 더 받는다.
   // 로그인과 같은 비밀값·같은 마지막 칸(totp_last_step)을 쓰므로 로그인에 쓴 코드나 앞서 확인에 쓴 코드는 거절된다.
-  // 틀린 코드는 로그인 실패와 같은 횟수로 세고 같은 잠금에 걸린다. 세션을 훔친 사람이 6자리를 차례로 대입해
-  // 돈을 움직이지 못하게 하려는 것이다(잠긴 동안에는 맞는 코드도 거절하고 횟수를 늘리지 않는다).
+  // 시도는 로그인과 같은 횟수로 세고 같은 잠금에 걸린다. 세션을 훔친 사람이 6자리를 차례로(또는 한꺼번에 병렬로)
+  // 대입해 돈을 움직이지 못하게 하려는 것이라, 코드를 확인하기 전에 시도 한 칸을 예약한다(최종 검토 I1).
+  // 잠긴 동안에는 맞는 코드도 거절하고 횟수를 늘리지 않는다(예약이 되지 않는다).
   // 코드는 어떤 로그에도 넣지 않는다. 결과만 돌려주고 응답 문구는 부르는 쪽이 정한다.
   async verifyStepUp(
     operatorId: string,
@@ -236,11 +236,11 @@ export class OperatorAuthService {
     ) {
       return this.stepUpDenied(operatorId);
     }
-    if (op.lockedUntil !== null && op.lockedUntil > now) {
-      return this.stepUpDenied(op.id);
-    }
     // 코드를 아예 보내지 않은 요청은 대입 시도가 아니라(웹이 확인 단계를 건너뛴 것) 횟수에 넣지 않는다.
     if (code === undefined) return this.stepUpDenied(op.id);
+    if (!(await this.operators.reserveAttempt(op.id, now))) {
+      return this.stepUpDenied(op.id);
+    }
     const { totp } = this.checkFreshCode(
       op.totpSecretSealed,
       op.totpLastStep,
@@ -249,10 +249,10 @@ export class OperatorAuthService {
     );
     // 같은 코드로 두 요청이 동시에 와도 칸 저장은 하나만 된다(로그인과 같은 조건부 갱신).
     if (!totp.ok || !(await this.operators.setTotpStep(op.id, totp.step))) {
-      await this.operators.recordFailure(op.id, now);
       return this.stepUpDenied(op.id);
     }
-    if (op.failedCount > 0) await this.operators.clearFailures(op.id);
+    // 예약으로 이번 시도를 이미 셌으므로 성공하면 언제나 지운다.
+    await this.operators.clearFailures(op.id);
     return true;
   }
 

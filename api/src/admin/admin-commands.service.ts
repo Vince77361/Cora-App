@@ -19,10 +19,13 @@ export const REASON_REQUIRED_MESSAGE = '사유를 5자 이상 적어 주세요.'
 // 코드가 없든, 틀렸든, 이미 썼든(로그인 코드 포함), 잠겼든 같은 문구다(설계 3.8 [제안]).
 export const STEP_UP_FAILED_MESSAGE = '인증 코드를 확인해 주세요.';
 
-// 대화 명령은 설계 6.2의 열람 조건(신고·멈춤·이의가 걸린 방만)을 확인하는 전용 경로(Task 8)로만 실행한다.
-// 일반 경로(GET·POST /admin/api/commands)에 두면 그 조건을 건너뛰어 아무 방이나 읽고 쓸 수 있으므로,
+// 전용 경로가 있는 명령은 그 경로로만 실행한다. 일반 경로(GET·POST /admin/api/commands)에 두면 전용 경로의 검사를 건너뛰므로
 // 목록에서 빼고 일반 실행은 모르는 명령과 같은 404로 답한다(역할 표에는 그대로 두어 전용 경로의 역할 검사가 같은 표를 쓴다).
+// - 대화 명령: 설계 6.2의 열람 조건(신고·멈춤·이의가 걸린 방만)을 확인하는 전용 경로(Task 8).
+// - show: 전용 경로는 GET /admin/api/collaborations/:id다. 거기서만 VIEWER에게 정산 이의 사유 원문을 가린다(Ruling A12).
+//   일반 경로로 열어 두면 VIEWER가 가림 없는 show 줄을 받는다(최종 검토 I2).
 export const DEDICATED_ROUTE_COMMANDS: ReadonlySet<string> = new Set([
+  'show',
   'show-conversation',
   'post-note',
 ]);
@@ -85,7 +88,7 @@ export class AdminCommandsService {
     );
   }
 
-  // POST /admin/api/commands/:name. 전용 경로가 있는 대화 명령은 여기서 막고, 나머지는 run과 같다.
+  // POST /admin/api/commands/:name. 전용 경로가 있는 명령(show·대화 명령)은 여기서 막고, 나머지는 run과 같다.
   runFromCommandsEndpoint(
     operator: AdminOperator,
     name: string,

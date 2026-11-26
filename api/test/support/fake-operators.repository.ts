@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Operator, OperatorSession, Prisma } from '@prisma/client';
 import {
-  FailureState,
   NewOperator,
   NewOperatorSession,
   OPERATOR_LOCK_MINUTES,
@@ -33,17 +32,18 @@ export class FakeOperatorsRepository extends OperatorsRepository {
     super(null as never);
   }
 
+  // DB에서 읽은 것처럼 그때의 사본을 돌려준다. 행 자체를 넘기면 동시에 온 요청이 서로의 쓰기를 곧바로 보게 돼
+  // 읽기와 쓰기 사이 경쟁(최종 검토 I1)을 시험이 잡지 못한다.
   findByLogin(login: string): Promise<Operator | null> {
-    return Promise.resolve(
-      this.operators.find((o) => o.login === login && o.deletedAt === null) ??
-        null,
+    const row = this.operators.find(
+      (o) => o.login === login && o.deletedAt === null,
     );
+    return Promise.resolve(row ? { ...row } : null);
   }
 
   findById(id: string): Promise<Operator | null> {
-    return Promise.resolve(
-      this.operators.find((o) => o.id === id && o.deletedAt === null) ?? null,
-    );
+    const row = this.operators.find((o) => o.id === id && o.deletedAt === null);
+    return Promise.resolve(row ? { ...row } : null);
   }
 
   // 실제 DB처럼 같은 아이디는 지운 행까지 포함해 유일하다(P2002).
@@ -114,20 +114,21 @@ export class FakeOperatorsRepository extends OperatorsRepository {
     return Promise.resolve(true);
   }
 
-  // 실제 저장소와 같은 의미: 5회째부터 now + 15분까지 잠그고, 성공 전까지는 횟수를 되돌리지 않는다.
-  recordFailure(id: string, now: Date): Promise<FailureState | null> {
+  // 실제 저장소와 같은 의미: 잠겨 있으면 세지 않고 false, 아니면 한 번 세고 5회째부터 now + 15분까지 잠근다.
+  // 성공(clearFailures) 전까지는 횟수를 되돌리지 않는다.
+  reserveAttempt(id: string, now: Date): Promise<boolean> {
     const row = this.operators.find((o) => o.id === id && !o.deletedAt);
-    if (!row) return Promise.resolve(null);
+    if (!row) return Promise.resolve(false);
+    if (row.lockedUntil !== null && row.lockedUntil > now) {
+      return Promise.resolve(false);
+    }
     row.failedCount += 1;
     if (row.failedCount >= OPERATOR_MAX_FAILURES) {
       row.lockedUntil = new Date(
         now.getTime() + OPERATOR_LOCK_MINUTES * 60_000,
       );
     }
-    return Promise.resolve({
-      failedCount: row.failedCount,
-      lockedUntil: row.lockedUntil,
-    });
+    return Promise.resolve(true);
   }
 
   clearFailures(id: string): Promise<void> {

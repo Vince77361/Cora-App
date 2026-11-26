@@ -389,6 +389,67 @@ describe('admin web conversations and operator notes (e2e)', () => {
     await read(s.cookie, disputed.id).expect(200);
   });
 
+  // canMediate 경계(T8 Minor 3). (가) 묶음이 방과 협업의 연결이나 신고 대상 종류를 바꿀 때 이 질의가 어긋나지 않게 묶어 둔다.
+  it('opens an offer-stage room without a collaboration only through a report', async () => {
+    const s = await sessionOf('OPERATOR');
+    const room = await seedRoom();
+    // 같은 가게가 다른 크리에이터에게 보낸 제안 단계 오퍼와 그 방(협업이 아직 없다, K5).
+    const store = await prisma.store.findFirstOrThrow({
+      where: { ownerId: room.ownerId },
+    });
+    const creatorId = randomUUID();
+    await prisma.user.create({ data: { id: creatorId, role: 'CREATOR' } });
+    const offer = await createOffer(prisma, {
+      storeId: store.id,
+      creatorId,
+      status: 'SENT',
+      expiresAt: new Date(T0.getTime() + 7 * DAY),
+      createdAt: T0,
+    });
+    const offerRoom = await prisma.conversation.create({
+      data: {
+        offerId: offer.id,
+        status: 'OPEN',
+        members: {
+          create: [{ userId: room.ownerId }, { userId: creatorId }],
+        },
+      },
+    });
+    await read(s.cookie, offerRoom.id).expect(403);
+    await report('CONVERSATION', offerRoom.id);
+    await read(s.cookie, offerRoom.id).expect(200);
+  });
+
+  it('does not open a room through a deleted report or a deleted halted collaboration', async () => {
+    const s = await sessionOf('OPERATOR');
+    const room = await seedRoom();
+    await report('CONVERSATION', room.id);
+    await report('USER', room.creatorId);
+    await prisma.report.updateMany({ data: { deletedAt: T0 } });
+    await read(s.cookie, room.id).expect(403);
+
+    // 지운 협업은 멈춤이어도 방을 열지 않는다(M1).
+    const halted = await seedRoom({ stage: 'HALTED' });
+    await prisma.collaboration.update({
+      where: { id: halted.collaborationId },
+      data: { deletedAt: T0 },
+    });
+    const res = await read(s.cookie, halted.id).expect(403);
+    expect(errorOf(res).message).toBe(MEDIATE_DENIED);
+  });
+
+  it('still opens a room through a report on a member who has left it', async () => {
+    const s = await sessionOf('OPERATOR');
+    const room = await seedRoom();
+    // 신고된 뒤 방을 나간 사람도 그 방의 사람이다(canMediate가 멤버 행의 deleted_at을 거르지 않는다 — 지금 동작을 고정).
+    await prisma.conversationMember.updateMany({
+      where: { conversationId: room.id, userId: room.creatorId },
+      data: { deletedAt: T0 },
+    });
+    await report('USER', room.creatorId);
+    await read(s.cookie, room.id).expect(200);
+  });
+
   it('forbids a viewer from reading conversations', async () => {
     const s = await sessionOf('VIEWER');
     const room = await seedRoom();

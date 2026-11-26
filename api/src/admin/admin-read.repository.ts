@@ -502,6 +502,8 @@ export class AdminReadRepository {
     if (owners.length === 0) return false;
     const troubled = await this.prisma.collaboration.count({
       where: {
+        // 지운 협업은 멈춤·이의가 남아 있어도 방을 열지 않는다(열람 조건을 넓히지 않게, 최종 검토 M1).
+        deletedAt: null,
         OR: owners,
         AND: {
           OR: [

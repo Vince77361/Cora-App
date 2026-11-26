@@ -57,29 +57,48 @@ describe('OperatorsRepository', () => {
     };
   }
 
-  it('locks the account after five consecutive failures', async () => {
+  it('reserves attempts until the fifth locks the account and refuses them while locked', async () => {
     const op = await addOperator();
-    for (let i = 1; i <= 4; i++) {
-      const r = await repo.recordFailure(op.id, NOW);
-      expect(r).toEqual({ failedCount: i, lockedUntil: null });
+    for (let i = 1; i <= 5; i++) {
+      expect(await repo.reserveAttempt(op.id, NOW)).toBe(true);
     }
-    const fifth = await repo.recordFailure(op.id, NOW);
-    expect(fifth?.lockedUntil).toEqual(new Date(NOW.getTime() + 15 * MINUTE));
-    const row = await repo.findById(op.id);
-    expect(row?.lockedUntil).toEqual(new Date(NOW.getTime() + 15 * MINUTE));
-
-    // 동시에 들어온 실패도 한 번씩 센다(읽고 쓰기가 아닌 UPDATE 한 문장).
-    await repo.clearFailures(op.id);
-    await Promise.all(
-      Array.from({ length: 5 }, () => repo.recordFailure(op.id, NOW)),
-    );
-    const raced = await repo.findById(op.id);
-    expect(raced?.lockedUntil).toEqual(new Date(NOW.getTime() + 15 * MINUTE));
+    const lockedUntil = new Date(NOW.getTime() + 15 * MINUTE);
+    expect(await repo.findById(op.id)).toMatchObject({
+      failedCount: 5,
+      lockedUntil,
+    });
+    // 잠긴 동안에는 예약도 안 되고 횟수·잠금 시각도 그대로다(Ruling A9).
+    expect(await repo.reserveAttempt(op.id, NOW)).toBe(false);
+    expect(await repo.findById(op.id)).toMatchObject({
+      failedCount: 5,
+      lockedUntil,
+    });
+    // 잠금이 풀린 뒤 성공 전이면 첫 예약이 곧바로 새 잠금을 건다(15분에 한 번).
+    const later = new Date(lockedUntil.getTime() + 1);
+    expect(await repo.reserveAttempt(op.id, later)).toBe(true);
+    expect(await repo.findById(op.id)).toMatchObject({
+      failedCount: 6,
+      lockedUntil: new Date(later.getTime() + 15 * MINUTE),
+    });
+    expect(await repo.reserveAttempt(op.id, later)).toBe(false);
 
     await repo.clearFailures(op.id);
     expect(await repo.findById(op.id)).toMatchObject({
       failedCount: 0,
       lockedUntil: null,
+    });
+  });
+
+  it('grants exactly five of twenty parallel attempts', async () => {
+    const op = await addOperator();
+    // 동시에 온 요청도 행 잠금 뒤 WHERE를 다시 보므로 잠기기 전 칸은 정확히 5개만 나간다.
+    const results = await Promise.all(
+      Array.from({ length: 20 }, () => repo.reserveAttempt(op.id, NOW)),
+    );
+    expect(results.filter(Boolean)).toHaveLength(5);
+    expect(await repo.findById(op.id)).toMatchObject({
+      failedCount: 5,
+      lockedUntil: new Date(NOW.getTime() + 15 * MINUTE),
     });
   });
 
@@ -180,7 +199,7 @@ describe('OperatorsRepository', () => {
       { passwordHash: 'p', totpSecretSealed: 'sealed-secret', totpLastStep: 1 },
       NOW,
     );
-    await repo.recordFailure(op.id, NOW);
+    await repo.reserveAttempt(op.id, NOW);
     const session = await openSession(op.id);
 
     const expiresAt = new Date(NOW.getTime() + 24 * 60 * MINUTE);

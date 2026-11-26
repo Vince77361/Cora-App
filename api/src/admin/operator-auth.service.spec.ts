@@ -163,6 +163,20 @@ describe('OperatorAuthService', () => {
     expect(op).toMatchObject({ failedCount: 0, lockedUntil: null });
   });
 
+  it('counts at most five of many parallel wrong logins', async () => {
+    const { op, secret } = await readyOperator();
+    await Promise.all(
+      Array.from({ length: 10 }, () =>
+        loginError('ops.kim', 'wrong password!', codeNow(secret)),
+      ),
+    );
+    expect(op).toMatchObject({
+      failedCount: 5,
+      lockedUntil: new Date(T0.getTime() + 15 * 60_000),
+    });
+    expect(repo.sessions).toHaveLength(0);
+  });
+
   it('rejects a code that was already used', async () => {
     const { op, secret } = await readyOperator();
     const code = codeNow(secret);
@@ -390,6 +404,43 @@ describe('OperatorAuthService', () => {
 
       clock.set(new Date(lockedUntil.getTime() + 1));
       expect(await service.verifyStepUp(op.id, codeNow(secret))).toBe(true);
+      expect(op).toMatchObject({ failedCount: 0, lockedUntil: null });
+    });
+
+    it('counts at most five of many parallel wrong codes and then refuses even a good code', async () => {
+      const { op, secret } = await readyOperator();
+      const wrong = codeNow(secret) === '000000' ? '111111' : '000000';
+      // 훔친 세션이 한꺼번에 보낸 추측들: 잠기기 전 칸을 얻는 것은 5개뿐이다(확인 전에 예약).
+      const results = await Promise.all(
+        Array.from({ length: 10 }, () => service.verifyStepUp(op.id, wrong)),
+      );
+      expect(results.every((r) => r === false)).toBe(true);
+      expect(op).toMatchObject({
+        failedCount: 5,
+        lockedUntil: new Date(T0.getTime() + 15 * 60_000),
+      });
+      expect(await service.verifyStepUp(op.id, codeNow(secret))).toBe(false);
+      expect(op.totpLastStep).toBeNull();
+    });
+
+    it('does not check the code at all while the account is locked', async () => {
+      const { op, secret } = await readyOperator();
+      Object.assign(op, {
+        failedCount: 5,
+        lockedUntil: new Date(T0.getTime() + 60_000),
+      });
+      const verify = jest.spyOn(credentials, 'verifyTotp');
+      expect(await service.verifyStepUp(op.id, codeNow(secret))).toBe(false);
+      expect(verify).not.toHaveBeenCalled();
+      expect(op.failedCount).toBe(5);
+    });
+
+    it('clears the counted attempt when the code is right', async () => {
+      const { op, secret } = await readyOperator();
+      op.failedCount = 3;
+      const clear = jest.spyOn(repo, 'clearFailures');
+      expect(await service.verifyStepUp(op.id, codeNow(secret))).toBe(true);
+      expect(clear).toHaveBeenCalledWith(op.id);
       expect(op).toMatchObject({ failedCount: 0, lockedUntil: null });
     });
 

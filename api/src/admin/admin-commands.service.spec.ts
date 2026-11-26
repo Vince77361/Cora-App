@@ -77,9 +77,8 @@ describe('AdminCommandsService', () => {
 
   describe('list', () => {
     it('lists only the commands the role can run with their flags and step-up marks', () => {
-      expect(service.list(operatorOf('VIEWER')).map((c) => c.name)).toEqual([
-        'show',
-      ]);
+      // VIEWER의 유일한 명령 show는 협업 상세(전용 경로)로만 보이므로 일반 목록은 비어 있다.
+      expect(service.list(operatorOf('VIEWER')).map((c) => c.name)).toEqual([]);
       const operatorNames = service
         .list(operatorOf('OPERATOR'))
         .map((c) => c.name);
@@ -110,7 +109,9 @@ describe('AdminCommandsService', () => {
           },
         ],
       });
-      expect(admin.find((c) => c.name === 'show')).toMatchObject({
+      expect(
+        webCommandsFor('ADMIN', COMMAND_SPECS).find((c) => c.name === 'show'),
+      ).toMatchObject({
         readOnly: true,
         needsStepUp: false,
       });
@@ -141,18 +142,20 @@ describe('AdminCommandsService', () => {
   });
 
   describe('runFromCommandsEndpoint', () => {
-    it('answers 404 for conversation commands on the generic path and leaves them out of the list', async () => {
+    it('answers 404 for show and conversation commands on the generic path and leaves them out of the list', async () => {
       expect([...DEDICATED_ROUTE_COMMANDS].sort()).toEqual([
         'post-note',
+        'show',
         'show-conversation',
       ]);
-      for (const role of ['OPERATOR', 'ADMIN'] as const) {
+      for (const role of ['VIEWER', 'OPERATOR', 'ADMIN'] as const) {
         const names = service.list(operatorOf(role)).map((c) => c.name);
         for (const name of DEDICATED_ROUTE_COMMANDS) {
           expect(names).not.toContain(name);
           const error = await errorOf(
             service.runFromCommandsEndpoint(operatorOf(role), name, {
-              values: { conversation: ID },
+              values:
+                name === 'show' ? { collaboration: ID } : { conversation: ID },
               reason: REASON,
             }),
           );

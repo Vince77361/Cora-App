@@ -46,11 +46,6 @@ export interface NewOperatorSession {
   expiresAt: Date;
 }
 
-export interface FailureState {
-  failedCount: number;
-  lockedUntil: Date | null;
-}
-
 // 세션 가드가 읽는 운영자 칸. 암호 해시·TOTP 비밀값·설정 코드는 요청마다 메모리에 올리지 않는다.
 const SESSION_OPERATOR_SELECT = {
   id: true,
@@ -111,13 +106,14 @@ export class OperatorsRepository {
     });
   }
 
-  // 실패 한 번을 센다. 연속 5회 이상이면 now + 15분까지 잠근다.
-  // 읽고 쓰면 동시에 온 실패가 서로를 덮어 덜 세므로 UPDATE 한 문장에서 더하고 판단한다.
-  // 잠금이 풀린 뒤에도 성공(clearFailures) 전까지는 횟수가 5 이상이라, 다시 틀리면 바로 15분 잠긴다.
-  async recordFailure(id: string, now: Date): Promise<FailureState | null> {
-    const rows = await this.prisma.$queryRaw<
-      { failed_count: number; locked_until: Date | null }[]
-    >`
+  // 코드·암호를 확인하기 **전에** 시도 한 번을 예약한다(센다). 잠겨 있으면 세지 않고 false다(Ruling A9: 잠긴 동안의
+  // 실패로 잠금 시각을 계속 밀지 못하게). 잠금을 읽은 뒤 확인하고 나서 실패를 세면, 병렬 요청이 모두 잠기기 전 행을 읽고
+  // 통과해 잠금 창마다 수백 번 추측할 수 있다(최종 검토 I1). 한 문장의 조건부 UPDATE라 행 잠금을 기다린 요청은
+  // 바뀐 행으로 WHERE를 다시 보므로(READ COMMITTED 재평가) 잠기기 전 칸을 얻는 요청은 많아야 5개다.
+  // 연속 5회째에 now + 15분까지 잠근다. 맞으면 부르는 쪽이 clearFailures로 지운다. 잠금이 풀린 뒤에도 성공 전까지는
+  // 횟수가 5 이상이라 첫 예약이 곧바로 새 잠금을 건다(15분에 한 번만 시도).
+  async reserveAttempt(id: string, now: Date): Promise<boolean> {
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
       UPDATE operators SET
         failed_count = failed_count + 1,
         locked_until = CASE
@@ -127,15 +123,12 @@ export class OperatorsRepository {
         END,
         updated_at = CURRENT_TIMESTAMP
       WHERE id = ${id}::uuid AND deleted_at IS NULL
-      RETURNING failed_count, locked_until`;
-    if (rows.length === 0) return null;
-    return {
-      failedCount: rows[0].failed_count,
-      lockedUntil: rows[0].locked_until,
-    };
+        AND (locked_until IS NULL OR locked_until <= ${now}::timestamptz)
+      RETURNING id`;
+    return rows.length === 1;
   }
 
-  // 로그인이 성공하면 횟수와 잠금을 지운다.
+  // 로그인·확인 단계가 성공하면 횟수와 잠금을 지운다(예약으로 센 이번 시도까지).
   async clearFailures(id: string): Promise<void> {
     await this.prisma.operator.updateMany({
       where: { id },

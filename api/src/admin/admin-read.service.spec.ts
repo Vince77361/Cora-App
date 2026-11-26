@@ -82,7 +82,8 @@ class FakeAdminReadRepository {
   disputeReasonCalls = 0;
   disputeReasonsOf(): Promise<string[]> {
     this.disputeReasonCalls += 1;
-    return Promise.resolve(this.disputeReasons);
+    // DB에서 읽은 것처럼 그때의 사본이다(뒤에 생긴 사유는 들어 있지 않다).
+    return Promise.resolve([...this.disputeReasons]);
   }
 
   reportPage(query: { take: number }): Promise<ReportRecord[]> {
@@ -93,12 +94,17 @@ class FakeAdminReadRepository {
 class FakeOpsRunner {
   output = ['협업 줄'];
   calls: string[][] = [];
+  // show가 도는 사이(출력을 만들기 직전) 일어난 일을 흉내 낸다.
+  during: (() => void) | null = null;
   execute(command: {
     spec: { name: string };
     values: Record<string, unknown>;
   }) {
     this.calls.push([command.spec.name, String(command.values.collaboration)]);
-    return Promise.resolve({ exitCode: 0, output: this.output });
+    return Promise.resolve().then(() => {
+      this.during?.();
+      return { exitCode: 0, output: this.output };
+    });
   }
 }
 
@@ -276,5 +282,22 @@ describe('AdminReadService', () => {
       // 운영자에게는 사유를 읽지도 않는다.
       expect(repository.disputeReasonCalls).toBe(calls);
     }
+  });
+
+  it('reads the dispute reasons after show so a reason filed meanwhile is still hidden from a viewer', async () => {
+    repository.collaborations = [record({ stage: 'COUNTING' })];
+    // show가 도는 사이 이의가 새로 들어와 show 출력에 실렸다.
+    runner.during = () => {
+      repository.disputeReasons = ['010-0000-5678로 전화 주세요'];
+    };
+    runner.output = [
+      `협업 ${ID}`,
+      '  2026-12-01 12:00 KST 사유: 010-0000-5678로 전화 주세요 / 처리 전',
+    ];
+    const viewer = await service.collaboration(ID, operatorOf('VIEWER'));
+    expect(viewer.showLines).toEqual([
+      `협업 ${ID}`,
+      `  2026-12-01 12:00 KST 사유: ${HIDDEN_TEXT} / 처리 전`,
+    ]);
   });
 });

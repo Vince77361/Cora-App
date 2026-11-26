@@ -413,6 +413,37 @@ describe('admin web commands (e2e)', () => {
     await list(s).expect(200);
   });
 
+  it('locks step-up after many parallel wrong codes so that even the right code is refused', async () => {
+    const s = await sessionOf('ADMIN');
+    const { id } = await seedFunded();
+    const wrong =
+      totpAt(s.secret, stepOf(clock.now()) + 1) === '000000'
+        ? '111111'
+        : '000000';
+    // 훔친 세션이 잠금 창 하나에 추측을 한꺼번에 보내도 세는 것은 5번까지이고 그다음은 잠긴다.
+    const guesses = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        run(s, 'force-refund', {
+          values: { collaboration: id },
+          reason: REASON,
+          stepUpCode: wrong,
+        }),
+      ),
+    );
+    expect(guesses.map((r) => r.status)).toEqual(Array(10).fill(401));
+    expect(
+      await prisma.operator.findUniqueOrThrow({ where: { id: s.operatorId } }),
+    ).toMatchObject({ failedCount: 5 });
+
+    const right = await run(s, 'force-refund', {
+      values: { collaboration: id },
+      reason: REASON,
+      stepUpCode: freshCode(s),
+    }).expect(401);
+    expect(errorOf(right).message).toBe(STEP_UP_FAILED);
+    await expectNoMoneyMoved(id, 'COUNTING');
+  });
+
   it('refuses a money command with the code used to log in', async () => {
     const login = 'ops.admin.login';
     const secret = newTotpSecret();
@@ -633,13 +664,32 @@ describe('admin web commands (e2e)', () => {
     expect(errorOf(res).code).toBe('FORBIDDEN');
     await expectNoMoneyMoved(id, 'COUNTING');
     const listed = (await list(s).expect(200)).body as { name: string }[];
-    expect(listed.map((c) => c.name)).toEqual(['show']);
-    // 읽기 전용 show는 사유 없이 실행된다.
-    const show = await run(s, 'show', { values: { collaboration: id } }).expect(
-      200,
-    );
-    expect(resultOf(show).exitCode).toBe(0);
-    expect(resultOf(show).lines.join('\n')).toContain(id);
+    expect(listed).toEqual([]);
+  });
+
+  it('answers 404 to show on the generic path so a viewer sees dispute reasons only masked in the detail', async () => {
+    const s = await sessionOf('VIEWER');
+    const { id, creatorId } = await seedFunded();
+    const reason = '조회수가 이상해요. 010-0000-7777로 연락 주세요';
+    await prisma.settlementDispute.create({
+      data: { collaborationId: id, raisedById: creatorId, reason },
+    });
+    // show의 전용 경로는 협업 상세다(Ruling A12 가림). 일반 경로로는 가림 없는 줄을 받을 수 없다.
+    for (const role of ['VIEWER', 'OPERATOR', 'ADMIN'] as const) {
+      const who = role === 'VIEWER' ? s : await sessionOf(role);
+      const res = await run(who, 'show', {
+        values: { collaboration: id },
+      }).expect(404);
+      expect(JSON.stringify(res.body)).not.toContain('010-0000-7777');
+    }
+    const detail = await http()
+      .get(`/admin/api/collaborations/${id}`)
+      .set('Host', HOST)
+      .set('Cookie', s.cookie)
+      .expect(200);
+    const lines = (detail.body as { showLines: string[] }).showLines.join('\n');
+    expect(lines).toContain('사유: (운영자만 볼 수 있어요)');
+    expect(lines).not.toContain('010-0000-7777');
   });
 
   it('hides cli-only commands from the list and answers 404 when called', async () => {
