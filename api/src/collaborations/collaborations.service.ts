@@ -741,7 +741,9 @@ export class CollaborationsService {
       stage: row.stage,
       role,
       counterpart,
-      store: card?.summary ?? null,
+      store: card
+        ? { ...card.summary, reservationRequired: card.reservationRequired }
+        : null,
       // 합의한 납품일은 조건 사본에 따로 남아 있어 읽는 모양(readTerms)에 섞지 않고 여기서 더한다.
       terms: { ...terms, deliveryDueDate: readDeliveryDueDate(row.terms) },
       steps: buildSteps({

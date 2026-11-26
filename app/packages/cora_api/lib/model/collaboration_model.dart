@@ -138,7 +138,7 @@ class CollaborationModel {
   List<CollaborationStepModel> steps;
 
   /// 가게 오퍼의 가게. 브랜드 계약이거나 가게를 읽을 수 없으면 null.
-  StoreSummaryModel? store;
+  CollaborationStoreModel? store;
 
   /// 링크 제출 기한(결제 뒤 14일).
   DateTime? submitDueAt;
@@ -514,7 +514,7 @@ class CollaborationModel {
         settlement: CollaborationSettlementModel.fromJson(json[r'settlement']),
         stage: CollaborationStage.fromJson(json[r'stage'])!,
         steps: CollaborationStepModel.listFromJson(json[r'steps']),
-        store: StoreSummaryModel.fromJson(json[r'store']),
+        store: CollaborationStoreModel.fromJson(json[r'store']),
         submitDueAt: mapDateTime(json, r'submitDueAt', r''),
         submittedUrl: mapValueOfType<String>(json, r'submittedUrl'),
         terms: CollaborationTermsModel.fromJson(json[r'terms']),

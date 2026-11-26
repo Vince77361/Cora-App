@@ -77,6 +77,9 @@
           "feeRates": {
             "$ref": "#/components/schemas/FeeRatesModel"
           },
+          "notices": {
+            "$ref": "#/components/schemas/NoticesModel"
+          },
           "reward": {
             "$ref": "#/components/schemas/RewardConfigModel"
           }
@@ -84,7 +87,8 @@
         "required": [
           "reward",
           "feeRates",
-          "deliveryConfirmationEnabled"
+          "deliveryConfirmationEnabled",
+          "notices"
         ],
         "type": "object"
       },
@@ -1105,7 +1109,7 @@
           "store": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/StoreSummaryModel"
+                "$ref": "#/components/schemas/CollaborationStoreModel"
               }
             ],
             "description": "가게 오퍼의 가게. 브랜드 계약이거나 가게를 읽을 수 없으면 null.",
@@ -1305,6 +1309,64 @@
           "TODO"
         ],
         "type": "string"
+      },
+      "CollaborationStoreModel": {
+        "properties": {
+          "category": {
+            "nullable": true,
+            "type": "string"
+          },
+          "coverPhotoUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "defaultTerms": {
+            "$ref": "#/components/schemas/OfferTermsModel"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "industry": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IndustryCategory"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "neighborhood": {
+            "nullable": true,
+            "type": "string"
+          },
+          "regionSido": {
+            "nullable": true,
+            "type": "string"
+          },
+          "regionSigungu": {
+            "nullable": true,
+            "type": "string"
+          },
+          "reservationRequired": {
+            "description": "예약이 필요한 가게다. A7의 \"방문하고 촬영하기\" 단계 아래에 예약 안내를 보여 준다(설계 7.2, R17).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "category",
+          "industry",
+          "neighborhood",
+          "regionSido",
+          "regionSigungu",
+          "coverPhotoUrl",
+          "defaultTerms",
+          "reservationRequired"
+        ],
+        "type": "object"
       },
       "CollaborationTermsModel": {
         "properties": {
@@ -4658,6 +4720,10 @@
             "nullable": true,
             "type": "string"
           },
+          "reservationRequired": {
+            "description": "예약이 필요한 가게다. 크리에이터에게 방문 전에 예약하라는 안내를 보여 준다(설계 7.2, R17).",
+            "type": "boolean"
+          },
           "seats": {
             "nullable": true,
             "type": "string"
@@ -4733,6 +4799,7 @@
           "tags",
           "customerPhrases",
           "recruitLine",
+          "reservationRequired",
           "trialInfo",
           "trialBanner",
           "defaultTerms",
@@ -4849,6 +4916,18 @@
           "SCRIPT_READING"
         ],
         "type": "string"
+      },
+      "NoticesModel": {
+        "properties": {
+          "collaborationDisclaimer": {
+            "description": "협업 면책 한 줄. F2 보내기 전 검토, 제안 상세의 수락 버튼 위, A8 결제 버튼 위에 작은 글씨로 둔다. 비지 않는다.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "collaborationDisclaimer"
+        ],
+        "type": "object"
       },
       "NotificationActorModel": {
         "properties": {
@@ -7247,6 +7326,10 @@
             "nullable": true,
             "type": "string"
           },
+          "reservationRequired": {
+            "description": "예약이 필요한 가게다. 크리에이터에게 방문 전에 예약하라는 안내를 보여 준다(설계 7.2, R17).",
+            "type": "boolean"
+          },
           "seats": {
             "nullable": true,
             "type": "string"
@@ -7272,6 +7355,7 @@
           "seats",
           "bestShootingTime",
           "intro",
+          "reservationRequired",
           "myApplicationStatus",
           "myOpenOffer"
         ],
@@ -8250,6 +8334,10 @@
           "regionSigungu": {
             "maxLength": 20,
             "type": "string"
+          },
+          "reservationRequired": {
+            "description": "예약이 필요한 가게인지. 크리에이터에게 예약 안내가 보인다.",
+            "type": "boolean"
           },
           "seats": {
             "maxLength": 50,

@@ -89,6 +89,15 @@ export class FeeRatesModel {
   brandContract!: number;
 }
 
+// 앱이 여러 화면에 그대로 보여 주는 안내 문구. 빌드 없이 바꾸려고 서버가 내려 준다.
+export class NoticesModel {
+  @ApiProperty({
+    description:
+      '협업 면책 한 줄. F2 보내기 전 검토, 제안 상세의 수락 버튼 위, A8 결제 버튼 위에 작은 글씨로 둔다. 비지 않는다.',
+  })
+  collaborationDisclaimer!: string;
+}
+
 export class AppConfigModel {
   @ApiProperty({ type: RewardConfigModel })
   reward!: RewardConfigModel;
@@ -101,4 +110,7 @@ export class AppConfigModel {
       '납품 확인(링크 제출 뒤 사장님 확인) 기능이 켜져 있다. 꺼져 있으면 앱은 확인 상자와 확인 대기 글을 숨긴다.',
   })
   deliveryConfirmationEnabled!: boolean;
+
+  @ApiProperty({ type: NoticesModel })
+  notices!: NoticesModel;
 }

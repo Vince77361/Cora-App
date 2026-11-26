@@ -21,6 +21,7 @@ Name | Type | Description | Notes
 **recruitLine** | **String** | 크리에이터에게 보이는 모집 한 줄. 빈 문자열이면 지운다. | [optional] 
 **regionSido** | **String** | 시·도 고정 목록(SIDO_LIST) 중 하나. | [optional] 
 **regionSigungu** | **String** |  | [optional] 
+**reservationRequired** | **bool** | 예약이 필요한 가게인지. 크리에이터에게 예약 안내가 보인다. | [optional] 
 **seats** | **String** |  | [optional] 
 **signatureMenu** | **String** |  | [optional] 
 **tags** | **List<String>** | 꼬리표(# 없이). 최대 5개, 각 10자. | [optional] [default to const []]

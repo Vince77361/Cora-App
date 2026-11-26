@@ -26,6 +26,7 @@ class UpdateStoreDto {
     this.recruitLine,
     this.regionSido,
     this.regionSigungu,
+    this.reservationRequired,
     this.seats,
     this.signatureMenu,
     this.tags = const [],
@@ -136,6 +137,15 @@ class UpdateStoreDto {
   ///
   String? regionSigungu;
 
+  /// 예약이 필요한 가게인지. 크리에이터에게 예약 안내가 보인다.
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  bool? reservationRequired;
+
   ///
   /// Please note: This property should have been non-nullable! Since the specification file
   /// does not include a default value (using the "default:" property), however, the generated
@@ -172,6 +182,7 @@ class UpdateStoreDto {
           other.recruitLine == recruitLine &&
           other.regionSido == regionSido &&
           other.regionSigungu == regionSigungu &&
+          other.reservationRequired == reservationRequired &&
           other.seats == seats &&
           other.signatureMenu == signatureMenu &&
           _deepEquality.equals(other.tags, tags);
@@ -192,13 +203,14 @@ class UpdateStoreDto {
       (recruitLine == null ? 0 : recruitLine!.hashCode) +
       (regionSido == null ? 0 : regionSido!.hashCode) +
       (regionSigungu == null ? 0 : regionSigungu!.hashCode) +
+      (reservationRequired == null ? 0 : reservationRequired!.hashCode) +
       (seats == null ? 0 : seats!.hashCode) +
       (signatureMenu == null ? 0 : signatureMenu!.hashCode) +
       (tags.hashCode);
 
   @override
   String toString() =>
-      'UpdateStoreDto[address=$address, bestShootingTime=$bestShootingTime, category=$category, coverPhotoPath=$coverPhotoPath, customerPhrases=$customerPhrases, hours=$hours, industry=$industry, intro=$intro, name=$name, neighborhood=$neighborhood, recruitLine=$recruitLine, regionSido=$regionSido, regionSigungu=$regionSigungu, seats=$seats, signatureMenu=$signatureMenu, tags=$tags]';
+      'UpdateStoreDto[address=$address, bestShootingTime=$bestShootingTime, category=$category, coverPhotoPath=$coverPhotoPath, customerPhrases=$customerPhrases, hours=$hours, industry=$industry, intro=$intro, name=$name, neighborhood=$neighborhood, recruitLine=$recruitLine, regionSido=$regionSido, regionSigungu=$regionSigungu, reservationRequired=$reservationRequired, seats=$seats, signatureMenu=$signatureMenu, tags=$tags]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -263,6 +275,11 @@ class UpdateStoreDto {
     } else {
       json[r'regionSigungu'] = null;
     }
+    if (this.reservationRequired != null) {
+      json[r'reservationRequired'] = this.reservationRequired;
+    } else {
+      json[r'reservationRequired'] = null;
+    }
     if (this.seats != null) {
       json[r'seats'] = this.seats;
     } else {
@@ -309,6 +326,7 @@ class UpdateStoreDto {
         recruitLine: mapValueOfType<String>(json, r'recruitLine'),
         regionSido: mapValueOfType<String>(json, r'regionSido'),
         regionSigungu: mapValueOfType<String>(json, r'regionSigungu'),
+        reservationRequired: mapValueOfType<bool>(json, r'reservationRequired'),
         seats: mapValueOfType<String>(json, r'seats'),
         signatureMenu: mapValueOfType<String>(json, r'signatureMenu'),
         tags: json[r'tags'] is Iterable

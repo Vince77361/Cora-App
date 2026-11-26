@@ -43,6 +43,7 @@ interface StoreBody {
   trialBanner: 'COMPARE' | 'HINT' | null;
   defaultTerms: Record<string, unknown> | null;
   sourceLinks: { kind: string; url: string; summary: string | null }[];
+  reservationRequired: boolean;
 }
 
 describe('stores', () => {
@@ -746,6 +747,22 @@ describe('stores', () => {
       // 빈 문자열은 모집 한 줄을 지운다.
       const cleared = await patch({ recruitLine: '', tags: [] }).expect(200);
       expect(cleared.body).toMatchObject({ recruitLine: null, tags: [] });
+    });
+
+    it('lets the owner mark the store as reservation required', async () => {
+      expect((await mine()).reservationRequired).toBe(false);
+      const on = await patch({ reservationRequired: true }).expect(200);
+      expect((on.body as StoreBody).reservationRequired).toBe(true);
+      expect((await mine()).reservationRequired).toBe(true);
+      // 다른 항목만 고치면 예약 필수는 그대로다.
+      await patch({ intro: '예약은 전화로 받아요' }).expect(200);
+      expect((await mine()).reservationRequired).toBe(true);
+      // 켜고 끄는 값이라 참·거짓만 받는다(글자나 null로 바뀌지 않게).
+      await patch({ reservationRequired: 'true' }).expect(400);
+      await patch({ reservationRequired: null }).expect(400);
+      await patch({ reservationRequired: 1 }).expect(400);
+      const off = await patch({ reservationRequired: false }).expect(200);
+      expect((off.body as StoreBody).reservationRequired).toBe(false);
     });
 
     it('rejects a cover photo path under another user', async () => {

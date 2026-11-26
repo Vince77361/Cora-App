@@ -31,6 +31,7 @@ class MyStoreModel {
     required this.recruitLine,
     required this.regionSido,
     required this.regionSigungu,
+    required this.reservationRequired,
     required this.seats,
     required this.signatureMenu,
     required this.slug,
@@ -81,6 +82,9 @@ class MyStoreModel {
 
   String? regionSigungu;
 
+  /// 예약이 필요한 가게다. 크리에이터에게 방문 전에 예약하라는 안내를 보여 준다(설계 7.2, R17).
+  bool reservationRequired;
+
   String? seats;
 
   String? signatureMenu;
@@ -122,6 +126,7 @@ class MyStoreModel {
           other.recruitLine == recruitLine &&
           other.regionSido == regionSido &&
           other.regionSigungu == regionSigungu &&
+          other.reservationRequired == reservationRequired &&
           other.seats == seats &&
           other.signatureMenu == signatureMenu &&
           other.slug == slug &&
@@ -152,6 +157,7 @@ class MyStoreModel {
       (recruitLine == null ? 0 : recruitLine!.hashCode) +
       (regionSido == null ? 0 : regionSido!.hashCode) +
       (regionSigungu == null ? 0 : regionSigungu!.hashCode) +
+      (reservationRequired.hashCode) +
       (seats == null ? 0 : seats!.hashCode) +
       (signatureMenu == null ? 0 : signatureMenu!.hashCode) +
       (slug == null ? 0 : slug!.hashCode) +
@@ -163,7 +169,7 @@ class MyStoreModel {
 
   @override
   String toString() =>
-      'MyStoreModel[address=$address, bestShootingTime=$bestShootingTime, category=$category, coverPhotoUrl=$coverPhotoUrl, customerPhrases=$customerPhrases, defaultTerms=$defaultTerms, hours=$hours, id=$id, industry=$industry, intro=$intro, name=$name, naverFilledFields=$naverFilledFields, neighborhood=$neighborhood, onboardingStep=$onboardingStep, publicUrl=$publicUrl, recruitLine=$recruitLine, regionSido=$regionSido, regionSigungu=$regionSigungu, seats=$seats, signatureMenu=$signatureMenu, slug=$slug, sourceLinks=$sourceLinks, status=$status, tags=$tags, trialBanner=$trialBanner, trialInfo=$trialInfo]';
+      'MyStoreModel[address=$address, bestShootingTime=$bestShootingTime, category=$category, coverPhotoUrl=$coverPhotoUrl, customerPhrases=$customerPhrases, defaultTerms=$defaultTerms, hours=$hours, id=$id, industry=$industry, intro=$intro, name=$name, naverFilledFields=$naverFilledFields, neighborhood=$neighborhood, onboardingStep=$onboardingStep, publicUrl=$publicUrl, recruitLine=$recruitLine, regionSido=$regionSido, regionSigungu=$regionSigungu, reservationRequired=$reservationRequired, seats=$seats, signatureMenu=$signatureMenu, slug=$slug, sourceLinks=$sourceLinks, status=$status, tags=$tags, trialBanner=$trialBanner, trialInfo=$trialInfo]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -237,6 +243,7 @@ class MyStoreModel {
     } else {
       json[r'regionSigungu'] = null;
     }
+    json[r'reservationRequired'] = this.reservationRequired;
     if (this.seats != null) {
       json[r'seats'] = this.seats;
     } else {
@@ -325,6 +332,10 @@ class MyStoreModel {
             'Required key "MyStoreModel[regionSido]" is missing from JSON.');
         assert(json.containsKey(r'regionSigungu'),
             'Required key "MyStoreModel[regionSigungu]" is missing from JSON.');
+        assert(json.containsKey(r'reservationRequired'),
+            'Required key "MyStoreModel[reservationRequired]" is missing from JSON.');
+        assert(json[r'reservationRequired'] != null,
+            'Required key "MyStoreModel[reservationRequired]" has a null value in JSON.');
         assert(json.containsKey(r'seats'),
             'Required key "MyStoreModel[seats]" is missing from JSON.');
         assert(json.containsKey(r'signatureMenu'),
@@ -377,6 +388,8 @@ class MyStoreModel {
         recruitLine: mapValueOfType<String>(json, r'recruitLine'),
         regionSido: mapValueOfType<String>(json, r'regionSido'),
         regionSigungu: mapValueOfType<String>(json, r'regionSigungu'),
+        reservationRequired:
+            mapValueOfType<bool>(json, r'reservationRequired')!,
         seats: mapValueOfType<String>(json, r'seats'),
         signatureMenu: mapValueOfType<String>(json, r'signatureMenu'),
         slug: mapValueOfType<String>(json, r'slug'),
@@ -461,6 +474,7 @@ class MyStoreModel {
     'recruitLine',
     'regionSido',
     'regionSigungu',
+    'reservationRequired',
     'seats',
     'signatureMenu',
     'slug',

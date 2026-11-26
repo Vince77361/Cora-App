@@ -214,6 +214,15 @@ export class CampaignBudgetLeftModel {
   over!: number;
 }
 
+// 협업이 보여 주는 가게: 목록 카드 모양에 방문 안내가 읽는 값을 더한다.
+export class CollaborationStoreModel extends StoreSummaryModel {
+  @ApiProperty({
+    description:
+      '예약이 필요한 가게다. A7의 "방문하고 촬영하기" 단계 아래에 예약 안내를 보여 준다(설계 7.2, R17).',
+  })
+  reservationRequired!: boolean;
+}
+
 // 협업 한 건. 크리에이터의 A7, 사장님의 협업 화면, 진행 중 목록, 지갑이 모두 이 모양을 읽는다.
 export class CollaborationModel {
   @ApiProperty({ format: 'uuid' })
@@ -237,12 +246,12 @@ export class CollaborationModel {
   counterpart!: CollaborationCounterpartModel;
 
   @ApiProperty({
-    type: StoreSummaryModel,
+    type: CollaborationStoreModel,
     nullable: true,
     description:
       '가게 오퍼의 가게. 브랜드 계약이거나 가게를 읽을 수 없으면 null.',
   })
-  store!: StoreSummaryModel | null;
+  store!: CollaborationStoreModel | null;
 
   @ApiProperty({
     type: CollaborationTermsModel,

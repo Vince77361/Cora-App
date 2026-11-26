@@ -1,3 +1,4 @@
+import { COLLAB_DISCLAIMER_DEFAULT } from '../common/collaboration-policy';
 import { loadEnv } from './env';
 
 const valid = {
@@ -516,5 +517,24 @@ describe('loadEnv delivery confirmation', () => {
     expect(() =>
       loadEnv({ ...valid, DELIVERY_CONFIRMATION_ENABLED: 'maybe' }),
     ).toThrow(/DELIVERY_CONFIRMATION_ENABLED/);
+  });
+});
+
+describe('loadEnv collaboration disclaimer', () => {
+  it('falls back to the default disclaimer when it is missing or blank and trims a given one', () => {
+    expect(loadEnv(valid).COLLAB_DISCLAIMER_TEXT).toBe(
+      COLLAB_DISCLAIMER_DEFAULT,
+    );
+    expect(
+      loadEnv({ ...valid, COLLAB_DISCLAIMER_TEXT: '' }).COLLAB_DISCLAIMER_TEXT,
+    ).toBe(COLLAB_DISCLAIMER_DEFAULT);
+    expect(
+      loadEnv({ ...valid, COLLAB_DISCLAIMER_TEXT: '   ' })
+        .COLLAB_DISCLAIMER_TEXT,
+    ).toBe(COLLAB_DISCLAIMER_DEFAULT);
+    expect(
+      loadEnv({ ...valid, COLLAB_DISCLAIMER_TEXT: '  다른 문구예요. ' })
+        .COLLAB_DISCLAIMER_TEXT,
+    ).toBe('다른 문구예요.');
   });
 });

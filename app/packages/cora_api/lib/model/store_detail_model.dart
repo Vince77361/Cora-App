@@ -28,6 +28,7 @@ class StoreDetailModel {
     required this.neighborhood,
     required this.regionSido,
     required this.regionSigungu,
+    required this.reservationRequired,
     required this.seats,
     required this.signatureMenu,
   });
@@ -65,6 +66,9 @@ class StoreDetailModel {
 
   String? regionSigungu;
 
+  /// 예약이 필요한 가게다. 크리에이터에게 방문 전에 예약하라는 안내를 보여 준다(설계 7.2, R17).
+  bool reservationRequired;
+
   String? seats;
 
   String? signatureMenu;
@@ -88,6 +92,7 @@ class StoreDetailModel {
           other.neighborhood == neighborhood &&
           other.regionSido == regionSido &&
           other.regionSigungu == regionSigungu &&
+          other.reservationRequired == reservationRequired &&
           other.seats == seats &&
           other.signatureMenu == signatureMenu;
 
@@ -109,12 +114,13 @@ class StoreDetailModel {
       (neighborhood == null ? 0 : neighborhood!.hashCode) +
       (regionSido == null ? 0 : regionSido!.hashCode) +
       (regionSigungu == null ? 0 : regionSigungu!.hashCode) +
+      (reservationRequired.hashCode) +
       (seats == null ? 0 : seats!.hashCode) +
       (signatureMenu == null ? 0 : signatureMenu!.hashCode);
 
   @override
   String toString() =>
-      'StoreDetailModel[address=$address, bestShootingTime=$bestShootingTime, category=$category, coverPhotoUrl=$coverPhotoUrl, defaultTerms=$defaultTerms, hours=$hours, id=$id, industry=$industry, intro=$intro, myApplicationStatus=$myApplicationStatus, myOpenOffer=$myOpenOffer, name=$name, neighborhood=$neighborhood, regionSido=$regionSido, regionSigungu=$regionSigungu, seats=$seats, signatureMenu=$signatureMenu]';
+      'StoreDetailModel[address=$address, bestShootingTime=$bestShootingTime, category=$category, coverPhotoUrl=$coverPhotoUrl, defaultTerms=$defaultTerms, hours=$hours, id=$id, industry=$industry, intro=$intro, myApplicationStatus=$myApplicationStatus, myOpenOffer=$myOpenOffer, name=$name, neighborhood=$neighborhood, regionSido=$regionSido, regionSigungu=$regionSigungu, reservationRequired=$reservationRequired, seats=$seats, signatureMenu=$signatureMenu]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -173,6 +179,7 @@ class StoreDetailModel {
     } else {
       json[r'regionSigungu'] = null;
     }
+    json[r'reservationRequired'] = this.reservationRequired;
     if (this.seats != null) {
       json[r'seats'] = this.seats;
     } else {
@@ -237,6 +244,10 @@ class StoreDetailModel {
             'Required key "StoreDetailModel[regionSido]" is missing from JSON.');
         assert(json.containsKey(r'regionSigungu'),
             'Required key "StoreDetailModel[regionSigungu]" is missing from JSON.');
+        assert(json.containsKey(r'reservationRequired'),
+            'Required key "StoreDetailModel[reservationRequired]" is missing from JSON.');
+        assert(json[r'reservationRequired'] != null,
+            'Required key "StoreDetailModel[reservationRequired]" has a null value in JSON.');
         assert(json.containsKey(r'seats'),
             'Required key "StoreDetailModel[seats]" is missing from JSON.');
         assert(json.containsKey(r'signatureMenu'),
@@ -261,6 +272,8 @@ class StoreDetailModel {
         neighborhood: mapValueOfType<String>(json, r'neighborhood'),
         regionSido: mapValueOfType<String>(json, r'regionSido'),
         regionSigungu: mapValueOfType<String>(json, r'regionSigungu'),
+        reservationRequired:
+            mapValueOfType<bool>(json, r'reservationRequired')!,
         seats: mapValueOfType<String>(json, r'seats'),
         signatureMenu: mapValueOfType<String>(json, r'signatureMenu'),
       );
@@ -334,6 +347,7 @@ class StoreDetailModel {
     'neighborhood',
     'regionSido',
     'regionSigungu',
+    'reservationRequired',
     'seats',
     'signatureMenu',
   };

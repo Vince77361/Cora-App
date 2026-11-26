@@ -3,6 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import request from 'supertest';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 
+// 설계 7.1의 기본 면책 문구([제안]). 소유자가 최종 문구를 주면 환경 값으로 바꾼다.
+const DEFAULT_DISCLAIMER =
+  'Cora는 협업을 연결하고 대금을 보관해요. 방문·체험 중 생긴 사고나 손해는 가게와 크리에이터가 직접 해결해야 해요. 자세한 내용은 이용약관을 확인해 주세요.';
+
 describe('app config', () => {
   let app: INestApplication;
   beforeAll(async () => {
@@ -35,7 +39,46 @@ describe('app config', () => {
       },
       feeRates: { storeOffer: 10, bid: 10, brandContract: 10 },
       deliveryConfirmationEnabled: true,
+      notices: { collaborationDisclaimer: DEFAULT_DISCLAIMER },
     });
+  });
+
+  // 환경 값을 config.get 한 곳에서만 바꿔 끼운다(다른 키는 그대로 읽는다).
+  const withDisclaimerSetting = async (value: unknown): Promise<string> => {
+    const config = app.get(ConfigService);
+    const read = config.get.bind(config);
+    jest
+      .spyOn(config, 'get')
+      .mockImplementation((key: string) =>
+        key === 'COLLAB_DISCLAIMER_TEXT' ? value : read(key),
+      );
+    try {
+      const res = await request(httpOf(app)).get('/config').expect(200);
+      return (res.body as { notices: { collaborationDisclaimer: string } })
+        .notices.collaborationDisclaimer;
+    } finally {
+      jest.restoreAllMocks();
+    }
+  };
+
+  it('serves the default collaboration disclaimer when none is configured', async () => {
+    const res = await request(httpOf(app)).get('/config').expect(200);
+    expect(
+      (res.body as { notices: { collaborationDisclaimer: string } }).notices
+        .collaborationDisclaimer,
+    ).toBe(DEFAULT_DISCLAIMER);
+    // 비었거나 공백뿐이거나 읽지 못해도 앱에 빈 줄을 보내지 않는다.
+    expect(await withDisclaimerSetting(undefined)).toBe(DEFAULT_DISCLAIMER);
+    expect(await withDisclaimerSetting('')).toBe(DEFAULT_DISCLAIMER);
+    expect(await withDisclaimerSetting('   ')).toBe(DEFAULT_DISCLAIMER);
+  });
+
+  it('serves the configured collaboration disclaimer', async () => {
+    expect(
+      await withDisclaimerSetting(
+        '  Cora는 연결만 해요. 사고는 당사자가 해결해요.  ',
+      ),
+    ).toBe('Cora는 연결만 해요. 사고는 당사자가 해결해요.');
   });
 
   it('tells the app whether delivery confirmation is enabled', async () => {

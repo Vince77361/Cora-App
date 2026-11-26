@@ -48,7 +48,7 @@ interface CollaborationBody {
   stage: string;
   role: string;
   counterpart: { name: string; photoUrl: string | null };
-  store: { id: string; name: string } | null;
+  store: { id: string; name: string; reservationRequired: boolean } | null;
   terms: Record<string, unknown>;
   steps: StepBody[];
   escrowAmount: number;
@@ -397,6 +397,43 @@ describe('collaborations', () => {
         settlementMethod: 'PER_VIEW',
         deliveryDueDate: null,
       });
+    });
+
+    it('shows reservation required to creators on the store and the collaboration', async () => {
+      const s = await seed();
+      const storeDetail = () =>
+        request(server).get(`/stores/${s.storeId}`).set(creatorAuth);
+      // 처음에는 꺼져 있다.
+      expect(
+        (await storeDetail().expect(200)).body as {
+          reservationRequired: boolean;
+        },
+      ).toMatchObject({ reservationRequired: false });
+      expect(
+        bodyOf(await get(s.collaborationId).expect(200)).store,
+      ).toMatchObject({ id: s.storeId, reservationRequired: false });
+
+      await prisma.store.update({
+        where: { id: s.storeId },
+        data: { reservationRequired: true },
+      });
+      expect(
+        (await storeDetail().expect(200)).body as {
+          reservationRequired: boolean;
+        },
+      ).toMatchObject({ id: s.storeId, reservationRequired: true });
+      expect(
+        bodyOf(await get(s.collaborationId).expect(200)).store,
+      ).toMatchObject({ id: s.storeId, reservationRequired: true });
+      // 사장님이 읽는 같은 협업에도 같은 값이 실린다.
+      expect(
+        bodyOf(await get(s.collaborationId, ownerAuth).expect(200)).store,
+      ).toMatchObject({ reservationRequired: true });
+      // 목록도 같은 모양을 쓴다.
+      const active = listOf(await list('active').expect(200));
+      expect(
+        active.find((row) => row.id === s.collaborationId)?.store,
+      ).toMatchObject({ reservationRequired: true });
     });
 
     it('shows the owner the creator as the counterpart', async () => {
@@ -783,6 +820,8 @@ describe('collaborations', () => {
     it('maps the stage to the six step progress in the response', async () => {
       const agreed = await seedContract('AGREED');
       const body = bodyOf(await get(agreed.id, ownerAuth).expect(200));
+      // 브랜드 계약에는 가게가 없어 store가 통째로 null이다(예약 필수도 없다).
+      expect(body.store).toBeNull();
       expect(body.brandProgress).toEqual({
         doneCount: 2,
         current: 3,

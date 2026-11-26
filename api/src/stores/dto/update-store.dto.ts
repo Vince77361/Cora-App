@@ -4,6 +4,7 @@ import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsIn,
   IsString,
@@ -193,4 +194,13 @@ export class UpdateStoreDto {
   @IsString()
   @MaxLength(STORE_PAGE_POLICY.recruitLineMax)
   recruitLine?: string;
+
+  // 켜고 끄는 값 하나(R17). 글자 'true'나 null을 참·거짓으로 바꾸지 않고 거절한다.
+  @ApiProperty({
+    required: false,
+    description: '예약이 필요한 가게인지. 크리에이터에게 예약 안내가 보인다.',
+  })
+  @Optional()
+  @IsBoolean()
+  reservationRequired?: boolean;
 }

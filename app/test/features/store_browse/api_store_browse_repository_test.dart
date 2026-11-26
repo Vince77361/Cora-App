@@ -27,6 +27,7 @@ String _detail({Map<String, Object?>? myOpenOffer}) => jsonEncode({
   'hours': null,
   'seats': null,
   'signatureMenu': null,
+  'reservationRequired': false,
   'myApplicationStatus': 'OFFERED',
   'myOpenOffer': myOpenOffer,
   'defaultTerms': {

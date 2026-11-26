@@ -80,9 +80,10 @@ export interface StoreFields {
   naverFilledFields: string[];
 }
 
-// 고칠 때 쓰는 항목: 모양 항목 일부와 모집 한 줄. 분석이 덮어쓰는 StoreFields에는 모집 한 줄이 없다.
+// 고칠 때 쓰는 항목: 모양 항목 일부와 모집 한 줄, 예약 필수. 분석이 덮어쓰는 StoreFields에는 이 둘이 없다(다시 분석해도 지워지지 않는다).
 export type StoreUpdateData = Partial<StoreFields> & {
   recruitLine?: string | null;
+  reservationRequired?: boolean;
 };
 
 // 주소 이름이 겹쳐 다시 시도하는 최대 횟수. 같은 이름의 가게가 동시에 만들어질 때만 반복된다.

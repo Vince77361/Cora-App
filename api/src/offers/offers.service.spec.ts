@@ -376,6 +376,7 @@ class FakeStores extends StoresService {
       coverPhotoPath: this.store.coverPhotoPath,
       intro: null,
       bestShootingTime: null,
+      reservationRequired: false,
       summary: {
         id: this.store.id,
         name: this.store.name ?? '',

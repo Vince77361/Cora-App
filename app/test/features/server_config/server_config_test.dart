@@ -14,6 +14,7 @@ import 'fake_server_config_repository.dart';
 
 const _configJson = {
   'deliveryConfirmationEnabled': true,
+  'notices': {'collaborationDisclaimer': '면책 문구'},
   'feeRates': {'storeOffer': 10, 'brandContract': 12, 'bid': 8},
   'reward': {
     'countingDays': 7,

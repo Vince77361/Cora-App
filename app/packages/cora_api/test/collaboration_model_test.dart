@@ -193,7 +193,7 @@ void main() {
     });
 
     // 가게 오퍼의 가게. 브랜드 계약이거나 가게를 읽을 수 없으면 null.
-    // StoreSummaryModel store
+    // CollaborationStoreModel store
     test('to test the property `store`', () async {
       // TODO
     });

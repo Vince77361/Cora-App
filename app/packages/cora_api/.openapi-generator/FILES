@@ -54,6 +54,7 @@ doc/CollaborationStage.md
 doc/CollaborationStepKey.md
 doc/CollaborationStepModel.md
 doc/CollaborationStepState.md
+doc/CollaborationStoreModel.md
 doc/CollaborationTermsModel.md
 doc/CollaborationViewReportStatus.md
 doc/CollaborationsApi.md
@@ -178,6 +179,7 @@ doc/NewProposalRecipientKind.md
 doc/NewProposalScreen.md
 doc/NewProposalTargetModel.md
 doc/NotRequired.md
+doc/NoticesModel.md
 doc/NotificationActorModel.md
 doc/NotificationGlyph.md
 doc/NotificationModel.md
@@ -425,6 +427,7 @@ lib/model/collaboration_stage.dart
 lib/model/collaboration_step_key.dart
 lib/model/collaboration_step_model.dart
 lib/model/collaboration_step_state.dart
+lib/model/collaboration_store_model.dart
 lib/model/collaboration_terms_model.dart
 lib/model/collaboration_view_report_status.dart
 lib/model/comment_position_kind.dart
@@ -537,6 +540,7 @@ lib/model/new_proposal_recipient_kind.dart
 lib/model/new_proposal_screen.dart
 lib/model/new_proposal_target_model.dart
 lib/model/not_required.dart
+lib/model/notices_model.dart
 lib/model/notification_actor_model.dart
 lib/model/notification_glyph.dart
 lib/model/notification_model.dart
@@ -724,6 +728,7 @@ test/collaboration_stage_test.dart
 test/collaboration_step_key_test.dart
 test/collaboration_step_model_test.dart
 test/collaboration_step_state_test.dart
+test/collaboration_store_model_test.dart
 test/collaboration_terms_model_test.dart
 test/collaboration_view_report_status_test.dart
 test/collaborations_api_test.dart
@@ -848,6 +853,7 @@ test/new_proposal_recipient_kind_test.dart
 test/new_proposal_screen_test.dart
 test/new_proposal_target_model_test.dart
 test/not_required_test.dart
+test/notices_model_test.dart
 test/notification_actor_model_test.dart
 test/notification_glyph_test.dart
 test/notification_model_test.dart

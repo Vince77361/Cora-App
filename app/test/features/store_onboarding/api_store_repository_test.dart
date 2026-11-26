@@ -44,6 +44,7 @@ String _storeJson({
   'tags': ['진한국물'],
   'customerPhrases': ['국물이 진해요'],
   'recruitLine': null,
+  'reservationRequired': false,
   'trialInfo': null,
   'trialBanner': null,
   'defaultTerms': {

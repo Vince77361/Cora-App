@@ -88,6 +88,12 @@ void main() {
       // TODO
     });
 
+    // 예약이 필요한 가게인지. 크리에이터에게 예약 안내가 보인다.
+    // bool reservationRequired
+    test('to test the property `reservationRequired`', () async {
+      // TODO
+    });
+
     // String seats
     test('to test the property `seats`', () async {
       // TODO

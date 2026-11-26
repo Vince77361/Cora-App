@@ -4,6 +4,7 @@ import {
   parseSnsPlatformsEnabled,
 } from './sns-platforms-enabled';
 import { plainToInstance, Expose, Transform, Type } from 'class-transformer';
+import { COLLAB_DISCLAIMER_DEFAULT } from '../common/collaboration-policy';
 import {
   IsBoolean,
   IsIn,
@@ -43,6 +44,7 @@ const BLANK_MEANS_DEFAULT_KEYS = [
   'RATE_LIMIT_USER_PER_MIN',
   'NAVER_SEARCH_API',
   'DELIVERY_CONFIRMATION_ENABLED',
+  'COLLAB_DISCLAIMER_TEXT',
 ] as const;
 const DEV_DEFAULT_REDIS_URL = 'redis://127.0.0.1:6379';
 
@@ -294,6 +296,18 @@ export class Env {
   })
   @IsBoolean()
   DELIVERY_CONFIRMATION_ENABLED: boolean = true;
+
+  // 협업 면책 한 줄(설계 7.1, R16). 법 문구는 바뀔 가능성이 커서 앱을 다시 빌드하지 않고 바꾸도록 환경 값으로 둔다.
+  // 없거나 공백뿐이면 기본 문구를 쓴다(앱에 빈 줄을 보내지 않는다). 앞뒤 공백은 뗀다.
+  @Expose()
+  @Transform(({ value }: { value: unknown }) => {
+    if (value === undefined || value === null) return COLLAB_DISCLAIMER_DEFAULT;
+    if (typeof value !== 'string') return value;
+    return value.trim() === '' ? COLLAB_DISCLAIMER_DEFAULT : value.trim();
+  })
+  @IsString()
+  @IsNotEmpty()
+  COLLAB_DISCLAIMER_TEXT: string = COLLAB_DISCLAIMER_DEFAULT;
 
   // 요청 수 제한(분당). 값은 소유자가 정했다(결정 16). 통신사 공용 IP(CGNAT)에서 여러 사용자가 한 IP를 쓰므로 IP 기준은 넉넉하다.
   // 로그인한 요청은 IP가 아니라 사용자 ID로 따로 센다.

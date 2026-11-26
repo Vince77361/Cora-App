@@ -50,6 +50,11 @@ export const VIEW_REPORT_POLICY = {
   unreadableDays: 3,
 } as const;
 
+// 협업 면책 한 줄(설계 7.1, R16). 설계의 [제안] 문구이고 소유자·법률 확인 전이라 환경 값 COLLAB_DISCLAIMER_TEXT로 덮어쓴다.
+// 이 줄은 법적 효력을 보장하지 않는다(결제 설계 6장 법적 확인 목록).
+export const COLLAB_DISCLAIMER_DEFAULT =
+  'Cora는 협업을 연결하고 대금을 보관해요. 방문·체험 중 생긴 사고나 손해는 가게와 크리에이터가 직접 해결해야 해요. 자세한 내용은 이용약관을 확인해 주세요.';
+
 // 가게 소개 페이지와 체험단 비교 줄.
 export const STORE_PAGE_POLICY = {
   tagsMax: 5,

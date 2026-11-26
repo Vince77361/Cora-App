@@ -110,6 +110,12 @@ void main() {
       // TODO
     });
 
+    // 예약이 필요한 가게다. 크리에이터에게 방문 전에 예약하라는 안내를 보여 준다(설계 7.2, R17).
+    // bool reservationRequired
+    test('to test the property `reservationRequired`', () async {
+      // TODO
+    });
+
     // String seats
     test('to test the property `seats`', () async {
       // TODO

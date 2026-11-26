@@ -294,6 +294,8 @@ class ApiClient {
           return CollaborationStepModel.fromJson(value);
         case 'CollaborationStepState':
           return CollaborationStepStateTypeTransformer().decode(value);
+        case 'CollaborationStoreModel':
+          return CollaborationStoreModel.fromJson(value);
         case 'CollaborationTermsModel':
           return CollaborationTermsModel.fromJson(value);
         case 'CollaborationViewReportStatus':
@@ -518,6 +520,8 @@ class ApiClient {
           return NewProposalTargetModel.fromJson(value);
         case 'NotRequired':
           return NotRequiredTypeTransformer().decode(value);
+        case 'NoticesModel':
+          return NoticesModel.fromJson(value);
         case 'NotificationActorModel':
           return NotificationActorModel.fromJson(value);
         case 'NotificationGlyph':

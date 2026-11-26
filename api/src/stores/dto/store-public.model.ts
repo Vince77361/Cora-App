@@ -69,6 +69,12 @@ export class StoreDetailModel extends StoreSummaryModel {
   intro!: string | null;
 
   @ApiProperty({
+    description:
+      '예약이 필요한 가게다. 크리에이터에게 방문 전에 예약하라는 안내를 보여 준다(설계 7.2, R17).',
+  })
+  reservationRequired!: boolean;
+
+  @ApiProperty({
     enum: MY_APPLICATION_STATUSES,
     enumName: 'MyApplicationStatus',
     description: '내가 이 가게에 낸 지금 살아 있는 지원의 상태. 없으면 NONE.',

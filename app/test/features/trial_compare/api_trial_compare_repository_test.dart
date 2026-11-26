@@ -40,6 +40,7 @@ String _storeJson({Map<String, dynamic>? trialInfo, String? trialBanner}) =>
       'tags': [],
       'customerPhrases': [],
       'recruitLine': null,
+      'reservationRequired': false,
       'trialInfo': trialInfo,
       'trialBanner': trialBanner,
       'defaultTerms': null,

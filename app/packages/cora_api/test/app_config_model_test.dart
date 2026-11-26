@@ -27,6 +27,11 @@ void main() {
       // TODO
     });
 
+    // NoticesModel notices
+    test('to test the property `notices`', () async {
+      // TODO
+    });
+
     // RewardConfigModel reward
     test('to test the property `reward`', () async {
       // TODO

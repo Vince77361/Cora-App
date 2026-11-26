@@ -23,6 +23,7 @@ Name | Type | Description | Notes
 **neighborhood** | **String** |  | 
 **regionSido** | **String** |  | 
 **regionSigungu** | **String** |  | 
+**reservationRequired** | **bool** | 예약이 필요한 가게다. 크리에이터에게 방문 전에 예약하라는 안내를 보여 준다(설계 7.2, R17). | 
 **seats** | **String** |  | 
 **signatureMenu** | **String** |  | 
 

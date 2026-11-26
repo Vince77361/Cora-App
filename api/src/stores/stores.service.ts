@@ -345,6 +345,9 @@ export class StoresService {
     if (input.recruitLine !== undefined) {
       data.recruitLine = blankToNull(input.recruitLine);
     }
+    if (input.reservationRequired !== undefined) {
+      data.reservationRequired = input.reservationRequired;
+    }
     if (input.tags !== undefined) data.tags = input.tags;
     if (input.customerPhrases !== undefined) {
       data.customerPhrases = input.customerPhrases;
@@ -555,6 +558,7 @@ export class StoresService {
       seats: store.seats,
       bestShootingTime: store.bestShootingTime,
       intro: store.intro,
+      reservationRequired: store.reservationRequired,
       myApplicationStatus:
         mine === 'APPLIED' || mine === 'OFFERED' ? mine : 'NONE',
       myOpenOffer: open
@@ -589,6 +593,8 @@ export class StoresService {
     summary: StoreSummaryModel;
     intro: string | null;
     bestShootingTime: string | null;
+    // 협업 화면(A7)의 방문 단계 안내가 읽는다.
+    reservationRequired: boolean;
   } | null> {
     const store = UUID.test(storeId)
       ? await this.stores.findPublishedById(storeId)
@@ -600,6 +606,7 @@ export class StoresService {
       summary: this.toSummary(store),
       intro: store.intro,
       bestShootingTime: store.bestShootingTime,
+      reservationRequired: store.reservationRequired,
     };
   }
 
@@ -799,6 +806,7 @@ export class StoresService {
       tags: store.tags,
       customerPhrases: store.customerPhrases,
       recruitLine: store.recruitLine,
+      reservationRequired: store.reservationRequired,
       trialInfo:
         store.trialMonthlyFee !== null &&
         store.trialEndsOn !== null &&
