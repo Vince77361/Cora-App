@@ -886,6 +886,30 @@ void main() {
       },
     );
 
+    testWidgets('puts the disclaimer above a status message too', (
+      tester,
+    ) async {
+      // A8과 같은 순서: 면책 줄 → 상태 문구 → 버튼. 상태 문구는 그 문구가 말하는 버튼에 붙어 있다.
+      final repo = _repo(proposalDetail())
+        ..failEnd = const ProposalFailure(message: '이미 끝난 제안이에요.');
+      await _openStoreDetail(tester, repo);
+      await tester.tap(find.text('제안 종료'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('이유 없이 종료'));
+      await tester.pumpAndSettle();
+
+      final notice = find.text('이미 끝난 제안이에요.');
+      expect(notice, findsOneWidget);
+      expect(
+        tester.getBottomLeft(disclaimer()).dy,
+        lessThanOrEqualTo(tester.getTopLeft(notice).dy),
+      );
+      expect(
+        tester.getBottomLeft(notice).dy,
+        lessThanOrEqualTo(tester.getTopLeft(find.text('이 판본 수락')).dy),
+      );
+    });
+
     testWidgets('shows it to the creator above the accept button too', (
       tester,
     ) async {

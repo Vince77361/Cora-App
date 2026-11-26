@@ -3,6 +3,7 @@ import 'package:cora/features/offer_terms/domain/proposal_draft.dart';
 import 'package:cora/features/offer_terms/presentation/pages/reward_budget_page.dart';
 import 'package:cora/features/offer_terms/presentation/pages/review_send_page.dart';
 import 'package:cora/core/ui/cora_pressable.dart';
+import 'package:cora/features/negotiation/domain/brand_usage_rights.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -262,6 +263,34 @@ void main() {
 
     expect(find.textContaining('이용약관'), findsNothing);
     expect(find.text('이 조건으로 보내기'), findsOneWidget);
+  });
+
+  testWidgets('leaves the store disclaimer out of a brand proposal', (
+    tester,
+  ) async {
+    // 문구가 가게 협업(가게와 크리에이터, 방문·체험) 이야기라 브랜드 계약에는 맞지 않는다.
+    await pumpProposal(
+      tester,
+      start: ProposalStart.review,
+      target: const BrandProposalTarget(
+        recipientName: '서윤의 작은 취향',
+        recruitLine: '모아 스튜디오 · 나만의 아침 루틴 속 작은 포인트',
+        format: ContentFormat.reels,
+        usageRights: BrandUsageRights.repostOnly,
+        startFee: 300000,
+        startProductProvided: true,
+      ),
+    );
+
+    expect(find.text('이 조건으로 보내기'), findsOneWidget);
+    expect(find.textContaining('이용약관'), findsNothing);
+  });
+
+  testWidgets('keeps the disclaimer on the open call review', (tester) async {
+    await pumpProposal(tester, start: ProposalStart.review);
+
+    expect(find.text('이 조건으로 공개하기'), findsOneWidget);
+    expect(find.text(sampleDisclaimer), findsOneWidget);
   });
 
   testWidgets('shows the terms word as plain text without a link', (

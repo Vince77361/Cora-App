@@ -404,7 +404,10 @@ class _Loaded extends ConsumerWidget {
         (config) => config.value?.collaborationDisclaimer ?? '',
       ),
     );
-    final actions = _actions(context, disclaimer);
+    // 수락할 차례(끝나지도, 상대를 기다리지도 않음)에만 수락 버튼 묶음 맨 위에 둔다.
+    final showDisclaimer =
+        disclaimer.isNotEmpty && !detail.ended && !detail.waiting;
+    final actions = _actions(context);
     final seen = seenLine(detail);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -477,6 +480,9 @@ class _Loaded extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
               children: [
+                // 수락하기 전에 읽는 자리다. A8과 같이 면책 → 상태 문구 → 버튼 순서라 상태 문구가 그 버튼에 붙어 있다.
+                if (showDisclaimer)
+                  FinePrintNotice(disclaimer, textAlign: TextAlign.center),
                 if (state.notice != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
@@ -497,8 +503,8 @@ class _Loaded extends ConsumerWidget {
     );
   }
 
-  /// 차례에 따른 버튼. 끝난 제안에는 없다. 수락할 차례이면 [disclaimer]가 수락 버튼 위에 붙는다.
-  List<Widget> _actions(BuildContext context, String disclaimer) {
+  /// 차례에 따른 버튼. 끝난 제안에는 없다.
+  List<Widget> _actions(BuildContext context) {
     final detail = state.detail;
     final busy = state.busy;
     if (detail.ended) {
@@ -524,9 +530,6 @@ class _Loaded extends ConsumerWidget {
     }
     final instagramGate = !store && detail.needsInstagram;
     return [
-      // 수락하기 전에 읽는 자리다. 연동 안내가 있으면 그 안내가 버튼에 붙어 있도록 면책 줄을 그 위에 둔다.
-      if (disclaimer.isNotEmpty)
-        FinePrintNotice(disclaimer, textAlign: TextAlign.center),
       if (instagramGate)
         Padding(
           padding: const EdgeInsets.only(bottom: 4),

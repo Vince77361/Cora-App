@@ -422,7 +422,8 @@ class _Body extends StatelessWidget {
                   ),
                 ),
                 // 협업 면책 한 줄(설계 2026-11-25 7.1). 서버 문구를 그대로 쓰고, 비어 있으면 줄이 없다.
-                if (config.collaborationDisclaimer.isNotEmpty)
+                // 문구가 가게 협업(가게와 크리에이터, 방문·체험) 이야기라 브랜드 제안에는 두지 않는다.
+                if (brand == null && config.collaborationDisclaimer.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
                     child: FinePrintNotice(config.collaborationDisclaimer),
