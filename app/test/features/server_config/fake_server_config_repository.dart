@@ -4,7 +4,7 @@ import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/server_config/domain/server_config.dart';
 import 'package:cora/features/server_config/domain/server_config_repository.dart';
 
-/// 서버 `REWARD_POLICY`와 기본 수수료율(10%)과 같은 값. 서버 값을 바꾸면 이 값과 서버 테스트가 함께 바뀐다.
+/// 서버 `REWARD_POLICY`와 기본 수수료율(10%), 기본 면책 문구와 같은 값. 서버 값을 바꾸면 이 값과 서버 테스트가 함께 바뀐다.
 const sampleServerConfig = ServerConfig(
   reward: RewardLimits(
     viewRate: StepRange(min: 1000, max: 5000, step: 500, defaultValue: 2000),
@@ -32,7 +32,13 @@ const sampleServerConfig = ServerConfig(
     countingDays: 7,
   ),
   feeRates: FeeRates(storeOffer: 10, brandContract: 10, bid: 10),
+  collaborationDisclaimer: sampleDisclaimer,
 );
+
+/// 서버 기본 면책 문구(`COLLAB_DISCLAIMER_DEFAULT`)와 같다.
+const sampleDisclaimer =
+    'Cora는 협업을 연결하고 대금을 보관해요. 방문·체험 중 생긴 사고나 손해는 가게와 크리에이터가 직접 해결해야 해요. '
+    '자세한 내용은 이용약관을 확인해 주세요.';
 
 /// 손으로 쓴 가짜 서버 설정 저장소.
 class FakeServerConfigRepository implements ServerConfigRepository {
@@ -56,3 +62,9 @@ class FakeServerConfigRepository implements ServerConfigRepository {
     return config;
   }
 }
+
+/// 면책 문구가 빈 설정. 화면들이 그 줄을 숨기는지 본다.
+final sampleConfigWithoutDisclaimer = ServerConfig(
+  reward: sampleServerConfig.reward,
+  feeRates: sampleServerConfig.feeRates,
+);

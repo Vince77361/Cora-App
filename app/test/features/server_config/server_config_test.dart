@@ -93,6 +93,25 @@ void main() {
       expect((await _repo(off).fetch()).deliveryConfirmationEnabled, isFalse);
     });
 
+    test('reads the collaboration disclaimer from the notices', () async {
+      final fake = FakeHttpClient()..body = jsonEncode(_configJson);
+
+      expect((await _repo(fake).fetch()).collaborationDisclaimer, '면책 문구');
+    });
+
+    test(
+      'keeps a blank disclaimer empty so the screens hide the line',
+      () async {
+        final fake = FakeHttpClient()
+          ..body = jsonEncode({
+            ..._configJson,
+            'notices': {'collaborationDisclaimer': '   '},
+          });
+
+        expect((await _repo(fake).fetch()).collaborationDisclaimer, isEmpty);
+      },
+    );
+
     test('builds the default terms from the defaults in the config', () async {
       final fake = FakeHttpClient()..body = jsonEncode(_configJson);
 

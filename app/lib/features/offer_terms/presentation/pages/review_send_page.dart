@@ -13,6 +13,7 @@ import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_secondary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../../core/ui/cora_step_header.dart';
+import '../../../../core/ui/fine_print_notice.dart';
 import '../../../instagram_connect/presentation/viewmodels/instagram_connect_view_model.dart';
 import '../../../server_config/domain/server_config.dart';
 import '../../../server_config/presentation/viewmodels/server_config_view_model.dart';
@@ -420,6 +421,12 @@ class _Body extends StatelessWidget {
                     ),
                   ),
                 ),
+                // 협업 면책 한 줄(설계 2026-11-25 7.1). 서버 문구를 그대로 쓰고, 비어 있으면 줄이 없다.
+                if (config.collaborationDisclaimer.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                    child: FinePrintNotice(config.collaborationDisclaimer),
+                  ),
               ],
             ),
           ),

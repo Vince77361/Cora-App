@@ -13,6 +13,8 @@ import 'package:cora/features/proposals/domain/proposal.dart';
 import 'package:cora/features/proposals/domain/proposal_repository.dart';
 import 'package:cora/features/proposals/presentation/pages/proposal_detail_page.dart';
 import 'package:cora/features/proposals/presentation/viewmodels/proposal_detail_view_model.dart';
+import 'package:cora/features/server_config/domain/server_config_repository.dart';
+import 'package:flutter/widgets.dart' show SingleChildScrollView;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +25,7 @@ import '../chat/chat_fixtures.dart';
 import '../collaboration/fake_collaboration_repository.dart';
 import '../instagram_connect/fake_instagram_repository.dart';
 import '../payment/fake_payment_repository.dart';
+import '../server_config/fake_server_config_repository.dart';
 import '../store_browse/creator_app_harness.dart' show pumpCreatorApp;
 import '../store_browse/fake_store_browse_repository.dart';
 import '../store_home/fake_store_home_repository.dart';
@@ -848,6 +851,121 @@ void main() {
   ) async {
     await _openStoreDetail(tester, FakeProposalRepository(), id: 'nope');
     expect(find.text('제안을 찾을 수 없어요.'), findsOneWidget);
+  });
+
+  group('collaboration disclaimer', () {
+    Finder disclaimer() => find.text(sampleDisclaimer);
+
+    /// 면책 줄이 스크롤 영역이 아니라 아래에 붙은 버튼 묶음에서 [button] 바로 위에 있다.
+    void expectRightAbove(WidgetTester tester, String button) {
+      expect(disclaimer(), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: disclaimer(),
+          matching: find.byType(SingleChildScrollView),
+        ),
+        findsNothing,
+      );
+      final gap =
+          tester.getTopLeft(find.text(button)).dy -
+          tester.getBottomLeft(disclaimer()).dy;
+      expect(gap, inInclusiveRange(0, 40), reason: button);
+    }
+
+    testWidgets(
+      'shows the server disclaimer above the accept button and the pay button',
+      (tester) async {
+        await _openStoreDetail(tester, _repo(proposalDetail()));
+        expectRightAbove(tester, '이 판본 수락');
+
+        await tester.tap(find.text('이 판본 수락'));
+        await tester.pumpAndSettle();
+
+        expect(topPath(tester), AppRoutes.storePay('collab-1'));
+        expectRightAbove(tester, '결제하고 보관 맡기기');
+      },
+    );
+
+    testWidgets('shows it to the creator above the accept button too', (
+      tester,
+    ) async {
+      await _openCreatorDetail(
+        tester,
+        _repo(proposalDetail(myParty: ProposalParty.creator, latest: _v1())),
+      );
+      expectRightAbove(tester, '이 판본 수락');
+    });
+
+    testWidgets('hides the line when the config has no disclaimer', (
+      tester,
+    ) async {
+      await _openStoreDetail(
+        tester,
+        _repo(proposalDetail()),
+        overrides: [
+          serverConfigRepositoryProvider.overrideWithValue(
+            FakeServerConfigRepository(config: sampleConfigWithoutDisclaimer),
+          ),
+        ],
+      );
+      expect(disclaimer(), findsNothing);
+      expect(find.text('이 판본 수락'), findsOneWidget);
+
+      await tester.tap(find.text('이 판본 수락'));
+      await tester.pumpAndSettle();
+
+      expect(topPath(tester), AppRoutes.storePay('collab-1'));
+      expect(find.textContaining('이용약관'), findsNothing);
+      expect(find.text('결제하고 보관 맡기기'), findsOneWidget);
+    });
+
+    testWidgets('hides the line and keeps the buttons when the config fails', (
+      tester,
+    ) async {
+      await _openStoreDetail(
+        tester,
+        _repo(proposalDetail()),
+        overrides: [
+          serverConfigRepositoryProvider.overrideWithValue(
+            FakeServerConfigRepository()..fail = true,
+          ),
+        ],
+      );
+      expect(disclaimer(), findsNothing);
+      expect(find.text('이 판본 수락'), findsOneWidget);
+      expect(find.text('제안 종료'), findsOneWidget);
+    });
+
+    testWidgets('leaves it out when there is nothing to accept', (
+      tester,
+    ) async {
+      await _openStoreDetail(
+        tester,
+        _repo(proposalDetail(group: ProposalGroup.waiting)),
+      );
+      expect(find.text('제안 취소'), findsOneWidget);
+      expect(disclaimer(), findsNothing);
+    });
+
+    testWidgets('keeps accept and end on the first screen at 1.3x text', (
+      tester,
+    ) async {
+      await pumpStoreHome(
+        tester,
+        smallPhoneLargeText: true,
+        overrides: [
+          proposalRepositoryProvider.overrideWithValue(_repo(proposalDetail())),
+        ],
+      );
+      routerOf(tester).push(AppRoutes.storeProposal('p1'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(disclaimer(), findsOneWidget);
+      expect(find.text('이 판본 수락').hitTestable(), findsOneWidget);
+      expect(find.text('고쳐서 다시 보내기').hitTestable(), findsOneWidget);
+      expect(find.text('제안 종료').hitTestable(), findsOneWidget);
+    });
   });
 
   testWidgets('detail does not overflow at 1.3x text scale', (tester) async {

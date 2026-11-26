@@ -14,7 +14,9 @@ import '../../../../core/ui/cora_network_photo.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../../core/ui/cora_step_header.dart';
+import '../../../../core/ui/fine_print_notice.dart';
 import '../../../offer_terms/presentation/offer_terms_text.dart';
+import '../../../server_config/presentation/viewmodels/server_config_view_model.dart';
 import '../../../store_home/presentation/viewmodels/store_home_view_model.dart';
 import '../../domain/payment_quote.dart';
 import '../../domain/payment_repository.dart';
@@ -98,6 +100,12 @@ class _StorePaymentPageState extends ConsumerState<StorePaymentPage> {
     final async = ref.watch(paymentViewModelProvider(widget.collaborationId));
     final state = async.value;
     final bottom = math.max(32.0, MediaQuery.viewPaddingOf(context).bottom);
+    // 협업 면책 한 줄(설계 2026-11-25 7.1). 설정을 읽는 동안이나 못 읽었으면 줄 없이 결제를 그대로 쓴다.
+    final disclaimer = ref.watch(
+      serverConfigViewModelProvider.select(
+        (config) => config.value?.collaborationDisclaimer ?? '',
+      ),
+    );
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -128,6 +136,15 @@ class _StorePaymentPageState extends ConsumerState<StorePaymentPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // 결제하기 전에 읽는 자리다. 실패 문구가 있으면 그 문구가 버튼에 붙어 있도록 면책 줄을 그 위에 둔다.
+                    if (disclaimer.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: FinePrintNotice(
+                          disclaimer,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
                     if (state.problem != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),

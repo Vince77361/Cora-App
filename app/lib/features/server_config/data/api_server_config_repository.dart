@@ -63,5 +63,7 @@ ServerConfig serverConfigFromWire(api.AppConfigModel m) {
       bid: m.feeRates.bid,
     ),
     deliveryConfirmationEnabled: m.deliveryConfirmationEnabled,
+    // 서버는 비우지 않지만, 공백뿐인 문구는 빈 줄로 그리지 않게 비운다.
+    collaborationDisclaimer: m.notices.collaborationDisclaimer.trim(),
   );
 }

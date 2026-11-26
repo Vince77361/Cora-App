@@ -11,6 +11,7 @@ import 'package:cora/features/payment/domain/payment_repository.dart';
 import 'package:cora/features/payment/presentation/checkout_launcher.dart';
 import 'package:cora/features/payment/presentation/viewmodels/payment_view_model.dart';
 import 'package:cora/features/payment/presentation/pages/store_payment_page.dart';
+import 'package:cora/features/server_config/domain/server_config_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -22,6 +23,7 @@ import '../notifications/fake_notification_repository.dart';
 import '../notifications/notifications_harness.dart'
     show pumpStoreNotifications;
 import '../store_home/store_home_harness.dart';
+import '../server_config/fake_server_config_repository.dart';
 import 'fake_payment_repository.dart';
 import 'payment_harness.dart';
 
@@ -533,6 +535,44 @@ void main() {
     expect(box(CoraColors.dark.accent), findsOneWidget);
   });
 
+  testWidgets('shows the server disclaimer right above the pay button', (
+    tester,
+  ) async {
+    await pumpPayment(tester);
+
+    final line = find.text(sampleDisclaimer);
+    expect(line, findsOneWidget);
+    expect(
+      find.ancestor(of: line, matching: find.byType(SingleChildScrollView)),
+      findsNothing,
+    );
+    final gap =
+        tester.getTopLeft(find.text(_submit)).dy -
+        tester.getBottomLeft(line).dy;
+    expect(gap, inInclusiveRange(0, 40));
+  });
+
+  for (final (name, config) in [
+    (
+      'hides the line when the config has no disclaimer',
+      () => FakeServerConfigRepository(config: sampleConfigWithoutDisclaimer),
+    ),
+    (
+      'hides the line when the config cannot be read',
+      () => FakeServerConfigRepository()..fail = true,
+    ),
+  ]) {
+    testWidgets(name, (tester) async {
+      await pumpPayment(
+        tester,
+        overrides: [serverConfigRepositoryProvider.overrideWithValue(config())],
+      );
+
+      expect(find.textContaining('이용약관'), findsNothing);
+      expect(find.text(_submit), findsOneWidget);
+    });
+  }
+
   testWidgets('does not overflow at 1.3x text scale', (tester) async {
     final home = homeWithPayableOffer();
     await pumpStoreHome(
@@ -547,5 +587,7 @@ void main() {
 
     expect(find.byType(StorePaymentPage), findsOneWidget);
     expect(tester.takeException(), isNull);
+    expect(find.text(sampleDisclaimer), findsOneWidget);
+    expect(find.text(_submit).hitTestable(), findsOneWidget);
   });
 }

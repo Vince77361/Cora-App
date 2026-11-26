@@ -2,9 +2,13 @@ import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/offer_terms/domain/proposal_draft.dart';
 import 'package:cora/features/offer_terms/presentation/pages/reward_budget_page.dart';
 import 'package:cora/features/offer_terms/presentation/pages/review_send_page.dart';
+import 'package:cora/core/ui/cora_pressable.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/load_app_fonts.dart';
+import '../server_config/fake_server_config_repository.dart';
 import 'proposal_harness.dart';
 
 const _newOffer = NewOfferTarget(creatorId: 'c1', creatorName: '하루 한 컵');
@@ -222,6 +226,79 @@ void main() {
     await tester.pumpAndSettle();
     expect(recorder.sent, hasLength(2));
     expect(find.text('잠시 문제가 생겼어요. 다시 시도해 주세요.'), findsNothing);
+  });
+
+  testWidgets('shows the server disclaimer under the review notice', (
+    tester,
+  ) async {
+    await pumpProposal(tester, start: ProposalStart.review, target: _newOffer);
+
+    final notice = find.textContaining('보낸다고 합의가 되는 건 아니에요.');
+    final disclaimer = find.text(sampleDisclaimer);
+    expect(disclaimer, findsOneWidget);
+    expect(
+      tester.getTopLeft(disclaimer).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(notice).dy),
+    );
+    // 보내기 버튼 묶음이 아니라 안내와 같은 스크롤 영역에 있다.
+    expect(
+      find.ancestor(
+        of: disclaimer,
+        matching: find.byType(SingleChildScrollView),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('hides the line when the config has no disclaimer', (
+    tester,
+  ) async {
+    await pumpProposal(
+      tester,
+      start: ProposalStart.review,
+      target: _newOffer,
+      config: FakeServerConfigRepository(config: sampleConfigWithoutDisclaimer),
+    );
+
+    expect(find.textContaining('이용약관'), findsNothing);
+    expect(find.text('이 조건으로 보내기'), findsOneWidget);
+  });
+
+  testWidgets('shows the terms word as plain text without a link', (
+    tester,
+  ) async {
+    // 앱에 약관 화면이 없다(설계 2026-11-25 7.1). 약관 화면이 생기는 계획에서 링크를 붙인다.
+    await pumpProposal(tester, start: ProposalStart.review, target: _newOffer);
+
+    final terms = find.textContaining('이용약관');
+    expect(terms, findsOneWidget);
+    final text = tester.widget<Text>(terms);
+    expect(text.data, sampleDisclaimer);
+    expect(text.textSpan, isNull);
+    expect(
+      find.ancestor(of: terms, matching: find.byType(CoraPressable)),
+      findsNothing,
+    );
+    expect(
+      find.ancestor(of: terms, matching: find.byType(InkWell)),
+      findsNothing,
+    );
+    final rich = tester.widget<RichText>(
+      find.descendant(of: terms, matching: find.byType(RichText)),
+    );
+    final recognizers = <GestureRecognizer>[];
+    void collect(InlineSpan span) {
+      if (span is TextSpan && span.recognizer != null) {
+        recognizers.add(span.recognizer!);
+      }
+    }
+
+    collect(rich.text);
+    rich.text.visitChildren((span) {
+      collect(span);
+      return true;
+    });
+    expect(recognizers, isEmpty);
   });
 
   for (final dark in [false, true]) {

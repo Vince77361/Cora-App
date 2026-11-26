@@ -14,6 +14,7 @@ import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_secondary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../../core/ui/fine_print_notice.dart';
 import '../../../collaboration/domain/collaboration.dart';
 import '../../../store_home/presentation/viewmodels/store_home_view_model.dart';
 import '../../../instagram_connect/presentation/viewmodels/instagram_connect_view_model.dart';
@@ -23,6 +24,7 @@ import '../../../offer_terms/presentation/offer_terms_text.dart';
 import '../../../offer_terms/presentation/pages/reward_budget_page.dart';
 import '../../../offer_terms/presentation/pages/review_send_page.dart';
 import '../../../offer_terms/presentation/widgets/terms_summary.dart';
+import '../../../server_config/presentation/viewmodels/server_config_view_model.dart';
 import '../../domain/offer_version.dart';
 import '../../domain/proposal.dart';
 import '../../domain/proposal_repository.dart';
@@ -396,7 +398,13 @@ class _Loaded extends ConsumerWidget {
       feeRate: detail.feeRate,
       showFee: store,
     );
-    final actions = _actions(context);
+    // 협업 면책 한 줄(설계 2026-11-25 7.1). 설정을 읽는 동안이나 못 읽었으면 줄 없이 화면을 그대로 쓴다.
+    final disclaimer = ref.watch(
+      serverConfigViewModelProvider.select(
+        (config) => config.value?.collaborationDisclaimer ?? '',
+      ),
+    );
+    final actions = _actions(context, disclaimer);
     final seen = seenLine(detail);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -489,8 +497,8 @@ class _Loaded extends ConsumerWidget {
     );
   }
 
-  /// 차례에 따른 버튼. 끝난 제안에는 없다.
-  List<Widget> _actions(BuildContext context) {
+  /// 차례에 따른 버튼. 끝난 제안에는 없다. 수락할 차례이면 [disclaimer]가 수락 버튼 위에 붙는다.
+  List<Widget> _actions(BuildContext context, String disclaimer) {
     final detail = state.detail;
     final busy = state.busy;
     if (detail.ended) {
@@ -516,6 +524,9 @@ class _Loaded extends ConsumerWidget {
     }
     final instagramGate = !store && detail.needsInstagram;
     return [
+      // 수락하기 전에 읽는 자리다. 연동 안내가 있으면 그 안내가 버튼에 붙어 있도록 면책 줄을 그 위에 둔다.
+      if (disclaimer.isNotEmpty)
+        FinePrintNotice(disclaimer, textAlign: TextAlign.center),
       if (instagramGate)
         Padding(
           padding: const EdgeInsets.only(bottom: 4),
