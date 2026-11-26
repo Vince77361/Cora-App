@@ -426,6 +426,8 @@ describe('dropping a negotiation before the contract', () => {
         .send({ message: '조건이 궁금해요.' })
         .expect(201);
       const room = await prisma.conversation.findFirstOrThrow();
+      // 메시지 요청 방은 늘 협업에 붙어 있다. 칸이 null 허용(오퍼 방)이 되어 타입을 좁힌다.
+      if (!room.collaborationId) throw new Error('협업이 없는 방이에요.');
       return { collaborationId: room.collaborationId, roomId: room.id };
     }
     const accept = (auth: Record<string, string>, roomId: string) =>

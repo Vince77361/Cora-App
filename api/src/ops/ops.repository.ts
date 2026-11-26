@@ -101,7 +101,9 @@ export class OpsRepository {
       where: { id: conversationId, deletedAt: null },
       include: { collaboration: true },
     });
-    if (!conversation) return null;
+    // 두 사람을 협업에서 읽으므로 협업이 아직 없는 오퍼 방은 지금은 찾지 못한 것으로 둔다.
+    // 멤버 기준으로 읽게 바꾸는 일은 오퍼 방을 다루는 다음 작업 몫이다(설계 2026-11-25 8.1 K2).
+    if (!conversation?.collaboration) return null;
     const { collaboration, ...room } = conversation;
     const latest = await tx.message.findMany({
       where: { conversationId, deletedAt: null },

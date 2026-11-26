@@ -211,6 +211,8 @@ model Store {
   defaultUsageRights         UsageRights         @default(STORE_REPOST_3M) @map("default_usage_rights")
   // 공개한 시각. 공개 목록의 "최근 공개 순"에 쓴다.
   publishedAt                DateTime?           @map("published_at") @db.Timestamptz(3)
+  // 예약이 필요한 가게인지. 크리에이터에게 "방문 전에 예약" 안내 한 줄만 보인다(예약 기능은 없다).
+  reservationRequired        Boolean             @default(false) @map("reservation_required")
   createdAt                  DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                  DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt                  DateTime?           @map("deleted_at") @db.Timestamptz(3)
@@ -390,6 +392,8 @@ enum OfferEndReason {
   TERMS
   OTHER_PARTNER
   NO_REASON
+  // 오퍼 방에서 차단해 열린 제안이 끝남(설계 11-25 5.3). 상대에게는 "제안이 종료됐어요"만 보인다.
+  BLOCKED
 
   @@map("offer_end_reason")
 }
@@ -416,6 +420,9 @@ model Offer {
   respondedAt   DateTime?       @map("responded_at") @db.Timestamptz(3)
   // 연결된 협업이 끝난(SETTLED, REFUNDED, CANCELLED) 시각. 차면 ACCEPTED여도 열린 오퍼로 세지 않아 같은 가게가 다시 오퍼할 수 있다.
   closedAt      DateTime?       @map("closed_at") @db.Timestamptz(3)
+  // 받는 쪽이 본 최신 판본 번호와 그 시각. 판본 행은 고치지 않으므로 오퍼에 둔다. latestVersion과 같을 때만 "상대가 봤어요"다.
+  seenVersion   Int?            @map("seen_version")
+  seenAt        DateTime?       @map("seen_at") @db.Timestamptz(3)
   createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt     DateTime?       @map("deleted_at") @db.Timestamptz(3)
@@ -424,6 +431,8 @@ model Offer {
   creator       User           @relation(fields: [creatorId], references: [id])
   application   Application?   @relation(fields: [applicationId], references: [id])
   collaboration Collaboration?
+  // 오퍼가 생길 때 같이 열리는 대화방. 배포 전에 만든 오퍼는 없을 수 있다.
+  conversation  Conversation?
   versions      OfferVersion[]
 
   @@index([storeId, status])
@@ -1461,21 +1470,25 @@ enum ContractStatus {
   @@map("contract_status")
 }
 
-// 협업 하나에 대화방 하나. 메시지 번호는 lastSeq를 조건부로 올린 값이다.
+// 방의 주인은 협업 또는 가게 오퍼다(각각 하나에 방 하나). 오퍼 방은 수락되면 같은 방에 협업이 붙어 둘 다 가진다.
+// 둘 중 하나는 꼭 있다(CHECK conversations_owner, 마이그레이션 SQL). 메시지 번호는 lastSeq를 조건부로 올린 값이다.
 model Conversation {
   id              String             @id @default(uuid()) @db.Uuid
-  collaborationId String             @unique @map("collaboration_id") @db.Uuid
+  collaborationId String?            @unique @map("collaboration_id") @db.Uuid
+  offerId         String?            @unique @map("offer_id") @db.Uuid
   status          ConversationStatus
   requestedById   String?            @map("requested_by_id") @db.Uuid
   lastSeq         Int                @default(0) @map("last_seq")
   lastMessageAt   DateTime?          @map("last_message_at") @db.Timestamptz(3)
-  // 닫힌 이유. 지금은 BLOCKED뿐이라 DB 제약이 값을 지킨다.
+  // 닫힌 이유. BLOCKED 또는 OFFER_ENDED(협업 없이 끝난 제안)만 DB 제약이 받는다.
   closedReason    String?            @map("closed_reason")
   createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt       DateTime?          @map("deleted_at") @db.Timestamptz(3)
 
-  collaboration Collaboration        @relation(fields: [collaborationId], references: [id])
+  // 외래 키의 삭제 동작은 처음 만든 그대로(RESTRICT) 둔다. 협업·오퍼는 지우지 않는다(공통 20장).
+  collaboration Collaboration?       @relation(fields: [collaborationId], references: [id], onDelete: Restrict)
+  offer         Offer?               @relation(fields: [offerId], references: [id], onDelete: Restrict)
   requestedBy   User?                @relation(fields: [requestedById], references: [id])
   members       ConversationMember[]
   messages      Message[]

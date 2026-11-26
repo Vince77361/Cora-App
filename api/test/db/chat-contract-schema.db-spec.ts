@@ -1,10 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createOffer } from '../helpers/create-offer';
 import { prisma } from './setup-db';
 
 const BRAND = '77777777-7777-4777-8777-777777777771';
 const CREATOR = '77777777-7777-4777-8777-777777777772';
 const CREATOR_2 = '77777777-7777-4777-8777-777777777773';
+const STORE_OWNER = '77777777-7777-4777-8777-777777777774';
 
 // 거절 이유까지 확인한다. 아무 오류나 통과하면 외래 키·검증 오류로도 테스트가 통과해 버린다.
 function uniqueOn(...columns: string[]) {
@@ -45,9 +47,26 @@ beforeEach(async () => {
       { id: BRAND, role: 'BRAND' },
       { id: CREATOR, role: 'CREATOR' },
       { id: CREATOR_2, role: 'CREATOR' },
+      { id: STORE_OWNER, role: 'STORE' },
     ],
   });
 });
+
+// 협업 없이 오퍼에만 붙은 방(설계 2026-11-25 5.2). collaboration_id가 null이다.
+async function createOfferRoom(creatorId: string) {
+  const store =
+    (await prisma.store.findUnique({ where: { ownerId: STORE_OWNER } })) ??
+    (await prisma.store.create({ data: { ownerId: STORE_OWNER } }));
+  const offer = await createOffer(prisma, {
+    storeId: store.id,
+    creatorId,
+    status: 'SENT',
+    expiresAt: new Date('2026-12-08T00:00:00Z'),
+  });
+  return prisma.conversation.create({
+    data: { offerId: offer.id, status: 'OPEN' },
+  });
+}
 
 async function createCollaboration(creatorId = CREATOR) {
   return prisma.collaboration.create({
@@ -195,6 +214,9 @@ describe('conversations', () => {
     });
     expect(member.lastReadSeq).toBe(0);
     expect(room.lastSeq).toBe(0);
+    // 협업 쪽 유일성은 그대로지만 null끼리는 겹치지 않아 오퍼 방은 여럿일 수 있다.
+    await expect(createOfferRoom(CREATOR)).resolves.toBeDefined();
+    await expect(createOfferRoom(CREATOR_2)).resolves.toBeDefined();
   });
 
   it('backfills an open conversation for every existing collaboration', async () => {
@@ -202,10 +224,18 @@ describe('conversations', () => {
     const second = await createCollaboration(CREATOR_2);
     // 이미 방이 있는 협업은 건드리지 않는다.
     const existing = await createRoom(second.id);
+    // 협업이 없는 오퍼 방은 채우기의 대상이 아니다(방도 참가자도 더하지 않는다).
+    const offerRoom = await createOfferRoom(CREATOR);
     await runBackfill();
     await runBackfill();
 
+    expect(
+      await prisma.conversationMember.count({
+        where: { conversationId: offerRoom.id },
+      }),
+    ).toBe(0);
     const rooms = await prisma.conversation.findMany({
+      where: { collaborationId: { not: null } },
       include: { members: true },
     });
     expect(rooms).toHaveLength(2);

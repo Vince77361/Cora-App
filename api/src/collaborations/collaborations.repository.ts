@@ -117,7 +117,12 @@ export class CollaborationsRepository {
       where: { collaborationId: { in: collaborationIds }, deletedAt: null },
       select: { id: true, collaborationId: true },
     });
-    return new Map(rows.map((row) => [row.collaborationId, row.id]));
+    // 협업 id로 찾았으니 null은 없다. 오퍼 방이 생겨 칸이 null 허용이 되어 타입을 좁히려고 거른다.
+    return new Map(
+      rows.flatMap((row) =>
+        row.collaborationId ? [[row.collaborationId, row.id] as const] : [],
+      ),
+    );
   }
 
   // 협업마다 살아 있는(무효가 아닌) 계약의 진행. 계약이 없는 협업은 맵에 없다(NONE으로 읽는다).

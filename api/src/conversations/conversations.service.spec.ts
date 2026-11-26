@@ -39,6 +39,7 @@ class FakeRepository extends ConversationsRepository {
     this.room = {
       id: ROOM,
       collaborationId: randomUUID(),
+      offerId: null,
       status: 'OPEN',
       requestedById: null,
       lastSeq: 0,

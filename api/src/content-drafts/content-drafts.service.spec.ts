@@ -62,6 +62,7 @@ function makeStore(over: Partial<Store> = {}): Store {
     defaultPerViewCap: null,
     defaultUsageRights: 'STORE_REPOST_3M',
     publishedAt: null,
+    reservationRequired: false,
     createdAt: at,
     updatedAt: at,
     deletedAt: null,

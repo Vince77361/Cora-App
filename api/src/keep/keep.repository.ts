@@ -273,11 +273,13 @@ export class KeepRepository {
       where: { collaborationId: { in: collaborationIds }, deletedAt: null },
       select: { id: true, collaborationId: true, status: true },
     });
+    // 협업 id로 찾았으니 null은 없다. 오퍼 방이 생겨 칸이 null 허용이 되어 타입을 좁히려고 거른다.
     return new Map(
-      rows.map((row) => [
-        row.collaborationId,
-        { id: row.id, status: row.status },
-      ]),
+      rows.flatMap((row) =>
+        row.collaborationId
+          ? [[row.collaborationId, { id: row.id, status: row.status }] as const]
+          : [],
+      ),
     );
   }
 

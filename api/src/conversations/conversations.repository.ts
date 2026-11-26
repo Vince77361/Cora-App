@@ -27,9 +27,21 @@ export function isUniqueViolation(error: unknown): boolean {
 }
 
 export type RoomWithCollaboration = Conversation & {
+  collaborationId: string;
   collaboration: Collaboration;
   members: ConversationMember[];
 };
+
+// 방의 주인이 "협업 또는 오퍼"로 넓어졌지만(설계 2026-11-25 5.2) 이 모듈의 읽기는 아직 협업 방만 다룬다.
+// 협업이 없는 오퍼 방은 남의 방처럼 찾지 못한 것으로 두어(404) 지금 동작을 그대로 지킨다. 오퍼 방을 읽는 일은 다음 작업 몫이다.
+function isCollaborationRoom(
+  room: Conversation & {
+    collaboration: Collaboration | null;
+    members: ConversationMember[];
+  },
+): room is RoomWithCollaboration {
+  return room.collaborationId !== null && room.collaboration !== null;
+}
 
 export interface NewMessage {
   conversationId: string;
@@ -225,11 +237,11 @@ export class ConversationsRepository {
   }
 
   // 내가 참가자인 방(협업과 참가자 포함). 내가 참가자가 아니면 null이라 호출하는 쪽이 404로 답한다.
-  findForMember(
+  async findForMember(
     id: string,
     userId: string,
   ): Promise<RoomWithCollaboration | null> {
-    return this.prisma.conversation.findFirst({
+    const room = await this.prisma.conversation.findFirst({
       where: {
         id,
         deletedAt: null,
@@ -240,22 +252,24 @@ export class ConversationsRepository {
         members: { where: { deletedAt: null } },
       },
     });
+    return room && isCollaborationRoom(room) ? room : null;
   }
 
   // 참가자 확인 없이 방과 참가자를 읽는다(커밋된 메시지를 구독자에게 알릴 때).
-  findWithMembers(id: string): Promise<RoomWithCollaboration | null> {
-    return this.prisma.conversation.findFirst({
+  async findWithMembers(id: string): Promise<RoomWithCollaboration | null> {
+    const room = await this.prisma.conversation.findFirst({
       where: { id, deletedAt: null },
       include: {
         collaboration: true,
         members: { where: { deletedAt: null } },
       },
     });
+    return room && isCollaborationRoom(room) ? room : null;
   }
 
   // 목록의 재료. 내가 거절한 요청(내가 요청자가 아닌 DECLINED)은 뺀다.
-  listForMember(userId: string): Promise<RoomWithCollaboration[]> {
-    return this.prisma.conversation.findMany({
+  async listForMember(userId: string): Promise<RoomWithCollaboration[]> {
+    const rooms = await this.prisma.conversation.findMany({
       where: {
         deletedAt: null,
         members: { some: { userId, deletedAt: null } },
@@ -269,6 +283,7 @@ export class ConversationsRepository {
         members: { where: { deletedAt: null } },
       },
     });
+    return rooms.filter(isCollaborationRoom);
   }
 
   // 방마다 마지막 번호의 메시지.
