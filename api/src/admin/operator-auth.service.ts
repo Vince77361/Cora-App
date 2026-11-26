@@ -148,7 +148,7 @@ export class OperatorAuthService {
   ): Promise<{ totpSecret: string; otpauthUri: string }> {
     const now = this.clock.now();
     const op = await this.operators.findByLogin(login);
-    if (op === null || op.disabledAt !== null) {
+    if (op === null || op.disabledAt !== null || op.deletedAt !== null) {
       throw this.setupDenied(op?.id, SETUP_START_FAILED_MESSAGE);
     }
     const secret = newTotpSecret();
@@ -181,6 +181,7 @@ export class OperatorAuthService {
     if (
       op === null ||
       op.disabledAt !== null ||
+      op.deletedAt !== null ||
       op.totpSecretSealed === null ||
       op.setupTokenHash !== codeHash ||
       op.setupExpiresAt === null ||

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common/constants';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { IS_PUBLIC_KEY } from '../auth/public.decorator';
+import { AdminHeaderGuard } from './admin-header.guard';
 import { AdminIpGuard } from './admin-ip.guard';
 import { AdminSessionGuard } from './admin-session.guard';
 import { AdminModule } from './admin.module';
@@ -89,7 +90,15 @@ describe('AdminModule', () => {
         // 관리자 경로는 모두 앱 인증을 건너뛰고 운영자 가드로만 막는다.
         if (isPublic !== true) problems.push(`${key}: @Public() 없음`);
         if (ip === -1) problems.push(`${key}: AdminIpGuard 없음`);
-        if (PRE_LOGIN_HANDLERS.has(key)) continue;
+        if (PRE_LOGIN_HANDLERS.has(key)) {
+          // 로그인 전 POST는 세션 대신 X-Cora-Admin 헤더 가드를 IP 가드 뒤에 단다(로그인 CSRF 막기).
+          const header = guards.indexOf(AdminHeaderGuard);
+          if (header === -1) problems.push(`${key}: AdminHeaderGuard 없음`);
+          else if (ip > header) {
+            problems.push(`${key}: AdminIpGuard가 AdminHeaderGuard보다 뒤`);
+          }
+          continue;
+        }
         if (session === -1) problems.push(`${key}: AdminSessionGuard 없음`);
         else if (ip > session) {
           problems.push(`${key}: AdminIpGuard가 AdminSessionGuard보다 뒤`);

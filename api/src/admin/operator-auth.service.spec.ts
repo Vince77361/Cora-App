@@ -237,6 +237,31 @@ describe('OperatorAuthService', () => {
     expect(op.totpSecretSealed).toBeNull();
   });
 
+  it('refuses setup for a deleted operator even when the lookup returns it', async () => {
+    // 저장소 조회와 SQL이 지운 계정을 거르지만, 서비스도 직접 본다(둘 중 하나가 바뀌어도 막히게).
+    const op = await repo.create({
+      login: 'ops.gone',
+      displayName: '지운운영',
+      role: 'VIEWER',
+      setupCodeHash: sha256Hex(SETUP_CODE),
+      setupExpiresAt: new Date(T0.getTime() + 24 * 3600_000),
+    });
+    const secret = credentials.newTotpSecret();
+    Object.assign(op, { deletedAt: T0, totpSecretSealed: box.seal(secret) });
+    jest.spyOn(repo, 'findByLogin').mockResolvedValue(op);
+    const stage = jest.spyOn(repo, 'stageTotpSecret').mockResolvedValue(true);
+    const finish = jest.spyOn(repo, 'setCredentials').mockResolvedValue(true);
+
+    await expect(
+      service.startSetup('ops.gone', SETUP_CODE),
+    ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    await expect(
+      service.finishSetup('ops.gone', SETUP_CODE, PASSWORD, codeNow(secret)),
+    ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    expect(stage).not.toHaveBeenCalled();
+    expect(finish).not.toHaveBeenCalled();
+  });
+
   it('finishes setup with the first code and keeps that code from logging in', async () => {
     const op = await repo.create({
       login: 'ops.new',

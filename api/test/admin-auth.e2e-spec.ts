@@ -107,7 +107,14 @@ describe('admin web authentication (e2e)', () => {
     method: 'get' | 'post' | 'delete',
     path: string,
     ip = nextIp(),
-  ) => http()[method](path).set('Host', HOST).set('X-Forwarded-For', ip);
+  ) => {
+    const req = http()
+      [method](path)
+      .set('Host', HOST)
+      .set('X-Forwarded-For', ip);
+    // 로그인 전 POST(로그인·설정)는 웹이 늘 X-Cora-Admin을 붙인다. DELETE는 CSRF 시험이 헤더를 직접 정한다.
+    return method === 'post' ? req.set('X-Cora-Admin', '1') : req;
+  };
   // 브라우저가 같은 출처에서 보내는 상태 변경 요청 모양.
   const sameSite = (method: 'post' | 'delete', path: string, cookie: string) =>
     send(method, path)
@@ -443,6 +450,8 @@ describe('admin web authentication (e2e)', () => {
           .send(method === 'get' ? undefined : {})
           .expect(404);
         // 없는 경로에 Nest가 내는 것과 같은 답이다(관리자 경로가 있는지 드러내지 않는다).
+        // 관리자 응답에만 붙는 no-store도 없어야 한다(있으면 관리자 웹이 켜졌다는 것이 드러난다).
+        expect(res.headers['cache-control']).toBeUndefined();
         expect(errorOf(res)).toEqual({
           code: 'NOT_FOUND',
           message: `Cannot ${method.toUpperCase()} ${path}`,
@@ -458,10 +467,11 @@ describe('admin web authentication (e2e)', () => {
       ).toHaveLength(ADMIN_PATHS.length);
 
       // 목록 안의 주소는 경로가 있다(세션이 없어 401).
-      await request(httpOf(limited.app))
+      const allowed = await request(httpOf(limited.app))
         .get('/admin/api/me')
         .set('X-Forwarded-For', '203.0.113.9')
         .expect(401);
+      expect(allowed.headers['cache-control']).toBe('no-store');
     } finally {
       await limited.app.close();
     }
@@ -622,6 +632,58 @@ describe('admin web authentication (e2e)', () => {
       .send({ login: 'ops.kim', setupCode: SETUP_CODE })
       .expect(401);
     expect(JSON.stringify(again.body)).not.toMatch(/[A-Z2-7]{32}/);
+  });
+
+  it('requires the admin header on login and setup requests', async () => {
+    const { op, secret } = await setUpOperator();
+    const warn = jest.spyOn(on.Logger.prototype, 'warn');
+    const bodies: Record<string, Record<string, string>> = {
+      '/admin/api/session': {
+        login: 'ops.kim',
+        password: PASSWORD,
+        code: codeNow(secret),
+      },
+      '/admin/api/setup/start': { login: 'ops.kim', setupCode: SETUP_CODE },
+      '/admin/api/setup/finish': {
+        login: 'ops.kim',
+        setupCode: SETUP_CODE,
+        password: PASSWORD,
+        code: codeNow(secret),
+      },
+    };
+    // 다른 사이트의 폼·fetch는 사용자 정의 헤더를 사전 요청 없이 못 붙이고, 이 서버는 CORS를 열지 않는다.
+    // 그래서 헤더를 요구하면 남의 브라우저를 공격자 계정으로 로그인시키는 요청(로그인 CSRF)이 막힌다.
+    for (const [path, body] of Object.entries(bodies)) {
+      for (const header of [undefined, 'yes']) {
+        const req = http()
+          .post(path)
+          .set('Host', HOST)
+          .set('X-Forwarded-For', nextIp())
+          .set('Origin', ORIGIN);
+        if (header) req.set('X-Cora-Admin', header);
+        const res = await req.send(body).expect(403);
+        expect(errorOf(res).code).toBe('FORBIDDEN');
+        expect(res.headers['set-cookie']).toBeUndefined();
+        expect(res.headers['cache-control']).toBe('no-store');
+      }
+    }
+    // 막힌 요청은 아무것도 바꾸지 않았다(세션 없음, 실패 횟수 그대로).
+    expect(await prisma.operatorSession.count()).toBe(0);
+    expect(
+      await prisma.operator.findUniqueOrThrow({ where: { id: op.id } }),
+    ).toMatchObject({ failedCount: 0 });
+    const denied = warn.mock.calls
+      .map((c) => String(c[0]))
+      .filter((line) => line.includes('"event":"ADMIN_DENIED"'));
+    expect(denied).toHaveLength(6);
+    for (const line of denied) {
+      expect(line).toContain('"reason":"CSRF"');
+      // 로그인 전이라 누구인지 모른다(아이디를 대신 적지도 않는다).
+      expect(line).not.toContain('"userId"');
+      expect(line).not.toContain('ops.kim');
+    }
+    // 헤더가 있으면 그대로 들어온다.
+    await logIn('ops.kim', secret);
   });
 
   it('limits login and setup attempts to ten a minute per address', async () => {

@@ -7,6 +7,7 @@ import {
 import type { Request } from 'express';
 import { AppError } from '../common/errors/app-error';
 import { securityLog } from '../common/logging/security-log';
+import { ADMIN_HEADER, CROSS_SITE_MESSAGE } from './admin-header.guard';
 import { readCookie, SESSION_COOKIE_NAME } from './cookies';
 import {
   AdminOperator,
@@ -22,9 +23,8 @@ export interface AdminRequest extends Request {
   adminSession?: LiveSession;
 }
 
-export const ADMIN_HEADER = 'x-cora-admin';
+export { ADMIN_HEADER, CROSS_SITE_MESSAGE } from './admin-header.guard';
 export const SESSION_REQUIRED_MESSAGE = '로그인이 필요해요.';
-export const CROSS_SITE_MESSAGE = '허용되지 않은 요청이에요.';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 

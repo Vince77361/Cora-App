@@ -14,6 +14,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { Public } from '../auth/public.decorator';
 import { RATE_LIMIT_IP } from '../common/rate-limit/rate-limit';
+import { AdminHeaderGuard } from './admin-header.guard';
 import { AdminIpGuard } from './admin-ip.guard';
 import {
   AdminSessionGuard,
@@ -40,7 +41,8 @@ const ADMIN_AUTH_LIMIT = {
 };
 
 // 관리자 웹 로그인·처음 설정·로그아웃·나(설계 3.2~3.4).
-// 앱 사용자 인증(Supabase)을 건너뛰고(@Public) 운영자 가드로 막는다. 로그인·설정은 IP 가드만, 나머지는 세션 가드도.
+// 앱 사용자 인증(Supabase)을 건너뛰고(@Public) 운영자 가드로 막는다. 로그인·설정은 IP 가드 + X-Cora-Admin 헤더 가드,
+// 나머지는 IP 가드 + 세션 가드(헤더·Origin 포함).
 // OpenAPI·생성 클라이언트에 넣지 않는다(설계 R16).
 @ApiExcludeController()
 @Public()
@@ -51,6 +53,7 @@ export class AdminAuthController {
 
   // 쿠키는 개발에서도 항상 Secure다(Ruling A3).
   @Throttle(ADMIN_AUTH_LIMIT)
+  @UseGuards(AdminHeaderGuard)
   @Post('session')
   @HttpCode(204)
   async login(
@@ -88,6 +91,7 @@ export class AdminAuthController {
 
   // TOTP 비밀값이 응답에 나오는 유일한 곳이다(이때 한 번만).
   @Throttle(ADMIN_AUTH_LIMIT)
+  @UseGuards(AdminHeaderGuard)
   @Post('setup/start')
   @HttpCode(200)
   startSetup(
@@ -98,6 +102,7 @@ export class AdminAuthController {
 
   // 세션을 만들지 않는다. 운영자는 설정을 마친 뒤 로그인 화면에서 다시 들어온다.
   @Throttle(ADMIN_AUTH_LIMIT)
+  @UseGuards(AdminHeaderGuard)
   @Post('setup/finish')
   @HttpCode(204)
   async finishSetup(@Body() body: SetupFinishDto): Promise<void> {
