@@ -37,6 +37,11 @@ class ApiReceivedOffersRepository implements ReceivedOffersRepository {
   Future<void> undoDecline(String id) =>
       _guard(() => _offers.undoDeclineOffer(id));
 
+  @override
+  Future<void> markSeen(String id, int version) => _guard(
+    () => _offers.markOfferSeen(id, api.MarkSeenDto(version: version)),
+  );
+
   static Future<T> _guard<T>(Future<T> Function() call) async {
     try {
       return await call();

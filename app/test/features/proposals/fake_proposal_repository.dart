@@ -22,7 +22,9 @@ ProposalRow proposalRow({
   int? daysLeft,
   ProposalEndKind? endKind,
   EndReason? endReason,
+  bool endedByMyBlock = false,
   String? collaborationId,
+  bool seenByCounterpart = false,
 }) => ProposalRow(
   offerId: offerId,
   name: name,
@@ -34,7 +36,9 @@ ProposalRow proposalRow({
   daysLeft: daysLeft,
   endKind: endKind,
   endReason: endReason,
+  endedByMyBlock: endedByMyBlock,
   collaborationId: collaborationId,
+  seenByCounterpart: seenByCounterpart,
 );
 
 ProposalDetail proposalDetail({
@@ -48,8 +52,10 @@ ProposalDetail proposalDetail({
   bool needsInstagram = false,
   ProposalEndKind? endKind,
   EndReason? endReason,
+  bool endedByMyBlock = false,
   String? collaborationId,
   String counterpartName = '하루 한 컵',
+  DateTime? seenAt,
 }) => ProposalDetail(
   offerId: offerId,
   myParty: myParty,
@@ -79,7 +85,9 @@ ProposalDetail proposalDetail({
   needsInstagram: needsInstagram,
   endKind: endKind,
   endReason: endReason,
+  endedByMyBlock: endedByMyBlock,
   collaborationId: collaborationId,
+  seenAt: seenAt,
 );
 
 /// 손으로 쓴 가짜 제안함 저장소. 목록과 상세를 주고, 수락·끝내기·새 판본을 기록한다.
@@ -102,6 +110,12 @@ class FakeProposalRepository implements ProposalRepository {
   ProposalFailure? failReply;
   ProposalFailure? failCancel;
   ProposalFailure? failOpenConversation;
+
+  /// 설정하면 [markSeen]이 이것을 던진다(화면은 조용히 넘어가야 한다).
+  Object? failSeen;
+
+  /// [markSeen]이 받은 (제안, 판본). 실패한 호출도 남긴다.
+  final seen = <({String offerId, int version})>[];
 
   /// [openConversation]이 돌려주는 대화방 id.
   String conversationId = 'room-1';
@@ -171,5 +185,12 @@ class FakeProposalRepository implements ProposalRepository {
     if (failure != null) throw failure;
     openedConversations.add(offerId);
     return conversationId;
+  }
+
+  @override
+  Future<void> markSeen(String offerId, int version) async {
+    seen.add((offerId: offerId, version: version));
+    final failure = failSeen;
+    if (failure != null) throw failure;
   }
 }

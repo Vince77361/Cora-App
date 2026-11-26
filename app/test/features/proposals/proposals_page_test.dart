@@ -243,4 +243,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('F3 tells the owner which waiting proposals the other side saw', (
+    tester,
+  ) async {
+    await pumpStoreHome(
+      tester,
+      overrides: [
+        proposalRepositoryProvider.overrideWithValue(
+          FakeProposalRepository(
+            active: [
+              proposalRow(
+                offerId: 'w1',
+                group: ProposalGroup.waiting,
+                counter: false,
+                version: 1,
+                format: ContentFormat.reels,
+                daysLeft: 2,
+                seenByCounterpart: true,
+              ),
+              proposalRow(
+                offerId: 'w2',
+                name: '민의 옷장 기록',
+                group: ProposalGroup.waiting,
+                counter: false,
+                version: 2,
+                format: ContentFormat.reels,
+                daysLeft: 3,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    await _openBox(tester);
+
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Text &&
+            w.data?.replaceAll('\u2060', '').replaceAll('\u00A0', ' ') ==
+                '판본 1 · 릴스 1편 · 2일 안에 답이 와요 · 상대가 봤어요',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('판본 2 · 릴스 1편 · 3일 안에 답이 와요'), findsOneWidget);
+  });
 }

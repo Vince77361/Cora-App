@@ -13,6 +13,10 @@ abstract class ReceivedOffersRepository {
   /// 거절은 누르는 즉시 서버에 저장된다. 30초 안에는 [undoDecline]으로 되돌린다.
   Future<void> decline(String id);
   Future<void> undoDecline(String id);
+
+  /// 카드에 오퍼의 최신 판본 [version]이 보였다고 알린다("상대가 봤어요"). 서버는 차례인 쪽의 최신 판본일 때만
+  /// 기록한다. 실패해도 화면은 아무것도 알리지 않는다.
+  Future<void> markSeen(String id, int version);
 }
 
 /// 서버에 닿지 못했거나 서버가 거절했다. 409(이미 처리됐거나 수락할 수 없는 오퍼)만 서버가 화면에 보이라고 보낸

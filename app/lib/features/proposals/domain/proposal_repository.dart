@@ -23,6 +23,10 @@ abstract class ProposalRepository {
   /// 내 차례에 [terms]로 다음 판본을 낸다(사장님이 고쳐서 다시 보내기).
   Future<void> reply(String offerId, OfferTerms terms);
 
+  /// 받는 쪽이 최신 판본 [version]을 화면에 띄웠다고 알린다("상대가 봤어요"). 서버는 차례인 쪽의 최신 판본일 때만
+  /// 기록하고 그 밖에는 조용히 넘어간다. 실패해도 화면은 아무것도 알리지 않는다.
+  Future<void> markSeen(String offerId, int version);
+
   /// 이 제안의 대화방 id. 방이 없던 옛 제안이면 서버가 이때 만든다(여러 번 불러도 같은 방).
   Future<String> openConversation(String offerId);
 }

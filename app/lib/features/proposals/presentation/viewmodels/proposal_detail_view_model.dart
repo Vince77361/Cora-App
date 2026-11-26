@@ -85,13 +85,34 @@ class ProposalDetailViewModel extends AsyncNotifier<ProposalDetailState> {
 
   ProposalRepository get _repo => ref.read(proposalRepositoryProvider);
 
+  /// 이 화면을 연 동안 이미 서버에 "봤다"고 알린 판본 번호. 다시 읽거나 다시 그려도 같은 판본은 한 번만 알린다.
+  final _seenSent = <int>{};
+
   @override
   Future<ProposalDetailState> build() async {
     ref.watch(currentUserIdProvider);
+    // 상세가 바뀔 때마다(처음 읽기, 다시 읽기, 새 판본) 받는 쪽에게 최신 판본이 보이는지 본다.
+    listenSelf((_, next) {
+      final value = next.value;
+      if (value != null) _markSeen(value);
+    });
     final detail = await _repo.fetchDetail(_offerId);
     return ProposalDetailState(
       detail: detail,
       contractStage: await _stageOf(detail),
+    );
+  }
+
+  /// 받는 쪽(내 차례)에게 최신 판본이 화면에 보이면 서버에 한 번 알린다("상대가 봤어요", 설계 R15). 작성자는 차례가
+  /// 아니라 부르지 않는다. 이전 판본 안내나 수락 안내가 본문을 가린 때도 판본이 보이지 않으므로 부르지 않는다. 실패는
+  /// 조용히 넘어간다: 읽음 표시는 상대를 위한 덤이라 내 화면을 막을 이유가 없다.
+  void _markSeen(ProposalDetailState s) {
+    final detail = s.detail;
+    if (!detail.myTurn || s.staleVersion != null || s.accepted) return;
+    final version = detail.latest.number;
+    if (!_seenSent.add(version)) return;
+    unawaited(
+      _repo.markSeen(_offerId, version).then<void>((_) {}, onError: (_) {}),
     );
   }
 

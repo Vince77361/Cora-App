@@ -43,7 +43,74 @@ api.OfferVersionModel _versionModel(int number, String? date) =>
       terms: _termsModel(),
     );
 
+api.ProposalDetailModel _detailModel({
+  api.ProposalGroup group = api.ProposalGroup.WAITING,
+  api.ProposalEndKind? endKind,
+  api.OfferEndReason? endReason,
+  bool seen = false,
+  DateTime? seenAt,
+}) => api.ProposalDetailModel(
+  changed: const [],
+  collaborationId: null,
+  counterpart: api.ProposalPersonModel(
+    name: '하루 한 컵',
+    photoUrl: null,
+    userId: 'u1',
+  ),
+  endKind: endKind,
+  endReason: endReason,
+  expiresAt: DateTime.utc(2026, 11, 27),
+  feeRate: 10,
+  group: group,
+  latest: _versionModel(1, null),
+  myParty: api.OfferParty.STORE,
+  needsInstagram: false,
+  offerId: 'o1',
+  previous: null,
+  seenAt: seenAt,
+  seenByCounterpart: seen,
+  status: api.OfferView.WAITING,
+  store: api.ProposalStoreModel(id: 's1', name: '한그릇 라멘', recruitLine: null),
+);
+
 void main() {
+  test('tells the server which version was seen', () async {
+    final fake = FakeHttpClient()..statusCode = 204;
+
+    await _repo(fake).markSeen('o1', 3);
+
+    final request = fake.requests.single as http.Request;
+    expect(request.method, 'POST');
+    expect(request.url.path, '/offers/o1/seen');
+    expect(jsonDecode(request.body), {'version': 3});
+  });
+
+  test('reads when the other side saw the latest version', () async {
+    final at = DateTime.utc(2026, 11, 26, 5, 30);
+    final fake = FakeHttpClient()
+      ..body = jsonEncode(_detailModel(seen: true, seenAt: at).toJson());
+
+    final detail = await _repo(fake).fetchDetail('o1');
+
+    expect(detail.seenAt, at);
+  });
+
+  test('reads a block only as the blocker side of the end', () async {
+    final fake = FakeHttpClient()
+      ..body = jsonEncode(
+        _detailModel(
+          group: api.ProposalGroup.ENDED,
+          endKind: api.ProposalEndKind.ENDED,
+          endReason: api.OfferEndReason.BLOCKED,
+        ).toJson(),
+      );
+
+    final detail = await _repo(fake).fetchDetail('o1');
+
+    expect(detail.endedByMyBlock, isTrue);
+    expect(detail.endReason, isNull);
+  });
+
   test('sends the draft delivery date with the next version', () async {
     final fake = FakeHttpClient()..body = '{}';
 

@@ -265,7 +265,8 @@ bool _contractClosed(CollaborationStage? stage) =>
     stage == CollaborationStage.cancelled ||
     stage == CollaborationStage.refunded;
 
-/// 끝난 제안의 맨 위 한 줄(캔버스 밖). 합의했으면 누르면 계약 화면(결제나 협업)이 열리고 끝에 `›`가 붙는다.
+/// 끝난 제안의 맨 위 한 줄(캔버스 밖). 상대 대기 제안의 `상대가 봤어요` 줄도 이 모양을 쓴다. 합의했으면 누르면
+/// 계약 화면(결제나 협업)이 열리고 끝에 `›`가 붙는다.
 class _EndedLine extends StatelessWidget {
   const _EndedLine({required this.text, required this.onTap});
 
@@ -396,6 +397,7 @@ class _Loaded extends ConsumerWidget {
       showFee: store,
     );
     final actions = _actions(context);
+    final seen = seenLine(detail);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -407,7 +409,11 @@ class _Loaded extends ConsumerWidget {
               children: [
                 if (detail.ended)
                   _EndedLine(
-                    text: endedText(detail.endKind, detail.endReason),
+                    text: endedText(
+                      detail.endKind,
+                      detail.endReason,
+                      endedByMyBlock: detail.endedByMyBlock,
+                    ),
                     // 취소하거나 환불돼 닫힌 계약은 열 곳이 없다.
                     onTap:
                         detail.endKind == ProposalEndKind.agreed &&
@@ -416,6 +422,8 @@ class _Loaded extends ConsumerWidget {
                         ? onOpenContract
                         : null,
                   ),
+                // 상대의 답을 기다리는 제안에서 상대가 최신 판본을 열어 봤다(설계 2026-11-25 6장). 끝난 제안 줄과 같은 자리·모양.
+                if (seen != null) _EndedLine(text: seen, onTap: null),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                   child: TermsRecipientCard(

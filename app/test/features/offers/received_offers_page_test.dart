@@ -2,6 +2,7 @@ import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/ui/cora_state_view.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/offers/domain/offer_view.dart';
+import 'package:cora/features/offers/domain/received_offers_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_clock.dart';
@@ -151,6 +152,46 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(offers.acceptedVersions, [3]);
+    });
+
+    testWidgets('tells the server once which version the creator saw', (
+      tester,
+    ) async {
+      final offers = _twoOffers();
+      await _openInbox(tester, offers: offers);
+      expect(offers.seen, [(id: 'o1', version: 1)]);
+
+      // 거절해 되돌리기 칸이 보이는 동안은 카드가 없다. 되돌리면 같은 판본이라 다시 알리지 않는다.
+      await tester.tap(find.text('거절'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('되돌리기'));
+      await tester.pumpAndSettle();
+      expect(offers.seen, [(id: 'o1', version: 1)]);
+
+      // 다음 카드가 보이면 그 오퍼를 알린다.
+      await tester.tap(find.text('수락하기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('확인'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('새 오퍼 1'));
+      await tester.pumpAndSettle();
+      expect(offers.seen, [(id: 'o1', version: 1), (id: 'o2', version: 1)]);
+    });
+
+    testWidgets('keeps the card working when the seen call fails', (
+      tester,
+    ) async {
+      final offers = FakeReceivedOffersRepository(
+        newOffers: [receivedOffer(id: 'o1', version: 2)],
+      )..failSeen = const ReceivedOffersFailure();
+      await _openInbox(tester, offers: offers);
+
+      expect(offers.seen, [(id: 'o1', version: 2)]);
+      expect(tester.takeException(), isNull);
+      expect(find.text('처리하지 못했어요. 다시 시도해 주세요.'), findsNothing);
+      await tester.tap(find.text('수락하기'));
+      await tester.pumpAndSettle();
+      expect(offers.acceptedVersions, [2]);
     });
 
     testWidgets('shows the stale version state and reloads on its button', (

@@ -69,6 +69,12 @@ class FakeReceivedOffersRepository implements ReceivedOffersRepository {
   final List<String> declined = [];
   final List<String> undone = [];
 
+  /// [markSeen]이 받은 (오퍼, 판본). 실패한 호출도 남긴다.
+  final seen = <({String id, int version})>[];
+
+  /// 설정하면 [markSeen]이 이것을 던진다(화면은 조용히 넘어가야 한다).
+  Object? failSeen;
+
   @override
   Future<List<ReceivedOffer>> fetchNew() async {
     fetchNewCalls++;
@@ -119,5 +125,12 @@ class FakeReceivedOffersRepository implements ReceivedOffersRepository {
       id,
       _find(id).copyWith(view: OfferView.waiting, canUndoDecline: false),
     );
+  }
+
+  @override
+  Future<void> markSeen(String id, int version) async {
+    seen.add((id: id, version: version));
+    final failure = failSeen;
+    if (failure != null) throw failure;
   }
 }

@@ -11,6 +11,9 @@ import 'package:cora/features/payment/domain/payment_repository.dart';
 import 'package:cora/features/proposals/domain/offer_version.dart';
 import 'package:cora/features/proposals/domain/proposal.dart';
 import 'package:cora/features/proposals/domain/proposal_repository.dart';
+import 'package:cora/features/proposals/presentation/pages/proposal_detail_page.dart';
+import 'package:cora/features/proposals/presentation/viewmodels/proposal_detail_view_model.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -468,7 +471,8 @@ void main() {
       expect(repo.cancelled, ['p1']);
       expect(find.text('이 오퍼를 취소할까요?'), findsNothing);
       expect(find.text('오퍼 취소'), findsNothing);
-      expect(find.text('종료'), findsOneWidget);
+      // 사유 없는 취소는 상대가 차단해 끝난 제안과 구별되지 않아야 해서 같은 `협의 종료`다(설계 R14).
+      expect(find.text('협의 종료'), findsOneWidget);
     });
 
     testWidgets('the cancel sheet status line says how many days are left', (
@@ -860,5 +864,144 @@ void main() {
     expect(find.text('이 판본 수락'), findsOneWidget);
     expect(find.text('대화하기'), findsOneWidget);
     expect(find.text('제안 종료').hitTestable(), findsOneWidget);
+  });
+
+  group('seen by the counterpart', () {
+    /// 화면을 다시 그리지 않고 상세를 서버에서 다시 읽게 한다(다른 화면에서 돌아오거나 새 판본 알림을 받은 때처럼).
+    Future<void> reload(WidgetTester tester) async {
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ProposalDetailPage)),
+      );
+      await container
+          .read(proposalDetailViewModelProvider('p1').notifier)
+          .reload();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'tells the server once when the recipient opens the latest version',
+      (tester) async {
+        // 사장님 차례: 크리에이터가 쓴 판본 2가 최신이다.
+        final repo = _repo(proposalDetail());
+        await _openStoreDetail(tester, repo);
+        expect(repo.seen, [(offerId: 'p1', version: 2)]);
+
+        await reload(tester);
+        await tester.pumpAndSettle();
+        expect(repo.seen, [(offerId: 'p1', version: 2)]);
+
+        // 크리에이터가 판본 3을 또 보내면 그 판본도 한 번 알린다.
+        repo.details = {
+          'p1': proposalDetail(
+            latest: const OfferVersion(
+              number: 3,
+              authorParty: ProposalParty.creator,
+              terms: reelsTerms,
+            ),
+          ),
+        };
+        await reload(tester);
+        expect(repo.seen, [
+          (offerId: 'p1', version: 2),
+          (offerId: 'p1', version: 3),
+        ]);
+      },
+    );
+
+    testWidgets('does not tell the server when the author opens the proposal', (
+      tester,
+    ) async {
+      final repo = _repo(
+        proposalDetail(group: ProposalGroup.waiting, latest: _v1()),
+      );
+      await _openStoreDetail(tester, repo);
+      await reload(tester);
+      expect(repo.seen, isEmpty);
+    });
+
+    testWidgets('does not tell the server about an ended proposal', (
+      tester,
+    ) async {
+      final repo = _repo(
+        proposalDetail(
+          myParty: ProposalParty.creator,
+          group: ProposalGroup.ended,
+          endKind: ProposalEndKind.ended,
+          endReason: EndReason.terms,
+          latest: _v1(),
+        ),
+      );
+      await _openCreatorDetail(tester, repo);
+      expect(repo.seen, isEmpty);
+    });
+
+    testWidgets('keeps the screen working when the seen call fails', (
+      tester,
+    ) async {
+      final repo = _repo(
+        proposalDetail(myParty: ProposalParty.creator, latest: _v1()),
+      )..failSeen = const ProposalFailure();
+      await _openCreatorDetail(tester, repo);
+
+      expect(repo.seen, [(offerId: 'p1', version: 1)]);
+      expect(tester.takeException(), isNull);
+      expect(find.text('처리하지 못했어요. 다시 시도해 주세요.'), findsNothing);
+      expect(find.text('판본 1'), findsOneWidget);
+
+      await tester.tap(find.text('이 판본 수락'));
+      await tester.pumpAndSettle();
+      expect(repo.accepted, [(offerId: 'p1', version: 1)]);
+      expect(find.text('수락했어요.'), findsOneWidget);
+    });
+
+    testWidgets('shows the sender when the other side saw the latest version', (
+      tester,
+    ) async {
+      await _openStoreDetail(
+        tester,
+        _repo(
+          proposalDetail(
+            group: ProposalGroup.waiting,
+            latest: _v1(),
+            seenAt: DateTime.utc(2026, 11, 26, 5, 30),
+          ),
+        ),
+      );
+      expect(find.text('상대가 봤어요 · 11월 26일 14:30'), findsOneWidget);
+      expect(find.text('제안 취소'), findsOneWidget);
+    });
+
+    testWidgets('shows no seen line once the proposal ended', (tester) async {
+      await _openStoreDetail(
+        tester,
+        _repo(
+          proposalDetail(
+            group: ProposalGroup.ended,
+            endKind: ProposalEndKind.ended,
+            latest: _v1(),
+            seenAt: DateTime.utc(2026, 11, 26, 5, 30),
+          ),
+        ),
+      );
+      expect(find.textContaining('상대가 봤어요'), findsNothing);
+      expect(find.text('협의 종료'), findsOneWidget);
+    });
+
+    testWidgets('tells the blocker that the block ended the proposal', (
+      tester,
+    ) async {
+      await _openStoreDetail(
+        tester,
+        _repo(
+          proposalDetail(
+            group: ProposalGroup.ended,
+            endKind: ProposalEndKind.ended,
+            endedByMyBlock: true,
+            latest: _v1(),
+          ),
+        ),
+      );
+      expect(find.text('차단해서 종료'), findsOneWidget);
+    });
   });
 }

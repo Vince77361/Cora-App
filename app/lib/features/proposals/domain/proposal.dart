@@ -57,7 +57,9 @@ final class ProposalRow implements InboxRow {
     this.daysLeft,
     this.endKind,
     this.endReason,
+    this.endedByMyBlock = false,
     this.collaborationId,
+    this.seenByCounterpart = false,
   });
 
   final String offerId;
@@ -84,8 +86,15 @@ final class ProposalRow implements InboxRow {
   final ProposalEndKind? endKind;
   final EndReason? endReason;
 
+  /// 내가 차단해서 끝난 제안이다. 서버는 차단 사유를 차단한 쪽에게만 보낸다. [EndReason]에 넣지 않는 것은 종료 시트가
+  /// `EndReason.values`로 선택지를 그려서다(차단은 사람이 고르는 사유가 아니다).
+  final bool endedByMyBlock;
+
   /// 합의해 만들어진 협업. 합의 전이면 null.
   final String? collaborationId;
+
+  /// 내가 쓴 최신 판본을 상대가 열어 봤다(보낸 쪽에게만 true). 새 판본을 내면 서버가 false로 돌린다.
+  final bool seenByCounterpart;
 }
 
 /// 브랜드 계약(캠페인 협업)의 줄. 가게 오퍼와 달리 응답 기한 꼬리가 없고, 끝난 갈래는 `합의 완료`와 `끝남` 둘이다.
@@ -156,7 +165,9 @@ class ProposalDetail {
     this.needsInstagram = false,
     this.endKind,
     this.endReason,
+    this.endedByMyBlock = false,
     this.collaborationId,
+    this.seenAt,
   });
 
   final String offerId;
@@ -183,7 +194,14 @@ class ProposalDetail {
   final bool needsInstagram;
   final ProposalEndKind? endKind;
   final EndReason? endReason;
+
+  /// 내가 차단해서 끝난 제안이다([ProposalRow.endedByMyBlock]과 같다).
+  final bool endedByMyBlock;
   final String? collaborationId;
+
+  /// 상대가 내가 쓴 최신 판본을 처음 연 시각. 아직 안 봤거나 받는 쪽이면 null이다. 서버는 제안이 끝난 뒤에도 값을
+  /// 남겨 두므로 화면이 언제 보일지 정한다.
+  final DateTime? seenAt;
 
   bool get myTurn => group == ProposalGroup.myTurn;
   bool get waiting => group == ProposalGroup.waiting;

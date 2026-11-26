@@ -91,12 +91,43 @@ class ReceivedOffersState {
 class ReceivedOffersViewModel extends AsyncNotifier<ReceivedOffersState> {
   Timer? _undoTimer;
 
+  /// 이 화면을 연 동안 이미 서버에 "봤다"고 알린 (오퍼, 판본). 같은 카드가 다시 보여도 한 번만 알린다.
+  final _seenSent = <(String, int)>{};
+
   @override
   Future<ReceivedOffersState> build() async {
     ref.onDispose(() => _undoTimer?.cancel());
+    // 상태가 바뀔 때마다(처음 읽기, 다음 카드, 탭 바꾸기, 새로 읽기) 지금 카드가 보이는지 본다.
+    listenSelf((_, next) {
+      final value = next.value;
+      if (value != null) _markSeen(value);
+    });
     final loaded = await _load();
     _armIfDeclined(loaded);
     return loaded;
+  }
+
+  /// 새 오퍼 탭에 카드가 보이면 그 오퍼의 판본을 본 것으로 서버에 한 번 알린다("상대가 봤어요", 설계 6장의 A6).
+  /// 카드 자리를 안내 칸(수락·거절 뒤, 이전 판본)이 차지하면 판본이 보이지 않으므로 부르지 않는다. 실패는 조용히
+  /// 넘어간다: 읽음 표시는 상대를 위한 덤이라 카드에 답하는 일을 막을 이유가 없다.
+  void _markSeen(ReceivedOffersState s) {
+    final offer = s.current;
+    if (s.tab != ReceivedOffersTab.newOffers ||
+        s.accepted ||
+        s.staleVersion != null ||
+        offer == null ||
+        offer.view != OfferView.waiting ||
+        !offer.myTurn ||
+        offer.canUndoDecline) {
+      return;
+    }
+    if (!_seenSent.add((offer.id, offer.version))) return;
+    unawaited(
+      ref
+          .read(receivedOffersRepositoryProvider)
+          .markSeen(offer.id, offer.version)
+          .then<void>((_) {}, onError: (_) {}),
+    );
   }
 
   Future<ReceivedOffersState> _load() async {

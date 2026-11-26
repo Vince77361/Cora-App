@@ -72,6 +72,11 @@ class ApiProposalRepository implements ProposalRepository {
   });
 
   @override
+  Future<void> markSeen(String offerId, int version) => _guard(() async {
+    await _offers.markOfferSeen(offerId, api.MarkSeenDto(version: version));
+  });
+
+  @override
   Future<String> openConversation(String offerId) => _guard(() async {
     final m = await _offers.openOfferConversation(offerId);
     if (m == null) throw const ProposalFailure();
@@ -111,7 +116,9 @@ class ApiProposalRepository implements ProposalRepository {
     daysLeft: m.daysLeft,
     endKind: _endKind(m.endKind),
     endReason: _reasonFromWire(m.endReason),
+    endedByMyBlock: m.endReason == api.OfferEndReason.BLOCKED,
     collaborationId: m.collaborationId,
+    seenByCounterpart: m.seenByCounterpart,
   );
 
   static ProposalDetail _detail(api.ProposalDetailModel m) => ProposalDetail(
@@ -140,7 +147,9 @@ class ApiProposalRepository implements ProposalRepository {
     needsInstagram: m.needsInstagram,
     endKind: _endKind(m.endKind),
     endReason: _reasonFromWire(m.endReason),
+    endedByMyBlock: m.endReason == api.OfferEndReason.BLOCKED,
     collaborationId: m.collaborationId,
+    seenAt: m.seenByCounterpart ? m.seenAt : null,
   );
 
   static OfferVersion _version(api.OfferVersionModel m) => OfferVersion(
@@ -180,6 +189,7 @@ class ApiProposalRepository implements ProposalRepository {
     _ => null,
   };
 
+  /// 차단(`BLOCKED`)은 고르는 사유가 아니라 [EndReason]에 없다. 화면은 `endedByMyBlock`으로 따로 받는다.
   static EndReason? _reasonFromWire(api.OfferEndReason? r) => switch (r) {
     api.OfferEndReason.SCHEDULE => EndReason.schedule,
     api.OfferEndReason.TERMS => EndReason.terms,

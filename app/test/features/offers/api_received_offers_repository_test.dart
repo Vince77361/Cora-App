@@ -17,6 +17,17 @@ String _error(String code, String details) =>
     '{"error":{"code":"$code","message":"x","details":$details}}';
 
 void main() {
+  test('tells the server which version the card showed', () async {
+    final fake = FakeHttpClient()..statusCode = 204;
+
+    await _repo(fake).markSeen('o1', 2);
+
+    final request = fake.requests.single as http.Request;
+    expect(request.method, 'POST');
+    expect(request.url.path, '/offers/o1/seen');
+    expect(jsonDecode(request.body), {'version': 2});
+  });
+
   test('sends the version number when accepting', () async {
     final fake = FakeHttpClient()..body = '{}';
 
