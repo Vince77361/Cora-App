@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../offer_terms/domain/offer_terms.dart' show ContentFormat;
+import '../../proposals/domain/proposal.dart';
+import '../../proposals/presentation/proposal_text.dart';
 import '../demo_role.dart';
 import '../shared/demo_ui.dart';
 import 'g8_common.dart';
@@ -100,8 +103,35 @@ const List<String> _tabLabels = ['진행 중 3', '종료 2'];
 /// 사장님: 캔버스 그대로지만 "합의 완료" 줄은 계약서(D4)가 아니라 결제(A8)로 간다
 /// (가게 흐름 개정 설계 F3: "합의 완료 · 계약으로 이동"을 누르면 사장님은 결제로). 다른 역할 화면(D5)으로 가던
 /// "일정이 맞지 않아 종료" 줄은 사장님에게 갈 곳이 없어 아무 일도 하지 않는다.
+///
+/// 11/23 회의(설계 6장): 상대 대기 줄 중 민의 옷장 기록은 상대가 최신 판본을 열어 봐 줄 끝에 ` · 상대가 봤어요`가
+/// 붙고, 서윤의 작은 취향은 아직 보지 않았다(봤음·안 봄을 함께 보인다). 설명은 실제 앱 F3의 `rowSubtitle`로 만든다.
 final List<List<_Group>> _storeData = [
-  _data[0],
+  [
+    _data[0][0],
+    _Group('상대 대기', const Color(0xFFA0A4AD), const Color(0xFFA0A4AD), [
+      _Row(
+        name: '민의 옷장 기록',
+        sub: rowSubtitle(
+          const ProposalRow(
+            offerId: 'demo-min',
+            name: '민의 옷장 기록',
+            group: ProposalGroup.waiting,
+            format: ContentFormat.reels,
+            pieces: 1,
+            version: 1,
+            daysLeft: 2,
+            seenByCounterpart: true,
+          ),
+        ),
+        badge: '대기',
+        href: 'NReviewSend.dc.html',
+        photo: DemoImages.minCloset,
+        avBg: _minBg,
+      ),
+      _data[0][1].rows[1],
+    ]),
+  ],
   [
     _Group('종료', const Color(0xFFE6E8EB), const Color(0xFF2A2D33), [
       const _Row(

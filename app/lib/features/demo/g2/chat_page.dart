@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../chat/presentation/chat_text.dart';
 import '../demo_role.dart';
 import '../shared/demo_ui.dart';
+import 'chat_thread_page.dart';
 import 'g2_palette.dart';
 
 /// 11 다이렉트 대화: 메시지 요청을 받고 수락·거절을 고른다.
@@ -9,6 +12,15 @@ class ChatPage extends StatelessWidget {
   const ChatPage({super.key});
 
   static const _white = Color(0xFFFFFFFF);
+
+  /// 대화 목록 줄의 단계 꼬리. 제안 단계 오퍼 방에 서버가 주는 값(`api/src/conversations/conversations.service.ts`의
+  /// `PROPOSING_LABEL`)을 그대로 옮겼다. 실제 앱의 목록 줄은 이 값을 이름 옆에 붙인다.
+  static const proposingLabel = '제안 중';
+
+  /// 마지막 메시지가 콘텐츠 카드일 때의 줄 미리보기(같은 파일의 `CARD_PREVIEW`). 오퍼 방의 마지막 메시지는
+  /// 크리에이터가 보낸 콘텐츠 카드다.
+  static const cardPreview = '콘텐츠 카드를 보냈어요.';
+
   static const _lockIcon =
       '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>';
 
@@ -17,6 +29,8 @@ class ChatPage extends StatelessWidget {
     final p = G2Palette.of(context);
     // 사장님에게 메시지를 요청하는 쪽은 크리에이터다. 문구는 D2·G2·F6 캔버스의 값을 쓴다.
     final store = demoRole.value == DemoRole.store;
+    // 11/23 회의: 크리에이터에게는 가게 오퍼로 열린 대화(한그릇 라멘)도 있다. 메시지 요청 아래에 그 방 한 줄을 둔다.
+    final creator = demoRole.value == DemoRole.creator;
     return DemoFrame(
       background: p.bg,
       children: [
@@ -199,6 +213,19 @@ class ChatPage extends StatelessWidget {
                             ),
                           ],
                         ),
+                        if (creator) ...[
+                          const SizedBox(height: 28),
+                          Text(
+                            ChatTexts.listTitle,
+                            style: g2Text(
+                              14,
+                              color: p.sub,
+                              weight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          _offerRoomRow(context, p),
+                        ],
                       ],
                     ),
                   ),
@@ -259,6 +286,71 @@ class ChatPage extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  /// 크리에이터의 한그릇 라멘 오퍼 방 줄. 실제 앱 대화 목록 줄(`ConversationRow`)처럼 이름 옆에 단계 꼬리
+  /// `제안 중`, 아래에 마지막 메시지가 있고, 누르면 그 방(D3 오퍼 방)이 열린다.
+  Widget _offerRoomRow(BuildContext context, G2Palette p) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => context.push(ChatThreadPage.offerRoomLocation),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: p.card,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              clipBehavior: Clip.antiAlias,
+              decoration: const BoxDecoration(
+                color: Color(0xFFF6E3C8),
+                shape: BoxShape.circle,
+              ),
+              child: const DemoPhoto(DemoImages.ramen, x: 50, y: 25),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '한그릇 라멘',
+                          style: g2Text(
+                            15,
+                            color: p.text,
+                            weight: FontWeight.w700,
+                          ),
+                        ),
+                        TextSpan(
+                          text: '  $proposingLabel',
+                          style: g2Text(12, color: p.sub),
+                        ),
+                      ],
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    cardPreview,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: g2Text(13, color: p.sub),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

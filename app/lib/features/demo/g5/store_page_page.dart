@@ -1,5 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/cora_colors.dart';
+import '../../../core/theme/cora_shadows.dart';
+import '../../../core/theme/cora_shapes.dart';
+import '../../../core/theme/cora_text_styles.dart';
+import '../../../core/ui/cora_pressable.dart';
+import '../../store_onboarding/presentation/pages/store_edit_page.dart';
+import '../shared/demo_collab_rules.dart';
 import '../shared/demo_ui.dart';
 import 'g5_common.dart';
 
@@ -185,6 +192,11 @@ class StorePagePage extends StatelessWidget {
                     ],
                   ),
                 ),
+                // 11/23 회의(설계 7.2): 사장님이 켜고 끄는 예약 필수. 켜면 크리에이터의 D2·A7에 방문 전 예약 안내가 보인다.
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: _ReservationSwitch(),
+                ),
                 Container(
                   margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   padding: const EdgeInsets.symmetric(
@@ -298,6 +310,87 @@ class StorePagePage extends StatelessWidget {
           Text(value, style: g5Text(15, pal.text, weight: FontWeight.w500)),
         ],
       ),
+    );
+  }
+}
+
+/// `예약이 필요한 가게예요` 스위치 줄. 실제 앱 A3 고치기 화면의 스위치 상자(`store_edit_page.dart`의
+/// `_ReservationSwitchBox`)와 같은 모양이다: 왼쪽 글자, 오른쪽 48 x 28 스위치(켜짐 `accent`·꺼짐 `switchTrackOff`,
+/// 손잡이 22). 상자 바탕만 이 화면의 다른 칸과 같은 카드색이다. 누르면 시연 전체의 예약 필수 값이 바뀐다.
+class _ReservationSwitch extends StatelessWidget {
+  const _ReservationSwitch();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final pal = G5Palette.of(context);
+    return ValueListenableBuilder<bool>(
+      valueListenable: demoReservationRequired,
+      builder: (context, on, _) {
+        void toggle() => demoReservationRequired.value = !on;
+        // 실제 `_ReservationSwitchBox`와 같은 의미 묶음: 상자 전체가 켜짐 상태를 가진 한 칸이고, 안쪽 글자는 따로 읽지 않는다.
+        return Semantics(
+          container: true,
+          toggled: on,
+          label: StoreEditPage.reservationRequired,
+          onTap: toggle,
+          child: ExcludeSemantics(
+            child: CoraPressable(
+              onTap: toggle,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  color: pal.card,
+                  borderRadius: BorderRadius.circular(CoraRadius.field),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        StoreEditPage.reservationRequired,
+                        style: CoraTextStyles.bodyLarge.copyWith(
+                          fontWeight: FontWeight.w400,
+                          color: pal.text,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: on ? c.accent : c.switchTrackOff,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: SizedBox(
+                        width: 48,
+                        height: 28,
+                        child: Stack(
+                          children: [
+                            Positioned(
+                              top: 3,
+                              left: on ? 23 : 3,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: c.switchKnob,
+                                  shape: BoxShape.circle,
+                                  boxShadow: CoraShadows.switchKnob,
+                                ),
+                                child: const SizedBox.square(dimension: 22),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

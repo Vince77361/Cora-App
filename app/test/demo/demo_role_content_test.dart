@@ -2,6 +2,7 @@ import 'package:cora/core/theme/cora_theme.dart';
 import 'package:cora/features/demo/demo_paths.dart';
 import 'package:cora/features/demo/demo_role.dart';
 import 'package:cora/features/demo/demo_router.dart';
+import 'package:cora/features/demo/shared/demo_collab_rules.dart';
 import 'package:cora/features/demo/shared/demo_delivery.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +24,7 @@ void main() {
     demoRole.value = null;
     // 고른 납품일도 전역 값이라 처음으로 돌린다.
     resetDemoDelivery();
+    resetDemoReservation();
     demoRedirectFallbacks.clear();
   });
   tearDown(() => demoRole.value = null);
@@ -215,8 +217,9 @@ void main() {
   testWidgets('store D3 shows the creator as the other side', (tester) async {
     await open(tester, DemoRole.store, DemoPaths.chatThread);
     expect(find.text('하루 한 컵'), findsOneWidget);
-    expect(find.text('리빙 릴스 · 팔로워 640명'), findsOneWidget);
-    expect(find.textContaining('조건 버전 2 · 내가 응답할 차례'), findsOneWidget);
+    // 11/23 회의: 가게 오퍼 방이라 이름 아래 줄은 가게 이름이고, 머리 상자는 판본 요약과 차례다.
+    expect(find.text('한그릇 라멘'), findsOneWidget);
+    expect(find.textContaining('내가 응답할 차례'), findsOneWidget);
   });
 
   testWidgets('store notification for the agreement is the creator counter', (

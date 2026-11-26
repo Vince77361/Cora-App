@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../demo_role.dart';
+import '../shared/demo_collab_rules.dart';
 import '../shared/demo_delivery.dart';
 import '../shared/demo_ui.dart';
 import 'g6_ui.dart';
@@ -131,8 +132,9 @@ class _RolePageState extends State<RolePage> {
                 onTap: () {
                   // 고른 역할을 기억한다. 이 뒤의 링크와 하단 메뉴는 이 역할의 화면 안에서만 돈다.
                   demoRole.value = DemoRole.values[_pick];
-                  // 역할이 바뀌면 앞 역할이 고른 납품일을 버린다.
+                  // 역할이 바뀌면 앞 역할이 고른 납품일과 A3에서 바꾼 예약 필수를 버린다.
                   resetDemoDelivery();
+                  resetDemoReservation();
                   demoReset(context, cur.href);
                 },
               ),

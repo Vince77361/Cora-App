@@ -18,7 +18,11 @@ final List<RouteBase> g2Routes = <RouteBase>[
   GoRoute(path: DemoPaths.chat, builder: (_, _) => const ChatPage()),
   GoRoute(
     path: DemoPaths.chatThread,
-    builder: (_, _) => const ChatThreadPage(),
+    // 크리에이터가 대화 목록에서 여는 오퍼 방은 `?room=offer`로 고른다.
+    builder: (_, state) => ChatThreadPage(
+      offerRoom:
+          state.uri.queryParameters['room'] == ChatThreadPage.offerRoomQuery,
+    ),
   ),
   GoRoute(path: DemoPaths.agreement, builder: (_, _) => const AgreementPage()),
   GoRoute(path: DemoPaths.contract, builder: (_, _) => const ContractPage()),

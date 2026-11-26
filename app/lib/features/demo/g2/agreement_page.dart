@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/ui/cora_secondary_button.dart';
+import '../../../core/ui/fine_print_notice.dart';
+import '../../offer_terms/presentation/offer_terms_text.dart';
+import '../../offer_terms/presentation/pages/review_send_page.dart' as real;
+import '../../proposals/presentation/pages/proposal_detail_page.dart';
 import '../demo_role.dart';
+import '../shared/demo_collab_rules.dart';
+import '../shared/demo_delivery.dart';
 import '../shared/demo_ui.dart';
 import 'g2_palette.dart';
 
@@ -8,6 +15,10 @@ import 'g2_palette.dart';
 ///
 /// 캔버스의 12번은 크리에이터와 브랜드의 협업이다. 가게 사장님이 크리에이터의 역제안에 응답하는 길(F3 "응답하기")도
 /// 같은 모양을 쓰므로, 사장님 역할로 열면 가게 협업의 판본 2로 채운다(F1·F2·F6·F3 캔버스와 가게 흐름 개정 설계의 값).
+///
+/// 11/23 회의(설계 3.3·5.3·7.1)로 사장님 판본에는 실제 제안 상세처럼 납품일 칸, `대화하기`(오퍼 방 D3로), 수락 버튼 위
+/// 면책 한 줄이 더해진다. `상대가 봤어요` 줄은 보낸 쪽이 상대 답을 기다릴 때만 있는데, 이 화면의 사장님은 답할
+/// 차례라 두지 않는다(실제 앱 `seenLine`이 내 차례 제안에는 null이다).
 class AgreementPage extends StatelessWidget {
   const AgreementPage({super.key});
 
@@ -151,7 +162,8 @@ class AgreementPage extends StatelessWidget {
       children: [
         Positioned.fill(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 128),
+            // 사장님 판본은 아래 버튼 묶음에 면책 줄(세 줄 안팎)이 더해져 그만큼 더 띄운다.
+            padding: EdgeInsets.only(bottom: store ? 200 : 128),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -245,6 +257,18 @@ class AgreementPage extends StatelessWidget {
                     ],
                   ),
                 ),
+                // 실제 제안 상세처럼 머리 바로 아래 스크롤 영역에 `대화하기`가 있다. 이 제안의 오퍼 방(D3)을 연다.
+                if (store)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    // 실제 제안 상세와 같은 버튼(옅은 바탕, 높이 52)이다.
+                    child: CoraSecondaryButton(
+                      label: ProposalDetailPage.chatLabel,
+                      tone: CoraSecondaryTone.subtle,
+                      buttonHeight: 52,
+                      onPressed: () => demoGo(context, 'NChatThread.dc.html'),
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
                   child: Column(
@@ -304,6 +328,14 @@ class AgreementPage extends StatelessWidget {
                             changed('조회수 수당', '없음', '1,000회당 2,000원'),
                             plain('제공 혜택', '식사권 40,000원 · 2인'),
                             plain('사용권', '가게 계정 재게시 3개월'),
+                            // 납품일(설계 3.3): 실제 제안 상세처럼 사용권 바로 다음 칸이다. 가게의 기본 조건(판본 1)은
+                            // 날짜 없이 `결제 후 14일 안`이었고, 하루 한 컵이 판본 2에서 합의 납품일을 정해 바뀐 칸이다.
+                            // 글은 실제 앱의 `deliveryDateLabel`이다.
+                            changed(
+                              real.ReviewSendPage.deliveryLabel,
+                              deliveryDateLabel(DemoDelivery.agreedDate),
+                              deliveryDateLabel(null),
+                            ),
                             plain('시리즈', '동네 점심 지도'),
                             plain('표현 원칙', '#얼굴출연없음'),
                           ]
@@ -406,6 +438,16 @@ class AgreementPage extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // 협업 면책 한 줄(설계 7.1): 실제 제안 상세처럼 수락할 차례의 수락 버튼 묶음 맨 위에 둔다.
+                // 문구가 가게 협업 이야기라 사장님 판본에만 있다.
+                if (store)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: FinePrintNotice(
+                      DemoCollabRules.disclaimer,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                 Row(
                   children: [
                     Expanded(

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/cora_text_styles.dart';
+import '../../store_browse/presentation/pages/store_detail_page.dart';
+import '../shared/demo_collab_rules.dart';
 import '../shared/demo_ui.dart';
 import 'campaign_page.dart' show g3CampaignBackSvg;
 import 'g3_common.dart';
@@ -355,6 +358,20 @@ class _StoreViewPageState extends State<StoreViewPage> {
               const SizedBox(width: 8),
               Expanded(child: _fact(p, '지원 조건', '팔로워 무관')),
             ],
+          ),
+          // 11/23 회의(설계 7.2): 예약이 필요한 가게면 방문 정보 바로 아래에 방문 전 예약 안내 한 줄. 실제 앱 D2와
+          // 같은 글·자리다. A3에서 사장님이 끄면 사라진다.
+          ValueListenableBuilder<bool>(
+            valueListenable: demoReservationRequired,
+            builder: (context, required, _) => required
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(
+                      StoreDetailPage.reservationNotice,
+                      style: CoraTextStyles.meta.copyWith(color: p.text),
+                    ),
+                  )
+                : const SizedBox.shrink(),
           ),
           const SizedBox(height: 14),
           Text(

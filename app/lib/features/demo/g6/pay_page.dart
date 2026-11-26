@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/ui/fine_print_notice.dart';
 import '../../payment/presentation/pages/store_payment_page.dart';
+import '../shared/demo_collab_rules.dart';
 import '../shared/demo_delivery.dart';
 import '../shared/demo_ui.dart';
 import 'g6_ui.dart';
@@ -34,7 +36,8 @@ class _PayPageState extends State<PayPage> {
       children: [
         Positioned.fill(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 120),
+            // 아래 버튼 묶음에 면책 줄이 더해져(설계 7.1) 그만큼 더 띄운다.
+            padding: const EdgeInsets.only(bottom: 190),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -199,12 +202,36 @@ class _PayPageState extends State<PayPage> {
             ),
           ),
         ),
-        G6BottomBar(
-          child: G6PillButton(
-            label: '결제하고 보관 맡기기',
-            bg: G6Palette.lime,
-            fg: G6Palette.onLime,
-            onTap: () => demoGo(context, 'NStoreHome.dc.html'),
+        // 11/23 회의(설계 7.1): 결제하기 전에 읽도록 결제 버튼 바로 위에 협업 면책 한 줄을 둔다(실제 앱 A8과 같은
+        // 자리·간격). 글이 스크롤 내용과 겹치지 않게 버튼 묶음에 바탕을 깐다.
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: ColoredBox(
+            color: p.bg,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: FinePrintNotice(
+                      DemoCollabRules.disclaimer,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  G6PillButton(
+                    label: '결제하고 보관 맡기기',
+                    bg: G6Palette.lime,
+                    fg: G6Palette.onLime,
+                    onTap: () => demoGo(context, 'NStoreHome.dc.html'),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ],

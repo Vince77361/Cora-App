@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/ui/fine_print_notice.dart';
 import '../../offer_terms/presentation/offer_terms_text.dart';
 import '../../offer_terms/presentation/pages/review_send_page.dart' as real;
 import '../../offer_terms/presentation/widgets/delivery_date_sheet.dart';
 import '../demo_role.dart';
+import '../shared/demo_collab_rules.dart';
 import '../shared/demo_delivery.dart';
 import '../shared/demo_ui.dart';
 import 'g8_common.dart';
@@ -122,6 +124,13 @@ class ReviewSendPage extends StatelessWidget {
                     style: g8Text(12, pal.sub, height: 1.6),
                   ),
                 ),
+                // 11/23 회의(설계 7.1): 안내 아래 협업 면책 한 줄. 실제 앱처럼 가게 오퍼 쪽(사장님의 오퍼, 크리에이터의
+                // 내 방식으로 제안)에만 두고, 문구가 가게 방문·체험 이야기라 브랜드 제안에는 두지 않는다.
+                if (!brand)
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(24, 8, 24, 0),
+                    child: FinePrintNotice(DemoCollabRules.disclaimer),
+                  ),
               ],
             ),
           ),

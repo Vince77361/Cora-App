@@ -4,6 +4,7 @@ import '../../collaboration/domain/collaboration.dart'
     show Delivery, DeliveryStatus;
 import '../../collaboration/presentation/collaboration_text.dart';
 import '../demo_role.dart';
+import '../shared/demo_collab_rules.dart';
 import '../shared/demo_delivery.dart';
 import '../shared/demo_ui.dart';
 import 'g4_style.dart';
@@ -18,23 +19,28 @@ class EscrowPage extends StatefulWidget {
   static const _shield =
       '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path></svg>';
 
+  /// `방문하고 촬영하기` 아래 글. 11/23 회의(설계 7.2): 예약이 필요한 가게면 실제 앱 A7처럼 예약 안내가 위, 식사권
+  /// 안내(캔버스 문구)가 아래다(실제 앱 `collaboration_text.dart`의 `_visitSubtitle`과 같은 순서).
+  static String _visit(bool reservation) =>
+      [if (reservation) reservationNoticeText, '식사권은 방문 때 보여주세요'].join('\n');
+
   // [제목, 부제, 상태]
   // A7은 이미 합의·결제가 끝난 협업의 고정된 이야기라 F2·F6에서 고른 날짜가 아니라 합의 납품일
   // (DemoDelivery)을 보인다. 기한 글은 실제 앱의 `dueLabel`로 만들어 캔버스의 "11월 23일까지"와 같다.
-  static final _rows = [
+  static List<List<String>> _rows(bool reservation) => [
     ['오퍼 수락', '11월 10일', 'done'],
     ['가게 결제 완료', 'Cora가 금액을 보관해요', 'done'],
-    ['방문하고 촬영하기', '식사권은 방문 때 보여주세요', 'now'],
+    ['방문하고 촬영하기', _visit(reservation), 'now'],
     ['콘텐츠 올리고 링크 제출', dueLabel(DemoDelivery.submitDueAt), 'todo'],
     ['7일간 조회수 집계 후 지급', '최대 6만 원', 'todo'],
   ];
 
   /// 링크를 낸 뒤. 11/23 회의(설계 4.6): 제출 단계 아래 기한 글을 납품 확인 상태 글이 대신한다. 글은 실제 앱 A7의
   /// `deliveryStateLabel`(사장님 확인을 기다려요 · {M월 D일 HH시} 자동 확인)이다.
-  static final _submittedRows = [
+  static List<List<String>> _submittedRows(bool reservation) => [
     ['오퍼 수락', '11월 10일', 'done'],
     ['가게 결제 완료', 'Cora가 금액을 보관해요', 'done'],
-    ['방문하고 촬영하기', '식사권은 방문 때 보여주세요', 'done'],
+    ['방문하고 촬영하기', _visit(reservation), 'done'],
     [
       '콘텐츠 올리고 링크 제출',
       deliveryStateLabel(
@@ -56,9 +62,17 @@ class _EscrowPageState extends State<EscrowPage> {
   bool _submitted = false;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    // A3에서 사장님이 예약 필수를 끄면 방문 단계의 예약 안내가 사라진다.
+    valueListenable: demoReservationRequired,
+    builder: (context, reservation, _) => _page(context, reservation),
+  );
+
+  Widget _page(BuildContext context, bool reservation) {
     final c = G4Colors.of(context);
-    final rows = _submitted ? EscrowPage._submittedRows : EscrowPage._rows;
+    final rows = _submitted
+        ? EscrowPage._submittedRows(reservation)
+        : EscrowPage._rows(reservation);
     return DemoFrame(
       background: c.bg,
       children: [
