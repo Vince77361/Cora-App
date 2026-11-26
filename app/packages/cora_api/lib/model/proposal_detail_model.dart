@@ -26,6 +26,8 @@ class ProposalDetailModel {
     required this.needsInstagram,
     required this.offerId,
     required this.previous,
+    required this.seenAt,
+    required this.seenByCounterpart,
     required this.status,
     required this.store,
   });
@@ -63,6 +65,12 @@ class ProposalDetailModel {
   /// 바로 앞 판본. 첫 판본이면 null.
   OfferVersionModel? previous;
 
+  /// 받는 쪽이 최신 판본을 처음 본 시각(ISO 8601). seenByCounterpart가 false면 null.
+  DateTime? seenAt;
+
+  /// 받는 쪽이 최신 판본을 봤으면 true(\"상대가 봤어요\"). 최신 판본을 쓴 쪽에게만 값이 있고, 받는 쪽에게는 늘 false다. 새 판본이 나오면 다시 false가 된다.
+  bool seenByCounterpart;
+
   /// 내가 보는 상태. 크리에이터가 방금 거절해 되돌릴 수 있는 동안 사장님에게는 WAITING이다.
   OfferView status;
 
@@ -85,6 +93,8 @@ class ProposalDetailModel {
           other.needsInstagram == needsInstagram &&
           other.offerId == offerId &&
           other.previous == previous &&
+          other.seenAt == seenAt &&
+          other.seenByCounterpart == seenByCounterpart &&
           other.status == status &&
           other.store == store;
 
@@ -104,12 +114,14 @@ class ProposalDetailModel {
       (needsInstagram.hashCode) +
       (offerId.hashCode) +
       (previous == null ? 0 : previous!.hashCode) +
+      (seenAt == null ? 0 : seenAt!.hashCode) +
+      (seenByCounterpart.hashCode) +
       (status.hashCode) +
       (store.hashCode);
 
   @override
   String toString() =>
-      'ProposalDetailModel[changed=$changed, collaborationId=$collaborationId, counterpart=$counterpart, endKind=$endKind, endReason=$endReason, expiresAt=$expiresAt, feeRate=$feeRate, group=$group, latest=$latest, myParty=$myParty, needsInstagram=$needsInstagram, offerId=$offerId, previous=$previous, status=$status, store=$store]';
+      'ProposalDetailModel[changed=$changed, collaborationId=$collaborationId, counterpart=$counterpart, endKind=$endKind, endReason=$endReason, expiresAt=$expiresAt, feeRate=$feeRate, group=$group, latest=$latest, myParty=$myParty, needsInstagram=$needsInstagram, offerId=$offerId, previous=$previous, seenAt=$seenAt, seenByCounterpart=$seenByCounterpart, status=$status, store=$store]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -142,6 +154,12 @@ class ProposalDetailModel {
     } else {
       json[r'previous'] = null;
     }
+    if (this.seenAt != null) {
+      json[r'seenAt'] = this.seenAt!.toUtc().toIso8601String();
+    } else {
+      json[r'seenAt'] = null;
+    }
+    json[r'seenByCounterpart'] = this.seenByCounterpart;
     json[r'status'] = this.status;
     json[r'store'] = this.store;
     return json;
@@ -202,6 +220,12 @@ class ProposalDetailModel {
             'Required key "ProposalDetailModel[offerId]" has a null value in JSON.');
         assert(json.containsKey(r'previous'),
             'Required key "ProposalDetailModel[previous]" is missing from JSON.');
+        assert(json.containsKey(r'seenAt'),
+            'Required key "ProposalDetailModel[seenAt]" is missing from JSON.');
+        assert(json.containsKey(r'seenByCounterpart'),
+            'Required key "ProposalDetailModel[seenByCounterpart]" is missing from JSON.');
+        assert(json[r'seenByCounterpart'] != null,
+            'Required key "ProposalDetailModel[seenByCounterpart]" has a null value in JSON.');
         assert(json.containsKey(r'status'),
             'Required key "ProposalDetailModel[status]" is missing from JSON.');
         assert(json[r'status'] != null,
@@ -231,6 +255,8 @@ class ProposalDetailModel {
         needsInstagram: mapValueOfType<bool>(json, r'needsInstagram')!,
         offerId: mapValueOfType<String>(json, r'offerId')!,
         previous: OfferVersionModel.fromJson(json[r'previous']),
+        seenAt: mapDateTime(json, r'seenAt', r''),
+        seenByCounterpart: mapValueOfType<bool>(json, r'seenByCounterpart')!,
         status: OfferView.fromJson(json[r'status'])!,
         store: ProposalStoreModel.fromJson(json[r'store'])!,
       );
@@ -302,6 +328,8 @@ class ProposalDetailModel {
     'needsInstagram',
     'offerId',
     'previous',
+    'seenAt',
+    'seenByCounterpart',
     'status',
     'store',
   };

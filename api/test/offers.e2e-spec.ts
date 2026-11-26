@@ -68,6 +68,8 @@ interface SentBody {
   view: string;
   paymentDaysLeft: number | null;
   sentAt: string;
+  seenByCounterpart: boolean;
+  seenAt: string | null;
 }
 interface ReceivedBody {
   id: string;
@@ -1219,6 +1221,31 @@ describe('offers', () => {
         data: { userId: OTHER, displayName: '하루 한 컵', ...REGION },
       });
       offerId = (await seedOffer(storeId, OTHER)).id;
+    });
+
+    // 사장님 홈의 보낸 오퍼 줄에도 "상대가 봤어요"가 같은 값으로 실린다(설계 6장).
+    it('shows the store owner on the sent list that the creator saw the latest version', async () => {
+      const sentRow = async () =>
+        ((await sentList().expect(200)).body as SentBody[]).find(
+          (row) => row.id === offerId,
+        );
+      expect(await sentRow()).toMatchObject({
+        seenByCounterpart: false,
+        seenAt: null,
+      });
+
+      await post(authB, `/offers/${offerId}/seen`, { version: 1 }).expect(204);
+      expect(await sentRow()).toMatchObject({
+        seenByCounterpart: true,
+        seenAt: T0.toISOString(),
+      });
+
+      // 크리에이터가 판본 2를 내면 사장님이 받는 쪽이 되어 표시가 사라진다.
+      await propose(authB, offerId).expect(201);
+      expect(await sentRow()).toMatchObject({
+        seenByCounterpart: false,
+        seenAt: null,
+      });
     });
 
     it('lets the creator answer a store offer with version 2 and passes the turn to the store', async () => {

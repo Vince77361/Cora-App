@@ -223,3 +223,30 @@ export function isCounter(
 ): boolean {
   return latest.number >= 2 && latest.authorParty !== me;
 }
+
+// 오퍼에서 "상대가 봤어요"를 정하는 필드만. Prisma Offer 행이 그대로 들어간다.
+export interface SeenState {
+  turn: OfferParty;
+  latestVersion: number;
+  seenVersion: number | null;
+  seenAt: Date | null;
+}
+
+export interface SeenMark {
+  seenByCounterpart: boolean;
+  seenAt: string | null;
+}
+
+// "상대가 봤어요"는 최신 판본을 쓴 쪽(차례가 아닌 쪽)에게만, 받는 쪽이 그 판본을 봤을 때만 보인다(설계 R15).
+// 새 판본이 나오면 latestVersion이 올라가 seenVersion과 달라지므로 따로 지우지 않아도 사라진다.
+export function seenMarkFor(offer: SeenState, me: OfferParty): SeenMark {
+  const sender = offer.turn !== me;
+  if (
+    sender &&
+    offer.seenVersion === offer.latestVersion &&
+    offer.seenAt !== null
+  ) {
+    return { seenByCounterpart: true, seenAt: offer.seenAt.toISOString() };
+  }
+  return { seenByCounterpart: false, seenAt: null };
+}

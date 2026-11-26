@@ -12,6 +12,7 @@ import {
   partyOf,
   proposalExtras,
   proposalGroup,
+  seenMarkFor,
   turnAfter,
   versionModelOf,
 } from './proposal-rules';
@@ -359,5 +360,42 @@ describe('isCounter', () => {
     expect(isCounter({ number: 1, authorParty: 'STORE' }, 'CREATOR')).toBe(
       false,
     );
+  });
+});
+
+describe('seenMarkFor', () => {
+  const SEEN_AT = new Date('2026-12-01T03:04:05.000Z');
+  // 판본 2를 크리에이터가 써서 차례는 사장님이다.
+  const offer = (over: { seenVersion?: number | null } = {}) => ({
+    turn: 'STORE' as const,
+    latestVersion: 2,
+    seenVersion: 2,
+    seenAt: SEEN_AT,
+    ...over,
+  });
+
+  it('tells the author of the latest version that the other side saw it', () => {
+    expect(seenMarkFor(offer(), 'CREATOR')).toEqual({
+      seenByCounterpart: true,
+      seenAt: '2026-12-01T03:04:05.000Z',
+    });
+  });
+
+  it('never shows the mark to the side whose turn it is', () => {
+    expect(seenMarkFor(offer(), 'STORE')).toEqual({
+      seenByCounterpart: false,
+      seenAt: null,
+    });
+  });
+
+  it('drops the mark when the seen version is not the latest one', () => {
+    expect(seenMarkFor(offer({ seenVersion: 1 }), 'CREATOR')).toEqual({
+      seenByCounterpart: false,
+      seenAt: null,
+    });
+    expect(seenMarkFor(offer({ seenVersion: null }), 'CREATOR')).toEqual({
+      seenByCounterpart: false,
+      seenAt: null,
+    });
   });
 });

@@ -12,7 +12,7 @@ import {
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
 import { FakeClock } from './support/fake-clock';
-import { OTHER, USER_A } from './support/fake-token-verifier';
+import { OTHER, STRANGER, USER_A } from './support/fake-token-verifier';
 
 const auth = { Authorization: 'Bearer user-a' };
 const T0 = new Date('2026-12-01T00:00:00.000Z');
@@ -40,6 +40,8 @@ interface RowBody {
   endKind: 'AGREED' | 'ENDED' | 'EXPIRED' | null;
   endReason: string | null;
   collaborationId: string | null;
+  seenByCounterpart: boolean;
+  seenAt: string | null;
 }
 interface VersionBody {
   number: number;
@@ -71,6 +73,8 @@ interface DetailBody {
   endKind: string | null;
   endReason: string | null;
   collaborationId: string | null;
+  seenByCounterpart: boolean;
+  seenAt: string | null;
 }
 
 describe('proposals', () => {
@@ -748,6 +752,178 @@ describe('proposals', () => {
       const store = await seedOtherStore();
       const foreign = await seedOffer(store, await seedCreator());
       await detail(foreign.id).expect(404);
+    });
+  });
+  // 받는 쪽이 최신 판본을 열면 보낸 쪽에게 "상대가 봤어요"가 보인다(설계 6장, R15).
+  // 사장님은 user-a, 크리에이터는 user-b, 제3자는 user-c다.
+  describe('seen by the counterpart', () => {
+    const authB = { Authorization: 'Bearer user-b' };
+    const authC = { Authorization: 'Bearer user-c' };
+    let storeId: string;
+
+    const markSeen = (
+      headers: Record<string, string>,
+      id: string,
+      body: Record<string, unknown>,
+    ) => request(server).post(`/offers/${id}/seen`).set(headers).send(body);
+    const seenOf = async (id: string) => {
+      const row = await prisma.offer.findUniqueOrThrow({ where: { id } });
+      return { seenVersion: row.seenVersion, seenAt: row.seenAt };
+    };
+    const detailAs = async (
+      headers: Record<string, string>,
+      id: string,
+    ): Promise<DetailBody> =>
+      (await request(server).get(`/offers/${id}`).set(headers).expect(200))
+        .body as DetailBody;
+    const rowAs = async (
+      headers: Record<string, string>,
+      id: string,
+    ): Promise<RowBody | undefined> =>
+      (
+        (
+          await request(server)
+            .get('/offers/proposals?tab=active')
+            .set(headers)
+            .expect(200)
+        ).body as RowBody[]
+      ).find((row) => row.offerId === id);
+    const NOT_SEEN = { seenByCounterpart: false, seenAt: null };
+
+    beforeEach(async () => {
+      storeId = await seedMyStore();
+      await prisma.user.create({ data: { id: OTHER, role: 'CREATOR' } });
+      await prisma.creatorProfile.create({
+        data: { userId: OTHER, displayName: '하루 한 컵', ...REGION },
+      });
+    });
+
+    it('marks the latest version as seen when the recipient opens it', async () => {
+      const offer = await seedOffer(storeId, OTHER);
+      // 상세를 읽는 것(GET)만으로는 기록하지 않는다.
+      await detailAs(authB, offer.id);
+      await rowAs(authB, offer.id);
+      expect(await seenOf(offer.id)).toEqual({
+        seenVersion: null,
+        seenAt: null,
+      });
+
+      const res = await markSeen(authB, offer.id, { version: 1 }).expect(204);
+      expect(res.text).toBe('');
+      expect(await seenOf(offer.id)).toEqual({ seenVersion: 1, seenAt: T0 });
+
+      // 같은 판본을 다시 봐도 처음 본 시각을 지킨다.
+      clock.advance(HOUR);
+      await markSeen(authB, offer.id, { version: 1 }).expect(204);
+      expect(await seenOf(offer.id)).toEqual({ seenVersion: 1, seenAt: T0 });
+    });
+
+    it('ignores a seen call from the author of the latest version', async () => {
+      const offer = await seedOffer(storeId, OTHER);
+      await markSeen(auth, offer.id, { version: 1 }).expect(204);
+      expect(await seenOf(offer.id)).toEqual({
+        seenVersion: null,
+        seenAt: null,
+      });
+      expect(await detailAs(auth, offer.id)).toMatchObject(NOT_SEEN);
+    });
+
+    it('ignores a seen call for an older version', async () => {
+      const offer = await seedOffer(storeId, OTHER);
+      await addVersion(prisma, offer.id, 'CREATOR', { fixedCash: 30000 });
+      // 판본 2는 크리에이터가 써서 사장님이 받는 쪽이다. 앞 판본이나 없는 판본 번호는 기록하지 않는다.
+      await markSeen(auth, offer.id, { version: 1 }).expect(204);
+      await markSeen(auth, offer.id, { version: 3 }).expect(204);
+      expect(await seenOf(offer.id)).toEqual({
+        seenVersion: null,
+        seenAt: null,
+      });
+      await markSeen(auth, offer.id, { version: 2 }).expect(204);
+      expect(await seenOf(offer.id)).toEqual({ seenVersion: 2, seenAt: T0 });
+    });
+
+    it('ignores a seen call on a proposal that is no longer open', async () => {
+      const accepted = await seedOffer(storeId, OTHER, {
+        status: 'ACCEPTED',
+        acceptedAt: T0,
+      });
+      // 같은 쌍에 열린 오퍼는 하나라 기한이 지난 오퍼는 다른 가게의 것이다. user-b는 두 오퍼 모두 받는 쪽이다.
+      const expired = await seedOffer(await seedOtherStore(), OTHER, {
+        expiresAt: new Date(T0.getTime() - HOUR),
+      });
+      await markSeen(authB, accepted.id, { version: 1 }).expect(204);
+      await markSeen(authB, expired.id, { version: 1 }).expect(204);
+      for (const id of [accepted.id, expired.id]) {
+        expect(await seenOf(id)).toEqual({ seenVersion: null, seenAt: null });
+      }
+    });
+
+    it('shows the sender that the other side saw the latest version', async () => {
+      const offer = await seedOffer(storeId, OTHER);
+      expect(await rowAs(auth, offer.id)).toMatchObject(NOT_SEEN);
+      expect(await detailAs(auth, offer.id)).toMatchObject(NOT_SEEN);
+
+      await markSeen(authB, offer.id, { version: 1 }).expect(204);
+
+      const seen = { seenByCounterpart: true, seenAt: T0.toISOString() };
+      expect(await rowAs(auth, offer.id)).toMatchObject(seen);
+      expect(await detailAs(auth, offer.id)).toMatchObject(seen);
+      // 받는 쪽에게는 보이지 않는다.
+      expect(await rowAs(authB, offer.id)).toMatchObject(NOT_SEEN);
+      expect(await detailAs(authB, offer.id)).toMatchObject(NOT_SEEN);
+    });
+
+    it('clears the seen mark when a new version is sent', async () => {
+      const offer = await seedOffer(storeId, OTHER);
+      await markSeen(authB, offer.id, { version: 1 }).expect(204);
+      expect(await detailAs(auth, offer.id)).toMatchObject({
+        seenByCounterpart: true,
+      });
+
+      // 크리에이터가 판본 2를 내면 판본 1의 읽음은 누구에게도 보이지 않는다.
+      await request(server)
+        .post(`/offers/${offer.id}/versions`)
+        .set(authB)
+        .send({ format: 'REELS', reward: { voucher: {}, fixedCash: 30000 } })
+        .expect(201);
+      expect(await detailAs(auth, offer.id)).toMatchObject(NOT_SEEN);
+      expect(await detailAs(authB, offer.id)).toMatchObject(NOT_SEEN);
+      expect(await rowAs(authB, offer.id)).toMatchObject(NOT_SEEN);
+
+      clock.advance(HOUR);
+      await markSeen(auth, offer.id, { version: 2 }).expect(204);
+      expect(await detailAs(authB, offer.id)).toMatchObject({
+        seenByCounterpart: true,
+        seenAt: new Date(T0.getTime() + HOUR).toISOString(),
+      });
+      expect(await detailAs(auth, offer.id)).toMatchObject(NOT_SEEN);
+    });
+
+    it('returns 404 for a stranger', async () => {
+      await prisma.user.create({ data: { id: STRANGER, role: 'CREATOR' } });
+      const offer = await seedOffer(storeId, OTHER);
+      const res = await markSeen(authC, offer.id, { version: 1 }).expect(404);
+      expect((res.body as { error: { code: string } }).error.code).toBe(
+        'NOT_FOUND',
+      );
+      await markSeen(authC, randomUUID(), { version: 1 }).expect(404);
+      await markSeen(authC, 'not-a-uuid', { version: 1 }).expect(404);
+      expect(await seenOf(offer.id)).toEqual({
+        seenVersion: null,
+        seenAt: null,
+      });
+    });
+
+    it('rejects a missing token or a bad version', async () => {
+      const offer = await seedOffer(storeId, OTHER);
+      await request(server)
+        .post(`/offers/${offer.id}/seen`)
+        .send({ version: 1 })
+        .expect(401);
+      await markSeen(authB, offer.id, {}).expect(400);
+      await markSeen(authB, offer.id, { version: 0 }).expect(400);
+      await markSeen(authB, offer.id, { version: 1.5 }).expect(400);
+      await markSeen(authB, offer.id, { version: '1' }).expect(400);
     });
   });
 });

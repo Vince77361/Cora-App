@@ -95,6 +95,8 @@ void main() {
             needsInstagram: false,
             offerId: 'o1',
             previous: _versionModel(1, null),
+            seenAt: null,
+            seenByCounterpart: false,
             status: api.OfferView.WAITING,
             store: api.ProposalStoreModel(
               id: 's1',

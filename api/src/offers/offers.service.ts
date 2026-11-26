@@ -59,6 +59,8 @@ import {
   endStatusOf,
   partyOf,
   proposalExtras,
+  proposalGroup,
+  seenMarkFor,
   termsOfVersion,
   versionModelOf,
 } from './proposal-rules';
@@ -936,6 +938,21 @@ export class OffersService {
     await this.settle(row, this.clock.now());
   }
 
+  // 받는 쪽이 제안 상세에서 최신 판본을 봤다(설계 6장, R15). 당사자가 아니면 없는 오퍼와 같게 404이고, 당사자에게는 늘 조용히 끝난다.
+  // 기록은 제안함과 같은 차례 판정(proposalGroup)에서 "내 차례"인 열린 오퍼의 최신 판본일 때만이다. 앱이 늦게 불러
+  // 그사이 새 판본이 나왔거나 끝났으면 기록할 것이 없을 뿐 실패가 아니다. 역할은 보지 않는다: 읽음 표시는 조건을 바꾸지 않는다.
+  async markSeen(userId: string, id: string, version: number): Promise<void> {
+    const row = UUID.test(id) ? await this.offers.findById(id) : null;
+    const card = row ? await this.stores.getPartyCard(row.storeId) : null;
+    const party = row && card ? partyOf(row, userId, card.ownerId) : null;
+    if (!row || !card || !party) throw this.notFound();
+    const now = this.clock.now();
+    if (proposalGroup(row, party, now) !== 'MY_TURN') return;
+    if (row.latestVersion !== version) return;
+    // 읽은 뒤의 경쟁(새 판본·수락·기한)은 조건부 갱신이 다시 걸러 0행이 된다.
+    await this.offers.markSeen(row.id, party, version, now);
+  }
+
   // 거절은 누르는 즉시 저장한다. 연결된 지원과 제안 단계 방은 30초가 지나 확정된 뒤(거절 알림 작업, 목록을 읽을 때) 닫는다:
   // 되돌릴 수 있는 동안은 사장님에게 거절이 보이지 않아야 해서 방도 그동안 열어 둔다.
   async decline(userId: string, id: string): Promise<ReceivedOfferModel> {
@@ -1429,6 +1446,7 @@ export class OffersService {
       view: viewForStore(row, now),
       paymentDaysLeft: paymentDaysLeft(row, now),
       sentAt: row.createdAt.toISOString(),
+      ...seenMarkFor(row, 'STORE'),
     };
   }
 

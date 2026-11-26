@@ -4329,6 +4329,19 @@
         ],
         "type": "object"
       },
+      "MarkSeenDto": {
+        "properties": {
+          "version": {
+            "description": "화면에 보인 판본 번호. 최신 판본이 아니면 기록하지 않고 조용히 넘어간다.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
       "MatchReason": {
         "description": "크리에이터의 협업 원칙과 겹치는 규칙. 많을수록 잘 맞는다.",
         "enum": [
@@ -5775,6 +5788,16 @@
             "nullable": true,
             "type": "object"
           },
+          "seenAt": {
+            "description": "받는 쪽이 최신 판본을 처음 본 시각(ISO 8601). seenByCounterpart가 false면 null.",
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "seenByCounterpart": {
+            "description": "받는 쪽이 최신 판본을 봤으면 true(\"상대가 봤어요\"). 최신 판본을 쓴 쪽에게만 값이 있고, 받는 쪽에게는 늘 false다. 새 판본이 나오면 다시 false가 된다.",
+            "type": "boolean"
+          },
           "status": {
             "allOf": [
               {
@@ -5802,7 +5825,9 @@
           "expiresAt",
           "endKind",
           "endReason",
-          "collaborationId"
+          "collaborationId",
+          "seenByCounterpart",
+          "seenAt"
         ],
         "type": "object"
       },
@@ -6085,6 +6110,16 @@
           "pieces": {
             "type": "integer"
           },
+          "seenAt": {
+            "description": "받는 쪽이 최신 판본을 처음 본 시각(ISO 8601). seenByCounterpart가 false면 null.",
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "seenByCounterpart": {
+            "description": "받는 쪽이 최신 판본을 봤으면 true(\"상대가 봤어요\"). 최신 판본을 쓴 쪽에게만 값이 있고, 받는 쪽에게는 늘 false다. 새 판본이 나오면 다시 false가 된다.",
+            "type": "boolean"
+          },
           "version": {
             "description": "최신 판본의 번호.",
             "type": "integer"
@@ -6101,7 +6136,9 @@
           "daysLeft",
           "endKind",
           "endReason",
-          "collaborationId"
+          "collaborationId",
+          "seenByCounterpart",
+          "seenAt"
         ],
         "type": "object"
       },
@@ -6887,6 +6924,16 @@
             "nullable": true,
             "type": "integer"
           },
+          "seenAt": {
+            "description": "받는 쪽이 최신 판본을 처음 본 시각(ISO 8601). seenByCounterpart가 false면 null.",
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "seenByCounterpart": {
+            "description": "받는 쪽이 최신 판본을 봤으면 true(\"상대가 봤어요\"). 최신 판본을 쓴 쪽에게만 값이 있고, 받는 쪽에게는 늘 false다. 새 판본이 나오면 다시 false가 된다.",
+            "type": "boolean"
+          },
           "sentAt": {
             "description": "보낸 시각(ISO 8601).",
             "format": "date-time",
@@ -6917,7 +6964,9 @@
           "myTurn",
           "view",
           "paymentDaysLeft",
-          "sentAt"
+          "sentAt",
+          "seenByCounterpart",
+          "seenAt"
         ],
         "type": "object"
       },
@@ -12801,6 +12850,46 @@
                 }
               }
             },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "Offers"
+        ]
+      }
+    },
+    "/offers/{id}/seen": {
+      "post": {
+        "description": "받는 쪽이 제안 상세에서 최신 판본을 화면에 띄웠을 때 부른다(\"상대가 봤어요\"). 당사자가 아니면 404. 당사자에게는 늘 204이고, 내 차례인 열린 제안의 최신 판본일 때만 기록한다(그 밖에는 조용히 무시).",
+        "operationId": "markOfferSeen",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkSeenDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
             "description": ""
           }
         },

@@ -26,6 +26,7 @@ import {
   isCounter,
   partyOf,
   proposalGroup,
+  seenMarkFor,
   termsOfVersion,
   versionModelOf,
 } from './proposal-rules';
@@ -90,6 +91,7 @@ export class ProposalsService {
           endKind: group === 'ENDED' ? endKind(offer, now) : null,
           endReason: group === 'ENDED' ? endReasonSeenBy(offer, party) : null,
           collaborationId: collaborationIds.get(offer.id) ?? null,
+          ...seenMarkFor(offer, party),
         },
       });
     }
@@ -165,6 +167,7 @@ export class ProposalsService {
       endKind: group === 'ENDED' ? endKind(row, now) : null,
       endReason: group === 'ENDED' ? endReasonSeenBy(row, party) : null,
       collaborationId: collaboration?.id ?? null,
+      ...seenMarkFor(row, party),
     };
   }
 

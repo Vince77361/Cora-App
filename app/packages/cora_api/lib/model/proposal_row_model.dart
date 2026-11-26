@@ -23,6 +23,8 @@ class ProposalRowModel {
     required this.group,
     required this.offerId,
     required this.pieces,
+    required this.seenAt,
+    required this.seenByCounterpart,
     required this.version,
   });
 
@@ -52,6 +54,12 @@ class ProposalRowModel {
 
   int pieces;
 
+  /// 받는 쪽이 최신 판본을 처음 본 시각(ISO 8601). seenByCounterpart가 false면 null.
+  DateTime? seenAt;
+
+  /// 받는 쪽이 최신 판본을 봤으면 true(\"상대가 봤어요\"). 최신 판본을 쓴 쪽에게만 값이 있고, 받는 쪽에게는 늘 false다. 새 판본이 나오면 다시 false가 된다.
+  bool seenByCounterpart;
+
   /// 최신 판본의 번호.
   int version;
 
@@ -69,6 +77,8 @@ class ProposalRowModel {
           other.group == group &&
           other.offerId == offerId &&
           other.pieces == pieces &&
+          other.seenAt == seenAt &&
+          other.seenByCounterpart == seenByCounterpart &&
           other.version == version;
 
   @override
@@ -84,11 +94,13 @@ class ProposalRowModel {
       (group.hashCode) +
       (offerId.hashCode) +
       (pieces.hashCode) +
+      (seenAt == null ? 0 : seenAt!.hashCode) +
+      (seenByCounterpart.hashCode) +
       (version.hashCode);
 
   @override
   String toString() =>
-      'ProposalRowModel[collaborationId=$collaborationId, counter=$counter, counterpart=$counterpart, daysLeft=$daysLeft, endKind=$endKind, endReason=$endReason, format=$format, group=$group, offerId=$offerId, pieces=$pieces, version=$version]';
+      'ProposalRowModel[collaborationId=$collaborationId, counter=$counter, counterpart=$counterpart, daysLeft=$daysLeft, endKind=$endKind, endReason=$endReason, format=$format, group=$group, offerId=$offerId, pieces=$pieces, seenAt=$seenAt, seenByCounterpart=$seenByCounterpart, version=$version]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -118,6 +130,12 @@ class ProposalRowModel {
     json[r'group'] = this.group;
     json[r'offerId'] = this.offerId;
     json[r'pieces'] = this.pieces;
+    if (this.seenAt != null) {
+      json[r'seenAt'] = this.seenAt!.toUtc().toIso8601String();
+    } else {
+      json[r'seenAt'] = null;
+    }
+    json[r'seenByCounterpart'] = this.seenByCounterpart;
     json[r'version'] = this.version;
     return json;
   }
@@ -165,6 +183,12 @@ class ProposalRowModel {
             'Required key "ProposalRowModel[pieces]" is missing from JSON.');
         assert(json[r'pieces'] != null,
             'Required key "ProposalRowModel[pieces]" has a null value in JSON.');
+        assert(json.containsKey(r'seenAt'),
+            'Required key "ProposalRowModel[seenAt]" is missing from JSON.');
+        assert(json.containsKey(r'seenByCounterpart'),
+            'Required key "ProposalRowModel[seenByCounterpart]" is missing from JSON.');
+        assert(json[r'seenByCounterpart'] != null,
+            'Required key "ProposalRowModel[seenByCounterpart]" has a null value in JSON.');
         assert(json.containsKey(r'version'),
             'Required key "ProposalRowModel[version]" is missing from JSON.');
         assert(json[r'version'] != null,
@@ -183,6 +207,8 @@ class ProposalRowModel {
         group: ProposalGroup.fromJson(json[r'group'])!,
         offerId: mapValueOfType<String>(json, r'offerId')!,
         pieces: mapValueOfType<int>(json, r'pieces')!,
+        seenAt: mapDateTime(json, r'seenAt', r''),
+        seenByCounterpart: mapValueOfType<bool>(json, r'seenByCounterpart')!,
         version: mapValueOfType<int>(json, r'version')!,
       );
     }
@@ -250,6 +276,8 @@ class ProposalRowModel {
     'group',
     'offerId',
     'pieces',
+    'seenAt',
+    'seenByCounterpart',
     'version',
   };
 }

@@ -10,6 +10,7 @@ import {
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
 } from '@nestjs/swagger';
@@ -18,6 +19,7 @@ import type { AuthUser } from '../auth/current-user.decorator';
 import { AcceptOfferDto } from './dto/accept-offer.dto';
 import { EndedOfferModel } from './dto/ended-offer.model';
 import { EndOfferDto } from './dto/end-offer.dto';
+import { MarkSeenDto } from './dto/mark-seen.dto';
 import { OfferConversationModel } from './dto/offer-conversation.model';
 import { OfferVersionModel } from './dto/offer-version.model';
 import { ProposeVersionDto } from './dto/propose-version.dto';
@@ -157,6 +159,22 @@ export class OffersController {
     @Param('id') id: string,
   ): Promise<OfferConversationModel> {
     return this.offers.openConversation(user.userId, id);
+  }
+
+  @Post('offers/:id/seen')
+  @HttpCode(204)
+  @ApiOperation({
+    operationId: 'markOfferSeen',
+    description:
+      '받는 쪽이 제안 상세에서 최신 판본을 화면에 띄웠을 때 부른다("상대가 봤어요"). 당사자가 아니면 404. 당사자에게는 늘 204이고, 내 차례인 열린 제안의 최신 판본일 때만 기록한다(그 밖에는 조용히 무시).',
+  })
+  @ApiNoContentResponse()
+  async markSeen(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: MarkSeenDto,
+  ): Promise<void> {
+    await this.offers.markSeen(user.userId, id, dto.version);
   }
 
   @Post('offers/:id/undo-decline')

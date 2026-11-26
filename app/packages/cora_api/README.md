@@ -150,6 +150,7 @@ Class | Method | HTTP request | Description
 *OffersApi* | [**getMyStoreSummary**](doc//OffersApi.md#getmystoresummary) | **GET** /stores/me/summary | 
 *OffersApi* | [**listReceivedOffers**](doc//OffersApi.md#listreceivedoffers) | **GET** /offers/received | 
 *OffersApi* | [**listSentOffers**](doc//OffersApi.md#listsentoffers) | **GET** /offers/sent | 
+*OffersApi* | [**markOfferSeen**](doc//OffersApi.md#markofferseen) | **POST** /offers/{id}/seen | 
 *OffersApi* | [**openOfferConversation**](doc//OffersApi.md#openofferconversation) | **POST** /offers/{id}/conversation | 
 *OffersApi* | [**proposeOfferVersion**](doc//OffersApi.md#proposeofferversion) | **POST** /offers/{id}/versions | 
 *OffersApi* | [**proposeToStore**](doc//OffersApi.md#proposetostore) | **POST** /stores/{id}/proposals | 
@@ -349,6 +350,7 @@ Class | Method | HTTP request | Description
  - [ManualBranchDto](doc//ManualBranchDto.md)
  - [ManualStoreDto](doc//ManualStoreDto.md)
  - [MarkReadDto](doc//MarkReadDto.md)
+ - [MarkSeenDto](doc//MarkSeenDto.md)
  - [MatchReason](doc//MatchReason.md)
  - [MeModel](doc//MeModel.md)
  - [MessageCardModel](doc//MessageCardModel.md)

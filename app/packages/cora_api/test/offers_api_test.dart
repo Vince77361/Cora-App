@@ -67,6 +67,15 @@ void main() {
 
     //
     //
+    // 받는 쪽이 제안 상세에서 최신 판본을 화면에 띄웠을 때 부른다(\"상대가 봤어요\"). 당사자가 아니면 404. 당사자에게는 늘 204이고, 내 차례인 열린 제안의 최신 판본일 때만 기록한다(그 밖에는 조용히 무시).
+    //
+    //Future markOfferSeen(String id, MarkSeenDto markSeenDto) async
+    test('test markOfferSeen', () async {
+      // TODO
+    });
+
+    //
+    //
     // 제안 상세의 \"대화하기\". 이 오퍼의 대화방을 돌려준다(당사자만, 아니면 404). 몇 번 불러도 같은 방이다. 방이 없는 옛 오퍼면 이때 만들고, 이미 끝난 제안이면 읽기만 되는 닫힌 방으로 만든다.
     //
     //Future<OfferConversationModel> openOfferConversation(String id) async

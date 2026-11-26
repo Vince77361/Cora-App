@@ -88,6 +88,18 @@ void main() {
       // TODO
     });
 
+    // 받는 쪽이 최신 판본을 처음 본 시각(ISO 8601). seenByCounterpart가 false면 null.
+    // DateTime seenAt
+    test('to test the property `seenAt`', () async {
+      // TODO
+    });
+
+    // 받는 쪽이 최신 판본을 봤으면 true(\"상대가 봤어요\"). 최신 판본을 쓴 쪽에게만 값이 있고, 받는 쪽에게는 늘 false다. 새 판본이 나오면 다시 false가 된다.
+    // bool seenByCounterpart
+    test('to test the property `seenByCounterpart`', () async {
+      // TODO
+    });
+
     // 내가 보는 상태. 크리에이터가 방금 거절해 되돌릴 수 있는 동안 사장님에게는 WAITING이다.
     // OfferView status
     test('to test the property `status`', () async {

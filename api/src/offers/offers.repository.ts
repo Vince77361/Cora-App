@@ -422,6 +422,30 @@ export class OffersRepository {
     return count === 1;
   }
 
+  // 받는 쪽이 최신 판본을 봤다고 적는다. 열린 오퍼(SENT, 기한 전)이고 차례인 쪽(viewer)이며 번호가 최신일 때만이다.
+  // 읽은 뒤 새 판본이 나왔거나 끝났으면 0행이다. 이미 같은 판본을 봤으면 처음 본 시각을 지키려고 건드리지 않는다.
+  async markSeen(
+    id: string,
+    viewer: OfferParty,
+    version: number,
+    now: Date,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.offer.updateMany({
+      where: {
+        id,
+        status: 'SENT',
+        turn: viewer,
+        latestVersion: version,
+        expiresAt: { gt: now },
+        deletedAt: null,
+        // seen_version은 latest_version을 넘지 않으므로 "작거나 비어 있음"이 "아직 이 판본을 안 봄"이다.
+        OR: [{ seenVersion: null }, { seenVersion: { lt: version } }],
+      },
+      data: { seenVersion: version, seenAt: now },
+    });
+    return count === 1;
+  }
+
   // 되돌리기 시간(30초) 안의 거절만. 그사이 같은 쌍에 새 오퍼가 열렸으면 부분 유니크 위반이라 false.
   // 되돌리면 열린 제안이 되살아나므로 차단과 줄을 세우고(쌍 잠금), 두 사람 사이에 차단이 있으면 되살리지 않는다(false, 설계 R14).
   async undoDecline(

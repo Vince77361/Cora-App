@@ -18,6 +18,8 @@ class SentOfferModel {
     required this.id,
     required this.myTurn,
     required this.paymentDaysLeft,
+    required this.seenAt,
+    required this.seenByCounterpart,
     required this.sentAt,
     required this.terms,
     required this.version,
@@ -36,6 +38,12 @@ class SentOfferModel {
 
   /// 수락됐고 아직 결제 기한 전일 때 남은 날(올림). 아니면 null.
   int? paymentDaysLeft;
+
+  /// 받는 쪽이 최신 판본을 처음 본 시각(ISO 8601). seenByCounterpart가 false면 null.
+  DateTime? seenAt;
+
+  /// 받는 쪽이 최신 판본을 봤으면 true(\"상대가 봤어요\"). 최신 판본을 쓴 쪽에게만 값이 있고, 받는 쪽에게는 늘 false다. 새 판본이 나오면 다시 false가 된다.
+  bool seenByCounterpart;
 
   /// 보낸 시각(ISO 8601).
   DateTime sentAt;
@@ -57,6 +65,8 @@ class SentOfferModel {
           other.id == id &&
           other.myTurn == myTurn &&
           other.paymentDaysLeft == paymentDaysLeft &&
+          other.seenAt == seenAt &&
+          other.seenByCounterpart == seenByCounterpart &&
           other.sentAt == sentAt &&
           other.terms == terms &&
           other.version == version &&
@@ -70,6 +80,8 @@ class SentOfferModel {
       (id.hashCode) +
       (myTurn.hashCode) +
       (paymentDaysLeft == null ? 0 : paymentDaysLeft!.hashCode) +
+      (seenAt == null ? 0 : seenAt!.hashCode) +
+      (seenByCounterpart.hashCode) +
       (sentAt.hashCode) +
       (terms.hashCode) +
       (version.hashCode) +
@@ -77,7 +89,7 @@ class SentOfferModel {
 
   @override
   String toString() =>
-      'SentOfferModel[collaborationId=$collaborationId, creator=$creator, id=$id, myTurn=$myTurn, paymentDaysLeft=$paymentDaysLeft, sentAt=$sentAt, terms=$terms, version=$version, view=$view]';
+      'SentOfferModel[collaborationId=$collaborationId, creator=$creator, id=$id, myTurn=$myTurn, paymentDaysLeft=$paymentDaysLeft, seenAt=$seenAt, seenByCounterpart=$seenByCounterpart, sentAt=$sentAt, terms=$terms, version=$version, view=$view]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -94,6 +106,12 @@ class SentOfferModel {
     } else {
       json[r'paymentDaysLeft'] = null;
     }
+    if (this.seenAt != null) {
+      json[r'seenAt'] = this.seenAt!.toUtc().toIso8601String();
+    } else {
+      json[r'seenAt'] = null;
+    }
+    json[r'seenByCounterpart'] = this.seenByCounterpart;
     json[r'sentAt'] = this.sentAt.toUtc().toIso8601String();
     json[r'terms'] = this.terms;
     json[r'version'] = this.version;
@@ -128,6 +146,12 @@ class SentOfferModel {
             'Required key "SentOfferModel[myTurn]" has a null value in JSON.');
         assert(json.containsKey(r'paymentDaysLeft'),
             'Required key "SentOfferModel[paymentDaysLeft]" is missing from JSON.');
+        assert(json.containsKey(r'seenAt'),
+            'Required key "SentOfferModel[seenAt]" is missing from JSON.');
+        assert(json.containsKey(r'seenByCounterpart'),
+            'Required key "SentOfferModel[seenByCounterpart]" is missing from JSON.');
+        assert(json[r'seenByCounterpart'] != null,
+            'Required key "SentOfferModel[seenByCounterpart]" has a null value in JSON.');
         assert(json.containsKey(r'sentAt'),
             'Required key "SentOfferModel[sentAt]" is missing from JSON.');
         assert(json[r'sentAt'] != null,
@@ -153,6 +177,8 @@ class SentOfferModel {
         id: mapValueOfType<String>(json, r'id')!,
         myTurn: mapValueOfType<bool>(json, r'myTurn')!,
         paymentDaysLeft: mapValueOfType<int>(json, r'paymentDaysLeft'),
+        seenAt: mapDateTime(json, r'seenAt', r''),
+        seenByCounterpart: mapValueOfType<bool>(json, r'seenByCounterpart')!,
         sentAt: mapDateTime(json, r'sentAt', r'')!,
         terms: OfferTermsModel.fromJson(json[r'terms'])!,
         version: mapValueOfType<int>(json, r'version')!,
@@ -218,6 +244,8 @@ class SentOfferModel {
     'id',
     'myTurn',
     'paymentDaysLeft',
+    'seenAt',
+    'seenByCounterpart',
     'sentAt',
     'terms',
     'version',

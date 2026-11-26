@@ -162,6 +162,7 @@ doc/KeepNextActionModel.md
 doc/ManualBranchDto.md
 doc/ManualStoreDto.md
 doc/MarkReadDto.md
+doc/MarkSeenDto.md
 doc/MatchReason.md
 doc/MeModel.md
 doc/MessageCardModel.md
@@ -520,6 +521,7 @@ lib/model/keep_next_action_model.dart
 lib/model/manual_branch_dto.dart
 lib/model/manual_store_dto.dart
 lib/model/mark_read_dto.dart
+lib/model/mark_seen_dto.dart
 lib/model/match_reason.dart
 lib/model/me_model.dart
 lib/model/message_card_model.dart
@@ -830,6 +832,7 @@ test/keep_next_action_model_test.dart
 test/manual_branch_dto_test.dart
 test/manual_store_dto_test.dart
 test/mark_read_dto_test.dart
+test/mark_seen_dto_test.dart
 test/match_reason_test.dart
 test/me_model_test.dart
 test/message_card_model_test.dart

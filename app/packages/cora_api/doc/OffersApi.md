@@ -16,6 +16,7 @@ Method | HTTP request | Description
 [**getMyStoreSummary**](OffersApi.md#getmystoresummary) | **GET** /stores/me/summary | 
 [**listReceivedOffers**](OffersApi.md#listreceivedoffers) | **GET** /offers/received | 
 [**listSentOffers**](OffersApi.md#listsentoffers) | **GET** /offers/sent | 
+[**markOfferSeen**](OffersApi.md#markofferseen) | **POST** /offers/{id}/seen | 
 [**openOfferConversation**](OffersApi.md#openofferconversation) | **POST** /offers/{id}/conversation | 
 [**proposeOfferVersion**](OffersApi.md#proposeofferversion) | **POST** /offers/{id}/versions | 
 [**proposeToStore**](OffersApi.md#proposetostore) | **POST** /stores/{id}/proposals | 
@@ -345,6 +346,56 @@ This endpoint does not need any parameter.
 
  - **Content-Type**: Not defined
  - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **markOfferSeen**
+> markOfferSeen(id, markSeenDto)
+
+
+
+받는 쪽이 제안 상세에서 최신 판본을 화면에 띄웠을 때 부른다(\"상대가 봤어요\"). 당사자가 아니면 404. 당사자에게는 늘 204이고, 내 차례인 열린 제안의 최신 판본일 때만 기록한다(그 밖에는 조용히 무시).
+
+### Example
+```dart
+import 'package:cora_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearer
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearer').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearer').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = OffersApi();
+final id = id_example; // String | 
+final markSeenDto = MarkSeenDto(); // MarkSeenDto | 
+
+try {
+    api_instance.markOfferSeen(id, markSeenDto);
+} catch (e) {
+    print('Exception when calling OffersApi->markOfferSeen: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+ **markSeenDto** | [**MarkSeenDto**](MarkSeenDto.md)|  | 
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: Not defined
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

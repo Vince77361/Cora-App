@@ -18,6 +18,8 @@ Name | Type | Description | Notes
 **group** | [**ProposalGroup**](ProposalGroup.md) | MY_TURN: 내가 응답할 차례. WAITING: 상대 대기. ENDED: 끝난 제안. | 
 **offerId** | **String** |  | 
 **pieces** | **int** |  | 
+**seenAt** | [**DateTime**](DateTime.md) | 받는 쪽이 최신 판본을 처음 본 시각(ISO 8601). seenByCounterpart가 false면 null. | 
+**seenByCounterpart** | **bool** | 받는 쪽이 최신 판본을 봤으면 true(\"상대가 봤어요\"). 최신 판본을 쓴 쪽에게만 값이 있고, 받는 쪽에게는 늘 false다. 새 판본이 나오면 다시 false가 된다. | 
 **version** | **int** | 최신 판본의 번호. | 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)

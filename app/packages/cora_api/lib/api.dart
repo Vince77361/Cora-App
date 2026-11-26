@@ -210,6 +210,7 @@ part 'model/keep_next_action_model.dart';
 part 'model/manual_branch_dto.dart';
 part 'model/manual_store_dto.dart';
 part 'model/mark_read_dto.dart';
+part 'model/mark_seen_dto.dart';
 part 'model/match_reason.dart';
 part 'model/me_model.dart';
 part 'model/message_card_model.dart';

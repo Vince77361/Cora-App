@@ -486,6 +486,8 @@ class ApiClient {
           return ManualStoreDto.fromJson(value);
         case 'MarkReadDto':
           return MarkReadDto.fromJson(value);
+        case 'MarkSeenDto':
+          return MarkSeenDto.fromJson(value);
         case 'MatchReason':
           return MatchReasonTypeTransformer().decode(value);
         case 'MeModel':
