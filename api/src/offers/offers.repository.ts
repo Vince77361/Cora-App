@@ -6,6 +6,7 @@ import {
   OfferVersion,
   Prisma,
 } from '@prisma/client';
+import { blockPairLockKey } from '../common/block-pair';
 import { PrismaService } from '../prisma/prisma.service';
 import { OfferTermsModel } from '../stores/dto/offer-terms.model';
 import { DECLINE_UNDO_SECONDS } from './offer-rules';
@@ -35,6 +36,8 @@ export function latestVersionOf(row: OfferRow): OfferVersion {
 // 오퍼와 판본 1을 한 번에 만든다. 처음 보내는 쪽은 사장님이다.
 export interface NewOffer {
   storeId: string;
+  // 가게 주인. 두 사람 쌍의 잠금(차단과 줄 세우기)에만 쓴다.
+  ownerId: string;
   creatorId: string;
   applicationId: string | null;
   terms: OfferTermsModel;
@@ -46,6 +49,8 @@ export interface NewOffer {
 // 크리에이터가 시작한 오퍼. 판본 1은 가게의 모집 조건, 판본 2는 크리에이터의 제안이다.
 export interface NewCreatorOffer {
   storeId: string;
+  // 가게 주인. 두 사람 쌍의 잠금(차단과 줄 세우기)에만 쓴다.
+  ownerId: string;
   creatorId: string;
   // 판본 1: 가게가 공개한 모집 조건.
   storeTerms: OfferTermsModel;
@@ -84,6 +89,7 @@ export interface OpenOfferBetween {
   storeId: string;
   turn: OfferParty;
   expiresAt: Date;
+  declinedAt: Date | null;
   store: { ownerId: string };
 }
 
@@ -199,6 +205,8 @@ export class OffersRepository {
   ): Promise<OfferRow | null> {
     try {
       return await this.prisma.$transaction(async (tx) => {
+        // 차단과 줄을 세운다: 차단이 먼저면 방을 열 때 차단을 보고(부르는 쪽이 되돌림), 오퍼가 먼저면 차단이 이 오퍼를 본다.
+        await this.lockPair(data.ownerId, data.creatorId, tx);
         const offer = await tx.offer.create({
           data: {
             storeId: data.storeId,
@@ -243,6 +251,8 @@ export class OffersRepository {
   ): Promise<OfferRow | null> {
     try {
       return await this.prisma.$transaction(async (tx) => {
+        // 차단과 줄을 세운다(create와 같다). 지원 잇기보다 먼저 잡아 잠금 순서를 쌍 → 행으로 맞춘다.
+        await this.lockPair(data.ownerId, data.creatorId, tx);
         const applicationId = await linkApplication(tx);
         if (applicationId === null) throw new Rollback();
         const offer = await tx.offer.create({
@@ -413,34 +423,60 @@ export class OffersRepository {
   }
 
   // 되돌리기 시간(30초) 안의 거절만. 그사이 같은 쌍에 새 오퍼가 열렸으면 부분 유니크 위반이라 false.
+  // 되돌리면 열린 제안이 되살아나므로 차단과 줄을 세우고(쌍 잠금), 두 사람 사이에 차단이 있으면 되살리지 않는다(false, 설계 R14).
   async undoDecline(
     id: string,
     creatorId: string,
+    ownerId: string,
     now: Date,
   ): Promise<boolean> {
     const undoSince = new Date(now.getTime() - DECLINE_UNDO_SECONDS * 1000);
     try {
-      const { count } = await this.prisma.offer.updateMany({
-        where: {
-          id,
-          creatorId,
-          status: 'DECLINED',
-          declinedAt: { gt: undoSince },
-          deletedAt: null,
-        },
-        data: {
-          status: 'SENT',
-          declinedAt: null,
-          respondedAt: null,
-          endReason: null,
-          endedBy: null,
-        },
+      return await this.prisma.$transaction(async (tx) => {
+        await this.lockPair(ownerId, creatorId, tx);
+        const blocks = await tx.block.count({
+          where: {
+            deletedAt: null,
+            OR: [
+              { blockerId: ownerId, blockedId: creatorId },
+              { blockerId: creatorId, blockedId: ownerId },
+            ],
+          },
+        });
+        if (blocks > 0) return false;
+        const { count } = await tx.offer.updateMany({
+          where: {
+            id,
+            creatorId,
+            status: 'DECLINED',
+            declinedAt: { gt: undoSince },
+            deletedAt: null,
+          },
+          data: {
+            status: 'SENT',
+            declinedAt: null,
+            respondedAt: null,
+            endReason: null,
+            endedBy: null,
+          },
+        });
+        return count === 1;
       });
-      return count === 1;
     } catch (error) {
       if (isUniqueViolation(error)) return false;
       throw error;
     }
+  }
+
+  // 두 사람 쌍의 잠금(트랜잭션이 끝날 때까지). 차단과 그 쌍의 열린 제안을 만들거나 되살리는 일을 한 줄로 세운다.
+  // 쌍 잠금은 그 트랜잭션의 첫 잠금이어야 한다(차단도 정산·오퍼·협업보다 먼저 잡는다).
+  private async lockPair(
+    a: string,
+    b: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.$executeRaw`
+      SELECT pg_advisory_xact_lock(hashtextextended(${blockPairLockKey(a, b)}, 0))`;
   }
 
   // 취소는 읽은 상태(SENT 또는 ACCEPTED)에서만, 그 상태의 기한 전일 때만.
@@ -528,21 +564,31 @@ export class OffersRepository {
     });
   }
 
-  // 차단: 두 사람 사이의 열린 오퍼(답을 기다리는 SENT, 협업이 끝나지 않은 ACCEPTED).
-  // 행 잠금은 부르는 쪽이 먼저 잡는다(협업 저장소의 lockAndListBetween이 오퍼를 협업보다 먼저 잠근다).
+  // 차단: 두 사람 사이의 열린 오퍼(답을 기다리는 SENT, 협업이 끝나지 않은 ACCEPTED)와 아직 되돌릴 수 있는 거절
+  // (DECLINED, 30초 안). 거절은 되돌리면 SENT로 살아나므로 차단이 함께 다뤄야 한다.
+  // SENT·ACCEPTED의 행 잠금은 부르는 쪽이 먼저 잡는다(협업 저장소의 lockAndListBetween이 오퍼를 협업보다 먼저 잠근다).
+  // 되돌리기는 차단과 같은 쌍 잠금으로 줄을 서므로 거절 행은 여기서 잠그지 않아도 차단 중에 되살아나지 않는다.
   listOpenBetween(
     a: string,
     b: string,
+    now: Date,
     tx: Prisma.TransactionClient,
   ): Promise<OpenOfferBetween[]> {
+    const undoSince = new Date(now.getTime() - DECLINE_UNDO_SECONDS * 1000);
     return tx.offer.findMany({
       where: {
-        status: { in: ['SENT', 'ACCEPTED'] },
-        closedAt: null,
-        deletedAt: null,
         OR: [
-          { creatorId: a, store: { ownerId: b } },
-          { creatorId: b, store: { ownerId: a } },
+          { status: { in: ['SENT', 'ACCEPTED'] }, closedAt: null },
+          { status: 'DECLINED', declinedAt: { gt: undoSince } },
+        ],
+        deletedAt: null,
+        AND: [
+          {
+            OR: [
+              { creatorId: a, store: { ownerId: b } },
+              { creatorId: b, store: { ownerId: a } },
+            ],
+          },
         ],
       },
       select: {
@@ -553,6 +599,7 @@ export class OffersRepository {
         storeId: true,
         turn: true,
         expiresAt: true,
+        declinedAt: true,
         store: { select: { ownerId: true } },
       },
       orderBy: { id: 'asc' },
@@ -571,6 +618,24 @@ export class OffersRepository {
     const { count } = await tx.offer.updateMany({
       where: { id, status: 'SENT', expiresAt: { gt: now }, deletedAt: null },
       data: { status, endReason: 'BLOCKED', endedBy, respondedAt: now },
+    });
+    return count === 1;
+  }
+
+  // 차단: 아직 되돌릴 수 있는 거절을 지금 확정한다(되돌리기 창을 닫는다). 거절 시각을 창이 끝나는 시각으로 당겨,
+  // 되돌리기·사장님 화면(30초 동안 기다림으로 보임)·거절 알림 작업이 모두 "확정된 거절"로 보게 한다. 사유·끝낸 쪽·응답 시각은 거절 그대로다.
+  // 읽은 거절 시각이 그대로일 때만이라 그사이 되돌렸다가 다시 거절했으면 0행이다.
+  async confirmDecline(
+    id: string,
+    declinedAt: Date,
+    now: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await tx.offer.updateMany({
+      where: { id, status: 'DECLINED', declinedAt, deletedAt: null },
+      data: {
+        declinedAt: new Date(now.getTime() - DECLINE_UNDO_SECONDS * 1000),
+      },
     });
     return count === 1;
   }

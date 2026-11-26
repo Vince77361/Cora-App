@@ -10,6 +10,7 @@ import { Clock } from '../src/common/clock';
 import { OperatorAlertPort } from '../src/integrations/operator-alert/operator-alert.port';
 import { PushPort } from '../src/integrations/push/push.port';
 import { JobScheduler } from '../src/jobs/job-scheduler';
+import { OffersService } from '../src/offers/offers.service';
 import { OpsRunner } from '../src/ops/ops.runner';
 import { RealtimePublisher } from '../src/realtime/realtime-publisher';
 import { brandHaltJobKey, settleJobKey } from '../src/settlements/job-keys';
@@ -1286,6 +1287,71 @@ describe('safety (block and report)', () => {
       expect((await endedRows(authB))[0]).toMatchObject({
         endReason: 'BLOCKED',
       });
+    });
+
+    it('settles a decline still in its undo window when the decliner blocks', async () => {
+      await seedParties('STORE');
+      const { offerId, roomId } = await seedOfferRoom();
+      await request(server)
+        .post(`/offers/${offerId}/decline`)
+        .set(authB)
+        .expect(200);
+      const declinedAt = (await offerOf(offerId)).declinedAt;
+      expect(declinedAt).toEqual(T0);
+      // 되돌리기 30초 안에 거절한 크리에이터가 그 방에서 차단한다.
+      clock.set(new Date(T0.getTime() + 10_000));
+      await block(roomId, authB).expect(200);
+      // 거절이 지금 확정된다(사유·끝낸 쪽은 거절 그대로). 되돌릴 수 없다.
+      expect(await offerOf(offerId)).toMatchObject({
+        status: 'DECLINED',
+        endReason: 'NO_REASON',
+        endedBy: 'CREATOR',
+        respondedAt: T0,
+      });
+      await request(server)
+        .post(`/offers/${offerId}/undo-decline`)
+        .set(authB)
+        .expect(409);
+      expect((await offerOf(offerId)).status).toBe('DECLINED');
+      // 방은 여느 확정된 거절과 같이 "제안이 종료됐어요." 줄 하나와 함께 닫힌다.
+      expect((await roomOf(roomId)).status).toBe('CLOSED');
+      expect(await codesIn(roomId)).toEqual(['OFFER_ENDED']);
+      // 사장님은 기다리는 제안이 아니라 끝난 제안(여느 거절)을 보고, 여느 거절 알림 하나를 받는다.
+      const seen = await proposal(offerId, authA);
+      expect(seen).toMatchObject({
+        group: 'ENDED',
+        endKind: 'ENDED',
+        endReason: 'NO_REASON',
+      });
+      await flushMessages(app);
+      const notices = await prisma.notification.findMany();
+      expect(notices).toEqual([
+        expect.objectContaining({
+          userId: USER_A,
+          role: 'STORE',
+          kind: 'OFFER_DECLINED',
+          dedupeKey: `decline:${offerId}`,
+        }),
+      ]);
+      // 30초 뒤에 도는 거절 알림 작업은 두 번째 알림도 두 번째 줄도 만들지 않는다.
+      clock.set(new Date(T0.getTime() + 40_000));
+      await app
+        .get(OffersService)
+        .sendDeclineNotice(offerId, declinedAt as Date);
+      expect(await prisma.notification.count()).toBe(1);
+      expect(await codesIn(roomId)).toEqual(['OFFER_ENDED']);
+      // 사장님이 받는 어떤 응답에도 차단이라는 말이 없다.
+      const room = await detail(roomId, authA);
+      expect(room).toMatchObject({ status: 'CLOSED', blockedByMe: false });
+      const everything = JSON.stringify([
+        room,
+        seen,
+        await endedRows(authA),
+        realtime.receivedBy(USER_A, 'message.created'),
+        push.sent,
+      ]);
+      expect(everything).not.toContain('BLOCKED');
+      expect(everything).not.toContain('차단');
     });
 
     it('expires instead of blocking an open offer whose answer time already ran out', async () => {

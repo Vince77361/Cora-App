@@ -76,7 +76,8 @@ export class SafetyService {
   // 계약 전 브랜드 협업 종료(살아 있는 계약은 무효), 두 사람 사이의 모든 방 닫기(오퍼 방 포함, 참가자로 찾는다).
   // 협업 방에는 안내 줄도 알림도 남기지 않는다: 상대는 닫힌 방(`대화가 종료됐어요.`)만 본다. 차단으로 끝난 제안은 상대에게
   // 여느 종료와 같은 "제안이 종료됐어요." 줄과 알림만 남긴다(설계 5.3, R14) — 차단 사실은 어디에도 담지 않는다.
-  // 잠금 순서는 정산 → 오퍼 → 협업 → 방이다(lockAndListBetween이 앞의 셋을 먼저 잠근다). 결제·장부 행은 건드리지 않는다.
+  // 잠금 순서는 두 사람 쌍 → 정산 → 오퍼 → 협업 → 방이다(쌍 잠금 다음 lockAndListBetween이 정산·오퍼·협업을 먼저 잠근다).
+  // 결제·장부 행은 건드리지 않는다.
   async block(
     userId: string,
     conversationId: string,
@@ -85,6 +86,8 @@ export class SafetyService {
     const counterpartId = room.counterpartId;
     const now = this.clock.now();
     const closed = await this.repository.transaction(async (tx) => {
+      // 쌍 잠금이 먼저다: 이 쌍의 오퍼 보내기·가게 페이지 제안·거절 되돌리기와 한 줄로 선다(blockPairLockKey).
+      await this.repository.lockPair(userId, counterpartId, tx);
       const collaborations = await this.collaborations.lockAndListBetween(
         userId,
         counterpartId,

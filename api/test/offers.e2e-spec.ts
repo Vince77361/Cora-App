@@ -3770,8 +3770,9 @@ describe('offers', () => {
       await expectEnded(offer.id);
     });
 
-    it('opens a closed room from the start when the two users have blocked each other', async () => {
+    it('refuses to create an offer when a block was saved right after the recipient check', async () => {
       // 받는 사람 확인을 지난 직후에 차단이 저장된 경쟁을 흉내 낸다(보통은 차단한 상대에게 오퍼를 보낼 수 없다).
+      // 오퍼를 만드는 트랜잭션이 차단을 보면 오퍼도 방도 만들지 않고, 받는 사람 확인과 같은 404로 답한다(차단을 드러내지 않는다).
       const visibility = app.get(VisibilityService);
       const spy = jest
         .spyOn(visibility, 'commissionerVisibleTo')
@@ -3780,16 +3781,79 @@ describe('offers', () => {
         await prisma.block.create({
           data: { blockerId: OTHER, blockedId: USER_A },
         });
-        const offerId = await sendToB();
-        const room = await roomOf(offerId);
-        expect(room).toMatchObject({
-          status: 'CLOSED',
-          closedReason: 'BLOCKED',
-        });
-        await say(auth, room.id).expect(409);
+        const sent = await send({ creatorId: OTHER, ...REELS_VOUCHER }).expect(
+          404,
+        );
+        expect(
+          (sent.body as { error: { message: string } }).error.message,
+        ).toBe('크리에이터를 찾을 수 없어요.');
+        const proposed = await post(authB, `/stores/${storeId}/proposals`, {
+          format: 'REELS',
+          reward: { voucher: {}, fixedCash: 30000 },
+        }).expect(404);
+        expect(
+          (proposed.body as { error: { message: string } }).error.message,
+        ).toBe('가게를 찾을 수 없어요.');
+        expect(await prisma.offer.count()).toBe(0);
+        expect(await prisma.conversation.count()).toBe(0);
+        expect(await prisma.message.count()).toBe(0);
       } finally {
         spy.mockRestore();
       }
+    });
+
+    it('lets a block that races an offer being sent wait and then end that offer', async () => {
+      // 두 사람 사이에 이미 끝난 옛 제안의 방이 있어 크리에이터가 거기서 차단한다.
+      const old = await seedOffer(storeId, OTHER, { status: 'CANCELLED' });
+      const oldRoom = await prisma.conversation.create({
+        data: {
+          offerId: old.id,
+          status: 'CLOSED',
+          closedReason: 'OFFER_ENDED',
+          members: { create: [{ userId: USER_A }, { userId: OTHER }] },
+        },
+      });
+      // 오퍼 트랜잭션이 차단 확인을 지난 뒤(방을 연 뒤, 줄을 남기기 전) 차단이 들어온다.
+      const conversations = app.get(ConversationsService);
+      const original = conversations.postSystem.bind(conversations);
+      let blocking: Promise<request.Response> | null = null;
+      const spy = jest
+        .spyOn(conversations, 'postSystem')
+        .mockImplementation(async (...args) => {
+          if (args[1] === 'OFFER_SENT' && !blocking) {
+            blocking = new Promise((resolve, reject) => {
+              post(authB, `/conversations/${oldRoom.id}/block`).then(
+                resolve,
+                reject,
+              );
+            });
+            // 줄을 세우지 않으면 이 사이에 차단이 커밋돼, 차단이 못 본 오퍼가 열린 방과 함께 남는다.
+            await new Promise((r) => setTimeout(r, 500));
+          }
+          return original(...args);
+        });
+      let offerId: string;
+      try {
+        offerId = await sendToB();
+        expect(blocking).not.toBeNull();
+        expect(
+          (await (blocking as unknown as Promise<request.Response>)).status,
+        ).toBe(200);
+      } finally {
+        spy.mockRestore();
+      }
+      // 차단이 오퍼 뒤에 줄을 서서, 방금 보낸 제안을 차단한 크리에이터가 끝낸 것으로 닫는다.
+      expect(await offerRow(offerId)).toMatchObject({
+        status: 'DECLINED',
+        endReason: 'BLOCKED',
+        endedBy: 'CREATOR',
+      });
+      const room = await roomOf(offerId);
+      expect(room).toMatchObject({ status: 'CLOSED', closedReason: 'BLOCKED' });
+      expect(room.messages.map((m) => m.systemCode)).toEqual([
+        'OFFER_SENT',
+        'OFFER_ENDED',
+      ]);
     });
 
     it('attaches no collaboration to the offer room when the accept transaction fails', async () => {

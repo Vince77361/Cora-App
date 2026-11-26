@@ -6,6 +6,7 @@ import {
   ReportReason,
   ReportTargetKind,
 } from '@prisma/client';
+import { blockPairLockKey } from '../common/block-pair';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface NewReport {
@@ -26,6 +27,17 @@ export class SafetyRepository {
     run: (tx: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> {
     return this.prisma.$transaction(run, { maxWait: 10_000, timeout: 30_000 });
+  }
+
+  // 두 사람 쌍의 잠금(트랜잭션이 끝날 때까지). 차단 트랜잭션의 첫 잠금이다: 그 쌍의 오퍼 만들기·거절 되돌리기와 한 줄로 서서,
+  // 차단이 아직 커밋되지 않은 새 오퍼를 놓치거나(오퍼가 열린 방과 함께 남음) 차단 중에 거절이 되살아나지 않게 한다.
+  async lockPair(
+    a: string,
+    b: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.$executeRaw`
+      SELECT pg_advisory_xact_lock(hashtextextended(${blockPairLockKey(a, b)}, 0))`;
   }
 
   // 같은 차단을 다시 하면 그대로 둔다(되돌리기 위해 지운 행이 있어도 살린다).

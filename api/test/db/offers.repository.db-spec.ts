@@ -37,6 +37,7 @@ describe('OffersRepository', () => {
 
   const base = (over: { storeId?: string } = {}) => ({
     storeId: over.storeId ?? storeId,
+    ownerId: over.storeId === otherStoreId ? OTHER_OWNER : OWNER,
     creatorId: CREATOR,
     applicationId: null,
     terms: termsModelOf(
@@ -151,15 +152,27 @@ describe('OffersRepository', () => {
   it('undoes a decline only inside the 30 second window', async () => {
     const offer = (await repo.create(base()))!;
     await repo.decline(offer.id, CREATOR, T0);
-    expect(await repo.undoDecline(offer.id, CREATOR, at(30 * SECOND))).toBe(
-      false,
-    );
-    expect(await repo.undoDecline(offer.id, CREATOR, at(29 * SECOND))).toBe(
-      true,
-    );
+    expect(
+      await repo.undoDecline(offer.id, CREATOR, OWNER, at(30 * SECOND)),
+    ).toBe(false);
+    expect(
+      await repo.undoDecline(offer.id, CREATOR, OWNER, at(29 * SECOND)),
+    ).toBe(true);
     expect(
       await prisma.offer.findUniqueOrThrow({ where: { id: offer.id } }),
     ).toMatchObject({ status: 'SENT', declinedAt: null, respondedAt: null });
+  });
+
+  it('refuses an undo once the two users have blocked each other', async () => {
+    const offer = (await repo.create(base()))!;
+    await repo.decline(offer.id, CREATOR, T0);
+    await prisma.block.create({
+      data: { blockerId: CREATOR, blockedId: OWNER },
+    });
+    expect(await repo.undoDecline(offer.id, CREATOR, OWNER, at(SECOND))).toBe(
+      false,
+    );
+    expect(await statusOf(offer.id)).toBe('DECLINED');
   });
 
   it('refuses an undo that would collide with a newer open offer', async () => {
@@ -174,7 +187,9 @@ describe('OffersRepository', () => {
       createdAt: T0,
       expiresAt: at(7 * DAY),
     });
-    expect(await repo.undoDecline(first.id, CREATOR, at(SECOND))).toBe(false);
+    expect(await repo.undoDecline(first.id, CREATOR, OWNER, at(SECOND))).toBe(
+      false,
+    );
     expect(await statusOf(first.id)).toBe('DECLINED');
   });
 

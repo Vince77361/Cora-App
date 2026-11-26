@@ -124,7 +124,7 @@ export class OffersService {
       !creator ||
       !(await this.visibility.commissionerVisibleTo(store, creator.userId))
     ) {
-      throw new AppError('NOT_FOUND', '크리에이터를 찾을 수 없어요.');
+      throw this.creatorNotFound();
     }
     // 조회수 단가와 상한, 식사권, 사용권을 비우면 가게의 기본 조건으로 채운다.
     const terms = buildTerms(input, defaultsOfStore(store));
@@ -153,6 +153,7 @@ export class OffersService {
       created = await this.offers.create(
         {
           storeId: store.id,
+          ownerId: userId,
           creatorId: creator.userId,
           applicationId,
           terms,
@@ -164,7 +165,9 @@ export class OffersService {
           ),
         },
         async (tx, offerId) => {
-          opened.line = await this.openOfferRoom(offerId, senderName, tx);
+          opened.line = await this.openOfferRoom(offerId, senderName, tx, () =>
+            this.creatorNotFound(),
+          );
         },
       );
     } catch (error) {
@@ -498,28 +501,41 @@ export class OffersService {
   // - 답을 기다리는 오퍼(SENT, 기한 전): 차단한 쪽이 사유 BLOCKED로 끝낸 것으로 저장한다. 상태는 제안 종료와 같은 규칙(endStatusOf):
   //   차례인 쪽(받은 쪽)이 차단하면 DECLINED, 최신 판본을 쓴 쪽이 차단하면 CANCELLED. 방은 BLOCKED로 닫고 "제안이 종료됐어요." 줄을 남긴다.
   // - 기한이 이미 지난 SENT: 읽을 때 만료와 같게 EXPIRED로 저장하고 방을 OFFER_ENDED로 닫는다(차단이 끝낸 것이 아니다).
+  //   여느 만료(작업·읽을 때)도 알림을 보내지 않으므로 여기서도 보내지 않는다.
+  // - 아직 되돌릴 수 있는 거절(DECLINED, 30초 안): 거절이 먼저였으므로 거절을 지금 확정하고(confirmDecline), 확정된 거절과 같이
+  //   방을 "제안이 종료됐어요." 줄과 함께 닫고 지원을 닫고, 커밋 뒤에 여느 거절 알림을 보낸다. 되돌리기로 SENT가 되살아나지 않는다.
   // - 결제 전에 수락된 오퍼(ACCEPTED): 지금 규칙 그대로 협업(AWAITING_PAYMENT)과 함께 CANCELLED(사유 없음). 그 방은 협업 방이라
   //   부르는 쪽의 closeBetween이 닫는다. 결제한 뒤의 협업은 부르는 쪽(차단)이 먼저 걸러 내므로 여기서는 건드리지 않는다.
-  // 차단 트랜잭션 안에서 부르고, 오퍼 → 협업 → 방 순서는 부르는 쪽이 오퍼·협업을 먼저 잠가 지킨다(lockAndListBetween).
-  // 돌려주는 함수는 커밋 뒤에 부른다: 남긴 줄을 화면에 밀고, 차단으로 끝난 제안마다 상대에게 여느 종료와 같은
-  // "…님과의 제안이 종료됐어요." 알림을 보낸다(차단이라는 말은 어디에도 없다, 차단한 쪽에는 보내지 않는다).
+  // 차단 트랜잭션 안에서 부르고, 쌍 → 오퍼 → 협업 → 방 순서는 부르는 쪽이 쌍·오퍼·협업을 먼저 잠가 지킨다.
+  // 돌려주는 함수는 커밋 뒤에 부른다: 남긴 줄을 화면에 밀고, 상대에게 여느 종료·거절과 같은 알림을 보낸다
+  // (차단이라는 말은 어디에도 없다, 차단한 쪽에는 보내지 않는다).
   async endForBlock(
     blockerId: string,
     otherId: string,
     tx: Prisma.TransactionClient,
   ): Promise<() => Promise<void>> {
     const now = this.clock.now();
-    const open = await this.offers.listOpenBetween(blockerId, otherId, tx);
+    const open = await this.offers.listOpenBetween(blockerId, otherId, now, tx);
     const applicationIds: string[] = [];
     const lines: (RoomLine | null)[] = [];
     const endedByBlock: OpenOfferBetween[] = [];
+    const declines: { offer: OpenOfferBetween; declinedAt: Date }[] = [];
     const conflict = () =>
       new AppError(
         'CONFLICT',
         '협업의 상태가 바뀌었어요. 잠시 뒤 다시 시도해 주세요.',
       );
     for (const offer of open) {
-      if (offer.status === 'SENT') {
+      if (offer.status === 'DECLINED') {
+        const declinedAt = offer.declinedAt as Date;
+        if (
+          !(await this.offers.confirmDecline(offer.id, declinedAt, now, tx))
+        ) {
+          throw conflict();
+        }
+        lines.push(await this.conversations.closeForOffer(offer.id, tx));
+        declines.push({ offer, declinedAt });
+      } else if (offer.status === 'SENT') {
         if (offer.expiresAt.getTime() <= now.getTime()) {
           if (!(await this.offers.expireUnansweredIn(offer.id, now, tx))) {
             throw conflict();
@@ -565,25 +581,23 @@ export class OffersService {
     return async () => {
       await this.conversations.announce(lines);
       for (const offer of endedByBlock) {
+        const party: OfferParty =
+          offer.creatorId === blockerId ? 'CREATOR' : 'STORE';
         await this.notify(async () =>
-          offer.creatorId === blockerId
-            ? {
-                userId: offer.store.ownerId,
-                role: 'STORE' as const,
-                kind: 'OFFER_ENDED' as const,
-                actor: await this.actorOf(blockerId),
-                target: { kind: 'PROPOSAL' as const, id: offer.id },
-                dedupeKey: `offer-ended:${offer.id}`,
-              }
-            : {
-                userId: offer.creatorId,
-                role: 'CREATOR' as const,
-                kind: 'OFFER_ENDED' as const,
-                actor: await this.storeActorOf(offer.storeId, blockerId),
-                target: { kind: 'PROPOSAL' as const, id: offer.id },
-                dedupeKey: `offer-ended:${offer.id}`,
-              },
+          this.endedNotice(
+            offer,
+            offer.store.ownerId,
+            party,
+            await this.card(offer.storeId),
+          ),
         );
+      }
+      for (const { offer, declinedAt } of declines) {
+        // 확정한 거절의 알림은 지금 보낸다. 30초 뒤의 작업은 거절 시각이 달라져 건너뛰므로 지워 둔다(남아도 키가 막는다).
+        // 거절 알림 작업과 같이 가게 카드가 없으면(비공개 등) 보내지 않는다.
+        const card = await this.card(offer.storeId);
+        if (card) await this.notify(() => this.declinedNotice(offer, card));
+        await this.cancelJob(declineJobKey(offer.id, declinedAt));
       }
     };
   }
@@ -717,7 +731,7 @@ export class OffersService {
         userId,
       ))
     ) {
-      throw new AppError('NOT_FOUND', '가게를 찾을 수 없어요.');
+      throw this.storeNotFound();
     }
     if (card.ownerId === userId) {
       throw new AppError('CONFLICT', '내 가게에는 제안할 수 없어요.');
@@ -768,6 +782,7 @@ export class OffersService {
     const created = await this.offers.createFromCreator(
       {
         storeId: card.summary.id,
+        ownerId: card.ownerId,
         creatorId: userId,
         storeTerms,
         terms,
@@ -781,7 +796,9 @@ export class OffersService {
       // 지원이 있으면 오퍼 받음으로 잇고 없으면 만든다. 오퍼 만들기와 한 트랜잭션이라 둘이 함께 되돌아간다.
       (tx) => this.applications.linkForProposal(card.summary.id, userId, tx),
       async (tx, offerId) => {
-        opened.line = await this.openOfferRoom(offerId, senderName, tx);
+        opened.line = await this.openOfferRoom(offerId, senderName, tx, () =>
+          this.storeNotFound(),
+        );
       },
     );
     // 동시에 낸 다른 제안이 먼저 오퍼를 만들었다.
@@ -836,25 +853,7 @@ export class OffersService {
     await this.conversations.announce([closed.line]);
     // 끝난 제안의 지원은 바로 닫는다(거절의 30초 되돌리기와 달리 되돌릴 수 없다).
     await this.closeApplication({ ...row, status });
-    await this.notify(
-      party === 'CREATOR'
-        ? async () => ({
-            userId: card.ownerId,
-            role: 'STORE' as const,
-            kind: 'OFFER_ENDED' as const,
-            actor: await this.actorOf(userId),
-            target: { kind: 'PROPOSAL' as const, id: row.id },
-            dedupeKey: `offer-ended:${row.id}`,
-          })
-        : {
-            userId: row.creatorId,
-            role: 'CREATOR',
-            kind: 'OFFER_ENDED',
-            actor: this.storeActor(card),
-            target: { kind: 'PROPOSAL', id: row.id },
-            dedupeKey: `offer-ended:${row.id}`,
-          },
-    );
+    await this.notify(() => this.endedNotice(row, card.ownerId, party, card));
     return { id: row.id, status, endReason: reason, endedBy: party };
   }
 
@@ -978,7 +977,7 @@ export class OffersService {
       );
     }
     const card = await this.requireCard(row.storeId);
-    if (!(await this.offers.undoDecline(row.id, userId, now))) {
+    if (!(await this.offers.undoDecline(row.id, userId, card.ownerId, now))) {
       throw this.alreadyHandled();
     }
     // 취소하지 못해 작업이 남아도 처리기가 거절 시각이 다른 옛 작업은 건너뛴다.
@@ -999,19 +998,7 @@ export class OffersService {
     await this.settle(row, now);
     const card = await this.stores.getOfferCard(row.storeId);
     if (!card) return;
-    const actor = (await this.creators.getActor(row.creatorId)) ?? {
-      userId: row.creatorId,
-      name: '크리에이터',
-      photoPath: null,
-    };
-    await this.notifications.notify({
-      userId: card.ownerId,
-      role: 'STORE',
-      kind: 'OFFER_DECLINED',
-      actor,
-      target: { kind: 'STORE_SENT_OFFERS', id: null },
-      dedupeKey: `decline:${row.id}`,
-    });
+    await this.notifications.notify(await this.declinedNotice(row, card));
   }
 
   // 작업 큐가 결제 기한에 부른다. 읽을 때 만료와 같은 길(settle)을 쓰므로, 결제를 기다리는 협업이 아니면
@@ -1069,12 +1056,19 @@ export class OffersService {
 
   // 새 오퍼의 방을 열고 "{이름}님이 제안을 보냈어요" 줄을 남긴다. 오퍼를 만드는 트랜잭션 안에서 부른다.
   // 차단으로 처음부터 닫힌 방에도 줄은 남는다(차단 사실은 줄로 알리지 않는다).
+  // 새 오퍼의 방을 열고 "제안을 보냈어요" 줄을 남긴다. 오퍼 만들기는 두 사람 쌍을 잠근 뒤라(차단과 한 줄), 여기서 차단이 보이면
+  // 받는 사람 확인 뒤에 차단이 저장된 것이다: 오퍼를 만들지 않고 받는 사람 확인과 같은 404(hidden)로 되돌린다(차단을 드러내지 않는다).
+  // 새 오퍼의 방이 처음부터 닫히는 까닭은 차단뿐이다.
   private async openOfferRoom(
     offerId: string,
     senderName: string,
     tx: Prisma.TransactionClient,
+    hidden: () => AppError,
   ): Promise<RoomLine> {
     const { room } = await this.conversations.openForOffer(offerId, tx);
+    if (room.status === 'CLOSED' && room.closedReason === 'BLOCKED') {
+      throw hidden();
+    }
     const line = await this.conversations.postSystem(
       room.id,
       'OFFER_SENT',
@@ -1333,12 +1327,56 @@ export class OffersService {
     };
   }
 
-  // 가게 카드를 따로 읽어야 할 때의 알림 행위자(차단 뒤). 카드가 없으면(비공개 등) 기본 이름을 쓴다.
-  private async storeActorOf(storeId: string, ownerId: string) {
-    const card = await this.card(storeId);
-    return card
-      ? this.storeActor(card)
-      : { userId: ownerId, name: '가게', photoPath: null };
+  // 제안이 끝났을 때 상대에게 가는 알림("…님과의 제안이 종료됐어요."). 제안 종료(end)와 차단(endForBlock)이 이 한 곳을 써야
+  // 상대가 둘을 구별하지 못한다(설계 R14). 이름은 끝낸 쪽이다. 가게 카드가 없으면(차단 뒤 비공개 등) 가게 이름 기본값을 쓴다.
+  private async endedNotice(
+    offer: { id: string; creatorId: string },
+    ownerId: string,
+    endedBy: OfferParty,
+    card: OfferCard | null,
+  ): Promise<NotifyInput> {
+    const target = { kind: 'PROPOSAL' as const, id: offer.id };
+    const dedupeKey = `offer-ended:${offer.id}`;
+    if (endedBy === 'CREATOR') {
+      return {
+        userId: ownerId,
+        role: 'STORE',
+        kind: 'OFFER_ENDED',
+        actor: await this.actorOf(offer.creatorId),
+        target,
+        dedupeKey,
+      };
+    }
+    return {
+      userId: offer.creatorId,
+      role: 'CREATOR',
+      kind: 'OFFER_ENDED',
+      actor: card
+        ? this.storeActor(card)
+        : { userId: ownerId, name: '가게', photoPath: null },
+      target,
+      dedupeKey,
+    };
+  }
+
+  // 확정된 거절을 사장님에게 알린다(거절 알림 작업과 차단이 확정한 거절이 함께 쓴다). 키가 같아 한 번만 간다.
+  private async declinedNotice(
+    offer: { id: string; creatorId: string },
+    card: OfferCard,
+  ): Promise<NotifyInput> {
+    const actor = (await this.creators.getActor(offer.creatorId)) ?? {
+      userId: offer.creatorId,
+      name: '크리에이터',
+      photoPath: null,
+    };
+    return {
+      userId: card.ownerId,
+      role: 'STORE',
+      kind: 'OFFER_DECLINED',
+      actor,
+      target: { kind: 'STORE_SENT_OFFERS', id: null },
+      dedupeKey: `decline:${offer.id}`,
+    };
   }
 
   // 알림에 넣을 크리에이터. 프로필이 없거나 읽지 못하면 기본 이름을 쓴다.
@@ -1463,5 +1501,14 @@ export class OffersService {
 
   private notFound(): AppError {
     return new AppError('NOT_FOUND', '오퍼를 찾을 수 없어요.');
+  }
+
+  // 받는 사람 확인에 걸렸을 때의 답. 차단도 이것과 같은 모양이라야 차단이 드러나지 않는다.
+  private creatorNotFound(): AppError {
+    return new AppError('NOT_FOUND', '크리에이터를 찾을 수 없어요.');
+  }
+
+  private storeNotFound(): AppError {
+    return new AppError('NOT_FOUND', '가게를 찾을 수 없어요.');
   }
 }
