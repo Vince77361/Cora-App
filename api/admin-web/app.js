@@ -24,13 +24,13 @@ const UUID = '([0-9a-fA-F-]{36})';
 
 // menu: 위쪽 메뉴에서 켜 둘 항목. title: 탭 제목 기본값.
 export const ROUTES = [
-  { pattern: /^\/todo$/, menu: 'todo', title: '처리할 일', view: null },
-  { pattern: /^\/collaborations$/, menu: 'collaborations', title: '협업', view: null },
+  { pattern: /^\/todo$/, menu: 'todo', title: '처리할 일', view: './views/todo.js' },
+  { pattern: /^\/collaborations$/, menu: 'collaborations', title: '협업', view: './views/collaborations.js' },
   {
     pattern: new RegExp(`^/collaborations/${UUID}$`),
     menu: 'collaborations',
     title: '협업',
-    view: null,
+    view: './views/collaboration.js',
   },
   { pattern: /^\/reports$/, menu: 'reports', title: '신고', view: null },
   {
@@ -39,7 +39,7 @@ export const ROUTES = [
     title: '대화 보기',
     view: null,
   },
-  { pattern: /^\/audit$/, menu: 'audit', title: '감사 기록', view: null },
+  { pattern: /^\/audit$/, menu: 'audit', title: '감사 기록', view: './views/audit.js' },
 ];
 
 const DEFAULT_HASH = '#/todo';

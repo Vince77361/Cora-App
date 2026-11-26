@@ -381,3 +381,171 @@ dialog::backdrop {
 .shell-status {
   margin: 16px 32px 0;
 }
+
+/* ---------- 목록·상세 화면(W3·W4·W5·W8) ---------- */
+
+.table-wrap {
+  overflow-x: auto;
+  margin-bottom: 16px;
+}
+
+td.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+td.nowrap {
+  white-space: nowrap;
+}
+
+/* 줄 전체를 눌러 상세로 간다(키보드는 줄 안의 링크). */
+tr.clickable {
+  cursor: pointer;
+}
+
+code.select-all {
+  user-select: all;
+  font-size: 13px;
+}
+
+.more {
+  display: flex;
+  justify-content: center;
+  margin: 8px 0 24px;
+}
+
+.todo-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.todo-count {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 16px;
+  text-decoration: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+}
+
+.todo-count:hover {
+  background: var(--color-surface-selected);
+  color: var(--color-on-surface-selected);
+}
+
+.todo-group {
+  margin-bottom: 32px;
+}
+
+.todo-group .count {
+  color: var(--color-text-secondary);
+}
+
+.filter-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.filter-bar .field {
+  margin-bottom: 0;
+  min-width: 160px;
+}
+
+.filter-bar .field.grow {
+  flex: 1;
+}
+
+.filter-bar button {
+  min-height: 44px;
+}
+
+/* 협업 상세의 요약 칸 */
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 24px;
+  margin: 0 0 24px;
+  padding: 16px 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+}
+
+.summary dt {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.summary dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.shell-main section {
+  margin-bottom: 28px;
+}
+
+.command-group {
+  margin-bottom: 16px;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 돈 명령 버튼. 앱 토큰에 경고색이 없어 글자색 테두리로 가른다. */
+button.money {
+  border-color: var(--color-text);
+}
+
+.command-form {
+  margin-bottom: 28px;
+  padding: 24px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+}
+
+.command-form pre {
+  background: var(--color-background);
+}
+
+.command-form input[readonly] {
+  color: var(--color-text-secondary);
+  background: var(--color-surface);
+}
+
+.command-preview {
+  margin-bottom: 20px;
+}
+
+.command-problem {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.command-problem:empty {
+  display: none;
+}
+
+.command-summary {
+  margin: 12px 0 0;
+  padding-left: 20px;
+  word-break: break-all;
+}
+
+/* 규칙이 거절한 명령(exitCode 1)의 줄은 경고로 보인다. */
+.command-result.failed pre,
+pre.warning {
+  font-weight: 600;
+  border-color: var(--color-text);
+}
