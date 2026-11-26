@@ -1763,6 +1763,15 @@ describe('offers', () => {
       await post(auth, `/offers/${offerId}/end`).expect(400);
     });
 
+    it('refuses the block reason, which only a block may write', async () => {
+      await endAs(auth, offerId, 'BLOCKED').expect(400);
+      await endAs(authB, offerId, 'BLOCKED').expect(400);
+      expect(await offerRow(offerId)).toMatchObject({
+        status: 'SENT',
+        endReason: null,
+      });
+    });
+
     it('returns 404 to a third user for versions, accept and end', async () => {
       const otherStore = await seedStore();
       const otherCreator = await seedCreator();

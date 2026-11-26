@@ -6,6 +6,7 @@ import {
   daysLeftToAnswer,
   defaultsOfVersion,
   endKind,
+  endReasonSeenBy,
   endStatusOf,
   isCounter,
   partyOf,
@@ -300,6 +301,29 @@ describe('endKind', () => {
       paymentDueAt: new Date(T0.getTime() - 1),
     };
     expect(endKind(unpaid, T0)).toBe('EXPIRED');
+  });
+});
+
+describe('endReasonSeenBy', () => {
+  it('shows a block only to the side that blocked', () => {
+    const blocked = {
+      endReason: 'BLOCKED' as const,
+      endedBy: 'CREATOR' as const,
+    };
+    expect(endReasonSeenBy(blocked, 'CREATOR')).toBe('BLOCKED');
+    expect(endReasonSeenBy(blocked, 'STORE')).toBeNull();
+    expect(
+      endReasonSeenBy({ endReason: 'BLOCKED', endedBy: 'STORE' }, 'CREATOR'),
+    ).toBeNull();
+  });
+
+  it('shows a chosen reason to both sides as before', () => {
+    const ended = { endReason: 'SCHEDULE' as const, endedBy: 'STORE' as const };
+    expect(endReasonSeenBy(ended, 'STORE')).toBe('SCHEDULE');
+    expect(endReasonSeenBy(ended, 'CREATOR')).toBe('SCHEDULE');
+    expect(endReasonSeenBy({ endReason: null, endedBy: null }, 'STORE')).toBe(
+      null,
+    );
   });
 });
 

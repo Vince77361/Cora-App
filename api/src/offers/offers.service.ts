@@ -68,6 +68,7 @@ import {
   latestVersionOf,
   OfferRow,
   OffersRepository,
+  OpenOfferBetween,
 } from './offers.repository';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -492,41 +493,99 @@ export class OffersService {
     return this.reload(row.id, card, now, collaboration);
   }
 
-  // 차단: 두 사람 사이의 열린 오퍼를 끝낸다. 답을 기다리는 오퍼(SENT)는 CANCELLED로, 결제 전에 수락된 오퍼(ACCEPTED)는
-  // 협업(AWAITING_PAYMENT)과 함께 CANCELLED로 끝낸다. 열린 SENT 오퍼를 남기면 차단 뒤에 수락으로 대화가 열리기 때문이다.
-  // 결제한 뒤의 협업은 부르는 쪽(차단)이 먼저 걸러 내므로 여기서는 건드리지 않는다. 상대에게는 알리지 않는다.
-  // 차단 트랜잭션 안에서 부르고, 오퍼를 협업보다 먼저 잠그는 순서는 부르는 쪽이 지킨다.
-  async cancelForBlock(
-    a: string,
-    b: string,
+  // 차단: 두 사람 사이의 열린 오퍼를 끝낸다(blockerId가 차단한 사람). 열린 SENT 오퍼를 남기면 차단한 상대의 제안이
+  // 제안함에 "응답하기"로 남고, 차단 뒤에 수락으로 대화가 열리기 때문이다(설계 R14).
+  // - 답을 기다리는 오퍼(SENT, 기한 전): 차단한 쪽이 사유 BLOCKED로 끝낸 것으로 저장한다. 상태는 제안 종료와 같은 규칙(endStatusOf):
+  //   차례인 쪽(받은 쪽)이 차단하면 DECLINED, 최신 판본을 쓴 쪽이 차단하면 CANCELLED. 방은 BLOCKED로 닫고 "제안이 종료됐어요." 줄을 남긴다.
+  // - 기한이 이미 지난 SENT: 읽을 때 만료와 같게 EXPIRED로 저장하고 방을 OFFER_ENDED로 닫는다(차단이 끝낸 것이 아니다).
+  // - 결제 전에 수락된 오퍼(ACCEPTED): 지금 규칙 그대로 협업(AWAITING_PAYMENT)과 함께 CANCELLED(사유 없음). 그 방은 협업 방이라
+  //   부르는 쪽의 closeBetween이 닫는다. 결제한 뒤의 협업은 부르는 쪽(차단)이 먼저 걸러 내므로 여기서는 건드리지 않는다.
+  // 차단 트랜잭션 안에서 부르고, 오퍼 → 협업 → 방 순서는 부르는 쪽이 오퍼·협업을 먼저 잠가 지킨다(lockAndListBetween).
+  // 돌려주는 함수는 커밋 뒤에 부른다: 남긴 줄을 화면에 밀고, 차단으로 끝난 제안마다 상대에게 여느 종료와 같은
+  // "…님과의 제안이 종료됐어요." 알림을 보낸다(차단이라는 말은 어디에도 없다, 차단한 쪽에는 보내지 않는다).
+  async endForBlock(
+    blockerId: string,
+    otherId: string,
     tx: Prisma.TransactionClient,
-  ): Promise<void> {
-    const open = await this.offers.listOpenBetween(a, b, tx);
+  ): Promise<() => Promise<void>> {
+    const now = this.clock.now();
+    const open = await this.offers.listOpenBetween(blockerId, otherId, tx);
     const applicationIds: string[] = [];
-    for (const offer of open) {
-      const collaboration =
-        offer.status === 'ACCEPTED'
-          ? await this.collaborations.findByOfferId(offer.id, tx)
-          : null;
-      // 협업이 이미 결제 단계를 지났으면 부르는 쪽이 막았다. 끝난 협업의 오퍼는 닫혀 있어 여기까지 오지 않는다.
-      if (collaboration && collaboration.stage !== 'AWAITING_PAYMENT') continue;
-      const cancelled = await this.offers.cancelOpen(
-        offer.id,
-        offer.status as 'SENT' | 'ACCEPTED',
-        tx,
+    const lines: (RoomLine | null)[] = [];
+    const endedByBlock: OpenOfferBetween[] = [];
+    const conflict = () =>
+      new AppError(
+        'CONFLICT',
+        '협업의 상태가 바뀌었어요. 잠시 뒤 다시 시도해 주세요.',
       );
-      const moved =
-        !collaboration ||
-        (await this.cancelAwaitingPayment(offer.id, collaboration.id, tx));
-      if (!cancelled || !moved) {
-        throw new AppError(
-          'CONFLICT',
-          '협업의 상태가 바뀌었어요. 잠시 뒤 다시 시도해 주세요.',
+    for (const offer of open) {
+      if (offer.status === 'SENT') {
+        if (offer.expiresAt.getTime() <= now.getTime()) {
+          if (!(await this.offers.expireUnansweredIn(offer.id, now, tx))) {
+            throw conflict();
+          }
+          lines.push(await this.conversations.closeForOffer(offer.id, tx));
+        } else {
+          const party: OfferParty =
+            offer.creatorId === blockerId ? 'CREATOR' : 'STORE';
+          const status = endStatusOf(party, offer.turn);
+          if (
+            !(await this.offers.endByBlock(offer.id, party, status, now, tx))
+          ) {
+            throw conflict();
+          }
+          lines.push(
+            await this.conversations.closeForOffer(offer.id, tx, 'BLOCKED'),
+          );
+          endedByBlock.push(offer);
+        }
+      } else {
+        const collaboration = await this.collaborations.findByOfferId(
+          offer.id,
+          tx,
         );
+        // 협업이 이미 결제 단계를 지났으면 부르는 쪽이 막았다. 끝난 협업의 오퍼는 닫혀 있어 여기까지 오지 않는다.
+        if (collaboration && collaboration.stage !== 'AWAITING_PAYMENT') {
+          continue;
+        }
+        const cancelled = await this.offers.cancelOpen(
+          offer.id,
+          'ACCEPTED',
+          tx,
+        );
+        const moved =
+          !collaboration ||
+          (await this.cancelAwaitingPayment(offer.id, collaboration.id, tx));
+        if (!cancelled || !moved) throw conflict();
       }
       if (offer.applicationId) applicationIds.push(offer.applicationId);
     }
     await this.offers.closeApplications(applicationIds, tx);
+
+    return async () => {
+      await this.conversations.announce(lines);
+      for (const offer of endedByBlock) {
+        await this.notify(async () =>
+          offer.creatorId === blockerId
+            ? {
+                userId: offer.store.ownerId,
+                role: 'STORE' as const,
+                kind: 'OFFER_ENDED' as const,
+                actor: await this.actorOf(blockerId),
+                target: { kind: 'PROPOSAL' as const, id: offer.id },
+                dedupeKey: `offer-ended:${offer.id}`,
+              }
+            : {
+                userId: offer.creatorId,
+                role: 'CREATOR' as const,
+                kind: 'OFFER_ENDED' as const,
+                actor: await this.storeActorOf(offer.storeId, blockerId),
+                target: { kind: 'PROPOSAL' as const, id: offer.id },
+                dedupeKey: `offer-ended:${offer.id}`,
+              },
+        );
+      }
+    };
   }
 
   // 새 판본을 낸다(양쪽 모두). 검사 순서: 내 오퍼(아니면 404) → 역할 → 기한 → 상태 → 차례 → 열 개 미만 → 조건 → 인스타그램.
@@ -1272,6 +1331,14 @@ export class OffersService {
       name: card.summary.name || '가게',
       photoPath: card.coverPhotoPath,
     };
+  }
+
+  // 가게 카드를 따로 읽어야 할 때의 알림 행위자(차단 뒤). 카드가 없으면(비공개 등) 기본 이름을 쓴다.
+  private async storeActorOf(storeId: string, ownerId: string) {
+    const card = await this.card(storeId);
+    return card
+      ? this.storeActor(card)
+      : { userId: ownerId, name: '가게', photoPath: null };
   }
 
   // 알림에 넣을 크리에이터. 프로필이 없거나 읽지 못하면 기본 이름을 쓴다.

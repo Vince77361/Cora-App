@@ -169,16 +169,17 @@ export class ConversationsRepository {
   }
 
   // 협업 없이 끝난 제안의 방을 읽기만 되는 닫힌 방으로 바꾼다. 열린 방이고 협업이 붙지 않았을 때만이라
-  // 여러 길(종료·취소·만료·읽을 때 만료)이 겹쳐 불러도 한 번만 바뀌고, 바뀌었으면 true다.
-  // 협업이 붙은 방은 협업이 끝나도 닫지 않는다(공통 9장).
+  // 여러 길(종료·취소·만료·읽을 때 만료·차단)이 겹쳐 불러도 한 번만 바뀌고, 바뀌었으면 true다.
+  // 협업이 붙은 방은 협업이 끝나도 닫지 않는다(공통 9장). 차단이 끝낸 제안의 방은 사유가 BLOCKED다.
   async closeOfferRoom(
     id: string,
+    reason: 'OFFER_ENDED' | 'BLOCKED',
     now: Date,
     tx: Prisma.TransactionClient,
   ): Promise<boolean> {
     const { count } = await tx.conversation.updateMany({
       where: { id, status: 'OPEN', collaborationId: null, deletedAt: null },
-      data: { status: 'CLOSED', closedReason: 'OFFER_ENDED', updatedAt: now },
+      data: { status: 'CLOSED', closedReason: reason, updatedAt: now },
     });
     return count === 1;
   }
@@ -210,6 +211,8 @@ export class ConversationsRepository {
   }
 
   // 두 사람 사이의 열려 있거나 요청 중인 방을 모두 닫는다(차단). 닫은 방의 id를 돌려준다.
+  // 방은 참가자로 찾는다: 제안 단계의 오퍼 방은 협업이 없어 협업으로는 찾을 수 없다(권한과 같은 멤버 기준).
+  // 협업 방도 참가자가 협업의 두 사람이라 같은 방들이다.
   // 거절된(DECLINED) 방은 그대로 둔다: 거절한 쪽 목록에서 빠져 있는 방이 닫힌 방으로 다시 나타나면 안 된다.
   async closeBetween(
     a: string,
@@ -222,12 +225,10 @@ export class ConversationsRepository {
       where: {
         deletedAt: null,
         status: { in: open },
-        collaboration: {
-          OR: [
-            { commissionerId: a, creatorId: b },
-            { commissionerId: b, creatorId: a },
-          ],
-        },
+        AND: [
+          { members: { some: { userId: a, deletedAt: null } } },
+          { members: { some: { userId: b, deletedAt: null } } },
+        ],
       },
       select: { id: true },
     });

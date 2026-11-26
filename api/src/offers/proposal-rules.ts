@@ -1,4 +1,9 @@
-import { ContentFormat, OfferParty, OfferVersion } from '@prisma/client';
+import {
+  ContentFormat,
+  OfferEndReason,
+  OfferParty,
+  OfferVersion,
+} from '@prisma/client';
 import {
   PROPOSAL_GROUPS,
   proposalGroup,
@@ -192,6 +197,17 @@ export function endKind(offer: OfferTimes, now: Date): EndKind | null {
     default:
       return null;
   }
+}
+
+// 끝난 제안에서 이 사람이 보는 종료 사유. 차단으로 끝난 제안(BLOCKED)은 차단한 쪽에게만 사유가 보이고
+// (화면 "차단해서 종료"), 상대에게는 사유가 없다(화면 "협의 종료" — 차단 사실은 상대에게 알리지 않는다, 설계 R14).
+// 고른 사유(일정·조건·다른 분·이유 없이)는 지금처럼 양쪽 모두 본다.
+export function endReasonSeenBy(
+  offer: { endReason: OfferEndReason | null; endedBy: OfferParty | null },
+  me: OfferParty,
+): OfferEndReason | null {
+  if (offer.endReason === 'BLOCKED' && offer.endedBy !== me) return null;
+  return offer.endReason;
 }
 
 // 남은 응답 기한(일, 올림). 하루가 안 남았으면 0이다("오늘 안에 답이 와요").

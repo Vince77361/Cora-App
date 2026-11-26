@@ -285,19 +285,27 @@ export class ConversationsService {
     );
   }
 
-  // 협업 없이 끝난 제안(거절·취소·만료·종료)의 방을 닫고 "제안이 종료됐어요." 줄을 남긴다. 오퍼를 끝내는 트랜잭션 안에서
+  // 협업 없이 끝난 제안(거절·취소·만료·종료·차단)의 방을 닫고 "제안이 종료됐어요." 줄을 남긴다. 오퍼를 끝내는 트랜잭션 안에서
   // 부른다(잠금 순서 오퍼 → 방). 열린 방이 아니거나(이미 닫힘, 차단) 협업이 붙은 방이거나 방이 없으면 아무것도 하지 않는다:
   // 끝나는 길이 겹쳐도 줄은 한 번만 남는다. 남긴 줄은 커밋 뒤에 부르는 쪽이 announce로 밀어 준다.
+  // 차단이 끝낸 제안(reason BLOCKED)에도 같은 줄을 남긴다: 차단당한 쪽에게 여느 끝난 제안과 같은 방으로 보여야
+  // 차단 사실이 드러나지 않는다(설계 5.3, 닫힌 사유는 응답에 나가지 않는다).
   async closeForOffer(
     offerId: string,
     tx: Prisma.TransactionClient,
+    reason: 'OFFER_ENDED' | 'BLOCKED' = 'OFFER_ENDED',
   ): Promise<RoomLine | null> {
     const room = await this.repository.findByOfferId(offerId, tx);
     if (!room || room.collaborationId !== null || room.status !== 'OPEN') {
       return null;
     }
     if (
-      !(await this.repository.closeOfferRoom(room.id, this.clock.now(), tx))
+      !(await this.repository.closeOfferRoom(
+        room.id,
+        reason,
+        this.clock.now(),
+        tx,
+      ))
     ) {
       return null;
     }
@@ -331,8 +339,9 @@ export class ConversationsService {
     }
   }
 
-  // 차단: 두 사람 사이의 열려 있거나 요청 중인 방을 모두 닫는다. 협업과 같은 트랜잭션에서 부르고,
-  // 커밋 뒤에 닫은 방마다 publishUpdated를 부른다(안내 줄은 남기지 않는다: 차단 사실은 상대에게 알리지 않는다).
+  // 차단: 두 사람 사이의 열려 있거나 요청 중인 방(협업 방과 오퍼 방 모두, 참가자로 찾는다)을 모두 닫는다. 협업과 같은 트랜잭션에서
+  // 부르고, 커밋 뒤에 닫은 방마다 publishUpdated를 부른다(안내 줄은 남기지 않는다: 차단 사실은 상대에게 알리지 않는다).
+  // 차단이 끝낸 열린 제안의 방은 그 전에 closeForOffer(BLOCKED)가 "제안이 종료됐어요." 줄과 함께 닫아 여기서는 건드리지 않는다.
   closeBetween(
     a: string,
     b: string,
@@ -347,7 +356,7 @@ export class ConversationsService {
     id: string,
   ): Promise<{
     id: string;
-    // 제안 단계의 오퍼 방은 협업이 없어 null이다(신고는 협업 멈춤 없이 저장한다).
+    // 제안 단계의 오퍼 방은 협업이 없어 null이다. 그런 방의 신고는 돈이 없으므로 아무 협업도 멈추지 않는다(SafetyService.report).
     collaborationId: string | null;
     counterpartId: string;
   }> {

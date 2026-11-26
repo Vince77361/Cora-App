@@ -72,9 +72,11 @@ export class SafetyService {
   ) {}
 
   // 상대를 차단한다. 두 사람 사이의 협업 가운데 돈이 보관 중인 것이나 결제가 진행 중인 것이(브랜드 계약·가게 협업 모두) 하나라도 있으면 409다.
-  // 통과하면 한 트랜잭션에서: 차단 행, 열린 오퍼와 결제 전 가게 협업 취소, 계약 전 브랜드 협업 종료(살아 있는 계약은 무효),
-  // 두 사람 사이의 모든 방 닫기. 안내 줄도 알림도 남기지 않는다: 상대는 닫힌 방(`대화가 종료됐어요.`)만 본다.
-  // 잠금 순서는 정산 → 오퍼 → 협업이다(lockAndListBetween). 결제·장부 행은 건드리지 않는다.
+  // 통과하면 한 트랜잭션에서: 차단 행, 열린 제안(SENT)을 사유 BLOCKED로 끝내고 그 방 닫기, 결제 전 가게 협업 취소,
+  // 계약 전 브랜드 협업 종료(살아 있는 계약은 무효), 두 사람 사이의 모든 방 닫기(오퍼 방 포함, 참가자로 찾는다).
+  // 협업 방에는 안내 줄도 알림도 남기지 않는다: 상대는 닫힌 방(`대화가 종료됐어요.`)만 본다. 차단으로 끝난 제안은 상대에게
+  // 여느 종료와 같은 "제안이 종료됐어요." 줄과 알림만 남긴다(설계 5.3, R14) — 차단 사실은 어디에도 담지 않는다.
+  // 잠금 순서는 정산 → 오퍼 → 협업 → 방이다(lockAndListBetween이 앞의 셋을 먼저 잠근다). 결제·장부 행은 건드리지 않는다.
   async block(
     userId: string,
     conversationId: string,
@@ -82,7 +84,7 @@ export class SafetyService {
     const room = await this.requireRoom(userId, conversationId);
     const counterpartId = room.counterpartId;
     const now = this.clock.now();
-    const closedRoomIds = await this.repository.transaction(async (tx) => {
+    const closed = await this.repository.transaction(async (tx) => {
       const collaborations = await this.collaborations.lockAndListBetween(
         userId,
         counterpartId,
@@ -99,8 +101,12 @@ export class SafetyService {
         }
       }
       await this.repository.saveBlock(userId, counterpartId, now, tx);
-      // 열린 오퍼와 결제 전 가게 협업.
-      await this.offers.cancelForBlock(userId, counterpartId, tx);
+      // 열린 오퍼(차단으로 끝내고 그 방을 닫음)와 결제 전 가게 협업.
+      const afterOffers = await this.offers.endForBlock(
+        userId,
+        counterpartId,
+        tx,
+      );
       // 계약 전 브랜드 협업은 그만둔 것으로 끝내고, 브랜드가 아직 결제하지 않은 계약은 무효로 만든다.
       for (const c of collaborations) {
         if (
@@ -126,17 +132,27 @@ export class SafetyService {
         await this.endings.onEnded(c.id, tx, c.stage);
         await this.collaborations.voidPendingContract(c.id, 'BLOCKED', now, tx);
       }
-      return this.conversations.closeBetween(userId, counterpartId, tx);
+      return {
+        closedRoomIds: await this.conversations.closeBetween(
+          userId,
+          counterpartId,
+          tx,
+        ),
+        afterOffers,
+      };
     });
     // 닫힌 방을 양쪽 화면이 다시 읽게 한다(상대는 `대화가 종료됐어요.`만 본다). 전달 실패는 차단에 영향이 없다.
-    for (const id of closedRoomIds) {
+    for (const id of closed.closedRoomIds) {
       await this.conversations.publishUpdated(id, 'STATUS');
     }
+    // 차단으로 끝난 제안의 방 줄과 상대의 "제안이 종료됐어요" 알림(여느 종료와 같은 모습).
+    await closed.afterOffers();
     return this.conversations.get(userId, conversationId);
   }
 
   // 신고를 저장하고 운영자에게 메일을 보낸다. 대상은 내가 참가한 방이나 그 상대여야 한다(아니면 404).
-  // 돈이 보관 중인 협업(대화방 신고는 그 방의 협업, 사용자 신고는 둘 사이의 모든 협업)이면 그 협업을 HALTED(REPORTED)로 멈춘다:
+  // 돈이 보관 중인 협업(대화방 신고는 그 방의 협업, 사용자 신고는 둘 사이의 모든 협업, 협업 없는 오퍼 방 신고는 없음)이면
+  // 그 협업을 HALTED(REPORTED)로 멈춘다:
   // 보관 중인 금액은 운영자가 확인할 때까지 지급되지 않는다(2026-11-11 소유자 결정).
   async report(
     userId: string,
@@ -172,7 +188,8 @@ export class SafetyService {
         const halted: Collaboration[] = [];
         const unhalted: Collaboration[] = [];
         for (const c of collaborations) {
-          if (target.collaborationId && c.id !== target.collaborationId)
+          // 협업 없는 오퍼 방이면 collaborationId가 null이라 어떤 협업과도 같지 않다.
+          if (target.halts !== 'ALL' && c.id !== target.halts.collaborationId)
             continue;
           // 이미 멈춘 협업은 다시 멈출 것이 없다(돈은 그대로 보관 중이다).
           if (c.stage === 'HALTED' || !isMoneyHeld(c.kind, c.stage)) continue;
@@ -309,23 +326,28 @@ export class SafetyService {
     }
   }
 
-  // 신고 대상이 내 방(또는 그 상대)인지 확인하고 상대와 대상 협업을 정한다. 아니면 404다.
+  // 신고 대상이 내 방(또는 그 상대)인지 확인하고 상대와 멈출 수 있는 협업을 정한다. 아니면 404다.
+  // 사용자 신고는 둘 사이의 모든 협업(ALL), 협업 방 신고는 그 방의 협업 하나다. 제안 단계의 오퍼 방(협업 없음, null)은 돈이 없으므로
+  // 아무것도 멈추지 않는다(설계 5.3): 저장과 운영자 메일만 한다. 둘 사이의 다른 협업까지 멈추면 안 된다.
   private async resolveTarget(
     userId: string,
     input: CreateReportDto,
-  ): Promise<{ counterpartId: string; collaborationId: string | null }> {
+  ): Promise<{
+    counterpartId: string;
+    halts: 'ALL' | { collaborationId: string | null };
+  }> {
     if (!UUID.test(input.targetId)) throw notFound();
     if (input.targetKind === 'CONVERSATION') {
       const room = await this.requireRoom(userId, input.targetId);
       return {
         counterpartId: room.counterpartId,
-        collaborationId: room.collaborationId,
+        halts: { collaborationId: room.collaborationId },
       };
     }
     if (!(await this.conversations.isRoomPartner(userId, input.targetId))) {
       throw notFound();
     }
-    return { counterpartId: input.targetId, collaborationId: null };
+    return { counterpartId: input.targetId, halts: 'ALL' };
   }
 
   private async requireRoom(userId: string, id: string) {

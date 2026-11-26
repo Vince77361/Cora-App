@@ -75,6 +75,18 @@ export interface NewProposal {
 }
 
 // 오퍼 갱신과 같은 트랜잭션에서 할 일(연결된 협업 만들기·옮기기, 방 열기·닫기). false를 돌려주면 오퍼 갱신까지 되돌린다.
+// 차단이 끝낼 두 사람 사이의 열린 오퍼. 누가 차단했는지에 따라 끝낸 쪽과 상태를 정하는 데 쓰는 열만 읽는다.
+export interface OpenOfferBetween {
+  id: string;
+  status: OfferStatus;
+  applicationId: string | null;
+  creatorId: string;
+  storeId: string;
+  turn: OfferParty;
+  expiresAt: Date;
+  store: { ownerId: string };
+}
+
 export type InSameTransaction = (
   tx: Prisma.TransactionClient,
 ) => Promise<boolean | void>;
@@ -522,9 +534,7 @@ export class OffersRepository {
     a: string,
     b: string,
     tx: Prisma.TransactionClient,
-  ): Promise<
-    { id: string; status: OfferStatus; applicationId: string | null }[]
-  > {
+  ): Promise<OpenOfferBetween[]> {
     return tx.offer.findMany({
       where: {
         status: { in: ['SENT', 'ACCEPTED'] },
@@ -535,8 +545,48 @@ export class OffersRepository {
           { creatorId: b, store: { ownerId: a } },
         ],
       },
-      select: { id: true, status: true, applicationId: true },
+      select: {
+        id: true,
+        status: true,
+        applicationId: true,
+        creatorId: true,
+        storeId: true,
+        turn: true,
+        expiresAt: true,
+        store: { select: { ownerId: true } },
+      },
+      orderBy: { id: 'asc' },
     });
+  }
+
+  // 차단이 열린 제안(SENT, 기한 전)을 끝낸다: 차단한 쪽이 사유 BLOCKED로 끝낸 것과 같다(설계 R14).
+  // 거절의 30초 되돌리기(declinedAt)는 쓰지 않는다: 차단은 되돌릴 수 없다. 읽은 뒤 상태가 바뀌었으면 0행이다.
+  async endByBlock(
+    id: string,
+    endedBy: OfferParty,
+    status: 'CANCELLED' | 'DECLINED',
+    now: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await tx.offer.updateMany({
+      where: { id, status: 'SENT', expiresAt: { gt: now }, deletedAt: null },
+      data: { status, endReason: 'BLOCKED', endedBy, respondedAt: now },
+    });
+    return count === 1;
+  }
+
+  // 응답 기한이 이미 지났지만 아직 SENT로 저장된 오퍼를 만료로 저장한다(부르는 쪽의 트랜잭션 안에서).
+  // 읽을 때 만료(settle)가 저장하는 것과 같은 값이다.
+  async expireUnansweredIn(
+    id: string,
+    now: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await tx.offer.updateMany({
+      where: { id, status: 'SENT', expiresAt: { lte: now }, deletedAt: null },
+      data: { status: 'EXPIRED' },
+    });
+    return count === 1;
   }
 
   // 읽은 상태가 그대로일 때만 CANCELLED로 바꾼다. 연결된 협업은 부르는 쪽이 같은 트랜잭션에서 옮긴다.

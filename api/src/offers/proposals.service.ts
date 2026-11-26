@@ -22,6 +22,7 @@ import {
   changedFields,
   daysLeftToAnswer,
   endKind,
+  endReasonSeenBy,
   isCounter,
   partyOf,
   proposalGroup,
@@ -87,7 +88,7 @@ export class ProposalsService {
           daysLeft:
             group === 'WAITING' ? daysLeftToAnswer(offer.expiresAt, now) : null,
           endKind: group === 'ENDED' ? endKind(offer, now) : null,
-          endReason: group === 'ENDED' ? offer.endReason : null,
+          endReason: group === 'ENDED' ? endReasonSeenBy(offer, party) : null,
           collaborationId: collaborationIds.get(offer.id) ?? null,
         },
       });
@@ -162,7 +163,7 @@ export class ProposalsService {
         needsInstagram(termsOfVersion(latest), connected),
       expiresAt: row.expiresAt,
       endKind: group === 'ENDED' ? endKind(row, now) : null,
-      endReason: group === 'ENDED' ? row.endReason : null,
+      endReason: group === 'ENDED' ? endReasonSeenBy(row, party) : null,
       collaborationId: collaboration?.id ?? null,
     };
   }
