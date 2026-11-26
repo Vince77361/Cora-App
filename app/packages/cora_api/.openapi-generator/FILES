@@ -187,6 +187,7 @@ doc/NotificationTab.md
 doc/NotificationTabFilter.md
 doc/NotificationTargetModel.md
 doc/NotificationsApi.md
+doc/OfferConversationModel.md
 doc/OfferEndReason.md
 doc/OfferEndStatus.md
 doc/OfferParty.md
@@ -542,6 +543,7 @@ lib/model/notification_settings_model.dart
 lib/model/notification_tab.dart
 lib/model/notification_tab_filter.dart
 lib/model/notification_target_model.dart
+lib/model/offer_conversation_model.dart
 lib/model/offer_end_reason.dart
 lib/model/offer_end_status.dart
 lib/model/offer_party.dart
@@ -853,6 +855,7 @@ test/notification_tab_filter_test.dart
 test/notification_tab_test.dart
 test/notification_target_model_test.dart
 test/notifications_api_test.dart
+test/offer_conversation_model_test.dart
 test/offer_end_reason_test.dart
 test/offer_end_status_test.dart
 test/offer_party_test.dart

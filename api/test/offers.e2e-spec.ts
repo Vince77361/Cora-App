@@ -7,7 +7,9 @@ import { PushPort } from '../src/integrations/push/push.port';
 import { RealtimePublisher } from '../src/realtime/realtime-publisher';
 import { JobScheduler } from '../src/jobs/job-scheduler';
 import { NotificationsService } from '../src/notifications/notifications.service';
+import { ConversationsService } from '../src/conversations/conversations.service';
 import { OffersRepository } from '../src/offers/offers.repository';
+import { VisibilityService } from '../src/visibility/visibility.service';
 import {
   addVersion,
   createOffer,
@@ -1478,27 +1480,43 @@ describe('offers', () => {
       ]);
     });
 
-    it('opens a conversation when the store owner accepts a creator counter-proposal', async () => {
+    it('attaches the collaboration to the offer room when the store owner accepts a creator counter-proposal', async () => {
+      // 방이 없는 옛 오퍼라 "대화하기"로 먼저 방을 연다. 그 뒤의 판본과 수락은 같은 방에 줄로 붙는다.
+      const { conversationId } = (
+        await post(authB, `/offers/${offerId}/conversation`).expect(200)
+      ).body as { conversationId: string };
       await propose(authB, offerId).expect(201);
       await acceptAs(auth, offerId, 2).expect(200);
       await flushMessages(app);
-      // 역제안을 수락해 방이 열릴 때도 같은 자리에서 안내 줄이 양쪽 화면으로 간다.
+      // 판본 줄과 수락 줄이 커밋 뒤에 양쪽 화면으로 간다.
       for (const user of [USER_A, OTHER]) {
-        expect(realtime.receivedBy(user, 'message.created')).toHaveLength(1);
+        expect(
+          realtime
+            .receivedBy(user, 'message.created')
+            .map(
+              (e) => (e.payload as { message: { seq: number } }).message.seq,
+            ),
+        ).toEqual([1, 2]);
       }
       const collaboration = await prisma.collaboration.findUniqueOrThrow({
         where: { offerId },
       });
       const room = await prisma.conversation.findUniqueOrThrow({
-        where: { collaborationId: collaboration.id },
-        include: { members: true, messages: true },
+        where: { offerId },
+        include: { members: true, messages: { orderBy: { seq: 'asc' } } },
       });
-      expect(room.status).toBe('OPEN');
+      expect(room).toMatchObject({
+        id: conversationId,
+        collaborationId: collaboration.id,
+        status: 'OPEN',
+      });
+      expect(await prisma.conversation.count()).toBe(1);
       expect(room.members.map((m) => m.userId).sort()).toEqual(
         [USER_A, OTHER].sort(),
       );
-      expect(room.messages).toHaveLength(1);
-      expect(room.messages[0]).toMatchObject({
+      expect(room.messages).toHaveLength(2);
+      expect(room.messages[0]).toMatchObject({ systemCode: 'OFFER_VERSION' });
+      expect(room.messages[1]).toMatchObject({
         kind: 'SYSTEM',
         systemCode: 'OFFER_ACCEPTED',
         systemParams: { by: 'COMMISSIONER' },
@@ -1510,7 +1528,7 @@ describe('offers', () => {
           .set(authB)
           .expect(200)
       ).body as { text: string }[];
-      expect(lines[0].text).toMatch(/ 제안을 수락했어요\.$/);
+      expect(lines[1].text).toMatch(/ 제안을 수락했어요\.$/);
       const head = (
         await request(server)
           .get(`/conversations/${room.id}`)
@@ -2042,17 +2060,30 @@ describe('offers', () => {
       });
     });
 
-    it('opens a conversation with the accepted line when the creator accepts', async () => {
+    it('attaches the collaboration and the accepted line to the offer room when the creator accepts', async () => {
       const offer = await seedOffer(store.id, USER_A);
+      // 방이 없는 옛 오퍼라 "대화하기"로 먼저 방을 연다.
+      const { conversationId } = (
+        await request(server)
+          .post(`/offers/${offer.id}/conversation`)
+          .set(auth)
+          .send()
+          .expect(200)
+      ).body as { conversationId: string };
       await accept(offer.id).expect(200);
       const collaboration = await prisma.collaboration.findUniqueOrThrow({
         where: { offerId: offer.id },
       });
       const room = await prisma.conversation.findUniqueOrThrow({
-        where: { collaborationId: collaboration.id },
+        where: { offerId: offer.id },
         include: { members: true, messages: true },
       });
-      expect(room.status).toBe('OPEN');
+      expect(room).toMatchObject({
+        id: conversationId,
+        collaborationId: collaboration.id,
+        status: 'OPEN',
+      });
+      expect(await prisma.conversation.count()).toBe(1);
       expect(room.members.map((m) => m.userId).sort()).toEqual(
         [USER_A, store.ownerId].sort(),
       );
@@ -2072,6 +2103,25 @@ describe('offers', () => {
       expect(lines[0].text).toBe(
         `${PROFILE.displayName}님이 오퍼를 수락했어요.`,
       );
+    });
+
+    it('opens the room with the collaboration at accept when an old offer has none yet', async () => {
+      const offer = await seedOffer(store.id, USER_A);
+      await accept(offer.id).expect(200);
+      const collaboration = await prisma.collaboration.findUniqueOrThrow({
+        where: { offerId: offer.id },
+      });
+      const room = await prisma.conversation.findUniqueOrThrow({
+        where: { offerId: offer.id },
+        include: { messages: true },
+      });
+      expect(room).toMatchObject({
+        collaborationId: collaboration.id,
+        status: 'OPEN',
+      });
+      expect(room.messages.map((m) => m.systemCode)).toEqual([
+        'OFFER_ACCEPTED',
+      ]);
     });
 
     it('delivers the accepted line to both members after the commit without a chat message push', async () => {
@@ -2101,14 +2151,30 @@ describe('offers', () => {
       expect(push.sent.every((p) => p.title === '')).toBe(true);
     });
 
-    it('opens no conversation when the accept loses', async () => {
+    it('attaches no collaboration to the offer room when the accept loses', async () => {
       const offer = await seedOffer(store.id, USER_A);
+      const { conversationId } = (
+        await request(server)
+          .post(`/offers/${offer.id}/conversation`)
+          .set(auth)
+          .send()
+          .expect(200)
+      ).body as { conversationId: string };
       await prisma.offer.update({
         where: { id: offer.id },
         data: { status: 'DECLINED' },
       });
       await accept(offer.id).expect(409);
-      expect(await prisma.conversation.count()).toBe(0);
+      expect(await prisma.collaboration.count()).toBe(0);
+      expect(await prisma.conversation.count()).toBe(1);
+      const room = await prisma.conversation.findUniqueOrThrow({
+        where: { id: conversationId },
+        include: { messages: true },
+      });
+      expect(room.collaborationId).toBeNull();
+      expect(room.messages.map((m) => m.systemCode)).not.toContain(
+        'OFFER_ACCEPTED',
+      );
     });
 
     it('does not require instagram for a voucher-only offer or a shorts offer', async () => {
@@ -3280,6 +3346,476 @@ describe('offers', () => {
       expect(await prisma.application.findMany()).toMatchObject([
         { status: 'OFFERED' },
       ]);
+    });
+  });
+
+  // 가게 오퍼의 제안 단계 방(협업 규칙 2, 설계 5장): 오퍼가 생길 때 열리고, 수락되면 같은 방에 협업이 붙고, 협업 없이 끝나면 닫힌다.
+  describe('offer rooms', () => {
+    const authB = { Authorization: 'Bearer user-b' };
+    const authC = { Authorization: 'Bearer user-c' };
+    const STORE_VERSION = {
+      format: 'REELS',
+      reward: { voucher: {}, fixedCash: 30000 },
+    };
+    let storeId: string;
+    let storeName: string;
+
+    const post = (
+      headers: Record<string, string>,
+      path: string,
+      body: Record<string, unknown> = {},
+    ) => request(server).post(path).set(headers).send(body);
+    const sendToB = async (
+      body: Record<string, unknown> = REELS_VOUCHER,
+    ): Promise<string> =>
+      ((await send({ creatorId: OTHER, ...body }).expect(201)).body as SentBody)
+        .id;
+    const openRoom = (headers: Record<string, string>, offerId: string) =>
+      post(headers, `/offers/${offerId}/conversation`);
+    const roomOf = (offerId: string) =>
+      prisma.conversation.findUniqueOrThrow({
+        where: { offerId },
+        include: { members: true, messages: { orderBy: { seq: 'asc' } } },
+      });
+    const codesOf = async (offerId: string) =>
+      (await roomOf(offerId)).messages.map((m) => m.systemCode);
+    const textsFor = async (headers: Record<string, string>, roomId: string) =>
+      (
+        (
+          await request(server)
+            .get(`/conversations/${roomId}/messages`)
+            .set(headers)
+            .expect(200)
+        ).body as { text: string }[]
+      ).map((m) => m.text);
+    const say = (headers: Record<string, string>, roomId: string) =>
+      post(headers, `/conversations/${roomId}/messages`, {
+        clientId: randomUUID(),
+        kind: 'TEXT',
+        text: '안녕하세요',
+      });
+    const offerRow = (id: string) =>
+      prisma.offer.findUniqueOrThrow({ where: { id } });
+    // 방이 협업 없이 끝난 제안의 닫힌 방이고, 종료 줄이 한 번만 있는가.
+    async function expectEnded(offerId: string): Promise<void> {
+      const room = await roomOf(offerId);
+      expect(room).toMatchObject({
+        status: 'CLOSED',
+        closedReason: 'OFFER_ENDED',
+        collaborationId: null,
+      });
+      expect(
+        room.messages.filter((m) => m.systemCode === 'OFFER_ENDED'),
+      ).toHaveLength(1);
+      await say(authB, room.id).expect(409);
+    }
+
+    beforeEach(async () => {
+      storeId = await publishMine();
+      storeName =
+        (await prisma.store.findUniqueOrThrow({ where: { id: storeId } }))
+          .name ?? '';
+      await prisma.user.create({ data: { id: OTHER, role: 'CREATOR' } });
+      await prisma.creatorProfile.create({
+        data: { userId: OTHER, displayName: '하루 한 컵', ...REGION },
+      });
+    });
+
+    it('opens a room with a sent line when the owner sends an offer', async () => {
+      const offerId = await sendToB();
+      const room = await roomOf(offerId);
+      expect(room).toMatchObject({
+        status: 'OPEN',
+        closedReason: null,
+        collaborationId: null,
+      });
+      expect(room.members.map((m) => m.userId).sort()).toEqual(
+        [USER_A, OTHER].sort(),
+      );
+      expect(room.messages).toMatchObject([
+        {
+          seq: 1,
+          kind: 'SYSTEM',
+          systemCode: 'OFFER_SENT',
+          systemParams: { name: storeName },
+        },
+      ]);
+      for (const headers of [auth, authB]) {
+        expect(await textsFor(headers, room.id)).toEqual([
+          `${storeName}님이 제안을 보냈어요.`,
+        ]);
+      }
+      // 커밋 뒤에 안내 줄이 양쪽 화면으로 간다(대화 메시지 푸시는 하지 않는다).
+      await flushMessages(app);
+      for (const user of [USER_A, OTHER]) {
+        expect(realtime.receivedBy(user, 'message.created')).toHaveLength(1);
+      }
+      expect(push.sent.map((p) => p.userId)).toEqual([OTHER]);
+      // 오퍼를 받은 크리에이터가 답하기 전에도 두 사람 모두 바로 쓸 수 있다(R11).
+      await say(authB, room.id).expect(201);
+      await say(auth, room.id).expect(201);
+    });
+
+    it('opens a room when a creator proposes from the store page', async () => {
+      const { offerId } = (
+        await post(authB, `/stores/${storeId}/proposals`, {
+          format: 'REELS',
+          reward: { voucher: {}, fixedCash: 30000 },
+        }).expect(201)
+      ).body as { offerId: string };
+      const room = await roomOf(offerId);
+      expect(room).toMatchObject({ status: 'OPEN', collaborationId: null });
+      expect(room.members.map((m) => m.userId).sort()).toEqual(
+        [USER_A, OTHER].sort(),
+      );
+      expect(room.messages).toMatchObject([
+        { systemCode: 'OFFER_SENT', systemParams: { name: '하루 한 컵' } },
+      ]);
+      expect(await textsFor(auth, room.id)).toEqual([
+        '하루 한 컵님이 제안을 보냈어요.',
+      ]);
+    });
+
+    it('adds a version line when either side sends a new version', async () => {
+      const offerId = await sendToB();
+      await post(authB, `/offers/${offerId}/versions`, STORE_VERSION).expect(
+        201,
+      );
+      await post(auth, `/offers/${offerId}/versions`, STORE_VERSION).expect(
+        201,
+      );
+      const room = await roomOf(offerId);
+      expect(room.messages).toMatchObject([
+        { systemCode: 'OFFER_SENT' },
+        {
+          systemCode: 'OFFER_VERSION',
+          systemParams: { name: '하루 한 컵', version: 2 },
+        },
+        {
+          systemCode: 'OFFER_VERSION',
+          systemParams: { name: storeName, version: 3 },
+        },
+      ]);
+      expect(await textsFor(authB, room.id)).toEqual([
+        `${storeName}님이 제안을 보냈어요.`,
+        '하루 한 컵님이 판본 2를 보냈어요.',
+        `${storeName}님이 판본 3을 보냈어요.`,
+      ]);
+      // 크리에이터가 가게 페이지에서 이어 낸 판본(같은 오퍼의 다음 판본)도 같은 방에 줄이 붙는다.
+      await post(authB, `/stores/${storeId}/proposals`, STORE_VERSION).expect(
+        201,
+      );
+      expect((await codesOf(offerId)).slice(-1)).toEqual(['OFFER_VERSION']);
+      expect(await prisma.conversation.count()).toBe(1);
+    });
+
+    it('attaches the collaboration to the same room when the latest version is accepted', async () => {
+      const offerId = await sendToB();
+      const before = await roomOf(offerId);
+      await post(authB, `/offers/${offerId}/versions`, STORE_VERSION).expect(
+        201,
+      );
+      await post(auth, `/offers/${offerId}/accept`, { version: 2 }).expect(200);
+      const collaboration = await prisma.collaboration.findUniqueOrThrow({
+        where: { offerId },
+      });
+      const room = await roomOf(offerId);
+      expect(room).toMatchObject({
+        id: before.id,
+        offerId,
+        collaborationId: collaboration.id,
+        status: 'OPEN',
+      });
+      expect(await prisma.conversation.count()).toBe(1);
+      expect(room.messages.map((m) => m.systemCode)).toEqual([
+        'OFFER_SENT',
+        'OFFER_VERSION',
+        'OFFER_ACCEPTED',
+      ]);
+      // 협업이 붙은 방의 머리는 수락된 협업의 것이다.
+      const head = (
+        await request(server)
+          .get(`/conversations/${room.id}`)
+          .set(authB)
+          .expect(200)
+      ).body as { kind: string; offerHead: unknown };
+      expect(head).toMatchObject({ kind: 'STORE_OFFER', offerHead: null });
+    });
+
+    it('closes the room as read only when the offer is declined, cancelled or expires', async () => {
+      // 취소(사장님이 쓴 판본이 최신).
+      const cancelled = await sendToB();
+      await cancel(cancelled).expect(200);
+      await expectEnded(cancelled);
+
+      // 사유를 고른 종료(받은 쪽이 끝내면 DECLINED).
+      const ended = await sendToB();
+      await post(authB, `/offers/${ended}/end`, { reason: 'SCHEDULE' }).expect(
+        200,
+      );
+      expect((await offerRow(ended)).status).toBe('DECLINED');
+      await expectEnded(ended);
+
+      // 30초 되돌리기 거절: 되돌릴 수 있는 동안은 사장님에게 아직 "답을 기다려요"라 방도 열려 있고,
+      // 거절이 확정되면(거절 알림 작업) 닫힌다.
+      const declined = await sendToB();
+      await post(authB, `/offers/${declined}/decline`).expect(200);
+      expect((await roomOf(declined)).status).toBe('OPEN');
+      expect(await codesOf(declined)).toEqual(['OFFER_SENT']);
+      clock.advance(30 * SECOND);
+      await scheduler.runDue(clock.now());
+      await expectEnded(declined);
+
+      // 되돌린 거절은 방을 닫지 않는다.
+      const undone = await sendToB();
+      await post(authB, `/offers/${undone}/decline`).expect(200);
+      await post(authB, `/offers/${undone}/undo-decline`).expect(200);
+      clock.advance(30 * SECOND);
+      await scheduler.runDue(clock.now());
+      expect((await roomOf(undone)).status).toBe('OPEN');
+      await cancel(undone).expect(200);
+
+      // 응답 기한 작업으로 만료.
+      const expired = await sendToB();
+      await flushMessages(app);
+      realtime.sent.length = 0;
+      clock.advance(7 * DAY);
+      await scheduler.runDue(clock.now());
+      expect((await offerRow(expired)).status).toBe('EXPIRED');
+      await expectEnded(expired);
+      // 작업이 두 번 돌거나 목록을 다시 읽어도 종료 줄은 하나다.
+      await scheduler.schedule(
+        'offer-response-expiry',
+        { offerId: expired, version: 1 },
+        clock.now(),
+        'again',
+      );
+      await scheduler.runDue(clock.now());
+      await sentList().expect(200);
+      await expectEnded(expired);
+
+      // 닫힌 방도 읽을 수는 있다.
+      const room = await roomOf(expired);
+      expect((await textsFor(authB, room.id)).slice(-1)).toEqual([
+        '제안이 종료됐어요.',
+      ]);
+      // 닫힘과 종료 줄은 커밋 뒤에 한 번씩 양쪽 화면으로 간다.
+      await flushMessages(app);
+      for (const user of [USER_A, OTHER]) {
+        expect(
+          realtime
+            .receivedBy(user, 'conversation.updated')
+            .map((e) => e.payload),
+        ).toEqual([{ conversationId: room.id, reason: 'STATUS' }]);
+        expect(realtime.receivedBy(user, 'message.created')).toHaveLength(1);
+      }
+    });
+
+    it('keeps the room open when an accepted offer expires for missing payment', async () => {
+      const offerId = await sendToB({
+        format: 'REELS',
+        reward: { voucher: {}, fixedCash: 30000 },
+      });
+      await post(authB, `/offers/${offerId}/accept`, { version: 1 }).expect(
+        200,
+      );
+      const collaboration = await prisma.collaboration.findUniqueOrThrow({
+        where: { offerId },
+      });
+      expect(collaboration.stage).toBe('AWAITING_PAYMENT');
+      clock.advance(3 * DAY);
+      await scheduler.runDue(clock.now());
+      await sentList().expect(200);
+      expect((await offerRow(offerId)).status).toBe('EXPIRED');
+      const room = await roomOf(offerId);
+      expect(room).toMatchObject({
+        status: 'OPEN',
+        closedReason: null,
+        collaborationId: collaboration.id,
+      });
+      expect(room.messages.map((m) => m.systemCode)).toEqual([
+        'OFFER_SENT',
+        'OFFER_ACCEPTED',
+      ]);
+      await say(authB, room.id).expect(201);
+    });
+
+    it('refuses a message to a closed offer room with 409', async () => {
+      const offerId = await sendToB();
+      const room = await roomOf(offerId);
+      await say(authB, room.id).expect(201);
+      await cancel(offerId).expect(200);
+      for (const headers of [auth, authB]) {
+        const res = await say(headers, room.id).expect(409);
+        expect(codeOf(res)).toBe('CONFLICT');
+      }
+      // 읽기는 된다: 보낸 글과 종료 줄.
+      expect(await textsFor(auth, room.id)).toEqual([
+        `${storeName}님이 제안을 보냈어요.`,
+        '안녕하세요',
+        '제안이 종료됐어요.',
+      ]);
+    });
+
+    it('creates the room on demand for an offer sent before this change and returns the same room twice', async () => {
+      // 배포 전에 보낸 오퍼에는 방이 없다(DB에 바로 만든 오퍼).
+      const offer = await seedOffer(storeId, OTHER);
+      expect(await prisma.conversation.count()).toBe(0);
+      await openRoom(authC, offer.id).expect(404);
+      await openRoom(authB, randomUUID()).expect(404);
+
+      const first = (await openRoom(authB, offer.id).expect(200)).body as {
+        conversationId: string;
+      };
+      const second = (await openRoom(auth, offer.id).expect(200)).body as {
+        conversationId: string;
+      };
+      expect(second.conversationId).toBe(first.conversationId);
+      expect(await prisma.conversation.count()).toBe(1);
+      const room = await roomOf(offer.id);
+      expect(room).toMatchObject({
+        id: first.conversationId,
+        status: 'OPEN',
+        collaborationId: null,
+      });
+      expect(room.members.map((m) => m.userId).sort()).toEqual(
+        [USER_A, OTHER].sort(),
+      );
+      expect(room.messages).toEqual([]);
+      // 방이 생긴 뒤의 판본·수락은 그 방에 붙는다.
+      await post(authB, `/offers/${offer.id}/accept`, { version: 1 }).expect(
+        200,
+      );
+      expect(await codesOf(offer.id)).toEqual(['OFFER_ACCEPTED']);
+      expect(
+        (await openRoom(authB, offer.id).expect(200)).body as {
+          conversationId: string;
+        },
+      ).toEqual({ conversationId: first.conversationId });
+      // 다른 사람에게는 끝까지 없는 오퍼다.
+      await openRoom(authC, offer.id).expect(404);
+    });
+
+    it('returns the existing room of an offer accepted before this change', async () => {
+      // 배포 전 수락은 협업에만 붙은 방을 만들었다(offer_id 없음). 그 방을 돌려주고 새 방을 만들지 않는다.
+      const offer = await seedOffer(storeId, OTHER);
+      await post(authB, `/offers/${offer.id}/accept`, { version: 1 }).expect(
+        200,
+      );
+      const room = await prisma.conversation.findUniqueOrThrow({
+        where: { offerId: offer.id },
+      });
+      await prisma.conversation.update({
+        where: { id: room.id },
+        data: { offerId: null },
+      });
+      const opened = (await openRoom(auth, offer.id).expect(200)).body as {
+        conversationId: string;
+      };
+      expect(opened.conversationId).toBe(room.id);
+      expect(await prisma.conversation.count()).toBe(1);
+    });
+
+    it('creates a closed room on demand for an offer that already ended', async () => {
+      const offer = await seedOffer(storeId, OTHER);
+      clock.advance(7 * DAY);
+      const opened = (await openRoom(authB, offer.id).expect(200)).body as {
+        conversationId: string;
+      };
+      // 여는 길이 먼저 만료를 저장하고, 끝난 제안의 방은 처음부터 읽기만 되는 닫힌 방이다.
+      expect((await offerRow(offer.id)).status).toBe('EXPIRED');
+      const room = await roomOf(offer.id);
+      expect(room.id).toBe(opened.conversationId);
+      await expectEnded(offer.id);
+      expect(
+        (
+          (await openRoom(auth, offer.id).expect(200)).body as {
+            conversationId: string;
+          }
+        ).conversationId,
+      ).toBe(room.id);
+      await expectEnded(offer.id);
+    });
+
+    it('opens a closed room from the start when the two users have blocked each other', async () => {
+      // 받는 사람 확인을 지난 직후에 차단이 저장된 경쟁을 흉내 낸다(보통은 차단한 상대에게 오퍼를 보낼 수 없다).
+      const visibility = app.get(VisibilityService);
+      const spy = jest
+        .spyOn(visibility, 'commissionerVisibleTo')
+        .mockResolvedValue(true);
+      try {
+        await prisma.block.create({
+          data: { blockerId: OTHER, blockedId: USER_A },
+        });
+        const offerId = await sendToB();
+        const room = await roomOf(offerId);
+        expect(room).toMatchObject({
+          status: 'CLOSED',
+          closedReason: 'BLOCKED',
+        });
+        await say(auth, room.id).expect(409);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('attaches no collaboration to the offer room when the accept transaction fails', async () => {
+      const offerId = await sendToB();
+      const conversations = app.get(ConversationsService);
+      const spy = jest
+        .spyOn(conversations, 'postSystem')
+        .mockRejectedValueOnce(new Error('line down'));
+      try {
+        await post(authB, `/offers/${offerId}/accept`, { version: 1 }).expect(
+          500,
+        );
+      } finally {
+        spy.mockRestore();
+      }
+      // 수락·협업·방 붙이기가 한 트랜잭션이라 모두 되돌아간다.
+      expect((await offerRow(offerId)).status).toBe('SENT');
+      expect(await prisma.collaboration.count()).toBe(0);
+      expect(await roomOf(offerId)).toMatchObject({
+        collaborationId: null,
+        status: 'OPEN',
+      });
+      // 다시 수락하면 같은 방에 붙는다.
+      await post(authB, `/offers/${offerId}/accept`, { version: 1 }).expect(
+        200,
+      );
+      expect((await roomOf(offerId)).collaborationId).not.toBeNull();
+      expect(await prisma.conversation.count()).toBe(1);
+    });
+
+    it('converges on one room when the conversation is opened while the offer is accepted', async () => {
+      for (let round = 0; round < 3; round += 1) {
+        await truncateTestDb(prisma);
+        storeId = await publishMine();
+        await prisma.user.create({ data: { id: OTHER, role: 'CREATOR' } });
+        await prisma.creatorProfile.create({
+          data: { userId: OTHER, displayName: '하루 한 컵', ...REGION },
+        });
+        // 방이 없는 옛 오퍼: "대화하기"와 수락이 동시에 방을 만들려 한다.
+        const offer = await seedOffer(storeId, OTHER);
+        const [opened, accepted] = await Promise.all([
+          openRoom(auth, offer.id),
+          post(authB, `/offers/${offer.id}/accept`, { version: 1 }),
+        ]);
+        expect(opened.status).toBe(200);
+        expect(accepted.status).toBe(200);
+        expect(await prisma.conversation.count()).toBe(1);
+        const room = await roomOf(offer.id);
+        expect(room.id).toBe(
+          (opened.body as { conversationId: string }).conversationId,
+        );
+        expect(room.collaborationId).toBe(
+          (
+            await prisma.collaboration.findUniqueOrThrow({
+              where: { offerId: offer.id },
+            })
+          ).id,
+        );
+      }
     });
   });
 });

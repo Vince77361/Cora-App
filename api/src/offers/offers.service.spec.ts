@@ -271,9 +271,12 @@ class FakeCollaborations extends CollaborationsRepository {
   }
 }
 
-// 방 열기와 안내 줄만 기록하는 손 구현. 실제 저장은 e2e가 확인한다.
+// 방 열기·협업 붙이기·닫기와 안내 줄만 기록하는 손 구현. 실제 저장은 e2e가 확인한다.
 class FakeConversations extends ConversationsService {
   readonly opened: { collaborationId: string; status: string }[] = [];
+  readonly offerRooms: string[] = [];
+  readonly attached: { offerId: string; collaborationId: string }[] = [];
+  readonly closed: string[] = [];
   readonly lines: { code: SystemCode; params: SystemParams }[] = [];
 
   constructor() {
@@ -302,9 +305,36 @@ class FakeConversations extends ConversationsService {
     return Promise.resolve({ id: 'room-1' } as never);
   }
 
+  openForOffer(offerId: string) {
+    this.offerRooms.push(offerId);
+    return Promise.resolve({
+      room: { id: `room-${offerId}` } as never,
+      created: true,
+    });
+  }
+
+  attachCollaboration(offerId: string, collaborationId: string) {
+    this.attached.push({ offerId, collaborationId });
+    return Promise.resolve({ id: `room-${offerId}` } as never);
+  }
+
+  closeForOffer(offerId: string) {
+    this.closed.push(offerId);
+    return Promise.resolve(null);
+  }
+
+  postToOfferRoom(_offerId: string, code: SystemCode, params: SystemParams) {
+    this.lines.push({ code, params });
+    return Promise.resolve(null);
+  }
+
   postSystem(_conversationId: string, code: SystemCode, params: SystemParams) {
     this.lines.push({ code, params });
     return Promise.resolve({} as never);
+  }
+
+  announce() {
+    return Promise.resolve();
   }
 }
 
@@ -860,10 +890,11 @@ describe('OffersService', () => {
       warn.mockRestore();
     });
 
-    it('opens the conversation with the accepted line in the accept transaction', async () => {
+    it('attaches the collaboration to the offer room with the accepted line in the accept transaction', async () => {
       await service.accept(CREATOR, id, 1);
-      expect(conversations.opened).toEqual([
-        { collaborationId: collaborations.rows[0].id, status: 'OPEN' },
+      expect(conversations.opened).toEqual([]);
+      expect(conversations.attached).toEqual([
+        { offerId: id, collaborationId: collaborations.rows[0].id },
       ]);
       expect(conversations.lines).toEqual([
         {

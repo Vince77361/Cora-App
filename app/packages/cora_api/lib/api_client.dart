@@ -532,6 +532,8 @@ class ApiClient {
           return NotificationTabFilterTypeTransformer().decode(value);
         case 'NotificationTargetModel':
           return NotificationTargetModel.fromJson(value);
+        case 'OfferConversationModel':
+          return OfferConversationModel.fromJson(value);
         case 'OfferEndReason':
           return OfferEndReasonTypeTransformer().decode(value);
         case 'OfferEndStatus':

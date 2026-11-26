@@ -14,9 +14,11 @@ import { SeriesCopy, turnAfter } from './proposal-rules';
 
 // 연결된 지원의 상태를 함께 읽어, 이미 닫힌 지원에 닫기를 다시 부르지 않게 한다.
 // 조건은 판본에 있어서 가장 새 판본 하나를 함께 읽는다(오퍼를 만드는 트랜잭션이 번호와 판본을 같이 올린다).
+// 제안 단계 방(있으면)의 상태도 함께 읽는다: 끝난 제안의 방이 아직 열려 있을 때만 닫는 일을 하려고(목록마다 방을 다시 읽지 않게).
 const WITH_APPLICATION = {
   application: { select: { status: true } },
   versions: { orderBy: { number: 'desc' }, take: 1 },
+  conversation: { select: { id: true, status: true, collaborationId: true } },
 } satisfies Prisma.OfferInclude;
 
 export type OfferRow = Prisma.OfferGetPayload<{
@@ -72,10 +74,16 @@ export interface NewProposal {
   expiresAt: Date;
 }
 
-// 오퍼 갱신과 같은 트랜잭션에서 할 일(연결된 협업 만들기·옮기기). false를 돌려주면 오퍼 갱신까지 되돌린다.
+// 오퍼 갱신과 같은 트랜잭션에서 할 일(연결된 협업 만들기·옮기기, 방 열기·닫기). false를 돌려주면 오퍼 갱신까지 되돌린다.
 export type InSameTransaction = (
   tx: Prisma.TransactionClient,
 ) => Promise<boolean | void>;
+
+// 새 오퍼를 만드는 트랜잭션에서 할 일(방 열기). 만든 오퍼의 id를 받는다. 던지면 오퍼 만들기까지 되돌아간다.
+export type WithNewOffer = (
+  tx: Prisma.TransactionClient,
+  offerId: string,
+) => Promise<void>;
 
 class Rollback extends Error {}
 
@@ -173,7 +181,10 @@ export class OffersRepository {
 
   // 열린 오퍼는 부분 유니크 인덱스가 하나로 막는다. 읽은 뒤 동시에 만들어 위반(P2002)이 나면 null.
   // 오퍼와 판본 1은 한 트랜잭션이다: 판본 없는 오퍼가 남으면 읽는 곳이 모두 깨진다.
-  async create(data: NewOffer): Promise<OfferRow | null> {
+  async create(
+    data: NewOffer,
+    alongWith?: WithNewOffer,
+  ): Promise<OfferRow | null> {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const offer = await tx.offer.create({
@@ -198,6 +209,7 @@ export class OffersRepository {
           deliveryDueDate: data.deliveryDueDate,
           createdAt: data.createdAt,
         });
+        await alongWith?.(tx, offer.id);
         return tx.offer.findUniqueOrThrow({
           where: { id: offer.id },
           include: WITH_APPLICATION,
@@ -215,6 +227,7 @@ export class OffersRepository {
   async createFromCreator(
     data: NewCreatorOffer,
     linkApplication: (tx: Prisma.TransactionClient) => Promise<string | null>,
+    alongWith?: WithNewOffer,
   ): Promise<OfferRow | null> {
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -251,6 +264,7 @@ export class OffersRepository {
           series: data.series,
           createdAt: data.createdAt,
         });
+        await alongWith?.(tx, offer.id);
         return tx.offer.findUniqueOrThrow({
           where: { id: offer.id },
           include: WITH_APPLICATION,
@@ -265,7 +279,10 @@ export class OffersRepository {
   // 새 판본: 오퍼를 읽은 번호·차례·기한 전일 때만 갱신(번호 +1, 차례를 상대에게, 응답 기한을 다시 셈)하고 판본을 넣는다.
   // 수락과 같은 번호 조건을 쓰므로 동시에 오면 하나만 이긴다(수락이 이기면 0행, 새 판본이 이기면 수락이 0행).
   // 0행이면 null이다.
-  propose(data: NewProposal): Promise<OfferVersion | null> {
+  propose(
+    data: NewProposal,
+    alongWith?: InSameTransaction,
+  ): Promise<OfferVersion | null> {
     const number = data.readVersion + 1;
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.offer.updateMany({
@@ -284,7 +301,7 @@ export class OffersRepository {
         },
       });
       if (count !== 1) return null;
-      return this.versions.insert(tx, {
+      const version = await this.versions.insert(tx, {
         offerId: data.offerId,
         number,
         authorParty: data.author,
@@ -295,30 +312,37 @@ export class OffersRepository {
         series: data.series,
         createdAt: data.now,
       });
+      await alongWith?.(tx);
+      return version;
     });
   }
 
   // 사유를 골라 제안을 끝낸다. 읽은 판본 번호가 그대로일 때만이라, 그사이 새 판본이 나왔으면 0행이다.
   // 거절 후 30초 되돌리기(declinedAt)는 쓰지 않는다: 종료는 되돌릴 수 없다.
-  async end(
+  // 방 닫기(alongWith)는 같은 트랜잭션이다.
+  end(
     id: string,
     endedBy: OfferParty,
     status: 'CANCELLED' | 'DECLINED',
     reason: OfferEndReason,
     version: number,
     now: Date,
+    alongWith?: InSameTransaction,
   ): Promise<boolean> {
-    const { count } = await this.prisma.offer.updateMany({
-      where: {
-        id,
-        status: 'SENT',
-        latestVersion: version,
-        expiresAt: { gt: now },
-        deletedAt: null,
-      },
-      data: { status, endReason: reason, endedBy, respondedAt: now },
-    });
-    return count === 1;
+    return this.updateWith(
+      (tx) =>
+        tx.offer.updateMany({
+          where: {
+            id,
+            status: 'SENT',
+            latestVersion: version,
+            expiresAt: { gt: now },
+            deletedAt: null,
+          },
+          data: { status, endReason: reason, endedBy, respondedAt: now },
+        }),
+      alongWith,
+    );
   }
 
   // 수락은 기한 전(expiresAt > now)일 때만. 기한과 갱신 사이에 시간이 지나도 늦게 수락되지 않는다.
@@ -474,6 +498,24 @@ export class OffersRepository {
     return rows.length === 1;
   }
 
+  // 오퍼 행을 잠근 트랜잭션에서 run을 부른다. 잠근 뒤 다시 읽은 오퍼를 넘긴다(없으면 null).
+  // 오퍼 방을 오퍼 밖에서 만들거나 닫을 때(옛 오퍼의 "대화하기", 확정된 거절의 방 닫기) 수락·종료·만료와 같은
+  // 오퍼 → 방 순서로 잠가, 같은 오퍼에 방이 둘 생기거나 수락과 엇갈리지 않게 한다.
+  withOfferLocked<T>(
+    id: string,
+    run: (tx: Prisma.TransactionClient, offer: OfferRow | null) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`
+        SELECT id FROM offers WHERE id = ${id}::uuid AND deleted_at IS NULL FOR UPDATE`;
+      const offer = await tx.offer.findFirst({
+        where: { id, deletedAt: null },
+        include: WITH_APPLICATION,
+      });
+      return run(tx, offer);
+    });
+  }
+
   // 차단: 두 사람 사이의 열린 오퍼(답을 기다리는 SENT, 협업이 끝나지 않은 ACCEPTED).
   // 행 잠금은 부르는 쪽이 먼저 잡는다(협업 저장소의 lockAndListBetween이 오퍼를 협업보다 먼저 잠근다).
   listOpenBetween(
@@ -546,7 +588,7 @@ export class OffersRepository {
   }
 }
 
-function isUniqueViolation(error: unknown): boolean {
+export function isUniqueViolation(error: unknown): boolean {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === 'P2002'

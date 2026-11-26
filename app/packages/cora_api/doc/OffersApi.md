@@ -16,6 +16,7 @@ Method | HTTP request | Description
 [**getMyStoreSummary**](OffersApi.md#getmystoresummary) | **GET** /stores/me/summary | 
 [**listReceivedOffers**](OffersApi.md#listreceivedoffers) | **GET** /offers/received | 
 [**listSentOffers**](OffersApi.md#listsentoffers) | **GET** /offers/sent | 
+[**openOfferConversation**](OffersApi.md#openofferconversation) | **POST** /offers/{id}/conversation | 
 [**proposeOfferVersion**](OffersApi.md#proposeofferversion) | **POST** /offers/{id}/versions | 
 [**proposeToStore**](OffersApi.md#proposetostore) | **POST** /stores/{id}/proposals | 
 [**sendOffer**](OffersApi.md#sendoffer) | **POST** /offers | 
@@ -335,6 +336,55 @@ This endpoint does not need any parameter.
 ### Return type
 
 [**List<SentOfferModel>**](SentOfferModel.md)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **openOfferConversation**
+> OfferConversationModel openOfferConversation(id)
+
+
+
+제안 상세의 \"대화하기\". 이 오퍼의 대화방을 돌려준다(당사자만, 아니면 404). 몇 번 불러도 같은 방이다. 방이 없는 옛 오퍼면 이때 만들고, 이미 끝난 제안이면 읽기만 되는 닫힌 방으로 만든다.
+
+### Example
+```dart
+import 'package:cora_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearer
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearer').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearer').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = OffersApi();
+final id = id_example; // String | 
+
+try {
+    final result = api_instance.openOfferConversation(id);
+    print(result);
+} catch (e) {
+    print('Exception when calling OffersApi->openOfferConversation: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+
+### Return type
+
+[**OfferConversationModel**](OfferConversationModel.md)
 
 ### Authorization
 

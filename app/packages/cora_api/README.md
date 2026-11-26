@@ -150,6 +150,7 @@ Class | Method | HTTP request | Description
 *OffersApi* | [**getMyStoreSummary**](doc//OffersApi.md#getmystoresummary) | **GET** /stores/me/summary | 
 *OffersApi* | [**listReceivedOffers**](doc//OffersApi.md#listreceivedoffers) | **GET** /offers/received | 
 *OffersApi* | [**listSentOffers**](doc//OffersApi.md#listsentoffers) | **GET** /offers/sent | 
+*OffersApi* | [**openOfferConversation**](doc//OffersApi.md#openofferconversation) | **POST** /offers/{id}/conversation | 
 *OffersApi* | [**proposeOfferVersion**](doc//OffersApi.md#proposeofferversion) | **POST** /offers/{id}/versions | 
 *OffersApi* | [**proposeToStore**](doc//OffersApi.md#proposetostore) | **POST** /stores/{id}/proposals | 
 *OffersApi* | [**sendOffer**](doc//OffersApi.md#sendoffer) | **POST** /offers | 
@@ -371,6 +372,7 @@ Class | Method | HTTP request | Description
  - [NotificationTab](doc//NotificationTab.md)
  - [NotificationTabFilter](doc//NotificationTabFilter.md)
  - [NotificationTargetModel](doc//NotificationTargetModel.md)
+ - [OfferConversationModel](doc//OfferConversationModel.md)
  - [OfferEndReason](doc//OfferEndReason.md)
  - [OfferEndStatus](doc//OfferEndStatus.md)
  - [OfferParty](doc//OfferParty.md)

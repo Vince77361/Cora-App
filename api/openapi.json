@@ -5021,6 +5021,19 @@
         ],
         "type": "object"
       },
+      "OfferConversationModel": {
+        "properties": {
+          "conversationId": {
+            "description": "이 오퍼의 대화방 id. 오퍼마다 방은 하나라 몇 번 불러도 같은 id다.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversationId"
+        ],
+        "type": "object"
+      },
       "OfferEndReason": {
         "enum": [
           "SCHEDULE",
@@ -12666,6 +12679,43 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SentOfferModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "Offers"
+        ]
+      }
+    },
+    "/offers/{id}/conversation": {
+      "post": {
+        "description": "제안 상세의 \"대화하기\". 이 오퍼의 대화방을 돌려준다(당사자만, 아니면 404). 몇 번 불러도 같은 방이다. 방이 없는 옛 오퍼면 이때 만들고, 이미 끝난 제안이면 읽기만 되는 닫힌 방으로 만든다.",
+        "operationId": "openOfferConversation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferConversationModel"
                 }
               }
             },

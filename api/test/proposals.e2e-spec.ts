@@ -12,7 +12,7 @@ import {
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
 import { FakeClock } from './support/fake-clock';
-import { USER_A } from './support/fake-token-verifier';
+import { OTHER, USER_A } from './support/fake-token-verifier';
 
 const auth = { Authorization: 'Bearer user-a' };
 const T0 = new Date('2026-12-01T00:00:00.000Z');
@@ -191,6 +191,57 @@ describe('proposals', () => {
   it('refuses a brand account', async () => {
     await setRole('BRAND');
     await list('active').expect(403);
+  });
+
+  it('closes the offer room when the expiry is discovered on read', async () => {
+    // 응답 기한 작업 없이 시계만 7일을 넘긴 뒤 제안함·받은 오퍼를 읽는다(읽을 때 만료).
+    const authB = { Authorization: 'Bearer user-b' };
+    await seedMyStore();
+    await prisma.user.create({ data: { id: OTHER, role: 'CREATOR' } });
+    await prisma.creatorProfile.create({
+      data: { userId: OTHER, displayName: '하루 한 컵', ...REGION },
+    });
+    const { id: offerId } = (
+      await request(server)
+        .post('/offers')
+        .set(auth)
+        .send({ creatorId: OTHER, format: 'REELS', reward: { voucher: {} } })
+        .expect(201)
+    ).body as { id: string };
+    const roomOf = () =>
+      prisma.conversation.findUniqueOrThrow({
+        where: { offerId },
+        include: { messages: { orderBy: { seq: 'asc' } } },
+      });
+    expect((await roomOf()).status).toBe('OPEN');
+
+    clock.advance(7 * DAY);
+    await Promise.all([
+      rowsOf('ended'),
+      request(server).get('/offers/received?tab=new').set(authB).expect(200),
+      request(server).get('/offers/proposals?tab=ended').set(authB).expect(200),
+    ]);
+    await detail(offerId).expect(200);
+    await rowsOf('active');
+
+    expect(
+      (await prisma.offer.findUniqueOrThrow({ where: { id: offerId } })).status,
+    ).toBe('EXPIRED');
+    const room = await roomOf();
+    expect(room).toMatchObject({
+      status: 'CLOSED',
+      closedReason: 'OFFER_ENDED',
+      collaborationId: null,
+    });
+    expect(room.messages.map((m) => m.systemCode)).toEqual([
+      'OFFER_SENT',
+      'OFFER_ENDED',
+    ]);
+    await request(server)
+      .post(`/conversations/${room.id}/messages`)
+      .set(authB)
+      .send({ clientId: randomUUID(), kind: 'TEXT', text: '안녕하세요' })
+      .expect(409);
   });
 
   describe('as a store owner', () => {

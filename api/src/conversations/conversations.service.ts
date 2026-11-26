@@ -103,6 +103,13 @@ export interface MessageDeliveries {
   deliveries: MessageDelivery[];
 }
 
+// 트랜잭션 안에서 남긴 안내 줄. 커밋 뒤에 announce로 밀어 준다. statusChanged면 방 자체가 바뀌었다(새 방, 닫힘)고도 알린다.
+export interface RoomLine {
+  roomId: string;
+  messageId: string;
+  statusChanged: boolean;
+}
+
 const notFound = (): AppError =>
   new AppError('NOT_FOUND', '대화를 찾을 수 없어요.');
 
@@ -131,7 +138,8 @@ export class ConversationsService {
     private readonly endings: CollaborationEndingsService,
   ) {}
 
-  // 협업과 같은 트랜잭션에서 방과 참가자 둘을 만든다. 이미 방이 있으면 그것을 돌려준다.
+  // 협업과 같은 트랜잭션에서 방과 참가자 둘을 만든다(브랜드 쪽: 서로 관심, 조건부터 질문하기). 이미 방이 있으면 그것을 돌려준다.
+  // 가게 오퍼의 방은 오퍼가 생길 때 openForOffer로 열리고 수락 때 attachCollaboration으로 협업이 붙는다.
   // 이미 있는 방이 메시지 요청(REQUESTED)인데 열린 방(OPEN)을 원하면 방을 연다: "조건부터 질문하기"로 먼저 생긴 협업이
   // 서로 관심으로 올라갈 때다(요청을 수락하지 않아도 서로 관심이면 바로 열린다).
   // 두 사람 사이에 차단이 있으면 방은 처음부터 닫힌 방(CLOSED, BLOCKED)이다 — 차단 뒤 수락으로 대화가 열리는 길을 막는다.
@@ -181,6 +189,146 @@ export class ConversationsService {
       },
       tx,
     );
+  }
+
+  // 가게 오퍼의 방(제안 단계)을 연다. 오퍼를 만드는 트랜잭션 안에서, 또는 옛 오퍼의 "대화하기"에서 오퍼 행을 잠근 뒤에 부른다
+  // (잠금 순서 오퍼 → 방). 오퍼마다 방은 하나라(offer_id 유일) 이미 있으면 그것을 돌려준다.
+  // 받는 쪽의 "대화 열기" 없이 처음부터 열린 방이다(설계 R11). 두 사람 사이에 차단이 있으면 처음부터 닫힌 방(BLOCKED)이고,
+  // 이미 협업 없이 끝난 제안(옛 오퍼의 "대화하기")이면 처음부터 읽기만 되는 닫힌 방(OFFER_ENDED)이다.
+  // 안내 줄은 부르는 쪽이 남긴다(보낸 쪽의 이름을 부르는 쪽이 안다).
+  async openForOffer(
+    offerId: string,
+    tx: Prisma.TransactionClient,
+    opts: { ended?: boolean } = {},
+  ): Promise<{ room: Conversation; created: boolean }> {
+    const existing = await this.repository.findByOfferId(offerId, tx);
+    if (existing) return { room: existing, created: false };
+    const parties = await this.repository.partiesOfOffer(offerId, tx);
+    if (!parties) throw new AppError('NOT_FOUND', '오퍼를 찾을 수 없어요.');
+    const blocked = await this.repository.hasBlockBetween(
+      parties.ownerId,
+      parties.creatorId,
+      tx,
+    );
+    const closedReason = blocked
+      ? 'BLOCKED'
+      : opts.ended
+        ? 'OFFER_ENDED'
+        : null;
+    const room = await this.repository.createRoom(
+      {
+        collaborationId: null,
+        offerId,
+        status: closedReason ? 'CLOSED' : 'OPEN',
+        requestedById: null,
+        closedReason,
+        memberIds: [parties.ownerId, parties.creatorId],
+        now: this.clock.now(),
+      },
+      tx,
+    );
+    return { room, created: true };
+  }
+
+  // 오퍼가 수락돼 생긴 협업을 그 오퍼의 방에 붙인다(새 방을 만들지 않는다, 설계 5.1). 수락 트랜잭션 안에서
+  // 오퍼 → 협업 → 방 순서로 부르므로 수락이 되돌아가면 붙인 것도 함께 되돌아간다.
+  // 방이 없으면(이 변경 전에 보낸 옛 오퍼) 협업과 오퍼를 함께 가진 방을 그때 만든다. 방의 상태는 바꾸지 않는다
+  // (차단으로 닫힌 방은 닫힌 채다. 수락은 SENT에서만 되므로 끝난 제안의 닫힌 방에는 붙지 않는다).
+  async attachCollaboration(
+    offerId: string,
+    collaborationId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<Conversation> {
+    const now = this.clock.now();
+    const existing = await this.repository.findByOfferId(offerId, tx);
+    if (existing) {
+      if (existing.collaborationId === collaborationId) return existing;
+      // 오퍼 행을 잡은 수락 트랜잭션 안이라 다른 협업이 먼저 붙어 있을 수 없다. 붙어 있으면 불변식이 깨진 것이다.
+      if (
+        !(await this.repository.attachCollaboration(
+          existing.id,
+          collaborationId,
+          now,
+          tx,
+        ))
+      ) {
+        throw new AppError(
+          'CONFLICT',
+          '대화방에 이미 다른 협업이 있어요. 잠시 뒤 다시 시도해 주세요.',
+        );
+      }
+      return { ...existing, collaborationId, updatedAt: now };
+    }
+    const collaboration = await this.collaborations.findById(
+      collaborationId,
+      tx,
+    );
+    if (!collaboration) {
+      throw new AppError('NOT_FOUND', '협업을 찾을 수 없어요.');
+    }
+    const blocked = await this.repository.hasBlockBetween(
+      collaboration.commissionerId,
+      collaboration.creatorId,
+      tx,
+    );
+    return this.repository.createRoom(
+      {
+        collaborationId,
+        offerId,
+        status: blocked ? 'CLOSED' : 'OPEN',
+        requestedById: null,
+        closedReason: blocked ? 'BLOCKED' : null,
+        memberIds: [collaboration.commissionerId, collaboration.creatorId],
+        now,
+      },
+      tx,
+    );
+  }
+
+  // 협업 없이 끝난 제안(거절·취소·만료·종료)의 방을 닫고 "제안이 종료됐어요." 줄을 남긴다. 오퍼를 끝내는 트랜잭션 안에서
+  // 부른다(잠금 순서 오퍼 → 방). 열린 방이 아니거나(이미 닫힘, 차단) 협업이 붙은 방이거나 방이 없으면 아무것도 하지 않는다:
+  // 끝나는 길이 겹쳐도 줄은 한 번만 남는다. 남긴 줄은 커밋 뒤에 부르는 쪽이 announce로 밀어 준다.
+  async closeForOffer(
+    offerId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<RoomLine | null> {
+    const room = await this.repository.findByOfferId(offerId, tx);
+    if (!room || room.collaborationId !== null || room.status !== 'OPEN') {
+      return null;
+    }
+    if (
+      !(await this.repository.closeOfferRoom(room.id, this.clock.now(), tx))
+    ) {
+      return null;
+    }
+    const line = await this.postSystem(room.id, 'OFFER_ENDED', {}, tx);
+    return { roomId: room.id, messageId: line.id, statusChanged: true };
+  }
+
+  // 오퍼 방에 안내 줄(새 판본 등)을 남긴다. 방이 없는 옛 오퍼면 남기지 않는다("대화하기" 때 방이 생긴다).
+  async postToOfferRoom(
+    offerId: string,
+    code: SystemCode,
+    params: SystemParams,
+    tx: Prisma.TransactionClient,
+  ): Promise<RoomLine | null> {
+    const room = await this.repository.findByOfferId(offerId, tx);
+    if (!room) return null;
+    const line = await this.postSystem(room.id, code, params, tx);
+    return { roomId: room.id, messageId: line.id, statusChanged: false };
+  }
+
+  async idForOffer(offerId: string): Promise<string | null> {
+    return (await this.repository.findByOfferId(offerId))?.id ?? null;
+  }
+
+  // 트랜잭션에서 남긴 안내 줄과 방의 변경을 커밋 뒤에 참가자 화면으로 밀어 준다. 전달은 부가 일이라 실패해도 던지지 않는다.
+  async announce(lines: (RoomLine | null | undefined)[]): Promise<void> {
+    for (const line of lines) {
+      if (!line) continue;
+      await this.publishCreated(line.messageId);
+      if (line.statusChanged) await this.publishUpdated(line.roomId, 'STATUS');
+    }
   }
 
   // 차단: 두 사람 사이의 열려 있거나 요청 중인 방을 모두 닫는다. 협업과 같은 트랜잭션에서 부르고,

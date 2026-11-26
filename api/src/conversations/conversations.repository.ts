@@ -131,6 +131,58 @@ export class ConversationsRepository {
     });
   }
 
+  findByOfferId(
+    offerId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<Conversation | null> {
+    return this.client(tx).conversation.findFirst({
+      where: { offerId, deletedAt: null },
+    });
+  }
+
+  // 오퍼 방의 두 참가자: 오퍼의 크리에이터와 그 가게의 주인. 오퍼가 없으면 null.
+  async partiesOfOffer(
+    offerId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<{ creatorId: string; ownerId: string } | null> {
+    const offer = await tx.offer.findFirst({
+      where: { id: offerId, deletedAt: null },
+      select: { creatorId: true, store: { select: { ownerId: true } } },
+    });
+    return offer
+      ? { creatorId: offer.creatorId, ownerId: offer.store.ownerId }
+      : null;
+  }
+
+  // 오퍼 방에 수락으로 생긴 협업을 붙인다. 아직 협업이 없는 방일 때만이라, 붙었으면 true다.
+  async attachCollaboration(
+    id: string,
+    collaborationId: string,
+    now: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await tx.conversation.updateMany({
+      where: { id, collaborationId: null, deletedAt: null },
+      data: { collaborationId, updatedAt: now },
+    });
+    return count === 1;
+  }
+
+  // 협업 없이 끝난 제안의 방을 읽기만 되는 닫힌 방으로 바꾼다. 열린 방이고 협업이 붙지 않았을 때만이라
+  // 여러 길(종료·취소·만료·읽을 때 만료)이 겹쳐 불러도 한 번만 바뀌고, 바뀌었으면 true다.
+  // 협업이 붙은 방은 협업이 끝나도 닫지 않는다(공통 9장).
+  async closeOfferRoom(
+    id: string,
+    now: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await tx.conversation.updateMany({
+      where: { id, status: 'OPEN', collaborationId: null, deletedAt: null },
+      data: { status: 'CLOSED', closedReason: 'OFFER_ENDED', updatedAt: now },
+    });
+    return count === 1;
+  }
+
   // 두 사람 사이에 어느 방향으로든 차단이 있는가.
   async hasBlockBetween(
     a: string,
@@ -202,9 +254,11 @@ export class ConversationsRepository {
     return count > 0;
   }
 
+  // 방의 주인은 협업 또는 오퍼다(둘 다일 수도 있다: 수락된 오퍼의 방). 둘 다 없으면 DB CHECK가 막는다.
   async createRoom(
     input: {
-      collaborationId: string;
+      collaborationId: string | null;
+      offerId?: string | null;
       status: ConversationStatus;
       requestedById: string | null;
       closedReason: string | null;
@@ -217,6 +271,7 @@ export class ConversationsRepository {
     const room = await tx.conversation.create({
       data: {
         collaborationId: input.collaborationId,
+        offerId: input.offerId ?? null,
         status: input.status,
         requestedById: input.requestedById,
         closedReason: input.closedReason,

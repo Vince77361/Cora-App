@@ -67,6 +67,15 @@ void main() {
 
     //
     //
+    // 제안 상세의 \"대화하기\". 이 오퍼의 대화방을 돌려준다(당사자만, 아니면 404). 몇 번 불러도 같은 방이다. 방이 없는 옛 오퍼면 이때 만들고, 이미 끝난 제안이면 읽기만 되는 닫힌 방으로 만든다.
+    //
+    //Future<OfferConversationModel> openOfferConversation(String id) async
+    test('test openOfferConversation', () async {
+      // TODO
+    });
+
+    //
+    //
     //Future<OfferVersionModel> proposeOfferVersion(String id, ProposeVersionDto proposeVersionDto) async
     test('test proposeOfferVersion', () async {
       // TODO

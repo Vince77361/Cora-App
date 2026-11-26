@@ -233,6 +233,7 @@ part 'model/notification_settings_model.dart';
 part 'model/notification_tab.dart';
 part 'model/notification_tab_filter.dart';
 part 'model/notification_target_model.dart';
+part 'model/offer_conversation_model.dart';
 part 'model/offer_end_reason.dart';
 part 'model/offer_end_status.dart';
 part 'model/offer_party.dart';

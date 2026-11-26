@@ -9,7 +9,10 @@ import {
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { Clock } from '../common/clock';
 import { PROPOSAL_POLICY } from '../common/collaboration-policy';
-import { ConversationsService } from '../conversations/conversations.service';
+import {
+  ConversationsService,
+  RoomLine,
+} from '../conversations/conversations.service';
 import { AppError } from '../common/errors/app-error';
 import { CreatorsService } from '../creators/creators.service';
 import { InstagramService } from '../instagram/instagram.service';
@@ -34,6 +37,7 @@ import {
   validateDeliveryDateForVersion,
 } from './delivery-date';
 import { EndedOfferModel } from './dto/ended-offer.model';
+import { OfferConversationModel } from './dto/offer-conversation.model';
 import { OfferVersionModel } from './dto/offer-version.model';
 import { ProposeVersionDto } from './dto/propose-version.dto';
 import { StoreProposalDto } from './dto/store-proposal.dto';
@@ -60,6 +64,7 @@ import {
 } from './proposal-rules';
 import {
   InSameTransaction,
+  isUniqueViolation,
   latestVersionOf,
   OfferRow,
   OffersRepository,
@@ -139,20 +144,28 @@ export class OffersService {
       store.id,
       creator.userId,
     );
+    // 오퍼와 같은 트랜잭션에서 방을 열고 "제안을 보냈어요" 줄을 남긴다(설계 R11). 커밋 뒤에 양쪽 화면으로 밀어 준다.
+    const opened: { line?: RoomLine } = {};
+    const senderName = store.name || '가게';
     let created: OfferRow | null;
     try {
-      created = await this.offers.create({
-        storeId: store.id,
-        creatorId: creator.userId,
-        applicationId,
-        terms,
-        deliveryDueDate,
-        // 보낸 시각을 DB 기본값이 아니라 Clock으로 정해, 만료 기한과 같은 기준을 쓴다.
-        createdAt: now,
-        expiresAt: new Date(
-          now.getTime() + PROPOSAL_POLICY.responseDays * DAY_MS,
-        ),
-      });
+      created = await this.offers.create(
+        {
+          storeId: store.id,
+          creatorId: creator.userId,
+          applicationId,
+          terms,
+          deliveryDueDate,
+          // 보낸 시각을 DB 기본값이 아니라 Clock으로 정해, 만료 기한과 같은 기준을 쓴다.
+          createdAt: now,
+          expiresAt: new Date(
+            now.getTime() + PROPOSAL_POLICY.responseDays * DAY_MS,
+          ),
+        },
+        async (tx, offerId) => {
+          opened.line = await this.openOfferRoom(offerId, senderName, tx);
+        },
+      );
     } catch (error) {
       await this.releaseApplication(applicationId);
       throw error;
@@ -164,6 +177,7 @@ export class OffersService {
       throw this.alreadySent();
     }
 
+    await this.conversations.announce([opened.line]);
     await this.scheduleExpiry(created.id, 1, created.expiresAt);
     await this.notify({
       userId: creator.userId,
@@ -239,10 +253,14 @@ export class OffersService {
     }
     // 오퍼 취소와 협업 AWAITING_PAYMENT → CANCELLED를 한 트랜잭션으로 한다.
     // 그사이 결제가 승인돼 협업이 FUNDED가 되었으면 이동이 0행이라 오퍼 취소까지 되돌린다.
+    // 협업 없이 끝나는 제안(SENT 취소)은 같은 트랜잭션에서 방을 닫는다. 협업이 있는 방은 닫지 않는다(공통 9장).
+    const closed: { line?: RoomLine | null } = {};
     const alongWith = collaboration
       ? (tx: Prisma.TransactionClient) =>
           this.cancelAwaitingPayment(row.id, collaboration.id, tx)
-      : undefined;
+      : async (tx: Prisma.TransactionClient) => {
+          closed.line = await this.conversations.closeForOffer(row.id, tx);
+        };
     if (!(await this.offers.cancel(row.id, store.id, stored, now, alongWith))) {
       await this.settleLatest(row.id, now);
       // 읽은 뒤 크리에이터가 새 판본을 냈으면 여전히 SENT이고 차례가 가게로 넘어왔다: 받은 제안이라 종료로 끝내야 한다.
@@ -256,6 +274,7 @@ export class OffersService {
       }
       throw this.alreadyHandled();
     }
+    await this.conversations.announce([closed.line]);
     await this.closeApplication({ ...row, status: 'CANCELLED' });
 
     const fresh = await this.offers.findForStore(row.id, store.id);
@@ -380,11 +399,12 @@ export class OffersService {
           },
           tx,
         );
-        // 최신 판본이 수락되어 협업이 생기는 이 한 곳에서 방도 같은 트랜잭션으로 연다
-        // (크리에이터가 수락하든 사장님이 역제안을 수락하든 같다).
-        const room = await this.conversations.openForCollaboration(
+        // 최신 판본이 수락되어 협업이 생기는 이 한 곳에서, 오퍼 때 열린 같은 방에 협업을 붙인다(오퍼 → 협업 → 방 순서).
+        // 크리에이터가 수락하든 사장님이 역제안을 수락하든 같다. 수락이 지면 이 트랜잭션이 되돌아가 방에도 협업이 붙지 않는다.
+        // 방이 없는 옛 오퍼면 여기서 협업과 오퍼를 함께 가진 방을 만든다.
+        const room = await this.conversations.attachCollaboration(
+          row.id,
           created.id,
-          { status: 'OPEN' },
           tx,
         );
         const line = await this.conversations.postSystem(
@@ -410,7 +430,7 @@ export class OffersService {
       throw this.alreadyHandled();
     }
 
-    // 커밋 뒤에 안내 줄과 새 방을 양쪽 화면으로 밀어 준다. 안내 줄은 대화 메시지 푸시를 하지 않고, 수락 알림은 아래에서 따로 간다.
+    // 커밋 뒤에 안내 줄과 바뀐 방(협업이 붙음)을 양쪽 화면으로 밀어 준다. 안내 줄은 대화 메시지 푸시를 하지 않고, 수락 알림은 아래에서 따로 간다.
     if (acceptLine.messageId && acceptLine.roomId) {
       await this.conversations.publishCreated(acceptLine.messageId);
       await this.conversations.publishUpdated(acceptLine.roomId, 'STATUS');
@@ -559,16 +579,32 @@ export class OffersService {
     const expiresAt = new Date(
       now.getTime() + PROPOSAL_POLICY.responseDays * DAY_MS,
     );
-    const created = await this.offers.propose({
-      offerId: row.id,
-      author: party,
-      readVersion: row.latestVersion,
-      terms,
-      deliveryDueDate,
-      ...proposalExtras(party, input, series),
-      now,
-      expiresAt,
-    });
+    // 판본과 같은 트랜잭션에서 방에 "판본 {n}을 보냈어요" 줄을 남긴다. 이름은 낸 쪽(가게 이름 또는 활동 이름)이다.
+    const authorName =
+      party === 'STORE'
+        ? this.storeActor(card).name
+        : (await this.actorOf(userId)).name;
+    const versionLine: { line?: RoomLine | null } = {};
+    const created = await this.offers.propose(
+      {
+        offerId: row.id,
+        author: party,
+        readVersion: row.latestVersion,
+        terms,
+        deliveryDueDate,
+        ...proposalExtras(party, input, series),
+        now,
+        expiresAt,
+      },
+      async (tx) => {
+        versionLine.line = await this.conversations.postToOfferRoom(
+          row.id,
+          'OFFER_VERSION',
+          { name: authorName, version: row.latestVersion + 1 },
+          tx,
+        );
+      },
+    );
     if (!created) {
       await this.settleLatest(row.id, now);
       // 읽은 뒤 수락·종료·기한 만료로 끝났거나, 같은 쪽의 다른 요청이 먼저 새 판본을 냈다.
@@ -577,6 +613,7 @@ export class OffersService {
       throw this.alreadyHandled();
     }
 
+    await this.conversations.announce([versionLine.line]);
     await this.scheduleExpiry(row.id, created.number, expiresAt);
     // 사장님이 냈으면 크리에이터에게 "다시 보냈어요", 크리에이터가 냈으면 사장님에게 "제안했어요".
     const dedupeKey = `offer-version:${row.id}:${created.number}`;
@@ -666,6 +703,9 @@ export class OffersService {
       now.getTime() + PROPOSAL_POLICY.responseDays * DAY_MS,
     );
     const { idea, principles } = proposalExtras('CREATOR', input);
+    // 오퍼와 같은 트랜잭션에서 방을 열고 크리에이터 이름으로 "제안을 보냈어요" 줄을 남긴다(설계 R11).
+    const senderName = (await this.actorOf(userId)).name;
+    const opened: { line?: RoomLine } = {};
     const created = await this.offers.createFromCreator(
       {
         storeId: card.summary.id,
@@ -681,9 +721,13 @@ export class OffersService {
       },
       // 지원이 있으면 오퍼 받음으로 잇고 없으면 만든다. 오퍼 만들기와 한 트랜잭션이라 둘이 함께 되돌아간다.
       (tx) => this.applications.linkForProposal(card.summary.id, userId, tx),
+      async (tx, offerId) => {
+        opened.line = await this.openOfferRoom(offerId, senderName, tx);
+      },
     );
     // 동시에 낸 다른 제안이 먼저 오퍼를 만들었다.
     if (!created) throw this.alreadyProposed();
+    await this.conversations.announce([opened.line]);
 
     await this.scheduleExpiry(created.id, 2, expiresAt);
     await this.notify(async () => ({
@@ -712,6 +756,8 @@ export class OffersService {
     }
     if (stored !== 'SENT') throw this.alreadyHandled();
     const status = endStatusOf(party, row.turn);
+    // 종료는 되돌릴 수 없어 같은 트랜잭션에서 방을 닫고 "제안이 종료됐어요" 줄을 남긴다(사유는 쓰지 않는다).
+    const closed: { line?: RoomLine | null } = {};
     if (
       !(await this.offers.end(
         row.id,
@@ -720,11 +766,15 @@ export class OffersService {
         reason,
         row.latestVersion,
         now,
+        async (tx) => {
+          closed.line = await this.conversations.closeForOffer(row.id, tx);
+        },
       ))
     ) {
       await this.settleLatest(row.id, now);
       throw this.alreadyHandled();
     }
+    await this.conversations.announce([closed.line]);
     // 끝난 제안의 지원은 바로 닫는다(거절의 30초 되돌리기와 달리 되돌릴 수 없다).
     await this.closeApplication({ ...row, status });
     await this.notify(
@@ -749,6 +799,77 @@ export class OffersService {
     return { id: row.id, status, endReason: reason, endedBy: party };
   }
 
+  // 제안 상세의 "대화하기": 이 오퍼의 방을 돌려준다(당사자만, 아니면 404). 멱등이다(오퍼마다 방은 하나).
+  // 이 변경 전에 보낸 오퍼에는 방이 없어 여기서 만든다(설계 R13). 이미 협업 없이 끝난 오퍼면 처음부터 읽기만 되는 닫힌 방과
+  // "제안이 종료됐어요" 줄로 만든다(끝난 뒤에 생긴 오퍼 방과 같은 모습). 이 변경 전에 수락된 오퍼는 협업에만 붙은 방이 있어 그것을 돌려준다.
+  // 오퍼 행을 잠근 뒤 만들어(오퍼 → 방, 수락과 같은 순서) 동시에 수락돼도 방은 하나다.
+  async openConversation(
+    userId: string,
+    id: string,
+  ): Promise<OfferConversationModel> {
+    const { row } = await this.requireParty(userId, id);
+    const now = this.clock.now();
+    // 읽을 때 만료와 같은 길로 먼저 저장한다(방이 있으면 이때 닫힌다).
+    await this.settle(row, now);
+    const collaboration = await this.collaborations.findByOfferId(row.id);
+    if (collaboration) {
+      const old = await this.conversations.idForCollaboration(collaboration.id);
+      if (old) return { conversationId: old };
+    }
+    const opened: { line?: RoomLine; created?: boolean } = {};
+    let conversationId: string;
+    try {
+      conversationId = await this.offers.withOfferLocked(
+        row.id,
+        async (tx, locked) => {
+          if (!locked) throw this.notFound();
+          if (collaboration) {
+            return (
+              await this.conversations.attachCollaboration(
+                row.id,
+                collaboration.id,
+                tx,
+              )
+            ).id;
+          }
+          const ended = this.isFinal(locked, now);
+          const { room, created } = await this.conversations.openForOffer(
+            row.id,
+            tx,
+            { ended },
+          );
+          opened.created = created;
+          if (created && room.closedReason === 'OFFER_ENDED') {
+            const line = await this.conversations.postSystem(
+              room.id,
+              'OFFER_ENDED',
+              {},
+              tx,
+            );
+            opened.line = {
+              roomId: room.id,
+              messageId: line.id,
+              statusChanged: true,
+            };
+          }
+          return room.id;
+        },
+      );
+    } catch (error) {
+      // 잠금으로 막히지 않은 길에서 방이 먼저 생겼다(오퍼마다 방은 하나): 이긴 쪽의 방을 돌려준다.
+      if (!isUniqueViolation(error)) throw error;
+      const winner = await this.conversations.idForOffer(row.id);
+      if (!winner) throw error;
+      return { conversationId: winner };
+    }
+    if (opened.line) {
+      await this.conversations.announce([opened.line]);
+    } else if (opened.created) {
+      await this.conversations.publishUpdated(conversationId, 'STATUS');
+    }
+    return { conversationId };
+  }
+
   // 작업 큐가 판본의 응답 기한에 부른다. 최신 판본의 작업만 일한다: 그사이 새 판본이 나왔으면(번호가 다르면) 건너뛰고,
   // 수락·종료로 이미 끝났어도 건너뛴다. 읽을 때 만료와 같은 길(settle)을 쓰므로 두 번 돌아도 같다.
   async expireUnanswered(offerId: string, version: number): Promise<void> {
@@ -757,7 +878,8 @@ export class OffersService {
     await this.settle(row, this.clock.now());
   }
 
-  // 거절은 누르는 즉시 저장한다. 연결된 지원은 30초가 지나 확정된 뒤 목록을 읽을 때 닫는다.
+  // 거절은 누르는 즉시 저장한다. 연결된 지원과 제안 단계 방은 30초가 지나 확정된 뒤(거절 알림 작업, 목록을 읽을 때) 닫는다:
+  // 되돌릴 수 있는 동안은 사장님에게 거절이 보이지 않아야 해서 방도 그동안 열어 둔다.
   async decline(userId: string, id: string): Promise<ReceivedOfferModel> {
     await this.assertRole(userId, 'CREATOR', '크리에이터 계정만 쓸 수 있어요.');
     const row = await this.requireReceived(userId, id);
@@ -886,6 +1008,23 @@ export class OffersService {
     };
   }
 
+  // 새 오퍼의 방을 열고 "{이름}님이 제안을 보냈어요" 줄을 남긴다. 오퍼를 만드는 트랜잭션 안에서 부른다.
+  // 차단으로 처음부터 닫힌 방에도 줄은 남는다(차단 사실은 줄로 알리지 않는다).
+  private async openOfferRoom(
+    offerId: string,
+    senderName: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<RoomLine> {
+    const { room } = await this.conversations.openForOffer(offerId, tx);
+    const line = await this.conversations.postSystem(
+      room.id,
+      'OFFER_SENT',
+      { name: senderName },
+      tx,
+    );
+    return { roomId: room.id, messageId: line.id, statusChanged: true };
+  }
+
   // 결제를 기다리던 협업(AWAITING_PAYMENT)을 오퍼와 같은 트랜잭션에서 CANCELLED로 끝낸다(사장님 취소, 결제 기한 만료, 차단).
   // 결제 전이라 보관함 줄은 생기지 않지만(규칙이 fundedAt 없는 취소를 빈 줄로 처리한다), 끝나는 모든 길을 한 곳으로 모으려고 부른다.
   private async cancelAwaitingPayment(
@@ -908,6 +1047,8 @@ export class OffersService {
   // 경쟁으로 갱신이 0행이면 무시하고 다시 읽은 값을 쓴다. 지워졌으면 null.
   private async settle(row: OfferRow, now: Date): Promise<OfferRow | null> {
     let current: OfferRow | null = row;
+    // 만료 저장과 같은 트랜잭션에서 방을 닫았으면 아래의 "끝난 제안의 방 닫기"를 다시 하지 않는다.
+    let roomClosedHere = false;
     const target = storedStatusAt(row, now);
     if (target !== row.status) {
       // 결제를 기다리던 수락 오퍼가 기한을 넘겨 만료되면 연결된 협업도 같은 트랜잭션에서 취소한다(오퍼 → 협업 순).
@@ -924,13 +1065,44 @@ export class OffersService {
             this.cancelAwaitingPayment(row.id, collaboration.id, tx);
         }
       }
-      current = (await this.offers.expire(row.id, row.status, alongWith))
-        ? { ...row, status: target }
-        : await this.offers.findById(row.id);
+      // 답을 기다리던 제안(SENT)이 기한을 넘겨 만료되면 협업이 없으므로 방을 같은 트랜잭션에서 닫는다(설계 R20).
+      // 응답 기한 작업(expireUnanswered)도, 목록·상세·제안함을 읽을 때 만료도 모두 이 길을 거친다.
+      // 결제 기한 만료(ACCEPTED → EXPIRED)는 협업이 붙은 방이라 닫지 않는다(공통 9장).
+      const closed: { line?: RoomLine | null } = {};
+      const closesRoom = row.status === 'SENT' && target === 'EXPIRED';
+      if (closesRoom) {
+        alongWith = async (tx) => {
+          closed.line = await this.conversations.closeForOffer(row.id, tx);
+        };
+      }
+      if (await this.offers.expire(row.id, row.status, alongWith)) {
+        current = { ...row, status: target };
+        roomClosedHere = closesRoom;
+        await this.conversations.announce([closed.line]);
+      } else {
+        current = await this.offers.findById(row.id);
+      }
     }
     if (!current) return null;
-    if (this.isFinal(current, now)) await this.closeApplication(current);
+    if (this.isFinal(current, now)) {
+      await this.closeApplication(current);
+      if (!roomClosedHere) await this.closeEndedRoom(current);
+    }
     return current;
+  }
+
+  // 끝난 제안의 방이 아직 열려 있으면 닫는다: 30초가 지나 확정된 거절, 그리고 다른 길로 끝났는데 방이 남은 경우를 맞춘다.
+  // 읽어 둔 방의 상태로 먼저 걸러 목록을 읽을 때마다 트랜잭션을 열지 않는다. 오퍼 → 방 순서로 잠그고,
+  // 방 닫기가 조건부라 여러 읽기가 겹쳐도 종료 줄은 한 번만 남는다. 협업이 붙은 방은 닫지 않는다.
+  private async closeEndedRoom(row: OfferRow): Promise<void> {
+    const room = row.conversation;
+    if (!room || room.status !== 'OPEN' || room.collaborationId !== null) {
+      return;
+    }
+    const line = await this.offers.withOfferLocked(row.id, (tx) =>
+      this.conversations.closeForOffer(row.id, tx),
+    );
+    await this.conversations.announce([line]);
   }
 
   // 제안함도 읽을 때 만료를 먼저 저장한다(같은 정리 길을 쓴다).

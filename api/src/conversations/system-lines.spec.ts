@@ -1,4 +1,4 @@
-import { renderSystemLine } from './system-lines';
+import { renderSystemLine, SYSTEM_CODES } from './system-lines';
 
 const COMMISSIONER = { userId: 'brand-1', role: 'COMMISSIONER' as const };
 const CREATOR = { userId: 'creator-1', role: 'CREATOR' as const };
@@ -97,6 +97,45 @@ describe('renderSystemLine', () => {
     expect(renderSystemLine('TERMS_AGREED', at(10), CREATOR)).toBe(
       '양쪽이 조건 버전 10을 확인했어요.',
     );
+  });
+
+  it('words a sent offer, a new version and an ended offer for each side', () => {
+    // 제안 단계 방의 줄은 보는 사람과 상관없이 같은 글이고, 이름은 보낸 쪽(가게면 가게 이름, 크리에이터면 활동 이름)이다.
+    for (const viewer of [COMMISSIONER, CREATOR]) {
+      expect(
+        renderSystemLine('OFFER_SENT', { name: '한그릇 라멘' }, viewer),
+      ).toBe('한그릇 라멘님이 제안을 보냈어요.');
+      expect(
+        renderSystemLine('OFFER_SENT', { name: '하루 한 컵' }, viewer),
+      ).toBe('하루 한 컵님이 제안을 보냈어요.');
+      expect(
+        renderSystemLine(
+          'OFFER_VERSION',
+          { name: '하루 한 컵', version: 2 },
+          viewer,
+        ),
+      ).toBe('하루 한 컵님이 판본 2를 보냈어요.');
+      expect(
+        renderSystemLine(
+          'OFFER_VERSION',
+          { name: '한그릇 라멘', version: 3 },
+          viewer,
+        ),
+      ).toBe('한그릇 라멘님이 판본 3을 보냈어요.');
+      expect(renderSystemLine('OFFER_ENDED', {}, viewer)).toBe(
+        '제안이 종료됐어요.',
+      );
+    }
+  });
+
+  it('keeps the offer line codes after the existing codes', () => {
+    // 다른 계획(운영자 줄)이 그 뒤에 이어 붙이므로, 새 코드는 기존 마지막 코드(DROPPED) 바로 뒤에 순서대로 있어야 한다.
+    const after = SYSTEM_CODES.indexOf('DROPPED') + 1;
+    expect(SYSTEM_CODES.slice(after, after + 3)).toEqual([
+      'OFFER_SENT',
+      'OFFER_VERSION',
+      'OFFER_ENDED',
+    ]);
   });
 
   it('tells the one who dropped and the other side apart without a reason', () => {

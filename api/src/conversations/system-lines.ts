@@ -12,7 +12,11 @@ export type SystemCode =
   | 'CREATOR_CONSENTED'
   | 'CONSENT_VOIDED'
   | 'CONTRACT_CONCLUDED'
-  | 'DROPPED';
+  | 'DROPPED'
+  // 가게 오퍼의 제안 단계 방(협업 규칙 2). 다른 계획이 뒤에 이어 붙이므로 끝에 둔다.
+  | 'OFFER_SENT'
+  | 'OFFER_VERSION'
+  | 'OFFER_ENDED';
 
 export const SYSTEM_CODES: readonly SystemCode[] = [
   'MATCHED',
@@ -25,6 +29,9 @@ export const SYSTEM_CODES: readonly SystemCode[] = [
   'CONSENT_VOIDED',
   'CONTRACT_CONCLUDED',
   'DROPPED',
+  'OFFER_SENT',
+  'OFFER_VERSION',
+  'OFFER_ENDED',
 ];
 
 export type SystemParams = Record<string, string | number>;
@@ -45,7 +52,8 @@ const versionWithJosa = (params: SystemParams): string =>
 // 저장하는 값(params)의 키:
 // MATCHED { commissionerName, creatorName } · OFFER_ACCEPTED { by, name } · REQUEST_ACCEPTED { name, byId }
 // TERMS_PROPOSED { name, version, proposerId } · TERMS_CONFIRMED { name, version } · TERMS_AGREED { version }
-// CREATOR_CONSENTED { name } · DROPPED { droppedById }. 나머지는 값이 없다.
+// CREATOR_CONSENTED { name } · DROPPED { droppedById } · OFFER_SENT { name } · OFFER_VERSION { name, version }. 나머지는 값이 없다.
+// OFFER_SENT·OFFER_VERSION의 name은 보낸 쪽의 이름이다(가게면 가게 이름, 크리에이터면 활동 이름). 두 사람에게 같은 글로 보인다.
 export function renderSystemLine(
   code: SystemCode,
   params: SystemParams,
@@ -87,5 +95,12 @@ export function renderSystemLine(
       return params.droppedById === viewer.userId
         ? '협의를 그만뒀어요.'
         : '이번에는 함께하기 어렵대요.';
+    case 'OFFER_SENT':
+      return `${text(params, 'name')}님이 제안을 보냈어요.`;
+    case 'OFFER_VERSION':
+      return `${text(params, 'name')}님이 판본 ${versionWithJosa(params)} 보냈어요.`;
+    case 'OFFER_ENDED':
+      // 끝난 까닭(거절·취소·만료·차단)은 쓰지 않는다: 차단 사실을 상대에게 알리지 않는다.
+      return '제안이 종료됐어요.';
   }
 }
