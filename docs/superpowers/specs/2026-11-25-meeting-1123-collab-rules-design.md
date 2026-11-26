@@ -349,7 +349,7 @@ ALTER TYPE "notification_kind" ADD VALUE 'DELIVERY_CONFIRMED';
 | 끝난 제안 | 오퍼가 협업 없이 끝나면(`DECLINED`·`CANCELLED`·`EXPIRED`) 방을 `CLOSED(OFFER_ENDED)`로 닫는다. 읽기만 된다. 만료는 응답 기한 작업과 "읽을 때 만료" 두 길이 모두 `OffersService.settle` → `OffersRepository.expire`로 저장하므로, 방 닫기를 그 `expire`의 같은 트랜잭션(`alongWith`)에 넣는다(R20). (2026-11-26 구현 Ruling) 거절은 누른 순간이 아니라 30초 되돌리기가 끝나 확정될 때 방을 닫는다 |
 | 수락 | 오퍼 수락 트랜잭션에서 방에 `collaboration_id`를 채운다. 방이 없으면(옛 오퍼) 그때 만든다 |
 | 옛 오퍼 | 배포 전에 만든 `SENT` 오퍼는 방이 없다. `POST /offers/:id/conversation`(당사자만, 멱등: `offer_id` 유일)이 있으면 돌려주고 없으면 만든다. 앱의 "대화하기"가 이것을 부른다. (2026-11-26 구현 Ruling) 이미 끝난 옛 오퍼면 "제안이 종료됐어요." 줄 하나가 있는 `CLOSED(OFFER_ENDED)` 방을 돌려준다 |
-| 차단 | 오퍼 방에서 차단하면 방을 닫고 **열린 오퍼(`SENT`)도 끝낸다**(종료 사유 `BLOCKED` 추가, 상대에게는 "제안이 종료됐어요"만). 수락된 오퍼(협업 `AWAITING_PAYMENT`)는 지금 규칙(결제 전이라 차단 가능 여부는 공통 9장 그대로). (2026-11-26 구현 Ruling) 차단으로 끝난 오퍼의 저장 모양은 보통 종료와 같다: 차단한 쪽이 응답할 차례였으면 `DECLINED`, 최신 판본을 쓴 쪽이면 `CANCELLED`, `endedBy` = 차단한 쪽, 사유 `BLOCKED`. 제안함에서 차단한 쪽은 "차단해서 종료", 상대는 "협의 종료"를 보고 상대는 보통의 `OFFER_ENDED` 알림만 받는다. 상대 쪽에서 구별되지 않게 사유 없는 끝은 모두 "협의 종료"다(사장님 자신의 결제 전 취소 포함, 소유자 확인 전). 거절 30초 되돌리기 동안의 차단은 거절을 확정하고(방을 "제안이 종료됐어요." 줄과 함께 닫음) 되돌리기를 거부한다 |
+| 차단 | 오퍼 방에서 차단하면 방을 닫고 **열린 오퍼(`SENT`)도 끝낸다**(종료 사유 `BLOCKED` 추가, 상대에게는 "제안이 종료됐어요"만). 수락된 오퍼(협업 `AWAITING_PAYMENT`)는 지금 규칙(결제 전이라 차단 가능 여부는 공통 9장 그대로). (2026-11-26 구현 Ruling) 차단으로 끝난 오퍼의 저장 모양은 보통 종료와 같다: 차단한 쪽이 응답할 차례였으면 `DECLINED`, 최신 판본을 쓴 쪽이면 `CANCELLED`, `endedBy` = 차단한 쪽, 사유 `BLOCKED`. 방은 `CLOSED(BLOCKED)`로 닫고 "제안이 종료됐어요." 줄 하나를 남긴다. 제안함에서 차단한 쪽은 "차단해서 종료"를 본다. 상대는 서버가 사유를 `NO_REASON`으로 주어 보통의 "이유 없이" 종료("종료")를 보고, 보통의 `OFFER_ENDED` 알림만 받는다 — 차단한 쪽이 "이유 없이"를 골라 끝낸 것과 응답·알림·방 줄이 모두 같다. 사유 없는 끝(사장님 자신의 결제 전 취소)은 옛 규칙대로 "종료"다. 거절 30초 되돌리기 동안의 차단은 거절을 확정하고 방을 `CLOSED(OFFER_ENDED)`로 "제안이 종료됐어요." 줄과 함께 닫으며 되돌리기를 거부한다. 이미 끝난 옛 오퍼를 차단한 사이에서 "대화하기"로 열면 방은 `CLOSED(BLOCKED)`로 생기고 같은 줄 하나를 단다 |
 | 신고 | 오퍼 방 신고는 돈이 없으므로 멈춤 없이 저장·운영자 메일만(`safety.service.ts:316-333`가 이미 `collaborationId = null`을 다룬다 [코드]) |
 | 방 머리 | 가게 이름, 최신 판본 요약 한 줄("판본 {n} · {형식} {편 수}편 · 최대 {금액}원"), 상태 한 줄("내가 응답할 차례" / "상대 대기"), 버튼 "제안 보기"(제안 상세로) [제안]. 조건 수정 버튼 없음. 차례는 F3 제안함과 **같은 함수**(`proposalGroup`)로 계산한다(R21) |
 | 대화 목록 | 오퍼 방도 같은 목록. 이름 옆 꼬리 "제안 중" [제안]. `unreadCount` 계산은 그대로(멤버의 `lastReadSeq`) |
@@ -463,12 +463,6 @@ ALTER TYPE "offer_end_reason" ADD VALUE 'BLOCKED';
 | `app/lib/features/store_browse/**` | 계획 2 T10: D2 `presentation/pages/store_detail_page.dart`에 예약 안내 한 줄 | (나) T6: `presentation/viewmodels/my_region.dart`(전국이면 null) | 같은 기능 폴더의 다른 파일. 충돌 없음 |
 | `stores` 테이블·마이그레이션 | 계획 2 T1: `reservation_required` | 없음 | — |
 | A3 `store_onboarding/**` | 계획 2 T10: 예약 스위치 줄 | 없음 | — |
-| 크리에이터 상세 B5 | 하지 않음 | (나) | — |
-
----|---|---|---|
-| `stores` 테이블·가게 모델(`api/src/stores/dto/*`) | `reservation_required` 칸과 API 필드 `reservationRequired` | 지역 "전국"(R6), 사진 두 장 카드(R13) 등 | 같은 마이그레이션 파일을 쓰지 않는다. 각자 새 마이그레이션 |
-| A3 `app/lib/features/store_onboarding/presentation/pages/store_page_preview_page.dart`(또는 `store_edit_page.dart`) | 예약 스위치 줄 하나 | (나)의 프로필 개편 | 뒤에 실행하는 계획이 앞의 변경 위에 얹는다. 동시에 실행하지 않는다 |
-| D2 `app/lib/features/store_browse/presentation/pages/store_detail_page.dart` | 예약 안내 한 줄, 납품일 줄(받은 오퍼에서 연 경우) | 가게 상세 개편(R9·R13) | 같음 |
 | 크리에이터 상세 B5 | 하지 않음 | (나) | — |
 
 ---
