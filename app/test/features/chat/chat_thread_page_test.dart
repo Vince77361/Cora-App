@@ -494,35 +494,6 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('the attach sheet hides the content card for a brand', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    final chat = _chat(
-      detail: roomDetail(
-        id: _room,
-        terms: termsVersion(),
-        myRole: ChatRole.commissioner,
-        canSendContentCard: false,
-      ),
-    );
-    await _open(tester, chat, role: UserRole.brand);
-
-    await tester.tap(find.bySemanticsLabel('콘텐츠 카드 보내기'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('내 콘텐츠 카드'), findsNothing);
-    expect(find.text('조건 수정 제안'), findsOneWidget);
-
-    await tester.tap(find.text('조건 수정 제안'));
-    await tester.pumpAndSettle();
-    expect(
-      topPath(tester),
-      AppRoutes.collaborationTermsPropose('collab-$_room'),
-    );
-    handle.dispose();
-  });
-
   testWidgets(
     'tapping elsewhere closes the attach menu and still presses the button',
     (tester) async {
@@ -630,29 +601,6 @@ void main() {
     );
     expect(discovery.decisions.single.outcome, SwipeOutcome.like);
     expect(find.text('관심 보냄'), findsOneWidget);
-  });
-
-  testWidgets('an inquiry shows no like button to the brand', (tester) async {
-    final chat = _chat(
-      detail: roomDetail(
-        id: _room,
-        stage: ConversationStage.inquiry,
-        myRole: ChatRole.commissioner,
-        campaignTerms: CampaignTerms(
-          fee: 300000,
-          format: ContentFormat.reels,
-          productProvided: false,
-          startFrom: DateTime(2026, 11, 16),
-        ),
-        canLikeCampaign: false,
-        canProposeTerms: false,
-        canSendContentCard: false,
-      ),
-    );
-    await _open(tester, chat, role: UserRole.brand);
-
-    expect(find.textContaining('서로 관심 전 · 조건 문의 중'), findsOneWidget);
-    expect(find.text('관심 보내기'), findsNothing);
   });
 
   testWidgets('shows the count limit and turns the send button off', (

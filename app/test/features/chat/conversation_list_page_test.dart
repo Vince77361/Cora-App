@@ -313,7 +313,7 @@ void main() {
       await pumpCoraApp(
         tester,
         auth: auth,
-        me: FakeMeRepository(role: UserRole.brand),
+        me: FakeMeRepository(role: UserRole.store),
         overrides: [realtimeConnectionProvider.overrideWithValue(realtime)],
       );
       expect(realtime.starts, 1);

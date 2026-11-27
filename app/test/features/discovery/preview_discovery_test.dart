@@ -3,7 +3,7 @@ import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/core/ui/cora_bottom_nav.dart';
 import 'package:cora/core/ui/cora_state_view.dart';
 import 'package:cora/features/discovery/domain/discovery_repository.dart';
-import 'package:cora/features/discovery/presentation/pages/brand_discovery_page.dart';
+import 'package:cora/features/store_onboarding/presentation/pages/store_naver_search_page.dart';
 import 'package:cora/features/discovery/presentation/pages/preview_discovery_page.dart';
 import 'package:cora/features/discovery/presentation/widgets/discovery_toast.dart';
 import 'package:cora/features/notifications/presentation/widgets/notification_bell.dart';
@@ -328,17 +328,18 @@ void main() {
     await pumpCoraApp(
       tester,
       auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
-      me: FakeMeRepository(role: UserRole.brand),
+      me: FakeMeRepository(role: UserRole.store),
       overrides: [discoveryRepositoryProvider.overrideWithValue(repo)],
     );
-    expect(find.byType(BrandDiscoveryPage), findsOneWidget);
+    // 가게가 없는 사장님의 첫 화면은 네이버에서 내 가게 찾기(N1)다.
+    expect(find.byType(StoreNaverSearchPage), findsOneWidget);
 
     routerOf(tester).go(AppRoutes.browse);
     await tester.pumpAndSettle();
 
     expect(find.byType(PreviewDiscoveryPage), findsNothing);
-    expect(find.byType(BrandDiscoveryPage), findsOneWidget);
-    expect(currentPath(tester), AppRoutes.brand);
+    expect(find.byType(StoreNaverSearchPage), findsOneWidget);
+    expect(currentPath(tester), AppRoutes.storeOnboardingSearch);
     expect(repo.previewFetchCalls, 0);
   });
 

@@ -242,13 +242,13 @@ void useSmallPhoneWithLargeText(WidgetTester tester) {
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 }
 
-/// Android의 시스템 뒤로 가기(버튼·제스처)를 엔진이 보내는 그대로 보낸다.
-/// 브랜드 발견(01) 아래 메뉴의 `프로필`을 눌러 자리 화면(역할 다시 고르기, 로그아웃)을 연다.
-Future<void> openBrandProfile(WidgetTester tester) async {
+/// 홈 아래 메뉴의 `프로필`을 눌러 프로필 메뉴(보관함, 역할 다시 고르기, 로그아웃)를 연다.
+Future<void> openProfileMenu(WidgetTester tester) async {
   await tester.tap(find.text('프로필'));
   await tester.pumpAndSettle();
 }
 
+/// Android의 시스템 뒤로 가기(버튼·제스처)를 엔진이 보내는 그대로 보낸다.
 Future<void> systemBack(WidgetTester tester) async {
   final message = const JSONMethodCodec().encodeMethodCall(
     const MethodCall('popRoute'),

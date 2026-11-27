@@ -14,7 +14,6 @@ import 'package:cora/features/onboarding/data/api_me_repository.dart';
 import 'package:cora/features/onboarding/domain/me_repository_provider.dart';
 import 'package:cora/features/onboarding/domain/user_role.dart';
 import 'package:cora/features/onboarding/presentation/pages/role_home_placeholder_page.dart';
-import 'package:cora/features/discovery/presentation/pages/brand_discovery_page.dart';
 import 'package:cora/features/onboarding/presentation/pages/role_select_page.dart';
 import 'package:cora/features/store_onboarding/presentation/pages/store_naver_search_page.dart';
 import 'package:flutter/material.dart';
@@ -144,115 +143,6 @@ void main() {
     expect(find.text('가게 링크로 시작하기'), findsOneWidget);
   });
 
-  testWidgets('preselects the advertiser card for a brand account', (
-    tester,
-  ) async {
-    await _pumpA1(tester, me: FakeMeRepository(role: UserRole.brand));
-    routerOf(tester).go(AppRoutes.role);
-    await tester.pumpAndSettle();
-
-    expect(find.byType(RoleSelectPage), findsOneWidget);
-    // 브랜드 입구는 A1에서 사라졌으므로 버튼 문구도 광고주 카드의 것이다.
-    expect(find.text('가게 링크로 시작하기'), findsOneWidget);
-    expect(
-      _cardColor(tester, _advertiserTitle),
-      CoraColors.light.notifyTabSelected,
-    );
-  });
-
-  testWidgets('preselects the advertiser card for a store account', (
-    tester,
-  ) async {
-    await _pumpA1(tester, me: FakeMeRepository(role: UserRole.store));
-    routerOf(tester).go(AppRoutes.role);
-    await tester.pumpAndSettle();
-
-    expect(find.byType(RoleSelectPage), findsOneWidget);
-    expect(
-      _cardColor(tester, _advertiserTitle),
-      CoraColors.light.notifyTabSelected,
-    );
-    expect(_cardColor(tester, _creatorTitle), CoraColors.light.roleCardIdle);
-  });
-
-  testWidgets('button label follows the selected role', (tester) async {
-    await _pumpA1(tester);
-    expect(find.text('가게 링크로 시작하기'), findsOneWidget);
-
-    await tester.tap(find.text(_creatorTitle));
-    await tester.pumpAndSettle();
-    expect(find.text('내 협업 원칙 정하기'), findsOneWidget);
-    expect(find.text('가게 링크로 시작하기'), findsNothing);
-    expect(
-      _cardColor(tester, _creatorTitle),
-      CoraColors.light.notifyTabSelected,
-    );
-    expect(_cardColor(tester, _advertiserTitle), CoraColors.light.background);
-
-    await tester.tap(find.text(_advertiserTitle));
-    await tester.pumpAndSettle();
-    expect(find.text('가게 링크로 시작하기'), findsOneWidget);
-    expect(find.text('내 협업 원칙 정하기'), findsNothing);
-  });
-
-  testWidgets('saves STORE when the advertiser card is confirmed', (
-    tester,
-  ) async {
-    final me = FakeMeRepository();
-    await _pumpA1(tester, me: me);
-
-    await tester.tap(find.text('가게 링크로 시작하기'));
-    await tester.pumpAndSettle();
-
-    expect(me.savedRole, UserRole.store);
-    expect(me.updateCalls, 1);
-  });
-
-  testWidgets('goes to the store entry after confirming the advertiser card', (
-    tester,
-  ) async {
-    await _pumpA1(tester, me: FakeMeRepository());
-
-    await tester.tap(find.text('가게 링크로 시작하기'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(StoreNaverSearchPage), findsOneWidget);
-    expect(currentPath(tester), AppRoutes.storeOnboardingSearch);
-  });
-
-  testWidgets('keeps BRAND without calling updateRole when an existing brand '
-      'account confirms the advertiser card', (tester) async {
-    final me = FakeMeRepository(role: UserRole.brand);
-    await _pumpA1(tester, me: me);
-    routerOf(tester).go(AppRoutes.role);
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('가게 링크로 시작하기'));
-    await tester.pumpAndSettle();
-
-    expect(me.updateCalls, 0);
-    expect(me.role, UserRole.brand);
-    // 기존 브랜드 계정의 홈이 바뀌지 않는다.
-    expect(find.byType(BrandDiscoveryPage), findsOneWidget);
-    expect(currentPath(tester), AppRoutes.brand);
-  });
-
-  testWidgets('saves CREATOR when a brand account switches to the creator '
-      'card', (tester) async {
-    final me = FakeMeRepository(role: UserRole.brand);
-    await _pumpA1(tester, me: me);
-    routerOf(tester).go(AppRoutes.role);
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text(_creatorTitle));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('내 협업 원칙 정하기'));
-    await tester.pumpAndSettle();
-
-    expect(me.savedRole, UserRole.creator);
-    expect(find.byType(CreatorProfileSetupPage), findsOneWidget);
-  });
-
   testWidgets('confirming saves the role and opens the home for that role', (
     tester,
   ) async {
@@ -360,7 +250,7 @@ void main() {
   testWidgets('a user with a saved role goes home after a successful retry', (
     tester,
   ) async {
-    final me = FakeMeRepository(role: UserRole.brand)..failFetch = true;
+    final me = FakeMeRepository(role: UserRole.store)..failFetch = true;
     await _pumpA1(tester, me: me);
     expect(find.text('다시 시도'), findsOneWidget);
 
@@ -368,7 +258,8 @@ void main() {
     await tester.tap(find.text('다시 시도'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(BrandDiscoveryPage), findsOneWidget);
+    // 가게가 없는 사장님의 진입은 네이버에서 내 가게 찾기(N1)다.
+    expect(find.byType(StoreNaverSearchPage), findsOneWidget);
   });
 
   testWidgets('keeps the selection and shows a message when saving fails', (

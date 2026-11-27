@@ -197,40 +197,28 @@ void main() {
       '/creator/proposals/p-7',
     );
     expect(locationFor('PROPOSAL', null, UserRole.store), isNull);
-    expect(locationFor('PROPOSAL', 'p-7', UserRole.brand), isNull);
   });
 
   test(
     'a mutual interest notification goes to the match sheet of each role',
     () {
       expect(
-        locationFor('MATCH', 'col-1', UserRole.brand),
-        '/brand/interests?match=col-1',
-      );
-      expect(
         locationFor('MATCH', 'col-1', UserRole.creator),
         '/creator/interests?match=col-1',
       );
-      expect(locationFor('MATCH', null, UserRole.brand), isNull);
+      expect(locationFor('MATCH', null, UserRole.creator), isNull);
       expect(locationFor('MATCH', 'col-1', UserRole.store), isNull);
     },
   );
 
-  test(
-    'a terms notification goes to the terms screen of brand and creator',
-    () {
-      expect(
-        locationFor('TERMS', 'col-1', UserRole.brand),
-        '/collaborations/col-1/terms',
-      );
-      expect(
-        locationFor('TERMS', 'col-1', UserRole.creator),
-        '/collaborations/col-1/terms',
-      );
-      expect(locationFor('TERMS', null, UserRole.brand), isNull);
-      expect(locationFor('TERMS', 'col-1', UserRole.store), isNull);
-    },
-  );
+  test('a terms notification goes to the terms screen of the creator', () {
+    expect(
+      locationFor('TERMS', 'col-1', UserRole.creator),
+      '/collaborations/col-1/terms',
+    );
+    expect(locationFor('TERMS', null, UserRole.creator), isNull);
+    expect(locationFor('TERMS', 'col-1', UserRole.store), isNull);
+  });
 
   testWidgets('a mutual interest notification opens the match sheet', (
     tester,
@@ -263,7 +251,6 @@ void main() {
     );
     expect(locationFor('STORE_RESULT', null, UserRole.store), isNull);
     expect(locationFor('STORE_RESULT', 'c-3', UserRole.creator), isNull);
-    expect(locationFor('STORE_RESULT', 'c-3', UserRole.brand), isNull);
   });
 
   test('a view report notification goes to the report of each role', () {
@@ -276,10 +263,6 @@ void main() {
       '/creator/collaborations/c-3/report',
     );
     expect(locationFor('VIEW_REPORT', null, UserRole.store), isNull);
-    expect(
-      locationFor('VIEW_REPORT', 'c-3', UserRole.brand),
-      '/brand/collaborations/c-3/report',
-    );
   });
 
   testWidgets('a settlement notification opens the seven day result', (

@@ -6,10 +6,10 @@ import '../domain/keep_entry.dart';
 
 // 보관함(D5)과 회고(15)가 함께 쓰는 문구를 만드는 순수 함수들. 화면 문구는 캔버스 그대로다(NKeepList, Retro).
 
-/// 보관함 제목(`다시 만나고 싶은 …`). 크리에이터는 브랜드를, 브랜드와 사장님은 크리에이터를 다시 만난다.
+/// 보관함 제목(`다시 만나고 싶은 …`). 크리에이터는 브랜드를, 사장님은 크리에이터를 다시 만난다.
 String keepTitle(UserRole role) => switch (role) {
   UserRole.creator => '다시 만나고 싶은 브랜드',
-  UserRole.brand || UserRole.store => '다시 만나고 싶은 크리에이터',
+  UserRole.store => '다시 만나고 싶은 크리에이터',
 };
 
 /// 줄 이름 아래의 상태 문구. 무산 사유는 줄의 주인에게만 오므로 상대의 사유는 여기 올 수 없다.

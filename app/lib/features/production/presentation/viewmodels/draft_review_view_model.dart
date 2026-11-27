@@ -20,7 +20,6 @@ import '../../domain/production_repository.dart';
 final draftViewerRoleProvider = Provider<CollaborationRole?>((ref) {
   final role = ref.watch(meViewModelProvider.select((a) => a.value?.role));
   return switch (role) {
-    UserRole.brand => CollaborationRole.commissioner,
     UserRole.creator => CollaborationRole.creator,
     _ => null,
   };

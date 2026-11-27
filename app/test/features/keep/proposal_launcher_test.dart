@@ -1,16 +1,12 @@
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/features/keep/presentation/proposal_launcher.dart';
-import 'package:cora/features/offer_terms/presentation/pages/reward_budget_page.dart';
 import 'package:cora/features/offers/presentation/pages/send_offer_page.dart';
-import 'package:cora/features/onboarding/domain/user_role.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../support/load_app_fonts.dart';
 import '../../support/pump_cora_app.dart';
-import '../auth/fake_auth_repository.dart';
-import '../onboarding/fake_me_repository.dart';
 
 /// 실제 제안 화면의 라우트에 자리 화면을 놓고, 실제 [RouteProposalLauncher]가 어떤 경로와 받는 사람을 넘기는지 본다.
 void main() {
@@ -97,28 +93,4 @@ void main() {
     expect(opened.single.$1, AppRoutes.creatorStoreProposal('store-9'));
     expect(opened.single.$2, isNull);
   });
-
-  testWidgets('opens the brand reward screen for the creator', (tester) async {
-    usePhone(tester);
-    await pumpCoraApp(
-      tester,
-      auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
-      me: FakeMeRepository(role: UserRole.brand),
-    );
-
-    // 04·05가 쓰는 흐름 한 곳을 연다: 보상·예산 설정(F1)이 뜬다.
-    unawaitedOpen(tester);
-    await tester.pumpAndSettle();
-
-    expect(find.byType(RewardBudgetPage), findsOneWidget);
-  });
-}
-
-void unawaitedOpen(WidgetTester tester) {
-  final context = tester.element(find.byType(Scaffold).first);
-  const RouteProposalLauncher().openBrandProposal(
-    context,
-    creatorId: 'creator-7',
-    creatorName: '서윤의 작은 취향',
-  );
 }

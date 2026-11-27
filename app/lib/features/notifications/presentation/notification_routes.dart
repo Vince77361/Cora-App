@@ -43,8 +43,6 @@ String? locationFor(String targetKind, String? targetId, UserRole role) {
       return switch (role) {
         UserRole.store => AppRoutes.storeCollaboration(id),
         UserRole.creator => AppRoutes.creatorCollaboration(id),
-        // 브랜드의 협업은 진행 화면(07)이 연다. 협업 화면이 브랜드를 07로 넘기는 것과 같은 곳이다.
-        UserRole.brand => AppRoutes.collaborationProgress(id),
       };
     case 'CONTRACT':
       // 크리에이터가 동의했다, 계약이 체결됐다. 서버는 협업 id를 주고, 브랜드와 크리에이터가 계약 화면(D4)을 연다.
@@ -72,21 +70,17 @@ String? locationFor(String targetKind, String? targetId, UserRole role) {
       return switch (role) {
         UserRole.store => AppRoutes.storeViewReport(id),
         UserRole.creator => AppRoutes.creatorViewReport(id),
-        // 성과 추가가 있는 브랜드 계약의 F4. 없는 계약에는 이 알림이 가지 않는다.
-        UserRole.brand => AppRoutes.brandViewReport(id),
       };
     case 'PROPOSAL':
       if (id == null) return null;
       return switch (role) {
         UserRole.store => AppRoutes.storeProposal(id),
         UserRole.creator => AppRoutes.creatorProposal(id),
-        UserRole.brand => null,
       };
     case 'MATCH':
       // 서로 관심이 닿았다. 서버는 협업 id를 주고, 관심 목록이 그 협업의 05를 시트로 연다.
       if (id == null) return null;
       return switch (role) {
-        UserRole.brand => AppRoutes.brandMatch(id),
         UserRole.creator => AppRoutes.creatorMatch(id),
         UserRole.store => null,
       };

@@ -113,7 +113,7 @@ void main() {
       );
       // 사장님 화면이 없는 역할에게는 경로가 없다.
       expect(locationFor('STORE_APPLICANTS', null, UserRole.creator), isNull);
-      expect(locationFor('STORE_SENT_OFFERS', null, UserRole.brand), isNull);
+      expect(locationFor('STORE_SENT_OFFERS', null, UserRole.creator), isNull);
     });
 
     test('sends a mutual interest to the store saved box and the creator to '
@@ -155,49 +155,36 @@ void main() {
         locationFor('COLLABORATION', 'c-1', UserRole.creator),
         '/creator/collaborations/c-1',
       );
-      expect(
-        locationFor('COLLABORATION', 'c-1', UserRole.brand),
-        AppRoutes.collaborationProgress('c-1'),
-      );
       expect(locationFor('COLLABORATION', null, UserRole.store), isNull);
-      expect(locationFor('COLLABORATION', null, UserRole.brand), isNull);
+      expect(locationFor('COLLABORATION', null, UserRole.creator), isNull);
     });
 
-    test('opens the contract screen for a brand or a creator only', () {
-      expect(
-        locationFor('CONTRACT', 'c-1', UserRole.brand),
-        AppRoutes.collaborationContract('c-1'),
-      );
+    test('opens the contract screen for a creator only', () {
       expect(
         locationFor('CONTRACT', 'c-1', UserRole.creator),
         AppRoutes.collaborationContract('c-1'),
       );
       expect(locationFor('CONTRACT', 'c-1', UserRole.store), isNull);
-      expect(locationFor('CONTRACT', null, UserRole.brand), isNull);
+      expect(locationFor('CONTRACT', null, UserRole.creator), isNull);
       expect(locationFor('CONTRACT', '', UserRole.creator), isNull);
     });
 
-    test('opens the guide for a brand or a creator and never crashes on an '
+    test('opens the guide for a creator and never crashes on an '
         'unrouted kind', () {
-      expect(
-        locationFor('GUIDE', 'c-1', UserRole.brand),
-        AppRoutes.collaborationGuide('c-1'),
-      );
       expect(
         locationFor('GUIDE', 'c-1', UserRole.creator),
         AppRoutes.collaborationGuide('c-1'),
       );
       expect(locationFor('GUIDE', 'c-1', UserRole.store), isNull);
-      expect(locationFor('GUIDE', null, UserRole.brand), isNull);
+      expect(locationFor('GUIDE', null, UserRole.creator), isNull);
       expect(locationFor('GUIDE', '', UserRole.creator), isNull);
       // 초안 검토(14): 서버는 판본 id를 주고(판본에는 협업 id가 없다), 브랜드와 크리에이터가 판본 id만으로 연다.
-      expect(locationFor('DRAFT_REVIEW', 'v-1', UserRole.brand), '/drafts/v-1');
       expect(
         locationFor('DRAFT_REVIEW', 'v-1', UserRole.creator),
         '/drafts/v-1',
       );
       expect(locationFor('DRAFT_REVIEW', 'v-1', UserRole.store), isNull);
-      expect(locationFor('DRAFT_REVIEW', null, UserRole.brand), isNull);
+      expect(locationFor('DRAFT_REVIEW', null, UserRole.creator), isNull);
       expect(locationFor('DRAFT_REVIEW', '', UserRole.creator), isNull);
     });
 
@@ -205,7 +192,7 @@ void main() {
       for (final role in UserRole.values) {
         expect(locationFor('CONVERSATION', 'room-1', role), '/chats/room-1');
       }
-      expect(locationFor('CONVERSATION', null, UserRole.brand), isNull);
+      expect(locationFor('CONVERSATION', null, UserRole.creator), isNull);
     });
 
     test('sends settlements to the wallet', () {
@@ -218,7 +205,6 @@ void main() {
 
     test('returns null for a wallet row seen by a store owner', () {
       expect(locationFor('WALLET', null, UserRole.store), isNull);
-      expect(locationFor('WALLET', null, UserRole.brand), isNull);
     });
 
     test('gives each kind only to the role that has that screen', () {

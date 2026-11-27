@@ -9,7 +9,6 @@ import 'fake_keep_repository.dart';
 void main() {
   test('titles the keep list by role', () {
     expect(keepTitle(UserRole.creator), '다시 만나고 싶은 브랜드');
-    expect(keepTitle(UserRole.brand), '다시 만나고 싶은 크리에이터');
     expect(keepTitle(UserRole.store), '다시 만나고 싶은 크리에이터');
   });
 

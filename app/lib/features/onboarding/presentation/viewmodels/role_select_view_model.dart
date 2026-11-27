@@ -31,7 +31,7 @@ class RoleSelectState {
   /// 지금 고른 카드. 저장하기 전까지는 화면 안의 선택일 뿐이다.
   ///
   /// 카드는 광고주·크리에이터 둘이다(2026-11-26 회의). 광고주 카드는 [UserRole.store]로
-  /// 나타내고 [UserRole.brand]는 담지 않는다. 기존 브랜드 계정도 이 카드에 놓인다.
+  /// 나타낸다.
   final UserRole selected;
 
   /// 저장 요청이 진행 중이다.
@@ -74,20 +74,13 @@ class RoleSelectViewModel extends AsyncNotifier<RoleSelectState> {
 
   /// 역할이 없으면 맨 위 카드(광고주)를 골라 둔다. 버튼을 바로 누를 수 있게 하려는 것이다.
   RoleSelectState _initial(Me me) =>
-      RoleSelectState(me: me, selected: _card(me.role ?? UserRole.store));
-
-  /// 일을 맡기는 쪽(가게·브랜드)은 광고주 카드 한 장이다. 브랜드 입구는 A1에서만 숨겼고
-  /// 서버 역할 값은 그대로라서, 카드로는 STORE로 모은다.
-  static UserRole _card(UserRole role) =>
-      role == UserRole.brand ? UserRole.store : role;
+      RoleSelectState(me: me, selected: me.role ?? UserRole.store);
 
   void select(UserRole role) {
     final current = state.value;
     // 저장 중에 선택이 바뀌면 화면의 선택과 저장되는 역할이 어긋난다.
     if (current == null || current.saving) return;
-    state = AsyncData(
-      current.copyWith(selected: _card(role), saveFailed: false),
-    );
+    state = AsyncData(current.copyWith(selected: role, saveFailed: false));
   }
 
   /// 고른 역할을 저장한다. 실패하면 화면에 남아 선택을 유지하고 [RoleSelectState.saveFailed]가 켜진다.
@@ -97,13 +90,6 @@ class RoleSelectViewModel extends AsyncNotifier<RoleSelectState> {
     // 이전 실패 표시는 저장을 다시 시작하면서 지운다. 아래 상태들은 이 값에서 이어 간다.
     final saving = current.copyWith(saving: true, saveFailed: false);
     state = AsyncData(saving);
-    // 기존 브랜드 계정이 광고주 카드를 그대로 저장하면 역할을 STORE로 바꾸지 않는다. 바꾸면
-    // 그 계정의 홈이 가게로 바뀌고 브랜드 프로필·캠페인이 고아가 된다.
-    if (current.me.role == UserRole.brand &&
-        current.selected == UserRole.store) {
-      state = AsyncData(saving.copyWith(saving: false));
-      return;
-    }
     try {
       final me = await ref
           .read(meRepositoryProvider)

@@ -1,5 +1,4 @@
 import 'package:cora/core/navigation/app_routes.dart';
-import 'package:cora/core/time/clock.dart';
 import 'package:cora/features/chat/domain/chat_repository.dart';
 import 'package:cora/features/chat/domain/realtime_connection.dart';
 import 'package:cora/features/collaboration/domain/collaboration_repository.dart';
@@ -12,8 +11,6 @@ import '../../support/fake_clock.dart';
 import '../../support/pump_cora_app.dart';
 import '../collaboration/fake_collaboration_repository.dart';
 import '../discovery/fake_discovery_repository.dart';
-import '../auth/fake_auth_repository.dart';
-import '../onboarding/fake_me_repository.dart';
 import '../store_browse/creator_app_harness.dart' show pumpCreatorApp;
 import '../store_home/store_home_harness.dart' show pumpStoreHome;
 import 'chat_fixtures.dart';
@@ -21,7 +18,7 @@ import 'chat_fixtures.dart';
 /// [role]로 로그인한 실제 [CoraApp]을 띄운다(첫 화면은 그 역할의 홈). 시계는 한국 시간 2026-11-11 21:00이다.
 Future<void> pumpChatApp(
   WidgetTester tester, {
-  UserRole role = UserRole.brand,
+  UserRole role = UserRole.store,
   FakeChatRepository? chat,
   FakeRealtimeConnection? realtime,
   FakeClock? clock,
@@ -60,18 +57,6 @@ Future<void> pumpChatApp(
         clock: fakeClock,
         smallPhoneLargeText: smallPhoneLargeText,
         overrides: all,
-      );
-    case UserRole.brand:
-      if (smallPhoneLargeText) {
-        useSmallPhoneWithLargeText(tester);
-      } else {
-        usePhone(tester);
-      }
-      await pumpCoraApp(
-        tester,
-        auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
-        me: FakeMeRepository(role: UserRole.brand),
-        overrides: [clockProvider.overrideWithValue(fakeClock), ...all],
       );
   }
 }

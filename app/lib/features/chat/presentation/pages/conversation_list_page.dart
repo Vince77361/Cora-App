@@ -8,7 +8,6 @@ import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/time/clock.dart';
 import '../../../../core/ui/cora_bottom_nav.dart';
 import '../../../../core/ui/cora_state_view.dart';
-import '../../../discovery/presentation/widgets/brand_bottom_nav.dart';
 import '../../../onboarding/domain/user_role.dart';
 import '../../../onboarding/presentation/viewmodels/me_view_model.dart';
 import '../../../store_browse/presentation/widgets/creator_bottom_nav.dart';
@@ -173,9 +172,6 @@ class _ChatNav extends StatelessWidget {
       items: CoraNavItems.store,
       currentIndex: _storeChat,
       onTap: (index) => _onStoreNav(context, index),
-    ),
-    UserRole.brand => const BrandBottomNav(
-      currentIndex: CoraCreatorNavItems.chat,
     ),
     UserRole.creator => const CreatorBottomNav(
       currentIndex: CoraCreatorNavItems.chat,

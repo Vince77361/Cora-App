@@ -66,7 +66,6 @@ class ApiMeRepository implements MeRepository {
 
   static api.UserRole _toWire(UserRole role) => switch (role) {
     UserRole.store => api.UserRole.STORE,
-    UserRole.brand => api.UserRole.BRAND,
     UserRole.creator => api.UserRole.CREATOR,
   };
 
@@ -76,7 +75,9 @@ class ApiMeRepository implements MeRepository {
   static UserRole? _fromWire(Object? role) => switch (role) {
     null => null,
     'STORE' => UserRole.store,
-    'BRAND' => UserRole.brand,
+    // 통합 2 마이그레이션 전에는 서버가 옛 브랜드 계정에 BRAND를 준다. 앱에는 브랜드 역할이 없으므로
+    // 역할 없음으로 읽어야 역할 선택 화면(A1)으로 간다. 모르는 값은 아래처럼 여전히 실패다.
+    'BRAND' => null,
     'CREATOR' => UserRole.creator,
     _ => throw const MeFailure(),
   };

@@ -341,32 +341,6 @@ void main() {
     ]);
   });
 
-  testWidgets('a brand sends a like with a proposal from the next step', (
-    tester,
-  ) async {
-    final env = await pumpKeep(
-      tester,
-      role: UserRole.brand,
-      repo: FakeKeepRepository(
-        entries: [
-          keepEntry(
-            name: '서윤의 작은 취향',
-            counterpartKind: CounterpartKind.creator,
-            nextAction: const NextAction(
-              kind: NextActionKind.likeCreator,
-              targetId: 'creator-7',
-            ),
-          ),
-        ],
-      ),
-    );
-
-    await _tap(tester, find.text('관심 보내기'));
-
-    expect(env.launcher.calls.single.kind, 'brand');
-    expect(env.launcher.calls.single.id, 'creator-7');
-  });
-
   testWidgets('a creator applies to a published store from the next step', (
     tester,
   ) async {
@@ -540,36 +514,4 @@ void main() {
       expect(env.launcher.calls, hasLength(2));
     },
   );
-
-  testWidgets('a second tap on the like button does not stack another screen', (
-    tester,
-  ) async {
-    final launcher = FakeProposalLauncher()..gate = Completer<void>();
-    final env = await pumpKeep(
-      tester,
-      role: UserRole.brand,
-      launcher: launcher,
-      repo: FakeKeepRepository(
-        entries: [
-          keepEntry(
-            counterpartKind: CounterpartKind.creator,
-            nextAction: const NextAction(
-              kind: NextActionKind.likeCreator,
-              targetId: 'creator-8',
-            ),
-          ),
-        ],
-      ),
-    );
-
-    await tester.ensureVisible(find.text('관심 보내기'));
-    await tester.tap(find.text('관심 보내기'));
-    await tester.pump();
-    await tester.tap(find.text('관심 보내기'));
-    await tester.pump();
-
-    expect(env.launcher.calls, hasLength(1));
-    launcher.gate!.complete();
-    await tester.pumpAndSettle();
-  });
 }

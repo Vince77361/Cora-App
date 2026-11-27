@@ -15,6 +15,8 @@ import 'package:cora/features/creator_profile/domain/creator_profile.dart';
 import 'package:cora/features/creator_profile/domain/creator_profile_repository.dart';
 import 'package:cora/features/store_browse/domain/store_browse_repository.dart';
 import 'package:cora/features/discovery/presentation/pages/creator_discovery_page.dart';
+import 'package:cora/features/onboarding/data/api_me_repository.dart';
+import 'package:cora/features/onboarding/domain/me_repository_provider.dart';
 import 'package:cora/features/onboarding/domain/user_role.dart';
 import 'package:cora/features/onboarding/presentation/pages/role_home_placeholder_page.dart';
 import 'package:cora/features/onboarding/presentation/pages/role_select_page.dart';
@@ -162,9 +164,10 @@ void main() {
     await pumpCoraApp(
       tester,
       auth: fake,
-      me: FakeMeRepository(role: UserRole.brand),
+      me: FakeMeRepository(role: UserRole.creator),
+      overrides: [_creatorWithProfile(), _publishedStores()],
     );
-    await openBrandProfile(tester);
+    await openProfileMenu(tester);
 
     await tester.tap(find.text('로그아웃'));
     await tester.pumpAndSettle();
@@ -196,9 +199,10 @@ void main() {
     await pumpCoraApp(
       tester,
       auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
-      me: FakeMeRepository(role: UserRole.brand),
+      me: FakeMeRepository(role: UserRole.creator),
+      overrides: [_creatorWithProfile(), _publishedStores()],
     );
-    expect(currentPath(tester), AppRoutes.brand);
+    expect(currentPath(tester), AppRoutes.creator);
 
     routerOf(tester).go(AppRoutes.role);
     await tester.pumpAndSettle();
@@ -239,6 +243,52 @@ void main() {
     expect(currentPath(tester), AppRoutes.role);
   });
 
+  testWidgets(
+    'sends a signed-in user whose server role is BRAND to role select',
+    (tester) async {
+      // 통합 2 마이그레이션 전에는 서버가 옛 브랜드 계정에 BRAND를 준다. 앱은 역할 없음으로 읽는다.
+      final http = FakeHttpClient()..body = '{"id":"user-1","role":"BRAND"}';
+      await tester.pumpWidget(
+        coraAppWith(
+          FakeAuthRepository(session: FakeAuthRepository.signedInSession),
+          overrides: [httpClientProvider.overrideWithValue(http)],
+          meRepositoryOverride: meRepositoryProvider.overrideWith(
+            (ref) => ApiMeRepository(ref.watch(apiClientProvider)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(currentPath(tester), AppRoutes.role);
+      expect(find.byType(RoleSelectPage), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'sends a user who opens a removed brand path to their own entry',
+    (tester) async {
+      await pumpCoraApp(
+        tester,
+        auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
+        me: FakeMeRepository(role: UserRole.store),
+      );
+
+      // 브랜드 화면의 경로는 어느 역할의 것도 아니다. 경로 이름은 상수가 지워져도 남도록 글자로 쓴다.
+      for (final path in ['/brand', '/brand/interests']) {
+        routerOf(tester).go(path);
+        await tester.pumpAndSettle();
+
+        // 가게가 없는 사장님의 진입은 네이버에서 내 가게 찾기(N1)다.
+        expect(
+          currentPath(tester),
+          AppRoutes.storeOnboardingSearch,
+          reason: path,
+        );
+        expect(find.byType(StoreNaverSearchPage), findsOneWidget, reason: path);
+      }
+    },
+  );
+
   testWidgets('sends any location to /login when the session ends at a home', (
     tester,
   ) async {
@@ -248,7 +298,8 @@ void main() {
     await pumpCoraApp(
       tester,
       auth: fake,
-      me: FakeMeRepository(role: UserRole.brand),
+      me: FakeMeRepository(role: UserRole.creator),
+      overrides: [_creatorWithProfile(), _publishedStores()],
     );
 
     fake.endSession();

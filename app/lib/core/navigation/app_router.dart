@@ -906,7 +906,7 @@ class _RouterRefresh extends ChangeNotifier {
 /// - 역할이 없으면 `/role`. 다만 `/browse`(등록 없이 먼저 둘러보기)는 역할이 없는 사용자가 머문다.
 ///   `/role`은 역할이 있어도 열린다(홈의 "역할 다시 고르기").
 /// - 역할이 있으면 진입 경로([RoleEntryResolver])로 보낸다. 로그인 화면·첫 화면·자기 역할의
-///   홈·다른 역할의 화면을 열었을 때다. 이미 그 안쪽 화면에 있으면 그대로 둔다.
+///   홈·다른 역할의 화면·지운 브랜드 화면(`/brand/…`)을 열었을 때다. 이미 그 안쪽 화면에 있으면 그대로 둔다.
 /// - 개발 환경의 `/dev/…`는 로그인과 상관없이 연다(E1의 로고를 길게 눌러 모션 갤러리로 들어간다).
 Future<String?> _redirect(
   Ref ref,
@@ -947,7 +947,8 @@ Future<String?> _redirect(
       path == AppRoutes.splash ||
       path == AppRoutes.browse ||
       path == roleHomePath(role) ||
-      (owner != null && owner != role);
+      (owner != null && owner != role) ||
+      _isRemovedBrandPath(path);
   if (!needsEntry) return null;
 
   final String target;
@@ -957,16 +958,15 @@ Future<String?> _redirect(
     // 진입 경로를 알 수 없으면(조회 실패) 빈 화면에 갇히지 않게 역할 화면으로 보낸다.
     return AppRoutes.role;
   }
-  // 하단 `발견` 탭은 캠페인이 없을 때 새 캠페인을 만들려는 것이다. 진행 중인 협업이 있어도 협업 탭으로
-  // 되돌리지 않는다(그러면 협업이 끝날 때까지 새 캠페인을 열 길이 없다).
-  if (target == AppRoutes.brandCollaborations &&
-      path == AppRoutes.brand &&
-      uri.queryParameters[AppRoutes.fromParam] == AppRoutes.fromTab) {
-    return AppRoutes.brandCampaignNew;
-  }
   if (target == path) return null;
   // 역할을 고른 직후라는 표시는 리다이렉트 너머로 이어 준다(전환을 고르는 데 쓴다).
   return uri.queryParameters[AppRoutes.fromParam] == AppRoutes.fromRoleSelect
       ? AppRoutes.withFromRoleSelect(target)
       : target;
 }
+
+/// 브랜드 화면(`/brand`, `/brand/…`)은 이제 어느 역할의 것도 아니다(광고주 통합 1). 라우트가 남아 있는
+/// 동안에도 옛 링크나 알림으로 열면 자기 첫 화면으로 보낸다. 라우트 상수가 지워져도 이 검사는 남도록
+/// 경로를 글자로 쓴다.
+bool _isRemovedBrandPath(String path) =>
+    path == '/brand' || path.startsWith('/brand/');

@@ -1,10 +1,9 @@
 import 'package:cora/core/navigation/app_routes.dart';
-import 'package:cora/core/navigation/role_entry.dart';
+import 'package:cora/features/brand_onboarding/domain/brand_entry.dart';
 import 'package:cora/features/brand_onboarding/domain/brand_repository.dart';
 import 'package:cora/features/brand_onboarding/domain/campaign_repository.dart';
 import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/collaboration/domain/collaboration_repository.dart';
-import 'package:cora/features/onboarding/domain/user_role.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -30,7 +29,7 @@ Future<String> _resolve({
   );
   addTearDown(container.dispose);
   final ref = container.read(Provider((ref) => ref));
-  return defaultRoleEntryResolver(ref, UserRole.brand);
+  return brandEntryPath(ref);
 }
 
 void main() {
