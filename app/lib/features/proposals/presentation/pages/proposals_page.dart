@@ -85,7 +85,6 @@ class _ProposalsPageState extends ConsumerState<ProposalsPage> {
     } else {
       context.go(switch (widget.party) {
         ProposalParty.store => AppRoutes.store,
-        ProposalParty.brand => AppRoutes.brandCollaborations,
         ProposalParty.creator => AppRoutes.creatorOffers,
       });
     }

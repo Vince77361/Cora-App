@@ -102,10 +102,6 @@ Future<List<String>> _pump(
         builder: (context, state) => stub(state),
       ),
       GoRoute(
-        path: AppRoutes.brandCollaborations,
-        builder: (context, state) => stub(state),
-      ),
-      GoRoute(
         path: AppRoutes.creatorOffers,
         builder: (context, state) => stub(state),
       ),
@@ -569,16 +565,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('받은 제안 · 판본 1'), findsOneWidget);
-  });
-
-  testWidgets('back from a deep link goes to the collaboration tab of the '
-      'role', (tester) async {
-    final opened = await _pump(tester, FakeNegotiationRepository());
-
-    await tester.tap(find.bySemanticsLabel('뒤로'));
-    await tester.pumpAndSettle();
-
-    expect(opened.last, AppRoutes.brandCollaborations);
   });
 
   testWidgets('back from a deep link before the collaboration is read goes to '

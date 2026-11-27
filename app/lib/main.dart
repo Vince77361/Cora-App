@@ -35,10 +35,6 @@ import 'features/featured_posts/data/api_featured_posts_repository.dart';
 import 'features/blog_import/data/api_blog_import_repository.dart';
 import 'features/blog_import/domain/blog_import_repository.dart';
 import 'features/featured_posts/domain/featured_posts_repository.dart';
-import 'features/brand_onboarding/data/api_brand_repository.dart';
-import 'features/brand_onboarding/data/api_campaign_repository.dart';
-import 'features/brand_onboarding/domain/brand_repository.dart';
-import 'features/brand_onboarding/domain/campaign_repository.dart';
 import 'features/discovery/data/api_discovery_repository.dart';
 import 'features/discovery/domain/discovery_repository.dart';
 import 'features/store_discover/data/api_store_discover_repository.dart';
@@ -177,12 +173,6 @@ Future<void> main() async {
         ),
         principlesRepositoryProvider.overrideWith(
           (ref) => ApiPrinciplesRepository(ref.watch(apiClientProvider)),
-        ),
-        brandRepositoryProvider.overrideWith(
-          (ref) => ApiBrandRepository(ref.watch(apiClientProvider)),
-        ),
-        campaignRepositoryProvider.overrideWith(
-          (ref) => ApiCampaignRepository(ref.watch(apiClientProvider)),
         ),
         discoveryRepositoryProvider.overrideWith(
           (ref) => ApiDiscoveryRepository(ref.watch(apiClientProvider)),

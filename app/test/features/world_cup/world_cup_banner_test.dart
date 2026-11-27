@@ -104,10 +104,9 @@ Future<void> _pumpStore(
   await tester.pumpAndSettle();
 }
 
-/// 브랜드(또는 크리에이터) 03을 올린다. 저장한 카드가 [held]장, 하트를 보낸 카드가 [waiting]장이다.
+/// 크리에이터 03을 올린다. 저장한 카드가 [held]장, 하트를 보낸 카드가 [waiting]장이다.
 Future<void> _pumpInterests(
   WidgetTester tester, {
-  required bool isBrand,
   required int held,
   int waiting = 0,
   String? query,
@@ -115,14 +114,13 @@ Future<void> _pumpInterests(
   tester.view.physicalSize = const Size(1170, 3600);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  final path = isBrand ? AppRoutes.brandInterests : AppRoutes.creatorInterests;
+  const path = AppRoutes.creatorInterests;
   final router = GoRouter(
     initialLocation: '$path${query == null ? '' : '?$query'}',
     routes: [
       GoRoute(
         path: path,
         builder: (context, state) => InterestsPage(
-          isBrand: isBrand,
           initialTab: InterestTab.fromQuery(state.uri.queryParameters['tab']),
         ),
       ),
@@ -131,13 +129,8 @@ Future<void> _pumpInterests(
   addTearDown(router.dispose);
   final cards = [
     for (var i = 1; i <= held; i++)
-      isBrand
-          ? brandCard('h$i', name: '저장 $i', state: InterestState.held)
-          : campaignCard('h$i', name: '저장 $i', state: InterestState.held),
-    for (var i = 1; i <= waiting; i++)
-      isBrand
-          ? brandCard('w$i', name: '대기 $i')
-          : campaignCard('w$i', name: '대기 $i'),
+      campaignCard('h$i', name: '저장 $i', state: InterestState.held),
+    for (var i = 1; i <= waiting; i++) campaignCard('w$i', name: '대기 $i'),
   ];
   await tester.pumpWidget(
     ProviderScope(
@@ -236,24 +229,8 @@ void main() {
       expect(find.text('저장한 8명 중에서 골라요. 우승한 분께 바로 제안할 수 있어요.'), findsOneWidget);
     });
 
-    testWidgets('shows the banner only with four or more saved (brand)', (
-      tester,
-    ) async {
-      await _pumpInterests(tester, isBrand: true, held: 3, waiting: 2);
-      expect(find.byType(WorldCupBanner), findsNothing);
-    });
-
-    testWidgets('shows the banner on the brand 저장 tab only', (tester) async {
-      await _pumpInterests(tester, isBrand: true, held: 4, waiting: 2);
-      expect(find.byType(WorldCupBanner), findsOneWidget);
-      expect(find.text('저장한 4명 중 한 명을 골라요'), findsOneWidget);
-      await tester.tap(find.text('보낸 관심 2'));
-      await tester.pumpAndSettle();
-      expect(find.byType(WorldCupBanner), findsNothing);
-    });
-
     testWidgets('never shows the banner to a creator', (tester) async {
-      await _pumpInterests(tester, isBrand: false, held: 6);
+      await _pumpInterests(tester, held: 6);
       expect(find.byType(WorldCupBanner), findsNothing);
     });
   });

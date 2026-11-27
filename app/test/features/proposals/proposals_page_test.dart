@@ -2,6 +2,8 @@ import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/core/ui/cora_state_view.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
+import 'package:cora/features/proposals/domain/offer_version.dart'
+    show ProposalParty;
 import 'package:cora/features/proposals/domain/proposal.dart';
 import 'package:cora/features/proposals/domain/proposal_repository.dart';
 import 'package:cora/features/collaboration/domain/collaboration_repository.dart';
@@ -61,6 +63,11 @@ Future<void> _openBox(WidgetTester tester) async {
 
 void main() {
   setUpAll(loadAppFonts);
+
+  // 브랜드 제안함(F3 브랜드 쪽)은 광고주 통합 1로 없어졌다. 제안함을 쓰는 쪽은 사장님과 크리에이터뿐이다.
+  test('proposal parties are only store and creator', () {
+    expect(ProposalParty.values, [ProposalParty.store, ProposalParty.creator]);
+  });
 
   testWidgets('F3 groups active proposals by turn and counts both tabs', (
     tester,

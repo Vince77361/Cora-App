@@ -8,8 +8,6 @@ import '../../features/auth/presentation/pages/phone_verify_page.dart';
 import '../../features/auth/presentation/viewmodels/auth_view_model.dart';
 import '../../features/blog_import/presentation/pages/blog_pick_page.dart';
 import '../../features/blog_import/presentation/pages/blog_verify_page.dart';
-import '../../features/brand_onboarding/presentation/pages/brand_profile_setup_page.dart';
-import '../../features/brand_onboarding/presentation/pages/campaign_form_page.dart';
 import '../../features/chat/presentation/pages/chat_thread_page.dart';
 import '../../features/chat/presentation/pages/conversation_list_page.dart';
 import '../../features/chat/presentation/pages/message_request_page.dart';
@@ -21,17 +19,14 @@ import '../../features/collaboration/presentation/pages/voucher_page.dart';
 import '../../features/creator_profile/presentation/pages/creator_profile_setup_page.dart';
 import '../../features/dev/presentation/pages/motion_gallery_page.dart';
 import '../../features/discovery/domain/discovery_card.dart';
-import '../../features/discovery/presentation/pages/brand_discovery_page.dart';
 import '../../features/discovery/presentation/pages/campaign_detail_page.dart';
 import '../../features/discovery/presentation/pages/creator_discovery_page.dart';
-import '../../features/interests/presentation/pages/compare_page.dart';
 import '../../features/keep/presentation/pages/keep_list_page.dart';
 import '../../features/keep/presentation/pages/profile_menu_page.dart';
 import '../../features/retrospective/presentation/pages/retrospective_page.dart';
 import '../../features/negotiation/presentation/pages/agreement_page.dart';
 import '../../features/negotiation/presentation/pages/brand_progress_page.dart';
 import '../../features/negotiation/presentation/pages/contract_page.dart';
-import '../../features/negotiation/presentation/pages/collaboration_hub_page.dart';
 import '../../features/negotiation/presentation/pages/draft_terms_page.dart';
 import '../../features/negotiation/presentation/pages/terms_proposal_page.dart';
 import '../../features/production/presentation/draft_arrival.dart';
@@ -41,7 +36,6 @@ import '../../features/production/presentation/pages/production_guide_page.dart'
 import '../../features/interests/presentation/pages/interests_page.dart';
 import '../../features/interests/presentation/viewmodels/interests_view_model.dart'
     show InterestTab;
-import '../../features/discovery/presentation/pages/creator_card_detail_page.dart';
 import '../../features/discovery/presentation/pages/preview_discovery_page.dart';
 import '../../features/notification_settings/presentation/pages/notification_settings_page.dart';
 import '../../features/notifications/presentation/notification_routes.dart';
@@ -159,43 +153,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           key: state.pageKey,
         ),
       ),
-      // 브랜드 흐름. 홈은 발견(01)이고, 프로필이 없으면 프로필 만들기, 진행 중인 캠페인이 없으면
-      // 캠페인 만들기가 진입 경로다(`brandEntryPath`).
-      GoRoute(
-        path: AppRoutes.brand,
-        pageBuilder: (context, state) =>
-            _entryPage(state, const BrandDiscoveryPage()),
-      ),
-      GoRoute(
-        path: AppRoutes.brandProfileSetup,
-        pageBuilder: (context, state) =>
-            _entryPage(state, const BrandProfileSetupPage()),
-      ),
-      GoRoute(
-        path: AppRoutes.brandCampaignNew,
-        pageBuilder: (context, state) =>
-            _entryPage(state, const CampaignFormPage()),
-      ),
-      GoRoute(
-        path: AppRoutes.brandCampaignEdit,
-        pageBuilder: (context, state) => CoraTransitions.push(
-          const CampaignFormPage(editing: true),
-          key: state.pageKey,
-        ),
-      ),
-      // 크리에이터 상세(임시). 01의 카드를 누르면 사진이 이어지며 열린다. 카드는 `extra`로 받는다.
-      GoRoute(
-        path: AppRoutes.brandCreatorPattern,
-        pageBuilder: (context, state) => CoraTransitions.push(
-          CreatorCardDetailPage(
-            creatorId: state.pathParameters['id']!,
-            card: state.extra is CreatorCard
-                ? state.extra! as CreatorCard
-                : null,
-          ),
-          key: state.pageKey,
-        ),
-      ),
       // 하단 메뉴의 `프로필`(브랜드·크리에이터)은 계정·설정 계획이 만든다. 그때까지 보관함과 역할 다시 고르기,
       // 로그아웃이 있는 메뉴다. 보관함(D5)은 사장님의 `내 가게`도 연다. 두 역할이 함께 쓰는 경로라 역할 홈 밖에 있다.
       GoRoute(
@@ -213,39 +170,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.collaborationRetrospectivePattern,
         pageBuilder: (context, state) => CoraTransitions.push(
           RetrospectivePage(collaborationId: state.pathParameters['id']!),
-          key: state.pageKey,
-        ),
-      ),
-      // 관심·보류(03)와 서로 관심(05, `?match=`로 시트를 연다). 하단 메뉴의 `관심` 탭이라 제자리에서 바뀐다.
-      GoRoute(
-        path: AppRoutes.brandInterests,
-        pageBuilder: (context, state) => _entryPage(
-          state,
-          InterestsPage(
-            isBrand: true,
-            initialTab: InterestTab.fromQuery(
-              state.uri.queryParameters[AppRoutes.tabParam],
-            ),
-            matchId: state.uri.queryParameters[AppRoutes.matchParam],
-          ),
-        ),
-      ),
-      // 후보 비교(04). 03에서 고른 두 크리에이터 `a`·`b`를 견준다.
-      GoRoute(
-        path: AppRoutes.brandComparePattern,
-        redirect: (context, state) {
-          final q = state.uri.queryParameters;
-          final a = q['a'];
-          final b = q['b'];
-          return a == null || a.isEmpty || b == null || b.isEmpty || a == b
-              ? AppRoutes.brandInterests
-              : null;
-        },
-        pageBuilder: (context, state) => CoraTransitions.push(
-          ComparePage(
-            a: state.uri.queryParameters['a']!,
-            b: state.uri.queryParameters['b']!,
-          ),
           key: state.pageKey,
         ),
       ),
@@ -314,39 +238,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => CoraTransitions.push(
           DraftReviewPage(draftId: state.pathParameters['draftId']!),
           key: state.pageKey,
-        ),
-      ),
-      // 브랜드의 협업 탭. 하단 메뉴의 탭이라 제자리에서 바뀌고, 협업이 하나면 곧바로 07이다.
-      GoRoute(
-        path: AppRoutes.brandCollaborations,
-        pageBuilder: (context, state) =>
-            _entryPage(state, const CollaborationHubPage()),
-      ),
-      // 브랜드 계약의 성과 확인(F4). 성과 추가가 있는 계약의 조회수 집계 알림이 연다.
-      GoRoute(
-        path: AppRoutes.brandViewReportPattern,
-        pageBuilder: (context, state) => CoraTransitions.push(
-          ViewReportPage(
-            collaborationId: state.pathParameters['id']!,
-            viewer: ViewReportViewer.brand,
-          ),
-          key: state.pageKey,
-        ),
-      ),
-      // 07의 `남은 캠페인 예산`이 여는 브랜드의 제안함(F3). 브랜드 계약의 줄만 있다.
-      GoRoute(
-        path: AppRoutes.brandProposals,
-        pageBuilder: (context, state) => CoraTransitions.push(
-          const ProposalsPage(party: ProposalParty.brand),
-          key: state.pageKey,
-        ),
-      ),
-      // 대화와 프로필은 뒤 계획이 만든다.
-      GoRoute(
-        path: '/brand/coming-soon/:title',
-        pageBuilder: (context, state) => _entryPage(
-          state,
-          CoraComingSoonPage(title: state.pathParameters['title']!),
         ),
       ),
       // 이상형 월드컵(G3)의 대결과 결과. 저장함이 판 정보를 `extra`로 넘겨 연다. 정보 없이 열리면(앱을 다시 켠 뒤 등)
@@ -690,7 +581,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _entryPage(
           state,
           InterestsPage(
-            isBrand: false,
             initialTab: InterestTab.fromQuery(
               state.uri.queryParameters[AppRoutes.tabParam],
             ),
@@ -906,7 +796,9 @@ class _RouterRefresh extends ChangeNotifier {
 /// - 역할이 없으면 `/role`. 다만 `/browse`(등록 없이 먼저 둘러보기)는 역할이 없는 사용자가 머문다.
 ///   `/role`은 역할이 있어도 열린다(홈의 "역할 다시 고르기").
 /// - 역할이 있으면 진입 경로([RoleEntryResolver])로 보낸다. 로그인 화면·첫 화면·자기 역할의
-///   홈·다른 역할의 화면·지운 브랜드 화면(`/brand/…`)을 열었을 때다. 이미 그 안쪽 화면에 있으면 그대로 둔다.
+///   홈·다른 역할의 화면을 열었을 때다. 이미 그 안쪽 화면에 있으면 그대로 둔다.
+/// - 지운 브랜드 화면(`/brand/…`) 같은 없는 경로는 여기서 고르지 않는다. 맞는 라우트가 없으면 `onException`이
+///   첫 화면으로 보내고, 첫 화면에서 위 규칙대로 자기 진입 경로로 간다.
 /// - 개발 환경의 `/dev/…`는 로그인과 상관없이 연다(E1의 로고를 길게 눌러 모션 갤러리로 들어간다).
 Future<String?> _redirect(
   Ref ref,
@@ -947,8 +839,7 @@ Future<String?> _redirect(
       path == AppRoutes.splash ||
       path == AppRoutes.browse ||
       path == roleHomePath(role) ||
-      (owner != null && owner != role) ||
-      _isRemovedBrandPath(path);
+      (owner != null && owner != role);
   if (!needsEntry) return null;
 
   final String target;
@@ -964,9 +855,3 @@ Future<String?> _redirect(
       ? AppRoutes.withFromRoleSelect(target)
       : target;
 }
-
-/// 브랜드 화면(`/brand`, `/brand/…`)은 이제 어느 역할의 것도 아니다(광고주 통합 1). 라우트가 남아 있는
-/// 동안에도 옛 링크나 알림으로 열면 자기 첫 화면으로 보낸다. 라우트 상수가 지워져도 이 검사는 남도록
-/// 경로를 글자로 쓴다.
-bool _isRemovedBrandPath(String path) =>
-    path == '/brand' || path.startsWith('/brand/');

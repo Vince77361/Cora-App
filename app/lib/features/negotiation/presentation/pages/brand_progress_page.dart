@@ -16,7 +16,6 @@ import '../../../collaboration/domain/collaboration.dart';
 import '../../../collaboration/presentation/collaboration_text.dart'
     show loadFailedMessage;
 import '../../../collaboration/presentation/viewmodels/collaboration_view_model.dart';
-import '../../../discovery/presentation/widgets/brand_bottom_nav.dart';
 import '../../../production/domain/progress_action.dart';
 import '../../../production/presentation/production_text.dart';
 import '../../../store_browse/presentation/widgets/creator_bottom_nav.dart';
@@ -62,10 +61,8 @@ class _BrandProgressPageState extends ConsumerState<BrandProgressPage> {
       ProgressTarget.guide => AppRoutes.collaborationGuide(c.id),
       ProgressTarget.drafts => AppRoutes.collaborationDrafts(c.id),
       ProgressTarget.submitLink => AppRoutes.creatorCollaborationSubmit(c.id),
-      ProgressTarget.viewReport =>
-        c.role == CollaborationRole.commissioner
-            ? AppRoutes.brandViewReport(c.id)
-            : AppRoutes.creatorViewReport(c.id),
+      // 브랜드 쪽 성과 확인(`/brand/collaborations/:id/report`)은 광고주 통합 1로 없어졌다.
+      ProgressTarget.viewReport => AppRoutes.creatorViewReport(c.id),
       ProgressTarget.retrospective => AppRoutes.collaborationRetrospective(
         c.id,
       ),
@@ -122,8 +119,8 @@ class _BrandProgressPageState extends ConsumerState<BrandProgressPage> {
                           onOpenTerms: _openTerms,
                           onOpenContract: () => _openContract(c),
                           onOpenTarget: (target) => _openTarget(c, target),
-                          onOpenBudget: () =>
-                              context.push(AppRoutes.brandProposals),
+                          // 브랜드 제안함(`/brand/proposals`)은 광고주 통합 1로 없어졌다.
+                          onOpenBudget: () {},
                         )
                       : async.hasError
                       ? CoraStateView.loadFailed(
@@ -138,13 +135,10 @@ class _BrandProgressPageState extends ConsumerState<BrandProgressPage> {
           if (c != null)
             Align(
               alignment: Alignment.bottomCenter,
-              child: isBrand
-                  ? const BrandBottomNav(
-                      currentIndex: CoraCreatorNavItems.collab,
-                    )
-                  : const CreatorBottomNav(
-                      currentIndex: CoraCreatorNavItems.collab,
-                    ),
+              // 브랜드 하단 메뉴는 광고주 통합 1로 없어졌다.
+              child: const CreatorBottomNav(
+                currentIndex: CoraCreatorNavItems.collab,
+              ),
             ),
         ],
       ),

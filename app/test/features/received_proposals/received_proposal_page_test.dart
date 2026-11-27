@@ -63,7 +63,6 @@ Future<_Env> _pump(
       GoRoute(
         path: AppRoutes.creatorInterests,
         builder: (context, state) => InterestsPage(
-          isBrand: false,
           matchId: state.uri.queryParameters[AppRoutes.matchParam],
         ),
       ),

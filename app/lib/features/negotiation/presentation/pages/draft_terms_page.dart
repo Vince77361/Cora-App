@@ -60,9 +60,9 @@ class _DraftTermsPageState extends ConsumerState<DraftTermsPage> {
       return;
     }
     final isBrand = state != null ? state.isBrand : _myRole != UserRole.creator;
-    context.go(
-      isBrand ? AppRoutes.brandCollaborations : AppRoutes.creatorOffers,
-    );
+    // 브랜드의 협업 탭(`/brand/collaborations`)은 광고주 통합 1로 없어졌다. 크리에이터가 아니면 첫 화면으로 보내
+    // 리다이렉트가 자기 진입 경로를 고르게 한다.
+    context.go(isBrand ? AppRoutes.splash : AppRoutes.creatorOffers);
   }
 
   Future<void> _accept() async {

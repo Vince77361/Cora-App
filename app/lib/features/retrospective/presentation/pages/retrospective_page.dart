@@ -98,15 +98,9 @@ class _RetrospectivePageState extends ConsumerState<RetrospectivePage> {
         context.go(AppRoutes.keep);
         return;
       case NewProposalScreen.f1:
+        // 브랜드 협업의 F1(브랜드 보상 제안)은 광고주 통합 1로 없어졌다. 그때는 열 화면 없이 회고만 닫는다.
         if (collaboration.isStoreOffer) {
           await launcher.openOffer(
-            context,
-            creatorId: target.recipientId,
-            creatorName: collaboration.counterpartName,
-            photoUrl: collaboration.counterpartPhotoUrl,
-          );
-        } else {
-          await launcher.openBrandProposal(
             context,
             creatorId: target.recipientId,
             creatorName: collaboration.counterpartName,

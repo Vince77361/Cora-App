@@ -82,21 +82,12 @@ class _KeepListPageState extends ConsumerState<KeepListPage> {
           _proposalOpen = false;
         }
         if (mounted) ref.invalidate(keepListViewModelProvider);
-      case NextActionKind.likeCreator:
-        if (_proposalOpen) return;
-        _proposalOpen = true;
-        try {
-          await launcher.openBrandProposal(
-            context,
-            creatorId: action.targetId,
-            creatorName: entry.counterpart.name,
-            photoUrl: entry.counterpart.photoUrl,
-          );
-        } finally {
-          _proposalOpen = false;
-        }
-        if (mounted) ref.invalidate(keepListViewModelProvider);
-      case NextActionKind.applyStore || NextActionKind.likeCampaign:
+      // 크리에이터에게 관심 보내기(`likeCreator`)는 브랜드의 다음 걸음이었다. 브랜드 제안 흐름이 없어져(광고주
+      // 통합 1) 열 화면이 없으므로 뷰모델에 넘기고, 뷰모델은 실패 안내를 띄운다. 브랜드 계정은 앱에서 역할이 없어
+      // 보관함에 닿지 않으므로 실제로 오지는 않는다.
+      case NextActionKind.applyStore ||
+          NextActionKind.likeCampaign ||
+          NextActionKind.likeCreator:
         final message = await _vm(_tab).sendNextAction(entry);
         if (mounted) showKeepToast(context, message);
     }

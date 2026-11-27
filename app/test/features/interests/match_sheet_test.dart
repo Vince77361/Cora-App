@@ -4,7 +4,6 @@ import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/theme/cora_theme.dart';
 import 'package:cora/features/chat/domain/chat_repository.dart';
 import 'package:cora/features/chat/domain/message.dart';
-import 'package:cora/features/discovery/domain/reward_proposal.dart';
 import 'package:cora/features/instagram_connect/domain/instagram_repository.dart';
 import 'package:cora/features/interests/domain/interests_repository.dart';
 import 'package:cora/features/server_config/domain/server_config_repository.dart';
@@ -72,7 +71,7 @@ Future<({List<String> opened, List<MatchSheetResult> results})> _pump(
     ProviderScope(
       overrides: [
         interestsRepositoryProvider.overrideWithValue(
-          repo ?? (FakeInterestsRepository()..proposalBase = proposalBase()),
+          repo ?? FakeInterestsRepository(),
         ),
         chatRepositoryProvider.overrideWithValue(chat ?? FakeChatRepository()),
         serverConfigRepositoryProvider.overrideWithValue(
@@ -97,8 +96,8 @@ Future<({List<String> opened, List<MatchSheetResult> results})> _pump(
 void main() {
   setUpAll(loadAppFonts);
 
-  testWidgets('the match sheet shows the campaign badge and the two new '
-      'buttons', (tester) async {
+  testWidgets('the match sheet shows the campaign badge and only the '
+      'view-proposals button', (tester) async {
     await _pump(tester, matchInfo());
 
     expect(find.text('느린 결, 일상의 주얼리 캠페인에서 연결'), findsOneWidget);
@@ -111,7 +110,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('받은 제안 보기 · 1건'), findsOneWidget);
-    expect(find.text('내가 먼저 제안하기'), findsOneWidget);
+    // `내가 먼저 제안하기`는 브랜드 보상 제안 흐름(F1·F2)을 열던 것이라 그 흐름과 함께 지웠다(광고주 통합 1).
+    expect(find.text('내가 먼저 제안하기'), findsNothing);
   });
 
   testWidgets('the badge falls back to the brand name without a tagline', (
@@ -152,12 +152,10 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('콘텐츠에 대한 첫 인사 남기기'), findsOneWidget);
     expect(find.bySemanticsLabel('첫 메시지 보내기'), findsOneWidget);
-    // 캔버스 순서: 본문 → 입력 → 받은 제안 보기 → 내가 먼저 제안하기.
+    // 캔버스 순서: 본문 → 입력 → 받은 제안 보기.
     final field = tester.getTopLeft(find.byType(TextField)).dy;
     final proposals = tester.getTopLeft(find.text('받은 제안 보기 · 1건')).dy;
-    final propose = tester.getTopLeft(find.text('내가 먼저 제안하기')).dy;
     expect(field, lessThan(proposals));
-    expect(proposals, lessThan(propose));
   });
 
   testWidgets('without a conversation there is no greeting field', (
@@ -296,54 +294,7 @@ void main() {
     expect(find.text('첫 인사를 보내지 못했어요. 대화에서 다시 보내 주세요.'), findsNothing);
   });
 
-  testWidgets('propose-first sends a written greeting first and a failed '
-      'greeting still opens the reward screen', (tester) async {
-    final chat = FakeChatRepository()..sendFailure = const ChatFailure.failed();
-    await _pump(tester, matchInfo(), chat: chat);
-
-    await tester.enterText(find.byType(TextField), '첫 인사예요');
-    await tester.tap(find.text('내가 먼저 제안하기'));
-    await tester.pumpAndSettle();
-
-    expect(chat.sends, hasLength(1));
-    expect(find.text('1 / 2'), findsOneWidget);
-
-    // 제안을 접고 시트로 돌아오면 쓴 글이 그대로 있고 실패 안내가 보인다.
-    await tester.tap(find.bySemanticsLabel('뒤로'));
-    await tester.pumpAndSettle();
-    expect(find.text('첫 인사를 보내지 못했어요. 대화에서 다시 보내 주세요.'), findsOneWidget);
-    expect(find.text('첫 인사예요'), findsOneWidget);
-    // 시트의 버튼은 다시 눌린다.
-    chat.sendFailure = null;
-    await tester.tap(find.bySemanticsLabel('첫 메시지 보내기'));
-    await tester.pumpAndSettle();
-    expect(chat.sends, hasLength(2));
-  });
-
-  testWidgets('a greeting that failed before the reward proposal was sent '
-      'is announced on the progress screen', (tester) async {
-    final chat = FakeChatRepository()..sendFailure = const ChatFailure.failed();
-    final repo = FakeInterestsRepository()..proposalBase = proposalBase();
-    final env = await _pump(tester, matchInfo(), repo: repo, chat: chat);
-
-    await tester.enterText(find.byType(TextField), '첫 인사예요');
-    await tester.tap(find.text('내가 먼저 제안하기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('성과 추가'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('검토하고 보내기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('이 조건으로 보내기'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-
-    expect(env.opened, [AppRoutes.collaborationProgress('collab-1')]);
-    expect(find.text('첫 인사를 보내지 못했어요. 대화에서 다시 보내 주세요.'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 4));
-    await tester.pumpAndSettle();
-  });
-
-  testWidgets('the send circle and the move buttons share one busy guard', (
+  testWidgets('the send circle and the move button share one busy guard', (
     tester,
   ) async {
     final chat = FakeChatRepository()..holdSend = Completer<void>();
@@ -354,7 +305,6 @@ void main() {
     await tester.pump();
     // 보내는 동안 다른 버튼을 눌러도 같은 글을 또 보내거나 또 이동하지 않는다.
     await tester.tap(find.text('받은 제안 보기 · 1건'));
-    await tester.tap(find.text('내가 먼저 제안하기'));
     await tester.pump();
     chat.holdSend!.complete();
     await tester.pumpAndSettle();
@@ -425,194 +375,6 @@ void main() {
     expect(env.opened, ['/collaborations/collab-9/terms']);
     expect(env.results, [MatchSheetResult.moved]);
     expect(find.text('서로를 골랐어요.'), findsNothing);
-  });
-
-  testWidgets('the propose-first button opens the reward screen and keeps '
-      'the sheet', (tester) async {
-    final env = await _pump(tester, matchInfo());
-
-    await tester.tap(find.text('내가 먼저 제안하기'));
-    await tester.pumpAndSettle();
-
-    // F1은 최신 판본의 값(30만 원, 제품 제공, 성과 추가 없음)에서 시작한다.
-    expect(find.text('1 / 2'), findsOneWidget);
-    expect(find.text('300,000원'), findsOneWidget);
-    expect(find.text('제품 제공'), findsOneWidget);
-
-    // 보내지 않고 닫으면 시트는 그대로다.
-    await tester.tap(find.bySemanticsLabel('뒤로'));
-    await tester.pumpAndSettle();
-    expect(find.text('서로를 골랐어요.'), findsOneWidget);
-    expect(env.results, isEmpty);
-    expect(env.opened, isEmpty);
-  });
-
-  testWidgets('proposing first from the match sheet creates a new version and '
-      'goes to progress', (tester) async {
-    final repo = FakeInterestsRepository()..proposalBase = proposalBase();
-    final env = await _pump(tester, matchInfo(baseVersion: 2), repo: repo);
-
-    await tester.tap(find.text('내가 먼저 제안하기'));
-    await tester.pumpAndSettle();
-    // 성과 추가를 켜서 값을 바꾼다(바꾼 조건이 없으면 서버가 거절한다).
-    await tester.tap(find.text('성과 추가'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('검토하고 보내기'));
-    await tester.pumpAndSettle();
-    // 이번에 만들어질 판본은 기준 판본의 다음이다.
-    expect(find.textContaining('판본 3으로 고정되고'), findsOneWidget);
-    await tester.tap(find.text('이 조건으로 보내기'));
-    await tester.pumpAndSettle();
-
-    final sent = repo.proposed.single;
-    expect(sent.id, 'collab-1');
-    expect(sent.baseVersion, 2);
-    expect(
-      sent.proposal,
-      const RewardProposal(
-        fee: 300000,
-        productProvided: true,
-        performance: (ratePer1000: 2000, cap: 60000),
-      ),
-    );
-    expect(env.opened, [AppRoutes.collaborationProgress('collab-1')]);
-    expect(env.results, [MatchSheetResult.moved]);
-    expect(find.text('서로를 골랐어요.'), findsNothing);
-  });
-
-  testWidgets('the creator side proposes the same way and goes to that '
-      'collaboration progress', (tester) async {
-    final repo = FakeInterestsRepository()
-      ..proposalBase = proposalBase(proposedByBrand: false);
-    final env = await _pump(
-      tester,
-      matchInfo(isBrand: false),
-      start: '/creator/interests',
-      repo: repo,
-    );
-
-    await tester.tap(find.text('내가 먼저 제안하기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('제품 제공'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('검토하고 보내기'));
-    await tester.pumpAndSettle();
-    // 이용료는 브랜드가 내서 크리에이터의 제안에는 이용료 문장이 없다.
-    expect(find.textContaining('이용료'), findsNothing);
-    await tester.tap(find.text('이 조건으로 보내기'));
-    await tester.pumpAndSettle();
-
-    expect(repo.proposed.single.proposal.productProvided, isFalse);
-    expect(env.opened, [AppRoutes.collaborationProgress('collab-1')]);
-  });
-
-  testWidgets('a creator turning on view pay is asked to connect instagram', (
-    tester,
-  ) async {
-    final repo = FakeInterestsRepository()
-      ..proposalBase = proposalBase(proposedByBrand: false);
-    final env = await _pump(
-      tester,
-      matchInfo(isBrand: false),
-      start: '/creator/interests',
-      repo: repo,
-    );
-
-    await tester.tap(find.text('내가 먼저 제안하기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('성과 추가'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('검토하고 보내기'));
-    await tester.pumpAndSettle();
-
-    // 연동이 없으면 보내기 대신 `연동하기`가 있다.
-    expect(find.text('인스타그램을 연동하면 수락할 수 있어요'), findsOneWidget);
-    expect(find.text('이 조건으로 보내기'), findsNothing);
-    await tester.tap(find.text('연동하기'));
-    await tester.pumpAndSettle();
-    expect(env.opened, ['/creator/instagram']);
-    expect(repo.proposed, isEmpty);
-  });
-
-  testWidgets('a brand is never asked to connect instagram', (tester) async {
-    final repo = FakeInterestsRepository()..proposalBase = proposalBase();
-    await _pump(tester, matchInfo(), repo: repo);
-
-    await tester.tap(find.text('내가 먼저 제안하기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('성과 추가'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('검토하고 보내기'));
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('인스타그램'), findsNothing);
-    expect(find.text('이 조건으로 보내기'), findsOneWidget);
-  });
-
-  testWidgets('a newer version shows the stale-version screen with its '
-      'number', (tester) async {
-    final repo = FakeInterestsRepository()
-      ..proposalBase = proposalBase()
-      ..proposeFailure = const RewardProposalStale(3);
-    final env = await _pump(
-      tester,
-      matchInfo(collaborationId: 'collab-9'),
-      repo: repo,
-    );
-
-    await tester.tap(find.text('내가 먼저 제안하기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('성과 추가'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('검토하고 보내기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('이 조건으로 보내기'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('이전 판본이라 수락할 수 없어요'), findsOneWidget);
-    expect(find.text('판본 3 보기'), findsOneWidget);
-    // 보내지 못했으니 시트는 그대로이고 07로 가지 않는다.
-    expect(env.opened, isEmpty);
-
-    await tester.tap(find.text('판본 3 보기'));
-    await tester.pumpAndSettle();
-    expect(env.opened, ['/collaborations/collab-9/terms']);
-  });
-
-  testWidgets('a rejection from the server shows its message and stays on '
-      'the review screen', (tester) async {
-    final repo = FakeInterestsRepository()
-      ..proposalBase = proposalBase()
-      ..proposeFailure = const RewardProposalRejected('바꾼 조건이 없어요.');
-    final env = await _pump(tester, matchInfo(), repo: repo);
-
-    await tester.tap(find.text('내가 먼저 제안하기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('검토하고 보내기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('이 조건으로 보내기'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('바꾼 조건이 없어요.'), findsOneWidget);
-    expect(find.text('2 / 2'), findsOneWidget);
-    expect(env.opened, isEmpty);
-  });
-
-  testWidgets('the reward screen offers a retry when the collaboration cannot '
-      'be read', (tester) async {
-    final repo = FakeInterestsRepository()..failProposalBase = true;
-    await _pump(tester, matchInfo(), repo: repo);
-
-    await tester.tap(find.text('내가 먼저 제안하기'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('제안 화면을 불러오지 못했어요'), findsOneWidget);
-    repo
-      ..failProposalBase = false
-      ..proposalBase = proposalBase();
-    await tester.tap(find.text('다시 시도'));
-    await tester.pumpAndSettle();
-    expect(find.text('1 / 2'), findsOneWidget);
   });
 
   testWidgets('the close button closes the sheet', (tester) async {
@@ -706,23 +468,5 @@ void main() {
         .map((d) => d.color);
     // 시트의 바탕은 캔버스 DarkMatch의 #0F1012이고, 시트 안에서 칠한다.
     expect(colors, contains(const Color(0xFF0F1012)));
-  });
-
-  testWidgets('tapping propose-first twice opens the reward screen once', (
-    tester,
-  ) async {
-    final env = await _pump(tester, matchInfo());
-
-    // 첫 탭이 연 화면이 그려지기 전에 한 번 더 누른다.
-    await tester.tap(find.text('내가 먼저 제안하기'));
-    await tester.tap(find.text('내가 먼저 제안하기'), warnIfMissed: false);
-    await tester.pumpAndSettle();
-
-    expect(find.text('1 / 2'), findsOneWidget);
-    // 한 번만 열렸으니 뒤로 한 번이면 시트로 돌아온다.
-    await tester.tap(find.bySemanticsLabel('뒤로'));
-    await tester.pumpAndSettle();
-    expect(find.text('서로를 골랐어요.'), findsOneWidget);
-    expect(env.opened, isEmpty);
   });
 }

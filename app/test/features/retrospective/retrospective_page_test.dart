@@ -176,24 +176,6 @@ void main() {
     ]);
   });
 
-  testWidgets('a brand new proposal opens the brand F1 for the creator', (
-    tester,
-  ) async {
-    final env = await pumpRetro(
-      tester,
-      collab: settledCollaboration(
-        role: CollaborationRole.commissioner,
-        kind: CollaborationKind.brandContract,
-        name: '서윤의 작은 취향',
-      ),
-    );
-
-    await _tap(tester, _newProposal);
-
-    expect(env.launcher.calls.single.kind, 'brand');
-    expect(env.launcher.calls.single.id, 'creator-1');
-  });
-
   testWidgets('a creator new proposal toward a store opens F6 for that store', (
     tester,
   ) async {

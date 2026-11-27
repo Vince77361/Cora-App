@@ -22,7 +22,6 @@ abstract final class AppRoutes {
   /// 역할별 홈. 가게(`/store`)와 크리에이터(`/creator`)는 홈에 들어올 수 있는 상태(공개된
   /// 가게, 프로필이 있는 크리에이터)일 때만 열리고, 아니면 역할별 진입 규칙이 다른 곳으로 보낸다.
   static const store = '/store';
-  static const brand = '/brand';
   static const creator = '/creator';
 
   // 가게 사장님 흐름
@@ -114,47 +113,9 @@ abstract final class AppRoutes {
   static String storeComingSoon(String title) =>
       '/store/coming-soon/${Uri.encodeComponent(title)}';
 
-  // 브랜드 흐름
-  /// 브랜드 프로필 만들기. 프로필이 없는 브랜드의 진입 경로다.
-  static const brandProfileSetup = '/brand/profile/setup';
-
-  /// 캠페인 만들기. 프로필은 있고 진행 중인 캠페인이 없는 브랜드의 진입 경로다.
-  static const brandCampaignNew = '/brand/campaign/new';
-
-  /// 진행 중인 캠페인 고치기·마감.
-  static const brandCampaignEdit = '/brand/campaign/edit';
-
-  /// 크리에이터 [creatorId]의 상세(임시, 7번 계획의 B5가 대신한다). 카드를 누르면 열린다.
-  static String brandCreator(String creatorId) =>
-      '/brand/creators/${Uri.encodeComponent(creatorId)}';
-
-  /// [brandCreator]의 라우트 패턴.
-  static const brandCreatorPattern = '/brand/creators/:id';
-
-  /// 저장함(03).
-  static const brandInterests = '/brand/interests';
-
-  /// 03의 저장 탭. 01의 `저장한 후보 보기`가 연다.
-  static const brandSaved = '$brandInterests?tab=saved';
-
-  /// 03의 보낸 관심 탭. 01의 하트 알림 `보낸 관심`이 연다.
-  static const brandSent = '$brandInterests?tab=sent';
-
-  /// 서로 관심 확인(05). 03 화면이 시트로 여는 것이라 `match` 쿼리로 협업 [collaborationId]를 알린다
-  /// (알림 가는 곳 `MATCH`와 같은 모양이다).
-  static String brandMatch(String collaborationId) =>
-      '$brandInterests?$matchParam=${Uri.encodeQueryComponent(collaborationId)}';
-
-  /// 03이 읽는 쿼리 이름. `tab`은 처음 고를 탭(`saved`, `sent`, 브랜드만 `proposals`), `match`는 시트로 열 협업.
+  /// 03이 읽는 쿼리 이름. `tab`은 처음 고를 탭(`saved`, `sent`), `match`는 시트로 열 협업.
   static const tabParam = 'tab';
   static const matchParam = 'match';
-
-  /// 후보 비교(04). 03에서 고른 두 크리에이터 [a]·[b]를 견준다.
-  static String brandCompare(String a, String b) =>
-      '$brandInterests/compare?a=${Uri.encodeQueryComponent(a)}&b=${Uri.encodeQueryComponent(b)}';
-
-  /// [brandCompare]의 라우트 패턴(쿼리는 패턴에 쓰지 않는다).
-  static const brandComparePattern = '$brandInterests/compare';
 
   /// 크리에이터의 저장함(03, 크리에이터 쪽).
   static const creatorInterests = '/creator/interests';
@@ -273,25 +234,6 @@ abstract final class AppRoutes {
   /// 이 줄들을 그 화면으로 옮긴다.
   static const profile = '/profile';
 
-  /// 브랜드의 협업 탭. 진행 중인 브랜드 협업이 하나면 곧바로 07이고, 여럿이면 목록이다.
-  static const brandCollaborations = '/brand/collaborations';
-
-  /// 브랜드 계약 [id]의 성과 확인(F4), 브랜드 쪽. 성과 추가가 있는 계약의 `조회수 집계가 끝났어요.` 알림이
-  /// 연다. 크리에이터는 같은 계약을 [creatorViewReport]로 열고, 화면이 협업을 읽어 브랜드 문구로 보인다.
-  static String brandViewReport(String id) =>
-      '$brandCollaborations/${Uri.encodeComponent(id)}/report';
-
-  /// [brandViewReport]의 라우트 패턴.
-  static const brandViewReportPattern = '/brand/collaborations/:id/report';
-
-  /// 07의 `남은 캠페인 예산`이 여는 제안함 자리 화면. 브랜드의 제안함(F3)은 5번 계획이 채우므로 그때까지
-  /// F8의 빈 상태만 보인다.
-  static const brandProposals = '/brand/proposals';
-
-  /// 아직 만들지 않은 브랜드 쪽 화면(대화와 프로필 등).
-  static String brandComingSoon(String title) =>
-      '/brand/coming-soon/${Uri.encodeComponent(title)}';
-
   // 크리에이터 흐름
   static const creatorProfileSetup = '/creator/profile/setup';
 
@@ -384,11 +326,6 @@ abstract final class AppRoutes {
   static String withFromRoleSelect(String path) => Uri.parse(
     path,
   ).replace(queryParameters: {fromParam: fromRoleSelect}).toString();
-
-  /// 브랜드 하단 메뉴의 `발견` 탭이 `/brand`에 붙이는 표시(`?from=tab`). 진행 중인 캠페인이 없을 때
-  /// 진입 규칙이 협업 탭으로 보내지 않고 캠페인 만들기를 열게 한다(앱을 열 때와 로그인할 때는 규칙 그대로).
-  static const fromTab = 'tab';
-  static const brandDiscoverTab = '/brand?$fromParam=$fromTab';
 
   /// 홈이나 진입 화면으로도 쓰이는 경로(예: `/store/coming-soon/:title`)를 앱 안에서 `push`로
   /// 열 때 `extra`로 넘긴다. 넘기지 않으면 제자리에서 나타난다(진입과 구별할 수 없어서).

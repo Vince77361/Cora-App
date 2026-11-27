@@ -289,6 +289,39 @@ void main() {
     },
   );
 
+  testWidgets('has no route under /brand', (tester) async {
+    await pumpCoraApp(tester, auth: FakeAuthRepository());
+    final paths = _paths(routerOf(tester).configuration.routes);
+    expect(
+      paths.where((p) => p == '/brand' || p.startsWith('/brand/')),
+      isEmpty,
+    );
+  });
+
+  testWidgets(
+    'opening /brand/interests lands on the role entry instead of a dead screen',
+    (tester) async {
+      usePhone(tester);
+      await pumpCoraApp(
+        tester,
+        auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
+        me: FakeMeRepository(role: UserRole.creator),
+        overrides: [
+          roleEntryResolverProvider.overrideWithValue(
+            (ref, role) async => AppRoutes.creatorProfileSetup,
+          ),
+        ],
+      );
+
+      // 옛 알림이나 앱을 다시 켰을 때 남은 위치. 경로는 상수가 없어도 남도록 글자로 쓴다.
+      routerOf(tester).go('/brand/interests');
+      await tester.pumpAndSettle();
+
+      expect(currentPath(tester), AppRoutes.creatorProfileSetup);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('sends any location to /login when the session ends at a home', (
     tester,
   ) async {
@@ -710,50 +743,39 @@ void main() {
       );
     });
 
-    testWidgets(
-      'every route of the store, creator and brand flows is registered',
-      (tester) async {
-        await pumpCoraApp(tester, auth: FakeAuthRepository());
-        final paths = _paths(routerOf(tester).configuration.routes);
-        expect(
-          paths,
-          containsAll([
-            '/browse',
-            '/store/onboarding/links',
-            '/store/onboarding/page',
-            '/store/onboarding/edit',
-            '/store/onboarding/drafts',
-            '/store/onboarding/terms',
-            '/store',
-            '/store/page',
-            '/store/drafts',
-            '/store/offers/new/:creatorId',
-            '/store/coming-soon/:title',
-            '/creator/profile/setup',
-            '/creator/principles',
-            '/creator',
-            '/creator/campaigns/:id',
-            '/creator/stores/:id',
-            '/creator/offers',
-            '/brand',
-            '/brand/profile/setup',
-            '/brand/campaign/new',
-            '/brand/campaign/edit',
-            '/brand/creators/:id',
-            '/profile',
-            '/keep',
-            '/collaborations/:id/retrospective',
-            '/brand/interests',
-            '/brand/interests/compare',
-            '/creator/interests',
-            '/collaborations/:id/terms',
-            '/collaborations/:id/progress',
-            '/brand/collaborations',
-            '/brand/proposals',
-            '/brand/coming-soon/:title',
-          ]),
-        );
-      },
-    );
+    testWidgets('every route of the store and creator flows is registered', (
+      tester,
+    ) async {
+      await pumpCoraApp(tester, auth: FakeAuthRepository());
+      final paths = _paths(routerOf(tester).configuration.routes);
+      expect(
+        paths,
+        containsAll([
+          '/browse',
+          '/store/onboarding/links',
+          '/store/onboarding/page',
+          '/store/onboarding/edit',
+          '/store/onboarding/drafts',
+          '/store/onboarding/terms',
+          '/store',
+          '/store/page',
+          '/store/drafts',
+          '/store/offers/new/:creatorId',
+          '/store/coming-soon/:title',
+          '/creator/profile/setup',
+          '/creator/principles',
+          '/creator',
+          '/creator/campaigns/:id',
+          '/creator/stores/:id',
+          '/creator/offers',
+          '/profile',
+          '/keep',
+          '/collaborations/:id/retrospective',
+          '/creator/interests',
+          '/collaborations/:id/terms',
+          '/collaborations/:id/progress',
+        ]),
+      );
+    });
   });
 }

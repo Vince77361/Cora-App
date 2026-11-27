@@ -20,7 +20,6 @@ import '../../../chat/presentation/widgets/chat_glyphs.dart';
 import '../../../discovery/presentation/widgets/discovery_toast.dart';
 import '../../domain/match_info.dart';
 import '../interests_text.dart';
-import '../reward_proposal_entry.dart';
 import '../../../../core/ui/interest_icons.dart';
 
 /// 시트가 어떻게 닫혔는가. [moved]는 버튼으로 다른 화면(06, 07)에 갔다는 뜻이고, 그 밖에는 내리거나 바깥을
@@ -51,7 +50,8 @@ Future<MatchSheetResult> showMatchSheet(
 
 /// 05의 내용(캔버스 Match `section`): 안쪽 위 30·아래 32·좌우 24, 위쪽 모서리 28. 본문 아래에 첫 인사 입력란
 /// (`콘텐츠에 대한 첫 인사 남기기`)과 보내기 원이 있다. 원을 누르면 그 방(D3)으로 가고, 글을 쓴 채 `받은 제안
-/// 보기`나 `내가 먼저 제안하기`를 눌러도 그 방에 보낸다(이동은 막지 않는다).
+/// 보기`를 눌러도 그 방에 보낸다(이동은 막지 않는다). `내가 먼저 제안하기`는 브랜드 보상 제안 흐름(F1·F2)을 열던
+/// 것이라 그 흐름과 함께 지웠다(광고주 통합 1). 시트 전체는 크리에이터 03 개편(Task 5)이 지운다.
 class MatchSheet extends ConsumerStatefulWidget {
   const MatchSheet({super.key, required this.info});
 
@@ -70,7 +70,7 @@ class _MatchSheetState extends ConsumerState<MatchSheet>
   /// 나면 다음 글을 위해 새로 만든다.
   String _greetingClientId = uuidV4();
 
-  /// 보내기 원과 두 이동 버튼이 함께 쓰는 한 줄 막이. 하나가 도는 동안 다른 것은 눌러도 아무 일도 하지 않는다
+  /// 보내기 원과 이동 버튼이 함께 쓰는 한 줄 막이. 하나가 도는 동안 다른 것은 눌러도 아무 일도 하지 않는다
   /// (같은 첫 인사를 두 번 보내거나 시트를 두 번 닫아 막 연 화면을 닫지 않게).
   bool _busy = false;
   String? _greetingError;
@@ -153,41 +153,6 @@ class _MatchSheetState extends ConsumerState<MatchSheet>
     if (!mounted) return;
     navigator.pop(MatchSheetResult.moved);
     router.push(AppRoutes.collaborationTerms(widget.info.collaborationId));
-    if (_greetingFailed) _toastAfterMove(overlay);
-  }
-
-  Future<void> _proposeFirst() async {
-    if (_busy) return;
-    setState(() {
-      _busy = true;
-      _greetingError = null;
-    });
-    try {
-      // 보내지 못해도 제안 화면은 연다. 제안을 접고 시트로 돌아오면 글이 남아 있고 안내가 보인다.
-      final ok = await _sendGreeting();
-      if (!mounted) return;
-      _greetingFailed = !ok;
-      if (!ok) setState(() => _greetingError = InterestsTexts.greetingFailed);
-      await _proposeFirstOnce();
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _proposeFirstOnce() async {
-    final info = widget.info;
-    final router = GoRouter.of(context);
-    final navigator = Navigator.of(context);
-    final overlay = Overlay.of(context, rootOverlay: true);
-    final sent = await openRewardProposal(
-      context,
-      AfterMatch(info.collaborationId, info.baseVersion),
-    );
-    if (sent is! ProposalSent || !mounted) return;
-    // 보낸 제안은 그 협업의 07(진행 단계)에서 이어서 본다. 브랜드와 크리에이터가 같은 경로를 쓰고, 목록이나
-    // 받은 오퍼 탭이 아니라 이 협업으로 곧바로 간다.
-    navigator.pop(MatchSheetResult.moved);
-    router.go(AppRoutes.collaborationProgress(info.collaborationId));
     if (_greetingFailed) _toastAfterMove(overlay);
   }
 
@@ -330,11 +295,6 @@ class _MatchSheetState extends ConsumerState<MatchSheet>
                 _PrimaryAction(
                   label: InterestsTexts.viewProposals(info.pendingProposals),
                   onTap: _viewProposals,
-                ),
-                const SizedBox(height: 4),
-                _TextAction(
-                  label: InterestsTexts.proposeFirst,
-                  onTap: _proposeFirst,
                 ),
               ],
             ),
@@ -609,42 +569,6 @@ class _PrimaryAction extends StatelessWidget {
                 child: Text(
                   label,
                   style: CoraTextStyles.button.copyWith(color: c.onAccent),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 높이 44의 글자 버튼(14/500, 보조색).
-class _TextAction extends StatelessWidget {
-  const _TextAction({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Semantics(
-      container: true,
-      button: true,
-      label: label,
-      onTap: onTap,
-      child: ExcludeSemantics(
-        child: CoraPressable(
-          onTap: onTap,
-          child: SizedBox(
-            height: 44,
-            child: Center(
-              child: Text(
-                label,
-                style: CoraTextStyles.bodySmall.copyWith(
-                  fontWeight: FontWeight.w500,
-                  color: c.textSecondary,
                 ),
               ),
             ),

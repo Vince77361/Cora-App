@@ -9,8 +9,6 @@ import 'package:cora/features/creator_profile/domain/creator_profile.dart';
 import 'package:cora/features/creator_profile/domain/creator_profile_repository.dart';
 import 'package:cora/features/negotiation/domain/negotiation_repository.dart';
 import 'package:cora/features/negotiation/presentation/pages/brand_progress_page.dart';
-import 'package:cora/features/proposals/domain/offer_version.dart';
-import 'package:cora/features/proposals/presentation/pages/proposals_page.dart';
 import 'package:cora/features/view_report/domain/view_report.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,15 +68,6 @@ Future<List<String>> _pump(
         builder: (context, state) => stub(state),
       ),
       GoRoute(
-        path: AppRoutes.brandProposals,
-        builder: (context, state) =>
-            const ProposalsPage(party: ProposalParty.brand),
-      ),
-      GoRoute(
-        path: AppRoutes.brandCollaborations,
-        builder: (context, state) => stub(state),
-      ),
-      GoRoute(
         path: AppRoutes.collaborationGuidePattern,
         builder: (context, state) => stub(state),
       ),
@@ -96,10 +85,6 @@ Future<List<String>> _pump(
       ),
       GoRoute(
         path: '${AppRoutes.creatorCollaborationPattern}/report',
-        builder: (context, state) => stub(state),
-      ),
-      GoRoute(
-        path: AppRoutes.brandViewReportPattern,
         builder: (context, state) => stub(state),
       ),
       GoRoute(
@@ -341,19 +326,6 @@ void main() {
     );
   });
 
-  testWidgets('tapping the budget left opens the brand proposals inbox (empty '
-      'here)', (tester) async {
-    await _pump(tester, brandCollab());
-
-    await tester.tap(find.text('남은 캠페인 예산'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(ProposalsPage), findsOneWidget);
-    expect(find.byType(CoraStateView), findsOneWidget);
-    expect(find.text('제안함'), findsOneWidget);
-    expect(find.text('아직 받은 제안이 없어요'), findsOneWidget);
-  });
-
   testWidgets('a brand sees the brand pill and the brand nav, a creator the '
       'creator ones', (tester) async {
     await _pump(tester, brandCollab());
@@ -525,17 +497,6 @@ void main() {
     expect(find.text('open progress'), findsOneWidget);
   });
 
-  testWidgets('tapping the current collaboration tab goes to its root', (
-    tester,
-  ) async {
-    final opened = await _pump(tester, brandCollab());
-
-    await tester.tap(find.text('협업'));
-    await tester.pumpAndSettle();
-
-    expect(opened.last, startsWith(AppRoutes.brandCollaborations));
-  });
-
   testWidgets('the light ring is the progress green', (tester) async {
     await _pump(tester, brandCollab());
 
@@ -665,18 +626,6 @@ void main() {
         opened.last,
         startsWith(AppRoutes.creatorViewReport(brandCollabId)),
       );
-
-      opened = await _pump(
-        tester,
-        at(
-          CollaborationStage.published,
-          role: CollaborationRole.commissioner,
-          report: ViewReportStatus.disputed,
-        ),
-      );
-      await tester.tap(find.text('조회 자료 확인하기'));
-      await tester.pumpAndSettle();
-      expect(opened.last, startsWith(AppRoutes.brandViewReport(brandCollabId)));
     });
 
     testWidgets('the box is hidden when it is nobody\'s turn', (tester) async {
@@ -840,19 +789,6 @@ void main() {
         opened.last,
         startsWith(AppRoutes.creatorViewReport(brandCollabId)),
       );
-
-      opened = await _pump(
-        tester,
-        at(
-          CollaborationStage.published,
-          role: CollaborationRole.commissioner,
-          report: ViewReportStatus.counting,
-        ),
-      );
-      expect(find.text('집계 중'), findsOneWidget);
-      await tester.tap(find.text('조회 자료와 보상 계산 확인'));
-      await tester.pumpAndSettle();
-      expect(opened.last, startsWith(AppRoutes.brandViewReport(brandCollabId)));
     });
 
     testWidgets('does not overflow at 1.3x text scale after the contract', (

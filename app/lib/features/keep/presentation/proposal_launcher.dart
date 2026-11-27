@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/navigation/app_routes.dart';
-import '../../interests/presentation/reward_proposal_entry.dart';
 import '../../offers/presentation/pages/send_offer_page.dart';
 import '../../store_home/domain/applicant.dart';
 
@@ -20,14 +19,6 @@ abstract class ProposalLauncher {
     String? photoUrl,
   });
 
-  /// 브랜드가 크리에이터 [creatorId]에게 관심과 함께 제안을 보낸다(보상·예산 설정, F1).
-  Future<void> openBrandProposal(
-    BuildContext context, {
-    required String creatorId,
-    required String creatorName,
-    String? photoUrl,
-  });
-
   /// 크리에이터가 가게 [storeId]에 내 방식으로 제안한다(F6).
   Future<void> openStoreProposal(
     BuildContext context, {
@@ -35,7 +26,7 @@ abstract class ProposalLauncher {
   });
 }
 
-/// 실제 화면을 여는 구현. 사장님과 크리에이터는 라우트를, 브랜드는 04·05가 쓰는 흐름 한 곳을 연다.
+/// 실제 화면을 여는 구현. 사장님과 크리에이터의 제안 화면을 라우트로 연다.
 class RouteProposalLauncher implements ProposalLauncher {
   const RouteProposalLauncher();
 
@@ -55,23 +46,6 @@ class RouteProposalLauncher implements ProposalLauncher {
       ),
     ),
   );
-
-  @override
-  Future<void> openBrandProposal(
-    BuildContext context, {
-    required String creatorId,
-    required String creatorName,
-    String? photoUrl,
-  }) async {
-    await openRewardProposal(
-      context,
-      BeforeMatch(
-        creatorId,
-        recipientName: creatorName,
-        recipientPhotoUrl: photoUrl,
-      ),
-    );
-  }
 
   @override
   Future<void> openStoreProposal(

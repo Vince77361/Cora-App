@@ -172,23 +172,6 @@ class FakeProposalLauncher implements ProposalLauncher {
   }
 
   @override
-  Future<void> openBrandProposal(
-    BuildContext context, {
-    required String creatorId,
-    required String creatorName,
-    String? photoUrl,
-  }) async {
-    opened.add('brand:$creatorId');
-    calls.add((
-      kind: 'brand',
-      id: creatorId,
-      name: creatorName,
-      photoUrl: photoUrl,
-    ));
-    await gate?.future;
-  }
-
-  @override
   Future<void> openStoreProposal(
     BuildContext context, {
     required String storeId,
