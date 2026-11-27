@@ -36,15 +36,26 @@ Future<ProviderContainer> _signedIn(
 }
 
 void main() {
+  test(
+    'starts with the store role selected when the user has no role',
+    () async {
+      final container = await _signedIn(FakeMeRepository());
+
+      final state = await container.read(roleSelectViewModelProvider.future);
+
+      expect(state.selected, UserRole.store);
+      expect(state.me.role, isNull);
+      expect(state.saving, isFalse);
+      expect(state.saveFailed, isFalse);
+    },
+  );
+
   test('preselects the advertiser card for a user with no role', () async {
     final container = await _signedIn(FakeMeRepository());
 
     final state = await container.read(roleSelectViewModelProvider.future);
 
     expect(state.selected, UserRole.store);
-    expect(state.me.role, isNull);
-    expect(state.saving, isFalse);
-    expect(state.saveFailed, isFalse);
   });
 
   test('preselects the advertiser card for a store account', () async {
@@ -64,6 +75,21 @@ void main() {
     expect(state.selected, UserRole.creator);
   });
 
+  test('saves STORE when the advertiser card is confirmed', () async {
+    final fake = FakeMeRepository();
+    final container = await _signedIn(fake);
+    final vm = container.read(roleSelectViewModelProvider.notifier);
+    await container.read(roleSelectViewModelProvider.future);
+
+    await vm.confirm();
+
+    expect(fake.savedRole, UserRole.store);
+    expect(
+      container.read(meViewModelProvider).requireValue!.role,
+      UserRole.store,
+    );
+  });
+
   test(
     'saves STORE when a user with no role confirms the advertiser card',
     () async {
@@ -76,10 +102,6 @@ void main() {
 
       expect(fake.updateCalls, 1);
       expect(fake.savedRole, UserRole.store);
-      expect(
-        container.read(meViewModelProvider).requireValue!.role,
-        UserRole.store,
-      );
     },
   );
 

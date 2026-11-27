@@ -143,6 +143,66 @@ void main() {
     expect(find.text('가게 링크로 시작하기'), findsOneWidget);
   });
 
+  testWidgets('preselects the advertiser card for a store account', (
+    tester,
+  ) async {
+    await _pumpA1(tester, me: FakeMeRepository(role: UserRole.store));
+    routerOf(tester).go(AppRoutes.role);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RoleSelectPage), findsOneWidget);
+    expect(
+      _cardColor(tester, _advertiserTitle),
+      CoraColors.light.notifyTabSelected,
+    );
+    expect(_cardColor(tester, _creatorTitle), CoraColors.light.roleCardIdle);
+  });
+
+  testWidgets('button label follows the selected role', (tester) async {
+    await _pumpA1(tester);
+    expect(find.text('가게 링크로 시작하기'), findsOneWidget);
+
+    await tester.tap(find.text(_creatorTitle));
+    await tester.pumpAndSettle();
+    expect(find.text('내 협업 원칙 정하기'), findsOneWidget);
+    expect(find.text('가게 링크로 시작하기'), findsNothing);
+    expect(
+      _cardColor(tester, _creatorTitle),
+      CoraColors.light.notifyTabSelected,
+    );
+    expect(_cardColor(tester, _advertiserTitle), CoraColors.light.background);
+
+    await tester.tap(find.text(_advertiserTitle));
+    await tester.pumpAndSettle();
+    expect(find.text('가게 링크로 시작하기'), findsOneWidget);
+    expect(find.text('내 협업 원칙 정하기'), findsNothing);
+  });
+
+  testWidgets('saves STORE when the advertiser card is confirmed', (
+    tester,
+  ) async {
+    final me = FakeMeRepository();
+    await _pumpA1(tester, me: me);
+
+    await tester.tap(find.text('가게 링크로 시작하기'));
+    await tester.pumpAndSettle();
+
+    expect(me.savedRole, UserRole.store);
+    expect(me.updateCalls, 1);
+  });
+
+  testWidgets('goes to the store entry after confirming the advertiser card', (
+    tester,
+  ) async {
+    await _pumpA1(tester, me: FakeMeRepository());
+
+    await tester.tap(find.text('가게 링크로 시작하기'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(StoreNaverSearchPage), findsOneWidget);
+    expect(currentPath(tester), AppRoutes.storeOnboardingSearch);
+  });
+
   testWidgets('confirming saves the role and opens the home for that role', (
     tester,
   ) async {
