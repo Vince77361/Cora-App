@@ -95,9 +95,11 @@ class _Role {
 // 합쳤다. 캔버스 시안에는 카드가 셋이라, 이 카드의 문구는 소유자 확인 뒤 캔버스에 반영한다.
 // 버튼 문구는 눌렀을 때 가는 곳이 가게 입구(`storeEntryPath`)라서 기존 가게 카드의 것을 쓴다.
 // 회의의 임시 문구 "인플루언서"는 앱 전체의 "크리에이터"와 갈려 쓰지 않는다.
+// 제목·설명은 설계 6.3.3(M3) **[제안]**: 광고주는 찾아갈 장소가 있는 가게·팝업으로 좁혀서
+// 브랜드·쇼핑몰을 부르지 않는다.
 const _advertiserOverline = '일을 맡기는 쪽';
-const _advertiserTitle = '가게와 브랜드를 알리고 싶어요';
-const _advertiserSubtitle = '식당, 미용실, 공방부터 쇼핑몰, 브랜드 담당자까지';
+const _advertiserTitle = '내 가게를 알리고 싶어요';
+const _advertiserSubtitle = '식당, 카페, 미용실, 공방부터 팝업 스토어까지';
 const _advertiserButton = '가게 링크로 시작하기';
 
 const _roles = [

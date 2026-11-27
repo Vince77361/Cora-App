@@ -637,7 +637,7 @@ void main() {
       usePhone(tester);
       await pumpCoraApp(tester, auth: signedIn());
 
-      await tester.tap(find.text('가게와 브랜드를 알리고 싶어요'));
+      await tester.tap(find.text('내 가게를 알리고 싶어요'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('가게 링크로 시작하기'));
       await tester.pumpAndSettle();

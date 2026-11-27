@@ -27,7 +27,7 @@ import '../auth/fake_auth_repository.dart';
 import '../creator_profile/fake_creator_profile_repository.dart';
 import 'fake_me_repository.dart';
 
-const _advertiserTitle = '가게와 브랜드를 알리고 싶어요';
+const _advertiserTitle = '내 가게를 알리고 싶어요';
 const _creatorTitle = '콘텐츠를 만들고 싶어요';
 const _serverDown = '서버에 연결하지 못했어요.';
 
@@ -102,12 +102,33 @@ void main() {
     expect(find.text('일을 맡기는 쪽'), findsOneWidget);
     expect(find.text('일을 하는 쪽'), findsOneWidget);
     expect(find.text(_advertiserTitle), findsOneWidget);
-    expect(find.text('식당, 미용실, 공방부터 쇼핑몰, 브랜드 담당자까지'), findsOneWidget);
+    expect(find.text('식당, 카페, 미용실, 공방부터 팝업 스토어까지'), findsOneWidget);
     expect(find.text('가게를 알리고 싶어요'), findsNothing);
     expect(find.text('브랜드 제품을 알리고 싶어요'), findsNothing);
     expect(find.text(_creatorTitle), findsOneWidget);
     expect(find.text('팔로워가 적어도 누구나 시작할 수 있어요'), findsOneWidget);
   });
+
+  // 광고주 카드는 장소가 있는 광고주(가게·팝업)에 맞춘 문구다(설계 6.3.3, M3). 브랜드·쇼핑몰은
+  // 이제 받지 않으므로 화면 어디에도 그 낱말이 없어야 한다.
+  for (final dark in [false, true]) {
+    testWidgets('shows the advertiser card copy for physical places in '
+        '${dark ? 'dark' : 'light'}', (tester) async {
+      if (dark) {
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      }
+      await _pumpA1(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('일을 맡기는 쪽'), findsOneWidget);
+      expect(find.text('내 가게를 알리고 싶어요'), findsOneWidget);
+      expect(find.text('식당, 카페, 미용실, 공방부터 팝업 스토어까지'), findsOneWidget);
+      expect(find.text('가게 링크로 시작하기'), findsOneWidget);
+      expect(find.textContaining('브랜드'), findsNothing);
+      expect(find.textContaining('쇼핑몰'), findsNothing);
+    });
+  }
 
   testWidgets('shows the browse-first link under the role button like the '
       'canvas', (tester) async {

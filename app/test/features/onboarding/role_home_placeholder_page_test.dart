@@ -71,7 +71,7 @@ void main() {
     expect(find.text('내 협업 원칙 정하기'), findsOneWidget);
 
     // 크리에이터 계정은 크리에이터 카드가 골라진 채로 열리고, 광고주 카드로 바꾸면 저장한다.
-    await tester.tap(find.text('가게와 브랜드를 알리고 싶어요'));
+    await tester.tap(find.text('내 가게를 알리고 싶어요'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('가게 링크로 시작하기'));
     await tester.pumpAndSettle();
