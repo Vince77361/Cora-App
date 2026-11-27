@@ -7,12 +7,49 @@ import '../../../core/theme/cora_text_styles.dart';
 import '../../../core/ui/cora_pressable.dart';
 import '../../store_onboarding/presentation/pages/store_edit_page.dart';
 import '../shared/demo_collab_rules.dart';
+import '../shared/demo_naver_search.dart';
 import '../shared/demo_ui.dart';
 import 'g5_common.dart';
 
 /// A3 자동 생성된 가게 페이지 (`NStorePage.dc.html`)
-class StorePagePage extends StatelessWidget {
+///
+/// N1에서 네이버 후보를 골라 들어오면([demoStorePagePick]) 그 가게의 이름과 `업종, 동네` 줄을 보인다. 사진·대표 메뉴·
+/// 영업시간·좌석·찍기 좋은 시간·꼬리표 줄은 네이버가 주지 않는 값이라(실제 앱도 나중에 채운다) 캔버스 값 그대로다.
+/// 다른 길로 열면 캔버스의 한그릇 라멘이다.
+class StorePagePage extends StatefulWidget {
   const StorePagePage({super.key});
+
+  /// 캔버스의 가게 이름과 사진 위 작은 줄.
+  static const canvasName = '한그릇 라멘';
+  static const canvasPlace = '라멘집, 성수동';
+
+  /// 고른 후보의 사진 위 작은 줄: `업종, 동네`. 동네가 없으면 구·군을 쓰고, 둘 다 없으면 빈 글이다.
+  static String placeLine(DemoNaverPlace place) =>
+      [place.category, place.neighborhood ?? place.regionSigungu]
+          .where((t) => t != null && t.trim().isNotEmpty)
+          .map((t) => t!.trim())
+          .join(', ');
+
+  @override
+  State<StorePagePage> createState() => _StorePagePageState();
+}
+
+class _StorePagePageState extends State<StorePagePage> {
+  late final String _name;
+  late final String _place;
+
+  @override
+  void initState() {
+    super.initState();
+    // 고른 가게는 한 번만 쓴다: 다른 길로 연 A3가 앞에서 고른 가게로 남지 않게.
+    final picked = demoStorePagePick.value;
+    demoStorePagePick.value = null;
+    // 이름은 지점까지 붙은 네이버 이름 그대로다(실제 서버도 이 이름으로 가게를 만든다).
+    _name = picked?.name.trim() ?? StorePagePage.canvasName;
+    _place = picked == null
+        ? StorePagePage.canvasPlace
+        : StorePagePage.placeLine(picked);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -104,13 +141,15 @@ class StorePagePage extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            if (_place.isNotEmpty) ...[
+                              Text(
+                                _place,
+                                style: g5Text(13, const Color(0xFFE4E6EA)),
+                              ),
+                              const SizedBox(height: 2),
+                            ],
                             Text(
-                              '라멘집, 성수동',
-                              style: g5Text(13, const Color(0xFFE4E6EA)),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '한그릇 라멘',
+                              _name,
                               style: g5Text(
                                 26,
                                 const Color(0xFFFFFFFF),

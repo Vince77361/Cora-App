@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart' show GoTrueClient;
 
@@ -47,6 +48,15 @@ DemoNaverSearch demoNaverSearch = const FakeDemoNaverSearch();
 
 /// [demoNaverSearch]를 처음(가짜)으로 되돌린다.
 void resetDemoNaverSearch() => demoNaverSearch = const FakeDemoNaverSearch();
+
+/// N1에서 고르고 "이 가게로 페이지 만들기"를 누른 후보. A3가 열릴 때 한 번 읽고 바로 null로 되돌린다
+/// (`demoStoreViewPick`과 같은 방식): 다른 길로 연 A3는 캔버스의 한그릇 라멘 그대로다.
+final ValueNotifier<DemoNaverPlace?> demoStorePagePick =
+    ValueNotifier<DemoNaverPlace?>(null);
+
+/// [demoStorePagePick]을 비운다. 역할을 고르거나 로그아웃할 때, 그리고 시연 테스트마다 부른다. 찾기 길
+/// ([resetDemoNaverSearch])과 따로 둔 것은 역할을 고를 때 실제 검색으로 바꿔 끼운 길까지 가짜로 돌리지 않으려는 것이다.
+void resetDemoStorePagePick() => demoStorePagePick.value = null;
 
 /// 실제 검색이 로그인할 시연 계정.
 sealed class DemoAccount {

@@ -140,6 +140,13 @@ class _NaverSearchPageState extends State<NaverSearchPage> {
     };
   }
 
+  void _create() {
+    demoStorePagePick.value = _results
+        ?.where((p) => p.placeKey == _selectedKey)
+        .firstOrNull;
+    demoGo(context, 'NStorePage.dc.html');
+  }
+
   void _pick(String key) {
     if (_searching) return;
     setState(() {
@@ -252,10 +259,9 @@ class _NaverSearchPageState extends State<NaverSearchPage> {
                           _Mode.results => _PillButton(
                             key: const ValueKey('demoNaver.primary'),
                             label: _T.createLabel,
-                            // 시연은 가게를 만들지 않는다(쓰기 API 없음). 고른 뒤 A3 가게 페이지로 화면만 넘긴다.
-                            onPressed: _selectedKey == null
-                                ? null
-                                : () => demoGo(context, 'NStorePage.dc.html'),
+                            // 시연은 가게를 만들지 않는다(쓰기 API 없음). 고른 뒤 A3 가게 페이지로 화면만 넘기고,
+                            // A3가 고른 가게의 이름·업종·동네를 보이도록 후보를 한 번 넘긴다.
+                            onPressed: _selectedKey == null ? null : _create,
                           ),
                         },
                         if (showingResults) ...[

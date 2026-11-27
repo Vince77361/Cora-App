@@ -6,6 +6,7 @@ import 'package:cora/features/demo/demo_app.dart';
 import 'package:cora/features/demo/demo_paths.dart';
 import 'package:cora/features/demo/demo_role.dart';
 import 'package:cora/features/demo/demo_router.dart';
+import 'package:cora/features/demo/g5/store_page_page.dart';
 import 'package:cora/features/demo/shared/demo_collab_rules.dart';
 import 'package:cora/features/demo/shared/demo_delivery.dart';
 import 'package:cora/features/demo/shared/demo_naver_search.dart';
@@ -74,11 +75,13 @@ void main() {
     resetDemoDelivery();
     resetDemoReservation();
     resetDemoNaverSearch();
+    resetDemoStorePagePick();
     demoRedirectFallbacks.clear();
   });
   tearDown(() {
     demoRole.value = null;
     resetDemoNaverSearch();
+    resetDemoStorePagePick();
   });
 
   Future<void> settle(WidgetTester tester) async {
@@ -232,6 +235,94 @@ void main() {
       demoRouter.pop();
       await settle(tester);
       expect(find.text(StoreNaverSearchPage.foundTitle(2)), findsOneWidget);
+    });
+
+    testWidgets('the picked branch carries its name and place into A3', (
+      tester,
+    ) async {
+      await start(tester, DemoPaths.role);
+      await tapText(tester, '가게를 알리고 싶어요');
+      await tapText(tester, '가게 링크로 시작하기');
+      await searchFor(tester, '한그릇 라멘');
+      await tester.tap(
+        find.byKey(const ValueKey('demoNaver.result.demo-hangeureut-hapjeong')),
+      );
+      await settle(tester);
+      await tapText(tester, StoreNaverSearchPage.createLabel);
+      expect(path(), DemoPaths.storePage);
+      expect(find.text('한그릇 라멘 합정점'), findsOneWidget);
+      expect(find.text('라멘, 합정동'), findsOneWidget);
+      expect(find.text(StorePagePage.canvasName), findsNothing);
+      expect(find.text(StorePagePage.canvasPlace), findsNothing);
+      // 네이버가 주지 않는 칸은 캔버스 값 그대로다.
+      expect(find.text('돈코츠 라멘 11,000원'), findsOneWidget);
+      expect(find.text('11:30 – 21:00'), findsOneWidget);
+      // 고른 가게는 A3가 한 번 읽고 비운다.
+      expect(demoStorePagePick.value, isNull);
+
+      // 뒤로 갔다가 다른 길로 A3를 다시 열면 캔버스의 한그릇 라멘이다.
+      demoRouter.pop();
+      await settle(tester);
+      demoRouter.go(DemoPaths.storePage);
+      await settle(tester);
+      expect(find.text(StorePagePage.canvasName), findsOneWidget);
+      expect(find.text('한그릇 라멘 합정점'), findsNothing);
+    });
+
+    testWidgets('A3 opened without a pick shows the canvas store', (
+      tester,
+    ) async {
+      demoRole.value = DemoRole.store;
+      await start(tester, DemoPaths.storePage);
+      expect(path(), DemoPaths.storePage);
+      expect(find.text(StorePagePage.canvasName), findsOneWidget);
+      expect(find.text(StorePagePage.canvasPlace), findsOneWidget);
+      expect(
+        find.textContaining('cora.page/l/hangeureut-ramen'),
+        findsOneWidget,
+      );
+    });
+
+    test('the A3 place line skips missing parts', () {
+      const full = NaverPlace(
+        placeKey: 'k',
+        name: '골목 카페',
+        address: '서울 [주소]',
+        category: '카페',
+        neighborhood: '연남동',
+        regionSigungu: '마포구',
+      );
+      const noArea = NaverPlace(
+        placeKey: 'k',
+        name: '골목 카페',
+        address: '서울 [주소]',
+        category: '카페',
+        regionSigungu: '마포구',
+      );
+      const bare = NaverPlace(placeKey: 'k', name: '골목 카페', address: '[주소]');
+      expect(StorePagePage.placeLine(full), '카페, 연남동');
+      expect(StorePagePage.placeLine(noArea), '카페, 마포구');
+      expect(StorePagePage.placeLine(bare), '');
+    });
+
+    testWidgets('picking a role clears the naver store pick', (tester) async {
+      await start(tester, DemoPaths.role);
+      demoStorePagePick.value = FakeDemoNaverSearch.places.last;
+      await tapText(tester, '가게를 알리고 싶어요');
+      await tapText(tester, '가게 링크로 시작하기');
+      expect(demoRole.value, DemoRole.store);
+      expect(demoStorePagePick.value, isNull);
+    });
+
+    testWidgets('logging out clears the naver store pick', (tester) async {
+      demoRole.value = DemoRole.store;
+      await start(tester, DemoPaths.settings);
+      demoStorePagePick.value = FakeDemoNaverSearch.places.last;
+      await tester.ensureVisible(find.text('로그아웃'));
+      await settle(tester);
+      await tapText(tester, '로그아웃');
+      expect(path(), DemoPaths.login);
+      expect(demoStorePagePick.value, isNull);
     });
 
     testWidgets('the retry pill and back return to the input with the text', (

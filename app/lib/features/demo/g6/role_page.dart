@@ -4,6 +4,7 @@ import '../demo_role.dart';
 import '../shared/demo_collab_rules.dart';
 import '../shared/demo_delivery.dart';
 import '../shared/demo_discovery_profile.dart';
+import '../shared/demo_naver_search.dart';
 import '../shared/demo_ui.dart';
 import 'g6_ui.dart';
 
@@ -139,6 +140,8 @@ class _RolePageState extends State<RolePage> {
                   resetDemoReservation();
                   // 크리에이터가 바꾼 대표 게시물·블로그 확인, 짝 카드에서 고른 가게도 처음으로 돌린다.
                   resetDemoDiscoveryProfile();
+                  // N1에서 고른 네이버 가게도 비운다. 다음 시연의 A3가 앞 시연의 가게로 열리지 않게.
+                  resetDemoStorePagePick();
                   demoReset(context, cur.href);
                 },
               ),
