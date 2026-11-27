@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/core/theme/cora_swipe_tokens.dart';
@@ -5,21 +7,25 @@ import 'package:cora/core/theme/cora_theme.dart';
 import 'package:cora/core/ui/cora_bottom_nav.dart';
 import 'package:cora/core/ui/cora_state_view.dart';
 import 'package:cora/core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
+import 'package:cora/features/discovery/data/api_discovery_repository.dart';
 import 'package:cora/features/discovery/domain/discovery_repository.dart';
 import 'package:cora/features/discovery/domain/discovery_target.dart';
 import 'package:cora/features/discovery/domain/pass_reason.dart';
 import 'package:cora/features/discovery/presentation/pages/creator_discovery_page.dart';
 import 'package:cora/features/discovery/presentation/widgets/discovery_header.dart';
+import 'package:cora/features/discovery/presentation/widgets/discovery_swipe_card.dart';
 import 'package:cora/features/discovery/presentation/widgets/discovery_toast.dart';
 import 'package:cora/features/discovery/presentation/widgets/store_pair_card.dart';
 import 'package:cora/features/notifications/domain/notification_repository.dart';
 import 'package:cora/features/principles/domain/principles_repository.dart';
 import 'package:cora/features/store_browse/domain/store_browse_repository.dart';
+import 'package:cora_api/api.dart' as api;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../support/fake_http_client.dart';
 import '../../support/load_app_fonts.dart';
 import '../../support/pump_cora_app.dart';
 import '../notifications/fake_notification_repository.dart';
@@ -30,7 +36,7 @@ import 'fake_discovery_repository.dart';
 /// 위치를 기록하는 라우터. 08을 `/creator`에 올리고, 08이 여는 경로는 위치 글자만 보이는 빈 화면으로 둔다.
 Future<List<String>> _pump(
   WidgetTester tester,
-  FakeDiscoveryRepository repo, {
+  DiscoveryRepository repo, {
   FakeStoreBrowseRepository? stores,
   FakePrinciplesRepository? principles,
   ThemeData? theme,
@@ -59,7 +65,6 @@ Future<List<String>> _pump(
           },
         ),
       for (final path in [
-        AppRoutes.creatorCampaignPattern,
         if (storeDetail == null) '/creator/stores/:id',
         AppRoutes.creatorInterests,
         AppRoutes.creatorPrinciples,
@@ -95,28 +100,31 @@ Future<List<String>> _pump(
   return opened;
 }
 
-/// 캠페인 카드 둘 사이에 가게 카드가 하나 있는 오늘 목록.
-FakeDiscoveryRepository _mixed() => FakeDiscoveryRepository(
+/// 가게 짝 하나와 짝 없는 가게 한 장이 있는 오늘 목록.
+FakeDiscoveryRepository _stores() => FakeDiscoveryRepository(
   campaignCards: [
-    discoveryCampaign('k1'),
     discoveryStore('s1'),
-    discoveryCampaign(
-      'k2',
-      brand: '결 리빙',
-      headline: '느린 주말, 향으로 여는 방',
-      fee: 400000,
-      productProvided: false,
-      tags: const ['리빙', '솔직후기'],
-    ),
-    discoveryCampaign('k3', brand: '오늘의 잔', headline: '하루 한 잔, 손에 맞는 컵'),
+    discoveryStore('s2', name: '성수 베이커리'),
+    discoveryStore('s3', name: '연남 비스트로'),
   ],
-  campaignTotal: 4,
 );
 
 /// 가게 상세 시험용 가짜 저장소. 오늘 목록의 가게 id마다 상세가 있다.
 FakeStoreBrowseRepository _storesFor(List<String> ids) =>
     FakeStoreBrowseRepository(
       stores: [for (final id in ids) ramenStore(id: id)],
+    );
+
+/// 생성 클라이언트를 거쳐 서버 목록 [cards]를 읽는 발견 저장소. 서버는 통합 2 전까지 캠페인 카드를 섞어 준다.
+ApiDiscoveryRepository _serverDeck(List<Map<String, Object?>> cards) =>
+    ApiDiscoveryRepository(
+      api.ApiClient(basePath: 'http://127.0.0.1:3000')
+        ..client = (FakeHttpClient()
+          ..body = jsonEncode({
+            'day': '2026-11-16',
+            'total': cards.length,
+            'cards': cards,
+          })),
     );
 
 Finder _semanticsLabeled(String label) => find.byWidgetPredicate(
@@ -132,33 +140,6 @@ Future<void> _swipe(WidgetTester tester, String name, Offset by) async {
 
 void main() {
   setUpAll(loadAppFonts);
-
-  testWidgets('shows the badge with spaces around the slash and the card', (
-    tester,
-  ) async {
-    await _pump(tester, _mixed());
-
-    expect(find.text('내 원칙과 맞는 캠페인 1 / 4'), findsOneWidget);
-    expect(find.text('모아 스튜디오'), findsOneWidget);
-    expect(find.text('나만의 아침 루틴 속 작은 포인트'), findsOneWidget);
-    expect(find.text('30만 원 + 제품'), findsOneWidget);
-    expect(find.text('#얼굴출연없음'), findsOneWidget);
-    expect(find.text('#대본낭독없음'), findsOneWidget);
-  });
-
-  testWidgets('mixes campaign and store cards', (tester) async {
-    await _pump(tester, _mixed());
-
-    await _swipe(tester, '모아 스튜디오', const Offset(-300, 0));
-    expect(find.text('내 원칙과 맞는 캠페인 2 / 4'), findsOneWidget);
-    expect(find.text('한그릇 라멘'), findsOneWidget);
-
-    await _swipe(tester, '한그릇 라멘', const Offset(-300, 0));
-    // 제작비만 있는 캠페인은 `+ 제품`이 붙지 않는다.
-    expect(find.text('결 리빙'), findsOneWidget);
-    expect(find.text('40만 원'), findsOneWidget);
-    expect(find.text('내 원칙과 맞는 캠페인 3 / 4'), findsOneWidget);
-  });
 
   testWidgets('store cards show the short reward line and the two tags', (
     tester,
@@ -181,7 +162,7 @@ void main() {
   testWidgets('the header has the logo, the creator pill and the bell', (
     tester,
   ) async {
-    final opened = await _pump(tester, _mixed());
+    final opened = await _pump(tester, _stores());
 
     expect(find.text('cora'), findsOneWidget);
     expect(find.text('브랜드'), findsOneWidget);
@@ -198,13 +179,16 @@ void main() {
   });
 
   testWidgets('the card has the canvas accessibility label', (tester) async {
-    await _pump(tester, _mixed());
+    await _pump(
+      tester,
+      FakeDiscoveryRepository(campaignCards: [discoveryStore('s1')]),
+    );
 
-    expect(_semanticsLabeled('모아 스튜디오 오퍼 상세 보기'), findsOneWidget);
+    expect(_semanticsLabeled('한그릇 라멘 오퍼 상세 보기'), findsOneWidget);
   });
 
   testWidgets('the creator pill is the selected cell', (tester) async {
-    await _pump(tester, _mixed());
+    await _pump(tester, _stores());
 
     DecoratedBox cell(String label) => tester.widget<DecoratedBox>(
       find
@@ -218,7 +202,7 @@ void main() {
   testWidgets('the bottom menu has the five creator items with discover on', (
     tester,
   ) async {
-    await _pump(tester, _mixed());
+    await _pump(tester, _stores());
 
     for (final label in ['발견', '관심', '대화', '협업', '프로필']) {
       expect(
@@ -231,84 +215,24 @@ void main() {
     }
   });
 
-  testWidgets('swiping a campaign right sends a like and shows the toast', (
-    tester,
-  ) async {
-    final repo = _mixed();
-    final opened = await _pump(tester, repo);
-
-    await _swipe(tester, '모아 스튜디오', const Offset(300, 0));
-
-    expect(repo.decisions.single.outcome, SwipeOutcome.like);
-    expect(repo.decisions.single.target, const DiscoveryTarget.campaign('k1'));
-    expect(find.text('하트를 보냈어요. 브랜드도 고르면 알려드려요.'), findsOneWidget);
-
-    await tester.tap(find.text('보낸 관심'));
-    await tester.pumpAndSettle();
-    expect(opened, ['/creator/interests?tab=sent']);
-  });
-
-  testWidgets('swiping a campaign left shows the creator pass toast', (
-    tester,
-  ) async {
-    final repo = _mixed();
-    await _pump(tester, repo);
-
-    await _swipe(tester, '모아 스튜디오', const Offset(-300, 0));
-
-    expect(repo.decisions.single.outcome, SwipeOutcome.pass);
-    expect(find.text('넘겼어요. 브랜드에는 알리지 않아요.'), findsOneWidget);
-    expect(find.text('이유 남기기'), findsOneWidget);
-  });
-
-  testWidgets(
-    'swiping a campaign up holds it and the toast opens the held tab',
-    (tester) async {
-      final repo = _mixed();
-      final opened = await _pump(tester, repo);
-
-      await _swipe(tester, '모아 스튜디오', const Offset(0, -300));
-
-      expect(repo.decisions.single.outcome, SwipeOutcome.hold);
-      expect(find.text('저장했어요. 나만 볼 수 있어요.'), findsOneWidget);
-
-      await tester.tap(find.text('저장함'));
-      await tester.pumpAndSettle();
-      expect(opened, ['/creator/interests?tab=saved']);
-    },
-  );
-
-  testWidgets('a mutual like shows the match toast that opens the match', (
-    tester,
-  ) async {
-    final repo = _mixed()..matchOn.add('k1');
-    final opened = await _pump(tester, repo);
-
-    await _swipe(tester, '모아 스튜디오', const Offset(300, 0));
-
-    expect(find.text('모아 스튜디오와 서로 관심이 닿았어요.'), findsOneWidget);
-    expect(find.text('하트를 보냈어요. 브랜드도 고르면 알려드려요.'), findsNothing);
-
-    await tester.tap(find.text('확인하기'));
-    await tester.pumpAndSettle();
-    expect(opened, ['/creator/interests?match=collab-k1']);
-  });
-
   testWidgets('the toast goes away after three seconds', (tester) async {
-    await _pump(tester, _mixed());
-    await _swipe(tester, '모아 스튜디오', const Offset(300, 0));
-    expect(find.text('하트를 보냈어요. 브랜드도 고르면 알려드려요.'), findsOneWidget);
+    await _pump(
+      tester,
+      FakeDiscoveryRepository(campaignCards: [discoveryStore('s1')]),
+    );
+    await _swipe(tester, '한그릇 라멘', const Offset(300, 0));
+    expect(find.text('지원했어요. 사장님이 고르면 오퍼가 도착해요.'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 3));
     await tester.pump();
 
-    expect(find.text('하트를 보냈어요. 브랜드도 고르면 알려드려요.'), findsNothing);
+    expect(find.text('지원했어요. 사장님이 고르면 오퍼가 도착해요.'), findsNothing);
   });
 
   group('store cards', () {
-    FakeDiscoveryRepository storeFirst() => FakeDiscoveryRepository(
-      campaignCards: [discoveryStore('s1'), discoveryCampaign('k1')],
-    );
+    /// 짝이 없는 가게 한 장.
+    FakeDiscoveryRepository storeFirst() =>
+        FakeDiscoveryRepository(campaignCards: [discoveryStore('s1')]);
 
     testWidgets('swiping a store card right applies to the store', (
       tester,
@@ -324,7 +248,7 @@ void main() {
       expect(stores.pitches, [null]);
       expect(repo.decisions, isEmpty);
       expect(find.text('지원했어요. 사장님이 고르면 오퍼가 도착해요.'), findsOneWidget);
-      expect(find.text('모아 스튜디오'), findsOneWidget);
+      expect(find.text('한그릇 라멘'), findsNothing);
     });
 
     testWidgets('an already applied store leaves the deck on a conflict', (
@@ -336,7 +260,6 @@ void main() {
       await _swipe(tester, '한그릇 라멘', const Offset(300, 0));
 
       expect(find.text('한그릇 라멘'), findsNothing);
-      expect(find.text('모아 스튜디오'), findsOneWidget);
       // 지원했다고 말하지 않고 중립 안내 하나만 뜬다.
       expect(find.text('이미 지원한 가게예요.'), findsOneWidget);
       expect(find.text('지원했어요. 사장님이 고르면 오퍼가 도착해요.'), findsNothing);
@@ -346,27 +269,47 @@ void main() {
     testWidgets('undo is off right after applying to a store', (tester) async {
       final repo = FakeDiscoveryRepository(
         campaignCards: [
-          discoveryCampaign('k1'),
           discoveryStore('s1'),
-          discoveryCampaign('k2'),
+          discoveryStore('s2', name: '성수 베이커리'),
+          discoveryStore('s3', name: '연남 비스트로'),
+          discoveryStore('s4', name: '망원 국수집'),
+          discoveryStore('s5', name: '합정 분식'),
         ],
       );
-      final stores = FakeStoreBrowseRepository();
-      await _pump(tester, repo, stores: stores);
+      final stores = _storesFor(['s1', 's2', 's3', 's4', 's5']);
+      await _pump(
+        tester,
+        repo,
+        stores: stores,
+        storeDetail: (context, state) => Scaffold(
+          body: TextButton(
+            onPressed: () async {
+              await stores.apply(state.pathParameters['id']!);
+              if (context.mounted) context.pop();
+            },
+            child: const Text('지원 후 닫기'),
+          ),
+        ),
+      );
 
-      // 먼저 캠페인을 넘기고, 그 뒤 가게에 지원한다.
-      await _swipe(tester, '모아 스튜디오', const Offset(-300, 0));
-      await _swipe(tester, '한그릇 라멘', const Offset(300, 0));
-      expect(stores.applied, ['s1']);
+      // 먼저 첫 짝을 넘긴다. 가게만 있는 목록에서 한 장 카드를 밀어 지원하려면 짝의 한 가게가 끝나야 해서,
+      // 둘째 짝의 위 가게는 상세에서 지원하고 남은 아래 가게를 밀어 지원한다.
+      await _swipe(tester, '한그릇 라멘', const Offset(-300, 0));
+      await tester.tap(find.text('연남 비스트로'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('지원 후 닫기'));
+      await tester.pumpAndSettle();
+      await _swipe(tester, '망원 국수집', const Offset(300, 0));
+      expect(stores.applied, ['s3', 's4']);
 
       // 지원 직후의 되돌리기는 그 전의 넘김을 되살리지 않는다.
       await tester.tap(_undoButton);
       await tester.pumpAndSettle();
       expect(repo.undoCalls, 0);
-      expect(repo.decisions, hasLength(1));
+      expect(repo.decisions, hasLength(2));
 
       // 다른 결정을 하면 다시 켜진다.
-      await _swipe(tester, '모아 스튜디오', const Offset(-300, 0));
+      await _swipe(tester, '합정 분식', const Offset(-300, 0));
       await tester.tap(find.text('마지막 카드 되돌리기'));
       await tester.pumpAndSettle();
       expect(repo.undoCalls, 1);
@@ -398,7 +341,7 @@ void main() {
       expect(stores.applied, isEmpty);
       expect(find.text('저장했어요. 나만 볼 수 있어요.'), findsNothing);
       expect(find.text('한그릇 라멘'), findsOneWidget);
-      expect(find.text('내 원칙과 맞는 캠페인 1 / 2'), findsOneWidget);
+      expect(find.text('내 원칙과 맞는 캠페인 1 / 1'), findsOneWidget);
 
       // 보류 버튼도 같다.
       await tester.tap(find.bySemanticsLabel('저장'));
@@ -436,14 +379,13 @@ void main() {
   group('store pair card', () {
     const hint = '두 가게 중 하나를 눌러 골라 주세요.';
 
-    /// 가게 넷(짝 둘)과 캠페인 하나.
+    /// 가게 짝 하나와 그 뒤의 짝 없는 가게 한 장. 덱은 맨 위 뒤에 다음 항목을 그려 두므로, 뒤에 짝이 아닌
+    /// 한 장 카드를 두어야 화면의 짝 카드가 맨 위 하나뿐이다.
     FakeDiscoveryRepository fourStores() => FakeDiscoveryRepository(
       campaignCards: [
         discoveryStore('s1'),
         discoveryStore('s2', name: '성수 베이커리'),
-        discoveryCampaign('k1'),
         discoveryStore('s3', name: '연남 비스트로'),
-        discoveryStore('s4', name: '망원 국수집'),
       ],
     );
 
@@ -454,8 +396,8 @@ void main() {
       expect(find.text('한그릇 라멘'), findsOneWidget);
       expect(find.text('성수 베이커리'), findsOneWidget);
       expect(find.text('마음에 드는 가게를 눌러 보세요'), findsOneWidget);
-      // 짝 카드 위에는 캠페인 표지가 없다(맨 위 카드의 표지는 `1 / 5`일 것이다).
-      expect(find.text('내 원칙과 맞는 캠페인 1 / 5'), findsNothing);
+      // 짝 카드 위에는 캠페인 표지가 없다(맨 위 카드의 표지는 `1 / 3`일 것이다).
+      expect(find.text('내 원칙과 맞는 캠페인 1 / 3'), findsNothing);
     });
 
     testWidgets('springs back a right swipe on a pair and shows the hint', (
@@ -523,8 +465,8 @@ void main() {
       );
       expect(find.text('넘겼어요. 브랜드에는 알리지 않아요.'), findsOneWidget);
       expect(find.text('한그릇 라멘'), findsNothing);
-      // 다음은 캠페인 카드다.
-      expect(find.text('모아 스튜디오'), findsOneWidget);
+      // 다음은 짝이 없는 셋째 가게다.
+      expect(find.text('연남 비스트로'), findsOneWidget);
     });
 
     testWidgets('passes both with a left swipe and undo brings the pair back', (
@@ -668,7 +610,7 @@ void main() {
     testWidgets('a single store card applied from the store detail leaves the '
         'deck', (tester) async {
       final repo = FakeDiscoveryRepository(
-        campaignCards: [discoveryStore('s1'), discoveryCampaign('k1')],
+        campaignCards: [discoveryStore('s1')],
       );
       final stores = _storesFor(['s1']);
       await _pump(
@@ -684,7 +626,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('한그릇 라멘'), findsNothing);
-      expect(find.text('모아 스튜디오'), findsOneWidget);
     });
 
     testWidgets('opens the tapped store detail', (tester) async {
@@ -813,13 +754,13 @@ void main() {
     ) async {
       final opened = await _pump(
         tester,
-        _mixed(),
+        _stores(),
         principles: FakePrinciplesRepository(),
       );
 
       expect(find.text('협업 원칙을 정하면 브랜드에게 보여요.'), findsOneWidget);
       // 띠가 있어도 카드는 그대로 보인다.
-      expect(find.text('모아 스튜디오'), findsOneWidget);
+      expect(find.text('한그릇 라멘'), findsOneWidget);
 
       await tester.tap(find.text('정하기'));
       await tester.pumpAndSettle();
@@ -827,7 +768,7 @@ void main() {
     });
 
     testWidgets('is hidden once principles are set', (tester) async {
-      await _pump(tester, _mixed());
+      await _pump(tester, _stores());
 
       expect(find.text('협업 원칙을 정하면 브랜드에게 보여요.'), findsNothing);
     });
@@ -837,13 +778,13 @@ void main() {
     ) async {
       await _pump(
         tester,
-        _mixed(),
+        _stores(),
         principles: FakePrinciplesRepository(principles: defaultPrinciples)
           ..failFetch = true,
       );
 
       expect(find.text('협업 원칙을 정하면 브랜드에게 보여요.'), findsNothing);
-      expect(find.text('모아 스튜디오'), findsOneWidget);
+      expect(find.text('한그릇 라멘'), findsOneWidget);
     });
   });
 
@@ -866,17 +807,17 @@ void main() {
 
     testWidgets('undo brings back the last passed card', (tester) async {
       final repo = FakeDiscoveryRepository(
-        campaignCards: [discoveryCampaign('k1')],
+        campaignCards: [discoveryStore('s1')],
       );
       await _pump(tester, repo);
-      await _swipe(tester, '모아 스튜디오', const Offset(-300, 0));
+      await _swipe(tester, '한그릇 라멘', const Offset(-300, 0));
       expect(find.text('오늘 맞는 캠페인을 모두 봤어요.'), findsOneWidget);
 
       await tester.tap(find.text('마지막 카드 되돌리기'));
       await tester.pumpAndSettle();
 
       expect(find.text('오늘 맞는 캠페인을 모두 봤어요.'), findsNothing);
-      expect(find.text('모아 스튜디오'), findsOneWidget);
+      expect(find.text('한그릇 라멘'), findsOneWidget);
       expect(find.text('내 원칙과 맞는 캠페인 1 / 1'), findsOneWidget);
     });
 
@@ -894,24 +835,6 @@ void main() {
     });
   });
 
-  testWidgets('tapping a campaign card opens D1 and the photo is a hero', (
-    tester,
-  ) async {
-    final opened = await _pump(tester, _mixed());
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is Hero && w.tag == 'campaign:k1',
-        skipOffstage: false,
-      ),
-      findsOneWidget,
-    );
-
-    await tester.tap(find.text('모아 스튜디오'));
-    await tester.pumpAndSettle();
-
-    expect(opened, ['/creator/campaigns/k1']);
-  });
-
   testWidgets('tapping a store card opens the store detail', (tester) async {
     final opened = await _pump(
       tester,
@@ -924,42 +847,41 @@ void main() {
     expect(opened, ['/creator/stores/s1']);
   });
 
-  testWidgets('the heart, pass and save buttons decide too', (tester) async {
-    final repo = FakeDiscoveryRepository(
-      campaignCards: [
-        discoveryCampaign('k1'),
-        discoveryCampaign('k2'),
-        discoveryCampaign('k3'),
-      ],
+  testWidgets('creator deck shows only store pairs', (tester) async {
+    await _pump(
+      tester,
+      _serverDeck([
+        serverCampaignCard('camp-1', brand: '느린 결'),
+        serverStoreCard('s1'),
+        serverStoreCard('s2', name: '성수 베이커리'),
+        serverCampaignCard('camp-2', brand: '결 리빙'),
+        serverStoreCard('s3', name: '연남 비스트로'),
+        serverStoreCard('s4', name: '망원 국수집'),
+      ]),
     );
-    await _pump(tester, repo);
 
-    await tester.tap(find.bySemanticsLabel('하트'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('넘기기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('저장'));
-    await tester.pumpAndSettle();
-
-    expect(repo.decisions.map((d) => d.outcome), [
-      SwipeOutcome.like,
-      SwipeOutcome.pass,
-      SwipeOutcome.hold,
-    ]);
+    // 캠페인 카드는 한 장도 없고 맨 위는 가게 짝이다.
+    expect(find.byType(StorePairCard), findsWidgets);
+    expect(find.byType(DiscoverySwipeCard), findsNothing);
+    expect(find.text('느린 결'), findsNothing);
+    expect(find.text('결 리빙'), findsNothing);
+    expect(find.text('한그릇 라멘'), findsOneWidget);
+    expect(find.text('성수 베이커리'), findsOneWidget);
   });
 
-  testWidgets('the card returns when a campaign decision fails', (
+  testWidgets('a deck with only campaign cards shows the empty state', (
     tester,
   ) async {
-    final repo = _mixed()..failDecide = true;
-    await _pump(tester, repo);
+    await _pump(
+      tester,
+      _serverDeck([
+        serverCampaignCard('camp-1', brand: '느린 결'),
+        serverCampaignCard('camp-2', brand: '결 리빙'),
+      ]),
+    );
 
-    await _swipe(tester, '모아 스튜디오', const Offset(300, 0));
-
-    expect(tester.takeException(), isA<DiscoveryFailure>());
-    expect(find.text('잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
-    expect(find.text('내 원칙과 맞는 캠페인 1 / 4'), findsOneWidget);
-    expect(repo.decisions, isEmpty);
+    expect(find.text('아직 추천할 캠페인이 없어요.'), findsOneWidget);
+    expect(find.text('느린 결'), findsNothing);
   });
 
   testWidgets('shows the empty state when today has no card', (tester) async {
@@ -969,21 +891,22 @@ void main() {
   });
 
   testWidgets('offers a retry when today cannot be loaded', (tester) async {
-    final repo = _mixed()..failCampaignFetch = true;
+    final repo = _stores()..failCampaignFetch = true;
     await _pump(tester, repo);
     expect(find.text('추천을 불러오지 못했어요'), findsOneWidget);
 
     repo.failCampaignFetch = false;
     await tester.tap(find.text('다시 시도'));
     await tester.pumpAndSettle();
-    expect(find.text('모아 스튜디오'), findsOneWidget);
+    expect(find.text('한그릇 라멘'), findsOneWidget);
   });
 
   testWidgets('uses the 08 dark colors for the toast and the card area', (
     tester,
   ) async {
-    await _pump(tester, _mixed(), theme: coraDarkTheme);
-    await _swipe(tester, '모아 스튜디오', const Offset(300, 0));
+    await _pump(tester, _stores(), theme: coraDarkTheme);
+    // 짝 카드를 오른쪽으로 밀면 카드는 제자리에 남고 안내 알림이 뜬다(덱과 알림을 함께 본다).
+    await _swipe(tester, '한그릇 라멘', const Offset(300, 0));
 
     final toast =
         tester
@@ -1000,7 +923,7 @@ void main() {
     // 08 다크: 바탕 #0F1012, 글자 #F2F3F5, 그림자 rgba(23,24,28,0.16).
     expect(toast.color, const Color(0xFF0F1012));
     expect(toast.boxShadow!.single.color, const Color(0x2917181C));
-    final text = tester.widget<Text>(find.text('하트를 보냈어요. 브랜드도 고르면 알려드려요.'));
+    final text = tester.widget<Text>(find.text('두 가게 중 하나를 눌러 골라 주세요.'));
     expect(text.style!.color, const Color(0xFFF2F3F5));
 
     final deck = tester

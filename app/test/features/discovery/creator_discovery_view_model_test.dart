@@ -24,7 +24,7 @@ const _s2 = DiscoveryTarget.store('s2');
   FakeStoreBrowseRepository stores,
   CreatorDiscoveryViewModel vm,
 })
-_setup(List<DiscoveryCard> cards) {
+_setup(List<StoreCard> cards) {
   final repo = FakeDiscoveryRepository(campaignCards: cards);
   final stores = FakeStoreBrowseRepository(
     stores: [
@@ -64,7 +64,7 @@ void main() {
       final s = _setup([
         discoveryStore('s1'),
         discoveryStore('s2', name: '둘째 식당'),
-        discoveryCampaign('k1'),
+        discoveryStore('s3'),
       ]);
       await s.container.read(creatorDiscoveryViewModelProvider.future);
       final pair = _pairOf(_state(s.container));
@@ -103,7 +103,7 @@ void main() {
       expect(state.done, {_s1});
       // 남은 가게는 한 장 카드로 보인다.
       final item = state.deckItems.single as SingleCard;
-      expect((item.card as StoreCard).store.id, 's2');
+      expect(item.card.store.id, 's2');
       // 짝으로 넘긴 것이 아니므로 짝 되돌리기 기록과 알림은 없다.
       expect(state.lastPair, isNull);
       expect(state.toast, isNull);
@@ -113,7 +113,7 @@ void main() {
       final s = _setup([
         discoveryStore('s1'),
         discoveryStore('s2'),
-        discoveryCampaign('k1'),
+        discoveryStore('s3'),
       ]);
       await s.container.read(creatorDiscoveryViewModelProvider.future);
       await s.vm.passPair(_pairOf(_state(s.container)));
@@ -148,7 +148,7 @@ void main() {
         final state = _state(s.container);
         expect(state.done, {_s1});
         final item = state.deckItems.single as SingleCard;
-        expect((item.card as StoreCard).store.id, 's2');
+        expect(item.card.store.id, 's2');
         expect(state.lastPair, isNull);
       },
     );
@@ -156,29 +156,28 @@ void main() {
     test('does not touch cards outside the pair when the second undo returns '
         'another card', () async {
       final s = _setup([
-        discoveryCampaign('k1'),
         discoveryStore('s1'),
         discoveryStore('s2'),
         discoveryStore('s3'),
       ]);
       await s.container.read(creatorDiscoveryViewModelProvider.future);
-      // 먼저 캠페인을 넘기고, 그 뒤 짝을 넘긴다. 짝의 첫째 결정이 서버에서 빠져 있다고 하자.
-      await s.vm.decide(_state(s.container).remaining.first, SwipeOutcome.pass);
+      // 먼저 짝이 없는 셋째 가게를 넘기고, 그 뒤 짝을 넘긴다. 짝의 첫째 결정이 서버에서 빠져 있다고 하자.
+      await s.vm.decide(_state(s.container).remaining.last, SwipeOutcome.pass);
       await s.vm.passPair(_pairOf(_state(s.container)));
       s.repo.decisions.removeWhere((d) => d.target == _s1);
 
       await s.vm.undoLast();
 
-      // 둘째 서버 되돌리기가 돌려준 것은 캠페인 k1이다. 짝의 가게가 아니라서 짝 쪽 상태만 되살린다.
+      // 둘째 서버 되돌리기가 돌려준 것은 셋째 가게다. 짝의 가게가 아니라서 짝 쪽 상태만 되살린다.
       final state = _state(s.container);
-      expect(state.done, {const DiscoveryTarget.campaign('k1'), _s1});
+      expect(state.done, {const DiscoveryTarget.store('s3'), _s1});
       expect(s.repo.undoCalls, 2);
     });
 
     test(
       'a plain pass of a single card still undoes with one server undo',
       () async {
-        final s = _setup([discoveryCampaign('k1'), discoveryCampaign('k2')]);
+        final s = _setup([discoveryStore('s1')]);
         await s.container.read(creatorDiscoveryViewModelProvider.future);
         await s.vm.decide(
           _state(s.container).remaining.first,
@@ -208,15 +207,13 @@ void main() {
     });
 
     test('saves the pass reason to one target for a single pass', () async {
-      final s = _setup([discoveryCampaign('k1')]);
+      final s = _setup([discoveryStore('s1')]);
       await s.container.read(creatorDiscoveryViewModelProvider.future);
       await s.vm.decide(_state(s.container).remaining.first, SwipeOutcome.pass);
 
       await s.vm.savePassReason(_state(s.container).toast!, PassReason.region);
 
-      expect(s.repo.reasons.map((r) => r.target), [
-        const DiscoveryTarget.campaign('k1'),
-      ]);
+      expect(s.repo.reasons.map((r) => r.target), [_s1]);
     });
 
     test('the deck follows the pairing of the original list', () async {
@@ -237,10 +234,10 @@ void main() {
   });
 
   group('store detail result', () {
-    List<DiscoveryCard> cards() => [
+    List<StoreCard> cards() => [
       discoveryStore('s1'),
       discoveryStore('s2', name: '둘째 식당'),
-      discoveryCampaign('k1'),
+      discoveryStore('s3'),
     ];
 
     test('turns a pair into a single card after applying from the store '
@@ -255,7 +252,7 @@ void main() {
       expect(state.done, {_s1});
       // 짝은 남은 가게의 한 장 카드가 되어 그 자리에 남는다.
       final item = state.deckItems.first as SingleCard;
-      expect((item.card as StoreCard).store.id, 's2');
+      expect(item.card.store.id, 's2');
       // 지원은 서버의 결정 기록에 없어서 되돌리기를 끈다. 결정(넘김)은 하나도 가지 않았다.
       expect(state.lastWasApply, isTrue);
       expect(state.canUndo, isFalse);
@@ -274,7 +271,7 @@ void main() {
       final state = _state(s.container);
       expect(state.done, {_s2});
       final item = state.deckItems.first as SingleCard;
-      expect((item.card as StoreCard).store.id, 's1');
+      expect(item.card.store.id, 's1');
     });
 
     test(

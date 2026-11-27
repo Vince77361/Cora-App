@@ -165,13 +165,6 @@ abstract final class AppRoutes {
   /// 07에서 06을 열 때 `extra`로 넘긴다. 06에서 수락하면 07을 새로 쌓지 않고 07로 돌아간다.
   static const fromProgress = 'fromProgress';
 
-  /// 캠페인 상세(D1). 크리에이터의 08·03 카드를 누르면 열린다.
-  static String creatorCampaign(String campaignId) =>
-      '/creator/campaigns/${Uri.encodeComponent(campaignId)}';
-
-  /// [creatorCampaign]의 라우트 패턴.
-  static const creatorCampaignPattern = '/creator/campaigns/:id';
-
   /// 진행 단계(07). 브랜드와 크리에이터 모두 브랜드 협업 [collaborationId]의 여섯 단계를 여기서 본다.
   static String collaborationProgress(String collaborationId) =>
       '/collaborations/${Uri.encodeComponent(collaborationId)}/progress';

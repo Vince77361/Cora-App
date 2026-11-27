@@ -2,10 +2,9 @@ import 'package:cora_api/api.dart' as api;
 
 import '../../../core/network/api_error.dart';
 import '../../../core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
-import '../../principles/domain/principles.dart' show FeeBand, ProductTrialDays;
+import '../../principles/domain/principles.dart' show FeeBand;
 import '../../store_browse/data/api_store_browse_repository.dart'
     show summaryFromWire;
-import '../domain/campaign_detail.dart';
 import '../domain/discovery_card.dart';
 import '../domain/discovery_repository.dart';
 import '../domain/discovery_target.dart';
@@ -18,12 +17,10 @@ import '../domain/reward_proposal.dart';
 class ApiDiscoveryRepository implements DiscoveryRepository {
   ApiDiscoveryRepository(api.ApiClient client)
     : _recommendations = api.RecommendationsApi(client),
-      _discovery = api.DiscoveryApi(client),
-      _details = api.CardDetailsApi(client);
+      _discovery = api.DiscoveryApi(client);
 
   final api.RecommendationsApi _recommendations;
   final api.DiscoveryApi _discovery;
-  final api.CardDetailsApi _details;
 
   @override
   Future<({int total, List<CreatorCard> cards})> fetchCreatorCards() =>
@@ -37,49 +34,19 @@ class ApiDiscoveryRepository implements DiscoveryRepository {
       });
 
   @override
-  Future<({int total, List<DiscoveryCard> cards})> fetchCampaignCards() =>
+  Future<({int total, List<StoreCard> cards})> fetchCampaignCards() =>
       _guard(() async {
         final model = await _recommendations.listCampaignRecommendations();
         if (model == null) throw const DiscoveryFailure();
-        return (
-          total: model.total,
-          cards: [for (final c in model.cards) _discoveryCard(c)],
-        );
-      });
-
-  @override
-  Future<CampaignDetail> fetchCampaignDetail(String campaignId) =>
-      _guard(() async {
-        final m = await _details.getCampaignDetail(campaignId);
-        if (m == null) throw const DiscoveryFailure();
-        return CampaignDetail(
-          campaignId: m.campaignId,
-          brandName: m.brandName,
-          brandTagline: m.brandTagline,
-          headline: m.headline,
-          fee: m.fee,
-          productProvided: m.productProvided,
-          photoUrl: m.photoUrl,
-          tags: List.unmodifiable(m.tags),
-          reasons: [for (final r in m.reasons) _reason(r)],
-          startFrom: m.startFrom,
-          trialDays: switch (m.trialDays) {
-            api.ProductTrialDays.D3 => ProductTrialDays.d3,
-            api.ProductTrialDays.D7 => ProductTrialDays.d7,
-            api.ProductTrialDays.D14 => ProductTrialDays.d14,
-            _ => ProductTrialDays.any,
-          },
-          mustInclude: List.unmodifiable(m.mustInclude),
-          notRequired: [
-            for (final r in m.notRequired)
-              switch (r) {
-                api.NotRequired.FACE => NotRequiredItem.face,
-                api.NotRequired.FIXED_LINES => NotRequiredItem.fixedLines,
-                _ => NotRequiredItem.scriptReading,
-              },
-          ],
-          overlapCount: m.overlapCount,
-        );
+        // 서버는 통합 2 전까지 캠페인 카드를 같은 목록에 섞어 준다. 앱에는 캠페인 화면이 없으니 가게 카드만
+        // 남기고, 전체 수도 남긴 카드로 센다(서버 수에는 캠페인이 섞여 있어 그대로 쓰면 08의 `n / 전체`와
+        // 빈 화면 판단이 틀린다).
+        final cards = [
+          for (final c in model.cards)
+            if (c.kind == api.CampaignListCardKind.STORE && c.store != null)
+              _storeCard(c, c.store!),
+        ];
+        return (total: cards.length, cards: cards);
       });
 
   @override
@@ -232,31 +199,19 @@ class ApiDiscoveryRepository implements DiscoveryRepository {
     theyLikedMe: m.theyLikedMe,
   );
 
-  static DiscoveryCard _discoveryCard(api.CampaignListCardModel m) {
-    if (m.kind == api.CampaignListCardKind.STORE && m.store != null) {
-      return StoreCard(
-        store: summaryFromWire(m.store!),
-        headline: m.headline,
-        rewardLine: m.rewardLine,
-        otherSido: m.otherSido,
-        // 서버는 가게 카드에 사진을 따로 싣지 않고 가게의 대표 사진을 쓴다.
-        photoUrl: m.photoUrl ?? m.store!.coverPhotoUrl,
-        tags: List.unmodifiable(m.tags),
-        reasons: [for (final r in m.reasons) _reason(r)],
-      );
-    }
-    return CampaignCard(
-      campaignId: m.campaignId ?? '',
-      brandName: m.brandName ?? '',
-      brandTagline: m.brandTagline,
-      headline: m.headline,
-      fee: m.fee ?? 0,
-      productProvided: m.productProvided ?? false,
-      photoUrl: m.photoUrl,
-      tags: List.unmodifiable(m.tags),
-      reasons: [for (final r in m.reasons) _reason(r)],
-    );
-  }
+  static StoreCard _storeCard(
+    api.CampaignListCardModel m,
+    api.StoreSummaryModel store,
+  ) => StoreCard(
+    store: summaryFromWire(store),
+    headline: m.headline,
+    rewardLine: m.rewardLine,
+    otherSido: m.otherSido,
+    // 서버는 가게 카드에 사진을 따로 싣지 않고 가게의 대표 사진을 쓴다.
+    photoUrl: m.photoUrl ?? store.coverPhotoUrl,
+    tags: List.unmodifiable(m.tags),
+    reasons: [for (final r in m.reasons) _reason(r)],
+  );
 
   static MatchReason _reason(api.MatchReason r) => switch (r) {
     api.MatchReason.FIELD => MatchReason.field,

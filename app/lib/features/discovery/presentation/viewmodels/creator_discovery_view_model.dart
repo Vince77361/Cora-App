@@ -22,15 +22,13 @@ final creatorDiscoveryViewModelProvider =
       CreatorDiscoveryState
     >(CreatorDiscoveryViewModel.new);
 
-enum CreatorToastKind { pass, like, hold, match, applied, notice }
+enum CreatorToastKind { pass, applied, notice }
 
 /// 카드 위에 3초 뜨는 알림 문구 하나. [serial]이 바뀌면 새 알림이다(3초를 다시 센다).
 class CreatorToast {
   const CreatorToast({
     required this.kind,
     required this.serial,
-    this.brandName,
-    this.collaborationId,
     this.target,
     this.pairTarget,
     this.message,
@@ -39,13 +37,7 @@ class CreatorToast {
   final CreatorToastKind kind;
   final int serial;
 
-  /// 서로 관심이 닿은 브랜드의 이름(`match`).
-  final String? brandName;
-
-  /// 서로 관심이 닿아 생긴 협업(`match`).
-  final String? collaborationId;
-
-  /// 넘긴 대상(`pass`). `이유 남기기`가 이 대상에 이유를 남긴다. 캠페인과 가게 모두 올 수 있다.
+  /// 넘긴 대상(`pass`). `이유 남기기`가 이 대상에 이유를 남긴다.
   final DiscoveryTarget? target;
 
   /// 짝 카드를 넘겼을 때 [target] 옆의 둘째 가게(`pass`). `이유 남기기`가 둘 모두에 이유를 남긴다.
@@ -73,7 +65,7 @@ class CreatorDiscoveryState {
   final int total;
 
   /// 불러온 카드를 추천 순서대로. 이 세션에서 결정한 카드도 남아 있다.
-  final List<DiscoveryCard> loaded;
+  final List<StoreCard> loaded;
 
   /// 협업 원칙을 아직 정하지 않았다(화면 위 띠를 보인다). 원칙을 읽지 못한 경우는 false다.
   final bool principlesMissing;
@@ -91,7 +83,7 @@ class CreatorDiscoveryState {
   final List<DiscoveryTarget>? lastPair;
 
   /// 아직 결정하지 않은 카드(덱에 넘기는 목록).
-  List<DiscoveryCard> get remaining => [
+  List<StoreCard> get remaining => [
     for (final c in loaded)
       if (!done.contains(c.target)) c,
   ];
@@ -106,12 +98,12 @@ class CreatorDiscoveryState {
   bool get canUndo => decided > 0 && !lastWasApply;
 
   /// [card]의 `{n} / {total}`에서 n. 불러오기 전에 이미 결정한 카드 수를 앞에 더한다.
-  int positionOf(DiscoveryCard card) =>
+  int positionOf(StoreCard card) =>
       (total - loaded.length) + loaded.indexOf(card) + 1;
 
   CreatorDiscoveryState copyWith({
     int? total,
-    List<DiscoveryCard>? loaded,
+    List<StoreCard>? loaded,
     bool? principlesMissing,
     Set<DiscoveryTarget>? done,
     CreatorToast? toast,
@@ -156,78 +148,49 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
 
   CreatorToast _toast(
     CreatorToastKind kind, {
-    String? brandName,
-    String? collaborationId,
     DiscoveryTarget? target,
     DiscoveryTarget? pairTarget,
     String? message,
   }) => CreatorToast(
     kind: kind,
     serial: ++_serial,
-    brandName: brandName,
-    collaborationId: collaborationId,
     target: target,
     pairTarget: pairTarget,
     message: message,
   );
 
-  /// [card]에 결정을 보낸다. 성공하면 그 카드는 덱에서 빠지고 알림 문구가 뜬다. 실패하면 던지고
+  /// 가게 카드 한 장에 결정을 보낸다. 성공하면 그 카드는 덱에서 빠지고 알림 문구가 뜬다. 실패하면 던지고
   /// 아무것도 바꾸지 않는다(덱이 카드를 제자리로 돌려놓는다). 안내는 부른 쪽이 한다.
   ///
   /// 가게 카드는 오른쪽(지원)과 넘김만 있다. 오른쪽은 가게 흐름의 `조건 그대로 지원`과 같은 호출이고,
   /// 이미 지원했거나 오퍼가 온 가게(서버 409)는 이미 된 일로 보고 카드를 치운다.
   /// 가게에는 보류가 없어서 보내지 않고 아무것도 하지 않는다.
-  Future<void> decide(DiscoveryCard card, SwipeOutcome outcome) async {
-    // D1이 목록을 읽기 전에 결정을 보낼 수 있다(03에서 D1로 온 경우).
+  Future<void> decide(StoreCard card, SwipeOutcome outcome) async {
     final current = state.value ?? await future;
     if (current.done.contains(card.target)) return;
-    final repo = ref.read(discoveryRepositoryProvider);
     final target = card.target;
     final CreatorToast toast;
-    String? collaborationId;
-    switch (card) {
-      case StoreCard():
-        switch (outcome) {
-          case SwipeOutcome.hold:
-            return;
-          case SwipeOutcome.like:
-            var alreadyApplied = false;
-            try {
-              await ref
-                  .read(storeBrowseRepositoryProvider)
-                  .apply(card.store.id);
-            } on StoreBrowseFailure catch (error) {
-              if (!error.conflict) rethrow;
-              alreadyApplied = true;
-            }
-            // 409는 이미 지원했거나 오퍼가 온 상태다. 지원했다고 말하지 않고 카드만 치운다.
-            toast = alreadyApplied
-                ? _toast(
-                    CreatorToastKind.notice,
-                    message: CreatorDiscoveryTexts.alreadyAppliedToast,
-                  )
-                : _toast(CreatorToastKind.applied);
-          case SwipeOutcome.pass:
-            await repo.decide(target, outcome);
-            toast = _toast(CreatorToastKind.pass, target: target);
+    switch (outcome) {
+      case SwipeOutcome.hold:
+        return;
+      case SwipeOutcome.like:
+        var alreadyApplied = false;
+        try {
+          await ref.read(storeBrowseRepositoryProvider).apply(card.store.id);
+        } on StoreBrowseFailure catch (error) {
+          if (!error.conflict) rethrow;
+          alreadyApplied = true;
         }
-      case CampaignCard():
-        final result = await repo.decide(target, outcome);
-        collaborationId = result.collaborationId;
-        toast = result.matched && outcome == SwipeOutcome.like
+        // 409는 이미 지원했거나 오퍼가 온 상태다. 지원했다고 말하지 않고 카드만 치운다.
+        toast = alreadyApplied
             ? _toast(
-                CreatorToastKind.match,
-                brandName: card.brandName,
-                collaborationId: collaborationId,
+                CreatorToastKind.notice,
+                message: CreatorDiscoveryTexts.alreadyAppliedToast,
               )
-            : switch (outcome) {
-                SwipeOutcome.pass => _toast(
-                  CreatorToastKind.pass,
-                  target: target,
-                ),
-                SwipeOutcome.like => _toast(CreatorToastKind.like),
-                SwipeOutcome.hold => _toast(CreatorToastKind.hold),
-              };
+            : _toast(CreatorToastKind.applied);
+      case SwipeOutcome.pass:
+        await ref.read(discoveryRepositoryProvider).decide(target, outcome);
+        toast = _toast(CreatorToastKind.pass, target: target);
     }
     if (!ref.mounted) return;
     final latest = state.value ?? current;
@@ -235,7 +198,7 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
       latest.copyWith(
         done: {...latest.done, target},
         toast: toast,
-        lastWasApply: card is StoreCard && outcome == SwipeOutcome.like,
+        lastWasApply: outcome == SwipeOutcome.like,
         clearLastPair: true,
       ),
     );

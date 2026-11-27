@@ -5,34 +5,28 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_discovery_repository.dart';
 
-/// 덱 항목을 `s1+s2`, `s3`, `c1`처럼 읽기 쉬운 글로 바꾼다.
+/// 덱 항목을 `s1+s2`, `s3`처럼 읽기 쉬운 글로 바꾼다.
 String _show(CreatorDeckItem item) => switch (item) {
   StorePair(:final first, :final second) =>
     '${first.store.id}+${second.store.id}',
-  SingleCard(:final card) => switch (card) {
-    StoreCard() => card.store.id,
-    CampaignCard() => card.campaignId,
-  },
+  SingleCard(:final card) => card.store.id,
 };
 
 List<String> _shownAll(List<CreatorDeckItem> items) =>
     items.map(_show).toList();
 
 void main() {
-  test('pairs store cards in order and leaves campaigns alone', () {
-    final cards = <DiscoveryCard>[
+  test('pairs store cards in order', () {
+    final cards = <StoreCard>[
       discoveryStore('s1'),
-      discoveryCampaign('c1'),
       discoveryStore('s2'),
       discoveryStore('s3'),
-      discoveryCampaign('c2'),
       discoveryStore('s4'),
     ];
 
     final items = pairStores(cards, const {});
 
-    // 짝은 첫 번째 가게의 자리에 놓이고, 캠페인은 그대로다.
-    expect(_shownAll(items), ['s1+s2', 'c1', 's3+s4', 'c2']);
+    expect(_shownAll(items), ['s1+s2', 's3+s4']);
   });
 
   test('keeps an odd last store as a single card', () {
@@ -67,30 +61,20 @@ void main() {
 
   test('drops a pair when both stores are finished', () {
     final items = pairStores(
-      [discoveryStore('s1'), discoveryStore('s2'), discoveryCampaign('c1')],
+      [discoveryStore('s1'), discoveryStore('s2'), discoveryStore('s3')],
       {const DiscoveryTarget.store('s1'), const DiscoveryTarget.store('s2')},
     );
 
-    expect(_shownAll(items), ['c1']);
-  });
-
-  test('drops finished campaigns too', () {
-    final items = pairStores(
-      [discoveryCampaign('c1'), discoveryCampaign('c2')],
-      {const DiscoveryTarget.campaign('c1')},
-    );
-
-    expect(_shownAll(items), ['c2']);
+    expect(_shownAll(items), ['s3']);
   });
 
   test('is stable for the same input', () {
-    final cards = <DiscoveryCard>[
+    final cards = <StoreCard>[
       discoveryStore('s1'),
-      discoveryCampaign('c1'),
       discoveryStore('s2'),
       discoveryStore('s3'),
     ];
-    final done = {const DiscoveryTarget.campaign('zzz')};
+    final done = {const DiscoveryTarget.store('zzz')};
 
     expect(
       _shownAll(pairStores(cards, done)),
@@ -99,7 +83,6 @@ void main() {
     // 입력 목록을 바꾸지 않는다.
     expect(cards.map((c) => c.target).toList(), [
       const DiscoveryTarget.store('s1'),
-      const DiscoveryTarget.campaign('c1'),
       const DiscoveryTarget.store('s2'),
       const DiscoveryTarget.store('s3'),
     ]);

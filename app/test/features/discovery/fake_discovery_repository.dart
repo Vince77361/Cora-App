@@ -1,15 +1,13 @@
 import 'dart:async';
 
 import 'package:cora/core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
-import 'package:cora/features/discovery/domain/campaign_detail.dart';
 import 'package:cora/features/discovery/domain/discovery_card.dart';
 import 'package:cora/features/discovery/domain/discovery_repository.dart';
 import 'package:cora/features/discovery/domain/discovery_target.dart';
 import 'package:cora/features/discovery/domain/featured_post_ref.dart';
 import 'package:cora/features/discovery/domain/pass_reason.dart';
 import 'package:cora/features/discovery/domain/reward_proposal.dart';
-import 'package:cora/features/principles/domain/principles.dart'
-    show FeeBand, ProductTrialDays;
+import 'package:cora/features/principles/domain/principles.dart' show FeeBand;
 import 'package:cora/features/store_browse/domain/store_summary.dart';
 
 import '../store_browse/fake_store_browse_repository.dart' show ramenStore;
@@ -19,7 +17,7 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   FakeDiscoveryRepository({
     List<CreatorCard>? cards,
     int? total,
-    List<DiscoveryCard>? campaignCards,
+    List<StoreCard>? campaignCards,
     int? campaignTotal,
   }) : cards = cards ?? [],
        total = total ?? (cards?.length ?? 0),
@@ -30,14 +28,10 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   List<CreatorCard> cards;
   int total;
 
-  /// 서버가 주는 크리에이터용(08) 아직 결정하지 않은 카드와 오늘 전체 수.
-  List<DiscoveryCard> campaignCards;
+  /// 서버가 주는 크리에이터용(08) 아직 결정하지 않은 가게 카드와 오늘 전체 수.
+  List<StoreCard> campaignCards;
   int campaignTotal;
 
-  /// D1 상세. 캠페인 id별.
-  final details = <String, CampaignDetail>{};
-  bool failDetail = false;
-  int detailCalls = 0;
   int campaignFetchCalls = 0;
   bool failCampaignFetch = false;
 
@@ -92,7 +86,7 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   }
 
   @override
-  Future<({int total, List<DiscoveryCard> cards})> fetchCampaignCards() async {
+  Future<({int total, List<StoreCard> cards})> fetchCampaignCards() async {
     campaignFetchCalls++;
     if (failCampaignFetch) throw const DiscoveryFailure();
     // 결정한 카드는 서버 목록에서 빠진다.
@@ -104,14 +98,6 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
           if (!decided.contains(c.target)) c,
       ],
     );
-  }
-
-  @override
-  Future<CampaignDetail> fetchCampaignDetail(String campaignId) async {
-    detailCalls++;
-    final detail = details[campaignId];
-    if (failDetail || detail == null) throw const DiscoveryFailure();
-    return detail;
   }
 
   @override
@@ -202,25 +188,6 @@ class DiscoveryTargetStub {
   DiscoveryTarget get target => DiscoveryTarget.creator(id);
 }
 
-CampaignCard discoveryCampaign(
-  String id, {
-  String brand = '모아 스튜디오',
-  String headline = '나만의 아침 루틴 속 작은 포인트',
-  int fee = 300000,
-  bool productProvided = true,
-  List<String> tags = const ['얼굴출연없음', '대본낭독없음'],
-  List<MatchReason> reasons = const [MatchReason.field, MatchReason.fee],
-}) => CampaignCard(
-  campaignId: id,
-  brandName: brand,
-  brandTagline: '느린 결 일상의 주얼리',
-  headline: headline,
-  fee: fee,
-  productProvided: productProvided,
-  tags: tags,
-  reasons: reasons,
-);
-
 StoreCard discoveryStore(
   String id, {
   String name = '한그릇 라멘',
@@ -236,33 +203,50 @@ StoreCard discoveryStore(
   tags: const ['소상공인', '팔로워무관'],
 );
 
-CampaignDetail campaignDetail(
-  String id, {
-  List<MatchReason> reasons = const [
-    MatchReason.field,
-    MatchReason.script,
-    MatchReason.fee,
-  ],
-  List<String> mustInclude = const ['소재 정보', '광고 표시', '제품명 정확히'],
-  List<NotRequiredItem> notRequired = const [
-    NotRequiredItem.face,
-    NotRequiredItem.fixedLines,
-    NotRequiredItem.scriptReading,
-  ],
-  ProductTrialDays trialDays = ProductTrialDays.d7,
-  bool productProvided = true,
-}) => CampaignDetail(
-  campaignId: id,
-  brandName: '모아 스튜디오',
-  brandTagline: '느린 결 일상의 주얼리',
-  headline: '나만의 아침 루틴 속 작은 포인트',
-  fee: 300000,
-  productProvided: productProvided,
-  tags: const ['얼굴출연없음'],
-  reasons: reasons,
-  startFrom: DateTime(2026, 11, 16),
-  trialDays: trialDays,
-  mustInclude: mustInclude,
-  notRequired: notRequired,
-  overlapCount: reasons.length,
-);
+/// 서버 `listCampaignRecommendations`의 가게 카드 한 장(JSON). 생성 클라이언트를 거쳐 읽는 시험에 쓴다.
+Map<String, Object?> serverStoreCard(String id, {String name = '한그릇 라멘'}) => {
+  'kind': 'STORE',
+  'headline': '진한 국물을 12시간 끓이는 작은 라멘집이에요.',
+  'rewardLine': '식사권 + 조회수 수당',
+  'otherSido': null,
+  'photoUrl': null,
+  'reasons': <String>[],
+  'tags': ['소상공인', '팔로워무관'],
+  'store': {
+    'id': id,
+    'name': name,
+    'industry': 'FOOD_CAFE',
+    'category': '라멘집',
+    'neighborhood': '성수동',
+    'regionSido': '서울특별시',
+    'regionSigungu': '성동구',
+    'coverPhotoUrl': null,
+    'defaultTerms': {
+      'format': 'REELS',
+      'pieces': 1,
+      'fixedCash': 0,
+      'maxCashBurden': 60000,
+      'settlementMethod': 'PER_VIEW',
+      'usageRights': 'STORE_REPOST_3M',
+      'viewRatePerThousand': 2000,
+      'perViewCap': 60000,
+      'voucherName': '식사권',
+      'voucherValue': 40000,
+      'voucherPeople': 2,
+    },
+  },
+};
+
+/// 서버가 통합 2 전까지 같은 목록에 섞어 내려 주는 캠페인 카드 한 장(JSON). 앱은 읽을 때 버린다.
+Map<String, Object?> serverCampaignCard(String id, {String brand = '느린 결'}) => {
+  'kind': 'CAMPAIGN',
+  'campaignId': id,
+  'brandName': brand,
+  'brandTagline': '일상의 주얼리',
+  'headline': '아침 루틴',
+  'fee': 300000,
+  'productProvided': true,
+  'photoUrl': null,
+  'reasons': ['FEE'],
+  'tags': ['릴스'],
+};

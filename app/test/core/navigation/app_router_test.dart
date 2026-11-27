@@ -765,7 +765,6 @@ void main() {
           '/creator/profile/setup',
           '/creator/principles',
           '/creator',
-          '/creator/campaigns/:id',
           '/creator/stores/:id',
           '/creator/offers',
           '/profile',

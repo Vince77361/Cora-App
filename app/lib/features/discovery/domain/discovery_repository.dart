@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
-import 'campaign_detail.dart';
 import 'discovery_card.dart';
 import 'discovery_target.dart';
 import 'pass_reason.dart';
@@ -21,11 +20,9 @@ abstract class DiscoveryRepository {
   /// [cards]는 아직 결정하지 않은 것이다.
   Future<({int total, List<CreatorCard> cards})> fetchCreatorCards();
 
-  /// 오늘 크리에이터에게 보일 캠페인·가게 카드(08).
-  Future<({int total, List<DiscoveryCard> cards})> fetchCampaignCards();
-
-  /// D1 캠페인 상세. 보이지 않거나 내가 넘긴 캠페인은 [DiscoveryFailure]다(서버가 404로 답한다).
-  Future<CampaignDetail> fetchCampaignDetail(String campaignId);
+  /// 오늘 크리에이터에게 보일 가게 카드(08). 서버가 섞어 주는 캠페인 카드는 버리고, [total]도 남긴 가게
+  /// 카드만 센다.
+  Future<({int total, List<StoreCard> cards})> fetchCampaignCards();
 
   /// 관심·넘김·보류를 보낸다. [note]는 관심에 붙이는 글, [proposal]은 브랜드의 보상 제안이다.
   /// 실패하면 [DiscoveryFailure].

@@ -108,14 +108,12 @@ class _InterestsPageState extends ConsumerState<InterestsPage> {
   }
 
   Future<void> _openCard(InterestCard card) async {
-    if (card.state == InterestState.held) {
-      final outcome = await showHoldSheet(context);
-      if (outcome == null || !mounted) return;
-      await _decideHeld(card, outcome);
-      return;
-    }
-    await context.push(AppRoutes.creatorCampaign(card.id));
-    await _refreshAfterReturn();
+    // 보낸 관심·서로 관심 카드가 열던 캠페인 상세(D1)는 지웠다. 03을 가게 흐름으로 새로 만들 때까지 그
+    // 카드의 누름은 아무것도 하지 않는다.
+    if (card.state != InterestState.held) return;
+    final outcome = await showHoldSheet(context);
+    if (outcome == null || !mounted) return;
+    await _decideHeld(card, outcome);
   }
 
   /// 상세·06에서 돌아오면 그 사이 바뀐 결정(서로 관심 등)이 03에 보이도록 목록을 다시 읽는다. 받은 제안도 다시

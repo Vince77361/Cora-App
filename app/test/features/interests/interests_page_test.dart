@@ -182,21 +182,6 @@ void main() {
     expect(find.text('저장은 나만 보고, 하트는 상대에게 전해져요.'), findsOneWidget);
   });
 
-  testWidgets('the creator side opens the campaign for a sent-heart card', (
-    tester,
-  ) async {
-    final env = await _pump(
-      tester,
-      FakeInterestsRepository(cards: [campaignCard('k1', name: '모아 스튜디오')]),
-      query: 'tab=sent',
-    );
-
-    await tester.tap(find.text('모아 스튜디오'));
-    await tester.pumpAndSettle();
-
-    expect(env.opened, ['/creator/campaigns/k1']);
-  });
-
   group('the match query', () {
     testWidgets('the creator side opens the same sheet', (tester) async {
       final repo = FakeInterestsRepository(

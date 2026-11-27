@@ -18,8 +18,6 @@ import '../../features/collaboration/presentation/pages/submit_link_page.dart';
 import '../../features/collaboration/presentation/pages/voucher_page.dart';
 import '../../features/creator_profile/presentation/pages/creator_profile_setup_page.dart';
 import '../../features/dev/presentation/pages/motion_gallery_page.dart';
-import '../../features/discovery/domain/discovery_card.dart';
-import '../../features/discovery/presentation/pages/campaign_detail_page.dart';
 import '../../features/discovery/presentation/pages/creator_discovery_page.dart';
 import '../../features/keep/presentation/pages/keep_list_page.dart';
 import '../../features/keep/presentation/pages/profile_menu_page.dart';
@@ -524,19 +522,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.creator,
         pageBuilder: (context, state) =>
             _entryPage(state, const CreatorDiscoveryPage()),
-      ),
-      // 캠페인 상세(D1). 08의 카드를 누르면 사진이 이어지며 열린다. 카드는 `extra`로 받는다.
-      GoRoute(
-        path: AppRoutes.creatorCampaignPattern,
-        pageBuilder: (context, state) => CoraTransitions.push(
-          CampaignDetailPage(
-            campaignId: state.pathParameters['id']!,
-            card: state.extra is CampaignCard
-                ? state.extra! as CampaignCard
-                : null,
-          ),
-          key: state.pageKey,
-        ),
       ),
       GoRoute(
         path: AppRoutes.creatorProfileSetup,

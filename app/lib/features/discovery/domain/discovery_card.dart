@@ -60,62 +60,8 @@ class CreatorCard {
   int get hashCode => creatorId.hashCode;
 }
 
-/// 크리에이터가 넘겨 보는 카드(08). 캠페인 카드와 가게 카드가 있다.
-sealed class DiscoveryCard {
-  const DiscoveryCard();
-
-  String get headline;
-  String? get photoUrl;
-  List<String> get tags;
-  List<MatchReason> get reasons;
-
-  /// 이 카드에 결정을 보낼 때의 대상.
-  DiscoveryTarget get target;
-}
-
-/// 브랜드의 캠페인 카드.
-class CampaignCard extends DiscoveryCard {
-  const CampaignCard({
-    required this.campaignId,
-    required this.brandName,
-    required this.headline,
-    required this.fee,
-    required this.productProvided,
-    this.brandTagline,
-    this.photoUrl,
-    this.tags = const [],
-    this.reasons = const [],
-  });
-
-  final String campaignId;
-  final String brandName;
-  final String? brandTagline;
-  @override
-  final String headline;
-
-  @override
-  DiscoveryTarget get target => DiscoveryTarget.campaign(campaignId);
-
-  /// 제작비(원).
-  final int fee;
-  final bool productProvided;
-  @override
-  final String? photoUrl;
-  @override
-  final List<String> tags;
-  @override
-  final List<MatchReason> reasons;
-
-  @override
-  bool operator ==(Object other) =>
-      other is CampaignCard && other.campaignId == campaignId;
-
-  @override
-  int get hashCode => campaignId.hashCode;
-}
-
-/// 가게의 모집 카드.
-class StoreCard extends DiscoveryCard {
+/// 크리에이터가 넘겨 보는 가게의 모집 카드(08).
+class StoreCard {
   const StoreCard({
     required this.store,
     required this.headline,
@@ -127,10 +73,9 @@ class StoreCard extends DiscoveryCard {
   });
 
   final StoreSummary store;
-  @override
   final String headline;
 
-  @override
+  /// 이 카드에 결정을 보낼 때의 대상.
   DiscoveryTarget get target => DiscoveryTarget.store(store.id);
 
   /// 보상 줄(`식사권 + 조회수 수당`). 없으면 null.
@@ -138,11 +83,8 @@ class StoreCard extends DiscoveryCard {
 
   /// 내 지역이 아닌 가게일 때 그 시·도.
   final String? otherSido;
-  @override
   final String? photoUrl;
-  @override
   final List<String> tags;
-  @override
   final List<MatchReason> reasons;
 
   @override
