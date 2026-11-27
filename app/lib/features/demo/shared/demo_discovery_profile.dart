@@ -96,11 +96,18 @@ class DemoPost {
     required this.asset,
     required this.source,
     required this.caption,
+    this.x = 50,
+    this.y = 50,
   });
 
   final String asset;
   final FeaturedPostSource source;
   final String caption;
+
+  /// 사진 칸의 기준점(`object-position: x% y%`). 시연 사진이 몇 장뿐이라 한 사람의 게시물이 같은 사진을 쓸 때
+  /// 다른 부분이 보이게 옮긴다.
+  final double x;
+  final double y;
 
   /// 실제 앱의 대표 게시물 격자(`FeaturedPostGrid`)에 넘기는 모양. 시연 사진은 앱 자산이라 주소 대신
   /// 미리보기 바이트([bytes])로 그린다(사진첩 초안과 같은 길).
@@ -220,8 +227,8 @@ Future<Uint8List> demoAssetBytes(String asset) => _bytes.putIfAbsent(
       }),
 );
 
-/// 사장님이 보는 크리에이터 프로필에 보일 사람(시연 자료). 시연 화면에 이미 있는 값만 채우고, 값이 없는 칸은
-/// 실제 앱의 빈 모양을 따른다(소개는 `아직 소개가 없어요.`, 지역·꼬리표·게시물·블로그는 칸을 그리지 않는다).
+/// 사장님이 보는 크리에이터 프로필에 보일 사람(시연 자료). 값이 없는 칸은 실제 앱의 빈 모양을 따른다(사진은 빈 원,
+/// 소개는 `아직 소개가 없어요.`, 지역·꼬리표·게시물·블로그는 칸을 그리지 않는다). 지금 시연 자료는 모두 채워져 있다.
 class DemoCreator {
   const DemoCreator({
     required this.name,
@@ -231,7 +238,9 @@ class DemoCreator {
     this.photoY = 25,
     this.focus,
     this.followers,
+    this.nationwide = false,
     this.sido,
+    this.sigungu,
     this.tags = const [],
     this.bio,
     this.posts = const [],
@@ -249,7 +258,11 @@ class DemoCreator {
   /// 분야와 팔로워(`{분야} · 팔로워 {n}` 줄, 실제 앱 `creatorInfoLine`).
   final String? focus;
   final int? followers;
+
+  /// 활동 지역(실제 앱 `CreatorPublicProfileText.region`의 값). 전국이면 시·도·구·군은 보지 않는다.
+  final bool nationwide;
   final String? sido;
+  final String? sigungu;
   final List<String> tags;
   final String? bio;
   final List<DemoPost> posts;
@@ -280,23 +293,125 @@ abstract final class DemoCreators {
     hasBlog: true,
   );
 
-  /// 사장님 화면(A9·G2·B1)에 나오는 다른 크리에이터. 이름·사진·분야·팔로워는 그 화면들의 글에서 옮겼다.
+  /// 사장님 화면(A9·G2·B1)에 나오는 다른 크리에이터(시연 자료, 실제 사람이 아니다). 사장님이 누르면 빈 칸 없이
+  /// 프로필이 보이도록 모든 칸을 채웠다. 값은 다른 시연 화면의 글과 맞춘다:
+  /// - 이름·사진·분야·팔로워는 A9 줄과 G2 카드, @아이디는 C1 외부 리스트(`NDirectory`)의 것이다.
+  /// - 꼬리표는 G1 브랜드 탐색 카드의 것(하루 한 컵·서윤의 작은 취향)이고, 지역은 G2의 거리(걸어서 8분, 지하철
+  ///   2정거장)와 맞춘다. 면치기 일기는 전국 라멘 리뷰라 `전국`을 보인다.
+  /// - 사진이 없는 성수 한 끼·면치기 일기는 A9에서 글자 동그라미라 프로필도 실제 앱처럼 빈 원으로 둔다. 대표
+  ///   게시물은 이미 있는 그림(라멘)만 쓰고, 한그릇 라멘과의 협업처럼 읽히지 않게 가게 이름을 적지 않는다.
+  /// - 소개는 100자 안이고 연락처·주소를 넣지 않는다(실제 앱 소개 칸의 약속).
   static const others = [
     DemoCreator(
       name: '하루 한 컵',
+      handle: 'onecup.day',
       asset: DemoImages.onecup,
       focus: '리빙 릴스',
       followers: 640,
+      sido: '서울특별시',
+      sigungu: '성동구',
+      tags: ['리빙', '아침루틴'],
+      bio: '잔 하나로 바뀌는 아침 식탁을 담아요. 카페·식당의 김 오르는 순간을 슬로모션으로 찍는 걸 좋아해요.',
+      posts: [
+        DemoPost(
+          asset: DemoImages.onecup,
+          source: FeaturedPostSource.instagram,
+          // B1 릴스와 G1 카드의 제목과 같은 글.
+          caption: '주말 아침, 잔 하나로 바뀌는 식탁',
+          y: 25,
+        ),
+        DemoPost(
+          asset: DemoImages.onecup,
+          source: FeaturedPostSource.gallery,
+          caption: '창가 자리, 두 손으로 드는 첫 잔',
+          y: 60,
+        ),
+      ],
     ),
-    DemoCreator(name: '성수 한 끼', focus: '맛집 릴스', followers: 4800),
-    DemoCreator(name: '면치기 일기', focus: '라멘 리뷰', followers: 12000),
+    DemoCreator(
+      name: '성수 한 끼',
+      handle: 'seongsu.meal',
+      focus: '맛집 릴스',
+      followers: 4800,
+      sido: '서울특별시',
+      sigungu: '성동구',
+      tags: ['맛집', '혼밥'],
+      bio: '성수동 골목 식당을 하루 한 끼씩 찾아가 릴스로 남겨요. 메뉴판보다 첫 입 장면을 먼저 보여드려요.',
+      posts: [
+        DemoPost(
+          asset: DemoImages.ramen,
+          source: FeaturedPostSource.instagram,
+          caption: '골목 라멘집, 김 오르는 첫 입',
+          y: 45,
+        ),
+        DemoPost(
+          asset: DemoImages.ramen,
+          source: FeaturedPostSource.gallery,
+          caption: '혼밥하기 좋은 골목 한 그릇',
+          y: 85,
+        ),
+      ],
+    ),
+    DemoCreator(
+      name: '면치기 일기',
+      handle: 'noodle.diary',
+      focus: '라멘 리뷰',
+      followers: 12000,
+      nationwide: true,
+      tags: ['라멘', '솔직후기', '면치기'],
+      bio: '전국 라멘집을 찾아다니며 면치기 소리까지 담아 리뷰해요. 국물 농도와 면 굵기는 꼭 적어 둬요.',
+      posts: [
+        DemoPost(
+          asset: DemoImages.ramen,
+          source: FeaturedPostSource.instagram,
+          caption: '면치기 한 번에 담은 진한 국물',
+          y: 50,
+        ),
+        DemoPost(
+          asset: DemoImages.ramen,
+          source: FeaturedPostSource.gallery,
+          caption: '국물 위 반숙 달걀 클로즈업',
+          x: 35,
+          y: 30,
+        ),
+        DemoPost(
+          asset: DemoImages.ramen,
+          source: FeaturedPostSource.naverBlog,
+          caption: '이번 달 다녀온 라멘집 정리',
+          y: 15,
+        ),
+      ],
+      hasBlog: true,
+    ),
     DemoCreator(
       name: '서윤의 작은 취향',
+      handle: 'seoyun.taste',
       asset: DemoImages.seoyun,
       photoX: 40,
       photoY: 30,
       focus: '소품 · 데일리룩',
       followers: 8200,
+      sido: '서울특별시',
+      sigungu: '광진구',
+      tags: ['얼굴출연없음', '소품'],
+      bio: '얼굴 없이 손과 소품으로 하루의 분위기를 담아요. 조용한 오후 장면을 좋아해요.',
+      posts: [
+        DemoPost(
+          asset: DemoImages.seoyun,
+          source: FeaturedPostSource.instagram,
+          // B1 릴스와 G1 카드의 제목과 같은 글.
+          caption: '출근 전 30초, 오늘의 손목 루틴',
+          x: 40,
+          y: 30,
+        ),
+        DemoPost(
+          asset: DemoImages.seoyun,
+          source: FeaturedPostSource.gallery,
+          caption: '책상 위 작은 소품 세 가지',
+          x: 60,
+          y: 70,
+        ),
+      ],
     ),
   ];
 

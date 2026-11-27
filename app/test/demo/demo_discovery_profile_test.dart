@@ -474,15 +474,31 @@ void main() {
       expect(demoRedirectFallbacks, isEmpty);
     }
 
-    /// 시연 자료가 이름·분야·팔로워뿐인 크리에이터의 프로필. 나머지 칸은 실제 앱의 빈 모양이다.
-    Future<void> expectSparseProfile(String name, String info) async {
+    /// 사장님 화면에서 연 다른 크리에이터의 프로필. 빈 칸 없이 시연 자료([DemoCreators.others])가 모두 보인다.
+    Future<void> expectFullProfile(
+      WidgetTester tester,
+      String name,
+      String info,
+    ) async {
+      final creator = DemoCreators.byName(name);
+      expect(creator.name, name);
       expect(path(), DemoPaths.creatorProfile);
       expect(find.text(name), findsOneWidget);
+      expect(find.text('@${creator.handle}'), findsOneWidget);
       expect(find.text(info), findsOneWidget);
       expect(find.text('민의 옷장 기록'), findsNothing);
-      expect(find.text(CreatorPublicProfileText.bioEmpty), findsOneWidget);
-      expect(find.text(CreatorPublicProfileText.postsTitle), findsNothing);
-      expect(find.text(CreatorPublicProfileText.blogButton), findsNothing);
+      for (final tag in creator.tags) {
+        expect(find.text('#$tag'), findsOneWidget);
+      }
+      expect(find.text(creator.bio!), findsOneWidget);
+      expect(find.text(CreatorPublicProfileText.bioEmpty), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text(creator.posts.first.caption),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text(CreatorPublicProfileText.postsTitle), findsOneWidget);
+      expect(find.text(creator.posts.first.caption), findsOneWidget);
       expectNoStats();
       expect(demoRedirectFallbacks, isEmpty);
     }
@@ -494,7 +510,40 @@ void main() {
       // 첫 `프로필`은 성수 한 끼 줄의 것이다.
       await tester.tap(find.text('프로필').first);
       await settle(tester);
-      await expectSparseProfile('성수 한 끼', '맛집 릴스 · 팔로워 4,800');
+      expect(find.text('활동 지역 · 서울특별시 성동구'), findsOneWidget);
+      await expectFullProfile(tester, '성수 한 끼', '맛집 릴스 · 팔로워 4,800');
+    });
+
+    testWidgets('A9 second profile button opens the nationwide creator', (
+      tester,
+    ) async {
+      await open(tester, DemoRole.store, DemoPaths.storeHome);
+      // 둘째 `프로필`은 면치기 일기 줄의 것이다.
+      await tester.tap(find.text('프로필').at(1));
+      await settle(tester);
+      expect(find.text('활동 지역 · 전국'), findsOneWidget);
+      await expectFullProfile(tester, '면치기 일기', '라멘 리뷰 · 팔로워 12,000');
+      await tester.scrollUntilVisible(
+        find.text(CreatorPublicProfileText.blogNote),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text(CreatorPublicProfileText.blogButton), findsOneWidget);
+    });
+
+    test('every store-reachable creator has a complete short demo profile', () {
+      for (final c in [DemoCreators.minCloset, ...DemoCreators.others]) {
+        expect(c.handle, isNotEmpty, reason: c.name);
+        expect(c.focus, isNotEmpty, reason: c.name);
+        expect(c.followers, isNotNull, reason: c.name);
+        expect(c.nationwide || (c.sido ?? '').isNotEmpty, isTrue);
+        expect(c.tags.length, inInclusiveRange(1, 3), reason: c.name);
+        expect(c.bio!.length, lessThanOrEqualTo(100), reason: c.name);
+        // 소개에 연락처·주소를 넣지 않는다.
+        expect(c.bio, isNot(matches(RegExp(r'https?:|www\.|@|\d{3}-'))));
+        expect(c.posts.length, inInclusiveRange(2, 3), reason: c.name);
+      }
+      expect(DemoCreators.others.where((c) => c.nationwide), isNotEmpty);
     });
 
     testWidgets('the B5 creator profile shows posts and the blog button', (
@@ -542,7 +591,19 @@ void main() {
       await open(tester, DemoRole.store, DemoPaths.applicants);
       await tester.tap(find.textContaining('하루 한 컵 · '));
       await settle(tester);
-      await expectSparseProfile('하루 한 컵', '리빙 릴스 · 팔로워 640');
+      await expectFullProfile(tester, '하루 한 컵', '리빙 릴스 · 팔로워 640');
+    });
+
+    testWidgets('G2 third applicant name opens that applicant profile', (
+      tester,
+    ) async {
+      await open(tester, DemoRole.store, DemoPaths.applicants);
+      // 넘기기 두 번이면 셋째 카드(서윤의 작은 취향)다.
+      await tapText(tester, '넘기기');
+      await tapText(tester, '넘기기');
+      await tester.tap(find.textContaining('서윤의 작은 취향 · '));
+      await settle(tester);
+      await expectFullProfile(tester, '서윤의 작은 취향', '소품 · 데일리룩 · 팔로워 8,200');
     });
 
     testWidgets('G2 applicant photo opens that applicant profile', (
@@ -558,7 +619,7 @@ void main() {
         ),
       );
       await settle(tester);
-      await expectSparseProfile('하루 한 컵', '리빙 릴스 · 팔로워 640');
+      await expectFullProfile(tester, '하루 한 컵', '리빙 릴스 · 팔로워 640');
 
       // 누른 사람은 한 번만 쓴다: 다시 열면 B5와 같은 사람이다.
       demoRouter.go(DemoPaths.creatorProfile);

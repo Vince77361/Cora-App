@@ -19,7 +19,7 @@ import '../shared/demo_ui.dart';
 ///
 /// 보이는 사람은 사장님이 누른 크리에이터다([demoCreatorProfilePick], A9·G2·B1이 정한다). 내용은 모두 고정된 시연
 /// 자료([DemoCreators])다: 민의 옷장 기록은 B5 캔버스의 값과 크리에이터 쪽 대표 게시물(처음 두 개 + 블로그 한 장)을
-/// 쓰고, 다른 사람은 사장님 화면에 있는 이름·사진·분야·팔로워만 있어 나머지 칸은 실제 앱의 빈 모양이다.
+/// 쓰고, 다른 사람도 사장님 화면의 이름·분야·팔로워에 맞춰 지역·꼬리표·소개·대표 게시물을 채운 시연 자료를 쓴다.
 /// `블로그 보기`는 시연이라 열지 않는다.
 class CreatorProfilePage extends StatefulWidget {
   const CreatorProfilePage({super.key});
@@ -44,8 +44,9 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
     final c = context.colors;
     final p = _creator;
     final region = CreatorPublicProfileText.region(
-      nationwide: false,
+      nationwide: p.nationwide,
       sido: p.sido,
+      sigungu: p.sigungu,
     );
     final info = creatorInfoLine(p.focus, p.followers);
     final handle = (p.handle ?? '').trim();
@@ -273,7 +274,7 @@ class _PostTile extends StatelessWidget {
                 aspectRatio: 4 / 5,
                 child: ColoredBox(
                   color: c.photoPlaceholder,
-                  child: DemoPhoto(post.asset),
+                  child: DemoPhoto(post.asset, x: post.x, y: post.y),
                 ),
               ),
             ),
