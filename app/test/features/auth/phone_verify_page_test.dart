@@ -16,6 +16,9 @@ import '../../support/load_app_fonts.dart';
 import '../../support/pump_cora_app.dart';
 
 const _phone = '01012342841';
+
+/// 010은 미리 채워져 있어 사용자가 누르는 것은 뒤 8자리다.
+const _rest = '12342841';
 const _tryLater = '잠시 후 다시 시도해 주세요.';
 const _wrongCode = '인증번호가 맞지 않아요.';
 const _notReady = '6자리를 모두 넣어주세요';
@@ -103,12 +106,12 @@ String _phoneValue(WidgetTester tester) => tester
 
 /// 인증번호를 보낸 상태까지 간다.
 Future<void> _sendCode(WidgetTester tester) async {
-  await _press(tester, _phone);
+  await _press(tester, _rest);
   expect(_auth.phoneCodeRequests, [_phone]);
 }
 
 void main() {
-  testWidgets('E2 starts empty with the canvas copy', (tester) async {
+  testWidgets('E2 starts with 010 and the canvas copy', (tester) async {
     await _openVerify(tester);
 
     expect(find.text('휴대폰 인증'), findsOneWidget);
@@ -120,6 +123,7 @@ void main() {
     // 보내기 전에는 설명 문구가 비어 있다.
     expect(find.textContaining('보냈어요'), findsNothing);
     expect(_codeBoxes(tester), '');
+    expect(_phoneValue(tester), '010');
     // 키패드: 1~9, 0, 지우기.
     for (final key in ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']) {
       expect(_key(key), findsOneWidget, reason: key);
@@ -186,39 +190,86 @@ void main() {
     expect(844 - 32 - keypad.bottom, closeTo(58 + 14, 0.5));
   });
 
-  testWidgets('typing 11 digits requests the code once and starts 3:00', (
+  testWidgets(
+    'typing the last 8 digits requests the code once and starts 3:00',
+    (tester) async {
+      await _openVerify(tester);
+
+      await _press(tester, _rest.substring(0, 7));
+      expect(_auth.phoneCodeRequests, isEmpty);
+      expect(find.textContaining('보냈어요'), findsNothing);
+
+      await _press(tester, _rest.substring(7));
+
+      expect(_auth.phoneCodeRequests, [_phone]);
+      expect(_phoneValue(tester), '010-1234-2841');
+      expect(find.text('010-****-2841로 보냈어요.'), findsOneWidget);
+      expect(find.text('남은 시간 3:00'), findsOneWidget);
+      // 키패드는 이제 인증번호 칸을 채운다.
+      await _press(tester, '12');
+      expect(_codeBoxes(tester), '12');
+      expect(_phoneValue(tester), '010-1234-2841');
+      expect(_auth.phoneCodeRequests, hasLength(1));
+    },
+  );
+
+  testWidgets('the phone field starts with 010 before any key is pressed', (
     tester,
   ) async {
     await _openVerify(tester);
 
-    await _press(tester, _phone.substring(0, 10));
-    expect(_auth.phoneCodeRequests, isEmpty);
-    expect(find.textContaining('보냈어요'), findsNothing);
-
-    await _press(tester, _phone.substring(10));
-
-    expect(_auth.phoneCodeRequests, [_phone]);
-    expect(_phoneValue(tester), '010-1234-2841');
-    expect(find.text('010-****-2841로 보냈어요.'), findsOneWidget);
-    expect(find.text('남은 시간 3:00'), findsOneWidget);
-    // 키패드는 이제 인증번호 칸을 채운다.
-    await _press(tester, '12');
-    expect(_codeBoxes(tester), '12');
-    expect(_phoneValue(tester), '010-1234-2841');
-    expect(_auth.phoneCodeRequests, hasLength(1));
+    expect(_phoneValue(tester), '010');
+    expect(_labeled('휴대폰 번호 010'), findsOneWidget);
   });
 
-  testWidgets('the phone number must start with 010', (tester) async {
+  testWidgets('every digit key appends right after 010', (tester) async {
     await _openVerify(tester);
 
-    await _press(tester, '5');
-    expect(_phoneValue(tester), '');
-    await _press(tester, '01');
-    expect(_phoneValue(tester), '01');
-    await _press(tester, '1');
-    expect(_phoneValue(tester), '01');
-    await _press(tester, '0');
+    // 예전에는 010이 아닌 첫 키가 말없이 버려졌다. 이제는 어느 숫자 키든 바로 들어간다.
+    for (final digit in ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']) {
+      await _press(tester, digit);
+      expect(_phoneValue(tester), '010-$digit', reason: digit);
+      await _back(tester);
+    }
+
+    await _press(tester, '0000123');
+    expect(_phoneValue(tester), '010-0000-123');
+    expect(_auth.phoneCodeRequests, isEmpty);
+    await _press(tester, '4');
+    expect(_auth.phoneCodeRequests, ['01000001234']);
+  });
+
+  testWidgets('the delete key stops at 010', (tester) async {
+    await _openVerify(tester);
+
+    await _back(tester);
     expect(_phoneValue(tester), '010');
+
+    await _press(tester, '12');
+    expect(_phoneValue(tester), '010-12');
+    await _back(tester, 5);
+    expect(_phoneValue(tester), '010');
+
+    // 지운 뒤에도 키는 바로 이어 붙는다.
+    await _press(tester, '7');
+    expect(_phoneValue(tester), '010-7');
+  });
+
+  testWidgets('editing the number after sending keeps 010', (tester) async {
+    await _openVerify(tester);
+    await _sendCode(tester);
+
+    await tester.tap(find.byKey(PhoneVerifyPage.phoneFieldKey));
+    await tester.pumpAndSettle();
+    expect(_phoneValue(tester), '010-1234-2841');
+
+    // 뒤 8자리를 다 지우고 더 눌러도 010은 남는다.
+    await _back(tester, 12);
+    expect(_phoneValue(tester), '010');
+
+    await _press(tester, '00005678');
+    expect(_auth.phoneCodeRequests, [_phone, '01000005678']);
+    expect(find.text('010-****-5678로 보냈어요.'), findsOneWidget);
   });
 
   testWidgets('a full code turns the disabled button into 확인', (tester) async {
@@ -316,7 +367,7 @@ void main() {
     await _openVerify(tester);
     _auth.requestCodeError = const AuthFailure.network();
 
-    await _press(tester, _phone);
+    await _press(tester, _rest);
 
     expect(_auth.phoneCodeRequests, [_phone]);
     expect(find.text(_tryLater), findsOneWidget);
@@ -373,13 +424,12 @@ void main() {
   ) async {
     await _openVerify(tester);
 
-    await _press(tester, '0101');
+    await _press(tester, '1');
+    expect(_phoneValue(tester), '010-1');
     await _back(tester);
     expect(_phoneValue(tester), '010');
-    await _back(tester, 5);
-    expect(_phoneValue(tester), '');
 
-    await _press(tester, _phone);
+    await _press(tester, _rest);
     await _press(tester, '1234');
     await _back(tester);
     expect(_codeBoxes(tester), '123');
@@ -426,7 +476,7 @@ void main() {
 
     await tester.tap(find.text('휴대폰 번호로 시작하기'));
     await tester.pumpAndSettle();
-    expect(_phoneValue(tester), '');
+    expect(_phoneValue(tester), '010');
     expect(find.textContaining('보냈어요'), findsNothing);
   });
 

@@ -21,7 +21,7 @@ enum PhoneVerifyNotice { wrongCode, tryLater }
 @immutable
 class PhoneVerifyState {
   const PhoneVerifyState({
-    this.phone = '',
+    this.phone = prefix,
     this.sent = false,
     this.code = '',
     this.remaining = Duration.zero,
@@ -29,7 +29,7 @@ class PhoneVerifyState {
     this.notice,
   });
 
-  /// 하이픈 없는 휴대폰 번호(최대 11자리, 010으로 시작).
+  /// 하이픈 없는 휴대폰 번호(최대 11자리). 늘 [prefix]로 시작한다.
   final String phone;
 
   /// 인증번호를 보낸 뒤인지. 보낸 뒤에는 키패드가 인증번호 칸을 채운다.
@@ -45,6 +45,12 @@ class PhoneVerifyState {
   final bool busy;
 
   final PhoneVerifyNotice? notice;
+
+  /// 번호 칸에 처음부터 채워 두는 앞자리. 사용자는 뒤 8자리만 누른다.
+  ///
+  /// 010 번호만 받는데, 앞자리를 직접 누르게 하면 어긋난 키를 말없이 버려야 해서
+  /// "키패드가 안 눌린다"로 보였다. 앞자리를 미리 채워 모든 숫자 키가 바로 들어가게 한다.
+  static const prefix = '010';
 
   static const phoneLength = 11;
   static const codeLength = 6;
@@ -81,8 +87,6 @@ class PhoneVerifyViewModel extends AsyncNotifier<PhoneVerifyState> {
   /// 인증번호 유효 시간.
   static const codeLifetime = Duration(minutes: 3);
 
-  static const _prefix = '010';
-
   Timer? _ticker;
   Timer? _noticeTimer;
   DateTime? _expiresAt;
@@ -103,10 +107,6 @@ class PhoneVerifyViewModel extends AsyncNotifier<PhoneVerifyState> {
     if (s.busy) return;
     if (!s.sent) {
       if (s.phone.length >= PhoneVerifyState.phoneLength) return;
-      // 010으로 시작하는 번호만 받는다. 앞 세 자리가 어긋나는 키는 무시한다.
-      if (s.phone.length < _prefix.length && digit != _prefix[s.phone.length]) {
-        return;
-      }
       final phone = s.phone + digit;
       _clearNotice();
       _emit(s.copyWith(phone: phone, clearNotice: true));
@@ -119,6 +119,7 @@ class PhoneVerifyViewModel extends AsyncNotifier<PhoneVerifyState> {
   }
 
   /// 키패드의 `←`. 보낸 뒤에는 인증번호를, 보내기 전에는 번호를 한 자리 지운다.
+  /// 번호는 미리 채운 010 앞자리까지는 지우지 않는다.
   void backspace() {
     final s = _current;
     if (s.busy) return;
@@ -132,7 +133,7 @@ class PhoneVerifyViewModel extends AsyncNotifier<PhoneVerifyState> {
         ),
       );
     } else {
-      if (s.phone.isEmpty) return;
+      if (s.phone.length <= PhoneVerifyState.prefix.length) return;
       _emit(
         s.copyWith(
           phone: s.phone.substring(0, s.phone.length - 1),
@@ -148,7 +149,11 @@ class PhoneVerifyViewModel extends AsyncNotifier<PhoneVerifyState> {
     if (s.busy || !s.sent) return;
     _cancelTimers();
     _expiresAt = null;
-    _emit(PhoneVerifyState(phone: s.phone));
+    // 보낸 번호는 11자리라 앞자리가 늘 있지만, 어떤 경우에도 010 아래로 내려가지 않게 한다.
+    final phone = s.phone.startsWith(PhoneVerifyState.prefix)
+        ? s.phone
+        : PhoneVerifyState.prefix;
+    _emit(PhoneVerifyState(phone: phone));
   }
 
   /// `다시 보내기`. 번호가 다 찼을 때만 한다.
