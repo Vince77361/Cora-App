@@ -15,6 +15,8 @@ describe('production, review and retro schema', () => {
         creatorId,
         terms: {},
         settlementMethod: 'FIXED',
+        // 옛 브랜드 협업은 소프트 삭제된 채로만 남는다(제작 표는 휴면).
+        deletedAt: new Date(),
       },
     });
   }
@@ -31,10 +33,7 @@ describe('production, review and retro schema', () => {
 
   beforeEach(async () => {
     await prisma.user.createMany({
-      data: [
-        { id: BRAND, role: 'BRAND' },
-        { id: CREATOR, role: 'CREATOR' },
-      ],
+      data: [{ id: BRAND }, { id: CREATOR, role: 'CREATOR' }],
     });
   });
 
@@ -65,6 +64,7 @@ describe('production, review and retro schema', () => {
         creatorId: CREATOR,
         terms: {},
         settlementMethod: 'FIXED',
+        deletedAt: new Date(),
       },
     });
     await expect(createVersion(other.id, 1, 'UPLOADING')).resolves.toBeTruthy();

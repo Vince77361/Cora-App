@@ -23,7 +23,7 @@ export interface SeedDevResult {
   rowCreated: boolean;
 }
 
-// 역할별 개발 계정 3개와 목업 크리에이터 4개를 Supabase Auth와 users 테이블에 맞춘다. 여러 번 돌려도 같은 결과다.
+// 기본 개발 계정 3개(가게, 역할이 빈 옛 브랜드, 크리에이터)와 목업 크리에이터 4개를 Supabase Auth와 users 테이블에 맞춘다. 여러 번 돌려도 같은 결과다.
 export async function runSeedDev(deps: SeedDevDeps): Promise<SeedDevResult[]> {
   // 외부를 건드리기 전에 개발 환경·개발 프로젝트인지부터 확인한다.
   assertDevTarget(deps);

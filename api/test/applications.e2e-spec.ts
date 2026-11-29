@@ -49,7 +49,7 @@ describe('applications', () => {
   let server: ReturnType<typeof httpOf>;
   let push: FakePushPort;
 
-  const setRole = (role: 'STORE' | 'CREATOR' | 'BRAND') =>
+  const setRole = (role: 'STORE' | 'CREATOR') =>
     request(server).patch('/me/role').set(auth).send({ role }).expect(200);
   const putProfile = (over: Record<string, unknown> = {}) =>
     request(server)
@@ -338,7 +338,7 @@ describe('applications', () => {
 
     it('requires the CREATOR role', async () => {
       const store = await seedStore();
-      await setRole('BRAND');
+      await setRole('STORE');
       expect(codeOf(await apply(store.id).expect(403))).toBe('FORBIDDEN');
       await cancel(store.id).expect(403);
       await setRole('CREATOR');

@@ -224,12 +224,12 @@ describe('recommendations', () => {
       await makeCreatorB({ fields: ['ACCESSORY', 'FOOD_CAFE'] });
     });
 
-    it('refuses campaign recommendations to a brand and to a user without a role', async () => {
+    it('refuses campaign recommendations to a store and to a user without a role', async () => {
       await request(server)
         .get('/recommendations/campaigns')
         .set(authA)
         .expect(403);
-      await setRole(authA, 'BRAND');
+      await setRole(authA, 'STORE');
       expect(
         codeOf(
           await request(server)

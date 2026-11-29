@@ -21,7 +21,7 @@ describe('creator principles', () => {
   let prisma: PrismaClient;
   let server: ReturnType<typeof httpOf>;
 
-  const setRole = (role: 'STORE' | 'CREATOR' | 'BRAND') =>
+  const setRole = (role: 'STORE' | 'CREATOR') =>
     request(server).patch('/me/role').set(auth).send({ role }).expect(200);
   const put = (body: Record<string, unknown>) =>
     request(server).put('/creators/me/principles').set(auth).send(body);

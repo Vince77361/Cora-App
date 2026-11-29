@@ -1,4 +1,7 @@
 import { User, UserRole } from '@prisma/client';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { UpdateRoleDto } from './dto/update-role.dto';
 import { UsersRepository } from './users.repository';
 import { UsersService } from './users.service';
 
@@ -69,9 +72,9 @@ describe('UsersService', () => {
   });
 
   it('creates the user when the role is set before the first /me', async () => {
-    expect(await service.setRole(ID, 'BRAND')).toEqual({
+    expect(await service.setRole(ID, 'CREATOR')).toEqual({
       id: ID,
-      role: 'BRAND',
+      role: 'CREATOR',
     });
   });
 
@@ -84,5 +87,21 @@ describe('UsersService', () => {
 
   it('exposes only id and role', async () => {
     expect(Object.keys(await service.getMe(ID)).sort()).toEqual(['id', 'role']);
+  });
+});
+
+describe('UpdateRoleDto', () => {
+  const errorsFor = async (role: unknown) =>
+    validate(plainToInstance(UpdateRoleDto, { role }));
+
+  it('accepts STORE and CREATOR', async () => {
+    expect(await errorsFor('STORE')).toHaveLength(0);
+    expect(await errorsFor('CREATOR')).toHaveLength(0);
+  });
+
+  it('rejects BRAND, an unknown role and a missing role', async () => {
+    for (const role of ['BRAND', 'ADMIN', undefined]) {
+      expect(await errorsFor(role)).toHaveLength(1);
+    }
   });
 });

@@ -155,22 +155,19 @@ describe('store discovery (전체 둘러보기)', () => {
   });
 
   it('serves the deck to store owners only', async () => {
-    await request(server)
-      .patch('/me/role')
-      .set(authA)
-      .send({ role: 'BRAND' })
-      .expect(200);
+    // 역할을 고르지 않은 계정(광고주 통합으로 역할이 비워진 옛 브랜드 계정도 같다)과 크리에이터는 받지 못한다.
+    await request(server).get('/me').set(authA).expect(200);
     await request(server)
       .patch('/me/role')
       .set(authB)
       .send({ role: 'CREATOR' })
       .expect(200);
 
-    const brand = await request(server)
+    const noRole = await request(server)
       .get('/recommendations/store-creators')
       .set(authA)
       .expect(403);
-    expect(codeOf(brand)).toBe('FORBIDDEN');
+    expect(codeOf(noRole)).toBe('FORBIDDEN');
     await request(server)
       .get('/recommendations/store-creators')
       .set(authB)
@@ -612,11 +609,7 @@ describe('store discovery (전체 둘러보기)', () => {
 
     it('serves store owners only and rejects a bad tab', async () => {
       await request(server).get('/discovery/store-interests').expect(401);
-      await request(server)
-        .patch('/me/role')
-        .set(authA)
-        .send({ role: 'BRAND' })
-        .expect(200);
+      await request(server).get('/me').set(authA).expect(200);
       const res = await list('saved').expect(403);
       expect(codeOf(res)).toBe('FORBIDDEN');
       await request(server)

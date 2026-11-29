@@ -24,9 +24,9 @@ describe('UsersRepository', () => {
 
   it('keeps the role when upsert is called again', async () => {
     await repo.upsert(ID);
-    await repo.updateRole(ID, 'BRAND');
+    await repo.updateRole(ID, 'CREATOR');
     const again = await repo.upsert(ID);
-    expect(again.role).toBe('BRAND');
+    expect(again.role).toBe('CREATOR');
   });
 
   it('findById returns null for an unknown id', async () => {

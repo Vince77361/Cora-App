@@ -1452,10 +1452,10 @@ describe('collaborations', () => {
         true,
       );
       expect((await offerOf(s.offerId)).closedAt).toEqual(T0);
-      // 오퍼에 묶이지 않은 협업(브랜드 계약)은 닫을 오퍼가 없어도 이동된다.
-      const brand = await prisma.collaboration.create({
+      // 오퍼에 묶이지 않은 협업(오퍼가 지워져 offer_id가 비었다)은 닫을 오퍼가 없어도 이동된다.
+      const unlinked = await prisma.collaboration.create({
         data: {
-          kind: 'BRAND_CONTRACT',
+          kind: 'STORE_OFFER',
           stage: 'PUBLISHED',
           commissionerId: s.ownerId,
           creatorId: s.creatorId,
@@ -1463,7 +1463,9 @@ describe('collaborations', () => {
           settlementMethod: 'NONE',
         },
       });
-      expect(await repo.advance(brand.id, 'PUBLISHED', 'SETTLED')).toBe(true);
+      expect(await repo.advance(unlinked.id, 'PUBLISHED', 'SETTLED')).toBe(
+        true,
+      );
     });
   });
 

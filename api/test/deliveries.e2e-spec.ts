@@ -495,7 +495,7 @@ describe('delivery confirmation', () => {
       await confirm(s.collaborationId).expect(409);
     });
 
-    it('returns 404 to a stranger, 403 to the creator and 409 for a brand contract when confirming', async () => {
+    it('returns 404 to a stranger and for a retired brand contract, and 403 to the creator when confirming', async () => {
       const s = await seed('NONE');
       await submit(s.collaborationId).expect(200);
 
@@ -505,9 +505,9 @@ describe('delivery confirmation', () => {
       expect(creator.status).toBe(403);
       expect((await rowOf(s.collaborationId))?.status).toBe('PENDING');
 
-      // 브랜드 계약에는 확인 행이 없고 이 API의 대상이 아니다.
+      // 광고주 통합이 소프트 삭제한 옛 브랜드 계약은 없는 협업이다. 확인 행도 만들지 않는다.
       const brandId = randomUUID();
-      await prisma.user.create({ data: { id: STRANGER, role: 'BRAND' } });
+      await prisma.user.create({ data: { id: STRANGER, role: 'CREATOR' } });
       await prisma.collaboration.create({
         data: {
           id: brandId,
@@ -517,10 +517,11 @@ describe('delivery confirmation', () => {
           creatorId: USER_A,
           terms: {},
           settlementMethod: 'FIXED',
+          deletedAt: new Date(),
         },
       });
       const brand = await confirm(brandId, authStranger);
-      expect(brand.status).toBe(409);
+      expect(brand.status).toBe(404);
       expect(await rowOf(brandId)).toBeNull();
     });
 
@@ -669,7 +670,7 @@ describe('delivery confirmation', () => {
         );
       });
 
-      it('returns 404 to a stranger, 403 to the creator and 409 for a brand contract when disputing', async () => {
+      it('returns 404 to a stranger and for a retired brand contract, and 403 to the creator when disputing', async () => {
         const s = await seed('NONE');
         await submit(s.collaborationId).expect(200);
 
@@ -680,8 +681,9 @@ describe('delivery confirmation', () => {
           'COUNTING',
         );
 
+        // 광고주 통합이 소프트 삭제한 옛 브랜드 계약은 없는 협업이다.
         const brandId = randomUUID();
-        await prisma.user.create({ data: { id: STRANGER, role: 'BRAND' } });
+        await prisma.user.create({ data: { id: STRANGER, role: 'CREATOR' } });
         await prisma.collaboration.create({
           data: {
             id: brandId,
@@ -691,9 +693,10 @@ describe('delivery confirmation', () => {
             creatorId: USER_A,
             terms: {},
             settlementMethod: 'FIXED',
+            deletedAt: new Date(),
           },
         });
-        await dispute(brandId, undefined, authStranger).expect(409);
+        await dispute(brandId, undefined, authStranger).expect(404);
         expect(await rowOf(brandId)).toBeNull();
         await dispute('not-a-uuid').expect(404);
         expect(alert).not.toHaveBeenCalled();

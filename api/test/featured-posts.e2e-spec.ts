@@ -19,7 +19,7 @@ describe('featured posts', () => {
 
   const setRole = (
     headers: Record<string, string>,
-    role: 'STORE' | 'CREATOR' | 'BRAND',
+    role: 'STORE' | 'CREATOR',
   ) =>
     request(server).patch('/me/role').set(headers).send({ role }).expect(200);
   const codeOf = (res: request.Response) =>
@@ -174,7 +174,7 @@ describe('featured posts', () => {
     await put([await insta()]).expect(200);
   });
 
-  it('forbids stores and brands', async () => {
+  it('forbids stores and users without a role', async () => {
     await setRole(auth, 'STORE');
     expect(
       codeOf(
@@ -185,7 +185,7 @@ describe('featured posts', () => {
       ),
     ).toBe('FORBIDDEN');
     await put([]).expect(403);
-    await setRole(auth, 'BRAND');
+    await prisma.user.update({ where: { id: USER_A }, data: { role: null } });
     await put([]).expect(403);
   });
 

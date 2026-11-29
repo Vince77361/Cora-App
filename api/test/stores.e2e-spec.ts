@@ -53,7 +53,7 @@ describe('stores', () => {
   let storage: FakeStoragePort;
   let clock: FakeClock;
 
-  const setRole = (role: 'STORE' | 'CREATOR' | 'BRAND') =>
+  const setRole = (role: 'STORE' | 'CREATOR') =>
     request(server).patch('/me/role').set(auth).send({ role }).expect(200);
   const analyze = (links: unknown = LINKS) =>
     request(server).post('/stores/me/analyze').set(auth).send({ links });

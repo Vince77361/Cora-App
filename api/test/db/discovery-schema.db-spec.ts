@@ -21,10 +21,11 @@ function violatesCheck(name: string): RegExp {
 
 beforeEach(async () => {
   // 각 테스트 전에 setup-db가 모든 테이블을 비우므로 기준 데이터를 여기서 다시 만든다.
+  // 브랜드 계정은 광고주 통합 뒤의 모습(역할이 빈 옛 브랜드)으로 둔다. 브랜드 프로필·캠페인 표에는 역할 제약이 없다.
   await prisma.user.createMany({
     data: [
-      { id: BRAND, role: 'BRAND' },
-      { id: BRAND_2, role: 'BRAND' },
+      { id: BRAND },
+      { id: BRAND_2 },
       { id: CREATOR, role: 'CREATOR' },
       { id: CREATOR_2, role: 'CREATOR' },
       { id: STORE_OWNER, role: 'STORE' },
@@ -67,6 +68,8 @@ async function createBrandCollaboration(
       campaignId,
       terms: {},
       settlementMethod: 'FIXED',
+      // 옛 브랜드 협업은 소프트 삭제된 채로만 남는다. 유일 인덱스 조건은 kind뿐이라 그대로 걸린다.
+      deletedAt: new Date(),
     },
   });
 }

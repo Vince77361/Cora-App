@@ -6,8 +6,8 @@ export interface DevAccount {
   role: UserRole | null;
 }
 
-// 개발용 역할별 계정. 번호는 E1(로그인)에서 인증번호 000000과 함께 쓰는 값이다.
-// 0001~0003은 역할별 기본 계정, 0004~0007은 시연용 목업 크리에이터(mock.json의 devAccounts와 같은 목록).
+// 개발용 계정. 번호는 E1(로그인)에서 인증번호 000000과 함께 쓰는 값이다.
+// 0001은 가게(광고주), 0002는 역할이 빈 옛 브랜드 계정, 0003은 크리에이터 기본 계정, 0004~0007은 시연용 목업 크리에이터(mock.json의 devAccounts와 같은 목록).
 // 이 번호들 말고 다른 번호는 쓰지 않는다.
 export const DEV_ACCOUNTS: readonly DevAccount[] = [
   { phone: '010-0000-0001', role: 'STORE' },

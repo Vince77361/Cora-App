@@ -65,7 +65,7 @@ describe('instagram', () => {
   let prisma: PrismaClient;
   let server: ReturnType<typeof httpOf>;
 
-  const setRole = (role: 'STORE' | 'CREATOR' | 'BRAND') =>
+  const setRole = (role: 'STORE' | 'CREATOR') =>
     request(server).patch('/me/role').set(auth).send({ role }).expect(200);
   const begin = () => request(server).post('/instagram/connect').set(auth);
   const complete = (code: unknown) =>
@@ -406,7 +406,7 @@ describe('instagram', () => {
         expect(res.status).toBe(403);
         expect(codeOf(res)).toBe('FORBIDDEN');
       }
-      await setRole('BRAND');
+      await prisma.user.update({ where: { id: USER_A }, data: { role: null } });
       expect((await listPosts()).status).toBe(403);
     });
 

@@ -44,7 +44,8 @@ async function runBackfill() {
 beforeEach(async () => {
   await prisma.user.createMany({
     data: [
-      { id: BRAND, role: 'BRAND' },
+      // 광고주 통합 뒤의 옛 브랜드 계정은 역할이 비었다.
+      { id: BRAND },
       { id: CREATOR, role: 'CREATOR' },
       { id: CREATOR_2, role: 'CREATOR' },
       { id: STORE_OWNER, role: 'STORE' },
@@ -77,6 +78,8 @@ async function createCollaboration(creatorId = CREATOR) {
       creatorId,
       terms: {},
       settlementMethod: 'FIXED',
+      // 옛 브랜드 협업은 소프트 삭제된 채로만 남는다. 방·계약 표의 제약은 협업의 deletedAt을 보지 않는다.
+      deletedAt: new Date(),
     },
   });
 }

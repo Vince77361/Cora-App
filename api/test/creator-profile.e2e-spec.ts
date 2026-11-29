@@ -312,24 +312,24 @@ describe('creator public profile (사장님이 보는 프로필)', () => {
     await open('not-a-uuid').expect(400);
   });
 
-  it('returns 403 for brand and creator roles', async () => {
+  it('returns 403 for a user without a role and for a creator', async () => {
     const creator = await seedCreator();
+    // 역할을 고르지 않은 계정(광고주 통합으로 역할이 비워진 옛 브랜드 계정도 같다).
     await request(server)
-      .patch('/me/role')
+      .get('/me')
       .set(authA)
-      .send({ role: 'BRAND' })
-      .expect(200);
+      .expect(200, { id: USER_A, role: null });
     await request(server)
       .patch('/me/role')
       .set(authB)
       .send({ role: 'CREATOR' })
       .expect(200);
 
-    const brand = await open(creator).expect(403);
+    const noRole = await open(creator).expect(403);
     const creatorRole = await open(creator, authB).expect(403);
 
-    expect(codeOf(brand)).toBe('FORBIDDEN');
-    expect(messageOf(brand)).toBe('가게 계정만 볼 수 있어요.');
+    expect(codeOf(noRole)).toBe('FORBIDDEN');
+    expect(messageOf(noRole)).toBe('가게 계정만 볼 수 있어요.');
     expect(codeOf(creatorRole)).toBe('FORBIDDEN');
   });
 });

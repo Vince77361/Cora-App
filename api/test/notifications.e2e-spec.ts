@@ -50,7 +50,7 @@ describe('notification inbox and settings', () => {
   let notifications: NotificationsService;
 
   const setRole = (
-    role: 'STORE' | 'CREATOR' | 'BRAND',
+    role: 'STORE' | 'CREATOR',
     headers: Record<string, string> = auth,
   ) =>
     request(server).patch('/me/role').set(headers).send({ role }).expect(200);

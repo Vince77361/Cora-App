@@ -84,7 +84,7 @@ describe('proposals', () => {
   let server: ReturnType<typeof httpOf>;
   let clock: FakeClock;
 
-  const setRole = (role: 'STORE' | 'CREATOR' | 'BRAND') =>
+  const setRole = (role: 'STORE' | 'CREATOR') =>
     request(server).patch('/me/role').set(auth).send({ role }).expect(200);
   const list = (tab: string) =>
     request(server).get(`/offers/proposals?tab=${tab}`).set(auth);
@@ -193,8 +193,11 @@ describe('proposals', () => {
     await request(server).get('/offers/proposals').set(auth).expect(400);
   });
 
-  it('refuses a brand account', async () => {
-    await setRole('BRAND');
+  it('refuses an account without a role', async () => {
+    await request(server)
+      .get('/me')
+      .set(auth)
+      .expect(200, { id: USER_A, role: null });
     await list('active').expect(403);
   });
 

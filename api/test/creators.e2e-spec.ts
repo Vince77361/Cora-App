@@ -21,7 +21,7 @@ describe('creators', () => {
     regionSido: '서울특별시',
     ...over,
   });
-  const setRole = (role: 'STORE' | 'CREATOR' | 'BRAND') =>
+  const setRole = (role: 'STORE' | 'CREATOR') =>
     request(server).patch('/me/role').set(auth).send({ role }).expect(200);
   const put = (over: Record<string, unknown> = {}) =>
     request(server).put('/creators/me').set(auth).send(body(over));
