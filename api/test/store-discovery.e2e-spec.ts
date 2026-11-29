@@ -414,6 +414,89 @@ describe('store discovery (전체 둘러보기)', () => {
     });
   });
 
+  // 되돌리기·오늘의 보류는 역할과 상관없는 공통 동작이다(오늘 = 한국 날짜, 시각은 주입한 Clock).
+  describe('undo and the hold of the day', () => {
+    // 한국 시간 2026-11-19 12:00. 다음 날의 시작은 2026-11-19T15:00Z다.
+    const NOON = new Date('2026-11-19T03:00:00.000Z');
+    const NEXT_DAY = new Date('2026-11-19T15:01:00.000Z');
+    const undo = () =>
+      request(server).delete('/discovery/decisions/last').set(authA);
+    const decisionRows = () => prisma.swipeDecision.findMany();
+
+    it('undo returns an empty answer and deletes nothing when there is no decision today', async () => {
+      await makeStore();
+      await seedCreator('결정 없음');
+      const empty = await undo().expect(200);
+      expect(empty.text).toBe('');
+    });
+
+    it('undo returns an empty answer after Korean midnight and deletes nothing', async () => {
+      await makeStore();
+      const creator = await seedCreator('어제 넘김');
+      await decide(creator, 'PASS').expect(200);
+      clock.set(NEXT_DAY);
+      const res = await undo().expect(200);
+      expect(res.text).toBe('');
+      expect(await decisionRows()).toHaveLength(1);
+    });
+
+    it('counts a hold saved again today as todays hold', async () => {
+      await makeStore();
+      const creator = await seedCreator('보류');
+      await decide(creator, 'HOLD').expect(200);
+      const [first] = await decisionRows();
+      expect(first.updatedAt).toEqual(NOON);
+
+      // 같은 보류를 다시 저장하면 오늘의 결정이다: 시각만 Clock의 지금으로 갱신되고 다른 값은 그대로다.
+      clock.set(NEXT_DAY);
+      await decide(creator, 'HOLD').expect(200);
+      const rows = await decisionRows();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ id: first.id, decision: 'HOLD' });
+      expect(rows[0].updatedAt).toEqual(NEXT_DAY);
+    });
+
+    it('undoes the hold that was just saved again and not the pass made earlier today', async () => {
+      await makeStore();
+      const held = await seedCreator('어제 보류');
+      const passed = await seedCreator('오늘 넘김');
+      // 어제 보류한 카드 Y.
+      await decide(held, 'HOLD').expect(200);
+      clock.set(NEXT_DAY);
+      // 오늘 다른 카드 X를 이유와 함께 넘긴다.
+      clock.advance(60_000);
+      await decide(passed, 'PASS').expect(200);
+      await request(server)
+        .put('/discovery/decisions/pass-reason')
+        .set(authA)
+        .send({ targetKind: 'CREATOR', targetId: passed, reason: 'MOOD' })
+        .expect(204);
+      // Y를 다시 보류하고 바로 되돌린다.
+      clock.advance(60_000);
+      await decide(held, 'HOLD').expect(200);
+      const res = await undo().expect(200);
+      expect(res.body).toEqual({ targetKind: 'CREATOR', targetId: held });
+      const rows = await decisionRows();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        targetId: passed,
+        decision: 'PASS',
+        passReason: 'MOOD',
+      });
+    });
+
+    it('stamps every decision write with the injected clock', async () => {
+      await makeStore();
+      const creator = await seedCreator('시각');
+      await decide(creator, 'HOLD').expect(200);
+      clock.advance(60_000);
+      await decide(creator, 'LIKE').expect(200);
+      const [row] = await decisionRows();
+      expect(row.decision).toBe('LIKE');
+      expect(row.updatedAt).toEqual(new Date(NOON.getTime() + 60_000));
+    });
+  });
+
   describe('store interests (저장함)', () => {
     interface InterestCard {
       creatorId: string;

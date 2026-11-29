@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
@@ -272,6 +273,61 @@ describe('retrospectives', () => {
 
   it('leaves the ended collaboration terms, contract and settlement untouched after want-again', async () => {
     const { id } = await settledStoreCollaboration(app, prisma);
+    // 끝난 가게 협업의 돈 기록: 결제 승인(보관·수수료)과 확정된 정산(보관 → 크리에이터 지급).
+    // 픽스처는 돈 행을 만들지 않으므로 여기서 넣어, 회고가 이 행들을 건드리지 않는지 실제로 본다.
+    const payment = await prisma.payment.create({
+      data: {
+        collaborationId: id,
+        amountEscrow: 100000,
+        amountFee: 10000,
+        feeRate: 10,
+        method: 'CARD',
+        status: 'APPROVED',
+        pgTransactionId: `tx-${id}`,
+        requestedAt: NOON,
+        approvedAt: NOON,
+      },
+    });
+    const paymentBatch = randomUUID();
+    const settleBatch = randomUUID();
+    await prisma.ledgerEntry.createMany({
+      data: [
+        {
+          batchId: paymentBatch,
+          debitAccount: 'PG_IN' as const,
+          creditAccount: 'ESCROW' as const,
+          amount: 100000,
+          reason: 'PAYMENT_ESCROW',
+          idempotencyKey: `payment:${payment.id}`,
+        },
+        {
+          batchId: paymentBatch,
+          debitAccount: 'PG_IN' as const,
+          creditAccount: 'FEE_REVENUE' as const,
+          amount: 10000,
+          reason: 'PAYMENT_FEE',
+          idempotencyKey: `payment:${payment.id}`,
+        },
+        {
+          batchId: settleBatch,
+          debitAccount: 'ESCROW' as const,
+          creditAccount: 'CREATOR_PAYABLE' as const,
+          amount: 100000,
+          reason: 'SETTLEMENT_PAYOUT',
+          idempotencyKey: `settle:${id}`,
+        },
+      ].map((row) => ({ collaborationId: id, ...row })),
+    });
+    await prisma.settlement.create({
+      data: {
+        collaborationId: id,
+        finalViews: null,
+        payoutAmount: 100000,
+        refundAmount: 0,
+        status: 'CONFIRMED',
+        settledAt: NOON,
+      },
+    });
     const snapshot = async () =>
       JSON.stringify({
         collaboration: await prisma.collaboration.findUniqueOrThrow({
@@ -298,6 +354,12 @@ describe('retrospectives', () => {
         collaborations: await prisma.collaboration.count(),
       });
     const before = await snapshot();
+    // 비교할 것이 실제로 있다(빈 배열끼리 견주지 않는다).
+    expect(JSON.parse(before)).toMatchObject({
+      settlements: [expect.objectContaining({ status: 'CONFIRMED' })],
+      payments: [expect.objectContaining({ status: 'APPROVED' })],
+      ledger: 3,
+    });
     await put(id, creatorRetro({ wantAgain: true })).expect(200);
     await put(
       id,
