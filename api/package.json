@@ -25,6 +25,7 @@
     "ops": "node dist/ops-main.js",
     "check:ledger": "ts-node scripts/check-ledger.ts",
     "check:keep-entries": "ts-node scripts/check-keep-entries.ts",
+    "check:advertiser-merge": "ts-node scripts/check-advertiser-merge.ts",
     "check:reward-migration": "ts-node scripts/check-reward-migration.ts",
     "openapi:export": "ts-node scripts/export-openapi.ts",
     "check:rls": "node scripts/check-rls.js",
