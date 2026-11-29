@@ -9,7 +9,6 @@ import '../domain/discovery_card.dart';
 import '../domain/discovery_repository.dart';
 import '../domain/discovery_target.dart';
 import '../domain/pass_reason.dart';
-import '../domain/reward_proposal.dart';
 
 /// 생성된 API 클라이언트(`cora_api`)로 발견(추천 카드, 결정, 되돌리기)을 주고받는다. 생성된 타입은
 /// 이 파일 밖으로 내보내지 않는다.
@@ -59,7 +58,6 @@ class ApiDiscoveryRepository implements DiscoveryRepository {
     DiscoveryTarget target,
     SwipeOutcome outcome, {
     String? note,
-    RewardProposal? proposal,
   }) => _guard(() async {
     if (target.kind == DiscoveryTargetKind.store) {
       // 가게 쪽 결정 가운데 서버에 따로 길이 있는 것은 넘김뿐이다. 지원(관심)은 가게 흐름이 한다.
@@ -76,7 +74,6 @@ class ApiDiscoveryRepository implements DiscoveryRepository {
         SwipeOutcome.hold => api.SwipeDecisionKind.HOLD,
       },
       note: note,
-      proposal: proposal,
       target: target,
     );
     if (model == null) throw const DiscoveryFailure();
@@ -121,18 +118,16 @@ class ApiDiscoveryRepository implements DiscoveryRepository {
     }, model.targetId);
   });
 
-  /// 결정을 보낸다. 값이 없는 `note`·`proposal`은 명시적 `null`로 가고, 서버는 그것을 "보내지 않음"으로 읽어
-  /// 저장된 글과 제안을 그대로 둔다(2ed39d4).
+  /// 결정을 보낸다. 값이 없는 `note`는 명시적 `null`로 가고, 서버는 그것을 "보내지 않음"으로 읽어
+  /// 저장된 글을 그대로 둔다(2ed39d4).
   Future<api.DecisionResultModel?> _putDecision({
     required api.SwipeDecisionKind decision,
     required DiscoveryTarget target,
     String? note,
-    RewardProposal? proposal,
   }) => _discovery.putDecision(
     api.PutDecisionDto(
       decision: decision,
       note: note,
-      proposal: proposal == null ? null : _proposalDto(proposal),
       targetId: target.id,
       // 가게는 [decide]가 넘김 길로 따로 보내므로 여기에는 크리에이터만 온다.
       targetKind: api.DecisionTargetKind.CREATOR,
@@ -156,18 +151,6 @@ class ApiDiscoveryRepository implements DiscoveryRepository {
         DiscoveryTargetKind.creator => api.SwipeTargetKind.CREATOR,
         DiscoveryTargetKind.store => api.SwipeTargetKind.STORE,
       };
-
-  static api.BrandProposalDto _proposalDto(RewardProposal p) =>
-      api.BrandProposalDto(
-        fee: p.fee,
-        productProvided: p.productProvided,
-        performance: p.performance == null
-            ? null
-            : api.ProposalPerformanceDto(
-                cap: p.performance!.cap,
-                ratePer1000: p.performance!.ratePer1000,
-              ),
-      );
 
   static StoreCard _storeCard(
     api.CampaignListCardModel m,

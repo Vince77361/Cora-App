@@ -5,7 +5,6 @@ import 'package:cora/features/discovery/domain/discovery_card.dart';
 import 'package:cora/features/discovery/domain/discovery_repository.dart';
 import 'package:cora/features/discovery/domain/discovery_target.dart';
 import 'package:cora/features/discovery/domain/pass_reason.dart';
-import 'package:cora/features/discovery/domain/reward_proposal.dart';
 import 'package:cora/features/principles/domain/principles.dart' show FeeBand;
 import 'package:cora/features/store_browse/domain/store_summary.dart';
 
@@ -46,14 +45,7 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   bool nothingToUndo = false;
 
   final decisions =
-      <
-        ({
-          DiscoveryTarget target,
-          SwipeOutcome outcome,
-          String? note,
-          RewardProposal? proposal,
-        })
-      >[];
+      <({DiscoveryTarget target, SwipeOutcome outcome, String? note})>[];
   final reasons = <({DiscoveryTarget target, PassReason reason})>[];
   int undoCalls = 0;
 
@@ -77,19 +69,13 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
     DiscoveryTarget target,
     SwipeOutcome outcome, {
     String? note,
-    RewardProposal? proposal,
   }) async {
     final hold = holdDecide;
     if (hold != null) await hold.future;
     if (failDecide || failDecideOn.contains(target)) {
       throw const DiscoveryFailure();
     }
-    decisions.add((
-      target: target,
-      outcome: outcome,
-      note: note,
-      proposal: proposal,
-    ));
+    decisions.add((target: target, outcome: outcome, note: note));
     final matched = outcome == SwipeOutcome.like && matchOn.contains(target.id);
     return DecisionResult(
       matched: matched,

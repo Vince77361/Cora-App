@@ -5,7 +5,6 @@ import 'package:cora/features/discovery/data/api_discovery_repository.dart';
 import 'package:cora/features/discovery/domain/discovery_repository.dart';
 import 'package:cora/features/discovery/domain/discovery_target.dart';
 import 'package:cora/features/discovery/domain/pass_reason.dart';
-import 'package:cora/features/discovery/domain/reward_proposal.dart';
 import 'package:cora/features/principles/domain/principles.dart' show FeeBand;
 import 'package:cora_api/api.dart' as api;
 import 'package:flutter_test/flutter_test.dart';
@@ -125,46 +124,33 @@ void main() {
     expect(cards.single.headline, isNull);
   });
 
-  test(
-    'decide sends the target, the decision, the note and the proposal',
-    () async {
-      final fake = FakeHttpClient()
-        ..body = jsonEncode({
-          'decision': 'LIKE',
-          'matched': true,
-          'collaborationId': 'collab-1',
-          'conversationId': 'room-1',
-        });
-
-      final result = await _repo(fake).decide(
-        const DiscoveryTarget.creator('c1'),
-        SwipeOutcome.like,
-        note: '좋아요',
-        proposal: const RewardProposal(
-          fee: 300000,
-          productProvided: true,
-          performance: (ratePer1000: 2000, cap: 100000),
-        ),
-      );
-
-      final request = fake.requests.single as http.Request;
-      expect(request.method, 'PUT');
-      expect(request.url.path, '/discovery/decisions');
-      expect(jsonDecode(request.body), {
+  test('decide sends the target, the decision and the note', () async {
+    final fake = FakeHttpClient()
+      ..body = jsonEncode({
         'decision': 'LIKE',
-        'note': '좋아요',
-        'proposal': {
-          'fee': 300000,
-          'performance': {'cap': 100000, 'ratePer1000': 2000},
-          'productProvided': true,
-        },
-        'targetId': 'c1',
-        'targetKind': 'CREATOR',
+        'matched': true,
+        'collaborationId': 'collab-1',
+        'conversationId': 'room-1',
       });
-      expect(result.matched, isTrue);
-      expect(result.collaborationId, 'collab-1');
-    },
-  );
+
+    final result = await _repo(fake).decide(
+      const DiscoveryTarget.creator('c1'),
+      SwipeOutcome.like,
+      note: '좋아요',
+    );
+
+    final request = fake.requests.single as http.Request;
+    expect(request.method, 'PUT');
+    expect(request.url.path, '/discovery/decisions');
+    // 보상 제안 칸은 광고주 통합 2에서 생성 모델에서 빠지므로 칸별로 본다.
+    final body = jsonDecode(request.body) as Map<String, dynamic>;
+    expect(body['decision'], 'LIKE');
+    expect(body['note'], '좋아요');
+    expect(body['targetId'], 'c1');
+    expect(body['targetKind'], 'CREATOR');
+    expect(result.matched, isTrue);
+    expect(result.collaborationId, 'collab-1');
+  });
 
   test('decide maps pass and hold', () async {
     for (final (outcome, wire) in [

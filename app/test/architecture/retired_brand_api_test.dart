@@ -44,6 +44,8 @@ const _retiredNames = [
   'campaignTerms',
   'CampaignTermsModel',
   'CreatePhotoUploadDtoPurposeEnum.BRAND_PHOTO',
+  // 브랜드의 관심에 붙이던 보상 제안(`PutDecisionDto.proposal`). 조율 판단 2026-11-29.
+  'BrandProposalDto',
 ];
 
 /// 이름 앞뒤가 식별자 글자가 아닐 때만 걸린다(`ContentDraftsApi`는 `DraftsApi`에 걸리지 않는다).

@@ -4,7 +4,6 @@ import '../../../core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
 import 'discovery_card.dart';
 import 'discovery_target.dart';
 import 'pass_reason.dart';
-import 'reward_proposal.dart';
 
 /// 결정을 보낸 결과. [matched]이면 서로 관심이 닿아 협업 [collaborationId]가 생겼다.
 class DecisionResult {
@@ -20,13 +19,12 @@ abstract class DiscoveryRepository {
   /// 카드만 센다.
   Future<({int total, List<StoreCard> cards})> fetchCampaignCards();
 
-  /// 관심·넘김·보류를 보낸다. [note]는 관심에 붙이는 글, [proposal]은 브랜드의 보상 제안이다.
+  /// 관심·넘김·보류를 보낸다. [note]는 관심에 붙이는 글이다.
   /// 실패하면 [DiscoveryFailure].
   Future<DecisionResult> decide(
     DiscoveryTarget target,
     SwipeOutcome outcome, {
     String? note,
-    RewardProposal? proposal,
   });
 
   /// 역할 없는 사용자의 둘러보기 카드(9A).
