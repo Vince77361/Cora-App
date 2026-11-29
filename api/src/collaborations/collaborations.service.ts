@@ -1,19 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
   CancelRequest,
-  Campaign,
   Collaboration,
   SettlementConfirmer,
-  TermsVersion,
 } from '@prisma/client';
-import { BrandProfileModel } from '../brands/dto/brand-profile.model';
-import { BrandsService } from '../brands/brands.service';
-import { budgetLeft } from '../campaigns/campaign-budget';
-import { CampaignsService } from '../campaigns/campaigns.service';
 import { Clock } from '../common/clock';
-import { readSnapshot } from '../contracts/contract-snapshot';
 import { AppError } from '../common/errors/app-error';
-import { ConversationsService } from '../conversations/conversations.service';
 import { CreatorsService } from '../creators/creators.service';
 import { JobRunContext, JobScheduler } from '../jobs/job-scheduler';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
@@ -27,19 +19,12 @@ import { DeliveriesService } from '../settlements/deliveries.service';
 import { RefundsService } from '../settlements/refunds.service';
 import { SettlementsRepository } from '../settlements/settlements.repository';
 import { StoresService } from '../stores/stores.service';
-import { isMyTurn, termsMaxCash } from '../terms/terms-rules';
-import { TermsService } from '../terms/terms.service';
 import {
   hasViewPay,
   readDeliveryDueDate,
   readTerms,
 } from '../stores/reward-terms';
 import { CancelRequestsRepository } from './cancel-requests.repository';
-import {
-  brandProgress,
-  nextActionFor,
-  preContractStages,
-} from './collaboration-stage';
 import { submissionDeadlineJobKeys } from './collaboration-jobs';
 import { CollaborationsRepository } from './collaborations.repository';
 import {
@@ -54,7 +39,6 @@ import {
   CollaborationModel,
   DELIVERY_CONFIRMERS,
 } from './dto/collaboration.model';
-import { DropChoice } from './dto/drop-collaboration.dto';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -86,20 +70,9 @@ interface Context {
   pending: Map<string, CancelRequest>;
   stores: Map<string, Awaited<ReturnType<StoresService['getOfferCard']>>>;
   creators: Map<string, Awaited<ReturnType<CreatorsService['getSummary']>>>;
-  brands: Map<string, Awaited<ReturnType<BrandsService['findProfiles']>>>;
   accounts: Map<string, boolean>;
-  // 브랜드 계약 칸의 재료. 목록 전체에 한 번씩만 읽는다(행마다 읽지 않는다).
-  campaigns: Map<string, { campaign: Campaign; brand: BrandProfileModel }>;
-  latestTerms: Map<string, TermsVersion>;
   conversationIds: Map<string, string>;
   contractProgress: Map<string, 'AWAITING_BRAND' | 'CONCLUDED'>;
-  // 브랜드 계약마다 체결된 계약의 조건 사본(성과 추가·고정 제작비). 정산 값은 이 사본에서 읽는다.
-  concludedTerms: Map<string, ReturnType<typeof readSnapshot>>;
-  // 캠페인마다, 확보액을 세는 브랜드 협업들의 확보액. 그 캠페인의 브랜드가 보는 행에서만 채운다.
-  securedByCampaign: Map<string, number[]>;
-  // 브랜드 협업의 제작 진행: 기획 방향 검토 요청을 한 협업과 협업마다 최근 제출 판본 번호.
-  guideShared: Set<string>;
-  latestDrafts: Map<string, number>;
   // 내가 회고를 남긴 협업(요청한 사람 기준이다).
   myRetrospectives: Set<string>;
   // 가게 오퍼마다 납품 확인 행. 행이 없는 협업은 맵에 없다.
@@ -123,13 +96,9 @@ export class CollaborationsService {
     private readonly offers: OffersService,
     private readonly stores: StoresService,
     private readonly creators: CreatorsService,
-    private readonly brands: BrandsService,
-    private readonly terms: TermsService,
-    private readonly campaigns: CampaignsService,
     private readonly notifications: NotificationsService,
     private readonly jobs: JobScheduler,
     private readonly clock: Clock,
-    private readonly conversations: ConversationsService,
     private readonly endings: CollaborationEndingsService,
     private readonly deliveries: DeliveriesService,
   ) {}
@@ -138,11 +107,10 @@ export class CollaborationsService {
     userId: string,
     scope: CollaborationScope,
   ): Promise<CollaborationModel[]> {
-    // 진행 중에는 아직 서로 관심이 아닌 브랜드 협업(INQUIRY)을 주지 않는다.
     const stage =
       scope === 'done'
         ? { in: COLLABORATION_DONE_STAGES }
-        : { notIn: [...COLLABORATION_DONE_STAGES, 'INQUIRY' as const] };
+        : { notIn: COLLABORATION_DONE_STAGES };
     let rows = await this.collaborations.listForParty(userId, stage);
     // 결제 기한이 지난 오퍼는 읽을 때 만료한다(작업이 아직 안 돌았어도 목록이 맞게).
     const expired = await this.expireUnpaid(rows);
@@ -165,97 +133,6 @@ export class CollaborationsService {
     }
     const [model] = await this.toModels(userId, [row]);
     return model;
-  }
-
-  // 계약 전 협의를 그만둔다(당사자 누구나). 단계가 DROPPED가 되고, 브랜드가 아직 결제하지 않은 계약은 무효가 된다.
-  // 방은 열어 둔다. 상대에게는 이유도 누가 그만뒀는지도 알리지 않고 "이번에는 함께하기 어렵대요."만 안내 줄과 알림으로 간다.
-  // 조건을 바꾸는 쪽과 같은 협업 잠금을 쓴다: 새 판본·확인과 엇갈려도 한 줄로 선다. 브랜드 결제창이 열려 있으면(60분) 막는다.
-  async drop(
-    userId: string,
-    id: string,
-    reason: DropChoice,
-  ): Promise<CollaborationModel> {
-    const collaboration = await this.requireParty(userId, id);
-    const cannot = new AppError('CONFLICT', '지금은 협의를 그만둘 수 없어요.');
-    if (!preContractStages.includes(collaboration.stage)) throw cannot;
-    const now = this.clock.now();
-
-    const { roomId, lineId } = await this.collaborations.transaction(
-      async (tx) => {
-        await this.collaborations.lock(collaboration.id, tx);
-        const fresh = await this.collaborations.findById(collaboration.id, tx);
-        if (!fresh || !preContractStages.includes(fresh.stage)) throw cannot;
-        if (
-          await this.collaborations.hasOpenPayment(collaboration.id, now, tx)
-        ) {
-          throw new AppError(
-            'CONFLICT',
-            '브랜드가 결제를 진행하고 있어요. 잠시 뒤 다시 시도해 주세요.',
-          );
-        }
-        const dropped = await this.collaborations.advance(
-          collaboration.id,
-          fresh.stage,
-          'DROPPED',
-          { dropReason: reason, droppedById: userId },
-          tx,
-        );
-        if (!dropped) throw cannot;
-        // 그만두기는 협업의 stageBeforeHalt를 채우지 않는다. 문의(INQUIRY)에서 그만둔 것은 보관함에 남기지 않으므로
-        // 끝내기 직전의 단계(fresh.stage)를 직접 넘긴다. 줄 만들기가 실패하면 그만두기도 함께 되돌아간다.
-        await this.endings.onEnded(collaboration.id, tx, fresh.stage);
-        await this.collaborations.voidPendingContract(
-          collaboration.id,
-          'DROPPED',
-          now,
-          tx,
-        );
-        const roomId = await this.conversations.idForCollaboration(
-          collaboration.id,
-          tx,
-        );
-        const line = roomId
-          ? await this.conversations.postSystem(
-              roomId,
-              'DROPPED',
-              { droppedById: userId },
-              tx,
-            )
-          : null;
-        return { roomId, lineId: line?.id ?? null };
-      },
-    );
-
-    if (lineId) await this.conversations.publishCreated(lineId);
-    if (roomId) await this.conversations.publishUpdated(roomId, 'STATUS');
-    await this.notifyDropped(collaboration, userId, roomId);
-    return this.get(userId, id);
-  }
-
-  // 상대에게 "이번에는 함께하기 어렵대요."를 알린다. 이름도 이유도 담지 않는다. 실패해도 그만둔 것은 유효하다(R22).
-  private async notifyDropped(
-    collaboration: Collaboration,
-    droppedById: string,
-    roomId: string | null,
-  ): Promise<void> {
-    const toCreator = collaboration.commissionerId === droppedById;
-    try {
-      await this.notifications.notify({
-        userId: toCreator
-          ? collaboration.creatorId
-          : collaboration.commissionerId,
-        role: toCreator ? 'CREATOR' : 'BRAND',
-        kind: 'COLLABORATION_DROPPED',
-        target: roomId
-          ? { kind: 'CONVERSATION', id: roomId }
-          : { kind: 'TERMS', id: collaboration.id },
-        dedupeKey: `collaboration-dropped:${collaboration.id}`,
-      });
-    } catch (error) {
-      this.logger.warn(
-        `협의 그만둠 알림을 남기지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
-      );
-    }
   }
 
   // 크리에이터가 링크를 제출하기 전(FUNDED)에 그만둔다. 수수료까지 전액 환급한다.
@@ -640,20 +517,10 @@ export class CollaborationsService {
       this.settlements.latestPayoutsFor(ids),
       this.cancelRequests.mapPendingFor(ids, now),
     ]);
-    const brandContext = await this.brandContext(userId, rows);
-    const [conversationIds, contractProgress, concludedTerms] =
+    const [conversationIds, contractProgress, myRetrospectives, deliveries] =
       await Promise.all([
         this.collaborations.mapConversationIds(ids),
         this.collaborations.mapContractProgress(ids),
-        this.concludedTermsOf(rows),
-      ]);
-    const brandIds = rows
-      .filter((r) => r.kind === 'BRAND_CONTRACT')
-      .map((r) => r.id);
-    const [guideShared, latestDrafts, myRetrospectives, deliveries] =
-      await Promise.all([
-        this.collaborations.mapGuideShared(brandIds),
-        this.collaborations.mapLatestDraftVersions(brandIds),
         this.collaborations.mapMyRetrospectives(
           rows.filter((r) => r.stage === 'SETTLED').map((r) => r.id),
           userId,
@@ -663,14 +530,10 @@ export class CollaborationsService {
         ),
       ]);
     const context: Context = {
-      ...brandContext,
-      guideShared,
       deliveries,
-      latestDrafts,
       myRetrospectives,
       conversationIds,
       contractProgress,
-      concludedTerms,
       now,
       funded,
       views,
@@ -679,7 +542,6 @@ export class CollaborationsService {
       pending,
       stores: new Map(),
       creators: new Map(),
-      brands: new Map(),
       accounts: new Map(),
     };
     const models: CollaborationModel[] = [];
@@ -694,8 +556,6 @@ export class CollaborationsService {
     c: Context,
   ): Promise<CollaborationModel> {
     const role = row.creatorId === userId ? 'CREATOR' : 'COMMISSIONER';
-    // 브랜드 계약의 조건은 협업 행이 아니라 조건 판본에 있다(행의 terms 열은 비어 있다). readTerms를 부르기 전에 가른다.
-    if (row.kind === 'BRAND_CONTRACT') return this.toBrandModel(row, role, c);
     const terms = readTerms(row.terms);
     const settlement = c.settlements.get(row.id) ?? null;
     // 확인 전의 계산은 "정산"으로 보이지 않게 한다(돈은 아직 보관 중이다).
@@ -752,12 +612,6 @@ export class CollaborationsService {
         state: step.state,
         at: step.at?.toISOString() ?? null,
       })),
-      campaign: null,
-      title: null,
-      brandProgress: null,
-      securedAmount: null,
-      campaignBudgetLeft: null,
-      nextAction: null,
       escrowAmount,
       submitDueAt: row.submitDueAt?.toISOString() ?? null,
       submittedUrl: row.submittedUrl,
@@ -807,7 +661,7 @@ export class CollaborationsService {
     };
   }
 
-  // 지급 계좌 사정(NEEDS_ACCOUNT, 지급일)은 크리에이터에게만 보인다. 사장님(브랜드)에게는 그냥 지급 대기다.
+  // 지급 계좌 사정(NEEDS_ACCOUNT, 지급일)은 크리에이터에게만 보인다. 사장님에게는 그냥 지급 대기다.
   private async payoutViewOf(
     row: Collaboration,
     role: CollaborationModel['role'],
@@ -823,186 +677,6 @@ export class CollaborationsService {
       payoutView = { ...payoutView, scheduledFor: null };
     }
     return payoutView;
-  }
-
-  // 브랜드 계약. 정산 칸(지급·정산 결과·조회 자료 확인 단계·집계 중 금액)은 체결된 계약의 조건 사본과 정산 행에서 채운다.
-  // 취소 칸은 브랜드 계약에 없어 비어 있다. 단계 막대는 가게 오퍼의 다섯 칸이 아니라 brandProgress 여섯 단계가 맡아서 steps는 비어 있다.
-  private async toBrandModel(
-    row: Collaboration,
-    role: CollaborationModel['role'],
-    c: Context,
-  ): Promise<CollaborationModel> {
-    const isCreator = role === 'CREATOR';
-    const counterpart = isCreator
-      ? await this.brandCounterpart(row.commissionerId, c)
-      : await this.creatorCounterpart(row.creatorId, c);
-    const found = row.campaignId ? c.campaigns.get(row.campaignId) : undefined;
-    const latest = c.latestTerms.get(row.id) ?? null;
-    // 멈춘 협업은 멈추기 전 단계로 읽는다(멈춘 이유는 별개의 이야기다).
-    const readStage = row.stage === 'HALTED' ? row.stageBeforeHalt : row.stage;
-    const progress = readStage ? brandProgress(readStage) : null;
-    // 정산 값: 가게 오퍼와 같은 규칙이다(확인 전의 계산은 정산으로 보이지 않고, 지급 계좌 사정은 크리에이터에게만 보인다).
-    const concluded = c.concludedTerms.get(row.id) ?? null;
-    const settlement = c.settlements.get(row.id) ?? null;
-    const confirmed = settlement?.status === 'CONFIRMED' ? settlement : null;
-    const payoutView = await this.payoutViewOf(
-      row,
-      role,
-      c.payouts.get(row.id) ?? null,
-      c,
-    );
-    const currentViews = c.views.get(row.id) ?? null;
-    const live = concluded
-      ? liveAmounts({
-          kind: row.kind,
-          stage: row.stage,
-          views: currentViews,
-          terms: {
-            fixedCash: concluded.fee,
-            viewRatePerThousand: concluded.performance?.ratePer1000 ?? null,
-            perViewCap: concluded.performance?.cap ?? null,
-          },
-        })
-      : null;
-    return {
-      id: row.id,
-      kind: row.kind,
-      stage: row.stage,
-      role,
-      counterpart,
-      store: null,
-      terms: null,
-      steps: [],
-      campaign: found
-        ? {
-            id: found.campaign.id,
-            headline: found.campaign.headline,
-            brandName: found.brand.name,
-          }
-        : null,
-      title: latest?.title ?? null,
-      brandProgress: progress,
-      securedAmount: latest ? termsMaxCash(latest) : null,
-      // 남은 예산은 그 캠페인의 브랜드에게만 내려 준다. 크리에이터의 응답에는 예산이 어떤 모양으로도 없다.
-      campaignBudgetLeft:
-        !isCreator && found && row.campaignId
-          ? budgetLeft(
-              found.campaign.budget,
-              c.securedByCampaign.get(row.campaignId) ?? [],
-            )
-          : null,
-      nextAction: nextActionFor(
-        row.stage,
-        latest ? isMyTurn(latest, isCreator) : false,
-      ),
-      // 결제할 때 에스크로에 맡긴 금액. 가게 오퍼와 같은 출처(결제 행)이고, 지갑의 보관 중 금액과 같은 값이다.
-      escrowAmount: c.funded.get(row.id)?.escrow ?? 0,
-      submitDueAt: row.submitDueAt?.toISOString() ?? null,
-      submittedUrl: row.submittedUrl,
-      countingEndsAt: row.countingEndsAt?.toISOString() ?? null,
-      currentViews: concluded?.performance ? currentViews : null,
-      earnedSoFar: isCreator ? (live?.earned ?? null) : null,
-      expectedRefund: !isCreator ? (live?.refund ?? null) : null,
-      settlement: confirmed
-        ? {
-            finalViews: confirmed.finalViews,
-            payoutAmount: confirmed.payoutAmount,
-            refundAmount: confirmed.refundAmount,
-          }
-        : null,
-      viewReportStatus: viewReportStatusOf({
-        kind: row.kind,
-        stage: row.stage,
-        submitted: row.submittedUrl !== null,
-        hasViewPay: !!concluded?.performance,
-        settlementStatus: settlement?.status ?? null,
-      }),
-      payoutStatus: payoutView.status,
-      payoutScheduledFor: payoutView.scheduledFor?.toISOString() ?? null,
-      cancelRequest: null,
-      canCancel: false,
-      canRequestCancel: false,
-      conversationId: c.conversationIds.get(row.id) ?? null,
-      contractStatus: c.contractProgress.get(row.id) ?? 'NONE',
-      extraRevisionsAllowed: row.extraRevisionsAllowed,
-      guideShared: c.guideShared.has(row.id),
-      latestDraftVersion: c.latestDrafts.get(row.id) ?? null,
-      delivery: null,
-      canWriteRetrospective: row.stage === 'SETTLED',
-      hasMyRetrospective: c.myRetrospectives.has(row.id),
-    };
-  }
-
-  // 체결된 브랜드 계약의 조건 사본을 한 번에 읽는다. 읽을 수 없는 사본(옛 모양, 값이 맞지 않음)은 그 협업의 정산 칸만 비우고 목록 전체는 막지 않는다.
-  private async concludedTermsOf(
-    rows: Collaboration[],
-  ): Promise<Map<string, ReturnType<typeof readSnapshot>>> {
-    const ids = rows
-      .filter((r) => r.kind === 'BRAND_CONTRACT')
-      .map((r) => r.id);
-    const raw = await this.collaborations.mapConcludedSnapshots(ids);
-    const parsed = new Map<string, ReturnType<typeof readSnapshot>>();
-    for (const [id, json] of raw) {
-      try {
-        parsed.set(id, readSnapshot(json));
-      } catch (error) {
-        this.logger.warn(
-          `협업의 계약 조건 사본을 읽지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
-        );
-      }
-    }
-    return parsed;
-  }
-
-  // 브랜드 계약 칸의 재료를 목록 전체에 대해 한 번에 읽는다: 캠페인, 최신 판본, 그리고 보는 사람이 브랜드인 캠페인의 확보액들.
-  // 쿼리 수는 행 수와 상관없이 일정하다(캠페인 한 번, 확보 대상 협업 한 번, 판본 한 번).
-  private async brandContext(
-    userId: string,
-    rows: Collaboration[],
-  ): Promise<Pick<Context, 'campaigns' | 'latestTerms' | 'securedByCampaign'>> {
-    const brandRows = rows.filter((row) => row.kind === 'BRAND_CONTRACT');
-    const unique = (ids: (string | null)[]) => [
-      ...new Set(ids.filter((id): id is string => id !== null)),
-    ];
-    const campaignIds = unique(brandRows.map((row) => row.campaignId));
-    const myCampaignIds = unique(
-      brandRows
-        .filter((row) => row.commissionerId === userId)
-        .map((row) => row.campaignId),
-    );
-    const [campaigns, secured] = await Promise.all([
-      campaignIds.length > 0
-        ? this.campaigns.listWithBrand(campaignIds)
-        : Promise.resolve([]),
-      this.collaborations.listSecuredBrandContracts(myCampaignIds),
-    ]);
-    const latestTerms = await this.terms.latestMany(
-      unique([...brandRows.map((row) => row.id), ...secured.map((r) => r.id)]),
-    );
-    const securedByCampaign = new Map<string, number[]>();
-    for (const { id, campaignId } of secured) {
-      const latest = latestTerms.get(id);
-      if (!latest) continue;
-      const list = securedByCampaign.get(campaignId) ?? [];
-      list.push(termsMaxCash(latest));
-      securedByCampaign.set(campaignId, list);
-    }
-    return {
-      campaigns: new Map(campaigns.map((entry) => [entry.campaign.id, entry])),
-      latestTerms,
-      securedByCampaign,
-    };
-  }
-
-  private async brandCounterpart(brandUserId: string, c: Context) {
-    if (!c.brands.has(brandUserId)) {
-      c.brands.set(brandUserId, await this.brands.findProfiles([brandUserId]));
-    }
-    const profile = c.brands.get(brandUserId)?.get(brandUserId);
-    return {
-      name: profile?.name ?? '브랜드',
-      photoUrl: profile?.photoUrl ?? null,
-    };
   }
 
   private async hasAccount(row: Collaboration, c: Context): Promise<boolean> {

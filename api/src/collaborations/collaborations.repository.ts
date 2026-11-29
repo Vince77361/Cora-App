@@ -15,7 +15,6 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   PAYMENT_LOCK_MINUTES,
   COLLABORATION_DONE_STAGES,
-  UNSECURED_BRAND_STAGES,
 } from './collaboration-stage';
 
 // 단계를 바꿀 때 함께 쓰는 열. 단계 규칙이 정하는 것만 둔다.
@@ -78,35 +77,6 @@ export class CollaborationsRepository {
     });
   }
 
-  // 같은 캠페인·크리에이터의 브랜드 협업(하나뿐이다).
-  findBrandContract(
-    campaignId: string,
-    creatorId: string,
-    tx?: Prisma.TransactionClient,
-  ): Promise<Collaboration | null> {
-    return this.client(tx).collaboration.findFirst({
-      where: { kind: 'BRAND_CONTRACT', campaignId, creatorId, deletedAt: null },
-    });
-  }
-
-  // 이 크리에이터가 이미 협업(문의·끝난 것 포함)을 만든 캠페인. 받은 제안에서 빼는 데 쓴다.
-  async listCampaignIdsWithBrandContract(
-    creatorId: string,
-    campaignIds: string[],
-  ): Promise<Set<string>> {
-    if (campaignIds.length === 0) return new Set();
-    const rows = await this.prisma.collaboration.findMany({
-      where: {
-        kind: 'BRAND_CONTRACT',
-        creatorId,
-        campaignId: { in: campaignIds },
-        deletedAt: null,
-      },
-      select: { campaignId: true },
-    });
-    return new Set(rows.flatMap((r) => (r.campaignId ? [r.campaignId] : [])));
-  }
-
   // 협업마다 대화방의 id. 방이 없는 협업은 맵에 없다. 이 모듈은 다른 기능 모듈을 import하지 않으므로
   // 대화방·계약 표는 저장소 안에서 직접 읽는다(오퍼·지원 표와 같다).
   async mapConversationIds(
@@ -148,38 +118,7 @@ export class CollaborationsRepository {
     return map;
   }
 
-  // 협업마다 체결된 계약의 조건 사본(JSON). 체결되지 않은 협업은 맵에 없다. 정산 값(지급 조건, 성과 추가)을 보여 줄 때 읽는다.
-  async mapConcludedSnapshots(
-    collaborationIds: string[],
-    tx?: Prisma.TransactionClient,
-  ): Promise<Map<string, unknown>> {
-    if (collaborationIds.length === 0) return new Map();
-    const rows = await this.client(tx).contract.findMany({
-      where: {
-        collaborationId: { in: collaborationIds },
-        status: 'CONCLUDED',
-        deletedAt: null,
-      },
-      select: { collaborationId: true, termsSnapshot: true },
-    });
-    return new Map(rows.map((r) => [r.collaborationId, r.termsSnapshot]));
-  }
-
-  // 브랜드 협업마다 기획 방향 검토 요청을 한 번이라도 했는가(production_guides.share_count가 1 이상).
-  // 제작 모듈의 표라 이 저장소가 직접 읽는다(R10): 이 모듈은 다른 기능 모듈을 import하지 않는다.
-  async mapGuideShared(collaborationIds: string[]): Promise<Set<string>> {
-    if (collaborationIds.length === 0) return new Set();
-    const rows = await this.prisma.productionGuide.findMany({
-      where: {
-        collaborationId: { in: collaborationIds },
-        shareCount: { gte: 1 },
-      },
-      select: { collaborationId: true },
-    });
-    return new Set(rows.map((r) => r.collaborationId));
-  }
-
-  // 협업마다 납품 확인 행(상태와 시각). 행이 없는 협업(브랜드 계약, 이 기능 전에 제출한 협업, 제출 전)은 맵에 없다.
+  // 협업마다 납품 확인 행(상태와 시각). 행이 없는 협업(이 기능 전에 제출한 협업, 제출 전)은 맵에 없다.
   // 목록 한 페이지의 id를 한 번의 질의로 읽는다(협업마다 읽지 않는다). 확인 행 표는 정산 모듈의 것이라 이 저장소가 직접 읽는다(회고 표를 읽는 것과 같다).
   async mapDeliveries(
     collaborationIds: string[],
@@ -223,24 +162,6 @@ export class CollaborationsRepository {
       select: { collaborationId: true },
     });
     return new Set(rows.map((r) => r.collaborationId));
-  }
-
-  // 브랜드 협업마다 가장 최근 제출 판본 번호. 제출된 판본이 없는 협업은 맵에 없다.
-  async mapLatestDraftVersions(
-    collaborationIds: string[],
-  ): Promise<Map<string, number>> {
-    if (collaborationIds.length === 0) return new Map();
-    const rows = await this.prisma.draftVersion.groupBy({
-      by: ['collaborationId'],
-      where: { collaborationId: { in: collaborationIds }, status: 'SUBMITTED' },
-      _max: { version: true },
-    });
-    const map = new Map<string, number>();
-    for (const row of rows) {
-      if (row._max.version !== null)
-        map.set(row.collaborationId, row._max.version);
-    }
-    return map;
   }
 
   // 두 사람 사이(어느 쪽이 맡기는 쪽이든)의 협업을 잠그고 읽는다. 차단과 신고가 쓴다.
@@ -555,28 +476,6 @@ export class CollaborationsRepository {
     });
   }
 
-  // 캠페인들의 확보액을 셀 브랜드 협업(INQUIRY·DROPPED·REFUNDED는 뺀다)의 id와 캠페인. 캠페인마다 부르지 않고 한 번에 읽는다.
-  listSecuredBrandContracts(
-    campaignIds: string[],
-  ): Promise<{ id: string; campaignId: string }[]> {
-    if (campaignIds.length === 0) return Promise.resolve([]);
-    return this.prisma.collaboration
-      .findMany({
-        where: {
-          kind: 'BRAND_CONTRACT',
-          campaignId: { in: campaignIds },
-          stage: { notIn: UNSECURED_BRAND_STAGES },
-          deletedAt: null,
-        },
-        select: { id: true, campaignId: true },
-      })
-      .then((rows) =>
-        rows.flatMap((row) =>
-          row.campaignId ? [{ id: row.id, campaignId: row.campaignId }] : [],
-        ),
-      );
-  }
-
   // 맡긴 쪽 하나와 끝나지 않은 협업(진행 중이거나 멈춘 것)이 있는 크리에이터. 하루 추천이 이미 일하는 사이를 뺄 때 쓴다.
   async listOpenCreatorIds(
     commissionerId: string,
@@ -588,24 +487,6 @@ export class CollaborationsRepository {
         commissionerId,
         creatorId: { in: creatorIds },
         stage: { notIn: COLLABORATION_DONE_STAGES },
-        deletedAt: null,
-      },
-      select: { creatorId: true },
-    });
-    return new Set(rows.map((r) => r.creatorId));
-  }
-
-  // 그 캠페인에서 중도에 그만둔(DROPPED) 크리에이터. 같은 캠페인에서는 다시 추천하지 않는다.
-  async listDroppedCreatorIds(
-    campaignId: string,
-    creatorIds: string[],
-  ): Promise<Set<string>> {
-    if (creatorIds.length === 0) return new Set();
-    const rows = await this.prisma.collaboration.findMany({
-      where: {
-        campaignId,
-        creatorId: { in: creatorIds },
-        stage: 'DROPPED',
         deletedAt: null,
       },
       select: { creatorId: true },

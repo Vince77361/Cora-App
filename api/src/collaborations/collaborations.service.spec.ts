@@ -1,4 +1,3 @@
-import { FakeBrandsService } from '../../test/support/fake-brands.service';
 import { Logger } from '@nestjs/common';
 import { CancelRequest, Collaboration, Refund } from '@prisma/client';
 import { FakeClock } from '../../test/support/fake-clock';
@@ -18,9 +17,6 @@ import { DeliveriesService } from '../settlements/deliveries.service';
 import { RefundsService } from '../settlements/refunds.service';
 import { SettlementsRepository } from '../settlements/settlements.repository';
 import { StoresService } from '../stores/stores.service';
-import { CampaignsService } from '../campaigns/campaigns.service';
-import { ConversationsService } from '../conversations/conversations.service';
-import { TermsService } from '../terms/terms.service';
 import { CancelRequestsRepository } from './cancel-requests.repository';
 import { CollaborationsRepository } from './collaborations.repository';
 import { CollaborationsService } from './collaborations.service';
@@ -315,15 +311,9 @@ function build() {
     offers,
     stores,
     creators,
-    new FakeBrandsService(),
-    // 이 스펙은 가게 오퍼만 읽는다: 브랜드 계약의 재료(판본, 캠페인)는 e2e가 본다.
-    { latestMany: () => Promise.resolve(new Map()) } as unknown as TermsService,
-    {} as unknown as CampaignsService,
     notifications,
     scheduler,
     clock,
-    // 이 스펙은 협의를 그만두는 길(drop)을 다루지 않는다: 대화방 연동은 e2e가 본다.
-    {} as unknown as ConversationsService,
     // 보관함 줄 만들기는 e2e(keep-endings)가 본다. 여기서는 불린 협업만 기록한다.
     {
       onEnded: (id: string) => {
