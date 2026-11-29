@@ -41,8 +41,8 @@ import 'features/store_discover/data/api_store_discover_repository.dart';
 import 'features/store_discover/domain/store_discover_repository.dart';
 import 'features/store_interests/data/api_store_interests_repository.dart';
 import 'features/store_interests/domain/store_interests_repository.dart';
-import 'features/interests/data/api_interests_repository.dart';
-import 'features/interests/domain/interests_repository.dart';
+import 'features/interests/data/api_creator_interests_repository.dart';
+import 'features/interests/domain/creator_interests_repository.dart';
 import 'features/negotiation/data/api_negotiation_repository.dart';
 import 'features/negotiation/domain/negotiation_repository.dart';
 import 'features/production/data/api_production_repository.dart';
@@ -73,8 +73,6 @@ import 'features/offers/data/api_received_offers_repository.dart';
 import 'features/offers/domain/received_offers_repository.dart';
 import 'features/payment/data/api_payment_repository.dart';
 import 'features/payment/domain/payment_repository.dart';
-import 'features/received_proposals/data/api_received_proposals_repository.dart';
-import 'features/received_proposals/domain/received_proposals_repository.dart';
 import 'features/server_config/data/api_server_config_repository.dart';
 import 'features/trial_compare/data/api_trial_compare_repository.dart';
 import 'features/trial_compare/domain/trial_compare_repository.dart';
@@ -183,8 +181,8 @@ Future<void> main() async {
         storeInterestsRepositoryProvider.overrideWith(
           (ref) => ApiStoreInterestsRepository(ref.watch(apiClientProvider)),
         ),
-        interestsRepositoryProvider.overrideWith(
-          (ref) => ApiInterestsRepository(ref.watch(apiClientProvider)),
+        creatorInterestsRepositoryProvider.overrideWithValue(
+          const ApiCreatorInterestsRepository(),
         ),
         storeBrowseRepositoryProvider.overrideWith(
           (ref) => ApiStoreBrowseRepository(ref.watch(apiClientProvider)),
@@ -276,9 +274,6 @@ Future<void> main() async {
         ),
         chatRepositoryProvider.overrideWith(
           (ref) => ApiChatRepository(ref.watch(apiClientProvider)),
-        ),
-        receivedProposalsRepositoryProvider.overrideWith(
-          (ref) => ApiReceivedProposalsRepository(ref.watch(apiClientProvider)),
         ),
         // 소켓은 연결할 때마다 그 순간 유효한 토큰을 받아 붙는다(만료되면 새 토큰으로 다시 붙는다).
         realtimeConnectionProvider.overrideWith((ref) {

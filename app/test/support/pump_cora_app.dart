@@ -11,14 +11,13 @@ import 'package:cora/features/collaboration/domain/collaboration_repository.dart
 import 'package:cora/features/discovery/domain/discovery_repository.dart';
 import 'package:cora/features/featured_posts/domain/featured_posts_repository.dart';
 import 'package:cora/features/instagram_connect/domain/instagram_repository.dart';
-import 'package:cora/features/interests/domain/interests_repository.dart';
+import 'package:cora/features/interests/domain/creator_interests_repository.dart';
 import 'package:cora/features/negotiation/domain/negotiation_repository.dart';
 import 'package:cora/features/notification_settings/domain/notification_settings_repository.dart';
 import 'package:cora/features/notifications/domain/notification_repository.dart';
 import 'package:cora/features/principles/domain/principles_repository.dart';
 import 'package:cora/features/onboarding/domain/me_repository_provider.dart';
 import 'package:cora/features/proposals/domain/proposal_repository.dart';
-import 'package:cora/features/received_proposals/domain/received_proposals_repository.dart';
 import 'package:cora/features/server_config/domain/server_config_repository.dart';
 import 'package:cora/features/store_discover/domain/store_discover_repository.dart';
 import 'package:cora/features/store_interests/domain/store_interests_repository.dart';
@@ -40,14 +39,13 @@ import '../features/collaboration/fake_collaboration_repository.dart';
 import '../features/discovery/fake_discovery_repository.dart';
 import '../features/featured_posts/fake_featured_posts_repository.dart';
 import '../features/instagram_connect/fake_instagram_repository.dart';
-import '../features/interests/fake_interests_repository.dart';
+import '../features/interests/fake_creator_interests_repository.dart';
 import '../features/negotiation/fake_negotiation_repository.dart';
 import '../features/notification_settings/fake_notification_settings_repository.dart';
 import '../features/notifications/fake_notification_repository.dart';
 import '../features/onboarding/fake_me_repository.dart';
 import '../features/principles/fake_principles_repository.dart';
 import '../features/proposals/fake_proposal_repository.dart';
-import '../features/received_proposals/fake_received_proposals_repository.dart';
 import '../features/server_config/fake_server_config_repository.dart';
 import '../features/store_discover/fake_store_discover_repository.dart';
 import '../features/store_home/fake_store_home_repository.dart';
@@ -144,10 +142,10 @@ Widget coraAppWith(
         storeInterestsRepositoryProvider.overrideWithValue(
           FakeStoreInterestsRepository(),
         ),
-      // 03 저장함이 저장한 후보를 읽는다. 기본은 저장한 후보가 없는 계정이다.
-      if (!_overrides(overrides, interestsRepositoryProvider))
-        interestsRepositoryProvider.overrideWithValue(
-          FakeInterestsRepository(),
+      // 크리에이터 03이 지원한 가게와 보낸 제안을 읽는다. 기본은 둘 다 없는 계정이다.
+      if (!_overrides(overrides, creatorInterestsRepositoryProvider))
+        creatorInterestsRepositoryProvider.overrideWithValue(
+          FakeCreatorInterestsRepository(),
         ),
       // 06 조건 협의가 협업의 최신 조건 판본을 읽는다. 기본은 아무도 확인하지 않은 판본 1이다.
       if (!_overrides(overrides, negotiationRepositoryProvider))
@@ -159,11 +157,6 @@ Widget coraAppWith(
         chatRepositoryProvider.overrideWithValue(FakeChatRepository()),
       if (!_overrides(overrides, realtimeConnectionProvider))
         realtimeConnectionProvider.overrideWithValue(FakeRealtimeConnection()),
-      // 03 맨 위 `받은 제안` 묶음과 10이 읽는다. 기본은 받은 제안이 없는 계정이다.
-      if (!_overrides(overrides, receivedProposalsRepositoryProvider))
-        receivedProposalsRepositoryProvider.overrideWithValue(
-          FakeReceivedProposalsRepository(),
-        ),
       // 크리에이터 프로필 설정의 `대표 게시물 n / 4` 줄과 하단 `프로필` 탭이 연 대표 게시물 화면이 읽는다. 기본은 하나도 없는 계정이다.
       if (!_overrides(overrides, featuredPostsRepositoryProvider))
         featuredPostsRepositoryProvider.overrideWithValue(

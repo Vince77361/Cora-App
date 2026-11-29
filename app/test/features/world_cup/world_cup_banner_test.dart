@@ -3,9 +3,7 @@ import 'dart:math';
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/core/theme/cora_theme.dart';
-import 'package:cora/features/discovery/domain/discovery_repository.dart';
-import 'package:cora/features/interests/domain/interest_card.dart';
-import 'package:cora/features/interests/domain/interests_repository.dart';
+import 'package:cora/features/interests/domain/creator_interests_repository.dart';
 import 'package:cora/features/interests/presentation/pages/interests_page.dart';
 import 'package:cora/features/interests/presentation/viewmodels/interests_view_model.dart'
     show InterestTab;
@@ -23,8 +21,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../support/load_app_fonts.dart';
 import '../../support/pump_cora_app.dart';
-import '../discovery/fake_discovery_repository.dart';
-import '../interests/fake_interests_repository.dart';
+import '../interests/fake_creator_interests_repository.dart';
 import '../proposals/fake_proposal_repository.dart';
 import '../store_interests/fake_store_interests_repository.dart';
 
@@ -104,11 +101,10 @@ Future<void> _pumpStore(
   await tester.pumpAndSettle();
 }
 
-/// 크리에이터 03을 올린다. 저장한 카드가 [held]장, 하트를 보낸 카드가 [waiting]장이다.
+/// 크리에이터 03을 올린다. 지원한 가게가 [applied]곳이다(크리에이터 03의 저장 칸은 늘 비어 있다).
 Future<void> _pumpInterests(
   WidgetTester tester, {
-  required int held,
-  int waiting = 0,
+  required int applied,
   String? query,
 }) async {
   tester.view.physicalSize = const Size(1170, 3600);
@@ -127,19 +123,16 @@ Future<void> _pumpInterests(
     ],
   );
   addTearDown(router.dispose);
-  final cards = [
-    for (var i = 1; i <= held; i++)
-      campaignCard('h$i', name: '저장 $i', state: InterestState.held),
-    for (var i = 1; i <= waiting; i++) campaignCard('w$i', name: '대기 $i'),
-  ];
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        interestsRepositoryProvider.overrideWithValue(
-          FakeInterestsRepository(cards: cards),
-        ),
-        discoveryRepositoryProvider.overrideWithValue(
-          FakeDiscoveryRepository(),
+        creatorInterestsRepositoryProvider.overrideWithValue(
+          FakeCreatorInterestsRepository(
+            applied: [
+              for (var i = 1; i <= applied; i++)
+                appliedStore('s$i', name: '가게 $i'),
+            ],
+          ),
         ),
       ],
       child: MaterialApp.router(routerConfig: router, theme: coraLightTheme),
@@ -230,7 +223,10 @@ void main() {
     });
 
     testWidgets('never shows the banner to a creator', (tester) async {
-      await _pumpInterests(tester, held: 6);
+      await _pumpInterests(tester, applied: 6);
+      expect(find.byType(WorldCupBanner), findsNothing);
+      await tester.tap(find.text('보낸 관심 6'));
+      await tester.pumpAndSettle();
       expect(find.byType(WorldCupBanner), findsNothing);
     });
   });

@@ -113,9 +113,8 @@ abstract final class AppRoutes {
   static String storeComingSoon(String title) =>
       '/store/coming-soon/${Uri.encodeComponent(title)}';
 
-  /// 03이 읽는 쿼리 이름. `tab`은 처음 고를 탭(`saved`, `sent`), `match`는 시트로 열 협업.
+  /// 03이 읽는 쿼리 이름. 처음 고를 탭(`saved`, `sent`, `proposals`)이다.
   static const tabParam = 'tab';
-  static const matchParam = 'match';
 
   /// 크리에이터의 저장함(03, 크리에이터 쪽).
   static const creatorInterests = '/creator/interests';
@@ -125,10 +124,6 @@ abstract final class AppRoutes {
 
   /// 크리에이터의 03 보낸 관심 탭. 08의 하트 알림 `보낸 관심`이 연다.
   static const creatorSent = '$creatorInterests?$tabParam=sent';
-
-  /// 크리에이터 쪽 서로 관심 확인(05).
-  static String creatorMatch(String collaborationId) =>
-      '$creatorInterests?$matchParam=${Uri.encodeQueryComponent(collaborationId)}';
 
   /// 조건 협의(06). 브랜드와 크리에이터 모두 협업 [collaborationId]의 최신 조건 판본을 여기서 본다.
   static String collaborationTerms(String collaborationId) =>
@@ -257,14 +252,6 @@ abstract final class AppRoutes {
 
   /// [creatorProposal]의 라우트 패턴.
   static const creatorProposalPattern = '/creator/proposals/:offerId';
-
-  /// 받은 제안(10). 03 맨 위 `받은 제안` 묶음의 카드가 연다. 캠페인 [campaignId]의 브랜드가 내게 한 제안이다.
-  static String creatorReceivedProposal(String campaignId) =>
-      '/creator/received-proposals/${Uri.encodeComponent(campaignId)}';
-
-  /// [creatorReceivedProposal]의 라우트 패턴.
-  static const creatorReceivedProposalPattern =
-      '/creator/received-proposals/:campaignId';
 
   /// 크리에이터의 협업 진행(A7)과 거기서 여는 링크 제출·식사권 화면.
   static String creatorCollaboration(String id) =>

@@ -78,12 +78,8 @@ String? locationFor(String targetKind, String? targetId, UserRole role) {
         UserRole.creator => AppRoutes.creatorProposal(id),
       };
     case 'MATCH':
-      // 서로 관심이 닿았다. 서버는 협업 id를 주고, 관심 목록이 그 협업의 05를 시트로 연다.
-      if (id == null) return null;
-      return switch (role) {
-        UserRole.creator => AppRoutes.creatorMatch(id),
-        UserRole.store => null,
-      };
+      // 서로 관심(05)은 브랜드 캠페인에만 있었고 광고주 통합 1로 없어졌다. 옛 알림은 눌러도 읽음으로만 바뀐다.
+      return null;
     case 'TERMS':
       // 협업의 조건 판본이 새로 왔거나 상대가 확인했다. 서버는 협업 id를 주고, 브랜드와 크리에이터가 06을 연다.
       if (id == null) return null;
