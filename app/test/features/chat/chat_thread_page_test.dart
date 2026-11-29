@@ -114,8 +114,7 @@ void main() {
     'a room without an offer head or store terms has no summary box',
     (tester) async {
       // 서버가 통합 2 전까지 내려 주는 브랜드 협업 방은 보상 조건이 없어 그냥 메시지 방으로 보인다. 조건 합의나 조건 수정
-      // 제안으로 가는 길이 없다.
-      final handle = tester.ensureSemantics();
+      // 제안으로 가는 길이 없다(입력란이 닫히는 것은 아래 시험이 본다).
       final chat = _chat(
         detail: roomDetail(id: _room, kind: CollaborationKind.other),
       );
@@ -123,13 +122,31 @@ void main() {
 
       expect(find.text('모아 스튜디오'), findsOneWidget);
       expect(find.textContaining('주얼리를 먼저 7일'), findsOneWidget);
-      expect(find.text('메시지를 입력하세요'), findsOneWidget);
       expect(find.text('제안 보기'), findsNothing);
-      await tester.tap(find.bySemanticsLabel('콘텐츠 카드 보내기'));
-      await tester.pumpAndSettle();
-      expect(find.text('내 콘텐츠 카드'), findsOneWidget);
       expect(find.text('조건 수정 제안'), findsNothing);
       expect(topPath(tester), AppRoutes.chat(_room));
+    },
+  );
+
+  testWidgets(
+    'shows an open room that is not a store offer as closed with no composer',
+    (tester) async {
+      // 옛 브랜드 방은 목록에서 빠지지만 새 메시지 알림이 `/chats/:id`로 바로 연다. 열린 방이어도 글을 보낼 수 없다.
+      final handle = tester.ensureSemantics();
+      final chat = _chat(
+        detail: roomDetail(
+          id: _room,
+          kind: CollaborationKind.other,
+          status: ConversationStatus.open,
+        ),
+      );
+      await _open(tester, chat);
+
+      expect(find.text('대화가 종료됐어요.'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('메시지를 입력하세요'), findsNothing);
+      expect(find.bySemanticsLabel('콘텐츠 카드 보내기'), findsNothing);
+      expect(find.bySemanticsLabel('보내기'), findsNothing);
       handle.dispose();
     },
   );

@@ -153,6 +153,9 @@ class ConversationDetail {
   /// 제안 단계(협업 전) 오퍼 방의 머리 요약. 수락돼 협업이 붙으면 null이다.
   final OfferHead? offerHead;
 
+  /// 가게 오퍼의 방이다. 아니면 통합 2 전까지 서버가 남겨 둔 옛 브랜드 방이다.
+  bool get isStoreOffer => kind == CollaborationKind.storeOffer;
+
   /// 협업 없이 오퍼만 있는 방(제안 단계이거나 협업 없이 끝난 제안)이다.
   bool get isOfferRoom => collaborationId == null && offerId != null;
 

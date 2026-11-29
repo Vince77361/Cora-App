@@ -381,6 +381,9 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
   /// 입력란 자리에 대신 놓일 안내. 글을 보낼 수 있으면 null이다.
   String? _closedText(ConversationDetail d) {
     if (d.blockedByMe) return ChatTexts.composerBlocked;
+    // 옛 브랜드 방은 목록에서 빠지지만 새 메시지 알림(`/chats/:id`)으로는 열릴 수 있다. 그 협업을 이어 갈 화면이
+    // 없으므로 열린 방이어도 글을 보낼 수 없는 닫힌 방으로 둔다.
+    if (!d.isStoreOffer) return ChatTexts.closed;
     return switch (d.status) {
       ConversationStatus.open => null,
       // 협업 없이 닫힌 오퍼 방은 제안이 끝난 방이다. 차단으로 닫혔어도 차단당한 쪽에는 같은 말만 보인다(닫힌 까닭은
