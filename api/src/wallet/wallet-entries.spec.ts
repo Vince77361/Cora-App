@@ -42,39 +42,11 @@ const input = (collaborations: Collaboration[]) => ({
   payouts: [] as Payout[],
   escrow: new Map<string, number>(),
   names: new Map<string, string>([['b1', '느린결']]),
-  brandTerms: new Map([['b1', { format: 'REELS' as const, pieces: 2 }]]),
 });
 
-describe('buildWalletEntries for a brand contract', () => {
-  it('shows the held money with the contract format and piece count', () => {
-    const entries = buildWalletEntries({
-      ...input([brand()]),
-      escrow: new Map([['b1', 410000]]),
-    });
-    expect(entries).toEqual([
-      expect.objectContaining({
-        collaborationId: 'b1',
-        kind: 'HELD',
-        amount: 410000,
-        counterpartName: '느린결',
-        format: 'REELS',
-        pieces: 2,
-        stage: 'PUBLISHED',
-        at: T0.toISOString(),
-      }),
-    ]);
-  });
-
-  it('leaves out a brand collaboration without a concluded contract', () => {
-    const entries = buildWalletEntries({
-      ...input([brand({ stage: 'AGREED' })]),
-      brandTerms: new Map(),
-      escrow: new Map([['b1', 410000]]),
-    });
-    expect(entries).toEqual([]);
-  });
-
-  it('shows a scheduled payout once the settlement is confirmed', () => {
+describe('buildWalletEntries for a former brand contract', () => {
+  it('leaves out a brand contract even with held money or a payout', () => {
+    // 지갑 줄은 가게 오퍼의 수락된 조건 사본으로만 만든다: 그 사본이 없는 옛 브랜드 계약은 어떤 줄도 만들지 않는다.
     const payout = {
       id: 'p1',
       collaborationId: 'b1',
@@ -88,19 +60,18 @@ describe('buildWalletEntries for a brand contract', () => {
       finalViews: 12500,
       settledAt: T0,
     } as Settlement;
-    const entries = buildWalletEntries({
-      ...input([brand({ stage: 'SETTLED' })]),
-      payouts: [payout],
-      settlements: new Map([['b1', settlement]]),
-    });
-    expect(entries).toEqual([
-      expect.objectContaining({
-        kind: 'PAYOUT_SCHEDULED',
-        amount: 375000,
-        views: 12500,
-        format: 'REELS',
-        pieces: 2,
+    expect(
+      buildWalletEntries({
+        ...input([brand()]),
+        escrow: new Map([['b1', 410000]]),
       }),
-    ]);
+    ).toEqual([]);
+    expect(
+      buildWalletEntries({
+        ...input([brand({ stage: 'SETTLED' })]),
+        payouts: [payout],
+        settlements: new Map([['b1', settlement]]),
+      }),
+    ).toEqual([]);
   });
 });

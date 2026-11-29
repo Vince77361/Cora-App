@@ -22,7 +22,6 @@ function serviceWith(conversations: object): SafetyService {
     trap as never,
     trap as never,
     { now: () => new Date('2026-12-01T03:00:00.000Z') },
-    trap as never,
   );
 }
 

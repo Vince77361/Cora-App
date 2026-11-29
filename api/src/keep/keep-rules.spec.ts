@@ -1,4 +1,10 @@
 import { CollaborationStage, DropReason } from '@prisma/client';
+import { KEEP_COUNTERPART_KINDS } from './dto/keep-entry.model';
+import {
+  KEEP_NEXT_ACTION_KINDS,
+  NEW_PROPOSAL_RECIPIENT_KINDS,
+  NEW_PROPOSAL_SCREENS,
+} from './dto/next-step.model';
 import {
   EndedCollaboration,
   keepEntriesFor,
@@ -298,9 +304,6 @@ function input(over: Partial<Input>): Input {
     ownerRole: 'STORE',
     counterpartKind: 'CREATOR',
     counterpartId: CREATOR,
-    myActiveCampaignId: null,
-    theirActiveCampaignId: null,
-    entryCampaignId: null,
     theirPublishedStoreId: null,
     visible: true,
     hasOpenRelation: false,
@@ -309,32 +312,11 @@ function input(over: Partial<Input>): Input {
 }
 
 describe('nextStepFor', () => {
-  it('offers the next step by role and hides it for the same campaign', () => {
+  it('offers the next step by role', () => {
     expect(nextStepFor(input({ ownerRole: 'STORE' }))).toEqual({
       kind: 'SEND_OFFER',
       targetId: CREATOR,
     });
-    expect(
-      nextStepFor(
-        input({
-          ownerRole: 'BRAND',
-          myActiveCampaignId: 'c-new',
-          entryCampaignId: 'c-old',
-        }),
-      ),
-    ).toEqual({ kind: 'LIKE_CREATOR', targetId: CREATOR });
-    // 이 줄의 캠페인과 같으면 다시 보낼 것이 없다.
-    expect(
-      nextStepFor(
-        input({
-          ownerRole: 'BRAND',
-          myActiveCampaignId: 'c-old',
-          entryCampaignId: 'c-old',
-        }),
-      ),
-    ).toBeNull();
-    // 진행 중 캠페인이 없는 브랜드.
-    expect(nextStepFor(input({ ownerRole: 'BRAND' }))).toBeNull();
     expect(
       nextStepFor(
         input({
@@ -345,28 +327,6 @@ describe('nextStepFor', () => {
         }),
       ),
     ).toEqual({ kind: 'APPLY_STORE', targetId: 'store-1' });
-    expect(
-      nextStepFor(
-        input({
-          ownerRole: 'CREATOR',
-          counterpartKind: 'BRAND',
-          counterpartId: BRAND_USER,
-          theirActiveCampaignId: 'c-new',
-          entryCampaignId: 'c-old',
-        }),
-      ),
-    ).toEqual({ kind: 'LIKE_CAMPAIGN', targetId: 'c-new' });
-    expect(
-      nextStepFor(
-        input({
-          ownerRole: 'CREATOR',
-          counterpartKind: 'BRAND',
-          counterpartId: BRAND_USER,
-          theirActiveCampaignId: 'c-old',
-          entryCampaignId: 'c-old',
-        }),
-      ),
-    ).toBeNull();
   });
 
   it('gives nothing to a creator when the store is not published', () => {
@@ -389,7 +349,7 @@ describe('nextStepFor', () => {
 
   it('gives nothing when the role and the counterpart do not fit', () => {
     expect(
-      nextStepFor(input({ ownerRole: 'STORE', counterpartKind: 'BRAND' })),
+      nextStepFor(input({ ownerRole: 'STORE', counterpartKind: 'STORE' })),
     ).toBeNull();
     expect(
       nextStepFor(
@@ -403,46 +363,44 @@ describe('nextStepFor', () => {
   });
 });
 
+describe('next steps without campaigns', () => {
+  it('never offers the like-campaign next step', () => {
+    // 광고주 통합 뒤 상대는 가게나 크리에이터뿐이고 "관심 보내기"(캠페인)는 없다.
+    expect([...KEEP_NEXT_ACTION_KINDS]).toEqual(['SEND_OFFER', 'APPLY_STORE']);
+    expect([...KEEP_COUNTERPART_KINDS]).toEqual(['STORE', 'CREATOR']);
+    expect([...NEW_PROPOSAL_SCREENS]).toEqual(['F1', 'F6']);
+    expect([...NEW_PROPOSAL_RECIPIENT_KINDS]).toEqual(['CREATOR', 'STORE']);
+    const offered: string[] = [];
+    for (const ownerRole of ['STORE', 'CREATOR'] as const) {
+      for (const counterpartKind of ['STORE', 'CREATOR'] as const) {
+        const step = input({
+          ownerRole,
+          counterpartKind,
+          counterpartId: 'u-other',
+          theirPublishedStoreId: 'store-1',
+        });
+        const next = nextStepFor(step);
+        if (next) offered.push(next.kind);
+        const target = newProposalFor(step);
+        if (target) {
+          expect(Object.keys(target).sort()).toEqual([
+            'recipientId',
+            'recipientKind',
+            'screen',
+          ]);
+        }
+      }
+    }
+    expect(offered.sort()).toEqual(['APPLY_STORE', 'SEND_OFFER']);
+  });
+});
+
 describe('newProposalFor', () => {
-  it('opens F1 for an owner or a brand toward a creator', () => {
+  it('opens F1 for an owner toward a creator', () => {
     expect(newProposalFor(input({ ownerRole: 'STORE' }))).toEqual({
       screen: 'F1',
       recipientKind: 'CREATOR',
       recipientId: CREATOR,
-      campaignId: null,
-    });
-    expect(
-      newProposalFor(
-        input({
-          ownerRole: 'BRAND',
-          myActiveCampaignId: 'c-new',
-          entryCampaignId: 'c-old',
-        }),
-      ),
-    ).toEqual({
-      screen: 'F1',
-      recipientKind: 'CREATOR',
-      recipientId: CREATOR,
-      campaignId: 'c-new',
-    });
-  });
-
-  it('sends a creator toward a brand to the keep list instead of F1', () => {
-    expect(
-      newProposalFor(
-        input({
-          ownerRole: 'CREATOR',
-          counterpartKind: 'BRAND',
-          counterpartId: BRAND_USER,
-          theirActiveCampaignId: 'c-new',
-          entryCampaignId: 'c-old',
-        }),
-      ),
-    ).toEqual({
-      screen: 'KEEP',
-      recipientKind: 'BRAND',
-      recipientId: BRAND_USER,
-      campaignId: 'c-new',
     });
   });
 
@@ -460,13 +418,14 @@ describe('newProposalFor', () => {
       screen: 'F6',
       recipientKind: 'STORE',
       recipientId: 'store-1',
-      campaignId: null,
     });
   });
 
   it('gives no new proposal target when the next step is unavailable', () => {
     expect(newProposalFor(input({ visible: false }))).toBeNull();
     expect(newProposalFor(input({ hasOpenRelation: true }))).toBeNull();
-    expect(newProposalFor(input({ ownerRole: 'BRAND' }))).toBeNull();
+    expect(
+      newProposalFor(input({ ownerRole: 'CREATOR', counterpartKind: 'STORE' })),
+    ).toBeNull();
   });
 });

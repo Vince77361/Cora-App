@@ -22,7 +22,7 @@ describe('uploads', () => {
     sizeBytes: 1024,
     ...over,
   });
-  const setRole = (role: 'STORE' | 'CREATOR' | 'BRAND') =>
+  const setRole = (role: 'STORE' | 'CREATOR') =>
     request(server).patch('/me/role').set(auth).send({ role }).expect(200);
   const codeOf = (res: request.Response) =>
     (res.body as { error: { code: string } }).error.code;
@@ -162,23 +162,18 @@ describe('uploads', () => {
     expect(storage.uploadUrlBuckets).toEqual(['photos']);
   });
 
-  it('issues a public bucket brands path for a brand photo and requires the BRAND role', async () => {
-    await setRole('CREATOR');
-    const denied = await request(server)
-      .post('/uploads/photos')
-      .set(auth)
-      .send(body({ purpose: 'BRAND_PHOTO' }))
-      .expect(403);
-    expect(codeOf(denied)).toBe('FORBIDDEN');
-    await setRole('BRAND');
-    const ok = await request(server)
-      .post('/uploads/photos')
-      .set(auth)
-      .send(body({ purpose: 'BRAND_PHOTO' }))
-      .expect(201);
-    const path = (ok.body as { path: string }).path;
-    expect(path.startsWith(`brands/${USER_A}/`)).toBe(true);
-    expect(storage.uploadUrlBuckets).toEqual(['photos']);
+  it('rejects the retired brand photo purpose', async () => {
+    // 광고주 통합으로 브랜드 프로필 사진은 없다: 어느 역할이든 목적 자체가 입력 오류다.
+    for (const role of ['STORE', 'CREATOR'] as const) {
+      await setRole(role);
+      const res = await request(server)
+        .post('/uploads/photos')
+        .set(auth)
+        .send(body({ purpose: 'BRAND_PHOTO' }))
+        .expect(400);
+      expect(codeOf(res)).toBe('VALIDATION_FAILED');
+    }
+    expect(storage.uploadUrlPaths).toHaveLength(0);
   });
 
   it('issues a private bucket upload url under the creator id for a view evidence capture', async () => {

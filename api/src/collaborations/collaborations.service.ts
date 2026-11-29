@@ -180,7 +180,7 @@ export class CollaborationsService {
     if (!preContractStages.includes(collaboration.stage)) throw cannot;
     const now = this.clock.now();
 
-    const { roomId, lineId, withdrawn } = await this.collaborations.transaction(
+    const { roomId, lineId } = await this.collaborations.transaction(
       async (tx) => {
         await this.collaborations.lock(collaboration.id, tx);
         const fresh = await this.collaborations.findById(collaboration.id, tx);
@@ -210,34 +210,25 @@ export class CollaborationsService {
           now,
           tx,
         );
-        // 아직 받은 사람이 수락하지 않은 메시지 요청이면 요청을 거둔다(거절과 같은 DECLINED). 그러면 받은 사람의 수락·거절은
-        // 기존의 "이미 답한 요청" 409로 끝나고, 끝난 협업 위에 방이 열리지 않는다. 거둔 요청은 안내 줄도 알림도 남기지 않는다.
-        const pending = await this.conversations.withdrawPendingRequest(
+        const roomId = await this.conversations.idForCollaboration(
           collaboration.id,
           tx,
         );
-        if (pending.withdrawn) {
-          return { roomId: pending.roomId, lineId: null, withdrawn: true };
-        }
-        const line = pending.roomId
+        const line = roomId
           ? await this.conversations.postSystem(
-              pending.roomId,
+              roomId,
               'DROPPED',
               { droppedById: userId },
               tx,
             )
           : null;
-        return {
-          roomId: pending.roomId,
-          lineId: line?.id ?? null,
-          withdrawn: false,
-        };
+        return { roomId, lineId: line?.id ?? null };
       },
     );
 
     if (lineId) await this.conversations.publishCreated(lineId);
     if (roomId) await this.conversations.publishUpdated(roomId, 'STATUS');
-    if (!withdrawn) await this.notifyDropped(collaboration, userId, roomId);
+    await this.notifyDropped(collaboration, userId, roomId);
     return this.get(userId, id);
   }
 

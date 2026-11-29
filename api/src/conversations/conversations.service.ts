@@ -1,23 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
-  Campaign,
   Conversation,
   ConversationStatus,
   Message,
   Prisma,
   UserRole,
 } from '@prisma/client';
-import {
-  negotiableStages,
-  preContractStages,
-} from '../collaborations/collaboration-stage';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { Clock } from '../common/clock';
 import { AppError } from '../common/errors/app-error';
-import { BrandsService } from '../brands/brands.service';
-import { CampaignsService } from '../campaigns/campaigns.service';
 import { CreatorsService } from '../creators/creators.service';
-import { NotificationsService } from '../notifications/notifications.service';
 import { StoragePort } from '../integrations/storage/storage.port';
 import {
   ConversationUpdatedPayload,
@@ -26,8 +18,6 @@ import {
 } from '../realtime/realtime-publisher';
 import { readTerms } from '../stores/reward-terms';
 import { StoresService } from '../stores/stores.service';
-import { toTermsVersionModel } from '../terms/terms-rules';
-import { TermsService } from '../terms/terms.service';
 import {
   ConversationCounterpartModel,
   ConversationDetailModel,
@@ -37,7 +27,6 @@ import {
   ListMessagesQuery,
   MESSAGES_PAGE_MAX,
 } from './dto/list-messages.query';
-import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { MessageModel } from './dto/message.model';
 import { SendMessageDto } from './dto/send-message.dto';
 import {
@@ -68,12 +57,10 @@ const CARD_PREVIEW = '콘텐츠 카드를 보냈어요.';
 const PROPOSING_LABEL = '제안 중';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// 읽는 동안 같은 상대·캠페인·가게를 다시 읽지 않게 모아 둔다(목록 한 번에 한 벌).
+// 읽는 동안 같은 상대·가게를 다시 읽지 않게 모아 둔다(목록 한 번에 한 벌).
 interface Lookups {
   creators: Map<string, { name: string; photoUrl: string | null } | null>;
-  brands: Map<string, { name: string; photoUrl: string | null }>;
   stores: Map<string, { name: string; photoUrl: string | null } | null>;
-  campaigns: Map<string, Campaign | null>;
 }
 
 interface Header {
@@ -114,9 +101,6 @@ export interface RoomLine {
 const notFound = (): AppError =>
   new AppError('NOT_FOUND', '대화를 찾을 수 없어요.');
 
-const requestAnswered = (): AppError =>
-  new AppError('CONFLICT', '이미 답한 메시지 요청이에요.');
-
 // 운영자가 안내 줄을 볼 때의 눈. 어느 사람의 id와도 같지 않아 본인 문구가 나오지 않는다.
 // 역할은 MATCHED에서 상대 이름을 고르는 데만 쓰인다(맡긴 쪽 눈 → 크리에이터 이름).
 const OPERATOR_VIEWER: SystemViewer = { userId: '', role: 'COMMISSIONER' };
@@ -131,46 +115,26 @@ export class ConversationsService {
     private readonly repository: ConversationsRepository,
     private readonly collaborations: CollaborationsRepository,
     private readonly creators: CreatorsService,
-    private readonly brands: BrandsService,
     private readonly stores: StoresService,
-    private readonly campaigns: CampaignsService,
-    private readonly terms: TermsService,
     private readonly storage: StoragePort,
     private readonly events: MessageEvents,
-    private readonly notifications: NotificationsService,
     private readonly clock: Clock,
     private readonly realtime: RealtimePublisher,
-    private readonly endings: CollaborationEndingsService,
   ) {}
 
-  // 협업과 같은 트랜잭션에서 방과 참가자 둘을 만든다(브랜드 쪽: 서로 관심, 조건부터 질문하기). 이미 방이 있으면 그것을 돌려준다.
+  // 협업과 같은 트랜잭션에서 방과 참가자 둘을 만든다. 이미 방이 있으면 그것을 돌려준다.
   // 가게 오퍼의 방은 오퍼가 생길 때 openForOffer로 열리고 수락 때 attachCollaboration으로 협업이 붙는다.
-  // 이미 있는 방이 메시지 요청(REQUESTED)인데 열린 방(OPEN)을 원하면 방을 연다: "조건부터 질문하기"로 먼저 생긴 협업이
-  // 서로 관심으로 올라갈 때다(요청을 수락하지 않아도 서로 관심이면 바로 열린다).
-  // 두 사람 사이에 차단이 있으면 방은 처음부터 닫힌 방(CLOSED, BLOCKED)이다 — 차단 뒤 수락으로 대화가 열리는 길을 막는다.
+  // 두 사람 사이에 차단이 있으면 방은 처음부터 닫힌 방(CLOSED, BLOCKED)이다.
   async openForCollaboration(
     collaborationId: string,
-    opts: { status: 'OPEN' | 'REQUESTED'; requestedById?: string },
+    opts: { status: 'OPEN' },
     tx: Prisma.TransactionClient,
   ): Promise<Conversation> {
     const existing = await this.repository.findByCollaborationId(
       collaborationId,
       tx,
     );
-    if (existing) {
-      if (existing.status === 'REQUESTED' && opts.status === 'OPEN') {
-        const now = this.clock.now();
-        const opened = await this.repository.transitionRoom(
-          existing.id,
-          'REQUESTED',
-          'OPEN',
-          now,
-          tx,
-        );
-        if (opened) return { ...existing, status: 'OPEN', updatedAt: now };
-      }
-      return existing;
-    }
+    if (existing) return existing;
     const collaboration = await this.collaborations.findById(
       collaborationId,
       tx,
@@ -187,7 +151,7 @@ export class ConversationsService {
       {
         collaborationId,
         status: blocked ? 'CLOSED' : opts.status,
-        requestedById: opts.requestedById ?? null,
+        requestedById: null,
         closedReason: blocked ? 'BLOCKED' : null,
         memberIds: [collaboration.commissionerId, collaboration.creatorId],
         now: this.clock.now(),
@@ -375,33 +339,6 @@ export class ConversationsService {
     };
   }
 
-  // 협업을 그만둘 때 그 방이 아직 답 없는 메시지 요청(REQUESTED)이면 요청을 거둔다: REQUESTED → DECLINED.
-  // 받은 사람이 이미 답할 수 없는 요청이 목록에 남지 않게, 거절(declineRequest)과 같은 상태로 닫는다.
-  // 협업 행을 잡은 트랜잭션 안에서 부른다(잠금 순서 협업 → 방). 요청이 아니었으면(이미 열린 방이거나 방이 없음) withdrawn은 false이고
-  // 부르는 쪽이 평소처럼 안내 줄을 남긴다. 거둔 요청에는 안내 줄도 알림도 남기지 않는다(요청 거절은 알리지 않는다).
-  async withdrawPendingRequest(
-    collaborationId: string,
-    tx: Prisma.TransactionClient,
-  ): Promise<{ roomId: string | null; withdrawn: boolean }> {
-    const room = await this.repository.findByCollaborationId(
-      collaborationId,
-      tx,
-    );
-    if (!room) return { roomId: null, withdrawn: false };
-    if (room.status !== 'REQUESTED') {
-      return { roomId: room.id, withdrawn: false };
-    }
-    // 받은 사람이 같은 순간에 수락했으면 조건부 갱신이 0행이라 열린 방으로 본다.
-    const withdrawn = await this.repository.transitionRoom(
-      room.id,
-      'REQUESTED',
-      'DECLINED',
-      this.clock.now(),
-      tx,
-    );
-    return { roomId: room.id, withdrawn };
-  }
-
   // 신고 대상이 "내 방의 상대"인가.
   isRoomPartner(userId: string, otherId: string): Promise<boolean> {
     if (userId === otherId) return Promise.resolve(false);
@@ -447,161 +384,12 @@ export class ConversationsService {
     return this.toMessage(row, { userId: '', role: 'COMMISSIONER' });
   }
 
-  // "조건부터 질문하기"의 첫 메시지. 방이 아직 메시지 요청(REQUESTED)이라 열린 방 조건 없이 번호 1로 남긴다.
-  // 요청을 보낸 사람은 수락될 때까지 더 보낼 수 없으므로(sendMessage는 열린 방만) 요청에는 이 한 개만 담긴다.
-  // tx 안에서 부르며 커밋 전이라 이벤트를 내지 않는다. 돌려주는 메시지 ID로 부르는 쪽이 커밋 뒤 publishCreated를 부른다.
-  // 알림은 부르는 쪽이 MESSAGE_REQUEST로 보낸다(요청 방의 메시지에는 일반 대화 메시지 푸시를 보내지 않는다).
-  async postRequestMessage(
-    conversationId: string,
-    senderId: string,
-    text: string,
-    tx: Prisma.TransactionClient,
-  ): Promise<string> {
-    const row = await this.repository.appendMessage(
-      {
-        conversationId,
-        senderId,
-        clientId: null,
-        kind: 'TEXT',
-        text,
-        cardTitle: null,
-        cardPhotoPath: null,
-        systemCode: null,
-        systemParams: null,
-        requireOpen: false,
-        now: this.clock.now(),
-      },
-      tx,
-    );
-    if (!row) throw notFound();
-    return row.id;
-  }
-
-  // 받은 사람이 메시지 요청을 수락한다: REQUESTED → OPEN 조건부, 안내 줄 REQUEST_ACCEPTED. 협업은 INQUIRY에 남는다.
-  // 요청을 보낸 사람에게는 커밋 뒤에 알린다(알림이 실패해도 수락은 유효하다).
-  async acceptRequest(
-    userId: string,
-    id: string,
-  ): Promise<ConversationDetailModel> {
-    const room = await this.requireReceiver(userId, id);
-    const actor = await this.actorOf(room, userId);
-    const now = this.clock.now();
-    let lineId = '';
-    await this.repository.transaction(async (tx) => {
-      const opened = await this.repository.transitionRoom(
-        room.id,
-        'REQUESTED',
-        'OPEN',
-        now,
-        tx,
-      );
-      if (!opened) throw requestAnswered();
-      const line = await this.postSystem(
-        room.id,
-        'REQUEST_ACCEPTED',
-        // byId: 수락한 본인에게는 이름 대신 본인 문구로 보이게 하려고 남긴다.
-        { name: actor?.name ?? '상대', byId: userId },
-        tx,
-      );
-      lineId = line.id;
-    });
-    // 커밋 뒤에 양쪽 화면으로 안내 줄과 방의 변경을 밀어 준다.
-    await this.publishCreated(lineId);
-    await this.publishUpdated(room.id, 'STATUS');
-    if (room.requestedById) {
-      try {
-        await this.notifications.notify({
-          userId: room.requestedById,
-          role: this.roleOf(room, room.requestedById),
-          kind: 'MESSAGE_REQUEST_ACCEPTED',
-          actor: actor ?? { userId, name: '상대', photoPath: null },
-          target: { kind: 'CONVERSATION', id: room.id },
-          dedupeKey: `message-request-accepted:${room.id}`,
-        });
-      } catch (error) {
-        this.logger.warn(
-          `메시지 요청 수락 알림을 남기지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
-        );
-      }
-    }
-    return this.get(userId, id);
-  }
-
-  // 받은 사람이 메시지 요청을 거절한다: REQUESTED → DECLINED, 협업 INQUIRY → DROPPED(REQUEST_DECLINED).
-  // 상대에게 알리지 않는다(알림도 안내 줄도 없다). 협업이 끝나 같은 캠페인으로 다시 요청할 수 없다.
-  // 잠금 순서는 협업 → 대화방이다: 서로 관심(협업 INQUIRY → MATCHED 뒤 방 열기)과 같은 순서라 엇갈려 막히지 않는다.
-  // 둘 중 하나라도 이미 바뀌었으면(동시에 수락했거나 서로 관심이 닿았다) 던져 협업 변경도 되돌린다.
-  async declineRequest(userId: string, id: string): Promise<void> {
-    const room = await this.requireReceiver(userId, id);
-    const now = this.clock.now();
-    await this.repository.transaction(async (tx) => {
-      const dropped = await this.collaborations.advance(
-        room.collaborationId,
-        'INQUIRY',
-        'DROPPED',
-        { dropReason: 'REQUEST_DECLINED', droppedById: userId },
-        tx,
-      );
-      if (!dropped) throw requestAnswered();
-      // 메시지 요청 거절은 보관함에 남지 않는다(규칙이 사유 REQUEST_DECLINED를 빈 줄로 처리한다). 끝나는 모든 길을 한 곳으로 모으려고 부른다.
-      await this.endings.onEnded(room.collaborationId, tx, 'INQUIRY');
-      const declined = await this.repository.transitionRoom(
-        room.id,
-        'REQUESTED',
-        'DECLINED',
-        now,
-        tx,
-      );
-      if (!declined) throw requestAnswered();
-    });
-    // 요청한 사람에게는 알리지 않는다(실시간도 없다). 거절한 사람의 다른 기기만 목록을 새로 읽는다.
-    await this.publishUpdated(room.id, 'STATUS', [userId]);
-  }
-
-  // 내 방이고, 내가 보낸 요청이 아니고, 아직 답하지 않은 메시지 요청일 때만 돌려준다.
-  // 메시지 요청은 늘 협업(INQUIRY)의 방이다: 오퍼 방은 처음부터 열린 방이라 요청 상태가 없다.
-  private async requireReceiver(
-    userId: string,
-    id: string,
-  ): Promise<Room & { collaborationId: string }> {
-    const room = await this.requireMember(userId, id);
-    if (room.requestedById === userId) {
-      throw new AppError('FORBIDDEN', '내가 보낸 요청은 내가 답할 수 없어요.');
-    }
-    const { collaborationId } = room;
-    if (room.status !== 'REQUESTED' || collaborationId === null) {
-      throw requestAnswered();
-    }
-    return { ...room, collaborationId };
-  }
-
   private partiesOf(room: Room): RoomParties {
     return partiesOf(roomSubjectOf(room));
   }
 
   private roleOf(room: Room, userId: string): UserRole {
-    const parties = this.partiesOf(room);
-    if (parties.creatorId === userId) return 'CREATOR';
-    return parties.kind === 'BRAND_CONTRACT' ? 'BRAND' : 'STORE';
-  }
-
-  // 안내 줄과 알림에 쓸 내 이름 사본. 못 읽으면 null이라 쓰는 쪽이 기본 이름으로 대신한다(수락이 되돌아가지 않게).
-  private async actorOf(
-    room: Room,
-    userId: string,
-  ): Promise<{
-    userId: string;
-    name: string;
-    photoPath: string | null;
-  } | null> {
-    try {
-      const role = this.roleOf(room, userId);
-      if (role === 'CREATOR') return await this.creators.getActor(userId);
-      if (role === 'BRAND') return await this.brands.getActor(userId);
-      return null;
-    } catch {
-      return null;
-    }
+    return this.partiesOf(room).creatorId === userId ? 'CREATOR' : 'STORE';
   }
 
   // 저장된 메시지를 구독자(푸시, 실시간)에게 알린다. 이미 커밋된 메시지에만 부른다.
@@ -752,34 +540,22 @@ export class ConversationsService {
     // 제안 단계의 오퍼 방은 협업이 없다: 단계·계약·조건 칸은 비우고, 머리는 오퍼의 최신 판본과 차례로 채운다.
     const collaboration =
       subject.kind === 'COLLABORATION' ? subject.collaboration : null;
-    const brandContract = collaboration?.kind === 'BRAND_CONTRACT';
-    const [unread, lastMessages, latestTerms, progress, blockedByMe] =
-      await Promise.all([
-        this.repository.unreadCounts(userId, [
-          {
-            id: room.id,
-            lastSeq: room.lastSeq,
-            lastReadSeq: member.lastReadSeq,
-          },
-        ]),
-        this.repository.lastMessages([room]),
-        collaboration && brandContract
-          ? this.terms.latest(collaboration.id)
-          : Promise.resolve(null),
-        this.collaborations.mapContractProgress(
-          collaboration ? [collaboration.id] : [],
-        ),
-        this.repository.hasBlocked(userId, header.counterpart.userId),
-      ]);
-    const previousTerms =
-      collaboration && latestTerms
-        ? await this.terms.versionBefore(collaboration.id, latestTerms.version)
-        : null;
+    const [unread, lastMessages, progress, blockedByMe] = await Promise.all([
+      this.repository.unreadCounts(userId, [
+        {
+          id: room.id,
+          lastSeq: room.lastSeq,
+          lastReadSeq: member.lastReadSeq,
+        },
+      ]),
+      this.repository.lastMessages([room]),
+      this.collaborations.mapContractProgress(
+        collaboration ? [collaboration.id] : [],
+      ),
+      this.repository.hasBlocked(userId, header.counterpart.userId),
+    ]);
     const viewer: SystemViewer = { userId, role: header.role };
     const last = lastMessages[0] ?? null;
-    const campaign = collaboration?.campaignId
-      ? (lookups.campaigns.get(collaboration.campaignId) ?? null)
-      : null;
     const isCreator = header.role === 'CREATOR';
     const open = room.status === 'OPEN';
     const card = isCreator ? await this.creators.getCardCopy(userId) : null;
@@ -812,23 +588,6 @@ export class ConversationsService {
       blockedByMe,
       lastSeq: room.lastSeq,
       lastReadSeq: member.lastReadSeq,
-      terms:
-        collaboration && latestTerms
-          ? toTermsVersionModel(
-              latestTerms,
-              collaboration.commissionerId,
-              previousTerms,
-            )
-          : null,
-      campaignTerms:
-        brandContract && collaboration?.stage === 'INQUIRY' && campaign
-          ? {
-              fee: campaign.fee,
-              format: campaign.format,
-              productProvided: campaign.productProvided,
-              startFrom: campaign.startFrom.toISOString().slice(0, 10),
-            }
-          : null,
       // 가게 오퍼는 수락된 판본의 조건 사본이 방 머리의 보상이다. 수락 전(오퍼 방)에는 조건 사본이 없다.
       storeTerms:
         collaboration?.kind === 'STORE_OFFER'
@@ -839,22 +598,6 @@ export class ConversationsService {
         : 'NONE',
       canSend: open,
       canSendContentCard: open && isCreator && !!card?.headline,
-      // 오퍼 방에서는 조건을 바꾸지 않는다(판본은 제안 화면에서 낸다, 설계 R12).
-      canProposeTerms:
-        open &&
-        brandContract &&
-        !!collaboration &&
-        negotiableStages.includes(collaboration.stage),
-      canDrop:
-        open &&
-        brandContract &&
-        !!collaboration &&
-        preContractStages.includes(collaboration.stage),
-      canLikeCampaign:
-        open &&
-        isCreator &&
-        brandContract &&
-        collaboration?.stage === 'INQUIRY',
     };
   }
 
@@ -1082,27 +825,14 @@ export class ConversationsService {
   private newLookups(): Lookups {
     return {
       creators: new Map(),
-      brands: new Map(),
       stores: new Map(),
-      campaigns: new Map(),
     };
   }
 
-  // 방마다 읽지 않고 한 번에 읽어 둔다(브랜드 프로필은 한꺼번에, 나머지는 한 건씩 한 번만).
+  // 방마다 읽지 않고 한 번에 읽어 둔다(상대·가게는 한 건씩 한 번만).
   // 오퍼 방은 협업 방과 같은 모양(partiesOf)으로 읽어 가게·크리에이터를 같은 길로 채운다.
   private async preload(rooms: Room[], lookups: Lookups): Promise<void> {
     const parties = rooms.map((room) => this.partiesOf(room));
-    const brandParties = parties.filter((p) => p.kind === 'BRAND_CONTRACT');
-    const brandIds = [...new Set(brandParties.map((p) => p.commissionerId))];
-    if (brandIds.length > 0) {
-      const profiles = await this.brands.findProfiles(brandIds);
-      for (const [id, profile] of profiles) {
-        lookups.brands.set(id, {
-          name: profile.name,
-          photoUrl: profile.photoUrl,
-        });
-      }
-    }
     const creatorIds = [...new Set(parties.map((p) => p.creatorId))];
     await Promise.all([
       ...creatorIds.map(async (id) => {
@@ -1113,13 +843,6 @@ export class ConversationsService {
             ? { name: summary.displayName, photoUrl: summary.photoUrl }
             : null,
         );
-      }),
-      ...[
-        ...new Set(
-          brandParties.flatMap((p) => (p.campaignId ? [p.campaignId] : [])),
-        ),
-      ].map(async (id) => {
-        lookups.campaigns.set(id, await this.campaigns.getById(id));
       }),
       ...[
         ...new Set(parties.flatMap((p) => (p.storeId ? [p.storeId] : []))),
@@ -1139,28 +862,6 @@ export class ConversationsService {
     const parties = this.partiesOf(room);
     const role = this.viewerOf(room, userId).role;
     const creator = lookups.creators.get(parties.creatorId) ?? null;
-    if (parties.kind === 'BRAND_CONTRACT') {
-      const brand = lookups.brands.get(parties.commissionerId) ?? null;
-      const campaign = parties.campaignId
-        ? (lookups.campaigns.get(parties.campaignId) ?? null)
-        : null;
-      return {
-        role,
-        contextLabel: campaign?.headline ?? brand?.name ?? '브랜드 협업',
-        counterpart:
-          role === 'CREATOR'
-            ? {
-                userId: parties.commissionerId,
-                name: brand?.name ?? '브랜드',
-                photoUrl: brand?.photoUrl ?? null,
-              }
-            : {
-                userId: parties.creatorId,
-                name: creator?.name ?? '크리에이터',
-                photoUrl: creator?.photoUrl ?? null,
-              },
-      };
-    }
     const store = parties.storeId
       ? (lookups.stores.get(parties.storeId) ?? null)
       : null;

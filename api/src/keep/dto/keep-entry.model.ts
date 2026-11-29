@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { KeepDropReason, KeepKind } from '@prisma/client';
 import { KeepNextActionModel } from './next-step.model';
 
-export const KEEP_COUNTERPART_KINDS = ['STORE', 'BRAND', 'CREATOR'] as const;
+export const KEEP_COUNTERPART_KINDS = ['STORE', 'CREATOR'] as const;
 
 export class KeepCounterpartModel {
   @ApiProperty({ format: 'uuid' })
@@ -12,13 +12,13 @@ export class KeepCounterpartModel {
     enum: KEEP_COUNTERPART_KINDS,
     enumName: 'KeepCounterpartKind',
     description:
-      '상대가 가게(사장님), 브랜드, 크리에이터 중 누구인가. 크리에이터의 줄이면 STORE 또는 BRAND, 맡긴 쪽의 줄이면 CREATOR.',
+      '상대가 가게(사장님)인지 크리에이터인지. 크리에이터의 줄이면 STORE, 맡긴 쪽의 줄이면 CREATOR.',
   })
   kind!: (typeof KEEP_COUNTERPART_KINDS)[number];
 
   @ApiProperty({
     description:
-      '가게 이름, 브랜드 이름, 크리에이터의 활동 이름. 프로필이 지워졌으면 역할 이름.',
+      '가게 이름 또는 크리에이터의 활동 이름. 프로필이 지워졌으면 역할 이름.',
   })
   name!: string;
 
@@ -66,7 +66,7 @@ export class KeepEntryModel {
 
   @ApiProperty({
     description:
-      '어떤 협업이었는지 한 줄(캠페인 한 줄, 가게 협업은 가게 이름). 상태 문구에는 쓰지 않는다.',
+      '어떤 협업이었는지 한 줄(가게 이름). 상태 문구에는 쓰지 않는다.',
   })
   contextLabel!: string;
 
@@ -104,7 +104,7 @@ export class KeepEntryModel {
     type: KeepNextActionModel,
     nullable: true,
     description:
-      '줄에서 바로 할 수 있는 다음 걸음. 상대가 보이지 않거나(차단 등) 열린 오퍼·지원·끝나지 않은 협업이 있거나 진행 중인 캠페인이 없으면 null.',
+      '줄에서 바로 할 수 있는 다음 걸음. 상대가 보이지 않거나(차단 등, 크리에이터에게는 공개되지 않은 가게 포함) 열린 오퍼·지원·끝나지 않은 협업이 있으면 null.',
   })
   nextAction!: KeepNextActionModel | null;
 }

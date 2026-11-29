@@ -141,18 +141,6 @@ describe('UploadsService', () => {
       );
     });
 
-    it('issues a brands path for a brand photo', async () => {
-      users.role = 'BRAND';
-      const res = await service.createPhotoUpload(USER, {
-        purpose: 'BRAND_PHOTO',
-        contentType: 'image/jpeg',
-        sizeBytes: 10,
-      });
-      expect(res.path).toMatch(
-        new RegExp(`^brands/${USER}/[0-9a-f-]{36}\\.jpg$`),
-      );
-    });
-
     it('uses a fresh server-made file name every time', async () => {
       const a = await service.createPhotoUpload(USER, storeCover);
       const b = await service.createPhotoUpload(USER, storeCover);

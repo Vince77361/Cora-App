@@ -17,7 +17,6 @@ export const PHOTO_PURPOSES = [
   'CREATOR_PHOTO',
   'CREATOR_CARD',
   'FEATURED_POST',
-  'BRAND_PHOTO',
   'VIEW_EVIDENCE',
 ] as const;
 export type PhotoPurpose = (typeof PHOTO_PURPOSES)[number];

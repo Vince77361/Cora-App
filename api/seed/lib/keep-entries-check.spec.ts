@@ -8,7 +8,7 @@ const CUTOFF = new Date('2026-11-22T14:25:15Z');
 const AFTER = new Date('2026-11-24T00:00:00Z');
 const BEFORE = new Date('2026-11-10T00:00:00Z');
 
-const brand = 'brand-1';
+const owner = 'owner-1';
 const creator = 'creator-1';
 
 function collaboration(
@@ -16,16 +16,15 @@ function collaboration(
 ): KeepCheckCollaboration {
   return {
     id: 'c-1',
-    kind: 'BRAND_CONTRACT',
+    kind: 'STORE_OFFER',
     stage: 'SETTLED',
     fundedAt: null,
-    commissionerId: brand,
+    commissionerId: owner,
     creatorId: creator,
     dropReason: null,
     droppedById: null,
     stageBeforeHalt: null,
     deliveryStatus: null,
-    hasMatch: true,
     updatedAt: AFTER,
     entries: [],
     ...overrides,
@@ -34,14 +33,14 @@ function collaboration(
 
 const completedBoth: KeepCheckEntry[] = [
   {
-    ownerId: brand,
+    ownerId: owner,
     counterpartId: creator,
     kind: 'COMPLETED',
     dropReason: null,
   },
   {
     ownerId: creator,
-    counterpartId: brand,
+    counterpartId: owner,
     kind: 'COMPLETED',
     dropReason: null,
   },
@@ -90,25 +89,25 @@ describe('compareKeepEntries', () => {
   });
 
   it('reports a different drop reason', () => {
+    // 납품 확인 이의가 없는 가게 환급은 기한을 놓친 환급(MISSED_DEADLINE)이다.
     const result = compareKeepEntries(
       [
         collaboration({
           id: 'c-3',
-          stage: 'DROPPED',
-          dropReason: 'BUDGET',
-          droppedById: creator,
+          stage: 'REFUNDED',
+          fundedAt: AFTER,
           entries: [
             {
-              ownerId: brand,
+              ownerId: owner,
               counterpartId: creator,
               kind: 'DROPPED',
-              dropReason: 'ENDED_BY_OTHER',
+              dropReason: 'MISSED_DEADLINE',
             },
             {
               ownerId: creator,
-              counterpartId: brand,
+              counterpartId: owner,
               kind: 'DROPPED',
-              dropReason: 'SCHEDULE',
+              dropReason: 'HALTED_REFUND',
             },
           ],
         }),
@@ -118,36 +117,8 @@ describe('compareKeepEntries', () => {
     expect(result.problems).toHaveLength(1);
     expect(result.problems[0]).toContain('c-3');
     expect(result.problems[0]).toContain('사유');
-    expect(result.problems[0]).toContain('BUDGET');
-    expect(result.problems[0]).toContain('SCHEDULE');
-  });
-
-  it('shows the dropper the chosen reason and the other side ended-by-other', () => {
-    const result = compareKeepEntries(
-      [
-        collaboration({
-          stage: 'DROPPED',
-          dropReason: 'BUDGET',
-          droppedById: creator,
-          entries: [
-            {
-              ownerId: brand,
-              counterpartId: creator,
-              kind: 'DROPPED',
-              dropReason: 'ENDED_BY_OTHER',
-            },
-            {
-              ownerId: creator,
-              counterpartId: brand,
-              kind: 'DROPPED',
-              dropReason: 'BUDGET',
-            },
-          ],
-        }),
-      ],
-      CUTOFF,
-    );
-    expect(result.problems).toEqual([]);
+    expect(result.problems[0]).toContain('MISSED_DEADLINE');
+    expect(result.problems[0]).toContain('HALTED_REFUND');
   });
 
   it('reports a different kind or counterpart', () => {
@@ -202,28 +173,11 @@ describe('compareKeepEntries', () => {
     expect(result.problems).toHaveLength(1);
   });
 
-  it('expects no lines when a brand contract was dropped from INQUIRY (no match row)', () => {
-    const result = compareKeepEntries(
-      [
-        collaboration({
-          stage: 'DROPPED',
-          dropReason: 'BUDGET',
-          droppedById: creator,
-          hasMatch: false,
-          stageBeforeHalt: null,
-          entries: [],
-        }),
-      ],
-      CUTOFF,
-    );
-    expect(result).toEqual({ checked: 1, skippedLegacy: [], problems: [] });
-  });
-
   it('expects HALTED_REFUND lines for a store refund whose delivery confirmation is disputed', () => {
     const lines = (dropReason: 'HALTED_REFUND' | 'MISSED_DEADLINE') =>
-      [creator, brand].map((ownerId) => ({
+      [creator, owner].map((ownerId) => ({
         ownerId,
-        counterpartId: ownerId === creator ? brand : creator,
+        counterpartId: ownerId === creator ? owner : creator,
         kind: 'DROPPED' as const,
         dropReason,
       }));
@@ -271,7 +225,7 @@ describe('compareKeepEntries', () => {
       [
         collaboration({
           id: 'live',
-          stage: 'CONTRACTED',
+          stage: 'FUNDED',
           entries: completedBoth,
         }),
       ],
@@ -284,7 +238,7 @@ describe('compareKeepEntries', () => {
 
   it('ignores a collaboration that has not ended and has no lines', () => {
     const result = compareKeepEntries(
-      [collaboration({ stage: 'CONTRACTED', entries: [] })],
+      [collaboration({ stage: 'FUNDED', entries: [] })],
       CUTOFF,
     );
     expect(result).toEqual({ checked: 0, skippedLegacy: [], problems: [] });

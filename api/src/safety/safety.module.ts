@@ -3,7 +3,6 @@ import { CollaborationsModule } from '../collaborations/collaborations.module';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { IntegrationsModule } from '../integrations/integrations.module';
 import { JobsModule } from '../jobs/jobs.module';
-import { KeepModule } from '../keep/keep.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OffersModule } from '../offers/offers.module';
 import { SettlementsModule } from '../settlements/settlements.module';
@@ -16,7 +15,6 @@ import { SafetyService } from './safety.service';
 // 차단을 읽는 공통 필터(VisibilityService)는 이 모듈이 아니라 VisibilityRepository가 blocks 표를 읽는다(순환을 피한다).
 @Module({
   imports: [
-    KeepModule,
     CollaborationsModule,
     ConversationsModule,
     IntegrationsModule,

@@ -1,12 +1,6 @@
-import { Logger } from '@nestjs/common';
 import { CollaborationStage } from '@prisma/client';
 import { FakeClock } from '../../test/support/fake-clock';
-import { JobPayload, JobScheduler } from '../jobs/job-scheduler';
-import type { JobName } from '../jobs/job-names';
-import {
-  CollaborationEndingsService,
-  draftCleanupJobKey,
-} from './collaboration-endings.service';
+import { CollaborationEndingsService } from './collaboration-endings.service';
 import {
   EndedCollaborationRow,
   KeepRepository,
@@ -17,14 +11,12 @@ const BRAND = '11111111-1111-4111-8111-111111111111';
 const CREATOR = '22222222-2222-4222-8222-222222222222';
 const COLLABORATION = '44444444-4444-4444-8444-444444444444';
 const NOON = new Date('2026-11-11T03:00:00.000Z');
-const DAY = 24 * 60 * 60 * 1000;
 
 // 손으로 쓴 가짜 저장소: 읽은 협업 행과 넣은 줄을 그대로 보관한다. 같은 (소유자, 협업) 줄은 건드리지 않는다.
 class FakeKeepRepository {
   entries: NewKeepEntry[] = [];
   insertCalls = 0;
   failInsert = false;
-  liveDraft = false;
   constructor(public row: EndedCollaborationRow | null) {}
 
   findCollaboration(): Promise<EndedCollaborationRow | null> {
@@ -46,36 +38,6 @@ class FakeKeepRepository {
     }
     return Promise.resolve(added);
   }
-  hasLiveDraft(): Promise<boolean> {
-    return Promise.resolve(this.liveDraft);
-  }
-}
-
-class FakeScheduler extends JobScheduler {
-  scheduled: {
-    name: JobName;
-    payload: JobPayload;
-    runAt: Date;
-    key: string;
-  }[] = [];
-  fail = false;
-  attempts = 0;
-  schedule(
-    name: JobName,
-    payload: JobPayload,
-    runAt: Date,
-    key: string,
-  ): Promise<void> {
-    this.attempts += 1;
-    if (this.fail) return Promise.reject(new Error('Redis 장애'));
-    if (!this.scheduled.some((s) => s.key === key)) {
-      this.scheduled.push({ name, payload, runAt, key });
-    }
-    return Promise.resolve();
-  }
-  cancel(): Promise<void> {
-    return Promise.resolve();
-  }
 }
 
 function row(over: Partial<EndedCollaborationRow> = {}): EndedCollaborationRow {
@@ -96,13 +58,11 @@ function row(over: Partial<EndedCollaborationRow> = {}): EndedCollaborationRow {
 
 function setup(over: Partial<EndedCollaborationRow> | null = {}) {
   const repository = new FakeKeepRepository(over === null ? null : row(over));
-  const scheduler = new FakeScheduler();
   const service = new CollaborationEndingsService(
     repository as unknown as KeepRepository,
-    scheduler,
     new FakeClock(NOON),
   );
-  return { repository, scheduler, service };
+  return { repository, service };
 }
 
 describe('CollaborationEndingsService.onEnded', () => {
@@ -151,11 +111,9 @@ describe('CollaborationEndingsService.onEnded', () => {
       'HALTED',
       'FUNDED',
     ] as CollaborationStage[]) {
-      const { repository, scheduler, service } = setup({ stage });
-      repository.liveDraft = true;
+      const { repository, service } = setup({ stage });
       await service.onEnded(COLLABORATION);
       expect(repository.insertCalls).toBe(0);
-      expect(scheduler.scheduled).toEqual([]);
     }
   });
 
@@ -173,15 +131,14 @@ describe('CollaborationEndingsService.onEnded', () => {
     expect(repository.entries).toHaveLength(2);
   });
 
-  it('never touches the job queue, even for a brand contract with a live draft', async () => {
-    // 돈이 움직이는 트랜잭션 안에서 부르므로 Redis(작업 등록)를 거치면 안 된다: 등록은 커밋 뒤의 scheduleDraftCleanupAfterEnd가 한다.
-    const { repository, scheduler, service } = setup();
-    repository.liveDraft = true;
-    scheduler.fail = true;
+  it('schedules no draft file cleanup when a collaboration ends', async () => {
+    const { repository, service } = setup();
     await service.onEnded(COLLABORATION);
     expect(repository.entries).toHaveLength(2);
-    expect(scheduler.scheduled).toEqual([]);
-    expect(scheduler.attempts).toBe(0);
+    // 초안 파일 정리 작업은 더 올리지 않는다: 작업 큐를 받지 않고, 커밋 뒤에 부를 등록 메서드도 없다.
+    expect(
+      Object.getOwnPropertyNames(CollaborationEndingsService.prototype).sort(),
+    ).toEqual(['constructor', 'onEnded']);
   });
 
   it('uses the stage given before a drop to skip an inquiry drop', async () => {
@@ -234,85 +191,5 @@ describe('CollaborationEndingsService.onEnded', () => {
     const { repository, service } = setup();
     repository.failInsert = true;
     await expect(service.onEnded(COLLABORATION)).rejects.toThrow('저장 실패');
-  });
-});
-
-describe('CollaborationEndingsService.scheduleDraftCleanupAfterEnd', () => {
-  it('schedules it 90 days after now for an ended brand contract with a live draft', async () => {
-    const { repository, scheduler, service } = setup();
-    repository.liveDraft = true;
-    await service.scheduleDraftCleanupAfterEnd(COLLABORATION);
-    expect(scheduler.scheduled).toEqual([
-      {
-        name: 'draft-file-cleanup',
-        payload: { collaborationId: COLLABORATION },
-        runAt: new Date(NOON.getTime() + 90 * DAY),
-        key: draftCleanupJobKey(COLLABORATION),
-      },
-    ]);
-    expect(draftCleanupJobKey(COLLABORATION)).toBe(
-      `draft-cleanup:${COLLABORATION}`,
-    );
-  });
-
-  it('registers it for a refunded brand contract as well', async () => {
-    const { repository, scheduler, service } = setup({ stage: 'REFUNDED' });
-    repository.liveDraft = true;
-    await service.scheduleDraftCleanupAfterEnd(COLLABORATION);
-    expect(scheduler.scheduled).toHaveLength(1);
-  });
-
-  it('registers it once however many times it is called', async () => {
-    const { repository, scheduler, service } = setup();
-    repository.liveDraft = true;
-    await service.scheduleDraftCleanupAfterEnd(COLLABORATION);
-    await service.scheduleDraftCleanupAfterEnd(COLLABORATION);
-    await service.scheduleDraftCleanupAfterEnd(COLLABORATION);
-    expect(scheduler.scheduled).toHaveLength(1);
-  });
-
-  it('schedules nothing without a live draft or for a store collaboration', async () => {
-    const none = setup();
-    await none.service.scheduleDraftCleanupAfterEnd(COLLABORATION);
-    expect(none.scheduler.scheduled).toEqual([]);
-
-    const store = setup({ kind: 'STORE_OFFER', stage: 'SETTLED' });
-    store.repository.liveDraft = true;
-    await store.service.scheduleDraftCleanupAfterEnd(COLLABORATION);
-    expect(store.scheduler.scheduled).toEqual([]);
-  });
-
-  it('schedules nothing while the collaboration is not in an end stage or is gone', async () => {
-    for (const stage of [
-      'INQUIRY',
-      'CONTRACTED',
-      'PUBLISHED',
-      'HALTED',
-    ] as CollaborationStage[]) {
-      const { repository, scheduler, service } = setup({ stage });
-      repository.liveDraft = true;
-      await service.scheduleDraftCleanupAfterEnd(COLLABORATION);
-      expect(scheduler.scheduled).toEqual([]);
-    }
-    const gone = setup(null);
-    gone.repository.liveDraft = true;
-    await gone.service.scheduleDraftCleanupAfterEnd(COLLABORATION);
-    expect(gone.scheduler.scheduled).toEqual([]);
-  });
-
-  it('logs only the error name and does not throw when the job cannot be scheduled', async () => {
-    const { repository, scheduler, service } = setup();
-    repository.liveDraft = true;
-    scheduler.fail = true;
-    const quiet = jest
-      .spyOn(Logger.prototype, 'error')
-      .mockImplementation(() => undefined);
-    await expect(
-      service.scheduleDraftCleanupAfterEnd(COLLABORATION),
-    ).resolves.toBeUndefined();
-    expect(quiet).toHaveBeenCalledTimes(1);
-    expect(String(quiet.mock.calls[0][0])).toContain('Error');
-    expect(String(quiet.mock.calls[0][0])).not.toContain('Redis 장애');
-    quiet.mockRestore();
   });
 });

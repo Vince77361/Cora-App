@@ -118,17 +118,14 @@ export function keepTabOf(e: {
 }
 
 export type NextAction = {
-  kind: 'SEND_OFFER' | 'LIKE_CREATOR' | 'APPLY_STORE' | 'LIKE_CAMPAIGN';
+  kind: 'SEND_OFFER' | 'APPLY_STORE';
   targetId: string;
 };
 
 export type NextStepInput = {
-  ownerRole: 'STORE' | 'BRAND' | 'CREATOR';
-  counterpartKind: 'STORE' | 'BRAND' | 'CREATOR';
+  ownerRole: 'STORE' | 'CREATOR';
+  counterpartKind: 'STORE' | 'CREATOR';
   counterpartId: string;
-  myActiveCampaignId: string | null;
-  theirActiveCampaignId: string | null;
-  entryCampaignId: string | null;
   theirPublishedStoreId: string | null;
   visible: boolean;
   hasOpenRelation: boolean;
@@ -142,38 +139,21 @@ export function nextStepFor(input: NextStepInput): NextAction | null {
       return input.counterpartKind === 'CREATOR'
         ? { kind: 'SEND_OFFER', targetId: input.counterpartId }
         : null;
-    case 'BRAND':
-      // 이 줄의 캠페인과 같은 캠페인으로는 다시 관심을 보낼 것이 없다.
-      return input.counterpartKind === 'CREATOR' &&
-        input.myActiveCampaignId !== null &&
-        input.myActiveCampaignId !== input.entryCampaignId
-        ? { kind: 'LIKE_CREATOR', targetId: input.counterpartId }
-        : null;
     case 'CREATOR':
-      if (input.counterpartKind === 'STORE') {
-        return input.theirPublishedStoreId !== null
-          ? { kind: 'APPLY_STORE', targetId: input.theirPublishedStoreId }
-          : null;
-      }
-      if (input.counterpartKind === 'BRAND') {
-        return input.theirActiveCampaignId !== null &&
-          input.theirActiveCampaignId !== input.entryCampaignId
-          ? { kind: 'LIKE_CAMPAIGN', targetId: input.theirActiveCampaignId }
-          : null;
-      }
-      return null;
+      return input.counterpartKind === 'STORE' &&
+        input.theirPublishedStoreId !== null
+        ? { kind: 'APPLY_STORE', targetId: input.theirPublishedStoreId }
+        : null;
   }
 }
 
 export type NewProposalTarget = {
-  screen: 'F1' | 'F6' | 'KEEP';
-  recipientKind: 'CREATOR' | 'BRAND' | 'STORE';
+  screen: 'F1' | 'F6';
+  recipientKind: 'CREATOR' | 'STORE';
   recipientId: string;
-  campaignId: string | null;
 };
 
 // 회고의 "새 제안 만들기"가 여는 곳. 다음 걸음이 없으면 없다.
-// 크리에이터가 브랜드에게 내는 제안을 저장하는 규칙이 4번 설계에 없어서 F1을 열지 않고 보관함의 "관심 보내기"로 잇는다.
 export function newProposalFor(input: NextStepInput): NewProposalTarget | null {
   const next = nextStepFor(input);
   if (!next) return null;
@@ -183,28 +163,12 @@ export function newProposalFor(input: NextStepInput): NewProposalTarget | null {
         screen: 'F1',
         recipientKind: 'CREATOR',
         recipientId: input.counterpartId,
-        campaignId: null,
-      };
-    case 'LIKE_CREATOR':
-      return {
-        screen: 'F1',
-        recipientKind: 'CREATOR',
-        recipientId: input.counterpartId,
-        campaignId: input.myActiveCampaignId,
       };
     case 'APPLY_STORE':
       return {
         screen: 'F6',
         recipientKind: 'STORE',
         recipientId: next.targetId,
-        campaignId: null,
-      };
-    case 'LIKE_CAMPAIGN':
-      return {
-        screen: 'KEEP',
-        recipientKind: 'BRAND',
-        recipientId: input.counterpartId,
-        campaignId: next.targetId,
       };
   }
 }

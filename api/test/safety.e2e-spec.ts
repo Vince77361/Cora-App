@@ -1,10 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
-import {
-  CollaborationStage,
-  ConversationStatus,
-  PrismaClient,
-} from '@prisma/client';
+import { CollaborationStage, PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { Clock } from '../src/common/clock';
 import { OperatorAlertPort } from '../src/integrations/operator-alert/operator-alert.port';
@@ -13,7 +9,7 @@ import { JobScheduler } from '../src/jobs/job-scheduler';
 import { OffersService } from '../src/offers/offers.service';
 import { OpsRunner } from '../src/ops/ops.runner';
 import { RealtimePublisher } from '../src/realtime/realtime-publisher';
-import { brandHaltJobKey, settleJobKey } from '../src/settlements/job-keys';
+import { settleJobKey } from '../src/settlements/job-keys';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { createOffer } from './helpers/create-offer';
 import { flushMessages } from './helpers/flush-messages';
@@ -79,47 +75,17 @@ describe('safety (block and report)', () => {
   const roomOf = (id: string) =>
     prisma.conversation.findUniqueOrThrow({ where: { id } });
 
-  // 브랜드(user-a)와 크리에이터(user-b). 가게 시나리오는 role을 STORE로 준다.
-  async function seedParties(commissionerRole: 'BRAND' | 'STORE' = 'BRAND') {
+  // 가게 주인(user-a)과 크리에이터(user-b).
+  async function seedParties() {
     await prisma.user.createMany({
       data: [
-        { id: USER_A, role: commissionerRole },
+        { id: USER_A, role: 'STORE' },
         { id: OTHER, role: 'CREATOR' },
       ],
     });
     await prisma.creatorProfile.create({
       data: { userId: OTHER, displayName: '하루 한 컵', ...REGION },
     });
-    if (commissionerRole === 'BRAND') {
-      await prisma.brandProfile.create({
-        data: { userId: USER_A, name: '느린결', industry: 'ACCESSORY' },
-      });
-    }
-  }
-
-  async function seedBrandCollab(
-    stage: CollaborationStage,
-    over: { status?: ConversationStatus } = {},
-  ): Promise<Seeded> {
-    const collaboration = await prisma.collaboration.create({
-      data: {
-        kind: 'BRAND_CONTRACT',
-        stage,
-        commissionerId: USER_A,
-        creatorId: OTHER,
-        terms: {},
-        settlementMethod: 'FIXED',
-        contractedAt: stage === 'CONTRACTED' ? T0 : null,
-      },
-    });
-    const room = await prisma.conversation.create({
-      data: {
-        collaborationId: collaboration.id,
-        status: over.status ?? 'OPEN',
-        members: { create: [{ userId: USER_A }, { userId: OTHER }] },
-      },
-    });
-    return { collaborationId: collaboration.id, roomId: room.id };
   }
 
   // 가게(user-a의 가게)와 크리에이터(user-b)의 오퍼·협업·방.
@@ -141,35 +107,41 @@ describe('safety (block and report)', () => {
   }
 
   // offerRoom이면 방이 오퍼에도 붙어 있다(제안 단계에 열린 방에 수락으로 협업이 붙은 모습).
+  // 끝난 협업의 오퍼는 닫혀 있다(closedAt): 같은 쌍의 열린 오퍼는 하나뿐이라, 끝난 협업은 여럿 둘 수 있다.
+  // withoutOffer면 오퍼 없이 협업만 만든다: 같은 쌍에 돈이 보관 중인 협업이 둘 필요한 시험용이다.
   async function seedStoreCollab(
     stage: CollaborationStage,
     offerStatus: 'SENT' | 'ACCEPTED' = 'ACCEPTED',
-    over: { offerRoom?: boolean } = {},
+    over: { offerRoom?: boolean; withoutOffer?: boolean } = {},
   ): Promise<Seeded & { offerId: string; storeId: string }> {
     const store = await storeOfA();
-    const offer = await createOffer(prisma, {
-      storeId: store.id,
-      creatorId: OTHER,
-      voucherName: '식사권',
-      voucherValue: 40000,
-      voucherPeople: 2,
-      fixedCash: 30000,
-      status: offerStatus,
-      expiresAt: new Date(T0.getTime() + 7 * DAY),
-      createdAt: T0,
-      acceptedAt: offerStatus === 'ACCEPTED' ? T0 : null,
-      paymentDueAt:
-        offerStatus === 'ACCEPTED' && stage === 'AWAITING_PAYMENT'
-          ? new Date(T0.getTime() + 3 * DAY)
-          : null,
-    });
+    const ended = ['SETTLED', 'CANCELLED', 'REFUNDED'].includes(stage);
+    const offer = over.withoutOffer
+      ? null
+      : await createOffer(prisma, {
+          storeId: store.id,
+          creatorId: OTHER,
+          voucherName: '식사권',
+          voucherValue: 40000,
+          voucherPeople: 2,
+          fixedCash: 30000,
+          status: offerStatus,
+          expiresAt: new Date(T0.getTime() + 7 * DAY),
+          createdAt: T0,
+          acceptedAt: offerStatus === 'ACCEPTED' ? T0 : null,
+          paymentDueAt:
+            offerStatus === 'ACCEPTED' && stage === 'AWAITING_PAYMENT'
+              ? new Date(T0.getTime() + 3 * DAY)
+              : null,
+          closedAt: ended ? T0 : null,
+        });
     const collaboration = await prisma.collaboration.create({
       data: {
         kind: 'STORE_OFFER',
         stage,
         commissionerId: USER_A,
         creatorId: OTHER,
-        offerId: offer.id,
+        offerId: offer?.id ?? null,
         storeId: store.id,
         terms: { format: 'REELS', pieces: 1, fixedCash: 30000 },
         settlementMethod: 'FIXED',
@@ -178,7 +150,7 @@ describe('safety (block and report)', () => {
     const room = await prisma.conversation.create({
       data: {
         collaborationId: collaboration.id,
-        offerId: over.offerRoom ? offer.id : null,
+        offerId: over.offerRoom ? (offer?.id ?? null) : null,
         status: 'OPEN',
         members: { create: [{ userId: USER_A }, { userId: OTHER }] },
       },
@@ -186,7 +158,7 @@ describe('safety (block and report)', () => {
     return {
       collaborationId: collaboration.id,
       roomId: room.id,
-      offerId: offer.id,
+      offerId: offer?.id ?? '',
       storeId: store.id,
     };
   }
@@ -214,38 +186,26 @@ describe('safety (block and report)', () => {
     return { offerId: offer.id, roomId: room.id };
   }
 
-  async function seedContract(collaborationId: string) {
-    return prisma.contract.create({
-      data: {
-        collaborationId,
-        status: 'AWAITING_BRAND',
-        termsVersion: 1,
-        termsSnapshot: {},
-        creatorConsentedAt: T0,
-      },
-    });
-  }
-
   // 두 사람과 무관한 방(user-c의 것도 아닌 제3자 둘).
   async function seedStrangersRoom(): Promise<{
     roomId: string;
-    brandId: string;
+    ownerId: string;
     creatorId: string;
   }> {
-    const [brandId, creatorId] = [randomUUID(), randomUUID()];
+    const [ownerId, creatorId] = [randomUUID(), randomUUID()];
     await prisma.user.createMany({
       data: [
-        { id: brandId, role: 'BRAND' },
+        { id: ownerId, role: 'STORE' },
         { id: creatorId, role: 'CREATOR' },
       ],
     });
     const collaboration = await prisma.collaboration.create({
       data: {
-        kind: 'BRAND_CONTRACT',
-        stage: 'CONTRACTED',
-        commissionerId: brandId,
+        kind: 'STORE_OFFER',
+        stage: 'FUNDED',
+        commissionerId: ownerId,
         creatorId,
-        terms: {},
+        terms: { format: 'REELS', pieces: 1, fixedCash: 30000 },
         settlementMethod: 'FIXED',
       },
     });
@@ -253,10 +213,10 @@ describe('safety (block and report)', () => {
       data: {
         collaborationId: collaboration.id,
         status: 'OPEN',
-        members: { create: [{ userId: brandId }, { userId: creatorId }] },
+        members: { create: [{ userId: ownerId }, { userId: creatorId }] },
       },
     });
-    return { roomId: room.id, brandId, creatorId };
+    return { roomId: room.id, ownerId, creatorId };
   }
 
   beforeAll(async () => {
@@ -292,7 +252,7 @@ describe('safety (block and report)', () => {
     await request(server).post('/reports').expect(401);
   });
 
-  // 결제 행을 바로 만든다(가게·브랜드 협업 모두).
+  // 결제 행을 바로 만든다.
   const insertPayment = (
     collaborationId: string,
     status: 'PENDING' | 'FAILED' | 'CANCELLED',
@@ -313,28 +273,28 @@ describe('safety (block and report)', () => {
   describe('block', () => {
     it('refuses to block while money is held in any collaboration between the two', async () => {
       await seedParties();
-      // 협의 중인 협업과 계약된(돈이 보관 중인) 협업이 함께 있다. 하나라도 보관 중이면 전부 그대로다.
-      const negotiating = await seedBrandCollab('NEGOTIATING');
-      await seedBrandCollab('CONTRACTED');
-      const res = await block(negotiating.roomId).expect(409);
+      // 끝난 협업과 결제한(돈이 보관 중인) 협업이 함께 있다. 하나라도 보관 중이면 전부 그대로다.
+      const settled = await seedStoreCollab('SETTLED');
+      await seedStoreCollab('FUNDED');
+      const res = await block(settled.roomId).expect(409);
       expect(codeOf(res)).toBe('CONFLICT');
       expect(messageOf(res)).toBe(HELD_MESSAGE);
       expect(await prisma.block.count()).toBe(0);
-      expect((await collaborationOf(negotiating.collaborationId)).stage).toBe(
-        'NEGOTIATING',
+      expect((await collaborationOf(settled.collaborationId)).stage).toBe(
+        'SETTLED',
       );
-      expect((await roomOf(negotiating.roomId)).status).toBe('OPEN');
-      // 멈춘 협업과 가게의 결제한 협업도 돈이 보관 중이다.
+      expect((await roomOf(settled.roomId)).status).toBe('OPEN');
+      // 멈춘 협업도 돈이 보관 중이다.
       await prisma.collaboration.updateMany({
-        where: { stage: 'CONTRACTED' },
-        data: { stage: 'HALTED', stageBeforeHalt: 'CONTRACTED' },
+        where: { stage: 'FUNDED' },
+        data: { stage: 'HALTED', stageBeforeHalt: 'FUNDED' },
       });
-      await block(negotiating.roomId, authB).expect(409);
+      await block(settled.roomId, authB).expect(409);
       expect(await prisma.block.count()).toBe(0);
     });
 
     it('refuses to block a store collaboration that was paid', async () => {
-      await seedParties('STORE');
+      await seedParties();
       const funded = await seedStoreCollab('FUNDED');
       const res = await block(funded.roomId, authB).expect(409);
       expect(messageOf(res)).toBe(HELD_MESSAGE);
@@ -350,9 +310,9 @@ describe('safety (block and report)', () => {
 
     it('closes every conversation between the two and rejects sends from both sides', async () => {
       await seedParties();
-      const first = await seedBrandCollab('NEGOTIATING');
-      const second = await seedBrandCollab('MATCHED', { status: 'OPEN' });
-      const third = await seedBrandCollab('INQUIRY', { status: 'REQUESTED' });
+      const first = await seedStoreCollab('SETTLED');
+      const second = await seedStoreCollab('SETTLED');
+      const third = await seedOfferRoom();
       await sendText(first.roomId, authB).expect(201);
       const res = await block(first.roomId, authB).expect(200);
       expect(res.body).toMatchObject({
@@ -360,8 +320,6 @@ describe('safety (block and report)', () => {
         status: 'CLOSED',
         blockedByMe: true,
         canSend: false,
-        canProposeTerms: false,
-        canDrop: false,
       });
       for (const room of [first, second, third]) {
         expect(await roomOf(room.roomId)).toMatchObject({
@@ -378,7 +336,7 @@ describe('safety (block and report)', () => {
 
     it('shows the blocked side a closed room without saying who closed it', async () => {
       await seedParties();
-      const room = await seedBrandCollab('NEGOTIATING');
+      const room = await seedStoreCollab('SETTLED');
       await sendText(room.roomId, authA).expect(201);
       await flushMessages(app);
       push.sent.length = 0;
@@ -414,101 +372,10 @@ describe('safety (block and report)', () => {
       ).toContainEqual({ conversationId: room.roomId, reason: 'STATUS' });
     });
 
-    it('drops a negotiating brand collaboration and voids its contract on block', async () => {
-      await seedParties();
-      const agreed = await seedBrandCollab('AGREED');
-      const contract = await seedContract(agreed.collaborationId);
-      const inquiry = await seedBrandCollab('INQUIRY', { status: 'REQUESTED' });
-      await block(agreed.roomId, authB).expect(200);
-      expect(await collaborationOf(agreed.collaborationId)).toMatchObject({
-        stage: 'DROPPED',
-        dropReason: 'BLOCKED',
-        droppedById: OTHER,
-      });
-      expect(await collaborationOf(inquiry.collaborationId)).toMatchObject({
-        stage: 'DROPPED',
-        dropReason: 'BLOCKED',
-      });
-      expect(
-        await prisma.contract.findUniqueOrThrow({ where: { id: contract.id } }),
-      ).toMatchObject({ status: 'VOIDED', voidReason: 'BLOCKED' });
-      expect(
-        (
-          await prisma.contract.findUniqueOrThrow({
-            where: { id: contract.id },
-          })
-        ).voidedAt,
-      ).toEqual(T0);
-    });
-
-    describe('while a brand payment is in progress', () => {
-      it('refuses to block and changes nothing', async () => {
-        await seedParties();
-        const agreed = await seedBrandCollab('AGREED');
-        const contract = await seedContract(agreed.collaborationId);
-        await insertPayment(agreed.collaborationId, 'PENDING', T0);
-        const inquiry = await seedBrandCollab('INQUIRY', {
-          status: 'REQUESTED',
-        });
-        clock.set(new Date(T0.getTime() + 30 * 60 * 1000));
-        const res = await block(agreed.roomId, authB).expect(409);
-        expect(codeOf(res)).toBe('CONFLICT');
-        expect(messageOf(res)).toBe(HELD_MESSAGE);
-        expect(await prisma.block.count()).toBe(0);
-        expect((await collaborationOf(agreed.collaborationId)).stage).toBe(
-          'AGREED',
-        );
-        expect((await collaborationOf(inquiry.collaborationId)).stage).toBe(
-          'INQUIRY',
-        );
-        expect(
-          (
-            await prisma.contract.findUniqueOrThrow({
-              where: { id: contract.id },
-            })
-          ).status,
-        ).toBe('AWAITING_BRAND');
-        expect((await roomOf(agreed.roomId)).status).toBe('OPEN');
-        expect(await prisma.payment.findFirstOrThrow({})).toMatchObject({
-          status: 'PENDING',
-        });
-        // 다른 방에서 눌러도, 맡긴 브랜드가 눌러도 같다.
-        await block(inquiry.roomId, authB).expect(409);
-        await block(agreed.roomId, authA).expect(409);
-        expect(await prisma.block.count()).toBe(0);
-      });
-
-      it('allows the block once the 60 minute lock has passed', async () => {
-        await seedParties();
-        const agreed = await seedBrandCollab('AGREED');
-        await seedContract(agreed.collaborationId);
-        await insertPayment(agreed.collaborationId, 'PENDING', T0);
-        clock.set(new Date(T0.getTime() + 60 * 60 * 1000));
-        await block(agreed.roomId, authB).expect(200);
-        expect((await collaborationOf(agreed.collaborationId)).stage).toBe(
-          'DROPPED',
-        );
-      });
-
-      it.each(['FAILED', 'CANCELLED'] as const)(
-        'does not count a %s payment as in progress',
-        async (status) => {
-          await seedParties();
-          const agreed = await seedBrandCollab('AGREED');
-          await seedContract(agreed.collaborationId);
-          await insertPayment(agreed.collaborationId, status, T0);
-          await block(agreed.roomId, authB).expect(200);
-          expect((await collaborationOf(agreed.collaborationId)).stage).toBe(
-            'DROPPED',
-          );
-        },
-      );
-    });
-
-    // 가게 협업도 결제가 진행 중(60분 안의 대기 결제)이면 브랜드와 같이 막는다: 막지 않으면 오퍼가 취소된 뒤 결제창에서 돈이 나가 수동 환급이 된다.
+    // 가게 협업은 결제가 진행 중(60분 안의 대기 결제)이면 막는다: 막지 않으면 오퍼가 취소된 뒤 결제창에서 돈이 나가 수동 환급이 된다.
     describe('while a store payment is in progress', () => {
       it('refuses to block with the same 409 and changes nothing', async () => {
-        await seedParties('STORE');
+        await seedParties();
         const awaiting = await seedStoreCollab('AWAITING_PAYMENT');
         const payment = await insertPayment(
           awaiting.collaborationId,
@@ -546,7 +413,7 @@ describe('safety (block and report)', () => {
       });
 
       it('allows the block once the 60 minute lock has passed and cancels the offer as before', async () => {
-        await seedParties('STORE');
+        await seedParties();
         const awaiting = await seedStoreCollab('AWAITING_PAYMENT');
         await insertPayment(awaiting.collaborationId, 'PENDING', T0);
         clock.set(new Date(T0.getTime() + 60 * 60 * 1000));
@@ -560,7 +427,7 @@ describe('safety (block and report)', () => {
       it.each(['FAILED', 'CANCELLED'] as const)(
         'does not count a %s payment as in progress',
         async (status) => {
-          await seedParties('STORE');
+          await seedParties();
           const awaiting = await seedStoreCollab('AWAITING_PAYMENT');
           await insertPayment(awaiting.collaborationId, status, T0);
           await block(awaiting.roomId, authB).expect(200);
@@ -572,7 +439,7 @@ describe('safety (block and report)', () => {
     });
 
     it('cancels a store offer that is waiting for payment together with its collaboration', async () => {
-      await seedParties('STORE');
+      await seedParties();
       const awaiting = await seedStoreCollab('AWAITING_PAYMENT');
       await block(awaiting.roomId, authB).expect(200);
       expect(
@@ -594,7 +461,7 @@ describe('safety (block and report)', () => {
     });
 
     it('ends an open offer that nobody answered yet so it cannot be accepted after the block', async () => {
-      await seedParties('STORE');
+      await seedParties();
       const store = await prisma.store.create({
         data: {
           ownerId: USER_A,
@@ -620,15 +487,8 @@ describe('safety (block and report)', () => {
         expiresAt: new Date(T0.getTime() + 7 * DAY),
         createdAt: T0,
       });
-      // 협업이 없는 문의 방(두 사람 사이의 다른 방)에서 차단한다.
-      await prisma.user.update({
-        where: { id: USER_A },
-        data: { role: 'BRAND' },
-      });
-      await prisma.brandProfile.create({
-        data: { userId: USER_A, name: '느린결', industry: 'ACCESSORY' },
-      });
-      const room = await seedBrandCollab('NEGOTIATING');
+      // 그 오퍼의 방이 아닌 두 사람 사이의 다른 방(끝난 협업의 방)에서 차단한다.
+      const room = await seedStoreCollab('SETTLED');
       await block(room.roomId, authB).expect(200);
       // 차례인 크리에이터가 차단했으므로 받은 쪽이 끝낸 것(DECLINED)이다(설계 R14).
       expect(
@@ -657,7 +517,7 @@ describe('safety (block and report)', () => {
 
     it('is idempotent and answers 404 for a room the caller does not belong to', async () => {
       await seedParties();
-      const room = await seedBrandCollab('NEGOTIATING');
+      const room = await seedStoreCollab('SETTLED');
       await block(room.roomId).expect(200);
       await block(room.roomId).expect(200);
       expect(await prisma.block.count()).toBe(1);
@@ -675,7 +535,7 @@ describe('safety (block and report)', () => {
 
     it('does not roll the room back when delivery to the screens fails', async () => {
       await seedParties();
-      const room = await seedBrandCollab('NEGOTIATING');
+      const room = await seedStoreCollab('SETTLED');
       realtime.fail = true;
       await block(room.roomId).expect(200);
       realtime.fail = false;
@@ -686,7 +546,7 @@ describe('safety (block and report)', () => {
   describe('report', () => {
     it('stores a report and emails the operator once', async () => {
       await seedParties();
-      const room = await seedBrandCollab('NEGOTIATING');
+      const room = await seedStoreCollab('SETTLED');
       const res = await report({
         targetKind: 'CONVERSATION',
         targetId: room.roomId,
@@ -713,14 +573,14 @@ describe('safety (block and report)', () => {
       expect(sent.body).toContain('욕설을 했어요.');
       // 돈이 보관 중이 아니면 협업은 그대로이고 아무에게도 알림이 가지 않는다.
       expect((await collaborationOf(room.collaborationId)).stage).toBe(
-        'NEGOTIATING',
+        'SETTLED',
       );
       expect(await prisma.notification.count()).toBe(0);
     });
 
     it('refuses a second report on the same target', async () => {
       await seedParties();
-      const room = await seedBrandCollab('NEGOTIATING');
+      const room = await seedStoreCollab('SETTLED');
       const body = { targetKind: 'CONVERSATION', targetId: room.roomId };
       await report(body).expect(201);
       const again = await report({ ...body, reason: 'FRAUD' }).expect(409);
@@ -735,7 +595,7 @@ describe('safety (block and report)', () => {
 
     it('reports the other user of a room I belong to', async () => {
       await seedParties();
-      await seedBrandCollab('NEGOTIATING');
+      await seedStoreCollab('SETTLED');
       const res = await report({
         targetKind: 'USER',
         targetId: OTHER,
@@ -751,7 +611,7 @@ describe('safety (block and report)', () => {
 
     it('answers 404 for rooms and users that are not mine', async () => {
       await seedParties();
-      await seedBrandCollab('NEGOTIATING');
+      await seedStoreCollab('SETTLED');
       const stranger = await seedStrangersRoom();
       for (const body of [
         { targetKind: 'CONVERSATION', targetId: stranger.roomId },
@@ -770,7 +630,7 @@ describe('safety (block and report)', () => {
 
     it('validates the reason and the length of the detail', async () => {
       await seedParties();
-      const room = await seedBrandCollab('NEGOTIATING');
+      const room = await seedStoreCollab('SETTLED');
       const base = { targetKind: 'CONVERSATION', targetId: room.roomId };
       await report({ ...base, reason: 'RUDE' }).expect(400);
       await report({ ...base, detail: 'a'.repeat(501) }).expect(400);
@@ -783,7 +643,7 @@ describe('safety (block and report)', () => {
 
     it('does not fail the report when the operator mail cannot be sent', async () => {
       await seedParties();
-      const room = await seedBrandCollab('NEGOTIATING');
+      const room = await seedStoreCollab('SETTLED');
       alert.mockRejectedValueOnce(new Error('smtp down'));
       await report({
         targetKind: 'CONVERSATION',
@@ -796,23 +656,19 @@ describe('safety (block and report)', () => {
   describe('report of a collaboration that holds money', () => {
     it('halts a money-held collaboration when its conversation is reported', async () => {
       await seedParties();
-      const room = await seedBrandCollab('CONTRACTED');
-      for (const [key, name] of [
-        [brandHaltJobKey(room.collaborationId), 'brand-halt-check'],
-        [settleJobKey(room.collaborationId), 'settle'],
-      ] as const) {
-        await scheduler.schedule(
-          name,
-          { collaborationId: room.collaborationId },
-          new Date(T0.getTime() + 7 * DAY),
-          key,
-        );
-      }
+      const room = await seedStoreCollab('FUNDED');
       await scheduler.schedule(
-        'brand-halt-check',
-        { collaborationId: randomUUID() },
+        'settle',
+        { collaborationId: room.collaborationId },
         new Date(T0.getTime() + 7 * DAY),
-        'brand-halt:someone-else',
+        settleJobKey(room.collaborationId),
+      );
+      const someoneElse = randomUUID();
+      await scheduler.schedule(
+        'settle',
+        { collaborationId: someoneElse },
+        new Date(T0.getTime() + 7 * DAY),
+        settleJobKey(someoneElse),
       );
       await report({
         targetKind: 'CONVERSATION',
@@ -821,12 +677,12 @@ describe('safety (block and report)', () => {
       }).expect(201);
       expect(await collaborationOf(room.collaborationId)).toMatchObject({
         stage: 'HALTED',
-        stageBeforeHalt: 'CONTRACTED',
+        stageBeforeHalt: 'FUNDED',
         haltedReason: 'REPORTED',
       });
       // 등록된 작업은 취소되고 남의 작업은 그대로다.
       expect(scheduler.pending().map((j) => j.jobKey)).toEqual([
-        'brand-halt:someone-else',
+        settleJobKey(someoneElse),
       ]);
       expect(alert).toHaveBeenCalledTimes(1);
       const sent = alertOf(0);
@@ -841,7 +697,7 @@ describe('safety (block and report)', () => {
       ).toEqual([
         [
           USER_A,
-          'BRAND',
+          'STORE',
           'COLLABORATION_HALTED',
           'COLLABORATION',
           room.collaborationId,
@@ -881,7 +737,12 @@ describe('safety (block and report)', () => {
 
     it('lets an operator resume a collaboration that was halted by a report', async () => {
       await seedParties();
-      const room = await seedBrandCollab('CONTRACTED');
+      const room = await seedStoreCollab('FUNDED');
+      // 결제한 협업을 다시 열면 제출 기한 작업을 다시 올리므로 기한이 있어야 한다.
+      await prisma.collaboration.update({
+        where: { id: room.collaborationId },
+        data: { fundedAt: T0, submitDueAt: new Date(T0.getTime() + 14 * DAY) },
+      });
       await report({
         targetKind: 'CONVERSATION',
         targetId: room.roomId,
@@ -899,7 +760,7 @@ describe('safety (block and report)', () => {
         ]);
       expect(result.exitCode).toBe(0);
       expect(await collaborationOf(room.collaborationId)).toMatchObject({
-        stage: 'CONTRACTED',
+        stage: 'FUNDED',
         stageBeforeHalt: null,
         haltedReason: null,
       });
@@ -907,7 +768,11 @@ describe('safety (block and report)', () => {
 
     it('sends the halted notice again when a resumed collaboration is halted a second time', async () => {
       await seedParties();
-      const room = await seedBrandCollab('CONTRACTED');
+      const room = await seedStoreCollab('FUNDED');
+      await prisma.collaboration.update({
+        where: { id: room.collaborationId },
+        data: { fundedAt: T0, submitDueAt: new Date(T0.getTime() + 14 * DAY) },
+      });
       const resume = () =>
         app
           .get(OpsRunner)
@@ -948,7 +813,7 @@ describe('safety (block and report)', () => {
     });
 
     it('sends the halted notice for a report even after an earlier view-count halt was resumed', async () => {
-      await seedParties('STORE');
+      await seedParties();
       const counting = await seedStoreCollab('COUNTING');
       await prisma.collaboration.update({
         where: { id: counting.collaborationId },
@@ -989,8 +854,8 @@ describe('safety (block and report)', () => {
 
     it('leaves an audit row when a report halts a collaboration', async () => {
       await seedParties();
-      const room = await seedBrandCollab('CONTRACTED');
-      const negotiating = await seedBrandCollab('NEGOTIATING');
+      const room = await seedStoreCollab('FUNDED');
+      const settled = await seedStoreCollab('SETTLED');
       const { id } = (
         await report({ targetKind: 'USER', targetId: OTHER }).expect(201)
       ).body as { id: string };
@@ -1001,12 +866,12 @@ describe('safety (block and report)', () => {
         collaborationId: room.collaborationId,
         operator: 'system',
         reason: 'REPORTED',
-        detail: { reportId: id, from: 'CONTRACTED' },
+        detail: { reportId: id, from: 'FUNDED' },
       });
       expect(rows[0].createdAt).toEqual(T0);
       // 멈추지 않은 신고에는 기록이 없다.
       await report(
-        { targetKind: 'CONVERSATION', targetId: negotiating.roomId },
+        { targetKind: 'CONVERSATION', targetId: settled.roomId },
         authB,
       ).expect(201);
       expect(await prisma.opsAuditLog.count()).toBe(1);
@@ -1014,7 +879,7 @@ describe('safety (block and report)', () => {
 
     it('does not wait for the operator mail before answering the report', async () => {
       await seedParties();
-      const room = await seedBrandCollab('NEGOTIATING');
+      const room = await seedStoreCollab('SETTLED');
       alert.mockReturnValueOnce(new Promise<void>(() => undefined));
       await report({
         targetKind: 'CONVERSATION',
@@ -1026,18 +891,18 @@ describe('safety (block and report)', () => {
 
     it('does not halt when no money is held', async () => {
       await seedParties();
-      const negotiating = await seedBrandCollab('NEGOTIATING');
-      const agreed = await seedBrandCollab('AGREED');
+      const settled = await seedStoreCollab('SETTLED');
+      const awaiting = await seedStoreCollab('AWAITING_PAYMENT');
       await report({
         targetKind: 'CONVERSATION',
-        targetId: negotiating.roomId,
+        targetId: settled.roomId,
       }).expect(201);
       await report({ targetKind: 'USER', targetId: OTHER }).expect(201);
-      expect((await collaborationOf(negotiating.collaborationId)).stage).toBe(
-        'NEGOTIATING',
+      expect((await collaborationOf(settled.collaborationId)).stage).toBe(
+        'SETTLED',
       );
-      expect((await collaborationOf(agreed.collaborationId)).stage).toBe(
-        'AGREED',
+      expect((await collaborationOf(awaiting.collaborationId)).stage).toBe(
+        'AWAITING_PAYMENT',
       );
       expect(await prisma.notification.count()).toBe(0);
       for (const call of alert.mock.calls as [{ subject: string }][]) {
@@ -1047,19 +912,19 @@ describe('safety (block and report)', () => {
 
     it('halts every money-held collaboration between the two when the user is reported', async () => {
       await seedParties();
-      const brand = await seedBrandCollab('PUBLISHED');
-      const negotiating = await seedBrandCollab('NEGOTIATING');
+      const counting = await seedStoreCollab('COUNTING');
+      const settled = await seedStoreCollab('SETTLED');
       await report(
         { targetKind: 'USER', targetId: OTHER, reason: 'SPAM' },
         authA,
       ).expect(201);
-      expect(await collaborationOf(brand.collaborationId)).toMatchObject({
+      expect(await collaborationOf(counting.collaborationId)).toMatchObject({
         stage: 'HALTED',
-        stageBeforeHalt: 'PUBLISHED',
+        stageBeforeHalt: 'COUNTING',
         haltedReason: 'REPORTED',
       });
-      expect((await collaborationOf(negotiating.collaborationId)).stage).toBe(
-        'NEGOTIATING',
+      expect((await collaborationOf(settled.collaborationId)).stage).toBe(
+        'SETTLED',
       );
       expect(alertOf(0).subject).toBe(
         '[Cora] 신고 접수 · 광고·스팸 · 협업 멈춤',
@@ -1068,8 +933,10 @@ describe('safety (block and report)', () => {
 
     it('halts only the collaboration of the reported room when two rooms exist', async () => {
       await seedParties();
-      const first = await seedBrandCollab('CONTRACTED');
-      const second = await seedBrandCollab('GUIDED');
+      const first = await seedStoreCollab('FUNDED');
+      const second = await seedStoreCollab('COUNTING', 'ACCEPTED', {
+        withoutOffer: true,
+      });
       await report({
         targetKind: 'CONVERSATION',
         targetId: first.roomId,
@@ -1078,12 +945,12 @@ describe('safety (block and report)', () => {
         'HALTED',
       );
       expect((await collaborationOf(second.collaborationId)).stage).toBe(
-        'GUIDED',
+        'COUNTING',
       );
     });
 
     it('halts a counting store collaboration and cancels its settlement jobs', async () => {
-      await seedParties('STORE');
+      await seedParties();
       const counting = await seedStoreCollab('COUNTING');
       await prisma.collaboration.update({
         where: { id: counting.collaborationId },
@@ -1114,7 +981,7 @@ describe('safety (block and report)', () => {
     });
 
     it('does not halt a collaboration whose view report is still waiting to be confirmed, and says so in the mail', async () => {
-      await seedParties('STORE');
+      await seedParties();
       const counting = await seedStoreCollab('COUNTING');
       await prisma.settlement.create({
         data: {
@@ -1164,7 +1031,7 @@ describe('safety (block and report)', () => {
       }[];
 
     it('ends the open offer and closes the room when a member blocks in an offer room', async () => {
-      await seedParties('STORE');
+      await seedParties();
       const { offerId, roomId } = await seedOfferRoom();
       // 사장님이 판본 1을 쓴 쪽이라, 사장님의 차단은 쓴 쪽이 끝낸 것(CANCELLED)이다.
       const res = await block(roomId, authA).expect(200);
@@ -1218,7 +1085,7 @@ describe('safety (block and report)', () => {
     });
 
     it('does not tell the other side that they were blocked', async () => {
-      await seedParties('STORE');
+      await seedParties();
       const { offerId, roomId } = await seedOfferRoom();
       // 차례인 크리에이터의 차단은 받은 쪽이 끝낸 것(DECLINED)이다. 거절과 달리 되돌릴 30초가 없다.
       await block(roomId, authB).expect(200);
@@ -1295,7 +1162,7 @@ describe('safety (block and report)', () => {
     });
 
     it('settles a decline still in its undo window when the decliner blocks', async () => {
-      await seedParties('STORE');
+      await seedParties();
       const { offerId, roomId } = await seedOfferRoom();
       await request(server)
         .post(`/offers/${offerId}/decline`)
@@ -1360,7 +1227,7 @@ describe('safety (block and report)', () => {
     });
 
     it('expires instead of blocking an open offer whose answer time already ran out', async () => {
-      await seedParties('STORE');
+      await seedParties();
       const { offerId, roomId } = await seedOfferRoom();
       clock.set(new Date(T0.getTime() + 8 * DAY));
       await block(roomId, authB).expect(200);
@@ -1375,10 +1242,12 @@ describe('safety (block and report)', () => {
     });
 
     it('stores a report on an offer room and alerts the operator without halting anything', async () => {
-      await seedParties('STORE');
+      await seedParties();
       const { offerId, roomId } = await seedOfferRoom();
       // 두 사람 사이에 돈이 보관 중인 다른 협업이 있어도, 돈이 없는 오퍼 방의 신고는 아무것도 멈추지 않는다.
-      const held = await seedBrandCollab('CONTRACTED');
+      const held = await seedStoreCollab('FUNDED', 'ACCEPTED', {
+        withoutOffer: true,
+      });
       const res = await report(
         { targetKind: 'CONVERSATION', targetId: roomId, reason: 'ABUSE' },
         authB,
@@ -1398,7 +1267,7 @@ describe('safety (block and report)', () => {
       expect(alertOf(0).body).not.toContain('멈춘 협업');
       expect(alertOf(0).body).not.toContain('멈추지 못한 협업');
       expect((await collaborationOf(held.collaborationId)).stage).toBe(
-        'CONTRACTED',
+        'FUNDED',
       );
       expect(await prisma.opsAuditLog.count()).toBe(0);
       expect((await offerOf(offerId)).status).toBe('SENT');
@@ -1407,7 +1276,7 @@ describe('safety (block and report)', () => {
     });
 
     it('keeps the existing block rule for a room whose collaboration holds money', async () => {
-      await seedParties('STORE');
+      await seedParties();
       // 제안 단계에 열린 방에 수락으로 협업이 붙었다.
       const accepted = await seedStoreCollab('AWAITING_PAYMENT', 'ACCEPTED', {
         offerRoom: true,
@@ -1449,7 +1318,7 @@ describe('safety (block and report)', () => {
   describe('visibility after a block', () => {
     it('stops showing the blocked user a conversation list entry as normal and keeps the room readable', async () => {
       await seedParties();
-      const room = await seedBrandCollab('NEGOTIATING');
+      const room = await seedStoreCollab('SETTLED');
       await sendText(room.roomId, authB).expect(201);
       await block(room.roomId, authA).expect(200);
       const list = (

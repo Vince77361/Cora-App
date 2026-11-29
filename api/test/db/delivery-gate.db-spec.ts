@@ -51,7 +51,6 @@ function build(clock: Clock) {
   const ledger = new LedgerService(new LedgerRepository(prisma as never));
   const endings = new CollaborationEndingsService(
     new KeepRepository(prisma as never),
-    idleJobs,
     clock,
   );
   const deliveries = new DeliveriesService(

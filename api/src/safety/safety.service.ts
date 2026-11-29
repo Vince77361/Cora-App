@@ -6,10 +6,7 @@ import {
   ReportReason,
   UserRole,
 } from '@prisma/client';
-import {
-  isMoneyHeld,
-  preContractStages,
-} from '../collaborations/collaboration-stage';
+import { isMoneyHeld } from '../collaborations/collaboration-stage';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { Clock } from '../common/clock';
 import { AppError } from '../common/errors/app-error';
@@ -17,7 +14,6 @@ import { ConversationDetailModel } from '../conversations/dto/conversation.model
 import { ConversationsService } from '../conversations/conversations.service';
 import { OperatorAlertPort } from '../integrations/operator-alert/operator-alert.port';
 import { JobScheduler } from '../jobs/job-scheduler';
-import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { OffersService } from '../offers/offers.service';
 import { haltedNoticeKey, haltJobKeys } from '../settlements/job-keys';
@@ -68,12 +64,11 @@ export class SafetyService {
     private readonly jobs: JobScheduler,
     private readonly operatorAlert: OperatorAlertPort,
     private readonly clock: Clock,
-    private readonly endings: CollaborationEndingsService,
   ) {}
 
-  // 상대를 차단한다. 두 사람 사이의 협업 가운데 돈이 보관 중인 것이나 결제가 진행 중인 것이(브랜드 계약·가게 협업 모두) 하나라도 있으면 409다.
+  // 상대를 차단한다. 두 사람 사이의 협업 가운데 돈이 보관 중인 것이나 결제가 진행 중인 것이 하나라도 있으면 409다.
   // 통과하면 한 트랜잭션에서: 차단 행, 열린 제안(SENT)을 사유 BLOCKED로 끝내고 그 방 닫기, 결제 전 가게 협업 취소,
-  // 계약 전 브랜드 협업 종료(살아 있는 계약은 무효), 두 사람 사이의 모든 방 닫기(오퍼 방 포함, 참가자로 찾는다).
+  // 두 사람 사이의 모든 방 닫기(오퍼 방 포함, 참가자로 찾는다).
   // 협업 방에는 안내 줄도 알림도 남기지 않는다: 상대는 닫힌 방(`대화가 종료됐어요.`)만 본다. 차단으로 끝난 제안은 상대에게
   // 여느 종료와 같은 "제안이 종료됐어요." 줄과 알림만 남긴다(설계 5.3, R14) — 차단 사실은 어디에도 담지 않는다.
   // 잠금 순서는 두 사람 쌍 → 정산 → 오퍼 → 협업 → 방이다(쌍 잠금 다음 lockAndListBetween이 정산·오퍼·협업을 먼저 잠근다).
@@ -96,8 +91,8 @@ export class SafetyService {
       if (collaborations.some((c) => isMoneyHeld(c.kind, c.stage))) {
         throw new AppError('CONFLICT', MONEY_HELD_MESSAGE);
       }
-      // 결제가 진행 중(60분 안의 대기 결제)이면 돈이 곧 들어올 수 있어 돈이 보관 중일 때와 같이 막는다(브랜드 계약과 가게 협업 모두).
-      // 막지 않으면 협업을 끝낸 뒤 승인이 와서 환급하게 되고(브랜드는 자동 전액 환급, 가게는 운영자 수동 환급), 그 사이 결제창은 열려 있다. 60분이 지나면 풀린다.
+      // 결제가 진행 중(60분 안의 대기 결제)이면 돈이 곧 들어올 수 있어 돈이 보관 중일 때와 같이 막는다.
+      // 막지 않으면 협업을 끝낸 뒤 승인이 와서 운영자가 수동으로 환급하게 되고, 그 사이 결제창은 열려 있다. 60분이 지나면 풀린다.
       for (const c of collaborations) {
         if (await this.collaborations.hasOpenPayment(c.id, now, tx)) {
           throw new AppError('CONFLICT', MONEY_HELD_MESSAGE);
@@ -110,31 +105,6 @@ export class SafetyService {
         counterpartId,
         tx,
       );
-      // 계약 전 브랜드 협업은 그만둔 것으로 끝내고, 브랜드가 아직 결제하지 않은 계약은 무효로 만든다.
-      for (const c of collaborations) {
-        if (
-          c.kind !== 'BRAND_CONTRACT' ||
-          !preContractStages.includes(c.stage)
-        ) {
-          continue;
-        }
-        const dropped = await this.collaborations.advance(
-          c.id,
-          c.stage,
-          'DROPPED',
-          { dropReason: 'BLOCKED', droppedById: userId },
-          tx,
-        );
-        if (!dropped) {
-          throw new AppError(
-            'CONFLICT',
-            '협업의 상태가 바뀌었어요. 잠시 뒤 다시 시도해 주세요.',
-          );
-        }
-        // 차단으로 끝난 협업은 보관함에 남지 않는다(규칙이 사유 BLOCKED를 빈 줄로 처리한다). 끝나는 모든 길을 한 곳으로 모으려고 부른다.
-        await this.endings.onEnded(c.id, tx, c.stage);
-        await this.collaborations.voidPendingContract(c.id, 'BLOCKED', now, tx);
-      }
       return {
         closedRoomIds: await this.conversations.closeBetween(
           userId,
@@ -309,7 +279,7 @@ export class SafetyService {
     const sides: { userId: string; role: UserRole }[] = [
       {
         userId: c.commissionerId,
-        role: c.kind === 'BRAND_CONTRACT' ? 'BRAND' : 'STORE',
+        role: 'STORE',
       },
       { userId: c.creatorId, role: 'CREATOR' },
     ];

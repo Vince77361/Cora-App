@@ -17,7 +17,7 @@ import { FakeClock } from './support/fake-clock';
 import { FakePushPort } from './support/fake-push.port';
 import { OTHER, STRANGER, USER_A } from './support/fake-token-verifier';
 
-const brand = { Authorization: 'Bearer user-a' };
+const authOwner = { Authorization: 'Bearer user-a' };
 const creator = { Authorization: 'Bearer user-b' };
 const T0 = new Date('2026-12-01T00:00:00.000Z');
 const REDIS_URL = process.env.REDIS_URL ?? 'redis://127.0.0.1:6379';
@@ -94,18 +94,13 @@ describe('realtime gateway', () => {
   const eventsOf = (client: Client, event: string) =>
     client.received.filter((r) => r.event === event);
 
-  // 브랜드(user-a)와 크리에이터(user-b) 사이의 협업과 열린 방.
-  async function seedRoom(
-    status: 'OPEN' | 'REQUESTED' = 'OPEN',
-  ): Promise<string> {
+  // 가게 주인(user-a)과 크리에이터(user-b) 사이의 수락된 가게 협업과 열린 방.
+  async function seedRoom(): Promise<string> {
     await prisma.user.createMany({
       data: [
-        { id: USER_A, role: 'BRAND' },
+        { id: USER_A, role: 'STORE' },
         { id: OTHER, role: 'CREATOR' },
       ],
-    });
-    await prisma.brandProfile.create({
-      data: { userId: USER_A, name: '느린결', industry: 'ACCESSORY' },
     });
     await prisma.creatorProfile.create({
       data: {
@@ -118,37 +113,32 @@ describe('realtime gateway', () => {
       caption: '출근길 한 컵',
       mediaPath: `featured-posts/${OTHER}/card.jpg`,
     });
-    const campaign = await prisma.campaign.create({
+    const store = await prisma.store.create({
       data: {
-        brandId: USER_A,
-        status: 'ACTIVE',
-        headline: '나만의 아침 루틴 속 작은 포인트',
-        fee: 300000,
-        budget: 1000000,
-        productProvided: true,
-        format: 'REELS',
-        startFrom: new Date('2026-11-20'),
-        trialDays: 'D7',
-        mustInclude: [],
-        notRequired: [],
+        ownerId: USER_A,
+        status: 'PUBLISHED',
+        onboardingStep: 'DONE',
+        name: '느린결',
+        industry: 'FOOD_CAFE',
+        regionSido: '서울특별시',
+        defaultFormat: 'REELS',
       },
     });
     const collaboration = await prisma.collaboration.create({
       data: {
-        kind: 'BRAND_CONTRACT',
-        stage: 'NEGOTIATING',
+        kind: 'STORE_OFFER',
+        stage: 'FUNDED',
         commissionerId: USER_A,
         creatorId: OTHER,
-        campaignId: campaign.id,
-        terms: {},
+        storeId: store.id,
+        terms: { format: 'REELS', pieces: 1, fixedCash: 100000 },
         settlementMethod: 'FIXED',
       },
     });
     const room = await prisma.conversation.create({
       data: {
         collaborationId: collaboration.id,
-        status,
-        requestedById: status === 'REQUESTED' ? OTHER : null,
+        status: 'OPEN',
         members: { create: [{ userId: USER_A }, { userId: OTHER }] },
       },
     });
@@ -263,7 +253,7 @@ describe('realtime gateway', () => {
       client.socket.emit('join', 'user:' + OTHER);
       client.socket.emit('conversation.updated', {});
       const other = await connect('user-b');
-      await send(app, brand, roomId, '안녕하세요').expect(201);
+      await send(app, authOwner, roomId, '안녕하세요').expect(201);
       await until(() => eventsOf(other, 'message.created').length === 1);
       // 클라이언트가 보낸 이벤트로 다른 사람의 방에 들어가거나 이벤트가 만들어지지 않는다.
       expect(eventsOf(other, 'message.created')).toHaveLength(1);
@@ -286,10 +276,10 @@ describe('realtime gateway', () => {
           eventsOf(b, 'message.created').length === 1,
       );
 
-      const forBrand = eventsOf(a, 'message.created')[0].payload;
+      const forOwner = eventsOf(a, 'message.created')[0].payload;
       const forCreator = eventsOf(b, 'message.created')[0].payload;
-      expect(forBrand.conversationId).toBe(roomId);
-      expect(forBrand.message).toMatchObject({
+      expect(forOwner.conversationId).toBe(roomId);
+      expect(forOwner.message).toMatchObject({
         id: (sent.body as { id: string }).id,
         seq: 1,
         mine: false,
@@ -328,7 +318,7 @@ describe('realtime gateway', () => {
       // 읽음은 읽은 사람에게만 간다.
       await request(httpOf(app))
         .post(`/conversations/${roomId}/read`)
-        .set(brand)
+        .set(authOwner)
         .send({ seq: 1 })
         .expect(204);
       await until(() => eventsOf(owner, 'conversation.updated').length === 1);
@@ -362,7 +352,7 @@ describe('realtime gateway', () => {
     it('does not let a stranger hear another conversation', async () => {
       const roomId = await seedRoom();
       const stranger = await connect('user-c');
-      await send(app, brand, roomId, '둘만의 이야기').expect(201);
+      await send(app, authOwner, roomId, '둘만의 이야기').expect(201);
       await send(app, creator, roomId, '네, 알겠어요').expect(201);
       await wait(200);
       expect(stranger.received).toHaveLength(0);
@@ -375,7 +365,7 @@ describe('realtime gateway', () => {
       const b = await connect('user-b');
       await request(httpOf(app))
         .post(`/conversations/${roomId}/read`)
-        .set(brand)
+        .set(authOwner)
         .send({ seq: 1 })
         .expect(204);
       await until(() => eventsOf(a, 'conversation.updated').length === 1);
@@ -402,7 +392,7 @@ describe('realtime gateway', () => {
           notificationId: null,
           targetKind: 'CONVERSATION',
           targetId: roomId,
-          role: 'BRAND',
+          role: 'STORE',
         },
       });
     });
@@ -446,7 +436,7 @@ describe('realtime gateway', () => {
       const roomId = await seedRoom();
       await request(httpOf(app))
         .put(`/conversations/${roomId}/mute`)
-        .set(brand)
+        .set(authOwner)
         .send({ muted: true })
         .expect(200);
       await send(app, creator, roomId, '안녕하세요').expect(201);
@@ -455,7 +445,7 @@ describe('realtime gateway', () => {
       // 알림을 켜면 다시 간다.
       await request(httpOf(app))
         .put(`/conversations/${roomId}/mute`)
-        .set(brand)
+        .set(authOwner)
         .send({ muted: false })
         .expect(200);
       await send(app, creator, roomId, '다시 한번').expect(201);
@@ -467,7 +457,7 @@ describe('realtime gateway', () => {
       const roomId = await seedRoom();
       await request(httpOf(app))
         .put('/me/notification-settings')
-        .set(brand)
+        .set(authOwner)
         .send({
           mutualInterest: true,
           offers: true,
@@ -482,7 +472,7 @@ describe('realtime gateway', () => {
       expect(push.sent).toHaveLength(0);
       const inbox = await request(httpOf(app))
         .get('/notifications')
-        .set(brand)
+        .set(authOwner)
         .expect(200);
       expect((inbox.body as { items: unknown[] }).items).toHaveLength(0);
     });
@@ -494,7 +484,7 @@ describe('realtime gateway', () => {
       expect(push.sent).toHaveLength(1);
       const inbox = await request(httpOf(app))
         .get('/notifications')
-        .set(brand)
+        .set(authOwner)
         .expect(200);
       expect((inbox.body as { items: unknown[] }).items).toHaveLength(0);
     });

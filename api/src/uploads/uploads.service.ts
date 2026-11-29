@@ -28,9 +28,12 @@ const RULES: Record<
   CREATOR_CARD: { role: 'CREATOR', dir: 'creator-cards' },
   // 대표 게시물의 사진(사진첩 올리기, 인스타그램에서 복사한 파일). 카드 사진과 폴더를 나눈다.
   FEATURED_POST: { role: 'CREATOR', dir: 'featured-posts' },
-  BRAND_PHOTO: { role: 'BRAND', dir: 'brands' },
   VIEW_EVIDENCE: { role: 'CREATOR', dir: 'evidence', bucket: PRIVATE_BUCKET },
 };
+
+// 올리는 주소는 더 주지 않지만(목적 목록에 없다), 아직 남은 브랜드 프로필 저장이 예전에 받은 경로를 확인하는 데 쓰는 폴더.
+const RETIRED_DIRS = { BRAND_PHOTO: 'brands' } as const;
+type RetiredPurpose = keyof typeof RETIRED_DIRS;
 
 const EXTENSIONS = Object.values(EXTENSION_BY_CONTENT_TYPE).join('|');
 // 파일 이름은 서버가 만든 uuid(소문자)와 허용 확장자뿐이다.
@@ -92,8 +95,14 @@ export class UploadsService {
   }
 
   // 클라이언트가 보낸 사진 경로를 저장하기 전에 부른다. 남의 사진이나 임의 경로를 못 끼워 넣게 한다.
-  assertOwnedPath(userId: string, path: string, purpose: PhotoPurpose): void {
-    const prefix = `${RULES[purpose].dir}/${userId}/`;
+  assertOwnedPath(
+    userId: string,
+    path: string,
+    purpose: PhotoPurpose | RetiredPurpose,
+  ): void {
+    const dir =
+      purpose === 'BRAND_PHOTO' ? RETIRED_DIRS[purpose] : RULES[purpose].dir;
+    const prefix = `${dir}/${userId}/`;
     if (
       !path.startsWith(prefix) ||
       !FILE_NAME.test(path.slice(prefix.length))

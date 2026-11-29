@@ -29,7 +29,7 @@ export interface PartyPair {
 export const partyKey = (pair: PartyPair): string =>
   `${pair.commissionerId}:${pair.creatorId}`;
 
-// 보관함 줄과 그 협업의 당사자·가게·캠페인(상대와 맥락을 읽는 데 필요한 칸만).
+// 보관함 줄과 그 협업의 당사자·가게(상대와 맥락을 읽는 데 필요한 칸만).
 export type KeepEntryWithCollaboration = KeepEntry & {
   collaboration: {
     id: string;
@@ -37,7 +37,6 @@ export type KeepEntryWithCollaboration = KeepEntry & {
     commissionerId: string;
     creatorId: string;
     storeId: string | null;
-    campaignId: string | null;
   };
 };
 
@@ -49,7 +48,6 @@ const WITH_COLLABORATION = {
       commissionerId: true,
       creatorId: true,
       storeId: true,
-      campaignId: true,
     },
   },
 } as const;
@@ -129,25 +127,6 @@ export class KeepRepository {
       skipDuplicates: true,
     });
     return count;
-  }
-
-  // 정리할 초안 파일이 남아 있을 수 있는가: 올리는 중이거나 제출을 마친 초안이 있거나, 상태와 무관하게 파일 행이 있는 판본이 있다.
-  // 버려진 판본도 파일 지우기가 Storage 오류로 실패했거나 옛 토큰으로 끝까지 올라갔다면 파일이 남는다(그 행이 경로 기록이다).
-  // 초안 표는 제작 모듈의 것이라 이 저장소가 직접 센다(R10). DraftVersionStatus에 파일이 남는 새 상태가 생겨도 파일 행으로 잡힌다.
-  async hasLiveDraft(
-    collaborationId: string,
-    tx?: Prisma.TransactionClient,
-  ): Promise<boolean> {
-    const count = await this.client(tx).draftVersion.count({
-      where: {
-        collaborationId,
-        OR: [
-          { status: { in: ['SUBMITTED', 'UPLOADING'] } },
-          { pieces: { some: { files: { some: {} } } } },
-        ],
-      },
-    });
-    return count > 0;
   }
 
   // 두 사람 사이에 아직 끝나지 않은 일이 있는 쌍(partyKey)을 돌려준다: 끝나지 않은 협업, 답을 기다리는 오퍼(SENT),

@@ -1,9 +1,6 @@
 import { Module } from '@nestjs/common';
-import { BrandsModule } from '../brands/brands.module';
-import { CampaignsModule } from '../campaigns/campaigns.module';
 import { CreatorsModule } from '../creators/creators.module';
 import { IntegrationsModule } from '../integrations/integrations.module';
-import { JobsModule } from '../jobs/jobs.module';
 import { StoresModule } from '../stores/stores.module';
 import { VisibilityModule } from '../visibility/visibility.module';
 import { CollaborationEndingsService } from './collaboration-endings.service';
@@ -17,15 +14,7 @@ import { KeepService } from './keep.service';
 // collaborations·conversations 모듈을 import하지 않는다(협업을 끝내는 모듈들이 이 모듈을 import하므로 순환이 생긴다).
 // 협업·대화방은 이 모듈의 저장소가 읽기만 한다(R10).
 @Module({
-  imports: [
-    JobsModule,
-    IntegrationsModule,
-    CreatorsModule,
-    BrandsModule,
-    StoresModule,
-    CampaignsModule,
-    VisibilityModule,
-  ],
+  imports: [IntegrationsModule, CreatorsModule, StoresModule, VisibilityModule],
   controllers: [KeepController],
   providers: [
     KeepRepository,

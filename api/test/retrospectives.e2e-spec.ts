@@ -33,7 +33,6 @@ interface RetroBody {
     screen: string;
     recipientKind: string;
     recipientId: string;
-    campaignId: string | null;
   } | null;
 }
 
@@ -232,7 +231,6 @@ describe('retrospectives', () => {
       screen: 'F1',
       recipientKind: 'CREATOR',
       recipientId: USER_A,
-      campaignId: null,
     });
     // 크리에이터 → 가게: F6(내 방식으로 제안).
     const creator = (
@@ -247,7 +245,6 @@ describe('retrospectives', () => {
       screen: 'F6',
       recipientKind: 'STORE',
       recipientId: settled.storeId,
-      campaignId: null,
     });
   });
 

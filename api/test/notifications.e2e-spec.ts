@@ -3,6 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { Clock } from '../src/common/clock';
+import { NOTIFICATION_CATALOG } from '../src/notifications/notification-catalog';
 import { NotificationsService } from '../src/notifications/notifications.service';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
@@ -325,6 +326,89 @@ describe('notification inbox and settings', () => {
       const [item] = (await page()).items;
       await read(item.id).expect(204);
       expect((await page()).items[0].read).toBe(true);
+    });
+  });
+
+  describe('old brand rows', () => {
+    // 광고주 통합 전 브랜드 흐름이 남긴 알림 종류. enum과 목록 표에는 남아 지난 줄이 그대로 읽힌다.
+    const BRAND_KINDS = [
+      'MUTUAL_INTEREST',
+      'TERMS_CONFIRMED',
+      'TERMS_PROPOSED',
+      'MESSAGE_REQUEST',
+      'MESSAGE_REQUEST_ACCEPTED',
+      'COLLABORATION_DROPPED',
+      'CREATOR_CONSENTED',
+      'CONTRACT_CONCLUDED',
+      'BRAND_FIXED_PAID',
+      'GUIDE_REVIEW_REQUESTED',
+      'GUIDE_REVISION_REQUESTED',
+      'DRAFT_SUBMITTED',
+      'DRAFT_COMMENTED',
+      'DRAFT_APPROVED',
+      'DRAFT_EXTRA_ALLOWED',
+      'DRAFT_DUE_REMINDER',
+      'DRAFT_BRAND_REMINDER',
+    ] as const;
+
+    it('lists an old brand notification row without failing', async () => {
+      const mutual = await prisma.notification.create({
+        data: {
+          userId: OTHER,
+          role: 'CREATOR',
+          kind: 'MUTUAL_INTEREST',
+          tab: 'MATCHING',
+          params: {},
+          actorName: '느린결',
+          targetKind: 'CONVERSATION',
+          targetId: randomUUID(),
+          createdAt: NOW,
+        },
+      });
+      await prisma.notification.createMany({
+        data: BRAND_KINDS.filter((kind) => kind !== 'MUTUAL_INTEREST').map(
+          (kind, i) => {
+            const entry = NOTIFICATION_CATALOG[kind];
+            return {
+              userId: OTHER,
+              role: 'CREATOR' as const,
+              kind,
+              tab: entry.tab ?? 'COLLABORATION',
+              params: Object.fromEntries(
+                Object.entries(entry.requiredParams).map(([key, type]) => [
+                  key,
+                  type === 'number' ? 1 : '초안',
+                ]),
+              ),
+              actorName: '느린결',
+              targetKind: 'COLLABORATION',
+              targetId: randomUUID(),
+              createdAt: new Date(NOW.getTime() - (i + 1) * 60_000),
+            };
+          },
+        ),
+      });
+      const body = (await list('', authB).expect(200)).body as PageBody;
+      expect(body.items).toHaveLength(BRAND_KINDS.length);
+      const row = body.items.find((item) => item.id === mutual.id);
+      expect(row).toMatchObject({
+        tab: 'MATCHING',
+        text: '느린결과 서로 관심이 닿았어요.',
+        read: false,
+      });
+      for (const tab of ['MATCHING', 'COLLABORATION', 'SETTLEMENT']) {
+        await list(`?tab=${tab}`, authB).expect(200);
+      }
+      await read(mutual.id, authB).expect(204);
+      expect(
+        (
+          await prisma.notification.findUniqueOrThrow({
+            where: { id: mutual.id },
+          })
+        ).readAt,
+      ).toEqual(NOW);
+      await readAll(authB).expect(204);
+      expect(await unread(authB)).toBe(0);
     });
   });
 

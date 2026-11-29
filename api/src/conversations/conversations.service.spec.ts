@@ -13,7 +13,7 @@ import { ConversationsService } from './conversations.service';
 import { MessageCreated, MessageEvents } from './message-events';
 import { Room } from './room-subject';
 
-const BRAND = '11111111-1111-4111-8111-111111111111';
+const OWNER = '11111111-1111-4111-8111-111111111111';
 const CREATOR = '22222222-2222-4222-8222-222222222222';
 const STRANGER = '33333333-3333-4333-8333-333333333333';
 const ROOM = '44444444-4444-4444-8444-444444444444';
@@ -50,13 +50,13 @@ class FakeRepository extends ConversationsRepository {
       deletedAt: null,
       collaboration: {
         id: randomUUID(),
-        kind: 'BRAND_CONTRACT',
-        stage: 'NEGOTIATING',
-        commissionerId: BRAND,
+        kind: 'STORE_OFFER',
+        stage: 'FUNDED',
+        commissionerId: OWNER,
         creatorId: CREATOR,
       } as Collaboration,
       offer: null,
-      members: [member(BRAND), member(CREATOR)],
+      members: [member(OWNER), member(CREATOR)],
     };
   }
 
@@ -159,15 +159,10 @@ describe('ConversationsService', () => {
       null as never,
       creators,
       null as never,
-      null as never,
-      null as never,
-      null as never,
       new FakeStoragePort(),
       events,
-      null as never,
       new FakeClock(T0),
       realtime,
-      null as never,
     );
   });
 
@@ -190,7 +185,7 @@ describe('ConversationsService', () => {
       notFound,
     );
     // 형식이 틀린 ID도 같은 답이다(ID가 있는지 알려 주지 않는다).
-    await expect(service.get(BRAND, 'not-a-uuid')).rejects.toMatchObject(
+    await expect(service.get(OWNER, 'not-a-uuid')).rejects.toMatchObject(
       notFound,
     );
     expect(repo.messages).toHaveLength(0);
@@ -226,7 +221,7 @@ describe('ConversationsService', () => {
 
   it('refuses a content card from the commissioner and when the creator has no card', async () => {
     await expect(
-      service.send(BRAND, ROOM, {
+      service.send(OWNER, ROOM, {
         clientId: randomUUID(),
         kind: 'CONTENT_CARD',
       }),
@@ -268,13 +263,13 @@ describe('ConversationsService', () => {
     await service.send(CREATOR, ROOM, text(clientId));
     const [mine] = await service.listMessages(CREATOR, ROOM, {});
     expect(mine).toMatchObject({ mine: true, clientId });
-    const [theirs] = await service.listMessages(BRAND, ROOM, {});
+    const [theirs] = await service.listMessages(OWNER, ROOM, {});
     expect(theirs).toMatchObject({ mine: false, clientId: null });
   });
 
   it('refuses to mark read beyond the last number of the room', async () => {
     await service.send(CREATOR, ROOM, text());
-    await expect(service.markRead(BRAND, ROOM, 2)).rejects.toMatchObject({
+    await expect(service.markRead(OWNER, ROOM, 2)).rejects.toMatchObject({
       code: 'VALIDATION_FAILED',
     });
   });
@@ -283,15 +278,15 @@ describe('ConversationsService', () => {
     it('tells both members when a room changed and only the reader about a read', async () => {
       await service.publishUpdated(ROOM, 'STATUS');
       await service.send(CREATOR, ROOM, text());
-      await service.markRead(BRAND, ROOM, 1);
+      await service.markRead(OWNER, ROOM, 1);
       expect(realtime.sent).toEqual([
         {
-          userIds: [BRAND, CREATOR],
+          userIds: [OWNER, CREATOR],
           event: 'conversation.updated',
           payload: { conversationId: ROOM, reason: 'STATUS' },
         },
         {
-          userIds: [BRAND],
+          userIds: [OWNER],
           event: 'conversation.updated',
           payload: { conversationId: ROOM, reason: 'READ' },
         },
@@ -313,8 +308,8 @@ describe('ConversationsService', () => {
       // 실패는 로그로만 남는다. 테스트 출력에 섞이지 않게 막고, 남겼는지 확인한다.
       const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
       realtime.fail = true;
-      await expect(service.markRead(BRAND, ROOM, 0)).resolves.toBeUndefined();
-      await expect(service.setMuted(BRAND, ROOM, true)).resolves.toEqual({
+      await expect(service.markRead(OWNER, ROOM, 0)).resolves.toBeUndefined();
+      await expect(service.setMuted(OWNER, ROOM, true)).resolves.toEqual({
         muted: true,
       });
       expect(warn).toHaveBeenCalledTimes(2);
@@ -331,7 +326,7 @@ describe('ConversationsService', () => {
         isSender: true,
         message: { mine: true },
       });
-      expect(byUser.get(BRAND)).toMatchObject({
+      expect(byUser.get(OWNER)).toMatchObject({
         isSender: false,
         message: { mine: false, clientId: null },
         preview: '안녕하세요',
