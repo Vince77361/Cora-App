@@ -1323,7 +1323,7 @@ export class OpsService {
   }
 
   // 강제 환급·지급이 가능한 단계. 가게 오퍼는 돈이 보관 중인 FUNDED·COUNTING·HALTED다.
-  // 가게 오퍼가 아닌 협업은 강제로 끝내지 않는다: 그런 옛 행은 광고주 통합 때 끝내고 소프트 삭제했으니, 지우지 않고 남은 행이
+  // 가게 오퍼가 아닌 협업은 강제로 끝내지 않는다: 그런 옛 행은 광고주 통합 때 끝내거나 소프트 삭제했으니, 지우지 않고 남은 행이
   // 있어도 돈 길(장부·환급·지급)에 들이지 않는다(이 검사가 없으면 HALTED 단계라는 이유만으로 환급이 열린다).
   private assertForceable(c: Collaboration): void {
     if (c.kind !== 'STORE_OFFER') {

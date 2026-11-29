@@ -4,7 +4,6 @@ import {
   CollaborationStage,
   ConversationStatus,
   DeliveryStatus,
-  DropReason,
   KeepDropReason,
   KeepEntry,
   KeepKind,
@@ -60,9 +59,6 @@ export interface EndedCollaborationRow {
   fundedAt: Date | null;
   commissionerId: string;
   creatorId: string;
-  dropReason: DropReason | null;
-  droppedById: string | null;
-  stageBeforeHalt: CollaborationStage | null;
   // 납품 확인 행의 상태. 행이 없으면 null이다(보관함 사유 규칙 R19가 읽는다).
   deliveryStatus: DeliveryStatus | null;
 }
@@ -98,9 +94,6 @@ export class KeepRepository {
         fundedAt: true,
         commissionerId: true,
         creatorId: true,
-        dropReason: true,
-        droppedById: true,
-        stageBeforeHalt: true,
         deliveryConfirmation: { select: { status: true, deletedAt: true } },
       },
     });

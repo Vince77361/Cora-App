@@ -220,12 +220,8 @@ describe('OpsService forced endings on a collaboration that is not a store offer
   });
 
   it('refuses force-payout on a brand contract collaboration', async () => {
-    const { ops, moneyMoves } = build({
-      ...HALTED_BRAND,
-      stage: 'PUBLISHED',
-      stageBeforeHalt: null,
-      haltedReason: null,
-    });
+    // 멈춘(HALTED) 행이어야 단계 검사가 아니라 종류 검사가 막는 것을 본다(HALTED는 가게 오퍼라면 강제 지급이 열리는 단계다).
+    const { ops, moneyMoves } = build(HALTED_BRAND);
     await expect(ops.forcePayout(ID, 50000, actor)).rejects.toBeInstanceOf(
       OpsError,
     );

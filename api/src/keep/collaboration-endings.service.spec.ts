@@ -7,7 +7,7 @@ import {
   NewKeepEntry,
 } from './keep.repository';
 
-const BRAND = '11111111-1111-4111-8111-111111111111';
+const OWNER = '11111111-1111-4111-8111-111111111111';
 const CREATOR = '22222222-2222-4222-8222-222222222222';
 const COLLABORATION = '44444444-4444-4444-8444-444444444444';
 const NOON = new Date('2026-11-11T03:00:00.000Z');
@@ -43,14 +43,11 @@ class FakeKeepRepository {
 function row(over: Partial<EndedCollaborationRow> = {}): EndedCollaborationRow {
   return {
     id: COLLABORATION,
-    kind: 'BRAND_CONTRACT',
+    kind: 'STORE_OFFER',
     stage: 'SETTLED',
     fundedAt: NOON,
-    commissionerId: BRAND,
+    commissionerId: OWNER,
     creatorId: CREATOR,
-    dropReason: null,
-    droppedById: null,
-    stageBeforeHalt: null,
     deliveryStatus: null,
     ...over,
   };
@@ -71,7 +68,7 @@ describe('CollaborationEndingsService.onEnded', () => {
     await service.onEnded(COLLABORATION);
     expect(repository.entries).toEqual([
       {
-        ownerId: BRAND,
+        ownerId: OWNER,
         counterpartId: CREATOR,
         collaborationId: COLLABORATION,
         kind: 'COMPLETED',
@@ -80,7 +77,7 @@ describe('CollaborationEndingsService.onEnded', () => {
       },
       {
         ownerId: CREATOR,
-        counterpartId: BRAND,
+        counterpartId: OWNER,
         collaborationId: COLLABORATION,
         kind: 'COMPLETED',
         dropReason: null,
@@ -104,12 +101,10 @@ describe('CollaborationEndingsService.onEnded', () => {
 
   it('does nothing for a collaboration that is not in an end stage', async () => {
     for (const stage of [
-      'INQUIRY',
-      'MATCHED',
-      'CONTRACTED',
-      'PUBLISHED',
-      'HALTED',
+      'AWAITING_PAYMENT',
       'FUNDED',
+      'COUNTING',
+      'HALTED',
     ] as CollaborationStage[]) {
       const { repository, service } = setup({ stage });
       await service.onEnded(COLLABORATION);
@@ -135,50 +130,18 @@ describe('CollaborationEndingsService.onEnded', () => {
     const { repository, service } = setup();
     await service.onEnded(COLLABORATION);
     expect(repository.entries).toHaveLength(2);
-    // 초안 파일 정리 작업은 더 올리지 않는다: 작업 큐를 받지 않고, 커밋 뒤에 부를 등록 메서드도 없다.
-    expect(
-      Object.getOwnPropertyNames(CollaborationEndingsService.prototype).sort(),
-    ).toEqual(['constructor', 'onEnded']);
-  });
-
-  it('uses the stage given before a drop to skip an inquiry drop', async () => {
-    const dropped = {
-      kind: 'BRAND_CONTRACT',
-      stage: 'DROPPED',
-      dropReason: 'BUDGET',
-      droppedById: CREATOR,
-      fundedAt: null,
-    } as const;
-    // drop은 협업의 stageBeforeHalt를 채우지 않으므로 직전 단계를 넘겨야 한다.
-    const fromInquiry = setup(dropped);
-    await fromInquiry.service.onEnded(COLLABORATION, undefined, 'INQUIRY');
-    expect(fromInquiry.repository.entries).toEqual([]);
-
-    const fromMatched = setup(dropped);
-    await fromMatched.service.onEnded(COLLABORATION, undefined, 'MATCHED');
-    expect(
-      fromMatched.repository.entries.map((e) => [e.ownerId, e.dropReason]),
-    ).toEqual([
-      [BRAND, 'ENDED_BY_OTHER'],
-      [CREATOR, 'BUDGET'],
-    ]);
-
-    // 안 넘기면 협업 행의 stageBeforeHalt를 쓴다(기존 모양 그대로 부를 수 있다).
-    const stored = setup({ ...dropped, stageBeforeHalt: 'INQUIRY' });
-    await stored.service.onEnded(COLLABORATION);
-    expect(stored.repository.entries).toEqual([]);
+    // 초안 파일 정리 작업은 더 올리지 않는다: 커밋 뒤에 부를 등록 메서드가 없다.
+    expect(CollaborationEndingsService.prototype).not.toHaveProperty(
+      'scheduleDraftCleanupAfterEnd',
+    );
   });
 
   it('creates nothing for the endings the rules leave out', async () => {
     const cases: Partial<EndedCollaborationRow>[] = [
-      { stage: 'DROPPED', dropReason: 'BLOCKED', droppedById: BRAND },
-      { stage: 'DROPPED', dropReason: 'REQUEST_DECLINED', droppedById: BRAND },
-      {
-        kind: 'STORE_OFFER',
-        stage: 'CANCELLED',
-        fundedAt: null,
-        commissionerId: BRAND,
-      },
+      { stage: 'DROPPED' },
+      { stage: 'CANCELLED', fundedAt: null },
+      // 소프트 삭제되지 않은 채 남은 옛 브랜드 행이 와도 줄을 만들지 않는다.
+      { kind: 'BRAND_CONTRACT', stage: 'SETTLED' },
     ];
     for (const over of cases) {
       const { repository, service } = setup(over);

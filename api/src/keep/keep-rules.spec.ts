@@ -1,4 +1,4 @@
-import { CollaborationStage, DropReason } from '@prisma/client';
+import { CollaborationStage } from '@prisma/client';
 import { KEEP_COUNTERPART_KINDS } from './dto/keep-entry.model';
 import {
   KEEP_NEXT_ACTION_KINDS,
@@ -19,14 +19,11 @@ const CREATOR = 'u-creator';
 
 function ended(over: Partial<EndedCollaboration>): EndedCollaboration {
   return {
-    kind: 'BRAND_CONTRACT',
+    kind: 'STORE_OFFER',
     stage: 'SETTLED',
     fundedAt: null,
-    commissionerId: BRAND_USER,
+    commissionerId: STORE_USER,
     creatorId: CREATOR,
-    dropReason: null,
-    droppedById: null,
-    stageBeforeHalt: null,
     deliveryStatus: null,
     ...over,
   };
@@ -34,123 +31,41 @@ function ended(over: Partial<EndedCollaboration>): EndedCollaboration {
 
 describe('keepEntriesFor', () => {
   it('creates completed entries for both sides of a settled collaboration', () => {
-    for (const kind of ['STORE_OFFER', 'BRAND_CONTRACT'] as const) {
-      const entries = keepEntriesFor(
-        ended({
-          kind,
-          stage: 'SETTLED',
-          commissionerId: kind === 'STORE_OFFER' ? STORE_USER : BRAND_USER,
-        }),
-      );
-      const owner = kind === 'STORE_OFFER' ? STORE_USER : BRAND_USER;
-      expect(entries).toEqual([
-        {
-          ownerId: owner,
-          counterpartId: CREATOR,
-          kind: 'COMPLETED',
-          dropReason: null,
-        },
-        {
-          ownerId: CREATOR,
-          counterpartId: owner,
-          kind: 'COMPLETED',
-          dropReason: null,
-        },
-      ]);
-    }
+    expect(keepEntriesFor(ended({ stage: 'SETTLED' }))).toEqual([
+      {
+        ownerId: STORE_USER,
+        counterpartId: CREATOR,
+        kind: 'COMPLETED',
+        dropReason: null,
+      },
+      {
+        ownerId: CREATOR,
+        counterpartId: STORE_USER,
+        kind: 'COMPLETED',
+        dropReason: null,
+      },
+    ]);
   });
 
-  it('shows the drop reason to the dropper and ENDED_BY_OTHER to the other side', () => {
-    for (const reason of [
-      'SCHEDULE',
-      'BUDGET',
-      'DIRECTION',
-      'OTHER',
+  it('creates nothing for a brand contract in any end stage', () => {
+    // 브랜드 계약은 광고주 통합으로 없어졌다. 소프트 삭제된 옛 행이 어떤 끝 단계여도 보관함 줄을 만들지 않는다.
+    for (const stage of [
+      'SETTLED',
+      'REFUNDED',
+      'DROPPED',
+      'CANCELLED',
     ] as const) {
-      // 브랜드가 그만둔 경우.
       expect(
         keepEntriesFor(
           ended({
-            stage: 'DROPPED',
-            dropReason: reason,
-            droppedById: BRAND_USER,
-            stageBeforeHalt: 'NEGOTIATING',
+            kind: 'BRAND_CONTRACT',
+            stage,
+            commissionerId: BRAND_USER,
+            fundedAt: new Date('2026-12-01'),
           }),
-        ),
-      ).toEqual([
-        {
-          ownerId: BRAND_USER,
-          counterpartId: CREATOR,
-          kind: 'DROPPED',
-          dropReason: reason,
-        },
-        {
-          ownerId: CREATOR,
-          counterpartId: BRAND_USER,
-          kind: 'DROPPED',
-          dropReason: 'ENDED_BY_OTHER',
-        },
-      ]);
-    }
-    // 크리에이터가 그만둔 경우: 사유는 크리에이터의 줄에만 있다.
-    const byCreator = keepEntriesFor(
-      ended({
-        stage: 'DROPPED',
-        dropReason: 'BUDGET',
-        droppedById: CREATOR,
-        stageBeforeHalt: 'AGREED',
-      }),
-    );
-    expect(byCreator.find((e) => e.ownerId === CREATOR)?.dropReason).toBe(
-      'BUDGET',
-    );
-    expect(byCreator.find((e) => e.ownerId === BRAND_USER)?.dropReason).toBe(
-      'ENDED_BY_OTHER',
-    );
-  });
-
-  it('creates nothing for a declined request, a block or a drop from INQUIRY', () => {
-    const declined: DropReason[] = ['REQUEST_DECLINED', 'BLOCKED'];
-    for (const reason of declined) {
-      expect(
-        keepEntriesFor(
-          ended({ stage: 'DROPPED', dropReason: reason, droppedById: CREATOR }),
         ),
       ).toEqual([]);
     }
-    expect(
-      keepEntriesFor(
-        ended({
-          stage: 'DROPPED',
-          dropReason: 'SCHEDULE',
-          droppedById: BRAND_USER,
-          stageBeforeHalt: 'INQUIRY',
-        }),
-      ),
-    ).toEqual([]);
-  });
-
-  it('creates nothing when a drop has no chosen reason or an unknown dropper', () => {
-    expect(
-      keepEntriesFor(
-        ended({
-          stage: 'DROPPED',
-          dropReason: null,
-          droppedById: BRAND_USER,
-          stageBeforeHalt: 'MATCHED',
-        }),
-      ),
-    ).toEqual([]);
-    expect(
-      keepEntriesFor(
-        ended({
-          stage: 'DROPPED',
-          dropReason: 'SCHEDULE',
-          droppedById: 'someone-else',
-          stageBeforeHalt: 'MATCHED',
-        }),
-      ),
-    ).toEqual([]);
   });
 
   it('creates nothing for a store cancel before funding', () => {
@@ -218,17 +133,7 @@ describe('keepEntriesFor', () => {
     ]);
   });
 
-  it('maps a brand refund to HALTED_REFUND for both sides', () => {
-    const entries = keepEntriesFor(
-      ended({ stage: 'REFUNDED', stageBeforeHalt: 'APPROVED' }),
-    );
-    expect(entries.map((e) => [e.ownerId, e.kind, e.dropReason])).toEqual([
-      [BRAND_USER, 'DROPPED', 'HALTED_REFUND'],
-      [CREATOR, 'DROPPED', 'HALTED_REFUND'],
-    ]);
-  });
-
-  it('creates nothing for a dropped store collaboration or a cancelled brand collaboration', () => {
+  it('creates nothing for a dropped store collaboration', () => {
     // 규칙에 없는 조합은 줄을 만들지 않는다(공통 모델 12장은 이 경우를 말하지 않는다).
     expect(
       keepEntriesFor(
@@ -236,19 +141,6 @@ describe('keepEntriesFor', () => {
           kind: 'STORE_OFFER',
           stage: 'DROPPED',
           commissionerId: STORE_USER,
-          dropReason: 'SCHEDULE',
-          droppedById: STORE_USER,
-        }),
-      ),
-    ).toEqual([]);
-    expect(
-      keepEntriesFor(
-        ended({
-          kind: 'BRAND_CONTRACT',
-          stage: 'CANCELLED',
-          fundedAt: new Date('2026-12-01'),
-          dropReason: 'SCHEDULE',
-          droppedById: CREATOR,
         }),
       ),
     ).toEqual([]);

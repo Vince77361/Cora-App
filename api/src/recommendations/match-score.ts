@@ -1,12 +1,11 @@
 import type {
   FeeBand,
   IndustryCategory,
-  NotRequired,
   ProductTrialDays,
 } from '@prisma/client';
 
 // 겹침 점수는 모두 순수 함수다. 서비스와 카드 모델이 같은 규칙을 쓴다.
-// 점수는 순서를 정하는 데만 쓰고, 이유(reasons)는 카드와 상세의 "나와 잘 맞는 이유"가 된다.
+// 점수는 순서를 정하는 데만 쓴다.
 
 // 크리에이터의 협업 원칙 가운데 점수가 보는 것(PrinciplesModel이 그대로 들어간다).
 export interface Principles {
@@ -17,51 +16,7 @@ export interface Principles {
   trialDays: ProductTrialDays;
 }
 
-// 캠페인에서 점수가 보는 것. industry는 캠페인을 낸 브랜드의 업종이다.
-export interface CampaignFacts {
-  industry: IndustryCategory;
-  fee: number;
-  notRequired: NotRequired[];
-  trialDays: ProductTrialDays;
-}
-
 export type MatchReason = 'FIELD' | 'FACE' | 'SCRIPT' | 'FEE' | 'TRIAL';
-
-// 희망 제작비 구간. 위 끝이 없는 구간은 max가 null이다.
-export function feeBandRange(band: FeeBand): {
-  min: number;
-  max: number | null;
-} {
-  switch (band) {
-    case 'W200K':
-      return { min: 200000, max: 299999 };
-    case 'W300K':
-      return { min: 300000, max: 399999 };
-    case 'W400K':
-      return { min: 400000, max: 499999 };
-    case 'W500K_PLUS':
-      return { min: 500000, max: null };
-  }
-}
-
-// 규칙마다 1점. 솔직 후기는 캠페인에 맞춰 볼 항목이 없어 점수에 넣지 않는다(설계 3장 "추천").
-// 제작비는 구간에 들거나 그보다 높으면 맞는 것이라 구간의 아래 끝만 본다.
-export function matchScore(
-  p: Principles,
-  c: CampaignFacts,
-): { score: number; reasons: MatchReason[] } {
-  const reasons: MatchReason[] = [];
-  if (p.fields.includes(c.industry)) reasons.push('FIELD');
-  if (p.faceOk || c.notRequired.includes('FACE')) reasons.push('FACE');
-  if (p.scriptOk || c.notRequired.includes('SCRIPT_READING')) {
-    reasons.push('SCRIPT');
-  }
-  if (c.fee >= feeBandRange(p.feeBand).min) reasons.push('FEE');
-  if (p.trialDays === 'ANY' || p.trialDays === c.trialDays) {
-    reasons.push('TRIAL');
-  }
-  return { score: reasons.length, reasons };
-}
 
 export interface RegionMatch {
   sameSigungu: boolean;

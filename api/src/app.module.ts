@@ -4,11 +4,8 @@ import { AdminModule } from './admin/admin.module';
 import { AppConfigModule } from './app-config/app-config.module';
 import { ApplicationsModule } from './applications/applications.module';
 import { AuthModule } from './auth/auth.module';
-import { BrandsModule } from './brands/brands.module';
-import { CampaignsModule } from './campaigns/campaigns.module';
 import { CollaborationsApiModule } from './collaborations/collaborations-api.module';
 import { CommonModule } from './common/common.module';
-import { ContractsModule } from './contracts/contracts.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { ContentDraftsModule } from './content-drafts/content-drafts.module';
 import { CreatorsModule } from './creators/creators.module';
@@ -27,7 +24,6 @@ import { PaymentsDevModule } from './payments/payments-dev.module';
 import { PaymentsModule } from './payments/payments.module';
 import { PayoutAccountsModule } from './payout-accounts/payout-accounts.module';
 import { PrinciplesModule } from './principles/principles.module';
-import { ProductionModule } from './production/production.module';
 import { RecommendationsModule } from './recommendations/recommendations.module';
 import { RetrospectivesModule } from './retrospectives/retrospectives.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -36,7 +32,6 @@ import { SafetyModule } from './safety/safety.module';
 import { SettlementsModule } from './settlements/settlements.module';
 import { StoreInsightsModule } from './store-insights/store-insights.module';
 import { StoresModule } from './stores/stores.module';
-import { TermsApiModule } from './terms/terms-api.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { UsersModule } from './users/users.module';
 import { WalletModule } from './wallet/wallet.module';
@@ -57,12 +52,9 @@ import { WalletModule } from './wallet/wallet.module';
     UploadsModule,
     CreatorsModule,
     PrinciplesModule,
-    BrandsModule,
-    CampaignsModule,
     RecommendationsModule,
     DiscoveryModule,
     StoresModule,
-    TermsApiModule,
     ContentDraftsModule,
     ApplicationsModule,
     InstagramModule,
@@ -72,8 +64,6 @@ import { WalletModule } from './wallet/wallet.module';
     PayoutAccountsModule,
     SettlementsModule,
     CollaborationsApiModule,
-    ContractsModule,
-    ProductionModule,
     RetrospectivesModule,
     RealtimeModule,
     ConversationsModule,

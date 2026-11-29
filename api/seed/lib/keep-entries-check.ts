@@ -2,7 +2,6 @@ import {
   CollaborationKind,
   CollaborationStage,
   DeliveryStatus,
-  DropReason,
   KeepDropReason,
   KeepKind,
 } from '@prisma/client';
@@ -26,9 +25,6 @@ export interface KeepCheckCollaboration {
   fundedAt: Date | null;
   commissionerId: string;
   creatorId: string;
-  dropReason: DropReason | null;
-  droppedById: string | null;
-  stageBeforeHalt: CollaborationStage | null;
   // 납품 확인 행의 상태(없으면 null). 가게 오퍼 환급의 보관함 사유(R19)를 가른다.
   deliveryStatus: DeliveryStatus | null;
   updatedAt: Date;
@@ -72,9 +68,6 @@ export function compareKeepEntries(
       fundedAt: c.fundedAt,
       commissionerId: c.commissionerId,
       creatorId: c.creatorId,
-      dropReason: c.dropReason,
-      droppedById: c.droppedById,
-      stageBeforeHalt: c.stageBeforeHalt,
       deliveryStatus: c.deliveryStatus,
     });
     // 줄이 하나도 없는데 규칙은 줄을 기대하고, 기준 시각 전에 마지막으로 바뀐 협업은 옛 협업이다(백필 없음).

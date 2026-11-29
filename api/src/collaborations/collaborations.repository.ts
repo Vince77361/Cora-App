@@ -4,7 +4,6 @@ import {
   CollaborationKind,
   CollaborationStage,
   DeliveryConfirmation,
-  DropReason,
   Payment,
   Prisma,
   SettlementMethod,
@@ -29,11 +28,6 @@ export interface CollaborationPatch {
   countingEndsAt?: Date | null;
   haltedReason?: string | null;
   stageBeforeHalt?: CollaborationStage | null;
-  // 계약 전에 그만둘 때(DROPPED) 이유와 그만둔 사람을 함께 적는다. 상대에게는 알리지 않고 저장만 한다.
-  dropReason?: DropReason | null;
-  droppedById?: string | null;
-  // 브랜드 계약이 체결된(결제가 승인된) 시각. 60일 점검의 기준이다.
-  contractedAt?: Date | null;
 }
 
 export interface NewCollaboration {
@@ -43,10 +37,6 @@ export interface NewCollaboration {
   creatorId: string;
   offerId: string | null;
   storeId: string | null;
-  // 브랜드 계약이 나온 캠페인. 가게 오퍼는 생략한다.
-  campaignId?: string | null;
-  // 크리에이터가 "조건부터 질문하기"에 적은 콘텐츠 한 줄(40자).
-  creatorNote?: string | null;
   terms: Prisma.InputJsonValue;
   settlementMethod: SettlementMethod;
   fundedAt: Date | null;
@@ -216,8 +206,8 @@ export class CollaborationsRepository {
       SELECT id FROM collaborations WHERE id = ${id}::uuid FOR UPDATE`;
   }
 
-  // 결제가 진행 중인가(PAYING): PENDING이고 요청한 지 PAYMENT_LOCK_MINUTES 분이 안 됐다. 브랜드 계약과 가게 결제 모두의 기준이다.
-  // 경계(now - 잠금 시간)를 여기서 한 번만 계산해, 조건 제안·이력·그만두기·새 결제·차단이 같은 기준을 쓴다(새로 만들지 않는다).
+  // 결제가 진행 중인가(PAYING): PENDING이고 요청한 지 PAYMENT_LOCK_MINUTES 분이 안 됐다.
+  // 경계(now - 잠금 시간)를 여기서 한 번만 계산해, 새 결제·차단이 같은 기준을 쓴다(새로 만들지 않는다).
   // 결제를 만드는 쪽(7번 작업)이 이 표에 행을 넣는다. 다른 모듈의 표라 이 저장소가 직접 읽는다(R10). 읽기만 하고 잠그지 않는다:
   // 결제 승인은 결제 → 협업 순서로 잠그므로 여기서 결제 행을 잠그면 거꾸로 잡힌다.
   async hasOpenPayment(
@@ -237,7 +227,7 @@ export class CollaborationsRepository {
     return count > 0;
   }
 
-  // 결제창이 열려 있는 결제(hasOpenPayment와 같은 기준) 가운데 가장 최근 것. 계약 화면이 "지금 결제 중"의 금액을 그 행에서 읽는다.
+  // 결제창이 열려 있는 결제(hasOpenPayment와 같은 기준) 가운데 가장 최근 것. 새 결제를 만들기 전에 PG에 다시 물을 결제다.
   findOpenPayment(
     collaborationId: string,
     now: Date,
@@ -253,30 +243,6 @@ export class CollaborationsRepository {
       },
       orderBy: { requestedAt: 'desc' },
     });
-  }
-
-  // 아직 브랜드가 결제하지 않은(AWAITING_BRAND) 계약을 무효로 만든다. 협업이 끝나거나 조건이 바뀔 때 부른다.
-  // 체결된(CONCLUDED) 계약은 건드리지 않는다: 체결된 협업은 돈이 보관 중이라 이 길로 끝나지 않는다.
-  async voidPendingContract(
-    collaborationId: string,
-    reason: 'NEW_TERMS' | 'DROPPED' | 'BLOCKED',
-    now: Date,
-    tx: Prisma.TransactionClient,
-  ): Promise<boolean> {
-    const { count } = await tx.contract.updateMany({
-      where: {
-        collaborationId,
-        status: 'AWAITING_BRAND',
-        deletedAt: null,
-      },
-      data: {
-        status: 'VOIDED',
-        voidedAt: now,
-        voidReason: reason,
-        updatedAt: now,
-      },
-    });
-    return count > 0;
   }
 
   findByOfferId(
@@ -317,25 +283,6 @@ export class CollaborationsRepository {
     tx?: Prisma.TransactionClient,
   ): Promise<boolean> {
     return this.move({ id }, from, to, patch, tx);
-  }
-
-  // 브랜드가 "수정 한 번 더 허용"을 누를 때 허용 수를 하나 늘린다. 읽은 값과 같고 검토 중일 때만 바뀌어,
-  // 두 요청이 같은 값을 읽고 와도 하나만 1행을 바꾼다(나머지는 0행이라 false).
-  async allowExtraRevision(
-    id: string,
-    expected: number,
-    tx?: Prisma.TransactionClient,
-  ): Promise<boolean> {
-    const { count } = await this.client(tx).collaboration.updateMany({
-      where: {
-        id,
-        stage: 'REVIEWING',
-        extraRevisionsAllowed: expected,
-        deletedAt: null,
-      },
-      data: { extraRevisionsAllowed: { increment: 1 } },
-    });
-    return count === 1;
   }
 
   // 오퍼에 연결된 협업의 단계를 옮긴다. 협업을 읽지 않고도 오퍼 id만으로 한 번에 갱신한다.
@@ -396,7 +343,7 @@ export class CollaborationsRepository {
       where: { ...key, stage: from, deletedAt: null },
       select: { offerId: true },
     });
-    // 오퍼 없는 협업(브랜드 계약)이거나 이미 단계가 바뀐 경우: 닫을 것이 없다. 이동은 평소대로 조건부로 시도한다.
+    // 오퍼 없는 협업이거나 이미 단계가 바뀐 경우: 닫을 것이 없다. 이동은 평소대로 조건부로 시도한다.
     if (!current?.offerId) return this.moveStage(tx, key, from, to, patch);
 
     const closedAt = this.clock.now();
@@ -443,39 +390,6 @@ export class CollaborationsRepository {
     });
   }
 
-  // 제안함(F3)에 올릴 브랜드 계약 협업: 내가 당사자이고 stages에 있는 것. 끝난 줄 가운데 요청을 거절했거나 차단으로 끝난 것,
-  // 받은 사람이 답하기 전에 그만두어 거둔 메시지 요청(방이 DECLINED)은 사람이 협의하다 끝낸 것이 아니라서 뺀다.
-  // dropReason이 비어 있거나 chosenDropReasons에 있는 것만 남기는 것은 NOT IN이 빈 값을 걸러 내는 것을 피하려는 것이다.
-  listBrandContractsForInbox(
-    userId: string,
-    stages: CollaborationStage[],
-    chosenDropReasons: DropReason[],
-  ): Promise<Collaboration[]> {
-    return this.prisma.collaboration.findMany({
-      where: {
-        kind: 'BRAND_CONTRACT',
-        stage: { in: stages },
-        deletedAt: null,
-        AND: [
-          { OR: [{ commissionerId: userId }, { creatorId: userId }] },
-          {
-            OR: [
-              { dropReason: null },
-              { dropReason: { in: chosenDropReasons } },
-            ],
-          },
-          {
-            OR: [
-              { conversation: null },
-              { conversation: { status: { not: 'DECLINED' } } },
-            ],
-          },
-        ],
-      },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    });
-  }
-
   // 맡긴 쪽 하나와 끝나지 않은 협업(진행 중이거나 멈춘 것)이 있는 크리에이터. 하루 추천이 이미 일하는 사이를 뺄 때 쓴다.
   async listOpenCreatorIds(
     commissionerId: string,
@@ -494,7 +408,7 @@ export class CollaborationsRepository {
     return new Set(rows.map((r) => r.creatorId));
   }
 
-  // 크리에이터와 끝나지 않은 협업이 있는 맡긴 쪽(브랜드·가게 주인). listOpenCreatorIds의 반대쪽이다.
+  // 크리에이터와 끝나지 않은 협업이 있는 맡긴 쪽(가게 주인). listOpenCreatorIds의 반대쪽이다.
   async listOpenCommissionerIds(
     creatorId: string,
     commissionerIds: string[],

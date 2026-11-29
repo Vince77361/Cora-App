@@ -20,7 +20,7 @@ export const PAYMENT_DUE_DAYS = 3;
 // 링크 제출 기한의 기본 14일은 납품일 규칙 파일이 원본이다. 읽는 쪽이 이 파일에서 그대로 쓰도록 다시 내보낸다.
 export { SUBMIT_DUE_DAYS };
 
-// "끝난 협업" 범위. 이 밖의 단계는 모두 진행 중이다(브랜드 계약의 협의 단계도 진행 중이다).
+// "끝난 협업" 범위. 이 밖의 단계는 모두 진행 중이다.
 // 저장소가 끝 단계로 옮길 때 연결된 오퍼를 닫는 기준이기도 하다.
 export const COLLABORATION_DONE_STAGES: CollaborationStage[] = [
   'SETTLED',
@@ -45,64 +45,20 @@ const STORE_NEXT: Partial<Record<Stage, Stage[]>> = {
   COUNTING: ['SETTLED'],
 };
 
-const BRAND_NEXT: Partial<Record<Stage, Stage[]>> = {
-  INQUIRY: ['MATCHED', 'DROPPED'],
-  MATCHED: ['NEGOTIATING', 'DROPPED'],
-  NEGOTIATING: ['AGREED', 'DROPPED'],
-  // 결제 전에 새 판본이 나오면 합의가 취소되고 협의로 돌아간다(공통 모델 2장).
-  AGREED: ['CONTRACTED', 'NEGOTIATING', 'DROPPED'],
-  CONTRACTED: ['GUIDED'],
-  GUIDED: ['REVIEWING'],
-  REVIEWING: ['APPROVED'],
-  APPROVED: ['PUBLISHED'],
-  PUBLISHED: ['SETTLED'],
-};
-
-// 계약 전 브랜드 협업의 단계(순서대로). 이 안에서는 그만둘 수 있고(DROPPED), 계약하면 벗어난다.
-export const preContractStages: CollaborationStage[] = [
-  'INQUIRY',
-  'MATCHED',
-  'NEGOTIATING',
-  'AGREED',
-];
-
-// 계약이 체결된 뒤 링크를 내기 전의 단계. 60일 점검(brand-halt-check)이 이 단계에서만 협업을 멈추고, 운영 재개가 이 단계로 돌아가면 점검을 다시 올린다.
-export const BRAND_BEFORE_LINK_STAGES: CollaborationStage[] = [
-  'CONTRACTED',
-  'GUIDED',
-  'REVIEWING',
-  'APPROVED',
-];
-
-// 조건을 확인하거나 새 판본을 낼 수 있는 단계. INQUIRY는 아직 서로 관심이 아니라 협의할 조건이 없다.
-export const negotiableStages: CollaborationStage[] = [
-  'MATCHED',
-  'NEGOTIATING',
-  'AGREED',
-];
-
-// 결제창이 열려 있다고 보는 시간(분) = PAYING. PENDING 결제의 요청 시각부터 센다. 브랜드 계약과 가게 결제 모두의 기준이고,
-// 이 동안 조건 변경·그만두기·새 결제·차단이 막힌다. 이 시간이 지나면 열려 있던 결제는 없는 것으로 본다(결제창을 닫고 가 버린 경우를 풀어 준다).
+// 결제창이 열려 있다고 보는 시간(분) = PAYING. PENDING 결제의 요청 시각부터 센다.
+// 이 동안 새 결제·차단이 막힌다. 이 시간이 지나면 열려 있던 결제는 없는 것으로 본다(결제창을 닫고 가 버린 경우를 풀어 준다).
 export const PAYMENT_LOCK_MINUTES = 60;
 
-// 브랜드 계약이 체결된 뒤 이 날수 안에 게시 링크가 없으면 협업을 멈추고 운영자에게 알리는 점검(brand-halt-check)을 건다.
-export const BRAND_HALT_CHECK_DAYS = 60;
-
 // 돈이 보관 중이라 운영자·집계 실패·신고로 멈출 수 있는 단계.
+// 브랜드 계약은 광고주 통합(2026-11-26)으로 없어졌다. 남은 행은 소프트 삭제돼 있어 멈출 단계도 다음 단계도 없다.
 const HALTABLE: Record<CollaborationKind, Stage[]> = {
   STORE_OFFER: ['FUNDED', 'COUNTING'],
-  BRAND_CONTRACT: [
-    'CONTRACTED',
-    'GUIDED',
-    'REVIEWING',
-    'APPROVED',
-    'PUBLISHED',
-  ],
+  BRAND_CONTRACT: [],
 };
 
 const NEXT: Record<CollaborationKind, Partial<Record<Stage, Stage[]>>> = {
   STORE_OFFER: STORE_NEXT,
-  BRAND_CONTRACT: BRAND_NEXT,
+  BRAND_CONTRACT: {},
 };
 
 // stageBeforeHalt를 알면 HALTED에서는 그 단계로만 돌아간다(주지 않으면 멈출 수 있는 어느 단계든).
@@ -113,6 +69,8 @@ export function canTransition(
   to: CollaborationStage,
   stageBeforeHalt?: CollaborationStage | null,
 ): boolean {
+  // HALTED에서 SETTLED·REFUNDED로 나가는 길은 종류를 보지 않으므로, 브랜드 계약은 여기서 먼저 막는다(어떤 전이도 없다).
+  if (kind === 'BRAND_CONTRACT') return false;
   if (from === 'HALTED') {
     if (to === 'SETTLED' || to === 'REFUNDED') return true;
     if (stageBeforeHalt) return to === stageBeforeHalt;

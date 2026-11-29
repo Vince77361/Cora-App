@@ -62,7 +62,7 @@ export interface ApplyResultOptions {
 
 // 결제가 진행 중인 협업(PENDING이고 요청한 지 60분이 안 됐다)에 새 결제를 만들려 할 때의 409.
 // 결제창을 연 사람이 같은 결제에 대해 두 번째 결제창을 열면 돈이 두 번 나갈 수 있어, 서버가 막는다(앱의 막음은 같은 화면을 연 동안만이다).
-// 가게 사장님과 브랜드 모두 자기 결제를 다시 시도하는 사람이라 "브랜드가"를 빼고, 조건 제안·그만두기 쪽 문구(브랜드가 결제를 진행하고 있어요)와 같은 말투로 둔다.
+// 막히는 사람은 자기 결제를 다시 시도하는 사장님이라 주어 없이 둔다.
 export const PAYMENT_IN_PROGRESS_MESSAGE =
   '결제를 진행하고 있어요. 잠시 뒤 다시 시도해 주세요.';
 
@@ -192,44 +192,7 @@ export class PaymentsService {
     return { paymentId: payment.id, checkoutUrl };
   }
 
-  // 브랜드 계약의 결제를 만든다(계약 모듈의 동의 트랜잭션 안에서 부른다). 보관액은 계약 사본의 최대 현금 부담(제작비 + 성과 추가 상한)이고
-  // 수수료는 그 금액 × 수수료율이다. 값은 요청이 아니라 계약 사본에서 온 인자만 쓴다.
-  // 결제가 진행 중(60분 안의 대기 결제)이면 409로 막고 아무것도 바꾸지 않는다. 60분이 지난 대기 결제만 취소로 바꾸고 새로 만든다.
-  // requestedAt을 넣어 60분 동안 조건 제안·그만두기·새 결제·차단이 막힌다.
-  // 호출한 쪽이 lockOpenPayments로 결제 행을 먼저 잠근 뒤 협업 행을 잠가야 한다(승인과 같은 순서: 결제 → 협업).
-  async createForContract(
-    collaborationId: string,
-    input: {
-      fixedCash: number;
-      performance: { ratePer1000: number; cap: number } | null;
-      feeRate: number;
-      method: PaymentMethod;
-    },
-    tx: Prisma.TransactionClient,
-  ): Promise<Payment> {
-    const escrow = maxCashBurden({
-      fixedCash: input.fixedCash,
-      perViewCap: input.performance?.cap ?? null,
-    });
-    if (escrow <= 0) {
-      throw new Error('계약에 낼 돈이 없어요.');
-    }
-    const now = this.clock.now();
-    await this.refuseWhilePaying(collaborationId, now, tx);
-    return this.payments.replacePending(
-      {
-        collaborationId,
-        amountEscrow: escrow,
-        amountFee: feeFor(escrow, input.feeRate),
-        feeRate: input.feeRate,
-        method: input.method,
-        requestedAt: now,
-      },
-      tx,
-    );
-  }
-
-  // 새 결제를 만들기 직전에 호출한다(가게 결제 생성과 브랜드 계약 동의가 같은 도우미를 쓴다). 반드시 트랜잭션·행 잠금 밖에서 부른다:
+  // 새 결제를 만들기 직전에 호출한다(가게 결제 생성). 반드시 트랜잭션·행 잠금 밖에서 부른다:
   // PG 조회는 외부 호출이라 잠금을 쥔 채 기다리면 같은 협업의 승인·취소가 함께 멈춘다.
   // 진행 중(PAYING = 60분 안의 PENDING)인 결제가 있으면 PG에 한 번 묻고, PG가 확인한 것만 따른다. 앱이 "결제창을 닫았다"고 해도 취소하지 않는다.
   // - FAILED: 기존 applyResult 길로 그 결제를 FAILED로 바꾼다(조건부 갱신 PENDING → FAILED, 장부는 건드리지 않는다). 호출한 쪽이 이어서 새 결제를 만든다.
@@ -295,7 +258,7 @@ export class PaymentsService {
     }
   }
 
-  // 이 협업에 진행 중인 결제(조건 제안·그만두기를 막는 것과 같은 기준: 대기 중이고 요청한 지 60분이 안 됐다)가 있으면 409.
+  // 이 협업에 진행 중인 결제(차단을 막는 것과 같은 기준: 대기 중이고 요청한 지 60분이 안 됐다)가 있으면 409.
   // 호출한 쪽의 트랜잭션 안에서, 결제 행을 잠근 뒤에 부른다. 취소·실패·승인된 결제와 60분이 지난 대기 결제는 진행 중이 아니다.
   private async refuseWhilePaying(
     collaborationId: string,
@@ -309,56 +272,6 @@ export class PaymentsService {
     }
   }
 
-  // 협업의 대기·취소 결제 행을 잠근다. 승인 트랜잭션이 결제 → 협업 순으로 잡으므로, 결제를 바꾸고 협업도 잠그는 쪽은 이것을 먼저 부른다.
-  lockOpenPayments(
-    collaborationId: string,
-    tx: Prisma.TransactionClient,
-  ): Promise<void> {
-    return this.payments.lockOpenPayments(collaborationId, tx);
-  }
-
-  // 커밋된 브랜드 결제의 결제창을 연다(외부 포트라 트랜잭션 밖). 재확인 작업은 안전망이라 올리지 못해도 결제는 웹훅으로 완료된다.
-  async openCheckout(
-    payment: Payment,
-    orderName: string,
-  ): Promise<PaymentCreatedModel> {
-    let checkoutUrl: string;
-    try {
-      ({ checkoutUrl } = await this.paymentPort.createCheckout({
-        paymentId: payment.id,
-        amount: payment.amountEscrow + payment.amountFee,
-        method: payment.method,
-        orderName,
-      }));
-    } catch (error) {
-      // 결제창을 열지 못한 결제가 PENDING으로 남으면 60분 동안 조건 제안과 그만두기를 막는다: 실패로 바꿔 잠금을 푼다.
-      // 바꾸지 못해도(이미 승인·취소됨) 원래 오류를 그대로 던진다. 조건부 갱신이라 승인된 결제는 건드리지 않는다.
-      try {
-        await this.payments.markFailed(payment.id);
-      } catch (markError) {
-        this.logger.warn(
-          `결제창을 열지 못한 결제를 실패로 바꾸지 못했어요: ${markError instanceof Error ? markError.name : 'unknown'}`,
-        );
-      }
-      throw error;
-    }
-    try {
-      await this.scheduleRecheck(payment.id, 1, this.clock.now());
-    } catch (error) {
-      this.logger.warn(
-        `결제 재확인 작업을 올리지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
-      );
-    }
-    return { paymentId: payment.id, checkoutUrl };
-  }
-
-  // 브랜드 계약 수수료 설정(FEE_RATE_BRAND_CONTRACT)을 없앴다. 계약 모듈이 아직 이 이름을 불러 남겨 두되(계약 모듈과 함께 지운다),
-  // 설정 없이 지어낸 수수료율로 돈을 움직이지 않도록 던진다.
-  brandFeeRate(): number {
-    throw new Error('브랜드 계약 수수료율은 더 이상 쓰지 않아요.');
-  }
-
-  // 환급이 PG에 돌려보낼 결제. 정산·미제출 환급 같은 돈 처리가 쓴다(결제한 사람의 권한 확인 없음 — 서버 안의 호출 전용).
   async findFundingPayment(collaborationId: string): Promise<{
     id: string;
     pgTransactionId: string;

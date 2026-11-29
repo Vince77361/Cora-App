@@ -645,9 +645,6 @@ export class CollaborationsService {
       canRequestCancel: funded && role === 'COMMISSIONER' && !pendingRequest,
       conversationId: c.conversationIds.get(row.id) ?? null,
       contractStatus: c.contractProgress.get(row.id) ?? 'NONE',
-      extraRevisionsAllowed: row.extraRevisionsAllowed,
-      guideShared: false,
-      latestDraftVersion: null,
       delivery: delivery
         ? {
             status: delivery.status,

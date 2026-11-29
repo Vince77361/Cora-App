@@ -723,35 +723,21 @@ describe('PaymentsService', () => {
       ]);
     });
 
-    it('serves the brand contract path through the same helper', async () => {
+    it('reports none, pending and failed from the helper a new store payment asks first', async () => {
       const t = build();
-      const input = {
-        fixedCash: 350000,
-        performance: null,
-        feeRate: 10,
-        method: 'CARD' as const,
-      };
-      const first = await t.service.createForContract(
-        COLLAB,
-        input,
-        null as never,
-      );
-      // 계약 동의는 트랜잭션 전에 이 도우미를 부르고, PG가 실패라 하면 같은 요청에서 새 결제로 간다.
+      await expect(
+        t.service.reconcilePendingBeforeNewPayment(COLLAB),
+      ).resolves.toBe('none');
+      const first = await inProgress(t);
       await expect(
         t.service.reconcilePendingBeforeNewPayment(COLLAB),
       ).resolves.toBe('pending');
-      t.pg.recordResult({ paymentId: first.id, status: 'FAILED' });
+      t.pg.recordResult({ paymentId: first, status: 'FAILED' });
       await expect(
         t.service.reconcilePendingBeforeNewPayment(COLLAB),
       ).resolves.toBe('failed');
-      const second = await t.service.createForContract(
-        COLLAB,
-        input,
-        null as never,
-      );
       expect(t.payments.rows.map((p) => [p.id, p.status])).toEqual([
-        [first.id, 'FAILED'],
-        [second.id, 'PENDING'],
+        [first, 'FAILED'],
       ]);
       await expect(
         t.service.reconcilePendingBeforeNewPayment('no-payment-collab'),
@@ -1090,7 +1076,7 @@ describe('PaymentsService', () => {
     });
   });
 
-  describe('brand contract', () => {
+  describe('a leftover brand contract payment', () => {
     const brandCollaboration = () =>
       collaboration({
         kind: 'BRAND_CONTRACT',
@@ -1101,70 +1087,6 @@ describe('PaymentsService', () => {
         campaignId: 'camp-1',
         terms: {},
       });
-
-    it('creates a pending contract payment from the given numbers with the request time', async () => {
-      const t = build();
-      const created = await t.service.createForContract(
-        COLLAB,
-        {
-          fixedCash: 350000,
-          performance: { ratePer1000: 2000, cap: 60000 },
-          feeRate: 10,
-          method: 'TRANSFER',
-        },
-        null as never,
-      );
-      expect(created).toMatchObject({
-        amountEscrow: 410000,
-        amountFee: 41000,
-        feeRate: 10,
-        method: 'TRANSFER',
-        status: 'PENDING',
-        requestedAt: T0,
-      });
-      await expect(
-        t.service.createForContract(
-          COLLAB,
-          { fixedCash: 0, performance: null, feeRate: 10, method: 'CARD' },
-          null as never,
-        ),
-      ).rejects.toThrow();
-    });
-
-    it('refuses a contract payment while one is in progress and only replaces an expired one', async () => {
-      const t = build();
-      const input = {
-        fixedCash: 350000,
-        performance: null,
-        feeRate: 10,
-        method: 'CARD' as const,
-      };
-      const first = await t.service.createForContract(
-        COLLAB,
-        input,
-        null as never,
-      );
-      t.clock.set(new Date(T0.getTime() + 10 * MINUTE));
-      await expect(
-        t.service.createForContract(COLLAB, input, null as never),
-      ).rejects.toMatchObject({
-        code: 'CONFLICT',
-        message: PAYMENT_IN_PROGRESS_MESSAGE,
-      });
-      expect(t.payments.rows.map((p) => [p.id, p.status])).toEqual([
-        [first.id, 'PENDING'],
-      ]);
-      t.clock.set(new Date(T0.getTime() + 61 * MINUTE));
-      const second = await t.service.createForContract(
-        COLLAB,
-        input,
-        null as never,
-      );
-      expect(t.payments.rows.map((p) => [p.id, p.status])).toEqual([
-        [first.id, 'CANCELLED'],
-        [second.id, 'PENDING'],
-      ]);
-    });
 
     it('treats an approval for a brand contract as a late approval without touching the ledger', async () => {
       const t = build();
@@ -1182,32 +1104,6 @@ describe('PaymentsService', () => {
       expect(t.alerts.alerts.map((a) => a.subject)).toEqual([
         LATE_APPROVAL_SUBJECT,
       ]);
-    });
-
-    it('marks a brand payment failed when the checkout cannot be opened so the 60 minute lock does not hold', async () => {
-      const t = build();
-      t.collaborations.row = brandCollaboration();
-      const pending = payment();
-      t.payments.rows.push(pending);
-      jest
-        .spyOn(t.pg, 'createCheckout')
-        .mockRejectedValue(new Error('pg down'));
-      await expect(t.service.openCheckout(pending, '주문')).rejects.toThrow(
-        'pg down',
-      );
-      expect(t.payments.rows[0].status).toBe('FAILED');
-      expect(t.scheduler.jobs).toHaveLength(0);
-    });
-
-    it('leaves an already approved payment alone when opening the checkout fails', async () => {
-      const t = build();
-      const approved = payment({ status: 'APPROVED' });
-      t.payments.rows.push(approved);
-      jest
-        .spyOn(t.pg, 'createCheckout')
-        .mockRejectedValue(new Error('pg down'));
-      await expect(t.service.openCheckout(approved, '주문')).rejects.toThrow();
-      expect(t.payments.rows[0].status).toBe('APPROVED');
     });
   });
 

@@ -3,8 +3,6 @@ import {
   canTransition,
   initialStoreOfferState,
   isMoneyHeld,
-  negotiableStages,
-  preContractStages,
   storeInProgressStages,
 } from './collaboration-stage';
 
@@ -50,59 +48,43 @@ describe('canTransition', () => {
     expect(canTransition('STORE_OFFER', S.INQUIRY, S.MATCHED)).toBe(false);
   });
 
-  it('allows the brand path in order and rejects GUIDED → APPROVED', () => {
-    const path = [
-      S.INQUIRY,
-      S.MATCHED,
-      S.NEGOTIATING,
-      S.AGREED,
-      S.CONTRACTED,
-      S.GUIDED,
-      S.REVIEWING,
-      S.APPROVED,
-      S.PUBLISHED,
-      S.SETTLED,
-    ];
-    for (let i = 0; i < path.length - 1; i += 1) {
-      expect(canTransition('BRAND_CONTRACT', path[i], path[i + 1])).toBe(true);
+  it('allows no transition for a brand contract', () => {
+    // 광고주 통합으로 브랜드 계약 흐름은 없다. 남은 행은 소프트 삭제돼 있고, 어떤 길로 와도 움직이지 않아야 한다.
+    const stages = Object.values(S);
+    for (const from of stages) {
+      for (const to of stages) {
+        expect(canTransition('BRAND_CONTRACT', from, to)).toBe(false);
+        expect(canTransition('BRAND_CONTRACT', from, to, from)).toBe(false);
+      }
     }
-    expect(canTransition('BRAND_CONTRACT', S.GUIDED, S.APPROVED)).toBe(false);
-    expect(canTransition('BRAND_CONTRACT', S.AWAITING_PAYMENT, S.FUNDED)).toBe(
-      false,
-    );
   });
 
-  it('sends an agreed brand contract back to negotiating when a new version comes before the payment', () => {
-    expect(canTransition('BRAND_CONTRACT', S.AGREED, S.NEGOTIATING)).toBe(true);
-    expect(canTransition('BRAND_CONTRACT', S.CONTRACTED, S.NEGOTIATING)).toBe(
-      false,
-    );
-    expect(canTransition('STORE_OFFER', S.AGREED, S.NEGOTIATING)).toBe(false);
-  });
-
-  it('allows DROPPED only before the contract', () => {
-    for (const from of [S.INQUIRY, S.MATCHED, S.NEGOTIATING, S.AGREED]) {
-      expect(canTransition('BRAND_CONTRACT', from, S.DROPPED)).toBe(true);
+  it('keeps every store offer transition', () => {
+    // 가게 전이 표 전체. 브랜드 갈래를 접으면서 가게 길이 하나라도 바뀌면 여기서 드러난다.
+    const allowed = new Set([
+      'AWAITING_PAYMENT>FUNDED',
+      'AWAITING_PAYMENT>CANCELLED',
+      'FUNDED>COUNTING',
+      'FUNDED>SETTLED',
+      'FUNDED>REFUNDED',
+      'FUNDED>CANCELLED',
+      'FUNDED>HALTED',
+      'COUNTING>SETTLED',
+      'COUNTING>HALTED',
+      'HALTED>FUNDED',
+      'HALTED>COUNTING',
+      'HALTED>SETTLED',
+      'HALTED>REFUNDED',
+    ]);
+    const stages = Object.values(S);
+    for (const from of stages) {
+      for (const to of stages) {
+        expect([
+          `${from}>${to}`,
+          canTransition('STORE_OFFER', from, to),
+        ]).toEqual([`${from}>${to}`, allowed.has(`${from}>${to}`)]);
+      }
     }
-    expect(canTransition('BRAND_CONTRACT', S.CONTRACTED, S.DROPPED)).toBe(
-      false,
-    );
-  });
-
-  it('allows HALTED only from CONTRACTED onwards for brand contracts', () => {
-    for (const from of [S.INQUIRY, S.MATCHED, S.NEGOTIATING, S.AGREED]) {
-      expect(canTransition('BRAND_CONTRACT', from, S.HALTED)).toBe(false);
-    }
-    for (const from of [
-      S.CONTRACTED,
-      S.GUIDED,
-      S.REVIEWING,
-      S.APPROVED,
-      S.PUBLISHED,
-    ]) {
-      expect(canTransition('BRAND_CONTRACT', from, S.HALTED)).toBe(true);
-    }
-    expect(canTransition('BRAND_CONTRACT', S.SETTLED, S.HALTED)).toBe(false);
   });
 
   it('allows HALTED from FUNDED and COUNTING for store offers', () => {
@@ -123,13 +105,6 @@ describe('canTransition', () => {
       false,
     );
     expect(canTransition('STORE_OFFER', S.HALTED, S.CANCELLED)).toBe(false);
-    expect(canTransition('BRAND_CONTRACT', S.HALTED, S.REFUNDED)).toBe(true);
-    expect(
-      canTransition('BRAND_CONTRACT', S.HALTED, S.GUIDED, S.REVIEWING),
-    ).toBe(false);
-    expect(
-      canTransition('BRAND_CONTRACT', S.HALTED, S.REVIEWING, S.REVIEWING),
-    ).toBe(true);
   });
 });
 
@@ -148,18 +123,10 @@ describe('isMoneyHeld', () => {
     }
   });
 
-  it('reports money held for brand CONTRACTED through PUBLISHED and HALTED', () => {
-    for (const stage of [
-      S.CONTRACTED,
-      S.GUIDED,
-      S.REVIEWING,
-      S.APPROVED,
-      S.PUBLISHED,
-      S.HALTED,
-    ]) {
-      expect(isMoneyHeld('BRAND_CONTRACT', stage)).toBe(true);
-    }
-    for (const stage of [S.INQUIRY, S.AGREED, S.SETTLED, S.DROPPED]) {
+  it('reports money held for a brand contract only while it is HALTED', () => {
+    // 옛 브랜드 행은 소프트 삭제돼 읽는 길이 없지만, 멈춘 채 남은 돈은 여전히 보관 중으로 센다(공통 규칙).
+    expect(isMoneyHeld('BRAND_CONTRACT', S.HALTED)).toBe(true);
+    for (const stage of Object.values(S).filter((s) => s !== S.HALTED)) {
       expect(isMoneyHeld('BRAND_CONTRACT', stage)).toBe(false);
     }
   });
@@ -229,29 +196,5 @@ describe('initialStoreOfferState with an agreed delivery date', () => {
     expect(initialStoreOfferState(voucherOnly, NOW, null).submitDueAt).toEqual(
       new Date(NOW.getTime() + 14 * DAY),
     );
-  });
-});
-
-describe('brand stage groups', () => {
-  it('lists the stages before the contract in order', () => {
-    expect(preContractStages).toEqual([
-      S.INQUIRY,
-      S.MATCHED,
-      S.NEGOTIATING,
-      S.AGREED,
-    ]);
-  });
-
-  it('lists the stages where terms can still be negotiated, without INQUIRY', () => {
-    expect(negotiableStages).toEqual([S.MATCHED, S.NEGOTIATING, S.AGREED]);
-    for (const stage of negotiableStages) {
-      expect(preContractStages).toContain(stage);
-    }
-  });
-
-  it('lets every pre-contract stage be dropped', () => {
-    for (const stage of preContractStages) {
-      expect(canTransition('BRAND_CONTRACT', stage, S.DROPPED)).toBe(true);
-    }
   });
 });

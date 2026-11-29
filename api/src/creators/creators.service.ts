@@ -180,7 +180,7 @@ export class CreatorsService {
     return new Map(rows.map((row) => [row.userId, this.toSummary(row)]));
   }
 
-  // 브랜드에게 보여 주는 카드의 재료(하루 추천, 둘러보기). 활동 중인 크리에이터 전부를 최근 가입 순으로 준다.
+  // 크리에이터 카드의 재료(사장님의 추천·둘러보기, 역할 고르기 전 미리 보기). 활동 중인 크리에이터 전부를 최근 가입 순으로 준다.
   // 협업 원칙과 피하는 업종은 여기서 모른다: 읽는 쪽이 VisibilityService로 거른다.
   async listCardSources(): Promise<CreatorCardSource[]> {
     return this.toCardSources(await this.creators.listForCards());

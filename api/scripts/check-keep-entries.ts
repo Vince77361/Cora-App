@@ -59,9 +59,6 @@ async function main(): Promise<number> {
         fundedAt: true,
         commissionerId: true,
         creatorId: true,
-        dropReason: true,
-        droppedById: true,
-        stageBeforeHalt: true,
         updatedAt: true,
         deliveryConfirmation: { select: { status: true, deletedAt: true } },
         keepEntries: {
@@ -82,9 +79,6 @@ async function main(): Promise<number> {
       fundedAt: row.fundedAt,
       commissionerId: row.commissionerId,
       creatorId: row.creatorId,
-      dropReason: row.dropReason,
-      droppedById: row.droppedById,
-      stageBeforeHalt: row.stageBeforeHalt,
       deliveryStatus: row.deliveryConfirmation?.deletedAt
         ? null
         : (row.deliveryConfirmation?.status ?? null),

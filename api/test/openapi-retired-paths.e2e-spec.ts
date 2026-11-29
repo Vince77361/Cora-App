@@ -1,0 +1,72 @@
+import { INestApplication } from '@nestjs/common';
+import { buildOpenApiDocument } from '../src/openapi';
+import { createTestApp } from './helpers/create-test-app';
+
+// 광고주 통합(2026-11-26)으로 브랜드 흐름의 끝점을 모두 지웠다. 앱이 이 문서로 클라이언트를 만들므로
+// 지운 경로가 문서에 다시 나타나면 앱이 없는 끝점을 부르게 된다. 목록은 2026-11-27 api/openapi.json에서 뽑았다.
+const RETIRED_PATHS = [
+  '/brands/me',
+  '/campaigns',
+  '/campaigns/mine/active',
+  '/campaigns/{id}',
+  '/campaigns/{id}/close',
+  '/campaigns/{id}/detail',
+  '/collaborations/{id}/terms',
+  '/collaborations/{id}/terms/latest',
+  '/collaborations/{id}/terms/{version}/confirm',
+  '/terms/proposal-inbox',
+  '/collaborations/{id}/contract',
+  '/collaborations/{id}/contract/brand-consent',
+  '/collaborations/{id}/contract/creator-consent',
+  '/collaborations/{id}/guide',
+  '/collaborations/{id}/guide/review-request',
+  '/collaborations/{id}/guide/revision-request',
+  '/collaborations/{id}/drafts',
+  '/collaborations/{id}/drafts/allow-extra',
+  '/drafts/{draftId}',
+  '/drafts/{draftId}/ad-disclosure',
+  '/drafts/{draftId}/approve',
+  '/drafts/{draftId}/comments',
+  '/drafts/{draftId}/complete',
+  '/drafts/{draftId}/upload-tokens',
+  '/collaborations/{id}/drop',
+  '/recommendations/creators',
+  '/creators/{id}/card',
+  '/discovery/interests',
+  '/discovery/received-proposals',
+  '/discovery/received-proposals/{campaignId}/inquiry',
+  '/discovery/compare',
+  '/conversations/{id}/request/accept',
+  '/conversations/{id}/request/decline',
+];
+
+// 브랜드 흐름과 이름이 비슷한 가게 오퍼 흐름의 끝점. 지우다가 함께 사라지지 않았는지 본다.
+const STORE_OFFER_PATHS = [
+  '/recommendations/campaigns',
+  '/discovery/store-interests',
+  '/creators/{id}/profile',
+  '/stores/me/content-drafts',
+];
+
+describe('OpenAPI paths after the advertiser merge', () => {
+  let app: INestApplication;
+  let paths: string[];
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    paths = Object.keys(buildOpenApiDocument(app).paths);
+  });
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('publishes none of the retired brand paths', () => {
+    expect(RETIRED_PATHS.filter((path) => paths.includes(path))).toEqual([]);
+  });
+
+  it('still publishes the store offer paths', () => {
+    expect(STORE_OFFER_PATHS.filter((path) => !paths.includes(path))).toEqual(
+      [],
+    );
+  });
+});

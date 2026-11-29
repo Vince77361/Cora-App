@@ -2,7 +2,6 @@ import {
   CollaborationKind,
   CollaborationStage,
   DeliveryStatus,
-  DropReason,
   KeepDropReason,
   KeepKind,
 } from '@prisma/client';
@@ -16,10 +15,6 @@ export type EndedCollaboration = {
   fundedAt: Date | null;
   commissionerId: string;
   creatorId: string;
-  dropReason: DropReason | null;
-  droppedById: string | null;
-  // 끝나기 직전의 단계. 그만두기는 이 칸을 채우지 않으므로, 호출하는 쪽이 INQUIRY에서 그만둔 것이면 INQUIRY를 넘겨야 한다.
-  stageBeforeHalt: CollaborationStage | null;
   // 납품 확인 행의 상태(행이 없으면 null). 가게 오퍼의 환급 사유를 가른다: 협업의 멈춤 사유는 운영 환급이 종료 갱신에서 지우므로(R19)
   // 종료 뒤에도 남는 확인 행으로 본다.
   deliveryStatus: DeliveryStatus | null;
@@ -32,16 +27,11 @@ export type KeepEntryPlan = {
   dropReason: KeepDropReason | null;
 };
 
-// 그만두는 사람이 고른 사유 넷. 이 넷만 KeepDropReason과 값이 같아 그대로 줄에 옮길 수 있다.
-const CHOSEN_REASONS = ['SCHEDULE', 'BUDGET', 'DIRECTION', 'OTHER'] as const;
-type ChosenReason = (typeof CHOSEN_REASONS)[number];
-
-function isChosenReason(reason: DropReason): reason is ChosenReason {
-  return (CHOSEN_REASONS as readonly DropReason[]).includes(reason);
-}
-
 // 협업이 끝났을 때 양쪽에 만들 줄. 만들 것이 없으면 빈 배열이다.
 export function keepEntriesFor(c: EndedCollaboration): KeepEntryPlan[] {
+  // 브랜드 계약은 광고주 통합(2026-11-26)으로 없어졌다. 남은 행은 소프트 삭제돼 끝나는 길이 없고, 줄도 만들지 않는다.
+  if (c.kind === 'BRAND_CONTRACT') return [];
+
   const both = (
     kind: KeepKind,
     dropReason: KeepDropReason | null,
@@ -61,34 +51,6 @@ export function keepEntriesFor(c: EndedCollaboration): KeepEntryPlan[] {
   ];
 
   if (c.stage === 'SETTLED') return both('COMPLETED', null);
-
-  if (c.kind === 'BRAND_CONTRACT') {
-    if (c.stage === 'REFUNDED') return both('DROPPED', 'HALTED_REFUND');
-    if (c.stage !== 'DROPPED') return [];
-    // 메시지 요청 거절과 차단은 협업이 아니라 거절이라 남기지 않는다. 문의 단계에서 그만둔 것도 같다.
-    const reason = c.dropReason;
-    if (reason === null || !isChosenReason(reason)) return [];
-    if (c.stageBeforeHalt === 'INQUIRY') return [];
-    // 누가 그만뒀는지 모르면 사유를 누구 줄에 둘지 정할 수 없어 아무것도 만들지 않는다.
-    if (c.droppedById !== c.commissionerId && c.droppedById !== c.creatorId) {
-      return [];
-    }
-    return [
-      {
-        ownerId: c.commissionerId,
-        counterpartId: c.creatorId,
-        kind: 'DROPPED',
-        dropReason:
-          c.droppedById === c.commissionerId ? reason : 'ENDED_BY_OTHER',
-      },
-      {
-        ownerId: c.creatorId,
-        counterpartId: c.commissionerId,
-        kind: 'DROPPED',
-        dropReason: c.droppedById === c.creatorId ? reason : 'ENDED_BY_OTHER',
-      },
-    ];
-  }
 
   // 가게 오퍼: 결제 전 취소는 보관함에 들어가지 않는다.
   if (c.stage === 'CANCELLED') {

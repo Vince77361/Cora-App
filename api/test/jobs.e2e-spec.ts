@@ -1,6 +1,9 @@
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, Logger } from '@nestjs/common';
+import { UnrecoverableError } from 'bullmq';
+import { Clock } from '../src/common/clock';
+import { BullMqJobScheduler, JobQueue } from '../src/jobs/bullmq-job-scheduler';
 import { JobHandlerRegistry } from '../src/jobs/job-handler-registry';
-import { JOB_NAMES } from '../src/jobs/job-names';
+import { JOB_NAMES, RETIRED_JOB_NAMES } from '../src/jobs/job-names';
 import {
   CollaborationJobPayload,
   JobScheduler,
@@ -8,6 +11,14 @@ import {
 import { PaymentPort } from '../src/integrations/payment/payment.port';
 import { createTestApp } from './helpers/create-test-app';
 import { FakeJobScheduler } from './support/fake-job-scheduler';
+
+// 작업 실행(process)만 시험하므로 큐는 쓰이지 않는다. 불리면 시험이 잘못된 것이라 던진다.
+const unusedQueue: JobQueue = {
+  getJob: () => Promise.reject(new Error('unused')),
+  add: () => Promise.reject(new Error('unused')),
+  remove: () => Promise.reject(new Error('unused')),
+  getDelayed: () => Promise.reject(new Error('unused')),
+};
 
 describe('job queue in the test app', () => {
   let app: INestApplication;
@@ -46,14 +57,37 @@ describe('job queue in the test app', () => {
     expect(ran).toEqual(['c1']);
   });
 
-  it('has a handler for every job name, so no queued job fails with NoJobHandlerError', () => {
+  it('has a handler for every live job name and none for the retired ones', () => {
     // 이름만 더하고 처리기를 안 만들면 운영에서 그 작업이 때가 됐을 때 NoJobHandlerError로 실패한다.
-    // 광고주 통합에서 처리기를 지운 은퇴 이름은 뺀다(지금까지 brand-halt-check, settle-fixed). 모두 지우면 RETIRED_JOB_NAMES 전체로 바꾼다.
-    const retiredSoFar: string[] = ['brand-halt-check', 'settle-fixed'];
+    // 광고주 통합에서 처리기를 지운 은퇴 이름은 처리기가 없어야 한다: 배포 전 큐에 남은 작업이 재시도 없이 끝나는 근거다.
+    const retired: readonly string[] = RETIRED_JOB_NAMES;
     const registered = app.get(JobHandlerRegistry).registeredNames();
     expect([...registered].sort()).toEqual(
-      JOB_NAMES.filter((name) => !retiredSoFar.includes(name)).sort(),
+      JOB_NAMES.filter((name) => !retired.includes(name)).sort(),
     );
+    expect(registered.filter((name) => retired.includes(name))).toEqual([]);
+  });
+
+  it('fails a leftover retired job once without retrying', async () => {
+    // 배포 전에 Redis에 올라간 옛 작업(예: draft-brand-reminder)이 때가 되어 작업자에게 온 경우.
+    // 앱의 처리기 표로 작업자가 실행하는 한 곳(process)을 돌려, 재시도하지 않는 실패로 끝나는지 본다.
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const worker = new BullMqJobScheduler({
+      queue: unusedQueue,
+      clock: app.get(Clock),
+      registry: app.get(JobHandlerRegistry),
+    });
+    for (const name of RETIRED_JOB_NAMES) {
+      await expect(
+        worker.process({
+          name,
+          data: { payload: { collaborationId: 'c1' } },
+          attemptsMade: 0,
+          opts: { attempts: 5 },
+        }),
+      ).rejects.toBeInstanceOf(UnrecoverableError);
+    }
+    warn.mockRestore();
   });
 
   it('wires the fake payment adapter with the test webhook secret', () => {

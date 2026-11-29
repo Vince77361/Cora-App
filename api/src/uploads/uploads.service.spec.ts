@@ -333,17 +333,14 @@ describe('UploadsService', () => {
       ).toBe('FORBIDDEN');
     });
 
-    it('accepts the brands folder only for a brand photo', () => {
+    it('accepts no path in the retired brands folder', () => {
+      // 브랜드 사진을 저장하던 곳은 광고주 통합으로 없어졌다. 옛 폴더의 경로는 어느 목적으로도 내 사진이 아니다.
       const photo = `brands/${USER}/${UUID}.jpg`;
-      expect(() =>
-        service.assertOwnedPath(USER, photo, 'BRAND_PHOTO'),
-      ).not.toThrow();
-      expect(
-        syncCodeOf(() => service.assertOwnedPath(USER, photo, 'STORE_COVER')),
-      ).toBe('FORBIDDEN');
-      expect(
-        syncCodeOf(() => service.assertOwnedPath(USER, own, 'BRAND_PHOTO')),
-      ).toBe('FORBIDDEN');
+      for (const purpose of ['STORE_COVER', 'CREATOR_PHOTO'] as const) {
+        expect(
+          syncCodeOf(() => service.assertOwnedPath(USER, photo, purpose)),
+        ).toBe('FORBIDDEN');
+      }
     });
 
     it('rejects a store path used for a creator photo', () => {
