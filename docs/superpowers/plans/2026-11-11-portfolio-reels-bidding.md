@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ] **Step N**`) syntax for tracking.
 
-**Goal:** 크리에이터가 콘텐츠를 직접 올리거나 인스타그램에서 가져와 포트폴리오를 만들고, 사장님과 브랜드가 그 콘텐츠를 릴스처럼 넘겨 보며 좋아요를 누르고 프로필(B5)에서 오퍼나 관심을 보내고, 사장님이 주간 예산 안에서 여러 크리에이터에게 빠르게 입찰하고 결과를 보는 데까지를 만든다.
+**Goal:** 크리에이터가 콘텐츠를 직접 올리거나 인스타그램에서 가져와 포트폴리오를 만들고, ~~사장님과 브랜드가~~ 광고주가 그 콘텐츠를 릴스처럼 넘겨 보며 좋아요를 누르고 프로필(B5)에서 오퍼~~나 관심~~을 보내고 (2026-11-26, 광고주 통합 M1·M12), 사장님이 주간 예산 안에서 여러 크리에이터에게 빠르게 입찰하고 결과를 보는 데까지를 만든다.
 
 **Architecture:** 서버에 `portfolio`(콘텐츠, 좋아요, 공개 프로필), `feed`(릴스 순서와 본 기록), `reports`(콘텐츠 신고), `bids`(예산, 후보, 결과) 모듈을 더하고, 3번의 `instagram` 모듈에 게시물 가져오기와 팔로워 갱신을, 2번의 `offers`에 입찰 종류와 거절 사유를 더한다. 입찰은 새 개념이 아니라 `kind = BID`인 오퍼다. 피드 순서, 주 시작일, 예상 조회수는 `Clock`을 받는 순수 함수가 계산한다. 영상 파일은 공개 버킷에 원본으로 두고, 크기 줄이기와 첫 화면 그림은 앱이 올리기 전에 만든다. 앱은 feature 다섯 개를 더하고 4번의 임시 크리에이터 상세를 B5로 바꾼다.
 
@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-11-portfolio-reels-bidding-design.md` · 우선 규칙: `docs/superpowers/specs/2026-11-11-collaboration-common-model.md` (2, 3, 4, 5, 8, 14, 15, 16, 19장) · 상위: `docs/superpowers/specs/2026-11-11-tech-stack-design.md`
 
-**선행 조건:** 공통 기반, 2번, 3번, 4번 계획이 끝나 있어야 한다. 이 계획은 2번의 `offers`·`offer-rules.ts`·`OfferTermsModel`·`buildTerms`·`StoragePort`·`UploadsService`·`CreatorsService`·`StoresService`·`PhotoUploader`·`CoraBottomNav`·`CoraSegmentedTabs`·사장님 홈·받은 오퍼 화면·`/store/coming-soon/:title`, 3번의 `collaborations`·`settlements`·`PaymentsService`(견적)·`FEE_RATE_BID`·`InstagramPort`·`instagram_connections`·`InstagramService`·`JobScheduler`·`OperatorAlertPort`·운영 명령 CLI·`ops_audit_logs`, 4번의 `VisibilityService`·`creator_principles`·`CreatorCardModel`·`swipe_decisions`의 콘텐츠 사본·`SwipeDeck`·브랜드 발견 화면·`like_note_sheet.dart`·`creator_card_detail_page.dart`·모션 갤러리를 그대로 쓴다. 5번(대화·계약)과 6번(제작·보관함) 계획은 함께 진행 중이다. 이 계획은 그것들에 기대지 않되 두 가지만 맞춘다: (1) 5번 계획이 `reports` 테이블을 이미 만들었으면 그 테이블의 대상 종류에 `PORTFOLIO_ITEM`을 더하고(대상 종류는 `USER`, `CONVERSATION`, `PORTFOLIO_ITEM`), 없으면 Task 1이 세 종류를 모두 가진 `reports`를 만든다. 5번이 나중에 오면 이 테이블을 쓴다. (2) 6번 계획의 보관함 라우트가 있으면 B2의 `보관함`을 거기로 잇고, 없으면 준비 중 화면으로 둔다.
+**선행 조건:** 공통 기반, 2번, 3번, 4번 계획이 끝나 있어야 한다. 이 계획은 2번의 `offers`·`offer-rules.ts`·`OfferTermsModel`·`buildTerms`·`StoragePort`·`UploadsService`·`CreatorsService`·`StoresService`·`PhotoUploader`·`CoraBottomNav`·`CoraSegmentedTabs`·사장님 홈·받은 오퍼 화면·`/store/coming-soon/:title`, 3번의 `collaborations`·`settlements`·`PaymentsService`(견적)·`FEE_RATE_BID`·`InstagramPort`·`instagram_connections`·`InstagramService`·`JobScheduler`·`OperatorAlertPort`·운영 명령 CLI·`ops_audit_logs`, 4번의 `VisibilityService`·`creator_principles`·`CreatorCardModel`·`swipe_decisions`의 콘텐츠 사본·`SwipeDeck`·~~브랜드 발견 화면·~~`like_note_sheet.dart`·~~`creator_card_detail_page.dart`·~~ (2026-11-26, 광고주 통합 M12) 모션 갤러리를 그대로 쓴다. 5번(대화·계약)과 6번(제작·보관함) 계획은 함께 진행 중이다. 이 계획은 그것들에 기대지 않되 두 가지만 맞춘다: (1) 5번 계획이 `reports` 테이블을 이미 만들었으면 그 테이블의 대상 종류에 `PORTFOLIO_ITEM`을 더하고(대상 종류는 `USER`, `CONVERSATION`, `PORTFOLIO_ITEM`), 없으면 Task 1이 세 종류를 모두 가진 `reports`를 만든다. 5번이 나중에 오면 이 테이블을 쓴다. (2) 6번 계획의 보관함 라우트가 있으면 B2의 `보관함`을 거기로 잇고, 없으면 준비 중 화면으로 둔다.
 
 ## Global Constraints
 
@@ -41,7 +41,7 @@
 
 1. **같은 가게의 두 입찰이 거의 동시에 들어와 합이 예산을 넘음** → 하나만 저장되고 다른 하나는 409 `남은 예산이 부족해요.` (Task 8)
 2. **다른 크리에이터의 파일 경로나 남의 인스타그램 게시물로 콘텐츠를 만들려 함** → 경로는 403, 게시물은 내 연결의 목록에 없으므로 404. (Task 2, 5)
-3. **크리에이터가 피하는 업종의 가게·브랜드가 릴스, B5, 좋아요, 입찰 후보로 그 크리에이터에 닿으려 함** → 피드와 후보에서 빠지고 직접 요청은 404. (Task 3, 4, 8)
+3. **크리에이터가 피하는 업종의 ~~가게·브랜드~~ 광고주 (2026-11-26, 광고주 통합 M1)가 릴스, B5, 좋아요, 입찰 후보로 그 크리에이터에 닿으려 함** → 피드와 후보에서 빠지고 직접 요청은 404. (Task 3, 4, 8)
 4. **한 사람이 같은 콘텐츠를 여러 번 신고하거나 두 사람만 신고함** → 숨지 않는다. 서로 다른 세 번째 사람의 신고에서만 숨고 운영자에게 알린다. (Task 6)
 5. **릴스를 빠르게 연달아 넘김** → 다음 두 영상은 이미 준비돼 있고, 플레이어가 네 개를 넘게 살아 있지 않으며, 지나간 플레이어는 해제된다. (Task 11)
 
@@ -151,7 +151,7 @@ it('removes the files and drops the likes from the total on delete', ...);  // t
 - Consumes: `PortfolioService` (Task 2), `VisibilityService` (4번 Task 2), `CampaignsService`, `DiscoveryRepository` (4번), `InstagramService` (3번)
 - Produces:
   - `PUT /portfolio-items/:id/like` 본문 `{ liked: boolean }` → 200 `{ liked: boolean }`. `STORE`·`BRAND`만(크리에이터 403). 콘텐츠가 숨겨졌거나 지워졌거나 올린 사람이 나에게 보이지 않으면 404. 한 트랜잭션에서 `item_likes`를 조건부로 바꾸고, 바뀐 행이 있을 때만 `likeCount`를 ±1 한다(같은 값을 두 번 보내도 수가 변하지 않는다). `operationId: setPortfolioItemLike`
-  - `VisibilityService.recommendationExclusions(viewer): Promise<Set<string>>` — 공통 규칙 5장 가운데 필터가 아닌 것: 나와 끝나지 않은 협업이 있는 크리에이터, (브랜드면) 진행 중 캠페인에서 내가 넘긴 크리에이터와 그 캠페인에서 `DROPPED`된 크리에이터. 5번 계획의 차단은 `creatorVisibleTo`에 들어가므로 여기서 다루지 않는다.
+  - `VisibilityService.recommendationExclusions(viewer): Promise<Set<string>>` — 공통 규칙 5장 가운데 필터가 아닌 것: 나와 끝나지 않은 협업이 있는 크리에이터~~, (브랜드면) 진행 중 캠페인에서 내가 넘긴 크리에이터와 그 캠페인에서 `DROPPED`된 크리에이터~~ (2026-11-26, 광고주 통합 M12). 5번 계획의 차단은 `creatorVisibleTo`에 들어가므로 여기서 다루지 않는다.
   - `portfolio-rules.ts`에 추가: `profileTags(p: Principles): string[]` — 4번 발견 카드와 같은 목록(4번의 `principleTags`)을 돌려준다. `얼굴출연가능`은 만들지 않는다(2026-11-11 소유자 결정: 발견 카드·B5·E6이 같은 목록); `feeSentence(band: FeeBand): string` — `희망 제작비는 20만 원대예요.`, `…30만 원대예요.`, `…40만 원대예요.`, `희망 제작비는 50만 원 이상이에요.`
   - `PublicPortfolioItemModel { id; kind; mediaUrl; posterUrl; durationSec; description; fields; likedByMe: boolean }`(`likeCount` 칸이 없다). `GET /creators/:id/profile` → 200 `CreatorPublicProfileModel { creatorId; displayName; photoUrl; instagramHandle: string | null; fieldLabels: string[]; tags: string[]; followers: number | null; totalLikes; completedCollaborations; bio: string | null; feeSentence: string | null; cover: PublicPortfolioItemModel | null; items: PublicPortfolioItemModel[]; viewer: { kind: 'STORE' | 'BRAND'; hasOpenOffer: boolean; hasActiveCampaign: boolean; myDecision: 'LIKE' | 'HOLD' | null } }` — `STORE`·`BRAND`만, `VisibilityService.creatorVisibleTo`를 통과해야 한다(아니면 404). `instagramHandle`·`followers`는 연결된 계정의 값만 쓴다(본인이 적은 아이디는 쓰지 않는다). `fieldLabels`·`tags`·`feeSentence`는 원칙이 없으면 빈 배열과 null. 숨긴 콘텐츠는 `items`·`cover`·`totalLikes` 모두에서 빠진다. `operationId: getCreatorPublicProfile`
   - `CreatorCardModel`에 `cover: { itemId; kind; posterUrl } | null` 추가. `headline`은 `cover`의 설명 → `cardHeadline` → null, `photoUrl`은 `cover`의 첫 화면 그림 → `cardPhotoPath` → 프로필 사진 순으로 채운다(대체 경로는 남긴다). 4번의 `PUT /discovery/decisions`에서 `note`가 있는 `LIKE`의 `contentTitle`·`contentPhotoPath` 사본도 같은 순서(대표 콘텐츠 → `cardHeadline`/`cardPhotoPath`)로 만든다.
@@ -189,7 +189,7 @@ it('copies the cover description and poster into a noted like', ...);
   - `encodeCursor({ cycle; anchor: Date; offset }): string`, `decodeCursor(s): { cycle; anchor; offset }`(base64url JSON, 틀리면 `AppError('VALIDATION_FAILED')`)
 - Produces (API):
   - `ReelItemModel { itemId; kind; mediaUrl; posterUrl; durationSec; description; likedByMe; creator: { creatorId; displayName; photoUrl; followers: number | null } }`
-  - `GET /feed/reels?cursor=` → 200 `{ items: ReelItemModel[]; nextCursor: string | null }`. `STORE`(가게 필요, 404)·`BRAND`(브랜드 프로필 필요, 409)만. 진행 중 캠페인이 없는 브랜드도 볼 수 있다. `operationId: listReels`. 후보: 숨기지도 지우지도 않은 콘텐츠 가운데, 올린 사람이 `filterCreators`를 통과하고 `recommendationExclusions`에 없는 것. 커서가 없으면 지금 시각을 `anchor`로, `feed_states.cycle`을 `cycle`로 쓴다. 이 순환에서 아직 안 본 후보가 없고 후보가 하나라도 있으면 `cycle + 1`로 올리고(조건부 갱신) 전부를 다시 후보로 한다. 순서는 `anchor` 시각을 기준으로 계산한다: `recentLikes`는 `likedAt`이 `(anchor − 30일, anchor]`인 좋아요 수, 안 본 것은 `viewedAt <= anchor`인 그 순환의 기록 기준. 그래서 같은 커서로 이어 읽는 동안 순서가 흔들리지 않는다. `offset`부터 10개를 잘라 주되, 그 사이 숨겨지거나 지워진 것과 보이지 않게 된 크리에이터의 것은 뺀다. 목록 끝이면 `nextCursor = null`(앱은 커서 없이 다시 요청한다).
+  - `GET /feed/reels?cursor=` → 200 `{ items: ReelItemModel[]; nextCursor: string | null }`. `STORE`(가게 필요, 404)~~·`BRAND`(브랜드 프로필 필요, 409)~~만. ~~진행 중 캠페인이 없는 브랜드도 볼 수 있다.~~ (2026-11-26, 광고주 통합 M1·M12) `operationId: listReels`. 후보: 숨기지도 지우지도 않은 콘텐츠 가운데, 올린 사람이 `filterCreators`를 통과하고 `recommendationExclusions`에 없는 것. 커서가 없으면 지금 시각을 `anchor`로, `feed_states.cycle`을 `cycle`로 쓴다. 이 순환에서 아직 안 본 후보가 없고 후보가 하나라도 있으면 `cycle + 1`로 올리고(조건부 갱신) 전부를 다시 후보로 한다. 순서는 `anchor` 시각을 기준으로 계산한다: `recentLikes`는 `likedAt`이 `(anchor − 30일, anchor]`인 좋아요 수, 안 본 것은 `viewedAt <= anchor`인 그 순환의 기록 기준. 그래서 같은 커서로 이어 읽는 동안 순서가 흔들리지 않는다. `offset`부터 10개를 잘라 주되, 그 사이 숨겨지거나 지워진 것과 보이지 않게 된 크리에이터의 것은 뺀다. 목록 끝이면 `nextCursor = null`(앱은 커서 없이 다시 요청한다).
   - `POST /feed/reels/views` 본문 `{ itemId }` → 204. 지금 순환 번호로 `feed_views`에 넣는다(이미 있으면 무시). 보이지 않는 콘텐츠면 404. `operationId: recordReelView`
 
 - [ ] **Step 1: 실패하는 테스트 작성**
@@ -452,11 +452,11 @@ testWidgets('sends the user to connect instagram first', ...);
   - `ReelsPager({ required List<ReelItem> items, required ValueChanged<int> onPageChanged, required ValueChanged<ReelItem> onViewed, required VoidCallback onNearEnd, required Widget Function(BuildContext, ReelItem) overlayBuilder })` — 세로 `PageView`. 지금 칸과 다음 두 칸, 바로 앞 한 칸의 플레이어만 만들고 나머지는 `dispose`(최대 4개). 지금 칸만 재생, 넘기면 앞 칸은 멈춘다. 다음 두 칸은 `initialize`까지만 해 둔다. 소리 켜기/끄기는 피드 전체에 하나이고 처음에는 꺼짐. 칸을 누르면 멈춤/재생. 사진은 한 장 그림. 한 칸에 1초 머물면 `onViewed`(칸마다 한 번). 남은 칸이 3개면 `onNearEnd`.
   - `ReelsFeedViewModel` — 커서로 이어 받고, `nextCursor`가 null이면 커서 없이 다시 받는다. 받은 것 중 이미 목록에 있는 `itemId`는 버린다. 좋아요는 화면에 먼저 반영하고 실패하면 되돌린다.
   - `abstract class PortfolioLikeRepository { Future<bool> setLike(String itemId, bool liked); }`, `abstract class CreatorPublicProfileRepository { Future<CreatorPublicProfile> fetch(String creatorId); }`, `abstract class ReportRepository { Future<void> reportItem(String itemId, ReportReason reason, {String? note}); }`, `showReportSheet(BuildContext, {required String itemId})`
-  - 라우트: `/store/find`(사장님 찾기 탭 = 릴스), `/brand?view=reels`(브랜드 발견의 릴스 쪽), `/store/creators/:id`, `/brand/creators/:id`(B5). 이름이나 사진에서 B5로 갈 때 사진은 `Hero`(`'creator:<id>'`). 사장님 찾기 탭의 전환은 이 계획에서 숨긴다(세그먼트가 `릴스` 하나뿐이라). 8번 계획이 `릴스 / 리스트`를 더한다.
+  - 라우트: `/store/find`(사장님 찾기 탭 = 릴스), ~~`/brand?view=reels`(브랜드 발견의 릴스 쪽),~~ `/store/creators/:id`~~, `/brand/creators/:id`~~(B5) (2026-11-26, 광고주 통합 M12). 이름이나 사진에서 B5로 갈 때 사진은 `Hero`(`'creator:<id>'`). 사장님 찾기 탭의 전환은 이 계획에서 숨긴다(세그먼트가 `릴스` 하나뿐이라). 8번 계획이 `릴스 / 리스트`를 더한다.
 
 화면 문구:
-- B1 머리: 브랜드는 `CoraSegmentedTabs` `카드` / `릴스`. 칸 위 글: 이름(누르면 B5), 콘텐츠 한 줄, `릴스 0:30, 팔로워 2,100명`(사진이면 `사진`, 팔로워가 없으면 앞부분만). 오른쪽 세로 버튼: 좋아요(채운/빈 하트, 수 없음), 소리 켜기/끄기, 더보기(`신고하기`). 아래 주 버튼: 사장님 `오퍼 보내기`, 브랜드 `관심 보내기`. B1 빈 상태: `아직 볼 수 있는 릴스가 없어요.` / `크리에이터가 콘텐츠를 올리면 여기에 보여요.` 불러오기 실패는 `CoraErrorView`.
-- B5: 이름, `@{아이디}, {분야1}·{분야2}`(아이디가 없으면 분야만), 꼬리표 `#{…}`, 숫자 세 칸 `팔로워`(없으면 `-`), `받은 좋아요`, `완료 협업`. 소개 글 = `bio`와 `feeSentence`를 이은 글(둘 다 없으면 상자를 숨긴다). 대표 콘텐츠를 크게 보이고 그 위에 좋아요 버튼. 아래 격자(누르면 그 칸부터 `ReelsPager`로 크게). 주 버튼: 사장님 `오퍼 보내기` → `/store/offers/new/:creatorId`(열린 오퍼가 있으면 꺼지고 `이미 보낸 오퍼가 있어요.`), 브랜드 `관심 보내기` → 4번의 좋아한 점 시트 → `putDecision`(이미 보냈으면 `관심을 보냈어요`로 꺼짐). 진행 중 캠페인이 없는 브랜드가 `관심 보내기`를 누르면(B1, B5 모두): 시트 `캠페인을 먼저 만들어 주세요.` / `캠페인 만들기` → `/brand/campaign/new`.
+- B1 머리: ~~브랜드는 `CoraSegmentedTabs` `카드` / `릴스`.~~ (2026-11-26, 광고주 통합 M12) 칸 위 글: 이름(누르면 B5), 콘텐츠 한 줄, `릴스 0:30, 팔로워 2,100명`(사진이면 `사진`, 팔로워가 없으면 앞부분만). 오른쪽 세로 버튼: 좋아요(채운/빈 하트, 수 없음), 소리 켜기/끄기, 더보기(`신고하기`). 아래 주 버튼: 사장님 `오퍼 보내기`~~, 브랜드 `관심 보내기`~~ (2026-11-26, 광고주 통합 M12). B1 빈 상태: `아직 볼 수 있는 릴스가 없어요.` / `크리에이터가 콘텐츠를 올리면 여기에 보여요.` 불러오기 실패는 `CoraErrorView`.
+- B5: 이름, `@{아이디}, {분야1}·{분야2}`(아이디가 없으면 분야만), 꼬리표 `#{…}`, 숫자 세 칸 `팔로워`(없으면 `-`), `받은 좋아요`, `완료 협업`. 소개 글 = `bio`와 `feeSentence`를 이은 글(둘 다 없으면 상자를 숨긴다). 대표 콘텐츠를 크게 보이고 그 위에 좋아요 버튼. 아래 격자(누르면 그 칸부터 `ReelsPager`로 크게). 주 버튼: 사장님 `오퍼 보내기` → `/store/offers/new/:creatorId`(열린 오퍼가 있으면 꺼지고 `이미 보낸 오퍼가 있어요.`)~~, 브랜드 `관심 보내기` → 4번의 좋아한 점 시트 → `putDecision`(이미 보냈으면 `관심을 보냈어요`로 꺼짐). 진행 중 캠페인이 없는 브랜드가 `관심 보내기`를 누르면(B1, B5 모두): 시트 `캠페인을 먼저 만들어 주세요.` / `캠페인 만들기` → `/brand/campaign/new`.~~ (2026-11-26, 광고주 통합 M12)
 - 신고 시트: 제목 `어떤 문제가 있나요?`, `다른 사람의 콘텐츠예요`, `부적절한 콘텐츠예요`, `광고·스팸이에요`, `기타`, 입력란 `자세히 (선택)`, 버튼 `신고하기`. 성공 `신고를 접수했어요.`, 409 `이미 신고한 콘텐츠예요.`
 
 - [ ] **Step 1: 실패하는 테스트 작성**
@@ -563,7 +563,7 @@ test('describes a declined bid with its reason for the store', ...);          //
 
 - [ ] **Step 1: 자동 확인** — `cd api && yarn lint && yarn test && yarn test:e2e && yarn test:db` · `cd app && flutter analyze && flutter test` · `./scripts/gen-api.sh && git status --short`(변경 없음)
 
-- [ ] **Step 2: 네 계정으로 수동 확인** (A 가게(업종 `패션`, 서울 성동구), B 크리에이터(서울 성동구), C 브랜드, D 가게(업종 `주류`). B는 원칙에서 `주류`를 피한다. iOS와 Android 각각)
+- [ ] **Step 2: 네 계정으로 수동 확인** (A 가게(업종 `패션`, 서울 성동구), B 크리에이터(서울 성동구), ~~C 브랜드,~~ (2026-11-26, 광고주 통합 M1) D 가게(업종 `주류`). B는 원칙에서 `주류`를 피한다. iOS와 Android 각각)
 
 1. B: 프로필 탭 → `콘텐츠 올리기`로 휴대폰의 45초 영상과 사진 하나를 올린다 → 격자에 `♥ 0` 두 칸, 영상은 `0:45`.
 2. B: `인스타그램 연동하기`(아이디 `min.closet`) → `인스타 가져오기` → 75초 영상이 흐리고 누르면 `60초가 넘는 영상은 가져올 수 없어요.` → 세 개를 고르면 번호 1·2·3 → `포트폴리오에 추가` → 격자의 순서가 고른 순서. 같은 화면을 다시 열면 세 칸에 `가져옴`.
@@ -593,7 +593,7 @@ test('describes a declined bid with its reason for the store', ...);          //
 - 사장님 찾기 탭의 `리스트` 전환과 목록 검색 (8번 계획)
 - 사용자·대화방 신고 화면, 차단, 사용자 이용 정지 명령 (5번 계획)
 - 서버에서의 영상 화질 변환, 적응형 재생, CDN 이전
-- 크리에이터끼리의 좋아요·팔로우·댓글, 브랜드의 입찰
+- 크리에이터끼리의 좋아요·팔로우·댓글~~, 브랜드의 입찰~~ (2026-11-26, 광고주 통합 M15)
 - 회원 탈퇴 때 포트폴리오 파일 정리 (공통 규칙 20장, 출시 준비 계획)
 
 ## 이 계획이 구체화한 것

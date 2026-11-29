@@ -692,7 +692,7 @@ testWidgets('opens the pg checkout for a non-dev checkout url', ...);
 testWidgets('asks the server for the result after the checkout closes', ...);
 ```
 
-- **스테이징 확인 (PG 테스트 환경):** 3번 Task 14의 수동 확인 1~3·8, 5번 브랜드 결제, 카드·계좌이체·간편결제 각 한 번, 결제창을 닫고 10분 뒤 재확인으로 맞춰지는지.
+- **스테이징 확인 (PG 테스트 환경):** 3번 Task 14의 수동 확인 1~3·8, ~~5번 브랜드 결제,~~ (2026-11-26, 광고주 통합 M5) 카드·계좌이체·간편결제 각 한 번, 결제창을 닫고 10분 뒤 재확인으로 맞춰지는지.
 - **Commit:** `feat: 실제 PG 결제와 환불 연결`
 
 ---
@@ -851,7 +851,7 @@ testWidgets('fits at 1.3x text scale', ...);
 
 | 모듈 | blockers | cleanup |
 |---|---|---|
-| collaborations | `isMoneyHeld` 협업 → `MONEY_HELD` | 계약 전 브랜드 협업 `DROPPED` |
+| collaborations | `isMoneyHeld` 협업 → `MONEY_HELD` | ~~계약 전 브랜드 협업 `DROPPED`~~ (2026-11-26, 광고주 통합 M5) |
 | settlements·payouts | 계좌가 없어 남은 지급, 수요일 송금을 기다리는 지급(2026-11-11 소유자 결정, 3번 Task 8) → `PAYOUT_PENDING` | — |
 | notifications (3번 Task 3A) | — | 내 알림 지움, 내가 상대로 들어간 남의 알림의 이름·사진 사본을 `탈퇴한 사용자`·기본 그림으로 |
 | offers·bids·applications | — | 보낸 `SENT`·`ACCEPTED` 취소, 받은 오퍼 거절, 지원 취소 |
@@ -921,7 +921,7 @@ testWidgets('signs out after deletion is accepted', ...);
 
 - [ ] **Step 0: 소유자 준비 확인** — 운영 PG 실제 키, 소유자 카드, 크리에이터 역할의 두 번째 계정(소유자 지인 또는 두 번째 기기·번호), 중저가 iOS·Android 실기기 각 한 대.
 - [ ] **Step 1: 가게 오퍼 (소유자가 직접 결제)** — 가게 등록 → 오퍼 → 수락 → 결제(PG 최소 금액 [확인 필요]) → 링크 제출 → 7일 집계 → 지급 → 환급. 운영 읽기 전용 연결로 `check-ledger`(3번 스크립트) → `모든 협업의 장부가 맞습니다`.
-- [ ] **Step 2: 브랜드 계약 (최소 금액)** — 5번의 계약·결제 → 6번 초안 → 링크 → 고정 지급.
+- [ ] ~~**Step 2: 브랜드 계약 (최소 금액)** — 5번의 계약·결제 → 6번 초안 → 링크 → 고정 지급.~~ (2026-11-26, 광고주 통합 M5)
 - [ ] **Step 3: 실기기** — 두 기기에서 주요 화면 전환이 끊기지 않음, 블러·그림자, 1.3배 글자, 다크 모드. 1번에서 미충족으로 남은 Android 확인(Task 8 Step 5, Task 10 Step 5)을 여기서 닫는다.
 - [ ] **Step 4: 결과를 점검표에 적는다.** 테스트 협업은 정산·환급이 끝났는지 확인한다.
 

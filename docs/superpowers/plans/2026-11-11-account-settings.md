@@ -4,7 +4,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ] **Step N**`) syntax for tracking.
 
-**Goal:** 크리에이터·사장님·브랜드가 설정 허브(E4)에서 계정·알림·정산·보관함·도움으로 가고, 크리에이터가 프로필(E6)을 고치고, 누구나 자주 묻는 질문과 약관·문의(E8)를 쓴다.
+**Goal:** 크리에이터·사장님~~·브랜드~~ (2026-11-26, 광고주 통합 M1)가 설정 허브(E4)에서 계정·알림·정산·보관함·도움으로 가고, 크리에이터가 프로필(E6)을 고치고, 누구나 자주 묻는 질문과 약관·문의(E8)를 쓴다.
 
 **Architecture:** 서버는 크리에이터 프로필의 부분 수정(`PATCH /creators/me`)과 설정 화면 한 번에 필요한 값을 모은 `GET /me/settings`만 더한다. 나머지 값은 이미 있는 모듈(알림 설정, 계좌, 인스타그램 연결, 보관함, 협업 원칙)이 export한 서비스에서 읽는다. 휴대폰 번호는 서버를 거치지 않고 앱의 로그인 정보(`AuthRepository`)에서 읽고 바꾼다. 약관 문서와 운영자 이메일은 앱 설정값(`--dart-define`)이다.
 
@@ -12,7 +12,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-11-account-notify-settings-design.md` (2장 E4·E6·E8, 6장, 9장 8번·6번) · 우선 규칙: `docs/superpowers/specs/2026-11-11-collaboration-common-model.md` (4, 14, 20장) · 상위: `docs/superpowers/specs/2026-11-11-tech-stack-design.md`
 
-**선행 조건:** 공통 기반, 2~7번 계획이 끝나 있어야 한다(8번과는 서로 기대지 않는다). 이 계획은 공통 기반의 `AuthRepository`·`SignInAdapter`·`FakeSignInAdapter`·E2 화면·A1 역할 선택(`/role`, `PATCH /me/role`)·`AppConfig`, 2번의 `creator_profiles`·`PUT /creators/me`·`CreatorProfileModel`·`CreatorSummaryModel`·사진 올리기(`createPhotoUpload`, `PhotoUploader`)·`/store/me`(내 가게)·A3 가게 페이지, 3번의 `PayoutAccountsService`·`BANKS`·`InstagramService`·`/creator/payout-account`·`/creator/instagram`·`NotificationsService`의 설정 조회·E5(`/settings/notifications`)·E7(`/creator/wallet`)·`AppConfig.operatorEmail`, 4번의 `PrinciplesService`(`updateFeeBand` export)·협업 원칙 09·브랜드 프로필 고치기, 6번의 `KeepService.countFor`·D5(`/keep`)·`ProfileMenuPage`, 7번의 소개 글(`bio`)·B2(톱니 → `/settings`)·B5 꼬리표를 그대로 쓴다.
+**선행 조건:** 공통 기반, 2~7번 계획이 끝나 있어야 한다(8번과는 서로 기대지 않는다). 이 계획은 공통 기반의 `AuthRepository`·`SignInAdapter`·`FakeSignInAdapter`·E2 화면·A1 역할 선택(`/role`, `PATCH /me/role`)·`AppConfig`, 2번의 `creator_profiles`·`PUT /creators/me`·`CreatorProfileModel`·`CreatorSummaryModel`·사진 올리기(`createPhotoUpload`, `PhotoUploader`)·`/store/me`(내 가게)·A3 가게 페이지, 3번의 `PayoutAccountsService`·`BANKS`·`InstagramService`·`/creator/payout-account`·`/creator/instagram`·`NotificationsService`의 설정 조회·E5(`/settings/notifications`)·E7(`/creator/wallet`)·`AppConfig.operatorEmail`, 4번의 `PrinciplesService`(`updateFeeBand` export)·협업 원칙 09~~·브랜드 프로필 고치기~~ (2026-11-26, 광고주 통합 M1), 6번의 `KeepService.countFor`·D5(`/keep`)·`ProfileMenuPage`, 7번의 소개 글(`bio`)·B2(톱니 → `/settings`)·B5 꼬리표를 그대로 쓴다.
 
 ## Global Constraints
 
@@ -27,7 +27,7 @@
 
 ## Review Focus
 
-1. **역할마다 E4가 다름** → 사장님·브랜드에게 "연결된 계정"과 "정산 계좌와 내역"이 없고, 보관함 줄 이름이 "다시 만나고 싶은 크리에이터"다. (Task 2, 6)
+1. **역할마다 E4가 다름** → 사장님~~·브랜드~~ (2026-11-26, 광고주 통합 M1)에게 "연결된 계정"과 "정산 계좌와 내역"이 없고, 보관함 줄 이름이 "다시 만나고 싶은 크리에이터"다. (Task 2, 6)
 2. **휴대폰 번호 바꾸기** → 인증이 끝나기 전에는 번호가 바뀌지 않고, 가짜 인증은 `010-0000-XXXX`와 `000000` 밖을 받지 않는다. (Task 3)
 3. **E6 저장** → 보낸 칸만 바뀌고 나머지는 그대로다. 남의 프로필은 못 고친다. 협업 원칙이 없으면 희망 제작비를 저장하지 않는다(409). (Task 1)
 4. **꼬리표** → E6·발견 카드·B5가 같은 순서(자유 → 분야 → 원칙 표시)의 같은 목록을 보인다. 원칙을 바꾸면 세 곳이 함께 바뀐다. 2번의 "주로 만드는 콘텐츠"와 A9 지원자 줄은 그대로다. (Task 1)
@@ -104,13 +104,13 @@ it('shows custom tags before principle tags on cards and profiles', ...);
 - Test: `api/src/settings/settings.service.spec.ts`, `api/test/settings.e2e-spec.ts`
 
 **Interfaces:**
-- Consumes (모두 각 모듈이 export한 서비스): `CreatorsService`, `StoresService`, 4번 브랜드 프로필 서비스, `InstagramService.getConnection`, `PayoutAccountsService`, `BANKS`, `NotificationsService`의 설정 조회, `KeepService.countFor`
+- Consumes (모두 각 모듈이 export한 서비스): `CreatorsService`, `StoresService`, ~~4번 브랜드 프로필 서비스,~~ (2026-11-26, 광고주 통합 M1) `InstagramService.getConnection`, `PayoutAccountsService`, `BANKS`, `NotificationsService`의 설정 조회, `KeepService.countFor`
 - Produces:
   - `GET /me/settings` → 200 `SettingsSummaryModel { role: 'STORE' | 'BRAND' | 'CREATOR'; roleLabel: string; card: { name: string; subtitle: string; photoUrl: string | null }; instagramHandle: string | null; notificationsOn: number; payoutAccount: { bankName: string; accountLast4: string } | null; keepCount: number; keepLabel: string }`. `operationId: getSettingsSummary`
   - 역할별 값(설계 2장 E4):
     - 크리에이터: `roleLabel` `크리에이터`, 카드 이름 = 활동명, 부제 `크리에이터 · @{아이디}`(연결 없으면 `크리에이터`), `keepLabel` `다시 만나고 싶은 브랜드`
     - 사장님: `roleLabel` `가게 사장님`, 카드 = 가게 이름·가게 사진, 부제 `가게 사장님`, `instagramHandle`·`payoutAccount`는 null, `keepLabel` `다시 만나고 싶은 크리에이터`
-    - 브랜드: `roleLabel` `브랜드`, 카드 = 브랜드 이름·사진, 부제 `브랜드`, 나머지는 사장님과 같다
+    - ~~브랜드: `roleLabel` `브랜드`, 카드 = 브랜드 이름·사진, 부제 `브랜드`, 나머지는 사장님과 같다~~ (2026-11-26, 광고주 통합 M1)
   - 휴대폰 번호는 이 응답에 넣지 않는다(앱이 로그인 정보에서 읽는다).
 
 - [ ] **Step 1: 실패하는 테스트 작성**
@@ -235,7 +235,7 @@ testWidgets('does not overflow at 1.3x text scale', ...);
 
 **Files:**
 - Create: `app/lib/features/settings/{domain/{settings_summary.dart,settings_repository.dart},data/api_settings_repository.dart,presentation/{viewmodels/settings_view_model.dart,pages/settings_page.dart,settings_text.dart}}`
-- Modify: `app/lib/core/navigation/app_router.dart`(`/settings`), 2번 `/store/me`의 `설정(준비 중)` → `/settings`, 6번 `ProfileMenuPage`(브랜드)에 `설정` 줄, 7번 B2 톱니의 준비 중 연결 → `/settings`
+- Modify: `app/lib/core/navigation/app_router.dart`(`/settings`), 2번 `/store/me`의 `설정(준비 중)` → `/settings`~~, 6번 `ProfileMenuPage`(브랜드)에 `설정` 줄~~ (2026-11-26, 광고주 통합 M1), 7번 B2 톱니의 준비 중 연결 → `/settings`
 - Test: `app/test/features/settings/`
 
 **Interfaces:**
@@ -243,7 +243,7 @@ testWidgets('does not overflow at 1.3x text scale', ...);
 - Produces:
   - `SettingsPage` — 설계 2장 E4 그대로. 줄의 목록은 `settings_text.dart`의 순수 함수 `rowsFor(SettingsSummary, {required String? phone})`가 역할별로 만든다.
   - 줄과 가는 곳: `역할 전환` → `/role`, `연결된 계정` → `/creator/instagram`, `휴대폰 번호` → E2(`changePhone`), `알림` → `/settings/notifications`, `정산 계좌와 내역` → `/creator/wallet`, 보관함 줄 → `/keep`, `고객센터` → `/help`, `약관과 개인정보` → `openLegal()`, `로그아웃` → 바로 로그아웃 후 E1, `회원 탈퇴` → `/help`(9번 계획이 탈퇴 흐름으로 바꾼다).
-  - 프로필 카드: 크리에이터 → `/creator/profile/edit`(Task 5), 사장님 → A3 `/store/page`, 브랜드 → 4번의 브랜드 프로필 고치기.
+  - 프로필 카드: 크리에이터 → `/creator/profile/edit`(Task 5), 사장님 → A3 `/store/page`~~, 브랜드 → 4번의 브랜드 프로필 고치기~~ (2026-11-26, 광고주 통합 M1).
 
 화면 문구(E4, 캔버스 그대로):
 - 머리 `설정`. 카드 오른쪽 `프로필 수정`.
@@ -251,7 +251,7 @@ testWidgets('does not overflow at 1.3x text scale', ...);
 - 묶음 `협업`: `알림` / `{n}개 켜짐`, `정산 계좌와 내역` / `{은행} ****{뒤 2자리}`(없으면 `등록하기`), `다시 만나고 싶은 브랜드` / `{수}`.
 - 묶음 `도움`: `고객센터`, `약관과 개인정보`.
 - 아래 `로그아웃` | `회원 탈퇴`.
-- 사장님·브랜드: `연결된 계정`, `정산 계좌와 내역` 줄 없음, 보관함 줄 `다시 만나고 싶은 크리에이터`(캔버스 밖 — 확인 목록).
+- 사장님~~·브랜드~~ (2026-11-26, 광고주 통합 M1): `연결된 계정`, `정산 계좌와 내역` 줄 없음, 보관함 줄 `다시 만나고 싶은 크리에이터`(캔버스 밖 — 확인 목록).
 
 - [ ] **Step 1: 실패하는 테스트 작성**
 
@@ -267,7 +267,7 @@ testWidgets('does not overflow at 1.3x text scale', ...);
 ```
 
 - [ ] **Step 2~4: 실패 확인 → 구현 → 통과 확인**
-- [ ] **Step 5: 시뮬레이터에서 크리에이터·사장님·브랜드 계정으로 라이트·다크 E4 확인**
+- [ ] **Step 5: 시뮬레이터에서 크리에이터·사장님~~·브랜드~~ (2026-11-26, 광고주 통합 M1) 계정으로 라이트·다크 E4 확인**
 - [ ] **Step 6: Commit** — `feat: 설정 화면과 역할별 입구 추가`
 
 ---
@@ -282,14 +282,14 @@ Run: `cd api && yarn lint && yarn test && yarn test:e2e && yarn test:db`
 Run: `cd app && flutter analyze && flutter test`
 Run: `./scripts/gen-api.sh && git status --short` — Expected: 변경 없음
 
-- [ ] **Step 2: 세 계정으로 수동 확인** (`cd api && yarn seed:dev` → `010-0000-0001` 가게, `010-0000-0002` 브랜드, `010-0000-0003` 크리에이터, 인증번호 `000000`)
+- [ ] **Step 2: ~~세~~ 두 계정으로 수동 확인** (`cd api && yarn seed:dev` → `010-0000-0001` 가게, ~~`010-0000-0002` 브랜드,~~ (2026-11-26, 광고주 통합 M1) `010-0000-0003` 크리에이터, 인증번호 `000000`)
 
 1. 크리에이터: B2 톱니 → E4. 카드, 줄 값(`010-****-0003`, `{n}개 켜짐`, 계좌, 보관함 수)이 맞다.
-2. 크리에이터: `프로필 수정` → 소개·자유 꼬리표 추가와 지우기·희망 제작비·가능한 시작일을 바꾸고 저장 → E4로 돌아오고 B5(사장님 계정으로 본 프로필)와 브랜드의 발견 카드에 같은 꼬리표(자유 → 분야 → 원칙 표시)와 소개가 보인다.
+2. 크리에이터: `프로필 수정` → 소개·자유 꼬리표 추가와 지우기·희망 제작비·가능한 시작일을 바꾸고 저장 → E4로 돌아오고 B5(사장님 계정으로 본 프로필)~~와 브랜드의 발견 카드~~ (2026-11-26, 광고주 통합 M12)에 같은 꼬리표(자유 → 분야 → 원칙 표시)와 소개가 보인다.
 3. 크리에이터: `휴대폰 번호` → `010-0000-0013`으로 바꾸기 → `000000` → E4에 `010-****-0013`. 다시 `010-0000-0003`으로 되돌린다.
 4. 크리에이터: `알림` → E5, `정산 계좌와 내역` → E7, `연결된 계정` → 인스타그램 연결 화면, `다시 만나고 싶은 브랜드` → D5, `역할 전환` → A1.
 5. 사장님: 내 가게 → `설정` → E4에 연결된 계정·정산 줄이 없고 보관함 줄이 `다시 만나고 싶은 크리에이터`. 카드 → A3.
-6. 브랜드: 프로필 탭 → `설정` → E4. 카드 → 브랜드 프로필 고치기.
+6. ~~브랜드: 프로필 탭 → `설정` → E4. 카드 → 브랜드 프로필 고치기.~~ (2026-11-26, 광고주 통합 M1)
 7. `고객센터`: 검색 `탈퇴` → 다섯째 질문만. `약관 보기` → 약관 문서. `1:1 문의하기` → 메일 작성 화면.
 8. 로그아웃 → E1. E1의 `이용약관`·`개인정보 처리방침` → 약관 문서의 해당 부분.
 9. E4·E6·E8을 라이트·다크로 캔버스와 나란히 본다(E4 다크 줄 높이 52 포함).
@@ -308,4 +308,4 @@ Run: `./scripts/gen-api.sh && git status --short` — Expected: 변경 없음
 - 알림함·알림 설정·정산 화면(3번 계획 Task 13A~13D)
 - 회원 탈퇴 흐름, 약관 동의 화면, 약관 문서의 내용 (9번 계획). `회원 탈퇴` 줄은 그때까지 E8을 연다
 - 활동 지역 고치기 (캔버스에 칸이 없다 — 설계 10장 확인 목록)
-- 사장님·브랜드의 결제·환급 내역 화면 (캔버스에 없다)
+- 사장님~~·브랜드~~ (2026-11-26, 광고주 통합 M1)의 결제·환급 내역 화면 (캔버스에 없다)

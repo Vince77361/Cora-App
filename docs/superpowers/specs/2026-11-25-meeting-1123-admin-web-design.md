@@ -47,7 +47,7 @@ Ruling 수: 17(R1~R17).
 ### 1.3 대화방
 
 - 대화방은 협업과 일대일이다(`Conversation.collaborationId @unique`, `schema.prisma:1406`; 공통 모델 1장) [코드].
-- 참여자는 `conversation_members`의 두 사람(사장님·브랜드와 크리에이터)이고, 모든 읽기·쓰기가 `requireMember`로 막힌다(`conversations.service.ts:785`) [코드].
+- 참여자는 `conversation_members`의 두 사람(~~사장님·브랜드~~ 광고주 (2026-11-26, 광고주 통합 M1)와 크리에이터)이고, 모든 읽기·쓰기가 `requireMember`로 막힌다(`conversations.service.ts:785`) [코드].
 - 안내 줄은 `kind = SYSTEM`, `senderId = null`, 코드와 값만 저장하고 문구는 읽을 때 서버가 만든다(`conversations.service.ts:248` `postSystem`, `system-lines.ts` `renderSystemLine`) [코드].
 - 앱은 서버가 만든 안내 줄 글을 그대로 가운데 줄로 그린다(`app/lib/features/chat/presentation/pages/chat_thread_page.dart:390` `SystemLine`). 모르는 `MessageKind`도 안내 줄로 읽는다(`chat_wire.dart:17` `_ => MessageKind.system`) [코드].
 - 안내 줄(`SYSTEM`)에는 푸시를 보내지 않는다(`message-notifier.ts:88`) [코드].
@@ -192,7 +192,7 @@ Ruling 수: 17(R1~R17).
 
 ## 4. 읽기 화면 (MVP)
 
-화면 이름과 문구는 모두 `[제안]`. 개인정보는 최소: 사람은 표시 이름(가게 이름, 크리에이터 활동명, 브랜드 이름)과 사용자 id 앞 8자만. 전화번호·이메일·계좌·주소는 어떤 화면에도 내지 않는다.
+화면 이름과 문구는 모두 `[제안]`. 개인정보는 최소: 사람은 표시 이름(가게 이름, 크리에이터 활동명~~, 브랜드 이름~~ (2026-11-26, 광고주 통합 M16))과 사용자 id 앞 8자만. 전화번호·이메일·계좌·주소는 어떤 화면에도 내지 않는다.
 
 | 화면 | 꼭 필요한 이유 | 내용 | 최소 역할 |
 |---|---|---|---|
