@@ -199,6 +199,61 @@ void main() {
       expect(find.text(storeOfferSent), findsOneWidget);
     });
 
+    // 소유자 결정(2026-11-29): 데모의 브랜드 예시(모아 스튜디오)를 가게 예시로 바꿨다. 11 메시지 요청과 그 요청이
+    // 여는 D3 기본 방은 같은 가게(모퉁이 카페)다.
+    testWidgets('creator message request and its room show the same store', (
+      tester,
+    ) async {
+      await open(tester, DemoRole.creator, DemoPaths.chat);
+      expect(find.text('모퉁이 카페'), findsOneWidget);
+      expect(find.text('카페, 성수동'), findsOneWidget);
+      expect(find.text('음료권 + 3만 원'), findsOneWidget);
+      await tapText(tester, '대화 열기');
+      expect(path(), DemoPaths.chatThread);
+      expect(find.text('모퉁이 카페'), findsOneWidget);
+      expect(find.text('카페, 성수동'), findsOneWidget);
+      expect(find.text('릴스 1편, 음료권 2인 + 3만 원\n판본 2 · 상대 대기'), findsOneWidget);
+      expect(demoRedirectFallbacks, isEmpty);
+    });
+
+    for (final screen in [
+      DemoPaths.chat,
+      DemoPaths.chatThread,
+      DemoPaths.creatorDiscover,
+      DemoPaths.proposal,
+      DemoPaths.retro,
+      DemoPaths.keepList,
+      DemoPaths.wallet,
+    ]) {
+      testWidgets('creator $screen has no brand example left', (tester) async {
+        await open(tester, DemoRole.creator, screen);
+        for (final word in [
+          '모아 스튜디오',
+          '주얼리',
+          '느린 결',
+          '브랜드 확인',
+          '브랜드가 좋아한',
+          '35만 원',
+          '30만 원 + 제품',
+          '아침 루틴',
+        ]) {
+          expect(
+            find.textContaining(word),
+            findsNothing,
+            reason: '$screen "$word"',
+          );
+        }
+      });
+    }
+
+    testWidgets('notify without a role shows the store version 2 line', (
+      tester,
+    ) async {
+      await open(tester, null, DemoPaths.notify);
+      expect(find.text('모퉁이 카페가 판본 2를 확인했어요.'), findsOneWidget);
+      expect(find.textContaining('모아 스튜디오'), findsNothing);
+    });
+
     testWidgets('store message request has no offer room row', (tester) async {
       await open(tester, DemoRole.store, DemoPaths.chat);
       expect(find.textContaining('제안 중', findRichText: true), findsNothing);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../shared/demo_discovery_profile.dart';
 import '../shared/demo_ui.dart';
 import 'g3_common.dart';
 
@@ -12,8 +13,10 @@ class RetroPage extends StatefulWidget {
 }
 
 class _RetroPageState extends State<RetroPage> {
-  static const _goodL = ['촬영 방식의 자유', '빠른 피드백', '정확한 제품 정보', '정산 약속'];
-  static const _badL = ['배송 기간', '제품 사용 기간', '수정 횟수', '소통 속도'];
+  // 회고 대상은 가게 오퍼 협업(모퉁이 카페)이라 제품 배송·사용 대신 가게 정보·방문 예약·촬영 시간대를 고른다.
+  // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+  static const _goodL = ['촬영 방식의 자유', '빠른 피드백', '정확한 가게 정보', '정산 약속'];
+  static const _badL = ['방문 예약', '촬영 시간대', '수정 횟수', '소통 속도'];
 
   final Set<int> _good = {0, 1};
   final Set<int> _bad = {0, 1};
@@ -75,7 +78,8 @@ class _RetroPageState extends State<RetroPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '이 브랜드와 다시 만날래요?',
+                  // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+                  '이 가게와 다시 만날래요?',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 15,
@@ -152,7 +156,8 @@ class _RetroPageState extends State<RetroPage> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '모아 스튜디오',
+                // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+                DemoStores.cafe.name,
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w900,
@@ -181,8 +186,9 @@ class _RetroPageState extends State<RetroPage> {
             ),
             child: Stack(
               children: [
-                const Positioned.fill(
-                  child: DemoPhoto(DemoImages.moaStudio, x: 62, y: 45),
+                // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+                Positioned.fill(
+                  child: DemoPhoto(DemoStores.cafe.asset, x: 50, y: 45),
                 ),
                 Positioned(
                   right: 12,
@@ -255,7 +261,8 @@ class _RetroPageState extends State<RetroPage> {
             children: [
               Expanded(child: _fact(p, '다음에 가능한 날', '12월 1일부터')),
               const SizedBox(width: 8),
-              Expanded(child: _fact(p, '다음 희망 제작비', '40만 원')),
+              // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+              Expanded(child: _fact(p, '다음 희망 제작비', '5만 원')),
             ],
           ),
         ],

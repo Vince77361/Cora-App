@@ -82,6 +82,24 @@ abstract final class DemoStores {
       ),
     ),
   );
+
+  /// 08 짝 카드의 둘째 가게(시연 자료, 캔버스에 없다). 08 첫 카드가 모퉁이 카페가 되어 짝에서 같은 가게가 두 번
+  /// 보이지 않게 따로 둔다. 새 사진을 들이지 않으므로 이미 있는 옷 사진 자산을 잠시 다시 쓴다(사진 연결 작업에서 바꾼다).
+  // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+  static final shop = DemoStore(
+    id: 'shop',
+    name: '골목 편집숍',
+    place: '옷가게, 성수동',
+    asset: DemoImages.minCloset,
+    photoY: 40,
+    cardReward: '상품권 + 3만 원',
+    reward: rewardHeadline(
+      const Reward(
+        voucher: Voucher(name: '상품권', value: 30000),
+        fixedCash: 30000,
+      ),
+    ),
+  );
 }
 
 /// 08 짝 카드에서 누른 가게. D2가 열릴 때 한 번 읽고 바로 한그릇 라멘으로 되돌린다(다른 길로 연 D2는 캔버스 그대로).

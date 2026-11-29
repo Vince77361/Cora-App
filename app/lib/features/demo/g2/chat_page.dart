@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../chat/presentation/chat_text.dart';
 import '../demo_role.dart';
+import '../shared/demo_discovery_profile.dart';
 import '../shared/demo_ui.dart';
 import 'chat_thread_page.dart';
 import 'g2_palette.dart';
@@ -52,11 +53,9 @@ class ChatPage extends StatelessWidget {
                         Positioned.fill(
                           child: store
                               ? const DemoPhoto(DemoImages.onecup, x: 50, y: 30)
-                              : const DemoPhoto(
-                                  DemoImages.moaStudio,
-                                  x: 62,
-                                  y: 50,
-                                ),
+                              // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+                              // 크리에이터에게 메시지를 요청한 쪽은 가게 모퉁이 카페다(사진도 그 가게 것).
+                              : DemoPhoto(DemoStores.cafe.asset, x: 50, y: 30),
                         ),
                         const Positioned(
                           left: 0,
@@ -118,7 +117,8 @@ class ChatPage extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                store ? '하루 한 컵' : '모아 스튜디오',
+                                // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+                                store ? '하루 한 컵' : DemoStores.cafe.name,
                                 style: g2Text(
                                   28,
                                   color: _white,
@@ -130,7 +130,8 @@ class ChatPage extends StatelessWidget {
                               Text(
                                 store
                                     ? '리빙 릴스 · 팔로워 640명'
-                                    : '느린 결, 일상의 주얼리 캠페인',
+                                    // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+                                    : DemoStores.cafe.place,
                                 style: g2Text(
                                   14,
                                   color: const Color.fromRGBO(
@@ -166,7 +167,8 @@ class ChatPage extends StatelessWidget {
                         Text(
                           store
                               ? '“김 오르는 첫 숟가락을 슬로모션으로 찍을게요.”'
-                              : '“안녕하세요! 주얼리를 먼저 7일 정도 사용해보신 뒤, 11월 16일 이후 촬영이 가능하실까요?”',
+                              // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+                              : '“안녕하세요! 창가 자리에서 라테 내리는 장면을 담아 주실 수 있을까요?”',
                           style: g2Text(
                             22,
                             color: p.text,
@@ -186,13 +188,15 @@ class ChatPage extends StatelessWidget {
                             Expanded(
                               child: store
                                   ? _cell(p, '희망 보상', '식사권 + 3만 원')
-                                  : _cell(p, '제작비', '30만 원'),
+                                  // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+                                  : _cell(p, '보상', DemoStores.cafe.cardReward),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: store
                                   ? _cell(p, '촬영', '오후 3–5시')
-                                  : _cell(p, '촬영', '11/16 이후'),
+                                  // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+                                  : _cell(p, '촬영', '오후 2–4시'),
                             ),
                           ],
                         ),

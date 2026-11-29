@@ -172,7 +172,8 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
               child: Text(
                 store
                     ? '김 오르는 첫 숟가락을 슬로모션으로 찍을게요.'
-                    : '주얼리를 먼저 7일 정도 사용해보신 뒤, 11월 16일 이후 촬영이 가능하실까요?',
+                    // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+                    : '창가 자리에서 라테 내리는 장면을 담아 주실 수 있을까요?',
                 style: g2Text(15, color: p.text, height: 1.5),
               ),
             ),
@@ -184,7 +185,8 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
           sent(
             store
                 ? '오후 3시에서 5시 사이에 오시면 찍기 좋아요.'
-                : '네, 가능해요. 대신 23일부터 시작하면 더 여유 있게 쓸 수 있어요.',
+                // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+                : '네, 좋아요. 손님이 적은 오후 2시쯤 찾아갈게요.',
           ),
         const SizedBox(height: 10),
         Align(
@@ -320,7 +322,9 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                       Text(
                         // 오퍼 방 이름 아래 줄은 실제 앱처럼 가게 이름이다(서버 `contextLabel`이 오퍼 방에서는 가게
                         // 이름이라 크리에이터에게는 이름과 같은 줄이 된다).
-                        offer ? '한그릇 라멘' : '느린 결, 일상의 주얼리 캠페인',
+                        // 메시지 요청으로 열린 기본 방(모퉁이 카페)은 11 메시지 요청과 같은 가게 줄이다.
+                        // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+                        offer ? '한그릇 라멘' : DemoStores.cafe.place,
                         style: g2Text(12, color: p.sub),
                       ),
                     ],
@@ -385,7 +389,9 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                       child: Text(
                         store
                             ? '카드뉴스 1편, 식사권 2인 + 3만 원\n조건 버전 2 · 내가 응답할 차례'
-                            : '릴스 1편, 35만 원 + 제품, 11월 23일 시작\n조건 버전 2 · 브랜드 확인 대기',
+                            // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+                            // 판본 글은 오퍼 방 머리(`판본 2 · … · 상대 대기`)와 같은 말을 쓴다.
+                            : '릴스 1편, 음료권 2인 + 3만 원\n판본 2 · 상대 대기',
                         style: g2Text(13, color: p.text, height: 1.45),
                       ),
                     ),

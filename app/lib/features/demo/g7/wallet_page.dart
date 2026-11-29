@@ -8,10 +8,12 @@ import 'g7_ui.dart';
 class WalletPage extends StatelessWidget {
   const WalletPage({super.key});
 
+  // 지급 완료 줄은 모퉁이 카페 협업의 고정 현금(3만 원)이다. "이번 달 받은 금액"도 같은 값이다.
+  // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
   static const _rows = [
     ('한그릇 라멘 · 릴스 1편', '조회수 4,320회분', '43,200원', '지급 예정'),
     ('한그릇 라멘 · 릴스 1편', '2인 식사권', '식사권', '사용 완료'),
-    ('모아 스튜디오 · 릴스 1편', '11월 2일 지급', '350,000원', '지급 완료'),
+    ('모퉁이 카페 · 릴스 1편', '11월 2일 지급', '30,000원', '지급 완료'),
     ('하루 한 컵 · 카드뉴스', '게시 확인 중', '100,000원', '보관 중'),
   ];
 
@@ -130,7 +132,7 @@ class WalletPage extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(child: _stat(c, '이번 달 받은 금액', '350,000원')),
+                        Expanded(child: _stat(c, '이번 달 받은 금액', '30,000원')),
                         const SizedBox(width: 8),
                         Expanded(child: _stat(c, 'Cora가 보관 중', '100,000원')),
                       ],

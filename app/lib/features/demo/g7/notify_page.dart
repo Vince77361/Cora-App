@@ -45,13 +45,15 @@ class _NotifyPageState extends State<NotifyPage> {
       Color(0xFFE8DDCB),
       true,
     ),
+    // 캔버스 줄은 브랜드 모아 스튜디오의 조건 버전 2 확인이다. 가게 모퉁이 카페의 판본 2 확인으로 바꿨다(사진은 그 가게 것).
+    // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
     _Item(
       2,
-      '모아 스튜디오가 조건 버전 2를 확인했어요.',
+      '모퉁이 카페가 판본 2를 확인했어요.',
       '12분 전',
       'Agreement.dc.html',
-      'b17a81a543b08af172aa89b26b5db39c',
-      Color(0xFF2E5B43),
+      '2c6508f8caadc5c0466b315d99cbda6b',
+      Color(0xFFF3E3D3),
       true,
     ),
     _Item(

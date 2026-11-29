@@ -3,10 +3,12 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../shared/demo_discovery_profile.dart';
 import '../shared/demo_ui.dart';
 import 'g2_palette.dart';
 
-/// 10 콘텐츠 기반 제안: 브랜드가 고른 내 콘텐츠 위에 제안이 얹힌다.
+/// 10 콘텐츠 기반 제안: 가게가 고른 내 콘텐츠 위에 제안이 얹힌다.
+/// 광고주 통합(2026-11-29)으로 제안한 쪽은 캔버스의 브랜드 '모아 스튜디오' 대신 가게 '모퉁이 카페'다.
 class ProposalPage extends StatelessWidget {
   const ProposalPage({super.key});
 
@@ -168,10 +170,11 @@ class ProposalPage extends StatelessWidget {
                               color: G2Palette.photoGreen,
                               shape: BoxShape.circle,
                             ),
-                            child: const DemoPhoto(
-                              DemoImages.moaStudio,
-                              x: 62,
-                              y: 40,
+                            // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+                            child: DemoPhoto(
+                              DemoStores.cafe.asset,
+                              x: 50,
+                              y: 25,
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -180,7 +183,8 @@ class ProposalPage extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '모아 스튜디오',
+                                  // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+                                  DemoStores.cafe.name,
                                   style: g2Text(
                                     14,
                                     color: _white,
@@ -235,7 +239,8 @@ class ProposalPage extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '브랜드가 좋아한 점',
+                                  // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+                                  '사장님이 좋아한 점',
                                   style: g2Text(
                                     12,
                                     color: headColor,
@@ -244,7 +249,7 @@ class ProposalPage extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  '실제로 사용하는 장면이 좋았어요. 새 주얼리도 서연님의 일상 안에서 소개하고 싶어요.',
+                                  '물건을 실제로 쓰는 장면이 좋았어요. 창가 자리의 오후도 서연님의 일상 안에서 소개하고 싶어요.',
                                   style: g2Text(
                                     17,
                                     color: const Color(0xFF17181C),
@@ -261,7 +266,8 @@ class ProposalPage extends StatelessWidget {
                           textBaseline: TextBaseline.alphabetic,
                           children: [
                             Text(
-                              '30만 원 + 제품',
+                              // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+                              DemoStores.cafe.cardReward,
                               style: g2Text(
                                 28,
                                 color: G2Palette.lime,

@@ -95,7 +95,8 @@ void main() {
 
   Finder half(String id) => find.byKey(ValueKey('demo-pair-half-$id'));
 
-  /// 08에서 첫 카드(캔버스의 모아 스튜디오 캠페인, 지금 이름은 모퉁이 카페)를 넘겨 짝 카드를 맨 위에 올린다.
+  /// 08에서 첫 카드(캔버스의 모아 스튜디오 캠페인, 지금은 가게 모퉁이 카페)를 넘겨 짝 카드를 맨 위에 올린다.
+  /// 짝은 한그릇 라멘과 골목 편집숍이다(모퉁이 카페가 두 번 보이지 않게, 광고주 통합 2026-11-29).
   Future<void> openPair(WidgetTester tester) async {
     await open(tester, DemoRole.creator, DemoPaths.creatorDiscover);
     await tester.tap(deckButton('넘기기'));
@@ -108,22 +109,22 @@ void main() {
     ) async {
       await openPair(tester);
       expect(half('ramen'), findsOneWidget);
-      expect(half('cafe'), findsOneWidget);
+      expect(half('shop'), findsOneWidget);
       expect(find.text(CreatorDiscoveryTexts.pairBadge), findsOneWidget);
       expect(find.text('한그릇 라멘'), findsOneWidget);
-      expect(find.text('모퉁이 카페'), findsOneWidget);
+      expect(find.text('골목 편집숍'), findsOneWidget);
       expect(find.text('식사권 + 조회수 수당'), findsOneWidget);
-      expect(find.text('음료권 + 3만 원'), findsOneWidget);
+      expect(find.text('상품권 + 3만 원'), findsOneWidget);
     });
 
     testWidgets('tapping a half opens D2 for that store', (tester) async {
       await openPair(tester);
-      await tester.tap(half('cafe'));
+      await tester.tap(half('shop'));
       await settle(tester);
       expect(path(), DemoPaths.storeView);
-      expect(find.text('모퉁이 카페'), findsOneWidget);
-      expect(find.text('카페, 성수동'), findsOneWidget);
-      expect(find.text(DemoStores.cafe.reward), findsOneWidget);
+      expect(find.text('골목 편집숍'), findsOneWidget);
+      expect(find.text('옷가게, 성수동'), findsOneWidget);
+      expect(find.text(DemoStores.shop.reward), findsOneWidget);
       // 캔버스의 라멘 소개 글은 다른 가게에 보이지 않는다.
       expect(find.textContaining('라멘집이에요'), findsNothing);
 
@@ -147,7 +148,7 @@ void main() {
       await tester.tap(deckButton('넘기기'));
       await settle(tester);
       expect(half('ramen'), findsNothing);
-      expect(half('cafe'), findsNothing);
+      expect(half('shop'), findsNothing);
       expect(find.text('넘겼어요. 브랜드에는 알리지 않아요.'), findsOneWidget);
       expect(find.text('결 리빙'), findsWidgets);
     });
@@ -161,7 +162,7 @@ void main() {
       );
       await settle(tester);
       expect(half('ramen'), findsNothing);
-      expect(half('cafe'), findsNothing);
+      expect(half('shop'), findsNothing);
     });
 
     testWidgets('heart and save buttons keep the pair and show the hint', (
@@ -172,12 +173,12 @@ void main() {
       await settle(tester);
       expect(find.text(CreatorDiscoveryTexts.pairPickHint), findsOneWidget);
       expect(half('ramen'), findsOneWidget);
-      expect(half('cafe'), findsOneWidget);
+      expect(half('shop'), findsOneWidget);
 
       await tester.tap(deckButton('보류'));
       await settle(tester);
       expect(find.text(CreatorDiscoveryTexts.pairPickHint), findsOneWidget);
-      expect(half('cafe'), findsOneWidget);
+      expect(half('shop'), findsOneWidget);
     });
 
     testWidgets('right and up swipes keep the pair and show the hint', (
@@ -192,7 +193,7 @@ void main() {
       await settle(tester);
       expect(find.text(CreatorDiscoveryTexts.pairPickHint), findsOneWidget);
       expect(half('ramen'), findsOneWidget);
-      expect(half('cafe'), findsOneWidget);
+      expect(half('shop'), findsOneWidget);
 
       await tester.timedDrag(
         half('ramen'),
@@ -201,7 +202,7 @@ void main() {
       );
       await settle(tester);
       expect(find.text(CreatorDiscoveryTexts.pairPickHint), findsOneWidget);
-      expect(half('cafe'), findsOneWidget);
+      expect(half('shop'), findsOneWidget);
     });
   });
 

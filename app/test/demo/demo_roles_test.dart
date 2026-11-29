@@ -556,8 +556,8 @@ void main() {
     demoRole.value = DemoRole.creator;
     await start(tester, DemoPaths.creatorDiscover);
     // 첫 카드는 캔버스의 모아 스튜디오 캠페인 카드다(캔버스 링크 `NCampaign.dc.html`). 소유자 결정(2026-11-29)으로
-    // 이름은 가게 '모퉁이 카페'다.
-    expect(find.textContaining('나만의 아침 루틴'), findsWidgets);
+    // 가게 '모퉁이 카페'의 예시이고, 누르면 D2가 그 가게로 열린다.
+    expect(find.textContaining('라테 한 잔의 오후'), findsWidgets);
     expect(find.text('모퉁이 카페'), findsWidgets);
     expect(find.text('모아 스튜디오'), findsNothing);
     // 카드 누름은 뜬 지 0.7초(실제 시각)가 지나야 받으므로, 시험에서는 누름 처리기를 바로 부른다.
@@ -566,6 +566,8 @@ void main() {
         .onTap!();
     await settle(tester);
     expect(path(), DemoPaths.storeView);
+    expect(find.text('모퉁이 카페'), findsOneWidget);
+    expect(find.text('카페, 성수동'), findsOneWidget);
     expectInRole(DemoRole.creator);
     expect(demoRedirectFallbacks, isEmpty);
   });

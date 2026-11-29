@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../shared/demo_discovery_profile.dart';
 import '../shared/demo_ui.dart';
 import 'g3_common.dart';
 
@@ -35,13 +36,15 @@ class KeepListPage extends StatefulWidget {
 
 class _KeepListPageState extends State<KeepListPage> {
   static const _labels = ['전체', '완료한 협업', '무산된 상대'];
-  static const _items = [
+  static final _items = [
+    // 15 회고의 가게(모퉁이 카페)와 같은 줄이다. 희망 제작비는 회고의 "다음 희망 제작비"와 같다.
+    // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
     _Keep(
-      name: '모아 스튜디오',
+      name: DemoStores.cafe.name,
       status: '협업 완료, 비공개 회고 저장됨',
       date: '12월 1일부터',
-      fee: '40만 원',
-      asset: DemoImages.moaStudio,
+      fee: '5만 원',
+      asset: DemoStores.cafe.asset,
       initial: '',
       bg: Color(0xFF2E5B43),
       done: true,

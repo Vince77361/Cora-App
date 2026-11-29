@@ -51,6 +51,7 @@ class _Card {
     required this.bg,
     required this.mutual,
     this.asset,
+    this.store,
     this.shapes = const [],
     this.darkShapeOverrides = const {},
   }) : pair = null;
@@ -65,6 +66,7 @@ class _Card {
       bg = const Color(0xFFF6E3C8),
       mutual = false,
       asset = null,
+      store = null,
       shapes = const [],
       darkShapeOverrides = const {};
 
@@ -79,6 +81,9 @@ class _Card {
   final Color bg;
   final bool mutual;
   final String? asset;
+
+  /// 누르면 D2가 이 가게로 열리는 카드(짝 카드 반쪽과 같은 방식). 없으면 D2는 캔버스 그대로 한그릇 라멘이다.
+  final DemoStore? store;
   final List<_Shape> shapes;
 
   /// 다크에서 바뀌는 도형 바탕(도형 번호 → 색). 결 리빙 카드의 몸통이 흰색에서 #0F1012가 된다.
@@ -106,12 +111,15 @@ final List<_Card> _cards = [
   _Card(
     href: 'NCampaign.dc.html',
     name: '모퉁이 카페',
-    title: '나만의 아침 루틴\n속 작은 포인트',
-    price: '30만 원 + 제품',
+    // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+    // 카드 글은 카페 방문 촬영 예시, 보상 줄은 그 가게의 짧은 보상 줄이다. 누르면 D2가 이 가게로 열린다.
+    title: '창가 자리,\n라테 한 잔의 오후',
+    price: DemoStores.cafe.cardReward,
     tags: ['얼굴출연없음', '대본낭독없음'],
     bg: Color(0xFF2E5B43),
     mutual: true,
     asset: DemoStores.cafe.asset,
+    store: DemoStores.cafe,
     shapes: [
       _Shape(
         70,
@@ -136,7 +144,9 @@ final List<_Card> _cards = [
   ),
   // 11/23 회의 (나) 설계 6.3: 가게 카드는 차례대로 둘씩 묶어 한 화면에 보인다. 캔버스의 한그릇 라멘 카드 자리에
   // 한그릇 라멘과 둘째 가게의 짝 카드가 놓인다(짝은 첫 가게의 자리).
-  _Card.pair((DemoStores.ramen, DemoStores.cafe)),
+  // 첫 카드가 모퉁이 카페라 짝의 둘째 가게는 다른 가게다.
+  // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
+  _Card.pair((DemoStores.ramen, DemoStores.shop)),
   _Card(
     href: 'Proposal.dc.html',
     name: '결 리빙',
@@ -536,7 +546,10 @@ class _CreatorDiscoverPageState extends State<CreatorDiscoverPage> {
         onTap: _cards[idx].pair != null
             ? null
             : () {
-                if (!_busy) demoGo(context, _cards[idx].href);
+                if (_busy) return;
+                final store = _cards[idx].store;
+                if (store != null) demoStoreViewPick.value = store;
+                demoGo(context, _cards[idx].href);
               },
         onPanDown: (_) => _down(),
         onPanUpdate: _move,
