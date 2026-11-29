@@ -19,6 +19,33 @@ abstract final class DemoImages {
       'assets/images/demo_moa_studio.jpg'; // b17a81a5… 모아 스튜디오
   static const ramen = 'assets/images/demo_ramen.png'; // 05c6e2f1… 한그릇 라멘
 
+  // 아래는 캔버스에 없던 사진이다(2026-11-29 소유자가 준 사진). 전에는 위 사진을 빌려 써서 화면마다 주제가
+  // 어긋났다. 캔버스 blob id가 없으므로 [forBlob]에는 넣지 않는다.
+  /// 한그릇 라멘의 둘째 사진(가게 안 카운터 자리).
+  static const ramen2 = 'assets/images/demo_ramen_2.jpg';
+
+  /// 시연 가게 모퉁이 카페(골목 모퉁이 카페 외관).
+  static const cornerCafe = 'assets/images/demo_corner_cafe.jpg';
+
+  /// 08 짝 카드의 골목 편집숍. 옷가게 사진이 없어 골목 가게들이 늘어선 저녁 골목 사진을 쓴다(개발 시드의
+  /// 골목 미식회 사진과 같은 장면).
+  static const alleyShop = 'assets/images/demo_alley_shop.jpg';
+
+  static const seongsuMeal = 'assets/images/demo_seongsu_meal.jpg'; // 성수 한 끼
+  static const seongsuMealPost1 = 'assets/images/demo_seongsu_meal_post_1.jpg';
+  static const seongsuMealPost2 = 'assets/images/demo_seongsu_meal_post_2.jpg';
+  static const noodleDiary = 'assets/images/demo_noodle_diary.jpg'; // 면치기 일기
+  static const noodleDiaryPost1 = 'assets/images/demo_noodle_diary_post_1.jpg';
+  static const noodleDiaryPost2 = 'assets/images/demo_noodle_diary_post_2.jpg';
+  static const noodleDiaryPost3 = 'assets/images/demo_noodle_diary_post_3.jpg';
+  static const onecupPost1 = 'assets/images/demo_onecup_post_1.jpg'; // 하루 한 컵
+  static const seoyunPost1 = 'assets/images/demo_seoyun_post_1.jpg'; // 서윤
+
+  /// 민의 옷장 기록 블로그 글 "한 벌로 일주일 출근룩"의 사진 세 장(같은 재킷, 다른 조합).
+  static const minClosetPost1 = 'assets/images/demo_min_closet_post_1.jpg';
+  static const minClosetPost2 = 'assets/images/demo_min_closet_post_2.jpg';
+  static const minClosetPost3 = 'assets/images/demo_min_closet_post_3.jpg';
+
   static const Map<String, String> _byBlob = {
     'd607dd0c30dba30c6efc831cbd7a6f4f': seoyun,
     'b69c53f92919508dbffde40eedb1953c': minCloset,

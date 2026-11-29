@@ -42,7 +42,8 @@ class _ReelsPageState extends State<ReelsPage> {
       name: '하루 한 컵',
       title: '주말 아침,\n잔 하나로 바뀌는 식탁',
       meta: '릴스 0:24, 팔로워 640명',
-      asset: DemoImages.onecup,
+      // 같은 제목의 대표 게시물([DemoCreators.others])과 같은 사진이다.
+      asset: DemoImages.onecupPost1,
       bg: Color(0xFFF3E3D3),
     ),
     _Reel(

@@ -67,13 +67,13 @@ abstract final class DemoStores {
   );
 
   /// 짝 카드를 보이려고 더한 둘째 가게(시연 자료, 캔버스에 없다). 시연에 가게가 한그릇 라멘 하나뿐이라 새 이름을
-  /// 쓰고, 사진은 이미 있는 자산(하루 한 컵 그림의 컵 든 장면)을 다시 쓴다. 보상 첫 줄은 실제 앱 문구 함수로 만든다.
+  /// 쓰고, 사진은 이 가게 사진(골목 모퉁이 카페 외관)이다. 보상 첫 줄은 실제 앱 문구 함수로 만든다.
   static final cafe = DemoStore(
     id: 'cafe',
     name: '모퉁이 카페',
     place: '카페, 성수동',
-    asset: DemoImages.onecup,
-    photoY: 30,
+    asset: DemoImages.cornerCafe,
+    photoY: 50,
     cardReward: '음료권 + 3만 원',
     reward: rewardHeadline(
       const Reward(
@@ -84,13 +84,14 @@ abstract final class DemoStores {
   );
 
   /// 08 짝 카드의 둘째 가게(시연 자료, 캔버스에 없다). 08 첫 카드가 모퉁이 카페가 되어 짝에서 같은 가게가 두 번
-  /// 보이지 않게 따로 둔다. 새 사진을 들이지 않으므로 이미 있는 옷 사진 자산을 잠시 다시 쓴다(사진 연결 작업에서 바꾼다).
+  /// 보이지 않게 따로 둔다. 사진은 골목 가게 사진이다: 옷가게 사진이 없고, 크리에이터(민의 옷장 기록) 사진을
+  /// 쓰면 가게가 크리에이터 본인처럼 보인다.
   // [제안] 광고주 통합(2026-11-29) 소유자 결정: 데모의 브랜드 예시를 가게 예시로 바꿈.
   static final shop = DemoStore(
     id: 'shop',
     name: '골목 편집숍',
     place: '옷가게, 성수동',
-    asset: DemoImages.minCloset,
+    asset: DemoImages.alleyShop,
     photoY: 40,
     cardReward: '상품권 + 3만 원',
     reward: rewardHeadline(
@@ -194,9 +195,9 @@ const List<DemoBlogPost> demoBlogPosts = [
     title: '한 벌로 일주일 출근룩',
     date: '2026.11.18',
     photos: [
-      (DemoImages.minCloset, 50, 85),
-      (DemoImages.minCloset, 80, 20),
-      (DemoImages.minCloset, 30, 45),
+      (DemoImages.minClosetPost1, 50, 50),
+      (DemoImages.minClosetPost2, 50, 50),
+      (DemoImages.minClosetPost3, 50, 50),
     ],
   ),
   DemoBlogPost(
@@ -316,8 +317,8 @@ abstract final class DemoCreators {
   /// - 이름·사진·분야·팔로워는 A9 줄과 G2 카드, @아이디는 C1 외부 리스트(`NDirectory`)의 것이다.
   /// - 꼬리표는 G1 브랜드 탐색 카드의 것(하루 한 컵·서윤의 작은 취향)이고, 지역은 G2의 거리(걸어서 8분, 지하철
   ///   2정거장)와 맞춘다. 면치기 일기는 전국 라멘 리뷰라 `전국`을 보인다.
-  /// - 사진이 없는 성수 한 끼·면치기 일기는 A9에서 글자 동그라미라 프로필도 실제 앱처럼 빈 원으로 둔다. 대표
-  ///   게시물은 이미 있는 그림(라멘)만 쓰고, 한그릇 라멘과의 협업처럼 읽히지 않게 가게 이름을 적지 않는다.
+  /// - 성수 한 끼·면치기 일기의 프로필 사진과 대표 게시물은 그 사람 몫의 사진이다(2026-11-29 소유자가 준 사진).
+  ///   A9 줄은 캔버스대로 글자 동그라미로 둔다. 한그릇 라멘과의 협업처럼 읽히지 않게 가게 이름을 적지 않는다.
   /// - 소개는 100자 안이고 연락처·주소를 넣지 않는다(실제 앱 소개 칸의 약속).
   static const others = [
     DemoCreator(
@@ -332,11 +333,10 @@ abstract final class DemoCreators {
       bio: '잔 하나로 바뀌는 아침 식탁을 담아요. 카페·식당의 김 오르는 순간을 슬로모션으로 찍는 걸 좋아해요.',
       posts: [
         DemoPost(
-          asset: DemoImages.onecup,
+          asset: DemoImages.onecupPost1,
           source: FeaturedPostSource.instagram,
           // B1 릴스와 G1 카드의 제목과 같은 글.
           caption: '주말 아침, 잔 하나로 바뀌는 식탁',
-          y: 25,
         ),
         DemoPost(
           asset: DemoImages.onecup,
@@ -349,6 +349,8 @@ abstract final class DemoCreators {
     DemoCreator(
       name: '성수 한 끼',
       handle: 'seongsu.meal',
+      asset: DemoImages.seongsuMeal,
+      photoY: 50,
       focus: '맛집 릴스',
       followers: 4800,
       sido: '서울특별시',
@@ -357,22 +359,22 @@ abstract final class DemoCreators {
       bio: '성수동 골목 식당을 하루 한 끼씩 찾아가 릴스로 남겨요. 메뉴판보다 첫 입 장면을 먼저 보여드려요.',
       posts: [
         DemoPost(
-          asset: DemoImages.ramen,
+          asset: DemoImages.seongsuMealPost1,
           source: FeaturedPostSource.instagram,
           caption: '골목 라멘집, 김 오르는 첫 입',
-          y: 45,
         ),
         DemoPost(
-          asset: DemoImages.ramen,
+          asset: DemoImages.seongsuMealPost2,
           source: FeaturedPostSource.gallery,
           caption: '혼밥하기 좋은 골목 한 그릇',
-          y: 85,
         ),
       ],
     ),
     DemoCreator(
       name: '면치기 일기',
       handle: 'noodle.diary',
+      asset: DemoImages.noodleDiary,
+      photoY: 40,
       focus: '라멘 리뷰',
       followers: 12000,
       nationwide: true,
@@ -380,23 +382,19 @@ abstract final class DemoCreators {
       bio: '전국 라멘집을 찾아다니며 면치기 소리까지 담아 리뷰해요. 국물 농도와 면 굵기는 꼭 적어 둬요.',
       posts: [
         DemoPost(
-          asset: DemoImages.ramen,
+          asset: DemoImages.noodleDiaryPost1,
           source: FeaturedPostSource.instagram,
           caption: '면치기 한 번에 담은 진한 국물',
-          y: 50,
         ),
         DemoPost(
-          asset: DemoImages.ramen,
+          asset: DemoImages.noodleDiaryPost2,
           source: FeaturedPostSource.gallery,
           caption: '국물 위 반숙 달걀 클로즈업',
-          x: 35,
-          y: 30,
         ),
         DemoPost(
-          asset: DemoImages.ramen,
+          asset: DemoImages.noodleDiaryPost3,
           source: FeaturedPostSource.naverBlog,
           caption: '이번 달 다녀온 라멘집 정리',
-          y: 15,
         ),
       ],
       hasBlog: true,
@@ -423,11 +421,9 @@ abstract final class DemoCreators {
           y: 30,
         ),
         DemoPost(
-          asset: DemoImages.seoyun,
+          asset: DemoImages.seoyunPost1,
           source: FeaturedPostSource.gallery,
           caption: '책상 위 작은 소품 세 가지',
-          x: 60,
-          y: 70,
         ),
       ],
     ),

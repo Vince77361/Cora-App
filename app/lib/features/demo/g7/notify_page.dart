@@ -22,12 +22,19 @@ class _Item {
     this.avBg,
     this.unread, {
     this.initial = '',
+    this.asset,
   });
   final int k;
   final String text;
   final String time;
   final String href;
   final String? blob;
+
+  /// 캔버스 blob이 없는 사진(시연에서 더한 가게). 있으면 [blob]보다 먼저 쓴다.
+  final String? asset;
+
+  String? get photo =>
+      asset ?? (blob == null ? null : DemoImages.forBlob(blob!));
   final Color avBg;
   final bool unread;
   final String initial;
@@ -52,9 +59,10 @@ class _NotifyPageState extends State<NotifyPage> {
       '모퉁이 카페가 판본 2를 확인했어요.',
       '12분 전',
       'Agreement.dc.html',
-      '2c6508f8caadc5c0466b315d99cbda6b',
+      null,
       Color(0xFFF3E3D3),
       true,
+      asset: DemoImages.cornerCafe,
     ),
     _Item(
       1,
@@ -216,7 +224,7 @@ class _NotifyPageState extends State<NotifyPage> {
 
   Widget _row(BuildContext context, G7Colors c, _Item r) {
     final unread = r.unread && !_read;
-    final avBg = r.blob == null && c.dark ? const Color(0xFF1C1E22) : r.avBg;
+    final avBg = r.photo == null && c.dark ? const Color(0xFF1C1E22) : r.avBg;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => demoGo(context, r.href),
@@ -235,8 +243,8 @@ class _NotifyPageState extends State<NotifyPage> {
               clipBehavior: Clip.antiAlias,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: avBg, shape: BoxShape.circle),
-              child: r.blob != null
-                  ? DemoPhoto(DemoImages.forBlob(r.blob!), x: 50, y: 30)
+              child: r.photo != null
+                  ? DemoPhoto(r.photo!, x: 50, y: 30)
                   : Text(
                       r.initial,
                       style: TextStyle(

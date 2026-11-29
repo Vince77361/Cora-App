@@ -5,10 +5,13 @@ import '../shared/demo_ui.dart';
 import 'g5_common.dart';
 
 class _Slide {
-  const _Slide(this.n, this.text, this.photo);
+  const _Slide(this.n, this.text, this.photo, [this.asset = DemoImages.ramen]);
   final String n;
   final String text;
   final bool photo;
+
+  /// [photo]일 때 그릴 사진. 블로그 글 제목 장은 도입부(골목 끝 바 좌석 라멘집)에 맞춰 가게 안 사진을 쓴다.
+  final String asset;
 }
 
 class _Draft {
@@ -45,7 +48,7 @@ const List<_Draft> _drafts = [
     '도입부',
     '성수역에서 걸어서 5분, 골목 끝에 바 좌석 18석짜리 라멘집이 있어요. 국물은 매일 아침 12시간을 끓여요.',
     [
-      _Slide('제목', '성수 골목\n라멘집 한 곳', true),
+      _Slide('제목', '성수 골목\n라멘집 한 곳', true, DemoImages.ramen2),
       _Slide('소제목 1', '12시간\n끓인 국물', false),
       _Slide('소제목 2', '줄 없이\n먹는 시간', false),
     ],
@@ -174,12 +177,8 @@ class _StoreAIPageState extends State<StoreAIPage> {
                         child: Stack(
                           children: [
                             if (s.photo) ...[
-                              const Positioned.fill(
-                                child: DemoPhoto(
-                                  DemoImages.ramen,
-                                  x: 50,
-                                  y: 45,
-                                ),
+                              Positioned.fill(
+                                child: DemoPhoto(s.asset, x: 50, y: 45),
                               ),
                               const Positioned(
                                 left: 0,
