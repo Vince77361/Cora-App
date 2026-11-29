@@ -2,8 +2,6 @@ import { Store, SwipeDecisionKind, SwipeTargetKind } from '@prisma/client';
 import { FakeClock } from '../../test/support/fake-clock';
 import { FakeVisibility } from '../../test/support/fake-visibility';
 import { ApplicationsService } from '../applications/applications.service';
-import { BrandsService } from '../brands/brands.service';
-import { CampaignsService } from '../campaigns/campaigns.service';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { CreatorsService } from '../creators/creators.service';
 import { CreatorCardSource } from '../creators/dto/creator-card-source';
@@ -38,22 +36,18 @@ class FakeRecommendationsRepository extends RecommendationsRepository {
   findList(
     userId: string,
     scope: string,
-    campaignId: string | null,
     day: string,
   ): Promise<StoredItem[] | null> {
-    return Promise.resolve(
-      this.lists.get(`${userId}:${scope}:${campaignId}:${day}`) ?? null,
-    );
+    return Promise.resolve(this.lists.get(`${userId}:${scope}:${day}`) ?? null);
   }
 
   saveList(
     userId: string,
     scope: string,
-    campaignId: string | null,
     day: string,
     items: StoredItem[],
   ): Promise<StoredItem[]> {
-    const key = `${userId}:${scope}:${campaignId}:${day}`;
+    const key = `${userId}:${scope}:${day}`;
     const existing = this.lists.get(key);
     if (existing) return Promise.resolve(existing);
     this.lists.set(key, items);
@@ -194,8 +188,6 @@ function buildWorld(): World {
   } as unknown as CreatorsService;
   const service = new RecommendationsService(
     { getRole: () => Promise.resolve(role.current) } as unknown as UsersService,
-    null as unknown as BrandsService,
-    null as unknown as CampaignsService,
     creators,
     {
       requireMyStore: () => Promise.resolve(store),

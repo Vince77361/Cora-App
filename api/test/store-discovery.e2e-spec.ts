@@ -348,6 +348,10 @@ describe('store discovery (전체 둘러보기)', () => {
         .expect(400);
       const visible = await seedCreator('보이는 사람');
       await decide(visible, 'LIKE', { note: '같이 해요' }).expect(400);
+      await decide(visible, 'LIKE', {
+        proposal: { fee: 50000, productProvided: false },
+      }).expect(400);
+      expect(await prisma.swipeDecision.count()).toBe(0);
     });
 
     it('lets the store pick a pass reason only on a passed creator', async () => {

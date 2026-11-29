@@ -3,16 +3,10 @@ import { KeepDropReason, KeepKind, PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { Clock } from '../src/common/clock';
 import { KeepService } from '../src/keep/keep.service';
-import {
-  authBrand,
-  authCreator,
-  authStranger,
-} from './helpers/contracted-collaboration';
 import { createOffer } from './helpers/create-offer';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import {
   NOON,
-  settledBrandCollaboration,
   settledStoreCollaboration,
 } from './helpers/settled-collaborations';
 import { truncateTestDb } from './helpers/truncate-test-db';
@@ -21,7 +15,10 @@ import { OTHER, STRANGER, USER_A } from './support/fake-token-verifier';
 
 jest.setTimeout(120000);
 
-// 보관함. 브랜드 협업은 user-a가 브랜드, user-b가 크리에이터이고, 가게 협업은 user-a가 크리에이터, user-b가 사장님이다.
+// 보관함. 가게 협업은 user-a가 크리에이터, user-b가 사장님이다.
+const authA = { Authorization: 'Bearer user-a' };
+const authB = { Authorization: 'Bearer user-b' };
+const authStranger = { Authorization: 'Bearer user-c' };
 const DAY = 24 * 60 * 60 * 1000;
 
 interface EntryBody {
@@ -60,9 +57,9 @@ describe('keep entries', () => {
         .set(auth)
         .expect(200)
     ).body as EntryBody[];
-  const patch = (id: string, body: object, auth = authCreator) =>
+  const patch = (id: string, body: object, auth = authB) =>
     request(server).patch(`/keep-entries/${id}`).set(auth).send(body);
-  const greet = (id: string, auth = authCreator) =>
+  const greet = (id: string, auth = authB) =>
     request(server).post(`/keep-entries/${id}/greeting`).set(auth);
   const codeOf = (res: request.Response) =>
     (res.body as { error: { code: string } }).error.code;
@@ -160,23 +157,19 @@ describe('keep entries', () => {
       });
       const ids = (entries: EntryBody[]) => entries.map((e) => e.id);
       // 전체: 이번만 할래요를 고른 완료 줄만 빠지고, 끝난 지 최근인 것부터.
-      expect(ids(await list(authCreator))).toEqual([
+      expect(ids(await list(authB))).toEqual([
         again.entryId,
         plain.entryId,
         dropped.entryId,
       ]);
-      expect(ids(await list(authCreator, 'all'))).toEqual(
-        ids(await list(authCreator)),
-      );
-      expect(ids(await list(authCreator, 'completed'))).toEqual([
+      expect(ids(await list(authB, 'all'))).toEqual(ids(await list(authB)));
+      expect(ids(await list(authB, 'completed'))).toEqual([
         again.entryId,
         justOnce.entryId,
         plain.entryId,
       ]);
-      expect(ids(await list(authCreator, 'dropped'))).toEqual([
-        dropped.entryId,
-      ]);
-      const [first] = await list(authCreator, 'dropped');
+      expect(ids(await list(authB, 'dropped'))).toEqual([dropped.entryId]);
+      const [first] = await list(authB, 'dropped');
       expect(first).toMatchObject({
         kind: 'DROPPED',
         dropReason: 'SCHEDULE',
@@ -189,64 +182,19 @@ describe('keep entries', () => {
       });
       expect(first.endedAt).toBe(t(4).toISOString());
       // 사장님(user-a)은 자기 줄이 없다: 내 줄만 읽는다.
-      expect(await list(authBrand)).toEqual([]);
+      expect(await list(authA)).toEqual([]);
       await request(server)
         .get('/keep-entries?tab=bogus')
-        .set(authCreator)
+        .set(authB)
         .expect(400);
       await request(server).get('/keep-entries').expect(401);
-    });
-
-    it('describes the counterpart, the context and the contract of a brand collaboration', async () => {
-      const settled = await settledBrandCollaboration(app, prisma);
-      const room = await prisma.conversation.findFirstOrThrow({
-        where: { collaborationId: settled.id },
-      });
-      const [forCreator] = await list(authCreator);
-      expect(forCreator).toMatchObject({
-        collaborationId: settled.id,
-        kind: 'COMPLETED',
-        dropReason: null,
-        hasRetrospective: false,
-        wantAgain: null,
-        counterpart: { userId: USER_A, kind: 'BRAND', name: '느린결' },
-        contextLabel: '나만의 아침 루틴 속 작은 포인트',
-        hasContract: true,
-        conversationId: room.id,
-        canMakeGreeting: true,
-        // 브랜드의 진행 중 캠페인이 이 줄의 캠페인과 같아 다음 걸음이 없다.
-        nextAction: null,
-      });
-      const [forBrand] = await list(authBrand);
-      expect(forBrand).toMatchObject({
-        counterpart: { userId: OTHER, kind: 'CREATOR', name: '하루 한 컵' },
-        hasContract: true,
-        nextAction: null,
-      });
     });
   });
 
   describe('next step', () => {
-    it('offers send offer to a store owner and like campaign to a creator', async () => {
-      const settled = await settledBrandCollaboration(app, prisma, {
-        newCampaign: true,
-      });
-      // 브랜드: 이 줄의 캠페인과 다른 진행 중 캠페인이 있다. 크리에이터: 브랜드의 진행 중 캠페인이 이 줄의 것과 다르다.
-      const [brand] = await list(authBrand);
-      expect(brand.nextAction).toEqual({
-        kind: 'LIKE_CREATOR',
-        targetId: settled.creatorId,
-      });
-      const [creator] = await list(authCreator);
-      expect(creator.nextAction).toEqual({
-        kind: 'LIKE_CAMPAIGN',
-        targetId: settled.newCampaignId,
-      });
-    });
-
     it('offers send offer to a store owner and apply to a creator for a store collaboration', async () => {
       const settled = await settledStoreCollaboration(app, prisma);
-      const [owner] = await list(authCreator);
+      const [owner] = await list(authB);
       expect(owner).toMatchObject({
         counterpart: {
           userId: settled.creatorId,
@@ -258,7 +206,7 @@ describe('keep entries', () => {
         conversationId: settled.conversationId,
         nextAction: { kind: 'SEND_OFFER', targetId: settled.creatorId },
       });
-      const [creator] = await list(authBrand);
+      const [creator] = await list(authA);
       expect(creator).toMatchObject({
         counterpart: {
           userId: settled.ownerId,
@@ -278,30 +226,30 @@ describe('keep entries', () => {
         status: 'SENT',
         expiresAt: new Date(NOON.getTime() + 7 * DAY),
       });
-      expect((await list(authCreator))[0].nextAction).toBeNull();
+      expect((await list(authB))[0].nextAction).toBeNull();
       // 크리에이터 쪽은 열린 오퍼가 있어도 같은 쌍의 일이라 지원하기도 없다.
-      expect((await list(authBrand))[0].nextAction).toBeNull();
+      expect((await list(authA))[0].nextAction).toBeNull();
       await prisma.offer.updateMany({ data: { status: 'CANCELLED' } });
-      expect((await list(authCreator))[0].nextAction).not.toBeNull();
+      expect((await list(authB))[0].nextAction).not.toBeNull();
       // 차단: 어느 쪽이 차단했든 서로 다음 걸음이 없다.
       await prisma.block.create({
         data: { blockerId: settled.creatorId, blockedId: settled.ownerId },
       });
-      expect((await list(authCreator))[0].nextAction).toBeNull();
-      expect((await list(authBrand))[0].nextAction).toBeNull();
+      expect((await list(authB))[0].nextAction).toBeNull();
+      expect((await list(authA))[0].nextAction).toBeNull();
       await prisma.block.deleteMany();
       // 가게를 비공개로 돌리면 크리에이터는 지원할 곳이 없다.
       await prisma.store.update({
         where: { id: settled.storeId },
         data: { status: 'DRAFT' },
       });
-      expect((await list(authBrand))[0].nextAction).toBeNull();
-      expect((await list(authCreator))[0].nextAction).not.toBeNull();
+      expect((await list(authA))[0].nextAction).toBeNull();
+      expect((await list(authB))[0].nextAction).not.toBeNull();
     });
 
     it('hides the next step while an unfinished collaboration with the same person exists', async () => {
       const settled = await settledStoreCollaboration(app, prisma);
-      expect((await list(authCreator))[0].nextAction).not.toBeNull();
+      expect((await list(authB))[0].nextAction).not.toBeNull();
       await prisma.collaboration.create({
         data: {
           kind: 'STORE_OFFER',
@@ -312,14 +260,14 @@ describe('keep entries', () => {
           settlementMethod: 'NONE',
         },
       });
-      expect((await list(authCreator))[0].nextAction).toBeNull();
+      expect((await list(authB))[0].nextAction).toBeNull();
     });
   });
 
   describe('edit', () => {
     it('saves the available date and the hope fee on my entry only', async () => {
-      const settled = await settledBrandCollaboration(app, prisma);
-      const [mine] = await list(authCreator);
+      const settled = await settledStoreCollaboration(app, prisma);
+      const [mine] = await list(authB);
       const res = await patch(mine.id, {
         availableFrom: '2027-03-03',
         hopeFee: 7770000,
@@ -338,7 +286,7 @@ describe('keep entries', () => {
         availableFrom: null,
         hopeFee: null,
       });
-      expect(JSON.stringify(await list(authBrand))).not.toMatch(
+      expect(JSON.stringify(await list(authA))).not.toMatch(
         /7770000|2027-03-03/,
       );
       // 한쪽만 보내면 다른 쪽은 그대로, null이면 비운다.
@@ -358,8 +306,8 @@ describe('keep entries', () => {
     });
 
     it('rejects a hope fee not in 10000 steps or a past available date', async () => {
-      await settledBrandCollaboration(app, prisma);
-      const [mine] = await list(authCreator);
+      await settledStoreCollaboration(app, prisma);
+      const [mine] = await list(authB);
       for (const hopeFee of [455000, 5000, 10_010_000, 0, 1.5]) {
         await patch(mine.id, { hopeFee }).expect(400);
       }
@@ -371,8 +319,8 @@ describe('keep entries', () => {
     });
 
     it('lets a stored past date go back unchanged but refuses a new past date', async () => {
-      const settled = await settledBrandCollaboration(app, prisma);
-      const [mine] = await list(authCreator);
+      const settled = await settledStoreCollaboration(app, prisma);
+      const [mine] = await list(authB);
       await prisma.keepEntry.update({
         where: { id: mine.id },
         data: {
@@ -397,14 +345,14 @@ describe('keep entries', () => {
     });
 
     it('returns 404 when editing another user keep entry', async () => {
-      await settledBrandCollaboration(app, prisma);
-      const [mine] = await list(authCreator);
-      const [theirs] = await list(authBrand);
-      await patch(mine.id, { hopeFee: 400000 }, authBrand).expect(404);
+      await settledStoreCollaboration(app, prisma);
+      const [mine] = await list(authB);
+      const [theirs] = await list(authA);
+      await patch(mine.id, { hopeFee: 400000 }, authA).expect(404);
       await patch(mine.id, { hopeFee: 400000 }, authStranger).expect(404);
       await patch(theirs.id, { hopeFee: 400000 }).expect(404);
       await patch('not-a-uuid', { hopeFee: 400000 }).expect(404);
-      await greet(mine.id, authBrand).expect(404);
+      await greet(mine.id, authA).expect(404);
       await greet(mine.id, authStranger).expect(404);
       expect((await prisma.keepEntry.findMany()).map((e) => e.hopeFee)).toEqual(
         [null, null],
@@ -412,10 +360,10 @@ describe('keep entries', () => {
     });
 
     it('shows the saved retrospective on my entry', async () => {
-      const settled = await settledBrandCollaboration(app, prisma);
+      const settled = await settledStoreCollaboration(app, prisma);
       await request(server)
         .put(`/collaborations/${settled.id}/retrospective`)
-        .set(authCreator)
+        .set(authA)
         .send({
           goodPoints: ['FREEDOM'],
           changePoints: [],
@@ -425,7 +373,7 @@ describe('keep entries', () => {
         })
         .expect(200);
       // 이번만 할래요를 고른 줄이라 기본(전체) 탭에는 없고 완료한 협업 탭에 있다.
-      const [mine] = await list(authCreator, 'completed');
+      const [mine] = await list(authA, 'completed');
       expect(mine).toMatchObject({
         hasRetrospective: true,
         wantAgain: false,
@@ -433,12 +381,12 @@ describe('keep entries', () => {
         hopeFee: 400000,
       });
       // 이번만 할래요를 고른 완료 줄은 전체에서 빠지고 완료한 협업에만 있다.
-      expect(await list(authCreator, 'all')).toEqual([]);
-      expect((await list(authCreator, 'completed')).map((e) => e.id)).toEqual([
+      expect(await list(authA, 'all')).toEqual([]);
+      expect((await list(authA, 'completed')).map((e) => e.id)).toEqual([
         mine.id,
       ]);
       // 회고를 쓰지 않은 상대의 줄은 그대로다.
-      expect((await list(authBrand))[0]).toMatchObject({
+      expect((await list(authB))[0]).toMatchObject({
         hasRetrospective: false,
         wantAgain: null,
       });
@@ -448,9 +396,9 @@ describe('keep entries', () => {
   describe('reconnect greeting', () => {
     it('builds a greeting for an open conversation without sending it', async () => {
       const settled = await settledStoreCollaboration(app, prisma);
-      const [mine] = await list(authBrand);
+      const [mine] = await list(authA);
       const messagesBefore = await prisma.message.count();
-      const res = await greet(mine.id, authBrand).expect(200);
+      const res = await greet(mine.id, authA).expect(200);
       expect(res.body).toEqual({
         conversationId: settled.conversationId,
         text: '하루 한 컵님, 지난번 「하루 한 컵」 협업 즐거웠어요. 새로 준비하는 콘텐츠가 있어 다시 이야기 나누고 싶어요.',
@@ -490,9 +438,9 @@ describe('keep entries', () => {
         where: { id: settled.conversationId },
         data: { status: 'CLOSED', closedReason: 'BLOCKED' },
       });
-      const [mine] = await list(authBrand);
+      const [mine] = await list(authA);
       expect(mine.canMakeGreeting).toBe(false);
-      const res = await greet(mine.id, authBrand).expect(409);
+      const res = await greet(mine.id, authA).expect(409);
       expect(codeOf(res)).toBe('CONFLICT');
       expect(messageOf(res)).toBe('대화가 종료돼 메시지를 만들 수 없어요.');
       // 만들지 못한 시도는 하루 횟수를 쓰지 않는다.
@@ -501,16 +449,16 @@ describe('keep entries', () => {
 
     it('limits greetings to ten per Korean day', async () => {
       const settled = await settledStoreCollaboration(app, prisma);
-      const [mine] = await list(authBrand);
+      const [mine] = await list(authA);
       for (let i = 0; i < 10; i += 1) {
-        await greet(mine.id, authBrand).expect(200);
+        await greet(mine.id, authA).expect(200);
       }
-      const eleventh = await greet(mine.id, authBrand).expect(429);
+      const eleventh = await greet(mine.id, authA).expect(429);
       expect(codeOf(eleventh)).toBe('RATE_LIMITED');
       expect((await entryOf(USER_A, settled.id)).greetingsOnDay).toBe(10);
       // 한국 날짜가 바뀌면 다시 쓸 수 있다: UTC로는 같은 날이어도 한국은 다음 날이다.
       clock.set(new Date('2026-11-11T15:30:00.000Z'));
-      await greet(mine.id, authBrand).expect(200);
+      await greet(mine.id, authA).expect(200);
       expect(await entryOf(USER_A, settled.id)).toMatchObject({
         greetingsOnDay: 1,
         greetingDay: new Date('2026-11-12T00:00:00.000Z'),
@@ -560,8 +508,8 @@ describe('keep entries', () => {
       const settled = await settledStoreCollaboration(app, prisma, {
         storeName: 'fail 가게',
       });
-      const [mine] = await list(authBrand);
-      const res = await greet(mine.id, authBrand).expect(409);
+      const [mine] = await list(authA);
+      const res = await greet(mine.id, authA).expect(409);
       expect(codeOf(res)).toBe('CONFLICT');
       expect(messageOf(res)).toBe(
         '메시지를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.',

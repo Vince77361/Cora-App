@@ -1,11 +1,7 @@
 import type { PassReason, SwipeDecisionKind } from '@prisma/client';
-import type { BrandProposal } from '../terms/draft-terms';
 
-// 관심에 붙이는 글의 길이. 크리에이터는 조건 버전의 제목이 되고(40자), 브랜드는 "좋아한 점"이다(100자).
-export const NOTE_MAX = { CREATOR: 40, BRAND: 100 } as const;
-
-// "조건부터 질문하기"의 첫 메시지 길이(대화 메시지의 한도와 같다).
-export const INQUIRY_MESSAGE_MAX = 1000;
+// 결정에 붙이는 글의 길이 한도. 사장님은 글을 붙일 수 없어서 한도 안의 글도 거절된다.
+export const NOTE_MAX = { CREATOR: 40 } as const;
 
 // 저장돼 있는 결정 한 줄에서 규칙이 읽는 값.
 export interface StoredDecision {
@@ -39,8 +35,7 @@ export interface DecisionInput {
   decision: SwipeDecisionKind;
   // 정리된 글(빈 글은 null). undefined는 보내지 않은 것이다.
   note?: string | null;
-  proposal?: BrandProposal;
-  // 브랜드가 글을 붙여 관심을 보낼 때 그 크리에이터의 대표 콘텐츠(사본으로 저장한다).
+  // 하트를 받는 크리에이터의 대표 콘텐츠(사본으로 저장한다).
   card?: { headline: string | null; photoPath: string | null } | null;
   // 글이 없어도 콘텐츠 사본을 남긴다(사장님의 하트: 설계 7.5).
   copyCard?: boolean;
@@ -62,7 +57,7 @@ const EMPTY: Omit<DecisionFields, 'decision'> = {
   proposedPerfCap: null,
 };
 
-// 글이 붙은 관심이 상대의 "받은 제안"이 되므로 글이 있을 때만 콘텐츠 사본을 남긴다. 사장님의 하트는 글이 없어도 남긴다(copyCard).
+// 글이 있거나 copyCard일 때만 콘텐츠 사본을 남긴다. 사장님의 하트는 글이 없어도 남긴다(copyCard).
 function likeFields(input: DecisionInput): Partial<DecisionFields> {
   const fields: Partial<DecisionFields> = {};
   if (input.note !== undefined) fields.note = input.note;
@@ -71,20 +66,14 @@ function likeFields(input: DecisionInput): Partial<DecisionFields> {
     fields.contentTitle = copied ? input.card!.headline : null;
     fields.contentPhotoPath = copied ? input.card!.photoPath : null;
   }
-  if (input.proposal) {
-    fields.proposedFee = input.proposal.fee;
-    fields.proposedProductProvided = input.proposal.productProvided;
-    fields.proposedPerfRate = input.proposal.performance?.ratePer1000 ?? null;
-    fields.proposedPerfCap = input.proposal.performance?.cap ?? null;
-  }
   return fields;
 }
 
 // 결정 한 건을 어떻게 저장할지. 순수 함수다.
-// - 결정이 바뀌면 그 결정에 속한 값(넘긴 이유, 글, 제안)은 모두 새로 시작한다.
+// - 결정이 바뀌면 그 결정에 속한 값(넘긴 이유, 글, 사본)은 모두 새로 시작한다.
 // - 같은 결정을 다시 보내면: 넘김은 아무것도 쓰지 않는다. 보류는 값은 그대로 두고 시각만 지금으로 갱신한다
 //   (방금 다시 보류한 것이 오늘의 결정이라 오늘 목록에서 빠지고, 되돌리기가 그 행을 가리킨다).
-//   관심은 글이나 제안을 보냈을 때만 그 값을 덮어쓰고, 보내지 않은 값은 지우지 않는다.
+//   관심은 글이나 사본을 보냈을 때만 그 값을 덮어쓰고, 보내지 않은 값은 지우지 않는다.
 export function planDecisionWrite(
   existing: StoredDecision | null,
   input: DecisionInput,

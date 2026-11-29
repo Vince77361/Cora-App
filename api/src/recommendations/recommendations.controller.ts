@@ -4,7 +4,6 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import type { AuthUser } from '../auth/current-user.decorator';
 import {
   CampaignRecommendationsModel,
-  CreatorRecommendationsModel,
   PreviewCardsModel,
   StoreCreatorRecommendationsModel,
 } from './dto/recommendations.model';
@@ -14,18 +13,6 @@ import { RecommendationsService } from './recommendations.service';
 @Controller('recommendations')
 export class RecommendationsController {
   constructor(private readonly recommendations: RecommendationsService) {}
-
-  @Get('creators')
-  @ApiOperation({
-    operationId: 'listCreatorRecommendations',
-    summary: '브랜드의 오늘 크리에이터 추천(진행 중인 캠페인 필요)',
-  })
-  @ApiOkResponse({ type: CreatorRecommendationsModel })
-  listCreators(
-    @CurrentUser() user: AuthUser,
-  ): Promise<CreatorRecommendationsModel> {
-    return this.recommendations.listCreators(user.userId);
-  }
 
   @Get('store-creators')
   @ApiOperation({
@@ -40,10 +27,11 @@ export class RecommendationsController {
     return this.recommendations.listStoreCreators(user.userId);
   }
 
+  // 캠페인이 없어졌지만 경로·operationId·응답 모델 이름은 생성 클라이언트를 흔들지 않으려 그대로 둔다.
   @Get('campaigns')
   @ApiOperation({
     operationId: 'listCampaignRecommendations',
-    summary: '크리에이터의 오늘 캠페인·가게 추천',
+    summary: '크리에이터의 오늘 가게 추천',
   })
   @ApiOkResponse({ type: CampaignRecommendationsModel })
   listCampaigns(

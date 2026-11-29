@@ -30,7 +30,7 @@ describe('visibility', () => {
 
   const codeOf = (res: request.Response) =>
     (res.body as { error: { code: string } }).error.code;
-  const setRole = (role: 'STORE' | 'CREATOR' | 'BRAND') =>
+  const setRole = (role: 'STORE' | 'CREATOR') =>
     request(server).patch('/me/role').set(auth).send({ role }).expect(200);
   const putPrinciples = (over: Record<string, unknown> = {}) =>
     request(server)
@@ -351,25 +351,15 @@ describe('visibility', () => {
       visibility = app.get(VisibilityService);
     });
 
-    it('hides a creator without principles from brands but not from stores', async () => {
+    it('shows a creator without principles to a store owner', async () => {
       const noPrinciples = await seedCreator('원칙 없음');
       const withPrinciples = await seedCreator('원칙 있음', []);
-      const brand = {
+      const store = {
         userId: randomUUID(),
-        kind: 'BRAND' as const,
+        kind: 'STORE' as const,
         industry: 'BEAUTY' as const,
       };
-      const store = { ...brand, kind: 'STORE' as const };
-      expect(await visibility.creatorVisibleTo(noPrinciples, brand)).toBe(
-        false,
-      );
-      expect(await visibility.creatorVisibleTo(withPrinciples, brand)).toBe(
-        true,
-      );
       expect(await visibility.creatorVisibleTo(noPrinciples, store)).toBe(true);
-      expect(
-        await visibility.filterCreators([noPrinciples, withPrinciples], brand),
-      ).toEqual([withPrinciples]);
       expect(
         await visibility.filterCreators([noPrinciples, withPrinciples], store),
       ).toEqual([noPrinciples, withPrinciples]);
@@ -377,20 +367,17 @@ describe('visibility', () => {
 
     it('hides a creator from a viewer whose industry they avoid and from themselves', async () => {
       const avoiding = await seedCreator('술 피함', ['ALCOHOL']);
-      const viewer = (kind: 'STORE' | 'BRAND', industry: IndustryCategory) => ({
+      const viewer = (industry: IndustryCategory) => ({
         userId: randomUUID(),
-        kind,
+        kind: 'STORE' as const,
         industry,
       });
       expect(
-        await visibility.creatorVisibleTo(avoiding, viewer('STORE', 'ALCOHOL')),
+        await visibility.creatorVisibleTo(avoiding, viewer('ALCOHOL')),
       ).toBe(false);
-      expect(
-        await visibility.creatorVisibleTo(avoiding, viewer('BRAND', 'ALCOHOL')),
-      ).toBe(false);
-      expect(
-        await visibility.creatorVisibleTo(avoiding, viewer('STORE', 'LOAN')),
-      ).toBe(true);
+      expect(await visibility.creatorVisibleTo(avoiding, viewer('LOAN'))).toBe(
+        true,
+      );
       expect(
         await visibility.creatorVisibleTo(avoiding, {
           userId: avoiding,
@@ -406,10 +393,10 @@ describe('visibility', () => {
       const stays = await seedCreator('그대로', []);
       const viewer = {
         userId: randomUUID(),
-        kind: 'BRAND' as const,
+        kind: 'STORE' as const,
         industry: 'BEAUTY' as const,
       };
-      await prisma.user.create({ data: { id: viewer.userId, role: 'BRAND' } });
+      await prisma.user.create({ data: { id: viewer.userId, role: 'STORE' } });
       await prisma.block.createMany({
         data: [
           { blockerId: viewer.userId, blockedId: blockedByViewer },
@@ -447,7 +434,7 @@ describe('visibility', () => {
       const stays = { ...blockedByCreator, ownerId: randomUUID() };
       for (const target of [blockedByCreator, blockedCreator, stays]) {
         await prisma.user.create({
-          data: { id: target.ownerId, role: 'BRAND' },
+          data: { id: target.ownerId, role: 'STORE' },
         });
       }
       await prisma.block.createMany({

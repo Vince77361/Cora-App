@@ -1,8 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { Campaign, Store, UserRole } from '@prisma/client';
+import { Store, UserRole } from '@prisma/client';
 import { ApplicationsService } from '../applications/applications.service';
-import { BrandsService } from '../brands/brands.service';
-import { CampaignsService } from '../campaigns/campaigns.service';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { Clock } from '../common/clock';
 import { AppError } from '../common/errors/app-error';
@@ -16,12 +14,7 @@ import { StoreCardSource } from '../stores/dto/store-card-source';
 import { StoresService } from '../stores/stores.service';
 import { UsersService } from '../users/users.service';
 import { VisibilityService } from '../visibility/visibility.service';
-import {
-  campaignFacts,
-  toCampaignCard,
-  toCreatorCard,
-  toStoreCreatorCard,
-} from './card-models';
+import { toStoreCreatorCard } from './card-models';
 import { principleTags, storeHeadline, storeRewardLine } from './card-text';
 import {
   DAILY_CARD_COUNT,
@@ -34,23 +27,15 @@ import {
   settledTargetIds,
 } from './candidate-rules';
 import {
-  CampaignCardModel,
   PreviewCardModel,
   StoreCardModel,
 } from './dto/recommendation-cards.model';
 import {
   CampaignRecommendationsModel,
-  CreatorRecommendationsModel,
   PreviewCardsModel,
   StoreCreatorRecommendationsModel,
 } from './dto/recommendations.model';
-import {
-  CampaignFacts,
-  matchScore,
-  otherSido,
-  regionMatch,
-  storeScore,
-} from './match-score';
+import { otherSido, regionMatch, storeScore } from './match-score';
 import {
   RecommendationsRepository,
   StoredItem,
@@ -71,8 +56,6 @@ type CreatorSummary = NonNullable<
 export class RecommendationsService {
   constructor(
     private readonly users: UsersService,
-    private readonly brands: BrandsService,
-    private readonly campaigns: CampaignsService,
     private readonly creators: CreatorsService,
     private readonly stores: StoresService,
     private readonly principles: PrinciplesService,
@@ -82,66 +65,6 @@ export class RecommendationsService {
     private readonly repository: RecommendationsRepository,
     private readonly clock: Clock,
   ) {}
-
-  // 브랜드의 오늘 크리에이터 추천. 진행 중인 캠페인마다 목록이 따로 있다.
-  async listCreators(userId: string): Promise<CreatorRecommendationsModel> {
-    await this.assertRole(userId, 'BRAND', '브랜드 계정만 쓸 수 있어요.');
-    const campaign = await this.campaigns.requireMyActive(userId);
-    const brand = await this.brands.requireProfile(userId);
-    const now = this.clock.now();
-    const day = kstDateString(now);
-    const facts: CampaignFacts = {
-      industry: brand.industry,
-      fee: campaign.fee,
-      notRequired: campaign.notRequired,
-      trialDays: campaign.trialDays,
-    };
-    const viewer: CreatorViewer = {
-      userId,
-      kind: 'BRAND',
-      industry: brand.industry,
-    };
-
-    const stored = await this.repository.findList(
-      userId,
-      'BRAND',
-      campaign.id,
-      day,
-    );
-    const items =
-      stored ??
-      (await this.saveIfAny(
-        userId,
-        'BRAND',
-        campaign.id,
-        day,
-        await this.buildCreatorList(userId, campaign, facts, viewer),
-      ));
-
-    // 저장된 목록은 줄 때마다 다시 거른다: 만든 뒤에 피하는 업종이 바뀌거나 탈퇴해도 바로 빠진다.
-    const ids = items.map((item) => item.id);
-    const [sources, principles, visibleIds, decisions] = await Promise.all([
-      this.creators.findCardSources(ids),
-      this.principles.findMany(ids),
-      this.visibility.filterCreators(ids, viewer),
-      this.repository.listDecisions(userId, 'CREATOR', campaign.id),
-    ]);
-    const sourceById = new Map(sources.map((s) => [s.userId, s]));
-    const visible = new Set(visibleIds);
-    const valid = ids.flatMap((id) => {
-      const source = sourceById.get(id);
-      const p = principles.get(id);
-      return source && p && visible.has(id) ? [{ source, p }] : [];
-    });
-    const decided = decidedTargetIds(decisions, startOfKstDay(now));
-    return {
-      day,
-      total: valid.length,
-      cards: valid
-        .filter(({ source }) => !decided.has(source.userId))
-        .map(({ source, p }) => toCreatorCard(source, p, facts)),
-    };
-  }
 
   // 사장님의 오늘 전체 둘러보기. 사장님에게는 캠페인이 없어 가게 하나에 목록 하나다.
   // 만든 목록은 그날 그대로 두고, 줄 때마다 다시 거른다(만든 뒤에 피하는 업종이 바뀌거나 대표 게시물을 지워도 바로 빠진다).
@@ -159,13 +82,12 @@ export class RecommendationsService {
       industry: store.industry,
     };
 
-    const stored = await this.repository.findList(userId, 'STORE', null, day);
+    const stored = await this.repository.findList(userId, 'STORE', day);
     const items =
       stored ??
       (await this.saveIfAny(
         userId,
         'STORE',
-        null,
         day,
         await this.buildStoreCreatorList(store, viewer),
       ));
@@ -204,7 +126,7 @@ export class RecommendationsService {
     };
   }
 
-  // 크리에이터의 오늘 캠페인·가게 추천.
+  // 크리에이터의 오늘 가게 추천. 저장된 목록에 남은 옛 캠페인 항목은 저장소가 읽을 때 버린다.
   async listCampaigns(userId: string): Promise<CampaignRecommendationsModel> {
     await this.assertRole(userId, 'CREATOR', '크리에이터 계정만 쓸 수 있어요.');
     const now = this.clock.now();
@@ -214,49 +136,27 @@ export class RecommendationsService {
       this.principles.find(userId),
     ]);
 
-    const stored = await this.repository.findList(userId, 'CREATOR', null, day);
+    const stored = await this.repository.findList(userId, 'CREATOR', day);
     const items =
       stored ??
       (await this.saveIfAny(
         userId,
         'CREATOR',
-        null,
         day,
-        await this.buildCampaignList(userId, mine, principles, now),
+        await this.buildStoreList(userId, mine, principles, now),
       ));
 
-    const campaignIds = idsOf(items, 'CAMPAIGN');
     const storeIds = idsOf(items, 'STORE');
-    const [
-      campaignRows,
-      storeRows,
-      campaignDecisions,
-      storeDecisions,
-      offerStates,
-      liveApplicationStores,
-    ] = await Promise.all([
-      this.campaigns.listActiveWithBrand(campaignIds),
-      this.stores.findPublishedCards(storeIds, userId),
-      this.repository.listDecisions(userId, 'CAMPAIGN'),
-      this.repository.listDecisions(userId, 'STORE'),
-      this.repository.listOfferStates(userId),
-      this.repository.listLiveApplicationStoreIds(userId),
-    ]);
-    // 가게는 findPublishedCards가 이미 거른다. 캠페인은 여기서 거른다.
-    const visibleCampaigns = await this.visibility.filterCommissioners(
-      campaignRows.map((row) => ({
-        ownerId: row.brand.userId,
-        industry: row.brand.industry,
-        row,
-      })),
-      userId,
-    );
-    const campaignById = new Map(
-      visibleCampaigns.map(({ row }) => [row.campaign.id, row]),
-    );
+    const [storeRows, storeDecisions, offerStates, liveApplicationStores] =
+      await Promise.all([
+        this.stores.findPublishedCards(storeIds, userId),
+        this.repository.listDecisions(userId, 'STORE'),
+        this.repository.listOfferStates(userId),
+        this.repository.listLiveApplicationStoreIds(userId),
+      ]);
+    // 가게는 findPublishedCards가 이미 거른다(보이지 않는 가게는 빠진다).
     const storeById = new Map(storeRows.map((s) => [s.summary.id, s]));
     const startOfToday = startOfKstDay(now);
-    const decidedCampaigns = decidedTargetIds(campaignDecisions, startOfToday);
     // 오늘 목록이 만들어진 뒤에 지원했거나 오퍼가 오간 가게도 이미 관계가 생긴 것이라 바로 뺀다.
     const relatedStores = new Set([
       ...openOfferStoreIds(offerStates, now),
@@ -264,19 +164,9 @@ export class RecommendationsService {
     ]);
     const decidedStores = decidedTargetIds(storeDecisions, startOfToday);
 
-    const valid: {
-      decided: boolean;
-      card: CampaignCardModel | StoreCardModel;
-    }[] = [];
+    const valid: { decided: boolean; card: StoreCardModel }[] = [];
     for (const item of items) {
-      if (item.kind === 'CAMPAIGN') {
-        const row = campaignById.get(item.id);
-        if (!row) continue;
-        valid.push({
-          decided: decidedCampaigns.has(item.id),
-          card: toCampaignCard(row.campaign, row.brand, principles),
-        });
-      } else if (item.kind === 'STORE') {
+      if (item.kind === 'STORE') {
         const source = storeById.get(item.id);
         if (!source) continue;
         valid.push({
@@ -315,60 +205,12 @@ export class RecommendationsService {
   // 추천할 사람이 한 명도 없으면 목록을 저장하지 않는다: 하루 동안 빈 목록에 묶이지 않고 새로 생긴 상대가 바로 나온다.
   private async saveIfAny(
     userId: string,
-    scope: 'BRAND' | 'CREATOR' | 'STORE',
-    campaignId: string | null,
+    scope: 'CREATOR' | 'STORE',
     day: string,
     items: StoredItem[],
   ): Promise<StoredItem[]> {
     if (items.length === 0) return [];
-    return this.repository.saveList(userId, scope, campaignId, day, items);
-  }
-
-  private async buildCreatorList(
-    userId: string,
-    campaign: Campaign,
-    facts: CampaignFacts,
-    viewer: CreatorViewer,
-  ): Promise<StoredItem[]> {
-    const pool = await this.creators.listCardSources();
-    const poolIds = pool.map((c) => c.userId);
-    const [visibleIds, principles, decisions, open, dropped, likers] =
-      await Promise.all([
-        this.visibility.filterCreators(poolIds, viewer),
-        this.principles.findMany(poolIds),
-        this.repository.listDecisions(userId, 'CREATOR', campaign.id),
-        this.collaborations.listOpenCreatorIds(userId, poolIds),
-        this.collaborations.listDroppedCreatorIds(campaign.id, poolIds),
-        this.repository.listCampaignLikerIds(campaign.id),
-      ]);
-    const visible = new Set(visibleIds);
-    const settled = settledTargetIds(decisions);
-    const candidates = pool.flatMap(
-      (source): (RankInput & { id: string })[] => {
-        const p = principles.get(source.userId);
-        if (
-          !p ||
-          !visible.has(source.userId) ||
-          settled.has(source.userId) ||
-          open.has(source.userId) ||
-          dropped.has(source.userId)
-        ) {
-          return [];
-        }
-        return [
-          {
-            id: source.userId,
-            boosted: likers.has(source.userId),
-            score: matchScore(p, facts).score,
-            recency: source.joinedAt.getTime(),
-          },
-        ];
-      },
-    );
-    return rankCandidates(candidates, DAILY_CARD_COUNT).map((c) => ({
-      kind: 'CREATOR',
-      id: c.id,
-    }));
+    return this.repository.saveList(userId, scope, day, items);
   }
 
   // 설계 5.3: 대표 게시물이 1개 이상이고, 피하는 업종·차단이 아니고, 끝나지 않은 협업이 없고, 내가 결정하지 않은 사람.
@@ -416,67 +258,34 @@ export class RecommendationsService {
     }));
   }
 
-  private async buildCampaignList(
+  // 크리에이터의 오늘 가게 후보: 넘기거나 지원한 가게, 끝나지 않은 협업·열린 오퍼가 있는 가게는 빼고,
+  // 기한이 지나 닫힌 오퍼의 가게는 앞에 올린다.
+  private async buildStoreList(
     userId: string,
     mine: CreatorSummary | null,
     principles: PrinciplesModel | null,
     now: Date,
   ): Promise<StoredItem[]> {
-    const [campaignRows, storeRows] = await Promise.all([
-      this.campaigns.listActiveWithBrand(),
-      this.stores.listPublishedCards(userId),
-    ]);
-    const visibleCampaigns = await this.visibility.filterCommissioners(
-      campaignRows.map((row) => ({
-        ownerId: row.brand.userId,
-        industry: row.brand.industry,
-        row,
-      })),
-      userId,
-    );
-    const brandIds = visibleCampaigns.map((v) => v.ownerId);
+    const storeRows = await this.stores.listPublishedCards(userId);
     const [
-      campaignDecisions,
       storeDecisions,
       openCommissioners,
       offerStates,
       liveApplicationStores,
-      likedByCampaign,
     ] = await Promise.all([
-      this.repository.listDecisions(userId, 'CAMPAIGN'),
       this.repository.listDecisions(userId, 'STORE'),
-      this.collaborations.listOpenCommissionerIds(userId, [
-        ...brandIds,
-        ...storeRows.map((s) => s.ownerId),
-      ]),
+      this.collaborations.listOpenCommissionerIds(
+        userId,
+        storeRows.map((s) => s.ownerId),
+      ),
       this.repository.listOfferStates(userId),
       this.repository.listLiveApplicationStoreIds(userId),
-      this.repository.listCampaignIdsThatLiked(userId, brandIds),
     ]);
-    const settledCampaigns = settledTargetIds(campaignDecisions);
     const settledStores = settledTargetIds(storeDecisions);
     const openOfferStores = openOfferStoreIds(offerStates, now);
     const lapsedOfferStores = lapsedOfferStoreIds(offerStates, now);
 
     const candidates: (RankInput & StoredItem)[] = [];
-    for (const { row } of visibleCampaigns) {
-      const { campaign, brand } = row;
-      if (
-        settledCampaigns.has(campaign.id) ||
-        openCommissioners.has(brand.userId)
-      ) {
-        continue;
-      }
-      candidates.push({
-        kind: 'CAMPAIGN',
-        id: campaign.id,
-        boosted: likedByCampaign.has(campaign.id),
-        score: principles
-          ? matchScore(principles, campaignFacts(campaign, brand)).score
-          : 0,
-        recency: campaign.createdAt.getTime(),
-      });
-    }
     for (const source of storeRows) {
       const store = source.summary;
       if (

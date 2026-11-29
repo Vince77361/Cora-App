@@ -1,15 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import {
-  Prisma,
-  RecommendationScope,
-  SwipeDecisionKind,
-  SwipeTargetKind,
-} from '@prisma/client';
+import { Prisma, RecommendationScope, SwipeTargetKind } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { DecisionRow, OfferStateRow } from './candidate-rules';
 
 export type StoredItem = {
-  kind: 'CREATOR' | 'CAMPAIGN' | 'STORE';
+  kind: 'CREATOR' | 'STORE';
   id: string;
 };
 
@@ -19,6 +14,7 @@ function dayDate(day: string): Date {
 }
 
 // 저장된 JSON은 우리가 쓴 것이지만 모양이 어긋난 줄은 버리고 읽는다(500이 되지 않게).
+// 광고주 통합 전에 저장된 오늘 목록의 캠페인 항목도 여기서 버린다: 크리에이터의 덱에는 가게 카드만 나온다.
 function parseItems(json: Prisma.JsonValue): StoredItem[] {
   if (!Array.isArray(json)) return [];
   return json.flatMap((entry) => {
@@ -26,10 +22,7 @@ function parseItems(json: Prisma.JsonValue): StoredItem[] {
       return [];
     }
     const { kind, id } = entry;
-    if (
-      (kind === 'CREATOR' || kind === 'CAMPAIGN' || kind === 'STORE') &&
-      typeof id === 'string'
-    ) {
+    if ((kind === 'CREATOR' || kind === 'STORE') && typeof id === 'string') {
       return [{ kind, id }];
     }
     return [];
@@ -53,11 +46,10 @@ export class RecommendationsRepository {
   async findList(
     userId: string,
     scope: RecommendationScope,
-    campaignId: string | null,
     day: string,
   ): Promise<StoredItem[] | null> {
     const row = await this.prisma.dailyRecommendation.findFirst({
-      where: { userId, scope, campaignId, day: dayDate(day), deletedAt: null },
+      where: { userId, scope, day: dayDate(day), deletedAt: null },
     });
     return row ? parseItems(row.items) : null;
   }
@@ -67,84 +59,29 @@ export class RecommendationsRepository {
   async saveList(
     userId: string,
     scope: RecommendationScope,
-    campaignId: string | null,
     day: string,
     items: StoredItem[],
   ): Promise<StoredItem[]> {
     try {
       await this.prisma.dailyRecommendation.create({
-        data: { userId, scope, campaignId, day: dayDate(day), items },
+        data: { userId, scope, day: dayDate(day), items },
       });
       return items;
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
-      return (await this.findList(userId, scope, campaignId, day)) ?? items;
+      return (await this.findList(userId, scope, day)) ?? items;
     }
   }
 
-  // 내가 내린 결정 전부. campaignId를 주면 그 캠페인에서 한 것만. 순수 규칙(candidate-rules)이 거른다.
+  // 내가 내린 결정 전부. 순수 규칙(candidate-rules)이 거른다.
   async listDecisions(
     actorId: string,
     targetKind: SwipeTargetKind,
-    campaignId?: string,
   ): Promise<DecisionRow[]> {
     return this.prisma.swipeDecision.findMany({
-      where: {
-        actorId,
-        targetKind,
-        deletedAt: null,
-        ...(campaignId ? { campaignId } : {}),
-      },
+      where: { actorId, targetKind, deletedAt: null },
       select: { targetId: true, decision: true, updatedAt: true },
     });
-  }
-
-  // 내가 이 대상에 내린 결정. 없으면 null. campaignId가 null이면 캠페인이 없는 결정(사장님의 크리에이터 결정, 크리에이터의 가게 넘김)이다.
-  async findDecision(
-    actorId: string,
-    targetKind: SwipeTargetKind,
-    targetId: string,
-    campaignId: string | null,
-  ): Promise<SwipeDecisionKind | null> {
-    const row = await this.prisma.swipeDecision.findFirst({
-      where: { actorId, targetKind, targetId, campaignId, deletedAt: null },
-      select: { decision: true },
-    });
-    return row?.decision ?? null;
-  }
-
-  // 이 캠페인에 관심을 보낸 크리에이터.
-  async listCampaignLikerIds(campaignId: string): Promise<Set<string>> {
-    const rows = await this.prisma.swipeDecision.findMany({
-      where: {
-        targetKind: 'CAMPAIGN',
-        targetId: campaignId,
-        decision: 'LIKE',
-        deletedAt: null,
-      },
-      select: { actorId: true },
-    });
-    return new Set(rows.map((r) => r.actorId));
-  }
-
-  // 이 크리에이터에게 관심을 보낸 브랜드의 캠페인.
-  async listCampaignIdsThatLiked(
-    creatorId: string,
-    brandIds: string[],
-  ): Promise<Set<string>> {
-    if (brandIds.length === 0) return new Set();
-    const rows = await this.prisma.swipeDecision.findMany({
-      where: {
-        actorId: { in: brandIds },
-        targetKind: 'CREATOR',
-        targetId: creatorId,
-        decision: 'LIKE',
-        campaignId: { not: null },
-        deletedAt: null,
-      },
-      select: { campaignId: true },
-    });
-    return new Set(rows.flatMap((r) => (r.campaignId ? [r.campaignId] : [])));
   }
 
   // 이 크리에이터의 오퍼 전부(상태 판단용). 열렸는지·기한이 지났는지는 시각이 필요해서 순수 규칙(candidate-rules)이 가린다.

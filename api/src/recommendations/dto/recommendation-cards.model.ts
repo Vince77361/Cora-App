@@ -12,7 +12,7 @@ export const MATCH_REASONS = [
   'TRIAL',
 ] as const;
 
-// 카드를 눌러 상세를 읽는 5번 계획의 응답도 같은 이유 목록을 쓴다.
+// 크리에이터 목록 카드의 옛 캠페인 칸이 쓰는 이유 목록.
 const REASONS_PROPERTY = {
   enum: MATCH_REASONS,
   enumName: 'MatchReason',
@@ -20,47 +20,7 @@ const REASONS_PROPERTY = {
   description: '크리에이터의 협업 원칙과 겹치는 규칙. 많을수록 잘 맞는다.',
 } as const;
 
-// 브랜드가 넘겨 보는 크리에이터 카드.
-export class CreatorCardModel {
-  @ApiProperty({ format: 'uuid' })
-  creatorId!: string;
-
-  @ApiProperty()
-  displayName!: string;
-
-  @ApiProperty({ type: String, nullable: true })
-  instagramHandle!: string | null;
-
-  @ApiProperty({ type: String, nullable: true, maxLength: 40 })
-  headline!: string | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  photoUrl!: string | null;
-
-  @ApiProperty({
-    type: [FeaturedPostModel],
-    description:
-      '대표 게시물(최대 4개, 차례대로). 없으면 빈 목록이고 이때 photoUrl이 프로필 사진이다.',
-  })
-  posts!: FeaturedPostModel[];
-
-  @ApiProperty({ enum: FeeBand, enumName: 'FeeBand' })
-  feeBand!: FeeBand;
-
-  @ApiProperty({ type: [String] })
-  tags!: string[];
-
-  @ApiProperty(REASONS_PROPERTY)
-  reasons!: MatchReason[];
-
-  @ApiProperty({
-    description:
-      '항상 false. 상대가 먼저 하트를 보냈는지는 미리 알려 주지 않고, 순서에만 쓴다.',
-  })
-  theyLikedMe!: boolean;
-}
-
-// 사장님이 넘겨 보는 크리에이터 카드(전체 둘러보기). 브랜드용 카드와 달리 협업 원칙이 없어도 만들어지고,
+// 사장님이 넘겨 보는 크리에이터 카드(전체 둘러보기). 협업 원칙이 없어도 만들어지고,
 // 희망 제작비와 잘 맞는 이유는 담지 않는다. 카드에는 대표 게시물이 1개 이상 있는 크리에이터만 나온다.
 export class StoreCreatorCardModel {
   @ApiProperty({ format: 'uuid' })
@@ -111,39 +71,6 @@ export class StoreCreatorCardModel {
   tags!: string[];
 }
 
-// 크리에이터가 넘겨 보는 브랜드 캠페인 카드. 캠페인의 예산은 담지 않는다.
-export class CampaignCardModel {
-  @ApiProperty({ enum: ['CAMPAIGN'] })
-  kind!: 'CAMPAIGN';
-
-  @ApiProperty({ format: 'uuid' })
-  campaignId!: string;
-
-  @ApiProperty()
-  brandName!: string;
-
-  @ApiProperty({ type: String, nullable: true })
-  brandTagline!: string | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  photoUrl!: string | null;
-
-  @ApiProperty()
-  headline!: string;
-
-  @ApiProperty({ type: 'integer' })
-  fee!: number;
-
-  @ApiProperty()
-  productProvided!: boolean;
-
-  @ApiProperty({ type: [String], maxItems: 2 })
-  tags!: string[];
-
-  @ApiProperty(REASONS_PROPERTY)
-  reasons!: MatchReason[];
-}
-
 // 크리에이터가 넘겨 보는 가게 카드.
 export class StoreCardModel {
   @ApiProperty({ enum: ['STORE'] })
@@ -172,9 +99,9 @@ export class StoreCardModel {
   rewardLine!: string;
 }
 
-// 크리에이터의 오늘 목록에 한 줄로 섞여 나오는 카드의 문서 모양. 응답은 kind가 CAMPAIGN이면 CampaignCardModel,
-// STORE이면 StoreCardModel과 같은 값이다. oneOf로 적으면 Dart 생성기가 두 모양을 필수 칸으로 합쳐 읽다가 깨지므로,
-// 칸을 모두 선택으로 합친 하나의 모양으로 적는다. 앱은 kind를 보고 그 종류의 칸만 읽는다.
+// 크리에이터의 오늘 목록 카드의 문서 모양. 응답은 늘 kind가 STORE이고 StoreCardModel과 같은 값이다.
+// 캠페인 칸(kind CAMPAIGN, "CAMPAIGN만" 칸)은 생성 클라이언트를 흔들지 않으려 모양에 남겨 두고 채우지 않는다.
+// oneOf로 적으면 Dart 생성기가 두 모양을 필수 칸으로 합쳐 읽다가 깨지므로, 칸을 모두 선택으로 합친 하나의 모양으로 적는다.
 export class CampaignListCardModel {
   @ApiProperty({
     enum: ['CAMPAIGN', 'STORE'],

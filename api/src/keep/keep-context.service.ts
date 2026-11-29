@@ -189,11 +189,12 @@ export class KeepContextService {
           kind: 'STORE',
           industry: myStore,
         }));
+      // 가시성 규칙은 보는 쪽의 종류를 가리지 않는다(업종과 차단만 본다).
       const asBrand =
         myBrand &&
         (await this.visibility.filterCreators(creatorIds, {
           userId: viewerId,
-          kind: 'BRAND',
+          kind: 'STORE',
           industry: myBrand.industry,
         }));
       for (const id of asStore ?? []) visibleCreators.add(`STORE:${id}`);

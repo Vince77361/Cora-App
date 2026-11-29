@@ -3,7 +3,6 @@ import { PassReason, Store, SwipeDecision } from '@prisma/client';
 import { FakeClock } from '../../test/support/fake-clock';
 import { FakeVisibility } from '../../test/support/fake-visibility';
 import { ApplicationsService } from '../applications/applications.service';
-import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { CreatorsService } from '../creators/creators.service';
 import { StoresService } from '../stores/stores.service';
 import { UsersService } from '../users/users.service';
@@ -19,7 +18,6 @@ const STORE_ID = '00000000-0000-4000-8000-0000000000aa';
 // 서비스 규칙만 보려고 메모리에 저장하는 손 구현. 유니크 인덱스와 잠금은 e2e와 db 시험이 확인한다.
 class FakeDiscoveryRepository extends DiscoveryRepository {
   readonly rows: SwipeDecision[] = [];
-  readonly matchesCreated: unknown[] = [];
   seq = 0;
 
   constructor() {
@@ -46,10 +44,6 @@ class FakeDiscoveryRepository extends DiscoveryRepository {
 
   findDecision(key: DecisionKey): Promise<SwipeDecision | null> {
     return Promise.resolve(this.rows.find((r) => this.same(r, key)) ?? null);
-  }
-
-  findDecisionById(id: string): Promise<SwipeDecision | null> {
-    return Promise.resolve(this.rows.find((r) => r.id === id) ?? null);
   }
 
   createDecision(
@@ -104,15 +98,6 @@ class FakeDiscoveryRepository extends DiscoveryRepository {
     row.passReason = reason;
     return Promise.resolve(true);
   }
-
-  findMatch(): Promise<null> {
-    return Promise.resolve(null);
-  }
-
-  createMatch(data: unknown): never {
-    this.matchesCreated.push(data);
-    throw new Error('사장님의 하트는 서로 관심(matches)을 만들지 않아요.');
-  }
 }
 
 const store = {
@@ -129,7 +114,6 @@ function build(options: { role?: string | null } = {}) {
   // 서로 관심 알림이 불린 크리에이터. 알림의 내용·중복 방지는 지원 서비스와 e2e가 확인한다.
   const mutualNotified: string[] = [];
   const notifyFails = { current: false };
-  const collaborationsCreated: unknown[] = [];
   const role = { current: options.role === undefined ? 'STORE' : options.role };
   const cardCopy = {
     current: {
@@ -143,8 +127,6 @@ function build(options: { role?: string | null } = {}) {
   const summaryExists = { current: true };
   const service = new DiscoveryService(
     { getRole: () => Promise.resolve(role.current) } as unknown as UsersService,
-    null as never,
-    null as never,
     {
       getSummary: () =>
         Promise.resolve(summaryExists.current ? { userId: CREATOR } : null),
@@ -154,15 +136,6 @@ function build(options: { role?: string | null } = {}) {
       requireMyStore: () => Promise.resolve(store),
     } as unknown as StoresService,
     visibility,
-    null as never,
-    null as never,
-    {
-      create: (data: unknown) => {
-        collaborationsCreated.push(data);
-        throw new Error('사장님의 하트는 협업을 만들지 않아요.');
-      },
-    } as unknown as CollaborationsRepository,
-    null as never,
     {
       listLiveCreatorIds: () => Promise.resolve(liveApplicants),
       notifyStoreMutual: (_store: Store, creatorId: string) => {
@@ -182,7 +155,6 @@ function build(options: { role?: string | null } = {}) {
     liveApplicants,
     mutualNotified,
     notifyFails,
-    collaborationsCreated,
     role,
     cardCopy,
     summaryExists,
@@ -273,17 +245,15 @@ describe('DiscoveryService for a store owner', () => {
     });
   });
 
+  // 서비스는 협업·서로 관심(matches) 저장소를 받지 않는다. DB에 아무것도 생기지 않는 것은 store-discovery e2e가 본다.
   it('creates no match or collaboration for a store heart', async () => {
-    const { service, repository, collaborationsCreated, liveApplicants } =
-      build();
+    const { service, liveApplicants } = build();
     // 크리에이터가 이미 지원해 있어도(서로 관심) 가게의 협업은 만들지 않는다.
     liveApplicants.add(CREATOR);
 
     const result = await service.decide(OWNER, heart);
 
     expect(result.matched).toBe(false);
-    expect(repository.matchesCreated).toEqual([]);
-    expect(collaborationsCreated).toEqual([]);
   });
 
   it('notifies once when a heart meets an existing application', async () => {
@@ -356,7 +326,8 @@ describe('DiscoveryService for a store owner', () => {
     });
   });
 
-  it('refuses a campaign target, a note and a proposal from a store', async () => {
+  // 조건 제안(proposal) 칸은 요청 모양에서 없어져 전역 ValidationPipe가 400으로 막는다(store-discovery e2e).
+  it('refuses a campaign target and a note from a store', async () => {
     const { service } = build();
 
     await expect(
@@ -364,12 +335,6 @@ describe('DiscoveryService for a store owner', () => {
     ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
     await expect(
       service.decide(OWNER, { ...heart, note: '같이 해요' }),
-    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
-    await expect(
-      service.decide(OWNER, {
-        ...heart,
-        proposal: { fee: 50000, productProvided: false },
-      }),
     ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 
@@ -441,7 +406,7 @@ describe('DiscoveryService for a store owner', () => {
 
   it('refuses a store decision from a creator or a user without a role', async () => {
     const creatorWorld = build({ role: 'CREATOR' });
-    // 크리에이터는 캠페인에만 결정할 수 있다.
+    // 크리에이터는 이 결정을 쓰지 않는다(가게 카드는 넘김 API로 넘긴다).
     await expect(
       creatorWorld.service.decide(OWNER, heart),
     ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
@@ -452,6 +417,49 @@ describe('DiscoveryService for a store owner', () => {
     });
     await expect(noRole.service.undoLast(OWNER)).rejects.toMatchObject({
       code: 'FORBIDDEN',
+    });
+  });
+
+  it('rejects a creator decision on a campaign card', async () => {
+    const { service, repository } = build({ role: 'CREATOR' });
+
+    await expect(
+      service.decide(CREATOR, {
+        targetKind: 'CAMPAIGN',
+        targetId: STORE_ID,
+        decision: 'LIKE',
+      }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    await expect(
+      service.setPassReason(CREATOR, {
+        targetKind: 'CAMPAIGN',
+        targetId: STORE_ID,
+        reason: 'FEE',
+      }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    expect(repository.rows).toEqual([]);
+  });
+
+  it('tells a user without a role that only store owners and creators may decide', async () => {
+    const { service } = build({ role: null });
+
+    await expect(service.decide(OWNER, heart)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: '사장님, 크리에이터 계정만 하트를 보낼 수 있어요.',
+    });
+    await expect(
+      service.setPassReason(OWNER, {
+        targetKind: 'CREATOR',
+        targetId: CREATOR,
+        reason: 'FEE',
+      }),
+    ).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: '사장님, 크리에이터 계정만 쓸 수 있어요.',
+    });
+    await expect(service.undoLast(OWNER)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: '사장님, 크리에이터 계정만 쓸 수 있어요.',
     });
   });
 });

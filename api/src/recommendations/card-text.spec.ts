@@ -1,9 +1,4 @@
-import {
-  campaignTags,
-  principleTags,
-  storeHeadline,
-  storeRewardLine,
-} from './card-text';
+import { principleTags, storeHeadline, storeRewardLine } from './card-text';
 
 describe('principleTags', () => {
   const base = {
@@ -31,17 +26,6 @@ describe('principleTags', () => {
   it('leaves out the field when the list is empty', () => {
     expect(principleTags({ ...base, fields: [], faceOk: false })).toEqual([
       '얼굴출연없음',
-    ]);
-  });
-});
-
-describe('campaignTags', () => {
-  it('names what the campaign does not require, at most two', () => {
-    expect(campaignTags([])).toEqual([]);
-    expect(campaignTags(['FIXED_LINES'])).toEqual(['정해진대사없음']);
-    expect(campaignTags(['FACE', 'FIXED_LINES', 'SCRIPT_READING'])).toEqual([
-      '얼굴출연없음',
-      '정해진대사없음',
     ]);
   });
 });

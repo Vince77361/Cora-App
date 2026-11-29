@@ -13,12 +13,6 @@ import { CardDetailsService } from './card-details.service';
 const OWNER = '00000000-0000-4000-8000-000000000001';
 const CREATOR = '00000000-0000-4000-8000-000000000002';
 
-// 서비스가 건드리면 안 되는 의존성: 닿으면 던진다. 프로필 조회는 내 결정(넘김 등)을 읽지 않는다(설계 Ruling 18).
-function untouchable(): never {
-  throw new Error('프로필 조회가 읽으면 안 되는 의존성을 건드렸어요.');
-}
-const trap = new Proxy({}, { get: untouchable });
-
 const store = { id: 's1', ownerId: OWNER, industry: 'FOOD_CAFE' } as Store;
 
 function post(position: number): FeaturedPostModel {
@@ -87,13 +81,10 @@ function world(): World {
   } as unknown as PrinciplesService;
   const service = new CardDetailsService(
     users,
-    trap as never,
     stores,
-    trap as never,
     creators,
     principleService,
     visibility,
-    trap as never,
   );
   return { service, visibility, role, profiles, principles: found };
 }
@@ -239,7 +230,7 @@ describe('CardDetailsService.getCreatorProfile', () => {
   });
 
   it('ignores my pass decision', async () => {
-    // 결정 저장소(trap)를 건드리면 던지므로, 넘긴 크리에이터도 막힘 없이 읽히는 것이 곧 결정을 보지 않는다는 증거다.
+    // 프로필 조회는 내 결정(넘김 등)을 읽지 않는다(설계 Ruling 18): 서비스가 결정 저장소를 받지 않는다.
     const w = world();
 
     await expect(
