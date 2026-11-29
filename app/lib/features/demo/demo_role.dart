@@ -192,6 +192,8 @@ final Map<DemoRole, Map<String, String>> _redirects = {
     '${DemoPaths.metrics}>${DemoPaths.escrow}': DemoPaths.result,
     // 설정의 뒤로는 크리에이터의 프로필. 사장님은 홈으로.
     '${DemoPaths.settings}>${DemoPaths.profile}': DemoPaths.storeHome,
+    // A1 "등록 없이 먼저 둘러보기"는 크리에이터 발견(08)으로 간다(역할 없을 때). 사장님은 전처럼 홈.
+    '${DemoPaths.role}>${DemoPaths.creatorDiscover}': DemoPaths.storeHome,
   },
   DemoRole.creator: {
     // D2의 "가게 정보"는 사장님의 가게 페이지(A3). 크리에이터는 이 화면에 머문다.

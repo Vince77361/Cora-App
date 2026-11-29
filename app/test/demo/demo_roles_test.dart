@@ -409,7 +409,10 @@ void main() {
         // 소스에서 모은 링크가 실제로 화면별로 잡혔는지 몇 개를 짚어 본다.
         switch (role) {
           case null:
-            expect(reached['${DemoPaths.role}>Main.dc.html'], DemoPaths.role);
+            expect(
+              reached['${DemoPaths.role}>CreatorDiscover.dc.html'],
+              DemoPaths.creatorDiscover,
+            );
           case DemoRole.store:
             // 12(가게 판본)로 가는 사장님 링크: F3 `응답하기`, F8 `판본 3 보기`, D3 `제안 보기`·콘텐츠 카드(10 → 12).
             for (final from in [
@@ -505,6 +508,34 @@ void main() {
       expect(demoRedirectFallbacks, isEmpty);
     },
   );
+
+  testWidgets('A1 browse without a role lands on creator discover', (
+    tester,
+  ) async {
+    await start(tester, DemoPaths.role);
+    await tapText(tester, '등록 없이 먼저 둘러보기');
+    expect(path(), DemoPaths.creatorDiscover);
+    expect(stack(), [DemoPaths.creatorDiscover]);
+    expect(demoRole.value, isNull);
+    expect(demoRedirectFallbacks, isEmpty);
+  });
+
+  testWidgets('A1 browse with a role still goes to that role home', (
+    tester,
+  ) async {
+    for (final (role, home) in [
+      (DemoRole.store, DemoPaths.storeHome),
+      (DemoRole.creator, DemoPaths.creatorDiscover),
+    ]) {
+      demoRole.value = role;
+      await start(tester, DemoPaths.role);
+      await tapText(tester, '등록 없이 먼저 둘러보기');
+      expect(path(), home, reason: role.name);
+      expect(stack(), [home], reason: role.name);
+      expect(demoRole.value, role);
+    }
+    expect(demoRedirectFallbacks, isEmpty);
+  });
 
   testWidgets('demo A1 shows two cards with the advertiser copy', (
     tester,

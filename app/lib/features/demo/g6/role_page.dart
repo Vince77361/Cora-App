@@ -143,7 +143,10 @@ class _RolePageState extends State<RolePage> {
               const SizedBox(height: 6),
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => demoGo(context, 'Main.dc.html'),
+                // 캔버스는 지운 01(`Main`)로 가서 역할이 없으면 A1에 머물렀다. 소유자 결정(2026-11-29): 역할 없이
+                // 둘러보면 크리에이터 발견(08, 가게 짝 카드)으로 간다. 역할이 있으면 전처럼 그 역할의 홈이다(사장님은
+                // `demo_role.dart`의 되돌림 표가 홈으로 보낸다). 홈에 들어가는 것이라 쌓지 않고 새로 시작한다.
+                onTap: () => demoReset(context, 'CreatorDiscover.dc.html'),
                 child: Container(
                   height: 44,
                   alignment: Alignment.center,
