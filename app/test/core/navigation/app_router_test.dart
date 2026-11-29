@@ -772,7 +772,6 @@ void main() {
           '/collaborations/:id/retrospective',
           '/creator/interests',
           '/collaborations/:id/terms',
-          '/collaborations/:id/progress',
         ]),
       );
     });

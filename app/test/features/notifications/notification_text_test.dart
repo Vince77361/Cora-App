@@ -159,33 +159,21 @@ void main() {
       expect(locationFor('COLLABORATION', null, UserRole.creator), isNull);
     });
 
-    test('opens the contract screen for a creator only', () {
-      expect(
-        locationFor('CONTRACT', 'c-1', UserRole.creator),
-        AppRoutes.collaborationContract('c-1'),
-      );
-      expect(locationFor('CONTRACT', 'c-1', UserRole.store), isNull);
-      expect(locationFor('CONTRACT', null, UserRole.creator), isNull);
-      expect(locationFor('CONTRACT', '', UserRole.creator), isNull);
-    });
-
-    test('opens the guide for a creator and never crashes on an '
-        'unrouted kind', () {
-      expect(
-        locationFor('GUIDE', 'c-1', UserRole.creator),
-        AppRoutes.collaborationGuide('c-1'),
-      );
-      expect(locationFor('GUIDE', 'c-1', UserRole.store), isNull);
-      expect(locationFor('GUIDE', null, UserRole.creator), isNull);
-      expect(locationFor('GUIDE', '', UserRole.creator), isNull);
-      // 초안 검토(14): 서버는 판본 id를 주고(판본에는 협업 id가 없다), 브랜드와 크리에이터가 판본 id만으로 연다.
-      expect(
-        locationFor('DRAFT_REVIEW', 'v-1', UserRole.creator),
-        '/drafts/v-1',
-      );
-      expect(locationFor('DRAFT_REVIEW', 'v-1', UserRole.store), isNull);
-      expect(locationFor('DRAFT_REVIEW', null, UserRole.creator), isNull);
-      expect(locationFor('DRAFT_REVIEW', '', UserRole.creator), isNull);
+    test('CONTRACT, GUIDE, DRAFT_REVIEW and TERMS notifications have no '
+        'destination for any role', () {
+      // 브랜드 계약의 화면(계약, 기획 가이드, 초안 검토, 조건)은 광고주 통합 1로 없어졌다. 옛 알림은 눌러도
+      // 읽음으로만 바뀐다(설계 6.3.1).
+      for (final kind in ['CONTRACT', 'GUIDE', 'DRAFT_REVIEW', 'TERMS']) {
+        for (final role in UserRole.values) {
+          for (final id in ['c-1', null, '']) {
+            expect(
+              locationFor(kind, id, role),
+              isNull,
+              reason: '$kind $role $id',
+            );
+          }
+        }
+      }
     });
 
     test('opens the conversation for every role', () {

@@ -203,15 +203,6 @@ void main() {
     expect(locationFor('MATCH', 'col-1', UserRole.store), isNull);
   });
 
-  test('a terms notification goes to the terms screen of the creator', () {
-    expect(
-      locationFor('TERMS', 'col-1', UserRole.creator),
-      '/collaborations/col-1/terms',
-    );
-    expect(locationFor('TERMS', null, UserRole.creator), isNull);
-    expect(locationFor('TERMS', 'col-1', UserRole.store), isNull);
-  });
-
   test('a settlement notification goes to the store seven day result', () {
     expect(
       locationFor('STORE_RESULT', 'c-3', UserRole.store),

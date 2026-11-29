@@ -16,7 +16,6 @@ const sampleServerConfig = ServerConfig(
     ),
     fixedCash: FixedCashLimits(
       storeMax: 1000000,
-      brandMax: 10000000,
       step: 10000,
       presets: [0, 30000, 50000, 100000],
     ),
@@ -31,7 +30,7 @@ const sampleServerConfig = ServerConfig(
     usageRightsDefault: UsageRights.storeRepost3m,
     countingDays: 7,
   ),
-  feeRates: FeeRates(storeOffer: 10, brandContract: 10, bid: 10),
+  feeRates: FeeRates(storeOffer: 10, bid: 10),
   collaborationDisclaimer: sampleDisclaimer,
 );
 

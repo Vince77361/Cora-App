@@ -21,9 +21,8 @@ import '../view_report_text.dart';
 import '../viewmodels/view_report_view_model.dart';
 import '../widgets/dispute_sheet.dart';
 
-/// 이 화면을 여는 쪽. 뒤로 갈 곳이 다르다. [owner]는 가게 사장님, [brand]는 브랜드 계약의 브랜드다.
-/// 크리에이터는 가게 오퍼와 브랜드 계약 둘 다 이 길로 열므로 문구는 응답의 협업 종류(`brandContract`)로 고른다.
-enum ViewReportViewer { creator, owner, brand }
+/// 이 화면을 여는 쪽. 뒤로 갈 곳이 다르다. [owner]는 가게 사장님이다.
+enum ViewReportViewer { creator, owner }
 
 /// F4 성과 확인(NMetrics / DarkNMetrics). 조회수 집계 결과와 보상 계산을 보이고, 맡기는 쪽은 `자료
 /// 확인했어요`, 양쪽은 `이의 제기`를 누른다. 자료가 확인되기 전에는 돈이 그대로 보관된다. 머리의 "안"
@@ -48,11 +47,6 @@ class ViewReportPage extends ConsumerStatefulWidget {
   static const cap = '1인 상한';
   static const fixedCash = '고정 현금';
   static const refund = '사장님께 환불';
-
-  /// 브랜드 계약으로 열 때의 문구(2026-11-12 소유자 결정): 환불을 받는 쪽은 브랜드, 고정 현금 줄의 이름은
-  /// `제작비`다. 나머지는 캔버스 그대로다.
-  static const brandRefund = '브랜드에 환불';
-  static const brandFixedCash = '제작비';
   static const payout = '크리에이터 지급 예정';
   static const countingPlaceholder = '집계가 끝나면 계산해요.';
   static const guide =
@@ -76,29 +70,16 @@ class _ViewReportPageState extends ConsumerState<ViewReportPage> {
       ref.read(viewReportViewModelProvider(widget.collaborationId).notifier);
 
   void _leave() {
-    // 응답을 아직 못 읽었으면 길로 정한다(브랜드만 확실히 브랜드 계약이다).
-    final brandContract =
-        ref
-            .read(viewReportViewModelProvider(widget.collaborationId))
-            .value
-            ?.report
-            .brandContract ??
-        widget.viewer == ViewReportViewer.brand;
     if (context.canPop()) {
       context.pop();
     } else {
       context.go(switch (widget.viewer) {
-        // 브랜드 계약은 브랜드와 크리에이터가 진행 화면(07)을 함께 쓴다.
-        ViewReportViewer.brand => AppRoutes.collaborationProgress(
-          widget.collaborationId,
-        ),
         ViewReportViewer.owner => AppRoutes.storeCollaboration(
           widget.collaborationId,
         ),
-        ViewReportViewer.creator =>
-          brandContract
-              ? AppRoutes.collaborationProgress(widget.collaborationId)
-              : AppRoutes.creatorCollaboration(widget.collaborationId),
+        ViewReportViewer.creator => AppRoutes.creatorCollaboration(
+          widget.collaborationId,
+        ),
       });
     }
   }
@@ -151,7 +132,6 @@ class _ViewReportPageState extends ConsumerState<ViewReportPage> {
                   padding: const EdgeInsets.only(bottom: 16),
                   child: _Content(
                     report: value.report,
-                    brandContract: value.report.brandContract,
                     onOpenPost: () => _openPost(value.report),
                   ),
                 ),
@@ -189,14 +169,9 @@ class _ViewReportPageState extends ConsumerState<ViewReportPage> {
 }
 
 class _Content extends StatelessWidget {
-  const _Content({
-    required this.report,
-    required this.brandContract,
-    required this.onOpenPost,
-  });
+  const _Content({required this.report, required this.onOpenPost});
 
   final ViewReport report;
-  final bool brandContract;
   final VoidCallback onOpenPost;
 
   @override
@@ -214,11 +189,7 @@ class _Content extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
           child: calc == null
               ? const _CountingBox()
-              : _CalcBox(
-                  calc: calc,
-                  views: report.views,
-                  brandContract: brandContract,
-                ),
+              : _CalcBox(calc: calc, views: report.views),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 10, 24, 0),
@@ -365,17 +336,10 @@ class _StatusBadge extends StatelessWidget {
 
 /// 보상 계산 상자(캔버스 둘째 `section`): 모서리 26, 안쪽 14/18/6, `surface`.
 class _CalcBox extends StatelessWidget {
-  const _CalcBox({
-    required this.calc,
-    required this.views,
-    required this.brandContract,
-  });
+  const _CalcBox({required this.calc, required this.views});
 
   final ViewReportCalc calc;
   final int? views;
-
-  /// 브랜드 계약이면 `제작비`·`브랜드에 환불`로 보인다.
-  final bool brandContract;
 
   @override
   Widget build(BuildContext context) {
@@ -408,15 +372,11 @@ class _CalcBox extends StatelessWidget {
             _KeyValueRow(term: ViewReportPage.cap, value: capLine(calc)),
             if (calc.fixedCash > 0)
               _KeyValueRow(
-                term: brandContract
-                    ? ViewReportPage.brandFixedCash
-                    : ViewReportPage.fixedCash,
+                term: ViewReportPage.fixedCash,
                 value: wonExact(calc.fixedCash),
               ),
             _KeyValueRow(
-              term: brandContract
-                  ? ViewReportPage.brandRefund
-                  : ViewReportPage.refund,
+              term: ViewReportPage.refund,
               value: wonExact(calc.refund),
             ),
             _KeyValueRow(

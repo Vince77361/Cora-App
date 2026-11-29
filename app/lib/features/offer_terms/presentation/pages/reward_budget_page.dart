@@ -16,7 +16,6 @@ import '../../../server_config/domain/server_config.dart';
 import '../../../server_config/presentation/viewmodels/server_config_view_model.dart';
 import '../../domain/offer_terms.dart';
 import '../../domain/proposal_draft.dart';
-import '../brand_proposal_copy.dart';
 import '../offer_terms_text.dart';
 import '../viewmodels/proposal_draft_view_model.dart';
 import '../widgets/benefit_edit_sheet.dart';
@@ -71,7 +70,6 @@ class RewardBudgetPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final config = ref.watch(serverConfigViewModelProvider);
     final draft = ref.watch(proposalDraftViewModelProvider(target));
-    final brand = target is BrandProposalTarget;
     final Widget body;
     if (config.value != null && draft.value != null) {
       body = _Body(
@@ -101,8 +99,8 @@ class RewardBudgetPage extends ConsumerWidget {
           children: [
             CoraStepHeader(
               pageLabel: pageLabel,
-              step: brand ? BrandProposalCopy.budgetStep : step,
-              total: brand ? BrandProposalCopy.totalSteps : totalSteps,
+              step: step,
+              total: totalSteps,
               onBack: () => Navigator.of(context).maybePop(),
             ),
             Expanded(child: body),
@@ -171,9 +169,7 @@ class _Body extends ConsumerWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        target is BrandProposalTarget
-                            ? BrandProposalCopy.description
-                            : RewardBudgetPage.description,
+                        RewardBudgetPage.description,
                         style: CoraTextStyles.bodySmall.copyWith(
                           color: c.textSecondary,
                         ),
@@ -225,13 +221,9 @@ class _Body extends ConsumerWidget {
 /// 보상 세 요소(제공 혜택, 고정 현금, 조회수 수당)를 고치는 카드 셋. F1과 크리에이터 역제안(F6)의
 /// `희망 보상` 시트가 함께 쓴다. 고르는 값은 [target]의 [proposalDraftViewModelProvider]에 바로 반영된다.
 class RewardEditor extends ConsumerWidget {
-  const RewardEditor({super.key, required this.target, this.countingDays});
+  const RewardEditor({super.key, required this.target});
 
   final ProposalTarget target;
-
-  /// `측정 기간`에 보일 일수. 주지 않으면 서버 설정의 기본(가게 오퍼는 7일)이다. 브랜드 계약의 수정 제안은 지급 조건과 같은
-  /// 일수를 준다. 초안 provider의 키([target])에 넣으면 바꿀 때마다 고르던 값이 새로 시작해서 따로 받는다.
-  final int? countingDays;
 
   ProposalDraftViewModel _vm(WidgetRef ref) =>
       ref.read(proposalDraftViewModelProvider(target).notifier);
@@ -261,11 +253,9 @@ class RewardEditor extends ConsumerWidget {
     final amount = await showFixedCashSheet(
       context,
       initial: terms.reward.fixedCash,
-      max: target is BrandProposalTarget ? limits.brandMax : limits.storeMax,
+      max: limits.storeMax,
       step: limits.step,
-      name: target is BrandProposalTarget
-          ? BrandProposalCopy.fixedCashLabel
-          : FixedCashSheet.title,
+      name: FixedCashSheet.title,
     );
     if (amount == null) return;
     _vm(ref).setFixedCash(amount);
@@ -309,34 +299,19 @@ class RewardEditor extends ConsumerWidget {
     final terms = ref.watch(proposalDraftViewModelProvider(target)).value;
     if (config == null || terms == null) return const SizedBox.shrink();
     final reward = terms.reward;
-    final presets = config.reward.fixedCash.presets;
-    final brand = target is BrandProposalTarget;
-    final pills = brand
-        ? [
-            for (final amount in BrandProposalTarget.fixedCashPresets)
-              if (amount <= config.reward.fixedCash.brandMax) amount,
-          ]
-        : presets;
+    final pills = config.reward.fixedCash.presets;
     final customCash =
         reward.fixedCash != 0 && !pills.contains(reward.fixedCash);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        if (brand)
-          _ProductCard(
-            provided: reward.voucher != null,
-            onToggle: () => _vm(ref).setProductProvided(reward.voucher == null),
-          )
-        else
-          _BenefitCard(
-            voucher: reward.voucher,
-            onTap: () => _editBenefit(context, ref, terms, config),
-          ),
+        _BenefitCard(
+          voucher: reward.voucher,
+          onTap: () => _editBenefit(context, ref, terms, config),
+        ),
         _FixedCashCard(
-          label: brand
-              ? BrandProposalCopy.fixedCashLabel
-              : RewardBudgetPage.fixedCashLabel,
+          label: RewardBudgetPage.fixedCashLabel,
           selected: reward.fixedCash,
           presets: pills,
           custom: customCash,
@@ -344,15 +319,11 @@ class RewardEditor extends ConsumerWidget {
           onCustom: () => _customCash(context, ref, terms, config),
         ),
         _ViewPayCard(
-          label: brand
-              ? BrandProposalCopy.viewPayLabel
-              : RewardBudgetPage.viewPayLabel,
-          hint: brand
-              ? BrandProposalCopy.viewPayHint
-              : RewardBudgetPage.viewPayHint,
+          label: RewardBudgetPage.viewPayLabel,
+          hint: RewardBudgetPage.viewPayHint,
           viewPay: reward.viewPay,
           allowed: terms.viewPayAllowed,
-          countingDays: countingDays ?? config.reward.countingDays,
+          countingDays: config.reward.countingDays,
           onToggle: _vm(ref).setViewPayEnabled,
           onRate: () => _pickRate(context, ref, terms, config),
           onCap: () => _pickCap(context, ref, terms, config),
@@ -434,76 +405,6 @@ class _BenefitCard extends StatelessWidget {
                     color: c.text,
                   ),
                 ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 브랜드의 `혜택` 카드: 제품 제공을 켜고 끈다(식사권의 이름·금액·인원은 없다). 카드 전체를 누른다.
-class _ProductCard extends StatelessWidget {
-  const _ProductCard({required this.provided, required this.onToggle});
-
-  final bool provided;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final value = provided
-        ? BrandProposalCopy.benefitOn
-        : BrandProposalCopy.benefitOff;
-    return Semantics(
-      container: true,
-      toggled: provided,
-      label:
-          '${BrandProposalCopy.benefitLabel}, $value, ${BrandProposalCopy.benefitHint}',
-      onTap: onToggle,
-      child: ExcludeSemantics(
-        child: CoraPressable(
-          onTap: onToggle,
-          child: _Card(
-            child: Row(
-              spacing: 12,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            BrandProposalCopy.benefitLabel,
-                            style: CoraTextStyles.meta.copyWith(
-                              color: c.textSecondary,
-                            ),
-                          ),
-                          Flexible(
-                            child: Text(
-                              BrandProposalCopy.benefitHint,
-                              style: CoraTextStyles.fieldLabel.copyWith(
-                                color: c.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        value,
-                        style: CoraTextStyles.bodyLarge.copyWith(
-                          fontSize: 17,
-                          color: c.text,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                _SwitchGraphic(on: provided),
               ],
             ),
           ),

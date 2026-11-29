@@ -1,4 +1,5 @@
 import 'package:cora/core/navigation/app_routes.dart';
+import 'package:cora/core/ui/cora_list_row.dart';
 import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -62,9 +63,9 @@ void main() {
   });
 
   testWidgets(
-    'the collaboration tab mixes store and brand collaborations for a '
-    'creator',
+    'in-progress tab hides brand contract collaborations from the server',
     (tester) async {
+      // 서버는 통합 2 전까지 브랜드 협업을 계속 내려 준다. 앱은 읽는 쪽에서 가게 오퍼 줄만 남긴다.
       final collaborations = FakeCollaborationRepository(
         active: [
           collaboration(),
@@ -73,89 +74,66 @@ void main() {
             id: 'b0b0b0b0-0000-0000-0000-000000000009',
             storeName: '느린결',
             stage: CollaborationStage.other,
-            nextAction: CollaborationNextAction.respondTerms,
-          ),
-          collaboration(
-            kind: CollaborationKind.brandContract,
-            id: 'b0b0b0b0-0000-0000-0000-000000000011',
-            storeName: '아침 공방',
-            stage: CollaborationStage.other,
-            brandProgress: const BrandProgress(doneCount: 2, current: 3),
-          ),
-        ],
-        done: [
-          collaboration(
-            kind: CollaborationKind.brandContract,
-            id: 'b0b0b0b0-0000-0000-0000-000000000010',
-            storeName: '새벽 로스터스',
-            stage: CollaborationStage.settled,
-            payoutStatus: PayoutStatus.needsAccount,
           ),
         ],
       );
       await _openActiveTab(tester, collaborations);
 
-      // 가게 협업과 브랜드 협업이 한 목록에 있다.
+      expect(find.byType(CoraListRow), findsOneWidget);
       expect(find.text('한그릇 라멘'), findsOneWidget);
       expect(find.text('방문하고 촬영해 주세요 · 11월 23일까지'), findsOneWidget);
-      expect(find.text('느린결'), findsOneWidget);
-      expect(find.text('받은 제안 확인하고 응답하기'), findsOneWidget);
-      expect(find.text('아침 공방'), findsOneWidget);
-      expect(find.text('2 / 6 완료'), findsOneWidget);
-      // 끝난 브랜드 협업의 지급 줄은 이 계획이 다루지 않는다(가게 협업만).
-      expect(find.text('새벽 로스터스'), findsNothing);
+      expect(find.text('느린결'), findsNothing);
+      expect(tester.takeException(), isNull);
     },
   );
 
-  testWidgets('a brand collaboration row opens the progress screen, never the '
-      'store collaboration screen', (tester) async {
-    const id = 'b0b0b0b0-0000-0000-0000-000000000009';
-    final collaborations = FakeCollaborationRepository(
-      active: [
-        collaboration(
-          kind: CollaborationKind.brandContract,
-          id: id,
-          storeName: '느린결',
-          stage: CollaborationStage.other,
-          brandProgress: const BrandProgress(doneCount: 2, current: 3),
-          securedAmount: 350000,
-        ),
-      ],
-    );
-    await _openActiveTab(tester, collaborations);
-
-    await tester.tap(find.text('느린결'));
-    await tester.pumpAndSettle();
-
-    expect(topPath(tester), AppRoutes.collaborationProgress(id));
-    expect(find.text('콘텐츠 방향을 함께 잡아요.'), findsOneWidget);
-    expect(find.text('350,000원'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the creator collaboration screen sends a brand collaboration id '
-      'to the progress screen', (tester) async {
-    const id = 'b0b0b0b0-0000-0000-0000-000000000009';
-    await pumpCollaboration(
-      tester,
-      repo: FakeCollaborationRepository(
+  testWidgets(
+    'in-progress tab shows the empty message when only brand collaborations '
+    'arrive',
+    (tester) async {
+      final collaborations = FakeCollaborationRepository(
         active: [
           collaboration(
             kind: CollaborationKind.brandContract,
-            id: id,
+            id: 'b0b0b0b0-0000-0000-0000-000000000009',
             storeName: '느린결',
             stage: CollaborationStage.other,
-            brandProgress: const BrandProgress(doneCount: 2, current: 3),
           ),
         ],
-      ),
-      id: id,
-    );
+      );
+      await _openActiveTab(tester, collaborations);
 
-    expect(topPath(tester), AppRoutes.collaborationProgress(id));
-    expect(find.text('2 / 6 완료'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.text('느린결'), findsNothing);
+      expect(find.text('아직 진행 중인 협업이 없어요.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a brand collaboration id opened on A7 shows the error state, not a '
+    'redirect',
+    (tester) async {
+      const id = 'b0b0b0b0-0000-0000-0000-000000000009';
+      await pumpCollaboration(
+        tester,
+        repo: FakeCollaborationRepository(
+          active: [
+            collaboration(
+              kind: CollaborationKind.brandContract,
+              id: id,
+              storeName: '느린결',
+              stage: CollaborationStage.other,
+            ),
+          ],
+        ),
+        id: id,
+      );
+
+      expect(topPath(tester), AppRoutes.creatorCollaboration(id));
+      expect(find.text('협업을 불러오지 못했어요.'), findsOneWidget);
+      expect(find.text('느린결 협업'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('opens the collaboration screen from a row', (tester) async {
     final collaborations = FakeCollaborationRepository(

@@ -20,9 +20,6 @@ import '../../../server_config/presentation/viewmodels/server_config_view_model.
 import '../../../store_onboarding/presentation/viewmodels/my_store_view_model.dart';
 import '../../domain/offer_terms.dart';
 import '../../domain/proposal_draft.dart';
-import '../../../negotiation/presentation/terms_text.dart'
-    show compareUsageLabel;
-import '../brand_proposal_copy.dart';
 import '../offer_terms_text.dart';
 import '../viewmodels/proposal_draft_view_model.dart';
 import '../widgets/delivery_date_sheet.dart';
@@ -153,11 +150,8 @@ class _ReviewSendPageState extends ConsumerState<ReviewSendPage> {
     final readsViewsByInstagram =
         terms.format == ContentFormat.reels ||
         terms.format == ContentFormat.cardNews;
-    final target = widget.target;
-    // 크리에이터가 내는 제안: 역제안(F6)과 서로 관심 뒤에 크리에이터가 먼저 내는 브랜드 계약 판본.
-    final byCreator =
-        target is CounterTarget ||
-        (target is BrandProposalTarget && !target.proposedByBrand);
+    // 크리에이터가 내는 제안은 역제안(F6)이다.
+    final byCreator = widget.target is CounterTarget;
     if (!byCreator || terms.reward.viewPay == null || !readsViewsByInstagram) {
       return false;
     }
@@ -174,8 +168,6 @@ class _ReviewSendPageState extends ConsumerState<ReviewSendPage> {
   String? _storeName() {
     final target = widget.target;
     if (target is CounterTarget) return target.storeName;
-    // 브랜드의 제안은 가게를 읽지 않는다(브랜드에는 가게가 없다).
-    if (target is BrandProposalTarget) return target.recruitLine;
     return ref.watch(myStoreViewModelProvider.select((s) => s.value?.name));
   }
 
@@ -184,7 +176,6 @@ class _ReviewSendPageState extends ConsumerState<ReviewSendPage> {
     NewOfferTarget(:final creatorName) => creatorName,
     ReplyTarget(:final counterpartName) => counterpartName,
     CounterTarget(:final storeName) => storeName,
-    BrandProposalTarget(:final recipientName) => recipientName,
   };
 
   @override
@@ -230,12 +221,8 @@ class _ReviewSendPageState extends ConsumerState<ReviewSendPage> {
           children: [
             CoraStepHeader(
               pageLabel: ReviewSendPage.pageLabel,
-              step: target is BrandProposalTarget
-                  ? BrandProposalCopy.reviewStep
-                  : ReviewSendPage.step,
-              total: target is BrandProposalTarget
-                  ? BrandProposalCopy.totalSteps
-                  : ReviewSendPage.totalSteps,
+              step: ReviewSendPage.step,
+              total: ReviewSendPage.totalSteps,
               onBack: _sending ? null : () => Navigator.of(context).maybePop(),
             ),
             Expanded(child: body),
@@ -282,8 +269,6 @@ class _Body extends StatelessWidget {
   final VoidCallback onConnect;
 
   bool get _recruit => target is RecruitTarget;
-  BrandProposalTarget? get _brand =>
-      target is BrandProposalTarget ? target as BrandProposalTarget : null;
 
   @override
   Widget build(BuildContext context) {
@@ -291,95 +276,56 @@ class _Body extends StatelessWidget {
     final reward = terms.reward;
     final bottom = math.max(32.0, MediaQuery.viewPaddingOf(context).bottom);
     final burden = reward.maxCashBurden;
-    final brand = _brand;
-    final rows = brand != null
-        ? <TermsRow>[
-            TermsRow(label: ReviewSendPage.recruitLabel, value: storeName),
-            TermsRow(
-              label: ReviewSendPage.deliverableLabel,
-              value: '${formatLabel(terms.format)} ${terms.pieces}편',
-            ),
-            TermsRow(
-              label: BrandProposalCopy.reviewBenefitLabel,
-              value: reward.voucher == null
-                  ? BrandProposalCopy.benefitOff
-                  : BrandProposalCopy.benefitOn,
-            ),
-            TermsRow(
-              label: BrandProposalCopy.reviewFixedCashLabel,
-              value: fixedCashLabel(reward.fixedCash),
-            ),
-            TermsRow(
-              label: BrandProposalCopy.reviewViewPayLabel,
-              value: reward.viewPay == null
-                  ? ReviewSendPage.none
-                  : brandViewPayLine(reward.viewPay!),
-            ),
-            // 사용권은 그 판본의 값이라 고치지 못한다(줄을 눌러도 열리지 않는다).
-            TermsRow(
-              label: ReviewSendPage.usageRightsLabel,
-              value: compareUsageLabel(brand.usageRights),
-            ),
-            TermsRow(
-              label: ReviewSendPage.burdenLabel,
-              value: wonExact(burden),
-              bold: true,
-            ),
-          ]
-        : <TermsRow>[
-            TermsRow(label: ReviewSendPage.recruitLabel, value: storeName),
-            TermsRow(
-              label: ReviewSendPage.deliverableLabel,
-              value: deliverableLine(terms.format, terms.pieces),
-            ),
-            TermsRow(
-              label: ReviewSendPage.benefitLabel,
-              value: reward.voucher == null
-                  ? ReviewSendPage.none
-                  : benefitLine(reward.voucher!),
-            ),
-            TermsRow(
-              label: ReviewSendPage.fixedCashLabel,
-              value: reward.fixedCash == 0
-                  ? ReviewSendPage.none
-                  : fixedCashLabel(reward.fixedCash),
-            ),
-            TermsRow(
-              label: ReviewSendPage.viewPayLabel,
-              value: reward.viewPay == null
-                  ? ReviewSendPage.none
-                  : viewPayLine(reward.viewPay!),
-            ),
-            TermsRow(
-              label: ReviewSendPage.usageRightsLabel,
-              value: usageRightsLabel(terms.usageRights),
-              onTap: onPickUsageRights,
-            ),
-            // 판본마다 정하는 값이라 모집 조건(공개 모집)에는 없다.
-            if (!_recruit)
-              TermsRow(
-                label: ReviewSendPage.deliveryLabel,
-                value: deliveryDateLabel(terms.deliveryDueDate),
-                onTap: onPickDeliveryDate,
-              ),
-            TermsRow(
-              label: ReviewSendPage.burdenLabel,
-              value: wonExact(burden),
-              bold: true,
-            ),
-          ];
+    final rows = <TermsRow>[
+      TermsRow(label: ReviewSendPage.recruitLabel, value: storeName),
+      TermsRow(
+        label: ReviewSendPage.deliverableLabel,
+        value: deliverableLine(terms.format, terms.pieces),
+      ),
+      TermsRow(
+        label: ReviewSendPage.benefitLabel,
+        value: reward.voucher == null
+            ? ReviewSendPage.none
+            : benefitLine(reward.voucher!),
+      ),
+      TermsRow(
+        label: ReviewSendPage.fixedCashLabel,
+        value: reward.fixedCash == 0
+            ? ReviewSendPage.none
+            : fixedCashLabel(reward.fixedCash),
+      ),
+      TermsRow(
+        label: ReviewSendPage.viewPayLabel,
+        value: reward.viewPay == null
+            ? ReviewSendPage.none
+            : viewPayLine(reward.viewPay!),
+      ),
+      TermsRow(
+        label: ReviewSendPage.usageRightsLabel,
+        value: usageRightsLabel(terms.usageRights),
+        onTap: onPickUsageRights,
+      ),
+      // 판본마다 정하는 값이라 모집 조건(공개 모집)에는 없다.
+      if (!_recruit)
+        TermsRow(
+          label: ReviewSendPage.deliveryLabel,
+          value: deliveryDateLabel(terms.deliveryDueDate),
+          onTap: onPickDeliveryDate,
+        ),
+      TermsRow(
+        label: ReviewSendPage.burdenLabel,
+        value: wonExact(burden),
+        bold: true,
+      ),
+    ];
     final notice = _recruit
         ? ReviewSendPage.openCallNotice
         : ReviewSendPage.notice(
             version: target.versionNumber,
             maxCashBurden: burden,
-            feeRate: brand != null
-                ? config.feeRates.brandContract
-                : config.feeRates.storeOffer,
+            feeRate: config.feeRates.storeOffer,
             // 이용료는 맡기는 쪽이 낸다: 크리에이터가 내는 제안에는 이용료 문장이 없다.
-            showFee: brand != null
-                ? brand.proposedByBrand
-                : target is! CounterTarget,
+            showFee: target is! CounterTarget,
           );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -422,8 +368,7 @@ class _Body extends StatelessWidget {
                   ),
                 ),
                 // 협업 면책 한 줄(설계 2026-11-25 7.1). 서버 문구를 그대로 쓰고, 비어 있으면 줄이 없다.
-                // 문구가 가게 협업(가게와 크리에이터, 방문·체험) 이야기라 브랜드 제안에는 두지 않는다.
-                if (brand == null && config.collaborationDisclaimer.isNotEmpty)
+                if (config.collaborationDisclaimer.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
                     child: FinePrintNotice(config.collaborationDisclaimer),

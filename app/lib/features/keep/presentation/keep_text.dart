@@ -83,7 +83,6 @@ abstract final class KeepTexts {
   static const feeLabel = '희망 제작비';
   static const noValue = '아직 없어요';
   static const makeGreeting = '재협업 메시지 만들기';
-  static const viewContract = '계약 보기';
 
   /// 캔버스 밖.
   static const closedConversation = '대화가 종료된 상대예요.';

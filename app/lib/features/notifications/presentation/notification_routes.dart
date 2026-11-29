@@ -44,21 +44,10 @@ String? locationFor(String targetKind, String? targetId, UserRole role) {
         UserRole.store => AppRoutes.storeCollaboration(id),
         UserRole.creator => AppRoutes.creatorCollaboration(id),
       };
-    case 'CONTRACT':
-      // 크리에이터가 동의했다, 계약이 체결됐다. 서버는 협업 id를 주고, 브랜드와 크리에이터가 계약 화면(D4)을 연다.
-      if (id == null) return null;
-      return role == UserRole.store
-          ? null
-          : AppRoutes.collaborationContract(id);
-    case 'GUIDE':
-      // 기획 가이드(13): 검토 요청이 왔다, 방향 수정 요청이 왔다. 서버는 협업 id를 주고, 브랜드와 크리에이터가 연다.
-      if (id == null) return null;
-      return role == UserRole.store ? null : AppRoutes.collaborationGuide(id);
-    case 'DRAFT_REVIEW':
-      // 초안 검토(14): 초안이 올라왔다, 댓글이 달렸다, 승인됐다, 수정이 허용됐다. 서버는 판본 id를 준다. 브랜드와 크리에이터가
-      // 판본 id만으로 열고, 화면이 판본이 알려 주는 협업 id로 협업 현황을 읽는다.
-      if (id == null) return null;
-      return role == UserRole.store ? null : AppRoutes.draftReview(id);
+    case 'CONTRACT' || 'GUIDE' || 'DRAFT_REVIEW' || 'TERMS':
+      // 브랜드 계약의 계약(D4), 기획 가이드(13), 초안 검토(14), 조건(06) 알림. 그 화면들은 광고주 통합 1로 없어졌다.
+      // 옛 알림은 눌러도 읽음으로만 바뀐다(설계 6.3.1).
+      return null;
     case 'STORE_RESULT':
       // 정산이 끝난 협업의 7일 결과(G1). 서버는 협업 id를 준다.
       return id == null || role != UserRole.store
@@ -80,10 +69,6 @@ String? locationFor(String targetKind, String? targetId, UserRole role) {
     case 'MATCH':
       // 서로 관심(05)은 브랜드 캠페인에만 있었고 광고주 통합 1로 없어졌다. 옛 알림은 눌러도 읽음으로만 바뀐다.
       return null;
-    case 'TERMS':
-      // 협업의 조건 판본이 새로 왔거나 상대가 확인했다. 서버는 협업 id를 주고, 브랜드와 크리에이터가 06을 연다.
-      if (id == null) return null;
-      return role == UserRole.store ? null : AppRoutes.collaborationTerms(id);
     case 'CONVERSATION':
       // 새 메시지·메시지 요청 푸시. 서버는 방 id를 주고, 세 역할 모두 같은 대화방을 연다(요청이면 대화방이 11로 바꿔 연다).
       return id == null ? null : AppRoutes.chat(id);

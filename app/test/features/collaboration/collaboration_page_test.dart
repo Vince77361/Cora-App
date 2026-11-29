@@ -214,20 +214,23 @@ void main() {
     expect(voucherName.style!.fontSize, greaterThanOrEqualTo(32));
   });
 
-  testWidgets('the voucher screen of a brand collaboration opens 07 instead', (
-    tester,
-  ) async {
-    final brand = collaboration(
-      id: _id,
-      kind: CollaborationKind.brandContract,
-      brandProgress: const BrandProgress(doneCount: 2, current: 3),
-    );
-    await pumpCollaboration(tester, repo: _repo(brand), open: false);
-    routerOf(tester).push(AppRoutes.creatorVoucher(_id));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'the voucher screen of a brand collaboration shows the error state, not a '
+    'redirect',
+    (tester) async {
+      final brand = collaboration(
+        id: _id,
+        kind: CollaborationKind.brandContract,
+      );
+      await pumpCollaboration(tester, repo: _repo(brand), open: false);
+      routerOf(tester).push(AppRoutes.creatorVoucher(_id));
+      await tester.pumpAndSettle();
 
-    expect(topPath(tester), AppRoutes.collaborationProgress(_id));
-  });
+      expect(topPath(tester), AppRoutes.creatorVoucher(_id));
+      expect(find.text('협업을 불러오지 못했어요.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('does not show the voucher button without a voucher', (
     tester,

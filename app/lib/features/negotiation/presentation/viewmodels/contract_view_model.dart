@@ -15,7 +15,6 @@ import '../../../payment/presentation/viewmodels/payment_view_model.dart'
 import '../../domain/contract.dart';
 import '../../domain/negotiation_repository.dart';
 import '../contract_text.dart';
-import 'agreement_view_model.dart';
 import 'brand_collaborations_view_model.dart';
 import 'terms_view_model.dart';
 
@@ -514,9 +513,8 @@ class ContractViewModel extends AsyncNotifier<ContractState> {
     if (error is NegotiationRejected) await _refreshQuietly();
   }
 
-  /// 옛 판본 화면에서 12로 가기 전에 12와 06이 새 판본을 읽게 한다.
+  /// 옛 판본 화면에서 12로 가기 전에 06이 새 판본을 읽게 한다(12는 광고주 통합 1에서 먼저 지웠다).
   void refreshAgreement() {
-    ref.invalidate(agreementViewModelProvider(collaborationId));
     ref.invalidate(termsViewModelProvider(collaborationId));
   }
 

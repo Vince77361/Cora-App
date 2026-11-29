@@ -8,8 +8,6 @@ import '../../../core/network/api_error.dart';
 import '../../discovery/domain/discovery_card.dart' show MatchReason;
 import '../../offer_terms/data/offer_terms_from_wire.dart'
     show formatFromWire, formatToWire;
-import '../../proposals/domain/proposal.dart'
-    show BrandContractRow, ProposalEndKind, ProposalGroup;
 import '../../payment/domain/payment_quote.dart';
 import '../../payment/domain/payment_repository.dart' show PaymentMethod;
 import '../domain/brand_usage_rights.dart';
@@ -22,12 +20,10 @@ import 'terms_version_from_wire.dart';
 class ApiNegotiationRepository implements NegotiationRepository {
   ApiNegotiationRepository(api.ApiClient client)
     : _terms = api.TermsApi(client),
-      _inbox = api.ProposalInboxApi(client),
       _collaborations = api.CollaborationsApi(client),
       _contracts = api.ContractsApi(client);
 
   final api.TermsApi _terms;
-  final api.ProposalInboxApi _inbox;
   final api.CollaborationsApi _collaborations;
   final api.ContractsApi _contracts;
 
@@ -65,20 +61,6 @@ class ApiNegotiationRepository implements NegotiationRepository {
       rethrow;
     } catch (error) {
       _log('목록 읽기', error);
-      throw const NegotiationFailure();
-    }
-  }
-
-  @override
-  Future<List<BrandContractRow>> fetchProposalInbox() async {
-    try {
-      final rows = await _inbox.listTermsProposalInbox();
-      if (rows == null) throw const NegotiationFailure();
-      return [for (final m in rows) _inboxRow(m)];
-    } on NegotiationFailure {
-      rethrow;
-    } catch (error) {
-      _log('제안함 읽기', error);
       throw const NegotiationFailure();
     }
   }
@@ -296,34 +278,6 @@ class ApiNegotiationRepository implements NegotiationRepository {
     fee: m.fee,
     total: m.total,
   );
-
-  static BrandContractRow _inboxRow(api.ProposalInboxRowModel m) =>
-      BrandContractRow(
-        collaborationId: m.collaborationId,
-        name: m.counterpart.name,
-        photoUrl: m.counterpart.photoUrl,
-        group: switch (m.group) {
-          api.ProposalGroup.MY_TURN => ProposalGroup.myTurn,
-          api.ProposalGroup.WAITING => ProposalGroup.waiting,
-          _ => ProposalGroup.ended,
-        },
-        format: formatFromWire(m.format),
-        pieces: m.pieces,
-        version: m.version,
-        counter: m.counter,
-        endKind: switch (m.endKind) {
-          api.ProposalEndKind.AGREED => ProposalEndKind.agreed,
-          api.ProposalEndKind.ENDED => ProposalEndKind.ended,
-          _ => null,
-        },
-        myDropReason: switch (m.myDropReason) {
-          api.DropReasonChoice.SCHEDULE => DropReason.schedule,
-          api.DropReasonChoice.BUDGET => DropReason.budget,
-          api.DropReasonChoice.DIRECTION => DropReason.direction,
-          api.DropReasonChoice.OTHER => DropReason.other,
-          _ => null,
-        },
-      );
 
   static api.DropReasonChoice _dropReason(DropReason reason) =>
       switch (reason) {

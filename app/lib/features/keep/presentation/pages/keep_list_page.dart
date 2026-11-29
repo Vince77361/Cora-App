@@ -159,11 +159,6 @@ class _KeepListPageState extends ConsumerState<KeepListPage> {
                           busy: state.busyIds.contains(entry.id),
                           onEdit: () => _edit(entry),
                           onGreet: () => _greet(entry),
-                          onViewContract: () => context.push(
-                            AppRoutes.collaborationContract(
-                              entry.collaborationId,
-                            ),
-                          ),
                           onNextStep: () => _nextStep(entry),
                         ),
                       )
@@ -265,7 +260,6 @@ class _EntryCard extends StatelessWidget {
     required this.busy,
     required this.onEdit,
     required this.onGreet,
-    required this.onViewContract,
     required this.onNextStep,
   });
 
@@ -273,7 +267,6 @@ class _EntryCard extends StatelessWidget {
   final bool busy;
   final VoidCallback onEdit;
   final VoidCallback onGreet;
-  final VoidCallback onViewContract;
   final VoidCallback onNextStep;
 
   @override
@@ -372,15 +365,6 @@ class _EntryCard extends StatelessWidget {
                   style: canvasText(12, FontWeight.w400, c.textSecondary),
                 ),
               ),
-            if (entry.hasContract) ...[
-              const SizedBox(height: 8),
-              _RowButton(
-                label: KeepTexts.viewContract,
-                background: c.subtleAction,
-                foreground: c.onSubtleAction,
-                onTap: onViewContract,
-              ),
-            ],
             if (next != null) ...[
               const SizedBox(height: 8),
               _RowButton(

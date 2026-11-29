@@ -4,11 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/id/uuid_v4.dart';
 import '../../../../core/time/clock.dart';
-import '../../../../core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
 import '../../../auth/domain/current_user_provider.dart';
-import '../../../collaboration/domain/collaboration_repository.dart';
-import '../../../discovery/domain/discovery_repository.dart';
-import '../../../discovery/domain/discovery_target.dart';
 import '../../../negotiation/domain/negotiation_repository.dart';
 import '../../domain/chat_repository.dart';
 import '../../domain/conversation.dart';
@@ -585,38 +581,12 @@ class ChatThreadViewModel extends AsyncNotifier<ChatThreadState> {
     return null;
   }
 
-  /// `관심 보내기`(서로 관심 전, 크리에이터만). 캠페인 번호는 협업에서 읽어 4번의 관심으로 보낸다.
-  /// 서로 관심이 되면 머리를 다시 읽어 조건 요약으로 바꾼다.
+  /// `관심 보내기`(서로 관심 전, 크리에이터만). 관심을 보낼 캠페인 번호를 협업에서 읽었는데, 그 칸을 광고주 통합 1에서
+  /// 지웠다(브랜드 협업은 앱이 읽지 않는다). 메시지 요청 방과 이 버튼이 지워지기 전까지는 누르면 실패 안내만 보인다.
   Future<void> likeCampaign() async {
     final current = state.value;
     if (current == null || current.liking || current.likeSent) return;
-    state = AsyncData(current.copyWith(liking: true, clearNotice: true));
-    try {
-      // 관심 보내기는 브랜드 협업 방에만 있다. 협업이 없는 방이면 실패로 알린다.
-      final collaborationId = current.detail.collaborationId;
-      if (collaborationId == null) throw const DiscoveryFailure();
-      final collaboration = await ref
-          .read(collaborationRepositoryProvider)
-          .fetch(collaborationId);
-      final campaignId = collaboration.campaign?.id;
-      if (campaignId == null) throw const DiscoveryFailure();
-      final result = await ref
-          .read(discoveryRepositoryProvider)
-          .decide(DiscoveryTarget.campaign(campaignId), SwipeOutcome.like);
-      if (!ref.mounted) return;
-      if (result.matched) await _refreshDetail();
-      final latest = state.value;
-      if (!ref.mounted || latest == null) return;
-      state = AsyncData(latest.copyWith(liking: false, likeSent: true));
-      _refreshList();
-    } on CollaborationFailure {
-      _likeFailed();
-    } on DiscoveryFailure {
-      _likeFailed();
-    } on Exception {
-      // 예상 밖의 오류여도 알약이 계속 흐린 채 남지 않게 한다.
-      _likeFailed();
-    }
+    _likeFailed();
   }
 
   void _likeFailed() {

@@ -1,12 +1,10 @@
 import 'package:cora/core/navigation/app_routes.dart';
-import 'package:cora/core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
 import 'package:cora/features/chat/domain/chat_repository.dart';
 import 'package:cora/features/chat/domain/conversation.dart';
 import 'package:cora/features/chat/domain/message.dart';
 import 'package:cora/features/chat/domain/realtime_connection.dart';
 import 'package:cora/features/chat/presentation/pages/chat_thread_page.dart';
 import 'package:cora/features/collaboration/domain/collaboration.dart';
-import 'package:cora/features/discovery/domain/discovery_target.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart'
     show ContentFormat, OfferTerms, Reward, Voucher;
 import 'package:cora/features/onboarding/domain/user_role.dart';
@@ -112,17 +110,6 @@ void main() {
     expect(find.text('메시지를 입력하세요'), findsOneWidget);
     expect(find.bySemanticsLabel('대화 관리'), findsOneWidget);
     handle.dispose();
-  });
-
-  testWidgets('opens the agreement when the terms summary is tapped', (
-    tester,
-  ) async {
-    await _open(tester, _chat());
-
-    await tester.tap(find.textContaining('릴스 1편, 35만 원'));
-    await tester.pumpAndSettle();
-
-    expect(topPath(tester), AppRoutes.collaborationAgreement('collab-$_room'));
   });
 
   testWidgets('shows the store offer reward line without a status line', (
@@ -540,67 +527,6 @@ void main() {
 
     expect(find.bySemanticsLabel('콘텐츠 카드 보내기'), findsNothing);
     handle.dispose();
-  });
-
-  testWidgets('an inquiry shows like campaign to the creator only', (
-    tester,
-  ) async {
-    final inquiry = ConversationStage.inquiry;
-    final campaign = CampaignTerms(
-      fee: 300000,
-      format: ContentFormat.reels,
-      productProvided: true,
-      startFrom: DateTime(2026, 11, 16),
-    );
-    final creatorChat = _chat(
-      detail: roomDetail(
-        id: _room,
-        stage: inquiry,
-        campaignTerms: campaign,
-        canLikeCampaign: true,
-        canProposeTerms: false,
-      ),
-    );
-    final discovery = FakeDiscoveryRepository();
-    final collaborations = FakeCollaborationRepository(
-      active: [
-        collaboration(
-          id: 'collab-$_room',
-          kind: CollaborationKind.brandContract,
-          campaign: const CollaborationCampaign(
-            id: 'camp-9',
-            brandName: '모아 스튜디오',
-            headline: '느린 결, 일상의 주얼리 캠페인',
-          ),
-        ),
-      ],
-    );
-    await _open(
-      tester,
-      creatorChat,
-      discovery: discovery,
-      collaborations: collaborations,
-    );
-
-    expect(
-      find.text('릴스 1편, 30만 원 + 제품, 11월 16일 시작\n서로 관심 전 · 조건 문의 중'),
-      findsOneWidget,
-    );
-    expect(find.text('관심 보내기'), findsOneWidget);
-    // 조건 합의는 아직 없다.
-    await tester.tap(find.textContaining('서로 관심 전'));
-    await tester.pumpAndSettle();
-    expect(topPath(tester), AppRoutes.chat(_room));
-
-    await tester.tap(find.text('관심 보내기'));
-    await tester.pumpAndSettle();
-
-    expect(
-      discovery.decisions.single.target,
-      const DiscoveryTarget.campaign('camp-9'),
-    );
-    expect(discovery.decisions.single.outcome, SwipeOutcome.like);
-    expect(find.text('관심 보냄'), findsOneWidget);
   });
 
   testWidgets('shows the count limit and turns the send button off', (

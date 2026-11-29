@@ -1,6 +1,5 @@
 import 'package:cora/features/discovery/domain/reward_proposal.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
-import 'package:cora/features/offer_terms/domain/proposal_draft.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -9,7 +8,7 @@ void main() {
       const OfferTerms(
         format: ContentFormat.reels,
         reward: Reward(
-          voucher: BrandProposalTarget.productVoucher,
+          voucher: Voucher(name: '제품 제공', value: 0),
           fixedCash: 300000,
           viewPay: ViewPay(ratePerThousand: 2000, cap: 60000),
         ),

@@ -70,15 +70,33 @@ void main() {
       expect(config.reward.perViewCap.values.last, 300000);
       expect(config.reward.fixedCash.presets, [0, 30000, 50000, 100000]);
       expect(config.reward.fixedCash.storeMax, 1000000);
-      expect(config.reward.fixedCash.brandMax, 10000000);
       expect(config.reward.voucher.maxPeople, 10);
       expect(config.reward.voucher.minValue, 1000);
       expect(config.reward.voucher.maxValue, 1000000);
       expect(config.reward.usageRightsDefault, UsageRights.storeRepost3m);
       expect(config.reward.countingDays, 7);
       expect(config.feeRates.storeOffer, 10);
-      expect(config.feeRates.brandContract, 12);
       expect(config.feeRates.bid, 8);
+    });
+
+    test('reads server config without brand values', () async {
+      // 생성 모델에는 통합 2 전까지 브랜드 값(브랜드 고정비 최대, 브랜드 계약 수수료율)이 남아 있다. 앱은 읽지 않는다.
+      final fake = FakeHttpClient()..body = jsonEncode(_configJson);
+
+      final config = await _repo(fake).fetch();
+
+      expect(
+        config.reward.fixedCash,
+        isA<FixedCashLimits>()
+            .having((f) => f.storeMax, 'storeMax', 1000000)
+            .having((f) => f.step, 'step', 10000),
+      );
+      expect(
+        config.feeRates,
+        isA<FeeRates>()
+            .having((f) => f.storeOffer, 'storeOffer', 10)
+            .having((f) => f.bid, 'bid', 8),
+      );
     });
 
     test('reads whether delivery confirmation is turned on', () async {

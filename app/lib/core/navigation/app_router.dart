@@ -22,11 +22,8 @@ import '../../features/discovery/presentation/pages/creator_discovery_page.dart'
 import '../../features/keep/presentation/pages/keep_list_page.dart';
 import '../../features/keep/presentation/pages/profile_menu_page.dart';
 import '../../features/retrospective/presentation/pages/retrospective_page.dart';
-import '../../features/negotiation/presentation/pages/agreement_page.dart';
-import '../../features/negotiation/presentation/pages/brand_progress_page.dart';
 import '../../features/negotiation/presentation/pages/contract_page.dart';
 import '../../features/negotiation/presentation/pages/draft_terms_page.dart';
-import '../../features/negotiation/presentation/pages/terms_proposal_page.dart';
 import '../../features/production/presentation/draft_arrival.dart';
 import '../../features/production/presentation/pages/draft_review_page.dart';
 import '../../features/production/presentation/pages/draft_upload_page.dart';
@@ -181,14 +178,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           key: state.pageKey,
         ),
       ),
-      // 진행 단계(07). 브랜드와 크리에이터가 함께 쓴다(06의 수락, 알림, 협업 목록이 연다).
-      GoRoute(
-        path: AppRoutes.collaborationProgressPattern,
-        pageBuilder: (context, state) => CoraTransitions.push(
-          BrandProgressPage(collaborationId: state.pathParameters['id']!),
-          key: state.pageKey,
-        ),
-      ),
       // 기획 가이드(13). 브랜드와 크리에이터가 함께 쓴다(07과 알림이 연다).
       GoRoute(
         path: AppRoutes.collaborationGuidePattern,
@@ -279,25 +268,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             conversationId: state.pathParameters['id']!,
             // 보관함의 `재협업 메시지 만들기`가 인사 글을 `extra`로 넘긴다. 입력란에 넣을 뿐 보내지 않는다.
             prefill: state.extra is String ? state.extra! as String : null,
-          ),
-          key: state.pageKey,
-        ),
-      ),
-      // 조건 합의(12). 대화방 머리의 조건 요약과 06의 옛 판본 화면이 연다.
-      GoRoute(
-        path: AppRoutes.collaborationAgreementPattern,
-        pageBuilder: (context, state) => CoraTransitions.push(
-          AgreementPage(collaborationId: state.pathParameters['id']!),
-          key: state.pageKey,
-        ),
-      ),
-      // 조건 수정 제안. 12의 `수정 제안`, 06의 `조건 수정 제안`, 대화방의 더하기 메뉴가 연다. 12에서 열면 `extra`로 알려 준다.
-      GoRoute(
-        path: AppRoutes.collaborationTermsProposePattern,
-        pageBuilder: (context, state) => CoraTransitions.push(
-          TermsProposalPage(
-            collaborationId: state.pathParameters['id']!,
-            fromAgreement: state.extra == AppRoutes.fromAgreement,
           ),
           key: state.pageKey,
         ),

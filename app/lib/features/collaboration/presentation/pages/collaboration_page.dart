@@ -64,8 +64,6 @@ class CollaborationPage extends ConsumerStatefulWidget {
 }
 
 class _CollaborationPageState extends ConsumerState<CollaborationPage> {
-  bool _redirected = false;
-
   CollaborationViewModel get _vm =>
       ref.read(collaborationViewModelProvider(widget.collaborationId).notifier);
 
@@ -111,19 +109,28 @@ class _CollaborationPageState extends ConsumerState<CollaborationPage> {
       collaborationViewModelProvider(widget.collaborationId),
     );
     final value = async.value;
-    // 협업 번호가 브랜드 협업의 것이면(알림이나 링크로 온 경우) 07로 보낸다. A7은 가게 오퍼의 조건을 읽는다.
+    // 협업 번호가 브랜드 협업의 것이면(옛 알림이나 링크로 온 경우) A7이 읽을 가게 오퍼의 조건이 없고, 그 협업을
+    // 보던 화면도 광고주 통합 1로 없어졌다. 다른 곳으로 넘기지 않고 읽지 못한 상태로 둔다.
     if (value != null && !value.collaboration.isStoreOffer) {
-      if (!_redirected) {
-        _redirected = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            context.pushReplacement(
-              AppRoutes.collaborationProgress(widget.collaborationId),
-            );
-          }
-        });
-      }
-      return const Scaffold(body: CoraStateView.loading());
+      return Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              CoraPageHeader(onBack: _leave),
+              Expanded(
+                child: CoraStateView.loadFailed(
+                  title: loadFailedMessage,
+                  onRetry: () => ref.invalidate(
+                    collaborationViewModelProvider(widget.collaborationId),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
     }
     final bottom = math.max(32.0, MediaQuery.viewPaddingOf(context).bottom);
     final now = ref.watch(clockProvider).now();

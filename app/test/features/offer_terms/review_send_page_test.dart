@@ -3,7 +3,7 @@ import 'package:cora/features/offer_terms/domain/proposal_draft.dart';
 import 'package:cora/features/offer_terms/presentation/pages/reward_budget_page.dart';
 import 'package:cora/features/offer_terms/presentation/pages/review_send_page.dart';
 import 'package:cora/core/ui/cora_pressable.dart';
-import 'package:cora/features/negotiation/domain/brand_usage_rights.dart';
+import 'package:cora/features/server_config/domain/server_config.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,6 +62,33 @@ void main() {
     );
     expect(find.text('고치기'), findsOneWidget);
     expect(find.text('이 조건으로 보내기'), findsOneWidget);
+  });
+
+  testWidgets('F2 review shows the store fee rate and store rows only', (
+    tester,
+  ) async {
+    // 수수료율은 가게 오퍼의 값만 읽는다. 다른 값과 섞이지 않게 기본(10%)과 다른 20%로 본다.
+    await pumpProposal(
+      tester,
+      start: ProposalStart.review,
+      target: _newOffer,
+      config: FakeServerConfigRepository(
+        config: ServerConfig(
+          reward: sampleServerConfig.reward,
+          feeRates: const FeeRates(storeOffer: 20, bid: 10),
+          collaborationDisclaimer: sampleDisclaimer,
+        ),
+      ),
+    );
+
+    expect(find.textContaining('이용료 12,000원은 별도예요.'), findsOneWidget);
+    for (final text in ['제공 혜택', '고정 현금', '조회수 수당', '사용권', '납품일']) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    for (final text in ['혜택', '현금 고정비', '성과 추가']) {
+      expect(find.text(text), findsNothing, reason: text);
+    }
+    expect(find.text('3 / 3'), findsOneWidget);
   });
 
   testWidgets('F2 writes the next version number with the right particle', (
@@ -263,27 +290,6 @@ void main() {
 
     expect(find.textContaining('이용약관'), findsNothing);
     expect(find.text('이 조건으로 보내기'), findsOneWidget);
-  });
-
-  testWidgets('leaves the store disclaimer out of a brand proposal', (
-    tester,
-  ) async {
-    // 문구가 가게 협업(가게와 크리에이터, 방문·체험) 이야기라 브랜드 계약에는 맞지 않는다.
-    await pumpProposal(
-      tester,
-      start: ProposalStart.review,
-      target: const BrandProposalTarget(
-        recipientName: '서윤의 작은 취향',
-        recruitLine: '모아 스튜디오 · 나만의 아침 루틴 속 작은 포인트',
-        format: ContentFormat.reels,
-        usageRights: BrandUsageRights.repostOnly,
-        startFee: 300000,
-        startProductProvided: true,
-      ),
-    );
-
-    expect(find.text('이 조건으로 보내기'), findsOneWidget);
-    expect(find.textContaining('이용약관'), findsNothing);
   });
 
   testWidgets('keeps the disclaimer on the open call review', (tester) async {

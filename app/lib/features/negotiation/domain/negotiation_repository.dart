@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../proposals/domain/proposal.dart' show BrandContractRow;
 import '../../payment/domain/payment_repository.dart' show PaymentMethod;
 import 'contract.dart';
 import 'terms_version.dart';
@@ -16,10 +15,6 @@ abstract class NegotiationRepository {
 
   /// 협업 [collaborationId]의 조건 판본 목록(최신이 먼저)과 합의 상태(12). 실패하면 [NegotiationFailure].
   Future<TermsHistory> fetchHistory(String collaborationId);
-
-  /// 제안함(F3)의 브랜드 계약 줄(내 차례, 상대 대기, 끝난 것 순). 브랜드와 크리에이터가 부른다. 실패하면
-  /// [NegotiationFailure].
-  Future<List<BrandContractRow>> fetchProposalInbox();
 
   /// 판본 [baseVersion]을 바탕으로 새 판본을 낸다. 아홉 항목을 모두 담아 보낸다([TermsChanges]). 그사이 상대가 새
   /// 판본을 냈으면 [NegotiationStale], 서버가 사용자 문구와 함께 거절하면(바꾼 것이 없음, 인스타그램 연동 필요,

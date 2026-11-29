@@ -17,8 +17,6 @@ import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../collaboration/presentation/collaboration_text.dart';
 import '../../../collaboration/presentation/viewmodels/collaboration_list_view_model.dart';
-import '../../../negotiation/presentation/terms_text.dart'
-    show brandRowSubtitle;
 import '../../../offer_terms/presentation/offer_terms_text.dart';
 import '../../../proposals/domain/offer_version.dart' show ProposalParty;
 import '../../../proposals/presentation/viewmodels/proposals_view_model.dart';
@@ -602,8 +600,10 @@ class _TextAction extends StatelessWidget {
   }
 }
 
-/// 진행 중 탭: 수락한 오퍼가 만든 협업의 가게 줄과 브랜드 협업 줄(설명은 지금 할 일 또는 `{n} / 6 완료`, 누르면 07). 설명은 단계에 따라 `결제를 기다리고 있어요` /
+/// 진행 중 탭: 수락한 오퍼가 만든 협업의 가게 줄. 설명은 단계에 따라 `결제를 기다리고 있어요` /
 /// `방문하고 촬영해 주세요 · {기한}까지` / `집계 중 · {n}일 남음`이고, 누르면 협업 진행(A7)이 열린다.
+///
+/// 서버는 통합 2 전까지 브랜드 협업도 내려 준다. 그 줄을 열 화면이 없어서 가게 오퍼 줄만 남긴다.
 class _ActiveTab extends ConsumerWidget {
   const _ActiveTab();
 
@@ -611,26 +611,24 @@ class _ActiveTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(collaborationListViewModelProvider);
     final now = ref.watch(clockProvider).now();
+    final rows = async.value
+        ?.where((collaboration) => collaboration.isStoreOffer)
+        .toList();
     final Widget content = switch (async) {
-      AsyncData(:final value) when value.isEmpty => const Padding(
+      AsyncData() when rows!.isEmpty => const Padding(
         padding: EdgeInsets.only(top: 12),
         child: CoraStateView.empty(title: ReceivedOffersPage.noActive),
       ),
-      AsyncData(:final value) => Column(
+      AsyncData() => Column(
         children: [
-          for (final collaboration in value)
+          for (final collaboration in rows!)
             CoraListRow(
               photoUrl: collaboration.counterpartPhotoUrl,
               title: collaboration.counterpartName,
-              subtitle: collaboration.isStoreOffer
-                  ? activeRowSubtitle(collaboration, now)
-                  : brandRowSubtitle(collaboration),
+              subtitle: activeRowSubtitle(collaboration, now),
               onTap: () async {
-                // 브랜드 계약의 줄은 07로 간다(A7은 가게 오퍼의 조건을 읽는다).
                 await context.push(
-                  collaboration.isStoreOffer
-                      ? AppRoutes.creatorCollaboration(collaboration.id)
-                      : AppRoutes.collaborationProgress(collaboration.id),
+                  AppRoutes.creatorCollaboration(collaboration.id),
                 );
                 // A7에서 제출하거나 그만두고 돌아오면 줄이 낡을 수 있다.
                 ref.invalidate(collaborationListViewModelProvider);

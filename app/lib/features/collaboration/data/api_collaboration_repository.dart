@@ -117,9 +117,10 @@ class ApiCollaborationRepository implements CollaborationRepository {
 
   static Collaboration _fromModel(api.CollaborationModel m) => Collaboration(
     id: m.id,
-    kind: m.kind == api.CollaborationKind.BRAND_CONTRACT
-        ? CollaborationKind.brandContract
-        : CollaborationKind.storeOffer,
+    // 가게 오퍼가 아니면 모두 브랜드 협업으로 읽는다. 생성 enum의 브랜드 값은 통합 2에서 없어지므로 이름을 쓰지 않는다.
+    kind: m.kind == api.CollaborationKind.STORE_OFFER
+        ? CollaborationKind.storeOffer
+        : CollaborationKind.brandContract,
     role: m.role == api.CollaborationRole.COMMISSIONER
         ? CollaborationRole.commissioner
         : CollaborationRole.creator,
@@ -147,33 +148,7 @@ class ApiCollaborationRepository implements CollaborationRepository {
             _offerTermsOf(m.terms!),
           ).withDeliveryDueDate(deliveryDateFromWire(m.terms!.deliveryDueDate)),
     title: m.title,
-    campaign: m.campaign == null
-        ? null
-        : CollaborationCampaign(
-            id: m.campaign!.id,
-            brandName: m.campaign!.brandName,
-            headline: m.campaign!.headline,
-          ),
-    brandProgress: m.brandProgress == null
-        ? null
-        : BrandProgress(
-            doneCount: m.brandProgress!.doneCount,
-            current: m.brandProgress!.current,
-            note: switch (m.brandProgress!.currentNote) {
-              api.BrandProgressNote.WAITING_OTHER_CONFIRM =>
-                BrandProgressNote.waitingOtherConfirm,
-              api.BrandProgressNote.WAITING_CONTRACT =>
-                BrandProgressNote.waitingContract,
-              _ => null,
-            },
-          ),
     securedAmount: m.securedAmount,
-    campaignBudgetLeft: m.campaignBudgetLeft == null
-        ? null
-        : CampaignBudgetLeft(
-            left: m.campaignBudgetLeft!.left,
-            over: m.campaignBudgetLeft!.over,
-          ),
     nextAction: switch (m.nextAction) {
       api.CollaborationNextAction.RESPOND_TERMS =>
         CollaborationNextAction.respondTerms,

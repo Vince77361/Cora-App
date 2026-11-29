@@ -7,10 +7,8 @@ import 'package:cora/features/chat/domain/conversation.dart';
 import 'package:cora/features/chat/domain/message.dart';
 import 'package:cora/features/chat/domain/realtime_connection.dart';
 import 'package:cora/features/chat/presentation/viewmodels/chat_thread_view_model.dart';
-import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/collaboration/domain/collaboration_repository.dart';
 import 'package:cora/features/discovery/domain/discovery_repository.dart';
-import 'package:cora/features/discovery/domain/discovery_target.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart'
     show ContentFormat;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -420,49 +418,5 @@ void main() {
     await vm.toggleMute();
     expect(h.state.detail.muted, isTrue);
     expect(h.state.notice, isNotNull);
-  });
-
-  test('sends a like to the campaign of the collaboration', () async {
-    final chat = FakeChatRepository(
-      details: {
-        _room: roomDetail(
-          id: _room,
-          stage: ConversationStage.inquiry,
-          canLikeCampaign: true,
-        ),
-      },
-      messages: {
-        _room: [message(seq: 1)],
-      },
-    );
-    final h = _Harness(chat: chat);
-    addTearDown(h.dispose);
-    h.collaborations.active = [
-      collaboration(
-        id: 'collab-$_room',
-        kind: CollaborationKind.brandContract,
-        campaign: const CollaborationCampaign(
-          id: 'camp-9',
-          brandName: '모아 스튜디오',
-          headline: '느린 결, 일상의 주얼리 캠페인',
-        ),
-      ),
-    ];
-    h.discovery.matchOn.add('camp-9');
-    final vm = await h.open();
-    // 서로 관심이 되면 서버가 머리를 바꾼다.
-    chat.details[_room] = roomDetail(
-      id: _room,
-      stage: ConversationStage.matched,
-    );
-
-    await vm.likeCampaign();
-
-    expect(
-      h.discovery.decisions.single.target,
-      const DiscoveryTarget.campaign('camp-9'),
-    );
-    expect(h.state.detail.stage, ConversationStage.matched);
-    expect(h.state.likeSent, isTrue);
   });
 }

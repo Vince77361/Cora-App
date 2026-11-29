@@ -1,12 +1,12 @@
 import '../../../core/text/josa.dart';
 import '../../../core/text/count_and_date_labels.dart';
 import '../../collaboration/domain/collaboration.dart'
-    show Collaboration, CollaborationNextAction;
+    show CollaborationNextAction;
 import '../../discovery/domain/discovery_card.dart' show MatchReason;
 import '../../discovery/presentation/discovery_text.dart';
 import '../../offer_terms/domain/offer_terms.dart' show ContentFormat, ViewPay;
 import '../../offer_terms/presentation/offer_terms_text.dart'
-    show brandViewPayLine, formatLabel, won, wonExact;
+    show capLabel, formatLabel, rateLabel, won, wonExact;
 import '../../principles/domain/principles.dart' show FeeBand;
 import '../domain/brand_usage_rights.dart';
 import '../domain/terms_version.dart';
@@ -152,17 +152,6 @@ String nextActionLabel(CollaborationNextAction action) => switch (action) {
 String progressPair(String creatorName, String brandName) =>
     '${josa(creatorName, JosaPair.gwaWa)} $brandName';
 
-/// 협업 목록(브랜드의 협업 탭, 크리에이터의 `진행 중`)에서 브랜드 협업 줄의 설명. 지금 할 일이 있으면 그 글,
-/// 없으면 `{n} / 6 완료`다(캔버스 밖).
-String brandRowSubtitle(Collaboration c) {
-  final action = c.nextAction;
-  if (action != null) return nextActionLabel(action);
-  final progress = c.brandProgress;
-  return progress == null
-      ? (c.campaign?.headline ?? '')
-      : TermsTexts.doneCount(progress.doneCount);
-}
-
 /// 06·07의 고정 문구와 안내. 캔버스 글자 그대로이고, 아래 표시한 것만 캔버스에 없다.
 abstract final class TermsTexts {
   // 06
@@ -263,7 +252,11 @@ String payoutTermLabel(int days) => '게시 후 $days일 이내';
 /// 12 `성과 추가`. `1,000회당 2,000원 · 최대 60,000원`, 없으면 `없음`.
 String performanceLabel(TermsVersion terms) {
   final p = terms.performance;
-  return p == null ? '없음' : brandViewPayLine(p);
+  // 브랜드 계약은 크리에이터 한 명과 맺어서 `1인`이 없다. offer_terms에서 브랜드 갈래를 지워 이 모듈(Task 8에서
+  // 지운다)이 남는 동안만 여기서 만든다.
+  return p == null
+      ? '없음'
+      : '${rateLabel(p.ratePerThousand)} · ${capLabel(p.cap)}';
 }
 
 /// 12 `제품 제공`. `포함` / `미포함`.

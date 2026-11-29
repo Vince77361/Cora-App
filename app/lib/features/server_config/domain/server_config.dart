@@ -21,17 +21,15 @@ class StepRange {
       value >= min && value <= max && (value - min) % step == 0;
 }
 
-/// 고정 현금의 범위. 최대는 맡기는 쪽(가게, 브랜드)에 따라 다르다.
+/// 고정 현금의 범위. 최대는 가게 오퍼의 값이다(서버의 브랜드 최대는 읽지 않는다).
 class FixedCashLimits {
   const FixedCashLimits({
     required this.storeMax,
-    required this.brandMax,
     required this.step,
     required this.presets,
   });
 
   final int storeMax;
-  final int brandMax;
   final int step;
 
   /// 빠른 선택 알약(`없음`, `3만 원`…). 0이 `없음`이다.
@@ -85,14 +83,9 @@ class RewardLimits {
 
 /// 수수료율(%). 최대 현금 부담에 곱해 이용료를 미리 보여 줄 때 쓴다.
 class FeeRates {
-  const FeeRates({
-    required this.storeOffer,
-    required this.brandContract,
-    required this.bid,
-  });
+  const FeeRates({required this.storeOffer, required this.bid});
 
   final int storeOffer;
-  final int brandContract;
   final int bid;
 }
 

@@ -278,10 +278,8 @@ void main() {
     expect(env.path, '/keep');
   });
 
-  testWidgets('shows contract and next-step buttons only when available', (
-    tester,
-  ) async {
-    final env = await pumpKeep(
+  testWidgets('shows the next-step button only when available', (tester) async {
+    await pumpKeep(
       tester,
       repo: FakeKeepRepository(
         entries: [
@@ -299,13 +297,10 @@ void main() {
       ),
     );
 
-    expect(find.text('계약 보기'), findsOneWidget);
+    // 계약(D4)은 브랜드 계약에만 있었고 광고주 통합 1로 화면이 없어져 `계약 보기`를 두지 않는다.
+    expect(find.text('계약 보기'), findsNothing);
     expect(find.text('오퍼 보내기'), findsOneWidget);
     expect(_greeting, findsNWidgets(2));
-
-    await _tap(tester, find.text('계약 보기'));
-    expect(env.path, startsWith('/collaborations/'));
-    expect(find.textContaining('contract '), findsOneWidget);
   });
 
   testWidgets('a store owner sends an offer from the next step', (

@@ -42,7 +42,6 @@ ServerConfig serverConfigFromWire(api.AppConfigModel m) {
       perViewCap: range(r.perViewCap),
       fixedCash: FixedCashLimits(
         storeMax: r.fixedCash.maxByCommissioner.store,
-        brandMax: r.fixedCash.maxByCommissioner.brand,
         step: positiveStep(r.fixedCash.step),
         presets: r.fixedCash.presets,
       ),
@@ -57,11 +56,7 @@ ServerConfig serverConfigFromWire(api.AppConfigModel m) {
       usageRightsDefault: usageRightsFromWire(r.usageRightsDefault),
       countingDays: r.countingDays,
     ),
-    feeRates: FeeRates(
-      storeOffer: m.feeRates.storeOffer,
-      brandContract: m.feeRates.brandContract,
-      bid: m.feeRates.bid,
-    ),
+    feeRates: FeeRates(storeOffer: m.feeRates.storeOffer, bid: m.feeRates.bid),
     deliveryConfirmationEnabled: m.deliveryConfirmationEnabled,
     // 서버는 비우지 않지만, 공백뿐인 문구는 빈 줄로 그리지 않게 비운다.
     collaborationDisclaimer: m.notices.collaborationDisclaimer.trim(),
