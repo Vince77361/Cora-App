@@ -247,7 +247,18 @@ describe('loadEnv payment, payout and queue settings', () => {
     ).toThrow(/PAYMENT_WEBHOOK_SECRET/);
   });
 
-  it.each(['FEE_RATE_STORE_OFFER', 'FEE_RATE_BID', 'FEE_RATE_BRAND_CONTRACT'])(
+  // 소유자의 .env에 브랜드 계약 수수료 줄이 남아 있어도(값이 비었거나 범위를 벗어나도) 서버가 시작을 거부하지 않아야 한다.
+  it('ignores a leftover FEE_RATE_BRAND_CONTRACT line', () => {
+    for (const value of ['15', '', '101']) {
+      for (const base of [valid, productionBase]) {
+        const env = loadEnv({ ...base, FEE_RATE_BRAND_CONTRACT: value });
+        expect(env).not.toHaveProperty('FEE_RATE_BRAND_CONTRACT');
+        expect(env.FEE_RATE_STORE_OFFER).toBe(10);
+      }
+    }
+  });
+
+  it.each(['FEE_RATE_STORE_OFFER', 'FEE_RATE_BID'])(
     'defaults %s to 10 and accepts only integers from 0 to 100',
     (key) => {
       const k = key as 'FEE_RATE_BID';

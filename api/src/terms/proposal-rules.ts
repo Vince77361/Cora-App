@@ -19,7 +19,7 @@ export function proposalProblem(
   if (
     !Number.isInteger(fee) ||
     fee < CAMPAIGN_RULES.feeMin ||
-    fee > REWARD_POLICY.fixedCash.maxByCommissioner.BRAND ||
+    fee > CAMPAIGN_RULES.feeMax ||
     fee % CAMPAIGN_RULES.moneyStep !== 0
   ) {
     return '제작비는 1만 원 단위로, 1만 원부터 1,000만 원까지 정할 수 있어요.';

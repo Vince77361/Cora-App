@@ -132,16 +132,6 @@ describe('buildReward', () => {
     expect(() => buildReward({ fixedCash: 1000000 }, store)).not.toThrow();
   });
 
-  it('allows fixed cash up to ten million for a brand', () => {
-    expect(
-      buildReward({ fixedCash: 10000000 }, { ...store, commissioner: 'BRAND' })
-        .fixedCash,
-    ).toBe(10000000);
-    expect(() =>
-      buildReward({ fixedCash: 10010000 }, { ...store, commissioner: 'BRAND' }),
-    ).toThrow(AppError);
-  });
-
   it('rejects a reward with no element', () => {
     expect(() => buildReward({}, store)).toThrow(
       new AppError('VALIDATION_FAILED', '보상을 하나 이상 정해 주세요.'),

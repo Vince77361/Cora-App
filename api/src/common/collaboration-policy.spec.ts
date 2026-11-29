@@ -25,9 +25,10 @@ describe('collaboration policy', () => {
     }
   });
 
-  it('allows a larger fixed cash for a brand than for a store', () => {
-    const { maxByCommissioner } = REWARD_POLICY.fixedCash;
-    expect(maxByCommissioner.BRAND).toBeGreaterThan(maxByCommissioner.STORE);
+  it('caps fixed cash for a store only', () => {
+    expect(REWARD_POLICY.fixedCash.maxByCommissioner).toEqual({
+      STORE: 1000000,
+    });
   });
 
   it('holds the values the owner confirmed for the proposal and report rules', () => {

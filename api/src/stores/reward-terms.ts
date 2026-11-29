@@ -53,7 +53,7 @@ export function buildReward(
   input: RewardInput,
   opts: {
     format: ContentFormat;
-    commissioner?: 'STORE' | 'BRAND';
+    commissioner?: 'STORE';
     defaults?: Partial<RewardTerms>;
   },
 ): RewardTerms {

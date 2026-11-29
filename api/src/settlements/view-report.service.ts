@@ -25,7 +25,6 @@ import { LedgerService } from '../ledger/ledger.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { hasViewPay } from '../stores/reward-terms';
 import { UploadsService } from '../uploads/uploads.service';
-import { UsersService } from '../users/users.service';
 import { DeliveriesService } from './deliveries.service';
 import { assertEscrowMatches } from './escrow-check';
 import {
@@ -90,8 +89,7 @@ export interface ViewReportView {
 }
 
 // 조회수 수당이 있는 협업의 "계산 만들기 → 확인 → 확정" 가운데 계산과 확인을 맡는다.
-// 협업의 종류(가게 오퍼, 브랜드 계약)를 가정하지 않는다: 측정 기간의 끝은 협업의 countingEndsAt에서, 보상은 rewardOf로,
-// 맡기는 쪽 알림의 역할은 그 사람의 지금 역할로 읽고, 단계 전이는 그 종류의 측정 단계(measurementStageOf)인 것만 본다.
+// 측정 기간의 끝은 협업의 countingEndsAt에서, 보상은 rewardOf로 읽고, 단계 전이는 측정 단계(measurementStageOf)인 것만 본다.
 // 잠금 순서: 정산 행이 이미 있는 길(확인)은 정산 행 → 협업, 정산 행이 아직 없는 길(계산 만들기)은 오퍼 → 협업이다.
 @Injectable()
 export class ViewReportService {
@@ -105,7 +103,6 @@ export class ViewReportService {
     private readonly refunds: RefundsService,
     private readonly finisher: SettlementFinishService,
     private readonly notifications: NotificationsService,
-    private readonly users: UsersService,
     private readonly jobs: JobScheduler,
     private readonly clock: Clock,
     private readonly operatorAlert: OperatorAlertPort,
@@ -229,7 +226,7 @@ export class ViewReportService {
     const dedupeKey = viewReportDedupeKey(collaborationId);
     await this.notifications.notify({
       userId: collaboration.commissionerId,
-      role: await this.commissionerRole(collaboration),
+      role: 'STORE',
       kind: 'VIEW_REPORT_REQUESTED',
       target,
       dedupeKey,
@@ -258,14 +255,6 @@ export class ViewReportService {
       target: { kind: 'VIEW_REPORT', id: collaboration.id },
       dedupeKey: evidenceRequestDedupeKey(collaboration.id),
     });
-  }
-
-  // 맡기는 쪽 알림의 역할은 그 사람의 지금 역할이다(가게 사장님 STORE, 브랜드 BRAND).
-  private async commissionerRole(
-    collaboration: Collaboration,
-  ): Promise<'STORE' | 'BRAND'> {
-    const role = await this.users.getRole(collaboration.commissionerId);
-    return role === 'BRAND' ? 'BRAND' : 'STORE';
   }
 
   // 확인 완료: 한 트랜잭션에서 정산 행 UNCONFIRMED → CONFIRMED(조건부) → 협업 COUNTING → SETTLED → 에스크로 잔액 검사 →
@@ -507,7 +496,7 @@ export class ViewReportService {
       by: SettlementConfirmer;
       key: string;
       fromStatus: 'UNCONFIRMED' | 'DISPUTED';
-      // MEASUREMENT는 그 협업 종류의 측정 단계다(가게 오퍼 COUNTING, 브랜드 계약 PUBLISHED).
+      // MEASUREMENT는 측정 단계(measurementStageOf, COUNTING)다.
       fromStage: 'MEASUREMENT' | 'HALTED';
       onlySource?: EvidenceSource;
       patch?: CollaborationPatch;
@@ -559,7 +548,7 @@ export class ViewReportService {
       return false;
     }
     // 확인이 끝나 협업이 SETTLED가 됐으니 양쪽 보관함 줄을 같은 트랜잭션에서 만든다.
-    // 사장님·브랜드의 "자료 확인했어요", 48시간 자동 확인, 운영 명령 confirm-evidence·resolve-dispute가 모두 이 길을 지난다.
+    // 사장님의 "자료 확인했어요", 48시간 자동 확인, 운영 명령 confirm-evidence·resolve-dispute가 모두 이 길을 지난다.
     await this.endings.onEnded(collaborationId, tx);
     const escrow = await this.ledger.escrowBalance(collaborationId, tx);
     assertEscrowMatches(reward, escrow);
@@ -702,9 +691,7 @@ export class ViewReportService {
             userId: toCommissioner
               ? collaboration.commissionerId
               : collaboration.creatorId,
-            role: toCommissioner
-              ? await this.commissionerRole(collaboration)
-              : 'CREATOR',
+            role: toCommissioner ? 'STORE' : 'CREATOR',
             kind: 'VIEW_REPORT_DISPUTED',
             target: { kind: 'VIEW_REPORT', id: collaboration.id },
             dedupeKey: disputeDedupeKey(collaboration.id),
@@ -894,14 +881,6 @@ export class ViewReportService {
     if (!row || (row.commissionerId !== userId && row.creatorId !== userId)) {
       throw this.notFound();
     }
-    // 체결된 계약이 없는 브랜드 협업(INQUIRY~AGREED, DROPPED)에는 조회 자료가 없다. 읽을 보상이 없어 아래가 500이 되기 전에 404로 막는다.
-    // 모든 진입점(읽기, 확인, 이의, 캡처)이 이 함수를 먼저 지난다.
-    if (
-      row.kind === 'BRAND_CONTRACT' &&
-      (await this.repository.findConcludedContractSnapshot(row.id)) === null
-    ) {
-      throw this.notFound();
-    }
     return row;
   }
 
@@ -922,7 +901,7 @@ export class ViewReportService {
   }
 }
 
-// 이의를 낼 수 있을 때: 계산이 확인 전(UNCONFIRMED)이고 협업이 측정 단계(가게 오퍼 COUNTING, 브랜드 계약 PUBLISHED)일 때다(당사자 누구나, 캡처 자료도 포함).
+// 이의를 낼 수 있을 때: 계산이 확인 전(UNCONFIRMED)이고 협업이 측정 단계(COUNTING)일 때다(당사자 누구나, 캡처 자료도 포함).
 // 한 사람이 한 번이라는 규칙은 이의가 정산 행을 DISPUTED로 바꾸는 것으로 이미 지켜진다(DISPUTED가 되면 다시 낼 수 없다).
 function canDispute(
   collaboration: Collaboration,

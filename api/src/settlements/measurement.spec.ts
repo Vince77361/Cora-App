@@ -4,9 +4,9 @@ const DAY = 24 * 60 * 60 * 1000;
 const T0 = new Date('2026-12-01T03:00:00.000Z');
 
 describe('measurementStageOf', () => {
-  it('measures a store offer while it is counting and a brand contract while it is published', () => {
+  it('measures every collaboration in COUNTING', () => {
     expect(measurementStageOf('STORE_OFFER')).toBe('COUNTING');
-    expect(measurementStageOf('BRAND_CONTRACT')).toBe('PUBLISHED');
+    expect(measurementStageOf('BRAND_CONTRACT')).toBe('COUNTING');
   });
 });
 

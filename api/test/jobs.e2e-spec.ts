@@ -48,8 +48,8 @@ describe('job queue in the test app', () => {
 
   it('has a handler for every job name, so no queued job fails with NoJobHandlerError', () => {
     // 이름만 더하고 처리기를 안 만들면 운영에서 그 작업이 때가 됐을 때 NoJobHandlerError로 실패한다.
-    // 광고주 통합에서 처리기를 지운 은퇴 이름은 뺀다(지금까지 brand-halt-check). 모두 지우면 RETIRED_JOB_NAMES 전체로 바꾼다.
-    const retiredSoFar: string[] = ['brand-halt-check'];
+    // 광고주 통합에서 처리기를 지운 은퇴 이름은 뺀다(지금까지 brand-halt-check, settle-fixed). 모두 지우면 RETIRED_JOB_NAMES 전체로 바꾼다.
+    const retiredSoFar: string[] = ['brand-halt-check', 'settle-fixed'];
     const registered = app.get(JobHandlerRegistry).registeredNames();
     expect([...registered].sort()).toEqual(
       JOB_NAMES.filter((name) => !retiredSoFar.includes(name)).sort(),

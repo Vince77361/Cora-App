@@ -20,10 +20,7 @@ import {
 import { LedgerService } from '../ledger/ledger.service';
 import { Clock } from '../common/clock';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
-import {
-  maxCashOfSnapshot,
-  readSnapshot,
-} from '../contracts/contract-snapshot';
+import { readSnapshot } from '../contracts/contract-snapshot';
 import { hasViewPay } from '../stores/reward-terms';
 import { InstagramService } from '../instagram/instagram.service';
 import { OperatorAlertPort } from '../integrations/operator-alert/operator-alert.port';
@@ -144,13 +141,6 @@ export class SettlementsService {
       return;
     }
     if (collaboration.stage === measurementStageOf(collaboration.kind)) {
-      // 성과 추가가 없는 브랜드 계약은 settle-fixed 작업이 지급한다(조회수를 재지 않으니 계산도 없다).
-      if (
-        collaboration.kind === 'BRAND_CONTRACT' &&
-        !hasViewPay(await rewardOf(collaboration, this.repository))
-      ) {
-        return;
-      }
       // 정산 관문(설계 4.3): 납품 확인이 끝난 협업만 계산·정산으로 간다. 기한이 지난 대기는 여기서 자동 확인하고, 기한 전이면 던져 큐가
       // 다시 시도한다. 이의가 걸린 협업은 돈을 옮기지 않고 조용히 끝낸다(운영 재개로 단계가 COUNTING으로 돌아와도 막는다).
       // 이미 만들어진 계산(캡처 자료)을 이어서 알리는 길보다 먼저 본다: 확인 전에는 어떤 길도 돈 쪽으로 가지 않게 한다.
@@ -184,45 +174,6 @@ export class SettlementsService {
     }
   }
 
-  // 크리에이터의 정산 내역(지갑)이 브랜드 계약의 줄을 만드는 데 쓰는 값: 형식, 편 수, 브랜드 이름. 체결되지 않았거나 사본을 읽을 수 없는
-  // 계약은 맵에 없다(그 협업만 내역에서 빠지고 내역 전체가 실패하지 않는다).
-  async brandWalletTermsOf(collaborationIds: string[]): Promise<
-    Map<
-      string,
-      {
-        format: ReturnType<typeof readSnapshot>['format'];
-        pieces: number;
-        brandName: string | null;
-      }
-    >
-  > {
-    const terms = new Map<
-      string,
-      {
-        format: ReturnType<typeof readSnapshot>['format'];
-        pieces: number;
-        brandName: string | null;
-      }
-    >();
-    for (const row of await this.repository.listConcludedContractRows(
-      collaborationIds,
-    )) {
-      try {
-        const snapshot = readSnapshot(row.termsSnapshot);
-        terms.set(row.collaborationId, {
-          format: snapshot.format,
-          pieces: snapshot.pieces,
-          brandName: row.brandName,
-        });
-      } catch (error) {
-        this.logger.warn(
-          `정산 내역의 계약 조건 사본을 읽지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
-        );
-      }
-    }
-    return terms;
-  }
-
   // 체결된 브랜드 계약의 조건 사본. 운영 명령이 재개할 때 지급 작업을 올릴지 가리는 데 쓴다.
   async brandTermsOf(collaborationId: string) {
     return readSnapshot(
@@ -235,56 +186,6 @@ export class SettlementsService {
     const raw =
       await this.repository.findConcludedContractSnapshot(collaborationId);
     return raw === null ? null : readSnapshot(raw);
-  }
-
-  // settle-fixed 작업: 성과 추가가 없는 브랜드 계약을 링크를 낸 날 + 지급 조건(7·14일)에 정산한다. 제작비 전액을 지급하고 환급은 없다.
-  // 조회수는 읽지 않는다(finalViews = null). 같은 작업이 몇 번 돌아도 정산·장부·지급 행은 한 번이다(장부 키 'settle:' + 협업 id).
-  // 커밋(정산 행, 장부, 단계, 지급 행)은 한 트랜잭션이고 그 뒤 단계(지급 작업 등록, 알림)는 정산 행을 보고 이어서 한다:
-  // 커밋 뒤에 죽어 다시 돌 때는 단계가 이미 SETTLED여도 남은 단계를 마친다.
-  // 성과 추가가 있는 계약은 이 길로 지급하지 않는다(작업이 잘못 올라가도 PUBLISHED로 남는다).
-  async settleFixed(collaborationId: string, key: string): Promise<void> {
-    const collaboration = await this.collaborations.findById(collaborationId);
-    if (!collaboration || collaboration.kind !== 'BRAND_CONTRACT') return;
-    if (
-      collaboration.stage !== 'PUBLISHED' &&
-      collaboration.stage !== 'SETTLED'
-    ) {
-      return;
-    }
-    const snapshot = await this.brandTermsOf(collaborationId);
-    if (snapshot.performance) return;
-
-    if (collaboration.stage === 'PUBLISHED') {
-      // 작업은 지급 시각에 도는 것이 정상이다. 일찍 돌았다면 지급하지 말고 던져 큐가 나중에 다시 시도하게 한다
-      // (조용히 끝내면 PUBLISHED에 남은 채 아무도 지급하지 않는다).
-      const dueAt = collaboration.countingEndsAt;
-      if (!dueAt) throw new Error('지급 시각이 없는 브랜드 계약이에요.');
-      if (this.clock.now().getTime() < dueAt.getTime()) {
-        throw new Error('아직 지급 시각이 아니에요.');
-      }
-      const outcome = await this.repository.transaction<'settled', 'gone'>(
-        async (tx, rollback) => {
-          const committed = await this.commitSettlement(
-            tx,
-            collaboration,
-            'PUBLISHED',
-            (escrow) => planBrandFixed(snapshot, escrow),
-            key,
-            { confirmedBy: 'NOT_NEEDED' },
-          );
-          return committed ? 'settled' : rollback('gone');
-        },
-      );
-      // 졌다면 다른 길이 이미 단계를 옮겼다(멈춤, 동시에 도는 같은 작업): 아래 이어 하기는 정산 행이 있을 때만 한다.
-      if (outcome === 'gone') {
-        const fresh = await this.collaborations.findById(collaborationId);
-        if (fresh?.stage !== 'SETTLED') return;
-      }
-    }
-    const settlement = await this.repository.findSettlement(collaborationId);
-    if (settlement?.status === 'CONFIRMED') {
-      await this.finisher.finishBrand(collaboration, settlement);
-    }
   }
 
   private async settleCounting(
@@ -394,7 +295,7 @@ export class SettlementsService {
       return null;
     }
     // 협업이 끝났으니 양쪽 보관함 줄을 같은 트랜잭션에서 만든다(이 안의 어느 단계가 실패해도 함께 되돌아간다).
-    // settle·settle-fixed 작업, 운영 명령 resume-settlement·force-payout이 모두 이 길을 지난다.
+    // settle 작업, 운영 명령 resume-settlement·force-payout이 모두 이 길을 지난다.
     await this.endings.onEnded(collaboration.id, tx);
     const escrow = await this.ledger.escrowBalance(collaboration.id, tx);
     const { finalViews, payout, refund, fixedCash, viewPay } = plan(escrow);
@@ -663,7 +564,7 @@ export class SettlementsService {
     );
     await this.notifications.notify({
       userId: collaboration.commissionerId,
-      role: collaboration.kind === 'BRAND_CONTRACT' ? 'BRAND' : 'STORE',
+      role: 'STORE',
       kind: 'COLLABORATION_HALTED',
       target,
       dedupeKey,
@@ -802,31 +703,5 @@ function planFixed(
     refund,
     fixedCash: reward.fixedCash,
     viewPay,
-  };
-}
-
-// 성과 추가가 없는 브랜드 계약의 정산: 보관액(= 제작비) 전부를 지급하고 환급은 없다. 보관액이 계약 사본의 제작비와 다르면 던진다:
-// 사본과 장부가 어긋난 채 돈을 보내지 않는다.
-function planBrandFixed(
-  snapshot: ReturnType<typeof readSnapshot>,
-  escrow: number,
-): {
-  finalViews: null;
-  payout: number;
-  refund: number;
-  fixedCash: number;
-  viewPay: number;
-} {
-  if (escrow !== maxCashOfSnapshot(snapshot)) {
-    throw new Error(
-      `보관액(${escrow})이 계약 사본의 제작비(${snapshot.fee})와 달라요.`,
-    );
-  }
-  return {
-    finalViews: null,
-    payout: escrow,
-    refund: 0,
-    fixedCash: escrow,
-    viewPay: 0,
   };
 }

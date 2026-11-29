@@ -20,7 +20,6 @@ export class AppConfigService {
         fixedCash: {
           maxByCommissioner: {
             store: fixedCash.maxByCommissioner.STORE,
-            brand: fixedCash.maxByCommissioner.BRAND,
           },
           step: fixedCash.step,
           presets: [...fixedCash.presets],
@@ -39,7 +38,6 @@ export class AppConfigService {
       feeRates: {
         storeOffer: this.feeRate('FEE_RATE_STORE_OFFER'),
         bid: this.feeRate('FEE_RATE_BID'),
-        brandContract: this.feeRate('FEE_RATE_BRAND_CONTRACT'),
       },
       // 정산 모듈의 스위치와 같은 환경 값을 읽는다(모듈 안쪽을 가져오지 않는다). 읽지 못하면 기본값(켜짐)이다.
       deliveryConfirmationEnabled:
@@ -57,9 +55,7 @@ export class AppConfigService {
   }
 
   // 환경 검증(loadEnv)이 이미 0~100 정수를 보장한다. 그래도 값이 어긋났다면 앱에 거짓 수수료를 보여 주지 않고 던진다.
-  private feeRate(
-    key: 'FEE_RATE_STORE_OFFER' | 'FEE_RATE_BID' | 'FEE_RATE_BRAND_CONTRACT',
-  ): number {
+  private feeRate(key: 'FEE_RATE_STORE_OFFER' | 'FEE_RATE_BID'): number {
     const rate = Number(this.config.getOrThrow(key));
     if (!Number.isInteger(rate) || rate < 0 || rate > 100) {
       throw new Error(`수수료율이 올바르지 않아요: ${key}=${rate}`);

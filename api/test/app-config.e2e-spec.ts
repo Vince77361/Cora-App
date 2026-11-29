@@ -22,7 +22,7 @@ describe('app config', () => {
         viewRate: { min: 1000, max: 5000, step: 500, default: 2000 },
         perViewCap: { min: 10000, max: 300000, step: 10000, default: 60000 },
         fixedCash: {
-          maxByCommissioner: { store: 1000000, brand: 10000000 },
+          maxByCommissioner: { store: 1000000 },
           step: 10000,
           presets: [0, 30000, 50000, 100000],
         },
@@ -37,10 +37,22 @@ describe('app config', () => {
         usageRightsDefault: 'STORE_REPOST_3M',
         countingDays: 7,
       },
-      feeRates: { storeOffer: 10, bid: 10, brandContract: 10 },
+      feeRates: { storeOffer: 10, bid: 10 },
       deliveryConfirmationEnabled: true,
       notices: { collaborationDisclaimer: DEFAULT_DISCLAIMER },
     });
+  });
+
+  it('serves only the store offer and bid fee rates and the store cash cap', async () => {
+    const res = await request(httpOf(app)).get('/config').expect(200);
+    const body = res.body as {
+      feeRates: Record<string, number>;
+      reward: { fixedCash: { maxByCommissioner: Record<string, number> } };
+    };
+    expect(Object.keys(body.feeRates).sort()).toEqual(['bid', 'storeOffer']);
+    const caps = body.reward.fixedCash.maxByCommissioner;
+    expect(Object.keys(caps)).toEqual(['store']);
+    expect(caps.store).toBe(1000000);
   });
 
   // 환경 값을 config.get 한 곳에서만 바꿔 끼운다(다른 키는 그대로 읽는다).

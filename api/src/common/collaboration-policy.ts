@@ -7,10 +7,10 @@ export const REWARD_POLICY = {
   // 단가는 "1,000회당 원"이다.
   viewRate: { min: 1000, max: 5000, step: 500, default: 2000 },
   perViewCap: { min: 10000, max: 300000, step: 10000, default: 60000 },
-  // 고정 현금의 최대는 맡기는 쪽 종류별이다. 가게 흐름은 STORE만 쓰고 BRAND는 브랜드 계획이 쓴다.
+  // 고정 현금의 최대는 맡기는 쪽 종류별이다. 맡기는 쪽은 가게(STORE) 하나다.
   // presets는 캔버스 F1의 빠른 선택(없음, 3만 원, 5만 원, 10만 원)이다.
   fixedCash: {
-    maxByCommissioner: { STORE: 1000000, BRAND: 10000000 },
+    maxByCommissioner: { STORE: 1000000 },
     step: 10000,
     presets: [0, 30000, 50000, 100000],
   },

@@ -1,5 +1,5 @@
 import { Collaboration, Prisma } from '@prisma/client';
-import { readSnapshot } from '../contracts/contract-snapshot';
+import { AppError } from '../common/errors/app-error';
 import { readTerms, RewardTerms } from '../stores/reward-terms';
 import { SettlementsRepository } from './settlements.repository';
 
@@ -10,12 +10,16 @@ export type SettlementReward = Pick<
 >;
 
 // 협업의 보상을 읽는 단 한 곳. 정산·조회 자료 확인·운영 명령이 모두 여기서 읽는다.
-// - 가게 오퍼: 수락할 때 협업에 남긴 조건 사본(readTerms).
-// - 브랜드 계약: 체결된 계약의 조건 사본(contracts.termsSnapshot). 브랜드 협업의 terms 칸은 비어 있다.
+// 가게 오퍼가 수락할 때 협업에 남긴 조건 사본(readTerms)을 읽는다.
 // 읽을 수 없는 사본은 던진다: 잘못 읽은 금액으로 돈을 움직이는 것보다 멈추는 편이 낫다.
+// 브랜드 계약은 읽을 조건 사본이 없어(terms 칸이 비어 있다) 돈을 움직이지 않도록 409로 막는다.
+// 서명(repository, tx, 비동기)은 정산·조회 자료 확인·운영 명령의 호출을 바꾸지 않으려고 그대로 둔다.
+// eslint-disable-next-line @typescript-eslint/require-await
 export async function rewardOf(
   collaboration: Pick<Collaboration, 'id' | 'kind' | 'terms'>,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   repository: Pick<SettlementsRepository, 'findConcludedContractSnapshot'>,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   tx?: Prisma.TransactionClient,
 ): Promise<SettlementReward> {
   if (collaboration.kind !== 'BRAND_CONTRACT') {
@@ -26,12 +30,5 @@ export async function rewardOf(
       perViewCap: terms.perViewCap,
     };
   }
-  const snapshot = readSnapshot(
-    await repository.findConcludedContractSnapshot(collaboration.id, tx),
-  );
-  return {
-    fixedCash: snapshot.fee,
-    viewRatePerThousand: snapshot.performance?.ratePer1000 ?? null,
-    perViewCap: snapshot.performance?.cap ?? null,
-  };
+  throw new AppError('CONFLICT', '정산할 수 있는 협업이 아니에요.');
 }

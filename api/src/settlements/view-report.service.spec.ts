@@ -8,7 +8,6 @@ import { CollaborationEndingsService } from '../keep/collaboration-endings.servi
 import { LedgerService } from '../ledger/ledger.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { UploadsService } from '../uploads/uploads.service';
-import { UsersService } from '../users/users.service';
 import { FakeStoragePort } from '../../test/support/fake-storage.port';
 import { PayoutsService } from './payouts.service';
 import { RefundsService } from './refunds.service';
@@ -88,15 +87,6 @@ class FakeCollaborations extends CollaborationsRepository {
   }
   findById() {
     return Promise.resolve(this.row);
-  }
-}
-
-class FakeUsers extends UsersService {
-  constructor() {
-    super(null as never);
-  }
-  getRole() {
-    return Promise.resolve('STORE' as const);
   }
 }
 
@@ -200,7 +190,6 @@ describe('ViewReportService', () => {
       null as unknown as RefundsService,
       null as unknown as SettlementFinishService,
       null as unknown as NotificationsService,
-      new FakeUsers(),
       null as unknown as JobScheduler,
       new FixedClock(),
       null as unknown as OperatorAlertPort,

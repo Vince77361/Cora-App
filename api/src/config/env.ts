@@ -37,7 +37,6 @@ const BLANK_MEANS_DEFAULT_KEYS = [
   'JOBS_WORKER',
   'FEE_RATE_STORE_OFFER',
   'FEE_RATE_BID',
-  'FEE_RATE_BRAND_CONTRACT',
   'FAKE_CLOCK_OFFSET_DAYS',
   'TRUST_PROXY_HOPS',
   'RATE_LIMIT_IP_PER_MIN',
@@ -266,13 +265,6 @@ export class Env {
   @Min(0)
   @Max(100)
   FEE_RATE_BID: number = 10;
-
-  @Expose()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  @Max(100)
-  FEE_RATE_BRAND_CONTRACT: number = 10;
 
   // 수동 시험에서 시각을 며칠 앞당긴다. 개발에서만 효과가 있고, 운영에서 0이 아니면 시작을 거부한다.
   @Expose()

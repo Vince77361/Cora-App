@@ -36,6 +36,7 @@ function build(kind: 'STORE_OFFER' | 'BRAND_CONTRACT' = 'STORE_OFFER') {
   const advances: Advance[] = [];
   const isOwnedByCalls: Array<{ url: string; handle: string | null }> = [];
   const verifyOwnedCalls: Array<{ creatorId: string; ref: PostRef }> = [];
+  const scheduled: string[] = [];
   const state = {
     owned: true,
     ownership: 'owned' as OwnershipResult,
@@ -66,19 +67,6 @@ function build(kind: 'STORE_OFFER' | 'BRAND_CONTRACT' = 'STORE_OFFER') {
     },
     transaction: <T>(run: (tx: never) => Promise<T>) => run({} as never),
   };
-  const repository = {
-    findConcludedContractSnapshot: () =>
-      Promise.resolve({
-        version: 2,
-        fee: 350000,
-        maxCash: 450000,
-        pieces: 1,
-        format: 'REELS',
-        payoutDays: 7,
-        usageRights: 'NONE',
-        performance: { ratePer1000: 10000, cap: 100000 },
-      }),
-  };
   const instagram = {
     getConnection: () =>
       Promise.resolve(state.connected ? { handle: 'moca_daily' } : null),
@@ -97,23 +85,24 @@ function build(kind: 'STORE_OFFER' | 'BRAND_CONTRACT' = 'STORE_OFFER') {
   };
   const service = new SubmissionsService(
     collaborations as never,
-    repository as never,
     { getRole: () => Promise.resolve('CREATOR') } as never,
     { getActor: () => Promise.resolve(null) } as never,
     instagram as never,
     viewCount as never,
     snsMetrics as never,
     {
-      schedule: () =>
-        state.failSchedule
+      schedule: (name: string) => {
+        scheduled.push(name);
+        return state.failSchedule
           ? Promise.reject(new Error('queue down'))
-          : Promise.resolve(),
+          : Promise.resolve();
+      },
       cancel: () => Promise.resolve(),
     },
     { notify: () => Promise.resolve() } as never,
     new FixedClock(),
     { onEnded: () => Promise.resolve() } as never,
-    // 브랜드 계약의 제출은 납품 확인을 거치지 않는다.
+    // 이 시험은 게시물 기록과 소유 확인만 본다: 납품 확인 요청은 deliveries 시험이 따로 본다.
     {
       requestsOnSubmit: () => false,
       removeOnUndo: () => Promise.resolve(),
@@ -124,6 +113,7 @@ function build(kind: 'STORE_OFFER' | 'BRAND_CONTRACT' = 'STORE_OFFER') {
     advances,
     isOwnedByCalls,
     verifyOwnedCalls,
+    scheduled,
     state,
   };
 }
@@ -232,53 +222,21 @@ describe('SubmissionsService.submit records the post and picks the ownership pat
   });
 });
 
-describe('SubmissionsService.submitBrand records the post and picks the ownership path', () => {
-  it('records platform and postKey on the move to PUBLISHED and uses the legacy check for Instagram', async () => {
-    const { service, advances, isOwnedByCalls, verifyOwnedCalls } =
+describe('SubmissionsService.submit on a brand contract', () => {
+  // 브랜드 계약의 링크 제출 길을 지웠다: 소프트 삭제되지 않은 브랜드 협업이 남아 있어도 단계를 옮기거나 작업을 올리지 않는다.
+  it('rejects a link submission on a brand contract', async () => {
+    const { service, advances, scheduled, verifyOwnedCalls, isOwnedByCalls } =
       build('BRAND_CONTRACT');
 
-    await service.submit(CREATOR, COLLAB, INSTAGRAM_URL);
+    const error = await conflictOf(
+      service.submit(CREATOR, COLLAB, INSTAGRAM_URL),
+    );
 
-    expect(verifyOwnedCalls).toEqual([]);
-    expect(isOwnedByCalls).toHaveLength(1);
-    expect(advances[0]).toMatchObject({ from: 'APPROVED', to: 'PUBLISHED' });
-    expect(advances[0].patch).toMatchObject({
-      submittedUrl: INSTAGRAM_URL,
-      platform: 'INSTAGRAM',
-      postKey: 'C8abc123',
-    });
-  });
-
-  it('verifies ownership through SnsMetricsService for a TikTok link', async () => {
-    const { service, advances, isOwnedByCalls, verifyOwnedCalls } =
-      build('BRAND_CONTRACT');
-
-    await service.submit(CREATOR, COLLAB, TIKTOK_URL);
-
-    expect(isOwnedByCalls).toEqual([]);
-    expect(verifyOwnedCalls).toHaveLength(1);
-    expect(advances[0].patch).toMatchObject({
-      platform: 'TIKTOK',
-      postKey: '7123456789',
-    });
-  });
-
-  it('rejects a link that is not in my account with 409', async () => {
-    const { service, advances, state } = build('BRAND_CONTRACT');
-    state.ownership = 'not-owned';
-
-    const error = await conflictOf(service.submit(CREATOR, COLLAB, TIKTOK_URL));
-
-    expect(error.message).toBe('내 계정의 게시물만 제출할 수 있어요.');
+    expect(error.code).toBe('CONFLICT');
     expect(advances).toEqual([]);
-  });
-
-  it('submits with null platform and postKey when the link cannot be parsed', async () => {
-    const { service, advances } = build('BRAND_CONTRACT');
-
-    await service.submit(CREATOR, COLLAB, UNPARSEABLE_URL);
-
-    expect(advances[0].patch).toMatchObject({ platform: null, postKey: null });
+    expect(scheduled).toEqual([]);
+    expect(verifyOwnedCalls).toEqual([]);
+    expect(isOwnedByCalls).toEqual([]);
   });
 });
 

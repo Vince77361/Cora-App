@@ -19,9 +19,6 @@ export class RewardRangeModel {
 export class FixedCashMaxModel {
   @ApiProperty({ type: 'integer', description: '가게가 맡길 때의 최대(원).' })
   store!: number;
-
-  @ApiProperty({ type: 'integer', description: '브랜드가 맡길 때의 최대(원).' })
-  brand!: number;
 }
 
 export class FixedCashRangeModel {
@@ -84,9 +81,6 @@ export class FeeRatesModel {
 
   @ApiProperty({ type: 'integer', description: '입찰 수수료율(%).' })
   bid!: number;
-
-  @ApiProperty({ type: 'integer', description: '브랜드 계약 수수료율(%).' })
-  brandContract!: number;
 }
 
 // 앱이 여러 화면에 그대로 보여 주는 안내 문구. 빌드 없이 바꾸려고 서버가 내려 준다.

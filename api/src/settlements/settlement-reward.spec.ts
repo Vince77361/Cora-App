@@ -40,36 +40,11 @@ describe('rewardOf', () => {
     expect(repo.findConcludedContractSnapshot).not.toHaveBeenCalled();
   });
 
-  it('reads a brand contract from the concluded contract snapshot', async () => {
+  it('refuses to read the reward of a brand contract', async () => {
     const repo = repoWith(snapshot());
-    await expect(rewardOf(brand, repo)).resolves.toEqual({
-      fixedCash: 350000,
-      viewRatePerThousand: 2000,
-      perViewCap: 60000,
+    await expect(rewardOf(brand, repo)).rejects.toMatchObject({
+      code: 'CONFLICT',
     });
-    expect(repo.findConcludedContractSnapshot).toHaveBeenCalledWith(
-      'b1',
-      undefined,
-    );
-  });
-
-  it('has no per view reward for a brand contract without a performance bonus', async () => {
-    await expect(
-      rewardOf(
-        brand,
-        repoWith(snapshot({ performance: null, maxCash: 350000 })),
-      ),
-    ).resolves.toEqual({
-      fixedCash: 350000,
-      viewRatePerThousand: null,
-      perViewCap: null,
-    });
-  });
-
-  it('throws when the brand contract has no readable snapshot', async () => {
-    await expect(rewardOf(brand, repoWith(null))).rejects.toThrow();
-    await expect(
-      rewardOf(brand, repoWith(snapshot({ maxCash: 1 }))),
-    ).rejects.toThrow();
+    expect(repo.findConcludedContractSnapshot).not.toHaveBeenCalled();
   });
 });
