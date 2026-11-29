@@ -19,7 +19,7 @@ export interface AdvertiserMergeCounts {
   // 살아 있는 브랜드 협업의 단계별 수.
   brandCollaborationsByStage: Record<string, number>;
   moneyHeldBrandCollaborationIds: string[];
-  // 보관 중 브랜드 협업의 끝나지 않은(DONE이 아닌) 지급·환급.
+  // 살아 있는 브랜드 협업 전체의 끝나지 않은(DONE이 아닌) 지급·환급. 정산이 끝난 협업에 남은 송금도 보이게 보관 중으로 좁히지 않는다.
   pendingBrandPayouts: number;
   pendingBrandRefunds: number;
   liveCampaigns: number;
@@ -49,9 +49,9 @@ export function formatAdvertiserMergeReport(
     `옛 브랜드 계정: ${counts.brandUsers}명 (역할 BRAND 또는 브랜드 프로필 있음)`,
     `  브랜드 프로필 계정의 지금 역할: ${formatRecord(counts.brandProfileUsersByRole)}`,
     `살아 있는 브랜드 협업(단계별): ${formatRecord(counts.brandCollaborationsByStage)}`,
+    `살아 있는 브랜드 협업의 끝나지 않은 지급: ${counts.pendingBrandPayouts}건, 환급: ${counts.pendingBrandRefunds}건`,
     `돈이 보관 중인 브랜드 협업: ${held.length}건`,
     ...held.map((id) => `  ${id}`),
-    `  그 협업의 끝나지 않은 지급: ${counts.pendingBrandPayouts}건, 환급: ${counts.pendingBrandRefunds}건`,
     `살아 있는 캠페인: ${counts.liveCampaigns}개`,
     `살아 있는 브랜드 프로필: ${counts.liveBrandProfiles}개`,
     `캠페인 스와이프 결정(살아 있는 것): ${counts.brandSwipeDecisions}건`,

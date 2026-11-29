@@ -50,4 +50,13 @@ describe('formatAdvertiserMergeReport', () => {
     expect(output).not.toContain('010-');
     expect(output).toContain('옛 브랜드 계정: 1명');
   });
+
+  it('reports unfinished payouts and refunds as belonging to every live brand collaboration', () => {
+    const lines = formatAdvertiserMergeReport(
+      counts({ pendingBrandPayouts: 2, pendingBrandRefunds: 1 }),
+    );
+    expect(lines).toContain(
+      '살아 있는 브랜드 협업의 끝나지 않은 지급: 2건, 환급: 1건',
+    );
+  });
 });

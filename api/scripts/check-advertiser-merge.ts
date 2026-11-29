@@ -32,6 +32,8 @@ const stages = [...MONEY_HELD_BRAND_STAGES];
 const moneyHeld = Prisma.sql`c.kind = 'BRAND_CONTRACT' AND c.deleted_at IS NULL
   AND (c.stage::text = ANY(${stages}::text[])
     OR (c.stage = 'HALTED' AND c.stage_before_halt::text = ANY(${stages}::text[])))`;
+// 살아 있는 브랜드 협업 전체. 지급은 정산 때(SETTLED) 생기므로 보관 중 조건으로 좁히면 남은 송금을 놓친다.
+const liveBrand = Prisma.sql`c.kind = 'BRAND_CONTRACT' AND c.deleted_at IS NULL`;
 // 브랜드 쪽 결정의 기본 조건(설계 6.1.1 3번의 캠페인 조건). 별칭 sd의 swipe_decisions 행에 쓴다.
 const campaignDecision = Prisma.sql`(sd.target_kind = 'CAMPAIGN' OR sd.campaign_id IS NOT NULL)`;
 
@@ -79,13 +81,13 @@ async function readDb(
     prisma,
     Prisma.sql`SELECT count(*)::int AS n FROM payouts p
       JOIN collaborations c ON c.id = p.collaboration_id
-      WHERE ${moneyHeld} AND p.deleted_at IS NULL AND p.status <> 'DONE'`,
+      WHERE ${liveBrand} AND p.deleted_at IS NULL AND p.status <> 'DONE'`,
   );
   const pendingBrandRefunds = await one(
     prisma,
     Prisma.sql`SELECT count(*)::int AS n FROM refunds r
       JOIN collaborations c ON c.id = r.collaboration_id
-      WHERE ${moneyHeld} AND r.deleted_at IS NULL AND r.status <> 'DONE'`,
+      WHERE ${liveBrand} AND r.deleted_at IS NULL AND r.status <> 'DONE'`,
   );
   const liveCampaigns = await one(
     prisma,
