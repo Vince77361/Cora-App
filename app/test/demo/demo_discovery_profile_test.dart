@@ -95,7 +95,7 @@ void main() {
 
   Finder half(String id) => find.byKey(ValueKey('demo-pair-half-$id'));
 
-  /// 08에서 첫 카드(모아 스튜디오 캠페인)를 넘겨 짝 카드를 맨 위에 올린다.
+  /// 08에서 첫 카드(캔버스의 모아 스튜디오 캠페인, 지금 이름은 모퉁이 카페)를 넘겨 짝 카드를 맨 위에 올린다.
   Future<void> openPair(WidgetTester tester) async {
     await open(tester, DemoRole.creator, DemoPaths.creatorDiscover);
     await tester.tap(deckButton('넘기기'));

@@ -7,6 +7,7 @@ import '../../chat/presentation/widgets/system_line.dart';
 import '../../offer_terms/domain/offer_terms.dart' show ContentFormat;
 import '../demo_paths.dart';
 import '../demo_role.dart';
+import '../shared/demo_discovery_profile.dart';
 import '../shared/demo_ui.dart';
 import 'g2_palette.dart';
 
@@ -293,7 +294,9 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                       ? const DemoPhoto(DemoImages.onecup, x: 50, y: 25)
                       : creatorOffer
                       ? const DemoPhoto(DemoImages.ramen, x: 50, y: 25)
-                      : const DemoPhoto(DemoImages.moaStudio, x: 62, y: 40),
+                      // [제안] 광고주 통합(2026-11-29) 소유자 결정: 캔버스의 브랜드 '모아 스튜디오'를 가게로 바꿈.
+                      // 사진은 그 가게가 쓰는 사진([DemoStores.cafe])이다.
+                      : DemoPhoto(DemoStores.cafe.asset, x: 50, y: 25),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -306,7 +309,8 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                             ? '하루 한 컵'
                             : creatorOffer
                             ? '한그릇 라멘'
-                            : '모아 스튜디오',
+                            // [제안] 광고주 통합(2026-11-29) 소유자 결정: 캔버스의 브랜드 '모아 스튜디오'를 가게로 바꿈.
+                            : '모퉁이 카페',
                         style: g2Text(
                           16,
                           color: p.text,

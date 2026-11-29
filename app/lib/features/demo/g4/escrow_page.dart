@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../collaboration/domain/collaboration.dart'
-    show Delivery, DeliveryStatus;
+import '../../../core/time/kst.dart';
 import '../../collaboration/presentation/collaboration_text.dart';
 import '../demo_role.dart';
 import '../shared/demo_collab_rules.dart';
@@ -35,22 +34,17 @@ class EscrowPage extends StatefulWidget {
     ['7일간 조회수 집계 후 지급', '최대 6만 원', 'todo'],
   ];
 
-  /// 링크를 낸 뒤. 11/23 회의(설계 4.6): 제출 단계 아래 기한 글을 납품 확인 상태 글이 대신한다. 글은 실제 앱 A7의
-  /// `deliveryStateLabel`(사장님 확인을 기다려요 · {M월 D일 HH시} 자동 확인)이다.
+  /// 링크를 낸 뒤 제출 단계 아래 글. 11/23 회의(설계 4.6): 기한 글을 납품 확인 상태 글이 대신한다.
+  /// 실제 앱의 `deliveryStateLabel`은 광고주 통합 1에서 "광고주 확인을 기다려요"로 바뀌었지만, 시연은 캔버스 문구
+  /// ("사장님")를 그대로 보이므로 문구만 따로 둔다. 시각 모양(`kstMonthDayHour`)은 실제 앱과 같다.
+  static String _waitingOwnerLabel() =>
+      '사장님 확인을 기다려요 · ${kstMonthDayHour(DemoDelivery.confirmDueAt)} 자동 확인';
+
   static List<List<String>> _submittedRows(bool reservation) => [
     ['오퍼 수락', '11월 10일', 'done'],
     ['가게 결제 완료', 'Cora가 금액을 보관해요', 'done'],
     ['방문하고 촬영하기', _visit(reservation), 'done'],
-    [
-      '콘텐츠 올리고 링크 제출',
-      deliveryStateLabel(
-        Delivery(
-          status: DeliveryStatus.pending,
-          confirmDueAt: DemoDelivery.confirmDueAt,
-        ),
-      ),
-      'done',
-    ],
+    ['콘텐츠 올리고 링크 제출', _waitingOwnerLabel(), 'done'],
     ['7일간 조회수 집계 후 지급', '최대 6만 원', 'now'],
   ];
 

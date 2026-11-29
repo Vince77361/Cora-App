@@ -185,11 +185,13 @@ void main() {
       expect(demoRedirectFallbacks, isEmpty);
     });
 
-    testWidgets('creator D3 without the room query stays the brand room', (
+    // 기본 방의 상대는 캔버스의 브랜드 '모아 스튜디오'였는데 소유자 결정(2026-11-29)으로 가게 '모퉁이 카페'다.
+    testWidgets('creator D3 without the room query stays the default room', (
       tester,
     ) async {
       await open(tester, DemoRole.creator, DemoPaths.chatThread);
-      expect(find.text('모아 스튜디오'), findsOneWidget);
+      expect(find.text('모퉁이 카페'), findsOneWidget);
+      expect(find.text('모아 스튜디오'), findsNothing);
       expect(find.text(offerSent), findsNothing);
       expect(find.text(ChatTexts.viewProposal), findsNothing);
 

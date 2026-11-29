@@ -101,15 +101,17 @@ const String _likeSvg =
     '<svg width="46" height="46" viewBox="0 0 24 24" fill="currentColor"><path d="M12 20.5s-7.5-4.6-7.5-10.4A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.7c0 5.8-7.5 10.4-7.5 10.4z"></path></svg>';
 
 final List<_Card> _cards = [
+  // [제안] 광고주 통합(2026-11-29) 소유자 결정: 캔버스의 브랜드 '모아 스튜디오'를 가게로 바꿈.
+  // 이름은 이미 있는 시연 가게 '모퉁이 카페', 사진은 그 가게가 쓰는 사진([DemoStores.cafe])이다.
   _Card(
     href: 'NCampaign.dc.html',
-    name: '모아 스튜디오',
+    name: '모퉁이 카페',
     title: '나만의 아침 루틴\n속 작은 포인트',
     price: '30만 원 + 제품',
     tags: ['얼굴출연없음', '대본낭독없음'],
     bg: Color(0xFF2E5B43),
     mutual: true,
-    asset: DemoImages.moaStudio,
+    asset: DemoStores.cafe.asset,
     shapes: [
       _Shape(
         70,
@@ -1014,7 +1016,8 @@ class _CreatorDiscoverPageState extends State<CreatorDiscoverPage> {
         link = '보류 보기';
         file = 'Likes.dc.html';
       default:
-        msg = '모아 스튜디오와 서로 관심이 닿았어요.';
+        // [제안] 광고주 통합(2026-11-29) 소유자 결정: 캔버스의 브랜드 '모아 스튜디오'를 가게로 바꿈(첫 카드의 서로 관심 알림).
+        msg = '모퉁이 카페와 서로 관심이 닿았어요.';
         link = '확인하기';
         file = 'Match.dc.html';
     }
