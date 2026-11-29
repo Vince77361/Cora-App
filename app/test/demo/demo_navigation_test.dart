@@ -6,6 +6,7 @@ import 'package:cora/features/demo/g7/g7_ui.dart';
 import 'package:cora/features/demo/shared/demo_collab_rules.dart';
 import 'package:cora/features/demo/shared/demo_delivery.dart';
 import 'package:cora/features/demo/shared/demo_discovery_profile.dart';
+import 'package:cora/features/demo/shared/demo_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +24,7 @@ Future<void> _loadFonts() async {
 void main() {
   setUpAll(_loadFonts);
   // 역할은 전역 값이라 앞 시험에서 고른 역할이 남지 않게 매번 비운다.
+  tearDown(() => demoRole.value = null);
   setUp(() {
     demoRole.value = null;
     // 고른 납품일도 전역 값이라 처음으로 돌린다.
@@ -62,6 +64,16 @@ void main() {
       .matchedLocation;
   int stackSize() =>
       demoRouter.routerDelegate.currentConfiguration.matches.length;
+
+  Future<void> tapNav(WidgetTester tester, String label) async {
+    await tester.tap(
+      find.descendant(
+        of: find.byType(DemoBottomNav),
+        matching: find.text(label),
+      ),
+    );
+    await settle(tester);
+  }
 
   testWidgets('app starts on the login screen', (tester) async {
     await start(tester);
@@ -119,6 +131,36 @@ void main() {
     expect(demoRouter.canPop(), isTrue);
   });
 
+  // 광고주 통합 1(Task 10)에서 브랜드 화면으로 쓰여 있던 탐색 시험을 가게·크리에이터 화면으로 다시 썼다.
+  testWidgets('bottom menu moves replace the screen instead of stacking', (
+    tester,
+  ) async {
+    demoRole.value = DemoRole.store;
+    await start(tester, DemoPaths.storeHome);
+    expect(stackSize(), 1);
+    await tapNav(tester, '찾기');
+    expect(path(), DemoPaths.reels);
+    expect(stackSize(), 1);
+    expect(demoRouter.canPop(), isFalse);
+    await tapNav(tester, '오퍼');
+    expect(path(), DemoPaths.offer);
+    expect(stackSize(), 1);
+    expect(demoRouter.canPop(), isFalse);
+  });
+
+  testWidgets('other moves still stack and back pops', (tester) async {
+    demoRole.value = DemoRole.creator;
+    await start(tester, DemoPaths.creatorDiscover);
+    // 크리에이터의 "관심"(보관함)은 하단 메뉴가 없는 화면이라 쌓아서 연다.
+    await tapNav(tester, '관심');
+    expect(path(), DemoPaths.keepList);
+    expect(stackSize(), 2);
+    demoRouter.pop();
+    await settle(tester);
+    expect(path(), DemoPaths.creatorDiscover);
+    expect(stackSize(), 1);
+  });
+
   testWidgets('going to a screen already below closes back to it', (
     tester,
   ) async {
@@ -129,6 +171,53 @@ void main() {
     await tapText(tester, '저장하기');
     expect(path(), DemoPaths.settings);
     expect(stackSize(), 1);
+  });
+
+  testWidgets('going back to a screen several levels below closes them all', (
+    tester,
+  ) async {
+    demoRole.value = DemoRole.store;
+    await start(tester, DemoPaths.storeHome);
+    demoRouter.push(DemoPaths.proposals);
+    await settle(tester);
+    demoRouter.push(DemoPaths.pay);
+    await settle(tester);
+    expect(stackSize(), 3);
+    // A8 결제 단추는 사장님 홈(A9)으로 간다. 홈이 맨 아래에 있으므로 위의 둘을 닫는다.
+    await tapText(tester, '결제하고 보관 맡기기');
+    expect(path(), DemoPaths.storeHome);
+    expect(stackSize(), 1);
+  });
+
+  testWidgets('logout clears the stack and returns to login', (tester) async {
+    demoRole.value = DemoRole.store;
+    await start(tester, DemoPaths.storeHome);
+    demoRouter.push(DemoPaths.settings);
+    await settle(tester);
+    expect(demoRouter.canPop(), isTrue);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
+    await settle(tester);
+    await tapText(tester, '로그아웃');
+    expect(path(), DemoPaths.login);
+    expect(demoRouter.canPop(), isFalse);
+    expect(demoRole.value, isNull);
+  });
+
+  testWidgets('a link to a deleted screen that lands on the role home starts '
+      'fresh', (tester) async {
+    demoRole.value = DemoRole.store;
+    demoRedirectFallbacks.clear();
+    await start(tester, DemoPaths.reels);
+    demoRouter.push(DemoPaths.proposals);
+    await settle(tester);
+    expect(stackSize(), 2);
+    // F3 `응답하기`는 지운 12(`Agreement.dc.html`)를 가리킨다. 사장님의 대체 화면은 홈이고, 홈이 아래에 없으므로
+    // 쌓지 않고 홈에서 새로 시작한다(`go`).
+    await tapText(tester, '응답하기');
+    expect(path(), DemoPaths.storeHome);
+    expect(stackSize(), 1);
+    expect(demoRouter.canPop(), isFalse);
+    expect(demoRedirectFallbacks, isEmpty);
   });
 
   testWidgets('back follows the canvas link when nothing is stacked', (
@@ -149,7 +238,11 @@ void main() {
     expect(path(), DemoPaths.profile);
   });
 
-  for (final target in [DemoPaths.settings]) {
+  for (final target in [
+    DemoPaths.reels,
+    DemoPaths.creatorDiscover,
+    DemoPaths.settings,
+  ]) {
     testWidgets(
       'edge swipe from $target pops back',
       (tester) async {

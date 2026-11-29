@@ -76,6 +76,30 @@ Map<String, Set<String>> _canvasLinksByScreen() {
   return links;
 }
 
+/// 역할 밖 화면을 가리키지만 그 역할에서는 화면이 감춰 눌리지 않는 링크 `(역할, 화면 경로, 캔버스 링크)`.
+/// 정적 링크 시험이 이것만 건너뛴다. 새로 생긴 역할 밖 링크는 되돌림 표(`_redirects`)에 넣거나, 정말 역할로 감춘다면
+/// 여기에 적는다.
+const _hiddenByRole = <(DemoRole, String, String)>{
+  // A1: 카드를 고른 뒤 그 카드의 역할로 바꾸고 나서 링크를 따른다.
+  (DemoRole.store, DemoPaths.role, 'Principles.dc.html'),
+  (DemoRole.creator, DemoPaths.role, 'NNaverSearch.dc.html'),
+  // F3: 역할별 줄 묶음(`_storeData`·`_creatorData`)만 보인다. 이 링크들은 다른 역할·역할 없음의 줄이다.
+  (DemoRole.store, DemoPaths.proposals, 'NEscrow.dc.html'),
+  (DemoRole.store, DemoPaths.proposals, 'NKeepList.dc.html'),
+  (DemoRole.creator, DemoPaths.proposals, 'NPay.dc.html'),
+  // E3: 알림은 demoCanOpen으로 거른다.
+  (DemoRole.store, DemoPaths.notify, 'NOfferInbox.dc.html'),
+  (DemoRole.store, DemoPaths.notify, 'NWallet.dc.html'),
+  // E4: 크리에이터 줄(프로필 수정·연결된 계정·정산·보관함)은 사장님에게 없고, 가게 페이지 줄은 크리에이터에게 없다.
+  (DemoRole.store, DemoPaths.settings, 'NEditProfile.dc.html'),
+  (DemoRole.store, DemoPaths.settings, 'NInstagram.dc.html'),
+  (DemoRole.store, DemoPaths.settings, 'NKeepList.dc.html'),
+  (DemoRole.store, DemoPaths.settings, 'NWallet.dc.html'),
+  (DemoRole.creator, DemoPaths.settings, 'NStorePage.dc.html'),
+  // D3: 첨부 메뉴의 콘텐츠 카드는 demoCanOpen('NUpload')로 감춘다.
+  (DemoRole.store, DemoPaths.chatThread, 'NUpload.dc.html'),
+};
+
 void main() {
   setUpAll(_loadFonts);
 
@@ -334,6 +358,7 @@ void main() {
       };
       final links = _canvasLinksByScreen();
       expect(links, isNotEmpty);
+      final skipped = <(DemoRole, String, String)>{};
       for (final role in <DemoRole?>[null, ...DemoRole.values]) {
         demoRole.value = role;
         final reached = <String, String>{};
@@ -349,11 +374,13 @@ void main() {
             );
           }
           final wanted = demoPathForCanvas(file);
-          // 지운 화면이 아닌데 역할 밖의 화면을 가리키는 링크는 화면이 역할에 따라 감추거나 바꾸는 것이다
-          // (A1 카드별 링크, 설정·알림·제안함의 역할별 줄). 실제로 눌리는 것은 "every tap" 시험이 역할마다 확인한다.
+          // 역할 밖 화면을 가리키지만 그 역할에서는 화면이 감춰서 눌릴 일이 없는 링크만 건너뛴다(목록에 적힌 것만).
+          // 그 밖의 역할 밖 링크는 모두 demoResolvePath를 거쳐야 하고, 되돌림 표에 없으면 fallback에 남아 실패한다.
           if (role != null &&
               !retired &&
-              !demoAllowedPaths(role).contains(wanted)) {
+              !demoAllowedPaths(role).contains(wanted) &&
+              _hiddenByRole.contains((role, from, file))) {
+            skipped.add((role, from, file));
             return;
           }
           final to = demoResolvePath(from, wanted);
@@ -406,6 +433,8 @@ void main() {
       }
       demoRole.value = null;
       expect(demoRedirectFallbacks, isEmpty, reason: '표에 없는 링크가 역할 홈으로 떨어졌다');
+      // 감춤 목록에 화면에서 사라진 링크가 남지 않게 한다.
+      expect(skipped, _hiddenByRole);
     },
   );
 
