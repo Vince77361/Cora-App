@@ -27,10 +27,6 @@ enum CollaborationKind {
   other,
 }
 
-/// 브랜드 계약에서 지금 내가 할 일(07의 `지금 할 일`). 서버가 단계와 내 차례로 정해 준다.
-/// [respondTerms]는 최신 조건 판본을 아직 확인하지 않음, [signContract]는 양쪽이 합의해 계약할 차례다.
-enum CollaborationNextAction { respondTerms, signContract }
-
 /// 내가 이 협업에서 맡은 쪽. A7은 크리에이터 화면이다.
 enum CollaborationRole { commissioner, creator }
 
@@ -120,7 +116,6 @@ class Collaboration {
     this.counterpartPhotoUrl,
     this.title,
     this.securedAmount,
-    this.nextAction,
     this.earnedSoFar,
     this.currentViews,
     this.countingEndsAt,
@@ -158,9 +153,6 @@ class Collaboration {
 
   /// 브랜드 계약만: 이번 협업의 확보액(원) = 최신 판본의 최대 현금 부담. 크리에이터에게도 내려온다.
   final int? securedAmount;
-
-  /// 브랜드 계약만: 지금 내가 할 일. 없으면 null.
-  final CollaborationNextAction? nextAction;
 
   /// 가게 오퍼 화면이 읽는 조건. 브랜드 계약에는 없으므로 그 화면에 브랜드 협업이 들어오면 바로 드러나게 던진다.
   OfferTerms get offerTerms =>

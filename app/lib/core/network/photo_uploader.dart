@@ -13,7 +13,6 @@ enum PhotoPurpose {
   storeCover,
   creatorPhoto,
   creatorCard,
-  brandPhoto,
   viewEvidence,
 
   /// 크리에이터의 대표 게시물(사진첩에서 올린 사진). 서버가 `featured-posts/…` 폴더에 올린다.
@@ -96,8 +95,6 @@ class ApiPhotoUploader implements PhotoUploader {
               api.CreatePhotoUploadDtoPurposeEnum.CREATOR_PHOTO,
             PhotoPurpose.creatorCard =>
               api.CreatePhotoUploadDtoPurposeEnum.CREATOR_CARD,
-            PhotoPurpose.brandPhoto =>
-              api.CreatePhotoUploadDtoPurposeEnum.BRAND_PHOTO,
             PhotoPurpose.viewEvidence =>
               api.CreatePhotoUploadDtoPurposeEnum.VIEW_EVIDENCE,
             PhotoPurpose.featuredPost =>

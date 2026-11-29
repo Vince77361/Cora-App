@@ -149,13 +149,6 @@ class ApiCollaborationRepository implements CollaborationRepository {
           ).withDeliveryDueDate(deliveryDateFromWire(m.terms!.deliveryDueDate)),
     title: m.title,
     securedAmount: m.securedAmount,
-    nextAction: switch (m.nextAction) {
-      api.CollaborationNextAction.RESPOND_TERMS =>
-        CollaborationNextAction.respondTerms,
-      api.CollaborationNextAction.SIGN_CONTRACT =>
-        CollaborationNextAction.signContract,
-      _ => null,
-    },
     escrowAmount: m.escrowAmount,
     steps: [
       for (final s in m.steps)

@@ -35,6 +35,15 @@ const _retiredNames = [
   'NewProposalRecipientKind.BRAND',
   // 메시지 요청 묶음. 대화 목록은 방을 `status`로만 거른다.
   'ConversationSection.REQUEST',
+  // 통합 2 계획 Task 4~9와 대조해 더한 것(2026-11-29 검토).
+  'listInterests',
+  'CollaborationNextAction',
+  'CollaborationCampaignModel',
+  'CampaignBudgetLeftModel',
+  'BrandProgressModel',
+  'campaignTerms',
+  'CampaignTermsModel',
+  'CreatePhotoUploadDtoPurposeEnum.BRAND_PHOTO',
 ];
 
 /// 이름 앞뒤가 식별자 글자가 아닐 때만 걸린다(`ContentDraftsApi`는 `DraftsApi`에 걸리지 않는다).
