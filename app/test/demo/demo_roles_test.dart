@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cora/features/demo/demo_app.dart';
 import 'package:cora/features/demo/demo_paths.dart';
 import 'package:cora/features/demo/demo_role.dart';
@@ -6,17 +8,72 @@ import 'package:cora/features/demo/shared/demo_ui.dart';
 import 'package:cora/features/demo/shared/demo_collab_rules.dart';
 import 'package:cora/features/demo/shared/demo_delivery.dart';
 import 'package:cora/features/demo/shared/demo_discovery_profile.dart';
+import 'package:cora/features/demo/shared/demo_role_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
-/// 역할 셋(가게 사장님, 브랜드, 크리에이터)을 E1부터 따라가며 어느 화면에서도 다른 역할 전용 화면이 나오지 않는지 확인한다.
+/// 역할 둘(가게 사장님, 크리에이터)을 E1부터 따라가며 어느 화면에서도 다른 역할 전용 화면이 나오지 않는지 확인한다.
 Future<void> _loadFonts() async {
   final loader = FontLoader('NotoSansKR');
   for (final w in ['Regular', 'Medium', 'Bold', 'Black']) {
     loader.addFont(rootBundle.load('assets/fonts/NotoSansKR-$w.otf'));
   }
   await loader.load();
+}
+
+/// 시연 화면 소스의 캔버스 링크(`'X.dc.html'`)를 화면 경로별로 모은다. 주석 줄은 뺀다.
+/// 화면 경로는 `g*_routes.dart`의 `path: DemoPaths.x … XPage(` 짝과 `class XPage`가 있는 파일로 찾는다.
+/// 화면이 아닌 파일의 링크는 [_navFile](역할별 하단 메뉴) 말고는 없어야 한다.
+const _demoDir = 'lib/features/demo';
+const _navFile = '$_demoDir/shared/demo_role_nav.dart';
+
+Map<String, Set<String>> _canvasLinksByScreen() {
+  final pathValues = {
+    for (final m in RegExp(
+      r"static const (\w+) = '([^']+)';",
+    ).allMatches(File('$_demoDir/demo_paths.dart').readAsStringSync()))
+      m.group(1)!: m.group(2)!,
+  };
+  final files = Directory(_demoDir)
+      .listSync(recursive: true)
+      .whereType<File>()
+      .where((f) => f.path.endsWith('.dart'))
+      .toList();
+  final pageOfClass = <String, String>{};
+  for (final f in files) {
+    for (final m in RegExp(
+      r'^class (\w+Page) extends',
+      multiLine: true,
+    ).allMatches(f.readAsStringSync())) {
+      pageOfClass[m.group(1)!] = f.path;
+    }
+  }
+  final screenOfFile = <String, String>{};
+  for (final f in files.where((f) => f.path.endsWith('_routes.dart'))) {
+    for (final m in RegExp(
+      r'path: DemoPaths\.(\w+),\s*(?://[^\n]*\s*)*builder: [^;]*?(\w+Page)\(',
+    ).allMatches(f.readAsStringSync())) {
+      screenOfFile[pageOfClass[m.group(2)!]!] = pathValues[m.group(1)!]!;
+    }
+  }
+  final links = <String, Set<String>>{};
+  for (final f in files) {
+    final found = <String>{};
+    for (final line in f.readAsLinesSync()) {
+      if (line.trimLeft().startsWith('//')) continue;
+      for (final m in RegExp(r"'(\w+\.dc\.html)'").allMatches(line)) {
+        found.add(m.group(1)!);
+      }
+    }
+    if (found.isEmpty) continue;
+    if (f.path == _navFile) continue;
+    final screen = screenOfFile[f.path];
+    expect(screen, isNotNull, reason: '${f.path}는 화면이 아닌데 캔버스 링크가 있다');
+    links.putIfAbsent(screen!, () => {}).addAll(found);
+  }
+  return links;
 }
 
 void main() {
@@ -106,7 +163,7 @@ void main() {
   testWidgets('store owner stays inside store screens from E1 to logout', (
     tester,
   ) async {
-    await signIn(tester, '가게를 알리고 싶어요', '가게 링크로 시작하기', DemoPaths.naverSearch);
+    await signIn(tester, '내 가게를 알리고 싶어요', '가게 링크로 시작하기', DemoPaths.naverSearch);
     expect(demoRole.value, DemoRole.store);
     // 네이버에서 내 가게 찾기(N1) 아래의 링크로 A2를 연다.
     await tapText(tester, '링크로 시작하기');
@@ -156,53 +213,6 @@ void main() {
     expect(find.text('연결된 계정'), findsNothing);
     expect(find.text('정산 계좌와 내역'), findsNothing);
     expect(find.text('다시 만나고 싶은 브랜드'), findsNothing);
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
-    await settle(tester);
-    await tapText(tester, '로그아웃');
-    expect(path(), DemoPaths.login);
-    expect(demoRole.value, isNull);
-    expect(demoRedirectFallbacks, isEmpty);
-  });
-
-  testWidgets('brand stays inside brand screens from E1 to logout', (
-    tester,
-  ) async {
-    await signIn(
-      tester,
-      '브랜드 제품을 알리고 싶어요',
-      '크리에이터 둘러보기',
-      DemoPaths.brandDiscover,
-    );
-    expect(demoRole.value, DemoRole.brand);
-    expectInRole(DemoRole.brand);
-
-    await tapNav(tester, '관심');
-    expect(path(), DemoPaths.likes);
-    await tapText(tester, '선택한 2명 비교하기');
-    expect(path(), DemoPaths.compare);
-    expectInRole(DemoRole.brand);
-    await tapText(tester, '서윤의 제안 보기');
-    expect(path(), DemoPaths.terms);
-    expectInRole(DemoRole.brand);
-    await back(tester);
-    await back(tester);
-
-    await tapNav(tester, '협업');
-    expect(path(), DemoPaths.progress);
-    expectInRole(DemoRole.brand);
-    await tapNav(tester, '발견');
-    expect(path(), DemoPaths.brandDiscover);
-    await tapNav(tester, '대화');
-    expect(path(), DemoPaths.chatThread);
-    expectInRole(DemoRole.brand);
-    await back(tester);
-    // 브랜드의 "프로필"은 설정이다. 크리에이터의 협업 원칙이 아니다.
-    await tapNav(tester, '프로필');
-    expect(path(), DemoPaths.settings);
-    expectInRole(DemoRole.brand);
-    expect(find.text('브랜드'), findsWidgets);
-    expect(find.text('연결된 계정'), findsNothing);
-    expect(find.text('정산 계좌와 내역'), findsNothing);
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
     await settle(tester);
     await tapText(tester, '로그아웃');
@@ -267,7 +277,7 @@ void main() {
     await settle(tester);
     await tapText(tester, '역할 전환');
     expect(path(), DemoPaths.role);
-    await tapText(tester, '가게를 알리고 싶어요');
+    await tapText(tester, '내 가게를 알리고 싶어요');
     await tapText(tester, '가게 링크로 시작하기');
     expect(path(), DemoPaths.naverSearch);
     expect(demoRole.value, DemoRole.store);
@@ -285,24 +295,185 @@ void main() {
     expect(path(), DemoPaths.reviewSend);
   });
 
-  // D4 계약은 세 가지를 모두 확인해야 다음으로 간다. 크리에이터와 브랜드는 진행 단계로, 사장님은 진행 단계가 없어 합의한 오퍼의 결제(A8)로 간다.
-  for (final (role, target, check) in [
-    (DemoRole.creator, DemoPaths.progress, '콘텐츠는 브랜드 계정 재게시에만 쓰여요'),
-    (DemoRole.brand, DemoPaths.progress, '콘텐츠는 브랜드 계정 재게시에만 쓸게요'),
-    (DemoRole.store, DemoPaths.pay, '콘텐츠는 가게 계정 재게시에만 쓰여요'),
-  ]) {
-    testWidgets('contract confirm as ${role.name} goes to $target', (
-      tester,
-    ) async {
-      demoRole.value = role;
-      await start(tester, DemoPaths.contract);
-      await tapText(tester, check);
-      await tapText(tester, '동의하고 계약하기');
-      expect(path(), target);
-      expectInRole(role);
-      expect(demoRedirectFallbacks, isEmpty);
-    });
-  }
+  test('demo roles are store and creator only', () {
+    expect(DemoRole.values, [DemoRole.store, DemoRole.creator]);
+  });
+
+  test('deleted brand and contract screens have no demo route', () {
+    final routes = {
+      for (final r in demoRouter.configuration.routes)
+        if (r is GoRoute) r.path,
+    };
+    // 화면 전체를 도는 시험이 모든 경로를 그리도록, 라우터의 경로와 DemoPaths.all이 같다.
+    expect(routes, DemoPaths.all.toSet());
+    for (final gone in [
+      '/brand-discover',
+      '/pass',
+      '/likes',
+      '/compare',
+      '/match',
+      '/terms',
+      '/creator-view',
+      '/campaign',
+      '/progress',
+      '/review',
+      '/guide',
+      '/agreement',
+      '/contract',
+    ]) {
+      expect(routes, isNot(contains(gone)));
+    }
+  });
+
+  test(
+    'every canvas link resolves to an existing demo route for every role and no role',
+    () {
+      final routes = {
+        for (final r in demoRouter.configuration.routes)
+          if (r is GoRoute) r.path,
+      };
+      final links = _canvasLinksByScreen();
+      expect(links, isNotEmpty);
+      for (final role in <DemoRole?>[null, ...DemoRole.values]) {
+        demoRole.value = role;
+        final reached = <String, String>{};
+        void check(String from, String file) {
+          // 캔버스 이름이 시연 경로에 없으면 forCanvas가 조용히 로그인으로 보내므로, 지운 이름 표에 있어야 한다.
+          final name = file.replaceAll('.dc.html', '').replaceFirst('Dark', '');
+          final retired = demoIsRetiredCanvas(file);
+          if (!retired) {
+            expect(
+              DemoPaths.forCanvas(file) != DemoPaths.login || name == 'NLogin',
+              isTrue,
+              reason: '$file은 시연 경로가 없다',
+            );
+          }
+          final wanted = demoPathForCanvas(file);
+          // 지운 화면이 아닌데 역할 밖의 화면을 가리키는 링크는 화면이 역할에 따라 감추거나 바꾸는 것이다
+          // (A1 카드별 링크, 설정·알림·제안함의 역할별 줄). 실제로 눌리는 것은 "every tap" 시험이 역할마다 확인한다.
+          if (role != null &&
+              !retired &&
+              !demoAllowedPaths(role).contains(wanted)) {
+            return;
+          }
+          final to = demoResolvePath(from, wanted);
+          reached['$from>$file'] = to;
+          expect(routes, contains(to), reason: '${role?.name} $from>$file');
+          if (role != null) {
+            expect(
+              demoAllowedPaths(role),
+              contains(to),
+              reason: '${role.name} $from>$file',
+            );
+          }
+        }
+
+        for (final MapEntry(key: from, value: files) in links.entries) {
+          // 역할이 열 수 없는 화면의 링크는 그 역할에서 눌릴 일이 없다.
+          if (role != null && !demoAllowedPaths(role).contains(from)) continue;
+          for (final file in files) {
+            check(from, file);
+          }
+        }
+        for (final r in role == null ? DemoRole.values : [role]) {
+          for (final item in demoRoleNavItems(r, 0)) {
+            check('', item.canvasFile);
+          }
+        }
+        // 소스에서 모은 링크가 실제로 화면별로 잡혔는지 몇 개를 짚어 본다.
+        switch (role) {
+          case null:
+            expect(reached['${DemoPaths.role}>Main.dc.html'], DemoPaths.role);
+          case DemoRole.store:
+            expect(
+              reached['${DemoPaths.proposals}>Agreement.dc.html'],
+              DemoPaths.storeHome,
+            );
+            expect(
+              reached['${DemoPaths.storeHome}>NCreatorView.dc.html'],
+              DemoPaths.creatorProfile,
+            );
+          case DemoRole.creator:
+            expect(
+              reached['${DemoPaths.creatorDiscover}>NCampaign.dc.html'],
+              DemoPaths.storeView,
+            );
+            expect(
+              reached['${DemoPaths.retro}>Review.dc.html'],
+              DemoPaths.escrow,
+            );
+        }
+      }
+      demoRole.value = null;
+      expect(demoRedirectFallbacks, isEmpty, reason: '표에 없는 링크가 역할 홈으로 떨어졌다');
+    },
+  );
+
+  test('retired canvas links go to the replacement screen for each role', () {
+    const expected = <String, (String, String)>{
+      // 캔버스 이름: (가게, 크리에이터)
+      'Main': (DemoPaths.storeHome, DemoPaths.creatorDiscover),
+      'Pass': (DemoPaths.storeHome, DemoPaths.creatorDiscover),
+      'Likes': (DemoPaths.storeHome, DemoPaths.keepList),
+      'Compare': (DemoPaths.storeHome, DemoPaths.creatorDiscover),
+      'Match': (DemoPaths.storeHome, DemoPaths.chat),
+      'Terms': (DemoPaths.storeHome, DemoPaths.proposal),
+      'NCreatorView': (DemoPaths.creatorProfile, DemoPaths.creatorDiscover),
+      'NCampaign': (DemoPaths.storeHome, DemoPaths.storeView),
+      'Progress': (DemoPaths.storeHome, DemoPaths.escrow),
+      'Review': (DemoPaths.storeHome, DemoPaths.escrow),
+      'Guide': (DemoPaths.storeHome, DemoPaths.storeView),
+      'Agreement': (DemoPaths.storeHome, DemoPaths.reviewSend),
+      'NContract': (DemoPaths.storeHome, DemoPaths.escrow),
+    };
+    for (final MapEntry(key: name, value: (store, creator))
+        in expected.entries) {
+      for (final file in ['$name.dc.html', 'Dark$name.dc.html']) {
+        expect(demoIsRetiredCanvas(file), isTrue, reason: file);
+        demoRole.value = null;
+        expect(demoPathForCanvas(file), DemoPaths.role, reason: file);
+        demoRole.value = DemoRole.store;
+        expect(demoPathForCanvas(file), store, reason: file);
+        demoRole.value = DemoRole.creator;
+        expect(demoPathForCanvas(file), creator, reason: file);
+        // 지운 화면은 알림 줄처럼 "열 수 있는가"로 고르는 곳에서 빠진다.
+        expect(demoCanOpen(file), isFalse, reason: file);
+      }
+    }
+    demoRole.value = null;
+    expect(demoIsRetiredCanvas('NStoreHome.dc.html'), isFalse);
+    expect(demoPathForCanvas('NStoreHome.dc.html'), DemoPaths.storeHome);
+  });
+
+  testWidgets('demo A1 shows two cards with the advertiser copy', (
+    tester,
+  ) async {
+    await start(tester, DemoPaths.role);
+    expect(find.text('일을 맡기는 쪽'), findsOneWidget);
+    expect(find.text('내 가게를 알리고 싶어요'), findsOneWidget);
+    expect(find.text('식당, 카페, 미용실, 공방부터 팝업 스토어까지'), findsOneWidget);
+    expect(find.text('일을 하는 쪽'), findsOneWidget);
+    expect(find.text('콘텐츠를 만들고 싶어요'), findsOneWidget);
+    expect(find.text('브랜드 제품을 알리고 싶어요'), findsNothing);
+    expect(find.text('가게를 알리고 싶어요'), findsNothing);
+  });
+
+  testWidgets('creator discover campaign card opens the store offer detail', (
+    tester,
+  ) async {
+    demoRole.value = DemoRole.creator;
+    await start(tester, DemoPaths.creatorDiscover);
+    // 첫 카드는 모아 스튜디오 캠페인 카드다(캔버스 링크 `NCampaign.dc.html`).
+    expect(find.textContaining('나만의 아침 루틴'), findsWidgets);
+    // 카드 누름은 뜬 지 0.7초(실제 시각)가 지나야 받으므로, 시험에서는 누름 처리기를 바로 부른다.
+    tester
+        .widget<DemoCardGestures>(find.byType(DemoCardGestures).first)
+        .onTap!();
+    await settle(tester);
+    expect(path(), DemoPaths.storeView);
+    expectInRole(DemoRole.creator);
+    expect(demoRedirectFallbacks, isEmpty);
+  });
 
   // 화면마다 눌 수 있는 곳을 하나씩 눌러, 어디로 가든 역할 안의 화면인지 확인한다.
   // 새 링크가 역할 홈으로 떨어지는 대비책에 걸리면 [demoRedirectFallbacks]에 남으므로 그것도 실패다.

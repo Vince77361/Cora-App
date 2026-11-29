@@ -226,8 +226,8 @@ class _ReelsPageState extends State<ReelsPage> {
                         GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () {
-                            // 사장님은 B5 대신 크리에이터 프로필을 보므로 지금 릴스의 사람을 넘긴다. 브랜드의 B5는
-                            // 이 값을 읽지 않는다(캔버스 그대로).
+                            // 사장님은 B5 대신 크리에이터 프로필을 보므로 지금 릴스의 사람을 넘긴다. B5(캔버스 링크)는
+                            // 지운 화면 표가 크리에이터 프로필로 보낸다.
                             demoCreatorProfilePick.value = DemoCreators.byName(
                               _items[_i].name,
                             );
@@ -307,8 +307,7 @@ class _ReelsPageState extends State<ReelsPage> {
           ),
         ),
         demoRoleNav(
-          // 브랜드에게 릴스는 "발견" 탭의 한 보기(공통 모델 14장)다.
-          current: demoRole.value == DemoRole.brand ? 0 : 1,
+          current: 1,
           fallback: DemoRole.store,
           activeColor: c.navActive,
         ),

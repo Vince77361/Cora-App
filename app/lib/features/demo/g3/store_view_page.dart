@@ -5,7 +5,6 @@ import '../../store_browse/presentation/pages/store_detail_page.dart';
 import '../shared/demo_collab_rules.dart';
 import '../shared/demo_discovery_profile.dart';
 import '../shared/demo_ui.dart';
-import 'campaign_page.dart' show g3CampaignBackSvg;
 import 'g3_common.dart';
 
 /// D2 가게 오퍼 상세 · 크리에이터 (`NStoreView.dc.html`)
@@ -258,11 +257,7 @@ class _StoreViewPageState extends State<StoreViewPage> {
                     color: Color(0xE6FFFFFF),
                     shape: BoxShape.circle,
                   ),
-                  child: const DemoSvg(
-                    g3CampaignBackSvg,
-                    color: g3Ink,
-                    size: 22,
-                  ),
+                  child: const DemoSvg(_backSvg, color: g3Ink, size: 22),
                 ),
               ),
             ),
@@ -430,3 +425,7 @@ class _StoreViewPageState extends State<StoreViewPage> {
     );
   }
 }
+
+/// 뒤로 아이콘. D1 캠페인 상세와 같은 모양이었고, D1을 지운 뒤 이 화면만 쓴다.
+const String _backSvg =
+    '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>';

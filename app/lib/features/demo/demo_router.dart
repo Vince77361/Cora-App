@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'demo_paths.dart';
-import 'g1/g1_routes.dart';
 import 'g2/g2_routes.dart';
 import 'g3/g3_routes.dart';
 import 'g4/g4_routes.dart';
@@ -17,7 +16,6 @@ final GoRouter demoRouter = GoRouter(
   // 앱은 로그인(E1)에서 시작한다.
   initialLocation: DemoPaths.login,
   routes: [
-    ..._swipeBack(g1Routes),
     ..._swipeBack(g2Routes),
     ..._swipeBack(g3Routes),
     ..._swipeBack(g4Routes),

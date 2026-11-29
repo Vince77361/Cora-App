@@ -88,8 +88,6 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     final p = G2Palette.of(context);
     // 사장님의 대화 상대는 크리에이터다(브랜드의 캠페인 대화가 아니다). 문구는 D2·G2·F6 캔버스의 값을 쓴다.
     final store = demoRole.value == DemoRole.store;
-    // 브랜드의 대화 상대는 크리에이터(서윤의 작은 취향)다. 같은 대화를 브랜드 쪽에서 보므로 말풍선 좌우가 바뀐다.
-    final brand = demoRole.value == DemoRole.brand;
     // 크리에이터(민의 옷장 기록)가 대화 목록에서 연 한그릇 라멘 오퍼 방. 사장님의 하루 한 컵 방과는 다른 오퍼다:
     // 한그릇 라멘이 보낸 오퍼(A6)에 크리에이터가 판본 2를 보내 가게의 답을 기다린다(크리에이터 F3 대기 줄).
     final creatorOffer = widget.offerRoom && demoRole.value == DemoRole.creator;
@@ -152,9 +150,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
           SystemLine(text: ChatThreadPage.offerVersion2Line('민의 옷장 기록')),
           const SizedBox(height: 10),
         ],
-        if (brand)
-          sent('주얼리를 먼저 7일 정도 사용해보신 뒤, 11월 16일 이후 촬영이 가능하실까요?')
-        else if (creatorOffer)
+        if (creatorOffer)
           // 크리에이터 쪽에서 보므로 내 말이 오른쪽, 가게의 말이 왼쪽이다.
           sent('김 오르는 첫 숟가락을 슬로모션으로 찍을게요.')
         else
@@ -181,9 +177,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
             ),
           ),
         const SizedBox(height: 10),
-        if (brand)
-          received('네, 가능해요. 대신 23일부터 시작하면 더 여유 있게 쓸 수 있어요.')
-        else if (creatorOffer)
+        if (creatorOffer)
           received('오후 3시에서 5시 사이에 오시면 찍기 좋아요.')
         else
           sent(
@@ -194,9 +188,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
         const SizedBox(height: 10),
         Align(
           // 콘텐츠 카드는 크리에이터가 보낸다. 사장님에게는 상대가 보낸 카드라 왼쪽에 놓인다.
-          alignment: store || brand
-              ? Alignment.centerLeft
-              : Alignment.centerRight,
+          alignment: store ? Alignment.centerLeft : Alignment.centerRight,
           child: GestureDetector(
             // 크리에이터 오퍼 방의 카드는 제안 보기와 같은 곳(F2)을 연다.
             onTap: () => demoGo(
@@ -294,8 +286,6 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                         ? const Color(0xFFF3E3D3)
                         : creatorOffer
                         ? const Color(0xFFF6E3C8)
-                        : brand
-                        ? G2Palette.photoCream
                         : G2Palette.photoGreen,
                     shape: BoxShape.circle,
                   ),
@@ -303,8 +293,6 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                       ? const DemoPhoto(DemoImages.onecup, x: 50, y: 25)
                       : creatorOffer
                       ? const DemoPhoto(DemoImages.ramen, x: 50, y: 25)
-                      : brand
-                      ? const DemoPhoto(DemoImages.seoyun, x: 40, y: 30)
                       : const DemoPhoto(DemoImages.moaStudio, x: 62, y: 40),
                 ),
                 const SizedBox(width: 8),
@@ -318,8 +306,6 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                             ? '하루 한 컵'
                             : creatorOffer
                             ? '한그릇 라멘'
-                            : brand
-                            ? '서윤의 작은 취향'
                             : '모아 스튜디오',
                         style: g2Text(
                           16,
@@ -330,11 +316,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                       Text(
                         // 오퍼 방 이름 아래 줄은 실제 앱처럼 가게 이름이다(서버 `contextLabel`이 오퍼 방에서는 가게
                         // 이름이라 크리에이터에게는 이름과 같은 줄이 된다).
-                        offer
-                            ? '한그릇 라멘'
-                            : brand
-                            ? '소품 · 데일리룩 · 팔로워 8,200명'
-                            : '느린 결, 일상의 주얼리 캠페인',
+                        offer ? '한그릇 라멘' : '느린 결, 일상의 주얼리 캠페인',
                         style: g2Text(12, color: p.sub),
                       ),
                     ],
@@ -399,8 +381,6 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                       child: Text(
                         store
                             ? '카드뉴스 1편, 식사권 2인 + 3만 원\n조건 버전 2 · 내가 응답할 차례'
-                            : brand
-                            ? '릴스 1편, 35만 원 + 제품, 11월 23일 시작\n조건 버전 2 · 내가 응답할 차례'
                             : '릴스 1편, 35만 원 + 제품, 11월 23일 시작\n조건 버전 2 · 브랜드 확인 대기',
                         style: g2Text(13, color: p.text, height: 1.45),
                       ),
@@ -614,7 +594,8 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
       summary: offerHeadSummary(head),
       status: offerHeadStatus(head),
       actionLabel: ChatTexts.viewProposal,
-      // 제안 상세: 사장님은 F3 `응답하기`가 여는 12, 크리에이터는 F3 대기 줄이 여는 F2다.
+      // 제안 상세: 사장님은 F3 `응답하기`가 여는 12(광고주 통합 1에서 지워 지운 화면 표가 홈으로 보낸다),
+      // 크리에이터는 F3 대기 줄이 여는 F2다.
       onAction: () =>
           demoGo(context, store ? 'Agreement.dc.html' : 'NReviewSend.dc.html'),
     );

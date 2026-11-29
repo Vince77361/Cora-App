@@ -133,11 +133,11 @@ void main() {
       },
     );
 
-    testWidgets('store view proposal opens the store 12', (tester) async {
+    // 사장님의 제안 상세(12)는 Task 10에서 지웠다. 그 링크는 지운 화면 표(`_retired`)를 따라 사장님 홈으로 간다.
+    testWidgets('store view proposal goes to the store home', (tester) async {
       await open(tester, DemoRole.store, DemoPaths.chatThread);
       await tapText(tester, ChatTexts.viewProposal);
-      expect(path(), DemoPaths.agreement);
-      expect(find.text('하루 한 컵의 역제안'), findsOneWidget);
+      expect(path(), DemoPaths.storeHome);
       expect(demoRedirectFallbacks, isEmpty);
     });
 
@@ -197,21 +197,6 @@ void main() {
       expect(find.text(storeOfferSent), findsOneWidget);
     });
 
-    testWidgets('brand D3 keeps the brand room as it was', (tester) async {
-      await open(tester, DemoRole.brand, DemoPaths.chatThread);
-      expect(find.text('서윤의 작은 취향'), findsOneWidget);
-      expect(find.text('소품 · 데일리룩 · 팔로워 8,200명'), findsOneWidget);
-      expect(
-        find.text('릴스 1편, 35만 원 + 제품, 11월 23일 시작\n조건 버전 2 · 내가 응답할 차례'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('제안을 보냈어요'), findsNothing);
-      expect(find.text(ChatTexts.viewProposal), findsNothing);
-      await tester.tap(plusButton);
-      await settle(tester);
-      expect(find.text('조건 수정 제안'), findsOneWidget);
-    });
-
     testWidgets('store message request has no offer room row', (tester) async {
       await open(tester, DemoRole.store, DemoPaths.chat);
       expect(find.textContaining('제안 중', findRichText: true), findsNothing);
@@ -232,57 +217,14 @@ void main() {
       expect(find.text('판본 1 · 릴스 1편'), findsOneWidget);
     });
 
-    testWidgets('creator and brand F3 have no seen mark', (tester) async {
-      for (final role in [DemoRole.creator, DemoRole.brand]) {
-        await open(tester, role, DemoPaths.proposals);
-        expect(visibleText(seenMark), findsNothing, reason: role.name);
-      }
-    });
-  });
-
-  group('store 12 proposal detail', () {
-    testWidgets('shows the delivery tile, the disclaimer and a chat button', (
-      tester,
-    ) async {
-      await open(tester, DemoRole.store, DemoPaths.agreement);
-      expect(find.text('납품일'), findsOneWidget);
-      expect(find.text('11월 23일까지'), findsOneWidget);
-      expect(find.text('결제 후 14일 안에서 변경', findRichText: true), findsOneWidget);
-      expect(find.text(DemoCollabRules.disclaimer), findsOneWidget);
-      // 사장님이 답할 차례라 보낸 쪽의 "상대가 봤어요" 줄은 없다.
+    testWidgets('creator F3 has no seen mark', (tester) async {
+      await open(tester, DemoRole.creator, DemoPaths.proposals);
       expect(visibleText(seenMark), findsNothing);
-
-      await tapText(tester, '대화하기');
-      expect(path(), DemoPaths.chatThread);
-      expect(find.text(offerSent), findsOneWidget);
-      expect(demoRedirectFallbacks, isEmpty);
-    });
-
-    testWidgets('chat button returns to the room it came from', (tester) async {
-      await open(tester, DemoRole.store, DemoPaths.chatThread);
-      await tapText(tester, ChatTexts.viewProposal);
-      await tapText(tester, '대화하기');
-      final stack = [
-        for (final m in demoRouter.routerDelegate.currentConfiguration.matches)
-          m.matchedLocation,
-      ];
-      expect(stack, [DemoPaths.chatThread]);
-    });
-
-    testWidgets('brand 12 has no disclaimer, delivery tile or chat button', (
-      tester,
-    ) async {
-      await open(tester, DemoRole.brand, DemoPaths.agreement);
-      expect(find.text(DemoCollabRules.disclaimer), findsNothing);
-      expect(find.text('납품일'), findsNothing);
-      expect(find.text('대화하기'), findsNothing);
     });
   });
 
   group('disclaimer', () {
-    testWidgets('F2 shows it for store and creator but not brand', (
-      tester,
-    ) async {
+    testWidgets('F2 shows it for store and creator', (tester) async {
       for (final role in [DemoRole.store, DemoRole.creator]) {
         await open(tester, role, DemoPaths.reviewSend);
         expect(
@@ -291,8 +233,6 @@ void main() {
           reason: role.name,
         );
       }
-      await open(tester, DemoRole.brand, DemoPaths.reviewSend);
-      expect(find.text(DemoCollabRules.disclaimer), findsNothing);
     });
 
     testWidgets('A8 shows it above the pay button', (tester) async {

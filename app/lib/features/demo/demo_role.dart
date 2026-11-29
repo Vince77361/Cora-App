@@ -5,9 +5,9 @@ import 'demo_paths.dart';
 /// 시연 앱이 지금 어느 역할로 들어와 있는지. A1 역할 고르기에서 정하고, 로그아웃하면 비운다.
 /// 실제 앱은 한 역할이 다른 역할의 화면을 볼 수 없으므로, 링크와 하단 메뉴는 이 값으로 길을 고른다.
 /// 비어 있으면(경로로 바로 연 화면 확인, 테스트) 화면을 가리지 않고 캔버스 링크를 그대로 따른다.
+/// 광고주 통합 1에서 브랜드 역할을 지웠다. 맡기는 쪽은 가게 사장님(광고주) 하나다.
 enum DemoRole {
   store('가게 사장님'),
-  brand('브랜드'),
   creator('크리에이터');
 
   const DemoRole(this.label);
@@ -29,12 +29,10 @@ final Set<String> _account = {
   DemoPaths.help,
 };
 
-/// 대화·조건 합의·계약: 역할이 함께 쓴다. 초안 검토(14)는 브랜드 계약의 것이라 여기 없다.
+/// 대화: 역할이 함께 쓴다. 조건 합의(12)·계약(D4)은 브랜드 계약 흐름이라 광고주 통합 1에서 지웠다.
 final Set<String> _shared = {
   DemoPaths.chat,
   DemoPaths.chatThread,
-  DemoPaths.agreement,
-  DemoPaths.contract,
   // 2026-11-12: 검토·제안함·조회 자료·빈 상태는 맡기는 쪽과 크리에이터가 함께 쓴다.
   DemoPaths.reviewSend,
   DemoPaths.proposals,
@@ -64,39 +62,18 @@ final Set<String> _storeOnly = {
   DemoPaths.storeCollab,
   // 사장님이 보는 크리에이터 프로필(11/23 회의 (나) 설계 4.3, 시연 전용). 사장님은 이 화면이 B5를 대신한다.
   DemoPaths.creatorProfile,
-};
-
-/// B1은 맡기는 쪽(사장님·브랜드)이 함께 쓴다.
-final Set<String> _storeAndBrand = {
+  // B1 릴스 탐색, F1 보상·예산. 브랜드와 함께 쓰던 화면이라 브랜드를 지운 뒤 사장님 묶음으로 옮겼다.
   DemoPaths.reels,
-  // F1 보상·예산은 브랜드도 쓴다(2026-11-12 가게 흐름 개정 설계).
   DemoPaths.budget,
 };
 
-final Set<String> _brandOnly = {
-  // B5 캔버스(받은 좋아요·완료 협업 숫자)는 브랜드만 본다. 사장님은 숫자 없는 크리에이터 프로필을 본다
-  // (11/23 회의 (나) 설계 Ruling 8). 브랜드 화면은 광고주 통합 개편 전까지 그대로 둔다.
-  DemoPaths.creatorView,
-  DemoPaths.brandDiscover,
-  DemoPaths.pass,
-  DemoPaths.likes,
-  DemoPaths.compare,
-  DemoPaths.match,
-  DemoPaths.terms,
-};
-
-/// 진행 단계(07)는 브랜드와 크리에이터가 함께 본다(공통 모델 14장 "협업" 탭).
-/// 초안 검토(14)도 브랜드 계약에서 온 협업에만 있다(6번 설계). 가게 오퍼는 방문 → 게시 → 링크 제출로 끝난다.
-final Set<String> _brandAndCreator = {DemoPaths.progress, DemoPaths.review};
-
+/// 크리에이터의 협업은 가게 오퍼 흐름 하나다: 받은 오퍼(A6) → 에스크로·방문·게시·링크 제출(A7).
 final Set<String> _creatorOnly = {
   DemoPaths.creatorDiscover,
   DemoPaths.principles,
   DemoPaths.proposal,
-  DemoPaths.guide,
   DemoPaths.retro,
   DemoPaths.keepList,
-  DemoPaths.campaign,
   DemoPaths.storeView,
   DemoPaths.offerInbox,
   DemoPaths.escrow,
@@ -114,20 +91,8 @@ final Set<String> _creatorOnly = {
 
 /// [role]이 열 수 있는 화면 경로.
 Set<String> demoAllowedPaths(DemoRole role) => switch (role) {
-  DemoRole.store => {..._account, ..._shared, ..._storeOnly, ..._storeAndBrand},
-  DemoRole.brand => {
-    ..._account,
-    ..._shared,
-    ..._brandOnly,
-    ..._storeAndBrand,
-    ..._brandAndCreator,
-  },
-  DemoRole.creator => {
-    ..._account,
-    ..._shared,
-    ..._creatorOnly,
-    ..._brandAndCreator,
-  },
+  DemoRole.store => {..._account, ..._shared, ..._storeOnly},
+  DemoRole.creator => {..._account, ..._shared, ..._creatorOnly},
 };
 
 /// 지금 역할이 이 화면(경로)을 열 수 있는가. 역할이 없으면 모두 열 수 있다.
@@ -137,15 +102,75 @@ bool demoCanOpenPath(String path) {
 }
 
 /// artifact 파일 이름(`NWallet.dc.html`)으로 묻는 [demoCanOpenPath].
+/// 지운 화면은 어느 역할로도 열 수 없다. 알림 목록처럼 "열 수 있는 곳만 보이기"에서 그 줄이 빠진다.
 bool demoCanOpen(String canvasFile) =>
+    !demoIsRetiredCanvas(canvasFile) &&
     demoCanOpenPath(DemoPaths.forCanvas(canvasFile));
 
 /// 역할의 홈. 다른 역할의 화면으로 가던 링크의 마지막 대비책이다.
 String demoHomePath(DemoRole role) => switch (role) {
   DemoRole.store => DemoPaths.storeHome,
-  DemoRole.brand => DemoPaths.brandDiscover,
   DemoRole.creator => DemoPaths.creatorDiscover,
 };
+
+/// 광고주 통합 1에서 지운 화면의 캔버스 이름 → 역할별 대체 화면. 캔버스(artifact)에는 아직 이 화면들이 있고
+/// 남은 화면의 링크도 그 이름을 그대로 가리키므로, 링크를 고치지 않고 여기서 받는다. 역할이 없으면(경로로 바로 연
+/// 화면 확인) 역할 고르기(A1)로 보낸다.
+/// - 가게 사장님: 홈(A9). B5만 기존처럼 숫자 없는 크리에이터 프로필로 간다(11/23 회의 (나) Ruling 8).
+/// - 크리에이터: 브랜드 발견 화면은 발견(08)·보관함(D5)·대화(11)·제안(10)으로, 브랜드 계약 흐름은 이미 있는
+///   가게 오퍼 흐름의 가장 가까운 단계(D2 오퍼 상세, F2 제안 검토, A7 에스크로·링크 제출)로 잇는다.
+final Map<String, ({String store, String creator})> _retired = {
+  // 01 발견 · 브랜드 관점
+  'Main': (store: DemoPaths.storeHome, creator: DemoPaths.creatorDiscover),
+  // 02 넘기기 이유: 크리에이터는 발견으로 돌아간다.
+  'Pass': (store: DemoPaths.storeHome, creator: DemoPaths.creatorDiscover),
+  // 03 관심·보류: 크리에이터의 보관함(D5).
+  'Likes': (store: DemoPaths.storeHome, creator: DemoPaths.keepList),
+  // 04 후보 비교
+  'Compare': (store: DemoPaths.storeHome, creator: DemoPaths.creatorDiscover),
+  // 05 서로 관심 확인: 대화로.
+  'Match': (store: DemoPaths.storeHome, creator: DemoPaths.chat),
+  // 06 조건 협의: 크리에이터는 제안(10)으로.
+  'Terms': (store: DemoPaths.storeHome, creator: DemoPaths.proposal),
+  // B5 다른 크리에이터 프로필(성과 숫자): 사장님은 숫자 없는 크리에이터 프로필.
+  'NCreatorView': (
+    store: DemoPaths.creatorProfile,
+    creator: DemoPaths.creatorDiscover,
+  ),
+  // D1 캠페인 상세 → D2 가게 오퍼 상세.
+  'NCampaign': (store: DemoPaths.storeHome, creator: DemoPaths.storeView),
+  // 07 진행 단계 → A7: 가게 오퍼의 진행(방문 → 게시 → 링크 제출)은 에스크로 화면에서 본다.
+  'Progress': (store: DemoPaths.storeHome, creator: DemoPaths.escrow),
+  // 14 초안 검토 → A7: 가게 오퍼는 초안 검토 없이 A7에서 링크를 제출한다.
+  'Review': (store: DemoPaths.storeHome, creator: DemoPaths.escrow),
+  // 13 기획 가이드 → D2: 무엇을 만들지는 오퍼 상세에 있다.
+  'Guide': (store: DemoPaths.storeHome, creator: DemoPaths.storeView),
+  // 12 조건 합의 → F2: 오퍼 방의 "제안 보기"가 크리에이터에게 여는 화면과 같다.
+  'Agreement': (store: DemoPaths.storeHome, creator: DemoPaths.reviewSend),
+  // D4 최종 계약 → A7: F3 "합의 완료 · 계약으로 이동"이 크리에이터에게 여는 화면과 같다.
+  'NContract': (store: DemoPaths.storeHome, creator: DemoPaths.escrow),
+};
+
+String _canvasName(String canvasFile) {
+  var n = canvasFile.replaceAll('.dc.html', '');
+  if (n.startsWith('Dark')) n = n.substring(4);
+  return n;
+}
+
+/// 광고주 통합 1에서 지운 화면의 캔버스 이름인가.
+bool demoIsRetiredCanvas(String canvasFile) =>
+    _retired.containsKey(_canvasName(canvasFile));
+
+/// artifact 링크가 가리키는 시연 경로. 지운 화면이면 지금 역할의 대체 화면이다.
+String demoPathForCanvas(String canvasFile) {
+  final hit = _retired[_canvasName(canvasFile)];
+  if (hit == null) return DemoPaths.forCanvas(canvasFile);
+  return switch (demoRole.value) {
+    null => DemoPaths.role,
+    DemoRole.store => hit.store,
+    DemoRole.creator => hit.creator,
+  };
+}
 
 /// 다른 역할의 화면으로 가던 링크를 같은 역할의 가장 가까운 화면으로 바꾼다.
 /// 키는 `'화면>가려던 화면'`이고 `*`는 어느 화면에서든이다. 화면에서 온 키가 먼저다.
@@ -154,66 +179,23 @@ final Map<DemoRole, Map<String, String>> _redirects = {
   DemoRole.store: {
     // A5 오퍼 보내기: 캔버스는 크리에이터의 받은 오퍼(A6)로 간다.
     '${DemoPaths.offer}>${DemoPaths.offerInbox}': DemoPaths.storeHome,
-    // D4 계약 → 진행 단계: 사장님에게는 진행 단계가 없다.
-    '*>${DemoPaths.progress}': DemoPaths.storeHome,
-    // 14 초안 검토 → 회고: 회고는 크리에이터 화면이다.
+    // 회고는 크리에이터 화면이다.
     '*>${DemoPaths.retro}': DemoPaths.storeHome,
-    // 조건 협의(06)는 브랜드 화면. 사장님의 조건은 오퍼 보내기에서 다룬다.
-    '*>${DemoPaths.terms}': DemoPaths.offer,
-    // 콘텐츠 제안(10)은 크리에이터 화면.
-    '*>${DemoPaths.proposal}': DemoPaths.agreement,
-    // 초안 검토(14)는 브랜드 계약의 화면. 가게 오퍼에는 초안 검토가 없어 진행 중인 사장님 홈으로 간다.
-    '*>${DemoPaths.review}': DemoPaths.storeHome,
-    // F8 빈 상태 화면의 예시 버튼(브랜드 발견·관심, 크리에이터 콘텐츠 올리기)은 사장님 홈으로.
-    '${DemoPaths.states}>${DemoPaths.brandDiscover}': DemoPaths.storeHome,
-    '${DemoPaths.states}>${DemoPaths.likes}': DemoPaths.storeHome,
+    // 콘텐츠 제안(10)은 크리에이터 화면. 사장님이 받은 제안은 조건 합의(12)에서 보았는데 12를 지워 홈으로 간다.
+    '*>${DemoPaths.proposal}': DemoPaths.storeHome,
+    // F8 빈 상태 화면의 예시 버튼 "콘텐츠 올리기"는 크리에이터의 B6. 사장님은 홈으로.
     '${DemoPaths.states}>${DemoPaths.upload}': DemoPaths.storeHome,
-    // 뒤로·닫기 링크(캔버스)가 다른 역할의 화면을 가리킬 때: 입찰 닫기·알림은 사장님 홈으로.
-    '${DemoPaths.bidding}>${DemoPaths.brandDiscover}': DemoPaths.storeHome,
-    '${DemoPaths.notify}>${DemoPaths.brandDiscover}': DemoPaths.storeHome,
     // F4 조회 자료의 뒤로는 크리에이터의 에스크로. 사장님은 7일 결과(F5)에서 온다.
     '${DemoPaths.metrics}>${DemoPaths.escrow}': DemoPaths.result,
     // 설정의 뒤로는 크리에이터의 프로필. 사장님은 홈으로.
     '${DemoPaths.settings}>${DemoPaths.profile}': DemoPaths.storeHome,
-    // B5 캔버스(A9 프로필, B1 프로필 단추가 가리킴)는 성과 숫자가 있어 브랜드만 본다. 사장님은 숫자 없는
-    // 크리에이터 프로필로 간다(11/23 회의 (나) 설계 4.3·Ruling 8).
-    '*>${DemoPaths.creatorView}': DemoPaths.creatorProfile,
-  },
-  DemoRole.brand: {
-    // 11 메시지 요청은 크리에이터가 받는 화면이다. 브랜드가 첫 인사를 보내면 그 크리에이터와의 대화(D3)가 열린다.
-    '*>${DemoPaths.chat}': DemoPaths.chatThread,
-    '*>${DemoPaths.retro}': DemoPaths.progress,
-    '*>${DemoPaths.proposal}': DemoPaths.terms,
-    // B1·B5의 "오퍼 보내기"는 사장님의 A5. 브랜드는 조건 협의로 간다.
-    '*>${DemoPaths.offer}': DemoPaths.terms,
-    // F8 빈 상태 화면의 "콘텐츠 올리기"는 크리에이터의 B6. 브랜드는 발견에 머문다.
-    '${DemoPaths.states}>${DemoPaths.upload}': DemoPaths.brandDiscover,
-    // 뒤로 링크(캔버스)가 사장님·크리에이터 화면을 가리킬 때: F1의 뒤로는 사장님의 가게 페이지, 브랜드는 후보 비교로.
-    '${DemoPaths.budget}>${DemoPaths.storePage}': DemoPaths.compare,
-    '${DemoPaths.metrics}>${DemoPaths.escrow}': DemoPaths.brandDiscover,
-    '${DemoPaths.proposals}>${DemoPaths.storeHome}': DemoPaths.brandDiscover,
-    '${DemoPaths.settings}>${DemoPaths.profile}': DemoPaths.brandDiscover,
-    // 초안 검토의 뒤로는 크리에이터의 기획 가이드. 브랜드는 진행 단계(07)로.
-    '${DemoPaths.review}>${DemoPaths.guide}': DemoPaths.progress,
   },
   DemoRole.creator: {
-    // 넘기기 이유(02)는 브랜드 화면. 크리에이터는 발견으로 돌아간다.
-    '*>${DemoPaths.pass}': DemoPaths.creatorDiscover,
-    // 관심·보류(03)는 브랜드 화면. 크리에이터의 보관함(D5)으로 간다.
-    '*>${DemoPaths.likes}': DemoPaths.keepList,
-    // 서로 관심 확인(05)은 브랜드 화면. 대화로 간다.
-    '*>${DemoPaths.match}': DemoPaths.chat,
-    // 조건 협의(06)는 브랜드 화면. 크리에이터는 제안(10)으로 간다.
-    '*>${DemoPaths.terms}': DemoPaths.proposal,
     // D2의 "가게 정보"는 사장님의 가게 페이지(A3). 크리에이터는 이 화면에 머문다.
     '${DemoPaths.storeView}>${DemoPaths.storePage}': DemoPaths.storeView,
     // F1 보상·예산은 맡기는 쪽 화면. 크리에이터가 조건을 정하는 곳은 F6 역제안이다(회고 "다음 조건", 검토의 "고치기").
     '*>${DemoPaths.budget}': DemoPaths.counter,
-    // F8 빈 상태 화면의 예시 버튼: 브랜드 화면 대신 크리에이터의 발견·보관함으로.
-    '${DemoPaths.states}>${DemoPaths.brandDiscover}': DemoPaths.creatorDiscover,
-    '${DemoPaths.states}>${DemoPaths.likes}': DemoPaths.keepList,
-    // 알림·제안함의 뒤로(캔버스)는 사장님 홈·브랜드 발견. 크리에이터는 발견으로.
-    '${DemoPaths.notify}>${DemoPaths.brandDiscover}': DemoPaths.creatorDiscover,
+    // 제안함의 뒤로(캔버스)는 사장님 홈. 크리에이터는 발견으로.
     '${DemoPaths.proposals}>${DemoPaths.storeHome}': DemoPaths.creatorDiscover,
   },
 };

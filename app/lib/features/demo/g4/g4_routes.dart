@@ -4,7 +4,6 @@ import '../demo_paths.dart';
 import 'blog_pick_page.dart';
 import 'blog_verify_page.dart';
 import 'creator_profile_page.dart';
-import 'creator_view_page.dart';
 import 'escrow_page.dart';
 import 'featured_posts_page.dart';
 import 'instagram_page.dart';
@@ -24,10 +23,6 @@ final List<RouteBase> g4Routes = <RouteBase>[
   GoRoute(path: DemoPaths.upload, builder: (_, _) => const UploadPage()),
   GoRoute(path: DemoPaths.profile, builder: (_, _) => const ProfilePage()),
   GoRoute(path: DemoPaths.instagram, builder: (_, _) => const InstagramPage()),
-  GoRoute(
-    path: DemoPaths.creatorView,
-    builder: (_, _) => const CreatorViewPage(),
-  ),
   GoRoute(path: DemoPaths.reels, builder: (_, _) => const ReelsPage()),
   GoRoute(
     path: DemoPaths.storeCollab,

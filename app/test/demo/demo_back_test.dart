@@ -11,31 +11,26 @@ import 'package:cora/features/featured_posts/presentation/widgets/featured_post_
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 뒤로·닫기 버튼이 있는 모든 화면을 세 역할로 연다.
+/// 뒤로·닫기 버튼이 있는 모든 화면을 두 역할로 연다.
 /// 1) `go`로 바로 열면(쌓인 화면 없음, 홈 진입·탭 이동 뒤와 같다) 캔버스의 뒤로 링크가 가리키는 화면으로 간다.
 /// 2) 다른 화면 위에 `push`로 열면 이전 화면으로 돌아간다.
 
 /// 캔버스 화면(`NSettings`)과 그 화면의 뒤로·닫기 링크(`href`)가 가리키는 화면. 캔버스 `<a aria-label="뒤로|닫기" href>`에서 뽑았다.
 /// 라이트(`X.dc.html`)와 다크(`DarkX.dc.html`)의 링크는 같은 화면을 가리킨다.
+/// 광고주 통합 1에서 지운 화면은 표에서 뺐다. 남은 화면의 뒤로 링크가 지운 화면(`Main`, `Review`)을 가리키면
+/// 지운 화면 표(`demoPathForCanvas`)가 역할별 대체 화면으로 보낸다.
 const Map<String, String> _canvasBack = {
-  'Agreement': 'Chat',
   'Chat': 'Proposal',
-  'Compare': 'Likes',
-  'Guide': 'Agreement',
-  'Match': 'Main',
   'NAIOrder': 'NStoreAI',
   'NApplicants': 'NStoreHome',
   'NBidResult': 'NBidding',
   'NBidding': 'Main',
   'NBudget': 'NStorePage',
-  'NCampaign': 'CreatorDiscover',
   'NChatThread': 'Chat',
-  'NContract': 'Agreement',
   'NCounter': 'NStoreView',
   // 사장님이 보는 크리에이터 프로필은 캔버스 파일이 없는 시연 전용 화면이다(11/23 회의 (나)). A9 지원자 줄에서
   // 열리므로 뒤로는 A9.
   'NCreatorProfile': 'NStoreHome',
-  'NCreatorView': 'NReels',
   'NEditProfile': 'NSettings',
   'NEscrow': 'NOfferInbox',
   // 대표 게시물·블로그 본인 확인·블로그에서 가져오기는 시연 전용 화면이다(11/23 회의 (나)). 대표 게시물은 B2
@@ -71,8 +66,6 @@ const Map<String, String> _canvasBack = {
   'NWallet': 'NSettings',
   'Proposal': 'CreatorDiscover',
   'Retro': 'Review',
-  'Review': 'Guide',
-  'Terms': 'Main',
 };
 
 Future<void> _loadFonts() async {
@@ -138,6 +131,8 @@ void main() {
     for (final entry in _canvasBack.entries) {
       // 모르는 이름은 forCanvas가 로그인으로 돌려주므로, 로그인이 나오면 이름이 틀린 것이다.
       expect(DemoPaths.forCanvas(entry.key), isNot(DemoPaths.login));
+      // 뒤로 링크가 지운 화면이면 지운 화면 표에 있어야 한다.
+      if (demoIsRetiredCanvas('${entry.value}.dc.html')) continue;
       expect(
         DemoPaths.forCanvas(entry.value),
         entry.value == 'NLogin' ? DemoPaths.login : isNot(DemoPaths.login),
@@ -155,7 +150,6 @@ void main() {
 
     for (final e in screens) {
       final screen = DemoPaths.forCanvas(e.key);
-      final wanted = DemoPaths.forCanvas(e.value);
 
       testWidgets('${role.name} ${e.key} back goes to another screen when '
           'opened with go', (tester) async {
@@ -165,6 +159,8 @@ void main() {
         await settle(tester);
         expect(path(), screen);
         expect(stackSize(), 1);
+        // 지운 화면을 가리키는 뒤로 링크는 역할에 따라 대체 화면이 다르므로 역할을 정한 뒤에 구한다.
+        final wanted = demoPathForCanvas('${e.value}.dc.html');
 
         await tapBack(tester);
 

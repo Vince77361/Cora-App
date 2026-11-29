@@ -27,20 +27,14 @@ class RolePage extends StatefulWidget {
 
 class _RolePageState extends State<RolePage> {
   static const _items = [
+    // 광고주 카드: 실제 앱 A1(`role_select_page.dart`)과 같은 문구다(광고주 통합 설계 M3).
     _Role(
       '일을 맡기는 쪽',
-      '가게를 알리고 싶어요',
-      '식당, 미용실, 공방 같은 동네 가게',
+      '내 가게를 알리고 싶어요',
+      '식당, 카페, 미용실, 공방부터 팝업 스토어까지',
       // 가게 등록은 네이버에서 내 가게 찾기(실제 앱의 첫 화면)로 시작한다. 링크로 시작하기(A2)는 그 화면 아래 링크다.
       'NNaverSearch.dc.html',
       '가게 링크로 시작하기',
-    ),
-    _Role(
-      '일을 맡기는 쪽',
-      '브랜드 제품을 알리고 싶어요',
-      '쇼핑몰, 제조사, 브랜드 담당자',
-      'Main.dc.html',
-      '크리에이터 둘러보기',
     ),
     _Role(
       '일을 하는 쪽',
@@ -134,6 +128,7 @@ class _RolePageState extends State<RolePage> {
                 // 역할의 첫 화면에 들어가면 로그인 쪽 화면을 비운다. 홈에서 뒤로 밀어 로그인으로 돌아가지 않게.
                 onTap: () {
                   // 고른 역할을 기억한다. 이 뒤의 링크와 하단 메뉴는 이 역할의 화면 안에서만 돈다.
+                  // 카드 순서는 DemoRole 순서(사장님, 크리에이터)와 같다.
                   demoRole.value = DemoRole.values[_pick];
                   // 역할이 바뀌면 앞 역할이 고른 납품일과 A3에서 바꾼 예약 필수를 버린다.
                   resetDemoDelivery();

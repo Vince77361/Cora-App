@@ -87,37 +87,6 @@ class _NotifyPageState extends State<NotifyPage> {
   static const _settingsSvg =
       '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>';
 
-  /// 조건 합의 알림은 브랜드 협업(모아 스튜디오) 것이다. 사장님에게는 같은 12번 화면으로 가는 크리에이터의 역제안 알림이다.
-  static const _storeAgreement = _Item(
-    2,
-    '하루 한 컵이 판본 2를 보냈어요.',
-    '12분 전',
-    'Agreement.dc.html',
-    '2c6508f8caadc5c0466b315d99cbda6b',
-    Color(0xFFF3E3D3),
-    true,
-  );
-
-  /// 브랜드(모아 스튜디오)에게는 자기 이름의 알림 대신, 판본 2를 보낸 크리에이터의 알림이다(12 브랜드 시점과 같다).
-  static const _brandAgreement = _Item(
-    2,
-    '서윤의 작은 취향이 조건 버전 2를 보냈어요.',
-    '12분 전',
-    'Agreement.dc.html',
-    'd607dd0c30dba30c6efc831cbd7a6f4f',
-    Color(0xFFE8DDCB),
-    true,
-  );
-
-  static _Item _forRole(_Item x) {
-    if (x.href != 'Agreement.dc.html') return x;
-    return switch (demoRole.value) {
-      DemoRole.store => _storeAgreement,
-      DemoRole.brand => _brandAgreement,
-      _ => x,
-    };
-  }
-
   int _tab = 0;
   bool _read = false;
 
@@ -125,8 +94,8 @@ class _NotifyPageState extends State<NotifyPage> {
   Widget build(BuildContext context) {
     final c = G7Colors.of(context);
     // 알림은 내 역할이 열 수 있는 화면으로 가는 것만 보인다(캔버스의 알림 목록은 역할이 섞여 있다).
+    // 지운 화면(05 서로 관심, 12 조건 합의, 14 초안 검토)으로 가는 알림은 어느 역할에도 보이지 않는다.
     final rows = _items
-        .map(_forRole)
         .where((x) => demoCanOpen(x.href) && (_tab == 0 || x.k == _tab))
         .toList();
     final selChip = c.dark ? const Color(0xFF33363D) : const Color(0xFFE3E5E9);

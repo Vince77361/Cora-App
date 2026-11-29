@@ -79,23 +79,13 @@ void main() {
     await tapText(tester, '6');
     await tapText(tester, '확인');
     expect(path(), DemoPaths.role);
-    expect(find.text('가게를 알리고 싶어요'), findsOneWidget);
+    expect(find.text('내 가게를 알리고 싶어요'), findsOneWidget);
     await tapText(tester, '가게 링크로 시작하기');
     // 가게 등록은 네이버에서 내 가게 찾기(N1)로 시작한다.
     expect(path(), DemoPaths.naverSearch);
     // 역할 첫 화면에서는 로그인 쪽 화면이 비어 뒤로 갈 곳이 없다.
     expect(demoRouter.canPop(), isFalse);
     expect(stackSize(), 1);
-  });
-
-  testWidgets('kakao login goes to role and the brand home', (tester) async {
-    await start(tester);
-    await tapText(tester, '카카오로 계속하기');
-    expect(path(), DemoPaths.role);
-    await tapText(tester, '브랜드 제품을 알리고 싶어요');
-    await tapText(tester, '크리에이터 둘러보기');
-    expect(path(), DemoPaths.brandDiscover);
-    expect(demoRouter.canPop(), isFalse);
   });
 
   testWidgets('naver login goes to role and the creator home', (tester) async {
@@ -129,31 +119,6 @@ void main() {
     expect(demoRouter.canPop(), isTrue);
   });
 
-  testWidgets('bottom menu moves replace the screen instead of stacking', (
-    tester,
-  ) async {
-    await start(tester, DemoPaths.brandDiscover);
-    expect(stackSize(), 1);
-    await tapText(tester, '관심');
-    expect(path(), DemoPaths.likes);
-    expect(stackSize(), 1);
-    expect(demoRouter.canPop(), isFalse);
-    await tapText(tester, '협업');
-    expect(path(), DemoPaths.progress);
-    expect(demoRouter.canPop(), isFalse);
-  });
-
-  testWidgets('other moves still stack and back pops', (tester) async {
-    await start(tester, DemoPaths.likes);
-    await tester.tap(find.textContaining('비교하기').last);
-    await settle(tester);
-    expect(path(), DemoPaths.compare);
-    expect(stackSize(), 2);
-    demoRouter.pop();
-    await settle(tester);
-    expect(path(), DemoPaths.likes);
-  });
-
   testWidgets('going to a screen already below closes back to it', (
     tester,
   ) async {
@@ -164,32 +129,6 @@ void main() {
     await tapText(tester, '저장하기');
     expect(path(), DemoPaths.settings);
     expect(stackSize(), 1);
-  });
-
-  testWidgets('going back to a screen several levels below closes them all', (
-    tester,
-  ) async {
-    await start(tester, DemoPaths.brandDiscover);
-    demoRouter.push(DemoPaths.likes);
-    await settle(tester);
-    demoRouter.push(DemoPaths.pass);
-    await settle(tester);
-    expect(stackSize(), 3);
-    await tapText(tester, '이유 없이 다음 보기');
-    expect(path(), DemoPaths.brandDiscover);
-    expect(stackSize(), 1);
-  });
-
-  testWidgets('logout clears the stack and returns to login', (tester) async {
-    await start(tester, DemoPaths.brandDiscover);
-    demoRouter.push(DemoPaths.settings);
-    await settle(tester);
-    expect(demoRouter.canPop(), isTrue);
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
-    await settle(tester);
-    await tapText(tester, '로그아웃');
-    expect(path(), DemoPaths.login);
-    expect(demoRouter.canPop(), isFalse);
   });
 
   testWidgets('back follows the canvas link when nothing is stacked', (
@@ -210,11 +149,7 @@ void main() {
     expect(path(), DemoPaths.profile);
   });
 
-  for (final target in [
-    DemoPaths.brandDiscover,
-    DemoPaths.compare,
-    DemoPaths.settings,
-  ]) {
+  for (final target in [DemoPaths.settings]) {
     testWidgets(
       'edge swipe from $target pops back',
       (tester) async {

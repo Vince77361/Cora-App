@@ -156,10 +156,6 @@ void main() {
       demoAllowedPaths(DemoRole.creator),
       isNot(contains(DemoPaths.storeCollab)),
     );
-    expect(
-      demoAllowedPaths(DemoRole.brand),
-      isNot(contains(DemoPaths.storeCollab)),
-    );
     expect(DemoPaths.all, contains(DemoPaths.storeCollab));
     expect(DemoPaths.forCanvas('NStoreCollab.dc.html'), DemoPaths.storeCollab);
   });
@@ -178,12 +174,6 @@ void main() {
     expect(find.text('이 날짜로 정하기'), findsNothing);
     expect(find.text('결제 후 14일 안'), findsOneWidget);
     expect(demoDeliveryDate.value, isNull);
-  });
-
-  testWidgets('brand F2 has no delivery row', (tester) async {
-    await open(tester, DemoRole.brand, DemoPaths.reviewSend);
-    expect(find.text('민의 옷장 기록'), findsOneWidget);
-    expect(find.text('납품일'), findsNothing);
   });
 
   testWidgets('creator F6 delivery date carries over to F2', (tester) async {
@@ -261,7 +251,7 @@ void main() {
   testWidgets('picking a role resets the picked delivery date', (tester) async {
     await open(tester, null, DemoPaths.role);
     demoDeliveryDate.value = null;
-    await tapText(tester, '가게를 알리고 싶어요');
+    await tapText(tester, '내 가게를 알리고 싶어요');
     await tapText(tester, '가게 링크로 시작하기');
     expect(demoRole.value, DemoRole.store);
     expect(demoDeliveryDate.value, DemoDelivery.agreedDate);

@@ -3,7 +3,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
-import '../demo_paths.dart';
 import '../demo_role.dart';
 
 /// 시연 화면이 함께 쓰는 작은 도구. 이 파일은 조율 세션만 고친다.
@@ -101,10 +100,12 @@ List<String> _stackPaths(BuildContext context) => [
 /// 가려는 화면이 이미 아래에 쌓여 있으면(저장 뒤 설정으로, 닫기 뒤 홈으로 같은 "돌아가기") 같은 화면을
 /// 한 번 더 쌓지 않고 거기까지 닫는다. 실제 앱이 같은 화면을 겹쳐 쌓지 않는 것과 같다.
 ///
-/// 지금 역할이 열 수 없는 화면(다른 역할의 화면)으로 가는 링크는 [demoResolvePath]가 같은 역할의 화면으로 바꾼다.
+/// 지금 역할이 열 수 없는 화면(다른 역할의 화면)으로 가는 링크는 [demoResolvePath]가 같은 역할의 화면으로 바꾸고,
+/// 지운 화면으로 가는 링크는 [demoPathForCanvas]가 역할별 대체 화면으로 바꾼다.
 void demoGo(BuildContext context, String canvasFile) {
   final stack = _stackPaths(context);
-  final wanted = DemoPaths.forCanvas(canvasFile);
+  final retired = demoIsRetiredCanvas(canvasFile);
+  final wanted = demoPathForCanvas(canvasFile);
   final path = demoResolvePath(stack.isEmpty ? '' : stack.last, wanted);
   if (stack.isNotEmpty && stack.last == path) return;
   final at = stack.lastIndexOf(path);
@@ -115,9 +116,12 @@ void demoGo(BuildContext context, String canvasFile) {
     }
     return;
   }
-  // 다른 역할 화면으로 가던 링크가 역할 홈으로 바뀌었으면(오퍼를 보낸 뒤 홈) 쌓지 않고 홈에서 새로 시작한다.
+  // 다른 역할 화면이나 지운 화면으로 가던 링크가 역할 홈으로 바뀌었으면(오퍼를 보낸 뒤 홈) 쌓지 않고 홈에서
+  // 새로 시작한다.
   final role = demoRole.value;
-  if (path != wanted && role != null && path == demoHomePath(role)) {
+  if ((retired || path != wanted) &&
+      role != null &&
+      path == demoHomePath(role)) {
     context.go(path);
     return;
   }
@@ -130,7 +134,7 @@ void demoReset(BuildContext context, String canvasFile) {
   final stack = _stackPaths(context);
   final path = demoResolvePath(
     stack.isEmpty ? '' : stack.last,
-    DemoPaths.forCanvas(canvasFile),
+    demoPathForCanvas(canvasFile),
   );
   if (stack.length == 1 && stack.last == path) return;
   context.go(path);
@@ -147,7 +151,7 @@ void demoBack(BuildContext context, {required String fallback}) {
   }
   final stack = _stackPaths(context);
   final current = stack.isEmpty ? '' : stack.last;
-  var path = demoResolvePath(current, DemoPaths.forCanvas(fallback));
+  var path = demoResolvePath(current, demoPathForCanvas(fallback));
   if (path == current) {
     final role = demoRole.value;
     if (role == null) return;

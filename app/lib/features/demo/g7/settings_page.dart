@@ -104,7 +104,7 @@ class SettingsPage extends StatelessWidget {
   }
 
   Widget _profileCard(BuildContext context, G7Colors c, DemoRole role) {
-    // 프로필 수정(E6)은 크리에이터의 화면이다. 사장님은 가게 페이지(A3)로, 브랜드는 열 화면이 없어 누르지 않는다.
+    // 프로필 수정(E6)은 크리에이터의 화면이다. 사장님은 가게 페이지(A3)로 간다.
     final (blob, name, sub, chip, file) = switch (role) {
       DemoRole.creator => (
         'b69c53f92919508dbffde40eedb1953c',
@@ -120,17 +120,10 @@ class SettingsPage extends StatelessWidget {
         '가게 페이지',
         'NStorePage.dc.html',
       ),
-      DemoRole.brand => (
-        'b17a81a543b08af172aa89b26b5db39c',
-        '모아 스튜디오',
-        '브랜드',
-        null,
-        null,
-      ),
     };
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: file == null ? null : () => demoGo(context, file),
+      onTap: () => demoGo(context, file),
       child: Container(
         margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
         padding: const EdgeInsets.all(14),
@@ -167,29 +160,24 @@ class SettingsPage extends StatelessWidget {
                 ],
               ),
             ),
-            if (chip != null) ...[
-              const SizedBox(width: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: c.dark
-                      ? const Color(0xFF0F1012)
-                      : const Color(0xFFFFFFFF),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  chip,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: c.text,
-                  ),
+            const SizedBox(width: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: c.dark
+                    ? const Color(0xFF0F1012)
+                    : const Color(0xFFFFFFFF),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                chip,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: c.text,
                 ),
               ),
-            ],
+            ),
           ],
         ),
       ),

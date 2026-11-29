@@ -13,10 +13,9 @@ class NotifySettingsPage extends StatefulWidget {
 }
 
 class _NotifySettingsPageState extends State<NotifySettingsPage> {
-  // "가게나 브랜드가 오퍼를 보냈을 때"는 크리에이터의 문구다. 맡기는 쪽(가게·브랜드)은 크리에이터의 제안을 받는다.
+  // "가게나 브랜드가 오퍼를 보냈을 때"는 크리에이터의 문구다. 맡기는 쪽(사장님)은 크리에이터의 제안을 받는다.
   String _desc(int i) {
-    final role = demoRole.value;
-    if (i == 1 && (role == DemoRole.store || role == DemoRole.brand)) {
+    if (i == 1 && demoRole.value == DemoRole.store) {
       return '크리에이터가 제안이나 역제안을 보냈을 때';
     }
     return _items[i].$2;

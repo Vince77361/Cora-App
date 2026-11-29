@@ -1,10 +1,8 @@
 import 'package:go_router/go_router.dart';
 
 import '../demo_paths.dart';
-import 'agreement_page.dart';
 import 'chat_page.dart';
 import 'chat_thread_page.dart';
-import 'contract_page.dart';
 import 'principles_page.dart';
 import 'proposal_page.dart';
 
@@ -24,6 +22,4 @@ final List<RouteBase> g2Routes = <RouteBase>[
           state.uri.queryParameters['room'] == ChatThreadPage.offerRoomQuery,
     ),
   ),
-  GoRoute(path: DemoPaths.agreement, builder: (_, _) => const AgreementPage()),
-  GoRoute(path: DemoPaths.contract, builder: (_, _) => const ContractPage()),
 ];

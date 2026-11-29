@@ -128,7 +128,7 @@ void main() {
       tester,
     ) async {
       await start(tester, DemoPaths.role);
-      await tapText(tester, '가게를 알리고 싶어요');
+      await tapText(tester, '내 가게를 알리고 싶어요');
       await tapText(tester, '가게 링크로 시작하기');
       expect(path(), DemoPaths.naverSearch);
       expect(stack().length, 1);
@@ -215,7 +215,7 @@ void main() {
       tester,
     ) async {
       await start(tester, DemoPaths.role);
-      await tapText(tester, '가게를 알리고 싶어요');
+      await tapText(tester, '내 가게를 알리고 싶어요');
       await tapText(tester, '가게 링크로 시작하기');
       await searchFor(tester, '한그릇 라멘');
       // 고르기 전에는 만들 수 없다.
@@ -241,7 +241,7 @@ void main() {
       tester,
     ) async {
       await start(tester, DemoPaths.role);
-      await tapText(tester, '가게를 알리고 싶어요');
+      await tapText(tester, '내 가게를 알리고 싶어요');
       await tapText(tester, '가게 링크로 시작하기');
       await searchFor(tester, '한그릇 라멘');
       await tester.tap(
@@ -308,7 +308,7 @@ void main() {
     testWidgets('picking a role clears the naver store pick', (tester) async {
       await start(tester, DemoPaths.role);
       demoStorePagePick.value = FakeDemoNaverSearch.places.last;
-      await tapText(tester, '가게를 알리고 싶어요');
+      await tapText(tester, '내 가게를 알리고 싶어요');
       await tapText(tester, '가게 링크로 시작하기');
       expect(demoRole.value, DemoRole.store);
       expect(demoStorePagePick.value, isNull);
@@ -436,7 +436,7 @@ void main() {
       tester,
     ) async {
       await start(tester, DemoPaths.role);
-      await tapText(tester, '가게를 알리고 싶어요');
+      await tapText(tester, '내 가게를 알리고 싶어요');
       await tapText(tester, '가게 링크로 시작하기');
       await tapText(tester, StoreNaverSearchPage.linksLabel);
       expect(path(), DemoPaths.storeLink);
@@ -452,10 +452,6 @@ void main() {
       tester,
     ) async {
       expect(demoAllowedPaths(DemoRole.store), contains(DemoPaths.naverSearch));
-      expect(
-        demoAllowedPaths(DemoRole.brand),
-        isNot(contains(DemoPaths.naverSearch)),
-      );
       expect(
         demoAllowedPaths(DemoRole.creator),
         isNot(contains(DemoPaths.naverSearch)),

@@ -627,26 +627,7 @@ void main() {
       expect(find.text('민의 옷장 기록'), findsOneWidget);
     });
 
-    testWidgets('brand B1 profile button still opens canvas B5', (
-      tester,
-    ) async {
-      await open(tester, DemoRole.brand, DemoPaths.reels);
-      await tester.tap(reelsProfileIcon().last);
-      await settle(tester);
-      expect(path(), DemoPaths.creatorView);
-      expect(find.text('받은 좋아요'), findsOneWidget);
-      expect(find.text('완료 협업'), findsOneWidget);
-    });
-
-    test('store cannot open B5 and brand cannot open the store profile', () {
-      expect(
-        demoAllowedPaths(DemoRole.store),
-        isNot(contains(DemoPaths.creatorView)),
-      );
-      expect(
-        demoAllowedPaths(DemoRole.brand),
-        isNot(contains(DemoPaths.creatorProfile)),
-      );
+    test('creator can open the featured posts and blog screens', () {
       expect(
         demoAllowedPaths(DemoRole.creator),
         containsAll([
