@@ -16,6 +16,7 @@ Name | Type | Description | Notes
 **endReason** | [**OfferEndReason**](OfferEndReason.md) | 끝낸 쪽이 고른 사유. 사유 없이 끝났으면 null. | 
 **format** | [**ContentFormat**](ContentFormat.md) |  | 
 **group** | [**ProposalGroup**](ProposalGroup.md) | MY_TURN: 내가 응답할 차례. WAITING: 상대 대기. ENDED: 끝난 제안. | 
+**initiatedBy** | [**OfferParty**](OfferParty.md) | 제안을 시작한 쪽. STORE: 사장님이 보낸 오퍼. CREATOR: 크리에이터가 가게 페이지에서 먼저 낸 제안(F6, 판본 1은 가게의 모집 조건이다). | 
 **offerId** | **String** |  | 
 **pieces** | **int** |  | 
 **seenAt** | [**DateTime**](DateTime.md) | 받는 쪽이 최신 판본을 처음 본 시각(ISO 8601). seenByCounterpart가 false면 null. | 

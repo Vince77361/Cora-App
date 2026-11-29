@@ -15,23 +15,19 @@ class PutDecisionDto {
   PutDecisionDto({
     required this.decision,
     this.note,
-    this.proposal,
     required this.targetId,
     required this.targetKind,
   });
 
   SwipeDecisionKind decision;
 
-  /// LIKE에 붙이는 글. 크리에이터는 40자(조건 버전의 제목), 브랜드는 100자(좋아한 점). 사장님은 글을 받지 않아요(보내면 400).
+  /// 사장님은 글을 받지 않아요(보내면 400).
   Object? note;
 
-  /// 브랜드의 LIKE에만 붙인다(크리에이터가 보내면 400). 이미 LIKE인 결정에 다시 보내면 값만 덮어쓴다.
-  BrandProposalDto? proposal;
-
-  /// 크리에이터(사용자) 또는 캠페인의 id.
+  /// 크리에이터(사용자)의 id.
   String targetId;
 
-  /// 브랜드는 CREATOR만, 크리에이터는 CAMPAIGN만 보낸다.
+  /// 사장님은 CREATOR만 보낸다. CAMPAIGN은 400이다.
   DecisionTargetKind targetKind;
 
   @override
@@ -40,7 +36,6 @@ class PutDecisionDto {
       other is PutDecisionDto &&
           other.decision == decision &&
           other.note == note &&
-          other.proposal == proposal &&
           other.targetId == targetId &&
           other.targetKind == targetKind;
 
@@ -49,13 +44,12 @@ class PutDecisionDto {
       // ignore: unnecessary_parenthesis
       (decision.hashCode) +
       (note == null ? 0 : note!.hashCode) +
-      (proposal == null ? 0 : proposal!.hashCode) +
       (targetId.hashCode) +
       (targetKind.hashCode);
 
   @override
   String toString() =>
-      'PutDecisionDto[decision=$decision, note=$note, proposal=$proposal, targetId=$targetId, targetKind=$targetKind]';
+      'PutDecisionDto[decision=$decision, note=$note, targetId=$targetId, targetKind=$targetKind]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -64,11 +58,6 @@ class PutDecisionDto {
       json[r'note'] = this.note;
     } else {
       json[r'note'] = null;
-    }
-    if (this.proposal != null) {
-      json[r'proposal'] = this.proposal;
-    } else {
-      json[r'proposal'] = null;
     }
     json[r'targetId'] = this.targetId;
     json[r'targetKind'] = this.targetKind;
@@ -104,7 +93,6 @@ class PutDecisionDto {
       return PutDecisionDto(
         decision: SwipeDecisionKind.fromJson(json[r'decision'])!,
         note: mapValueOfType<Object>(json, r'note'),
-        proposal: BrandProposalDto.fromJson(json[r'proposal']),
         targetId: mapValueOfType<String>(json, r'targetId')!,
         targetKind: DecisionTargetKind.fromJson(json[r'targetKind'])!,
       );

@@ -12,7 +12,6 @@ part of cora_api;
 
 enum NewProposalRecipientKind {
   CREATOR._(r'CREATOR'),
-  BRAND._(r'BRAND'),
   STORE._(r'STORE'),
   ;
 
@@ -80,8 +79,6 @@ class NewProposalRecipientKindTypeTransformer {
       switch (data) {
         case r'CREATOR':
           return NewProposalRecipientKind.CREATOR;
-        case r'BRAND':
-          return NewProposalRecipientKind.BRAND;
         case r'STORE':
           return NewProposalRecipientKind.STORE;
         default:

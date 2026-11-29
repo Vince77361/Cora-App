@@ -16,13 +16,13 @@ void main() {
   // final instance = KeepNextActionModel();
 
   group('test KeepNextActionModel', () {
-    // SEND_OFFER: 사장님이 오퍼 보내기, LIKE_CREATOR: 브랜드가 관심 보내기, APPLY_STORE: 크리에이터가 가게에 지원하기, LIKE_CAMPAIGN: 크리에이터가 브랜드의 진행 중인 캠페인에 관심 보내기.
+    // SEND_OFFER: 사장님이 오퍼 보내기, APPLY_STORE: 크리에이터가 가게에 지원하기.
     // KeepNextActionKind kind
     test('to test the property `kind`', () async {
       // TODO
     });
 
-    // SEND_OFFER·LIKE_CREATOR는 크리에이터, APPLY_STORE는 가게, LIKE_CAMPAIGN은 캠페인의 id.
+    // SEND_OFFER는 크리에이터, APPLY_STORE는 가게의 id.
     // String targetId
     test('to test the property `targetId`', () async {
       // TODO

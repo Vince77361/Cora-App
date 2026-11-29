@@ -33,7 +33,7 @@ void main() {
       // TODO
     });
 
-    // 어떤 협업이었는지 한 줄(캠페인 한 줄, 가게 협업은 가게 이름). 상태 문구에는 쓰지 않는다.
+    // 어떤 협업이었는지 한 줄(가게 이름). 상태 문구에는 쓰지 않는다.
     // String contextLabel
     test('to test the property `contextLabel`', () async {
       // TODO
@@ -90,7 +90,7 @@ void main() {
       // TODO
     });
 
-    // 줄에서 바로 할 수 있는 다음 걸음. 상대가 보이지 않거나(차단 등) 열린 오퍼·지원·끝나지 않은 협업이 있거나 진행 중인 캠페인이 없으면 null.
+    // 줄에서 바로 할 수 있는 다음 걸음. 상대가 보이지 않거나(차단 등, 크리에이터에게는 공개되지 않은 가게 포함) 열린 오퍼·지원·끝나지 않은 협업이 있으면 null.
     // KeepNextActionModel nextAction
     test('to test the property `nextAction`', () async {
       // TODO

@@ -168,43 +168,6 @@ void main() {
     );
   });
 
-  test('skips keep entries whose counterpart is a brand', () async {
-    // 서버는 통합 2 전까지 브랜드 상대 줄과 캠페인 관심 걸음을 내려 준다. 앱은 읽을 때 버린다.
-    final fake = FakeHttpClient()
-      ..body = jsonEncode([
-        _row(
-          id: 'brand',
-          counterpartKind: 'BRAND',
-          nextAction: {'kind': 'LIKE_CAMPAIGN', 'targetId': 'camp-1'},
-        ),
-        _row(id: 'store', counterpartKind: 'STORE'),
-      ]);
-
-    final rows = await _repo(fake).fetch(KeepTab.all);
-
-    expect([for (final e in rows) e.id], ['store']);
-  });
-
-  test('a brand-only next step reads as no next step', () async {
-    final fake = FakeHttpClient()
-      ..body = jsonEncode([
-        _row(
-          id: 'a',
-          counterpartKind: 'CREATOR',
-          nextAction: {'kind': 'LIKE_CREATOR', 'targetId': 'cr-2'},
-        ),
-        _row(
-          id: 'b',
-          counterpartKind: 'STORE',
-          nextAction: {'kind': 'LIKE_CAMPAIGN', 'targetId': 'camp-1'},
-        ),
-      ]);
-
-    final rows = await _repo(fake).fetch(KeepTab.all);
-
-    expect([for (final e in rows) e.nextAction], [null, null]);
-  });
-
   test('fetch failures carry the server text only on 4xx', () async {
     final forbidden = FakeHttpClient()
       ..statusCode = 403

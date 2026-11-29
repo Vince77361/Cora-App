@@ -84,21 +84,16 @@ class ApiRetrospectiveRepository implements RetrospectiveRepository {
   static DateTime? _dateOnly(DateTime? d) =>
       d == null ? null : DateTime(d.year, d.month, d.day);
 
-  /// 새 제안을 열 곳. 서버는 통합 2 전까지 크리에이터의 브랜드 상대 회고에 받는 사람 `BRAND`(F1 또는 보관함의
-  /// `관심 보내기`)를 내려 준다. 앱에는 브랜드에게 낼 길이 없어 받는 사람 없음(null)으로 읽는다. 브랜드 값과 보관함
-  /// 화면 값은 이름으로 부르지 않는다(통합 2가 생성 클라이언트를 다시 만들어도 컴파일되게).
+  /// 새 제안을 열 곳.
   static NewProposalTarget? _targetOf(api.NewProposalTargetModel m) {
     final recipientKind = switch (m.recipientKind) {
       api.NewProposalRecipientKind.CREATOR => CounterpartKind.creator,
       api.NewProposalRecipientKind.STORE => CounterpartKind.store,
-      _ => null,
     };
     final screen = switch (m.screen) {
       api.NewProposalScreen.F1 => NewProposalScreen.f1,
       api.NewProposalScreen.F6 => NewProposalScreen.f6,
-      _ => null,
     };
-    if (recipientKind == null || screen == null) return null;
     return NewProposalTarget(
       screen: screen,
       recipientKind: recipientKind,

@@ -10,10 +10,9 @@
 
 part of cora_api;
 
-/// 상대가 가게(사장님), 브랜드, 크리에이터 중 누구인가. 크리에이터의 줄이면 STORE 또는 BRAND, 맡긴 쪽의 줄이면 CREATOR.
+/// 상대가 가게(사장님)인지 크리에이터인지. 크리에이터의 줄이면 STORE, 맡긴 쪽의 줄이면 CREATOR.
 enum KeepCounterpartKind {
   STORE._(r'STORE'),
-  BRAND._(r'BRAND'),
   CREATOR._(r'CREATOR'),
   ;
 
@@ -81,8 +80,6 @@ class KeepCounterpartKindTypeTransformer {
       switch (data) {
         case r'STORE':
           return KeepCounterpartKind.STORE;
-        case r'BRAND':
-          return KeepCounterpartKind.BRAND;
         case r'CREATOR':
           return KeepCounterpartKind.CREATOR;
         default:

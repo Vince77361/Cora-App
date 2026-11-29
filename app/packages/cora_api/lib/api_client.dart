@@ -224,8 +224,6 @@ class ApiClient {
           return ApplicationStatusTypeTransformer().decode(value);
         case 'ApplyDto':
           return ApplyDto.fromJson(value);
-        case 'ApproveDraftDto':
-          return ApproveDraftDto.fromJson(value);
         case 'BankModel':
           return BankModel.fromJson(value);
         case 'BlogPhotoImportFailureModel':
@@ -238,38 +236,14 @@ class ApiClient {
           return BlogPostCandidateModel.fromJson(value);
         case 'BlogVerificationModel':
           return BlogVerificationModel.fromJson(value);
-        case 'BrandConsentDto':
-          return BrandConsentDto.fromJson(value);
-        case 'BrandProfileModel':
-          return BrandProfileModel.fromJson(value);
-        case 'BrandProgressModel':
-          return BrandProgressModel.fromJson(value);
-        case 'BrandProgressNote':
-          return BrandProgressNoteTypeTransformer().decode(value);
-        case 'BrandProposalDto':
-          return BrandProposalDto.fromJson(value);
-        case 'BrandUsageRights':
-          return BrandUsageRightsTypeTransformer().decode(value);
-        case 'CampaignBudgetLeftModel':
-          return CampaignBudgetLeftModel.fromJson(value);
-        case 'CampaignDetailModel':
-          return CampaignDetailModel.fromJson(value);
         case 'CampaignListCardKind':
           return CampaignListCardKindTypeTransformer().decode(value);
         case 'CampaignListCardModel':
           return CampaignListCardModel.fromJson(value);
-        case 'CampaignModel':
-          return CampaignModel.fromJson(value);
         case 'CampaignRecommendationsModel':
           return CampaignRecommendationsModel.fromJson(value);
-        case 'CampaignStatus':
-          return CampaignStatusTypeTransformer().decode(value);
-        case 'CampaignTermsModel':
-          return CampaignTermsModel.fromJson(value);
         case 'CancelRequestModel':
           return CancelRequestModel.fromJson(value);
-        case 'CollaborationCampaignModel':
-          return CollaborationCampaignModel.fromJson(value);
         case 'CollaborationCounterpartModel':
           return CollaborationCounterpartModel.fromJson(value);
         case 'CollaborationDeliveryModel':
@@ -278,8 +252,6 @@ class ApiClient {
           return CollaborationKindTypeTransformer().decode(value);
         case 'CollaborationModel':
           return CollaborationModel.fromJson(value);
-        case 'CollaborationNextAction':
-          return CollaborationNextActionTypeTransformer().decode(value);
         case 'CollaborationRole':
           return CollaborationRoleTypeTransformer().decode(value);
         case 'CollaborationScope':
@@ -300,14 +272,6 @@ class ApiClient {
           return CollaborationTermsModel.fromJson(value);
         case 'CollaborationViewReportStatus':
           return CollaborationViewReportStatusTypeTransformer().decode(value);
-        case 'CommentPositionKind':
-          return CommentPositionKindTypeTransformer().decode(value);
-        case 'CompareField':
-          return CompareFieldTypeTransformer().decode(value);
-        case 'CompareModel':
-          return CompareModel.fromJson(value);
-        case 'CompareSideModel':
-          return CompareSideModel.fromJson(value);
         case 'CompleteInstagramConnectDto':
           return CompleteInstagramConnectDto.fromJson(value);
         case 'ContentCountModel':
@@ -318,12 +282,8 @@ class ApiClient {
           return ContentDraftModel.fromJson(value);
         case 'ContentFormat':
           return ContentFormatTypeTransformer().decode(value);
-        case 'ContractModel':
-          return ContractModel.fromJson(value);
         case 'ContractProgress':
           return ContractProgressTypeTransformer().decode(value);
-        case 'ContractStatus':
-          return ContractStatusTypeTransformer().decode(value);
         case 'ConversationCounterpartModel':
           return ConversationCounterpartModel.fromJson(value);
         case 'ConversationDetailModel':
@@ -340,14 +300,8 @@ class ApiClient {
           return ConversationSummaryModel.fromJson(value);
         case 'CoraSideModel':
           return CoraSideModel.fromJson(value);
-        case 'CreateCampaignDto':
-          return CreateCampaignDto.fromJson(value);
         case 'CreateCreatorSeriesDto':
           return CreateCreatorSeriesDto.fromJson(value);
-        case 'CreateDraftCommentDto':
-          return CreateDraftCommentDto.fromJson(value);
-        case 'CreateDraftVersionDto':
-          return CreateDraftVersionDto.fromJson(value);
         case 'CreateFromNaverDto':
           return CreateFromNaverDto.fromJson(value);
         case 'CreatePaymentDto':
@@ -356,18 +310,10 @@ class ApiClient {
           return CreatePhotoUploadDto.fromJson(value);
         case 'CreateReportDto':
           return CreateReportDto.fromJson(value);
-        case 'CreatorCardDetailModel':
-          return CreatorCardDetailModel.fromJson(value);
-        case 'CreatorCardModel':
-          return CreatorCardModel.fromJson(value);
-        case 'CreatorConsentDto':
-          return CreatorConsentDto.fromJson(value);
         case 'CreatorProfileModel':
           return CreatorProfileModel.fromJson(value);
         case 'CreatorPublicProfileModel':
           return CreatorPublicProfileModel.fromJson(value);
-        case 'CreatorRecommendationsModel':
-          return CreatorRecommendationsModel.fromJson(value);
         case 'CreatorSeriesModel':
           return CreatorSeriesModel.fromJson(value);
         case 'CreatorSummaryModel':
@@ -386,38 +332,8 @@ class ApiClient {
           return DisputeDeliveryDto.fromJson(value);
         case 'DisputeViewReportDto':
           return DisputeViewReportDto.fromJson(value);
-        case 'DraftApprovalModel':
-          return DraftApprovalModel.fromJson(value);
-        case 'DraftCommentModel':
-          return DraftCommentModel.fromJson(value);
-        case 'DraftFileManifestDto':
-          return DraftFileManifestDto.fromJson(value);
-        case 'DraftOverviewModel':
-          return DraftOverviewModel.fromJson(value);
-        case 'DraftPieceKind':
-          return DraftPieceKindTypeTransformer().decode(value);
-        case 'DraftPieceManifestDto':
-          return DraftPieceManifestDto.fromJson(value);
-        case 'DraftPieceModel':
-          return DraftPieceModel.fromJson(value);
         case 'DraftSceneModel':
           return DraftSceneModel.fromJson(value);
-        case 'DraftUploadModel':
-          return DraftUploadModel.fromJson(value);
-        case 'DraftUploadTargetModel':
-          return DraftUploadTargetModel.fromJson(value);
-        case 'DraftUploadingModel':
-          return DraftUploadingModel.fromJson(value);
-        case 'DraftVersionModel':
-          return DraftVersionModel.fromJson(value);
-        case 'DraftVersionSummaryModel':
-          return DraftVersionSummaryModel.fromJson(value);
-        case 'DraftVideoModel':
-          return DraftVideoModel.fromJson(value);
-        case 'DropCollaborationDto':
-          return DropCollaborationDto.fromJson(value);
-        case 'DropReasonChoice':
-          return DropReasonChoiceTypeTransformer().decode(value);
         case 'EndOfferDto':
           return EndOfferDto.fromJson(value);
         case 'EndedOfferModel':
@@ -440,8 +356,6 @@ class ApiClient {
           return FixedCashMaxModel.fromJson(value);
         case 'FixedCashRangeModel':
           return FixedCashRangeModel.fromJson(value);
-        case 'GuideScenesDto':
-          return GuideScenesDto.fromJson(value);
         case 'HealthModel':
           return HealthModel.fromJson(value);
         case 'ImportBlogPhotosDto':
@@ -450,22 +364,12 @@ class ApiClient {
           return ImportInstagramPostsDto.fromJson(value);
         case 'IndustryCategory':
           return IndustryCategoryTypeTransformer().decode(value);
-        case 'InquiryDto':
-          return InquiryDto.fromJson(value);
-        case 'InquiryResultModel':
-          return InquiryResultModel.fromJson(value);
         case 'InstagramConnectUrlModel':
           return InstagramConnectUrlModel.fromJson(value);
         case 'InstagramConnectionModel':
           return InstagramConnectionModel.fromJson(value);
         case 'InstagramPostModel':
           return InstagramPostModel.fromJson(value);
-        case 'InterestCardModel':
-          return InterestCardModel.fromJson(value);
-        case 'InterestState':
-          return InterestStateTypeTransformer().decode(value);
-        case 'InterestTab':
-          return InterestTabTypeTransformer().decode(value);
         case 'KeepCounterpartKind':
           return KeepCounterpartKindTypeTransformer().decode(value);
         case 'KeepCounterpartModel':
@@ -502,6 +406,8 @@ class ApiClient {
           return MessageModel.fromJson(value);
         case 'MutedModel':
           return MutedModel.fromJson(value);
+        case 'MyApplicationModel':
+          return MyApplicationModel.fromJson(value);
         case 'MyApplicationStatus':
           return MyApplicationStatusTypeTransformer().decode(value);
         case 'MyFeaturedPostModel':
@@ -518,8 +424,6 @@ class ApiClient {
           return NewProposalScreenTypeTransformer().decode(value);
         case 'NewProposalTargetModel':
           return NewProposalTargetModel.fromJson(value);
-        case 'NotRequired':
-          return NotRequiredTypeTransformer().decode(value);
         case 'NoticesModel':
           return NoticesModel.fromJson(value);
         case 'NotificationActorModel':
@@ -584,8 +488,6 @@ class ApiClient {
           return PrinciplesModel.fromJson(value);
         case 'ProductTrialDays':
           return ProductTrialDaysTypeTransformer().decode(value);
-        case 'ProductionGuideModel':
-          return ProductionGuideModel.fromJson(value);
         case 'ProposalCounterpartModel':
           return ProposalCounterpartModel.fromJson(value);
         case 'ProposalDetailModel':
@@ -594,14 +496,6 @@ class ApiClient {
           return ProposalEndKindTypeTransformer().decode(value);
         case 'ProposalGroup':
           return ProposalGroupTypeTransformer().decode(value);
-        case 'ProposalInboxRowModel':
-          return ProposalInboxRowModel.fromJson(value);
-        case 'ProposalModel':
-          return ProposalModel.fromJson(value);
-        case 'ProposalPerformanceDto':
-          return ProposalPerformanceDto.fromJson(value);
-        case 'ProposalPerformanceModel':
-          return ProposalPerformanceModel.fromJson(value);
         case 'ProposalPersonModel':
           return ProposalPersonModel.fromJson(value);
         case 'ProposalRowModel':
@@ -610,8 +504,6 @@ class ApiClient {
           return ProposalStoreModel.fromJson(value);
         case 'ProposalTab':
           return ProposalTabTypeTransformer().decode(value);
-        case 'ProposeRewardDto':
-          return ProposeRewardDto.fromJson(value);
         case 'ProposeVersionDto':
           return ProposeVersionDto.fromJson(value);
         case 'PutDecisionDto':
@@ -642,20 +534,14 @@ class ApiClient {
           return RetroChipTypeTransformer().decode(value);
         case 'RetrospectiveModel':
           return RetrospectiveModel.fromJson(value);
-        case 'RevisionScope':
-          return RevisionScopeTypeTransformer().decode(value);
         case 'RewardConfigModel':
           return RewardConfigModel.fromJson(value);
         case 'RewardInputDto':
           return RewardInputDto.fromJson(value);
-        case 'RewardPerformanceDto':
-          return RewardPerformanceDto.fromJson(value);
         case 'RewardRangeModel':
           return RewardRangeModel.fromJson(value);
         case 'SaveRetrospectiveDto':
           return SaveRetrospectiveDto.fromJson(value);
-        case 'SavedDecision':
-          return SavedDecisionTypeTransformer().decode(value);
         case 'SendMessageDto':
           return SendMessageDto.fromJson(value);
         case 'SendOfferDto':
@@ -664,8 +550,6 @@ class ApiClient {
           return SendableMessageKindTypeTransformer().decode(value);
         case 'SentOfferModel':
           return SentOfferModel.fromJson(value);
-        case 'SetAdDisclosureDto':
-          return SetAdDisclosureDto.fromJson(value);
         case 'SetDefaultTermsDto':
           return SetDefaultTermsDto.fromJson(value);
         case 'SetMutedDto':
@@ -714,20 +598,6 @@ class ApiClient {
           return SwipeDecisionKindTypeTransformer().decode(value);
         case 'SwipeTargetKind':
           return SwipeTargetKindTypeTransformer().decode(value);
-        case 'TermsAgreement':
-          return TermsAgreementTypeTransformer().decode(value);
-        case 'TermsField':
-          return TermsFieldTypeTransformer().decode(value);
-        case 'TermsHistoryModel':
-          return TermsHistoryModel.fromJson(value);
-        case 'TermsLatestModel':
-          return TermsLatestModel.fromJson(value);
-        case 'TermsPerformanceModel':
-          return TermsPerformanceModel.fromJson(value);
-        case 'TermsProposer':
-          return TermsProposerTypeTransformer().decode(value);
-        case 'TermsVersionModel':
-          return TermsVersionModel.fromJson(value);
         case 'TrialBanner':
           return TrialBannerTypeTransformer().decode(value);
         case 'TrialComparisonModel':
@@ -742,8 +612,6 @@ class ApiClient {
           return UndoneDecisionModel.fromJson(value);
         case 'UnreadCountModel':
           return UnreadCountModel.fromJson(value);
-        case 'UpdateCampaignDto':
-          return UpdateCampaignDto.fromJson(value);
         case 'UpdateKeepEntryDto':
           return UpdateKeepEntryDto.fromJson(value);
         case 'UpdateNotificationSettingsDto':
@@ -752,8 +620,6 @@ class ApiClient {
           return UpdateRoleDto.fromJson(value);
         case 'UpdateStoreDto':
           return UpdateStoreDto.fromJson(value);
-        case 'UpsertBrandProfileDto':
-          return UpsertBrandProfileDto.fromJson(value);
         case 'UpsertCreatorProfileDto':
           return UpsertCreatorProfileDto.fromJson(value);
         case 'UpsertPayoutAccountDto':

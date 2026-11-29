@@ -68,31 +68,14 @@ Class | Method | HTTP request | Description
 *BlogImportApi* | [**importBlogPhotos**](doc//BlogImportApi.md#importblogphotos) | **POST** /creators/me/blog/posts/import | 고른 사진만 서버로 복사하고 대표 게시물 초안을 돌려준다(저장은 PUT /creators/me/featured-posts). 받지 못한 사진은 failed
 *BlogImportApi* | [**listBlogPosts**](doc//BlogImportApi.md#listblogposts) | **GET** /creators/me/blog/posts | 본인 확인된 블로그의 최근 글(최대 20)과 사진 후보(글마다 최대 10). 저장하지 않는다. 확인 안 됨 403, 너무 자주 부르면 429
 *BlogImportApi* | [**startBlogVerification**](doc//BlogImportApi.md#startblogverification) | **POST** /creators/me/blog/verification | 블로그 본인 확인 코드를 받는다(이미 있으면 같은 코드). 프로필에 블로그 아이디가 없으면 409
-*BrandsApi* | [**getMyBrand**](doc//BrandsApi.md#getmybrand) | **GET** /brands/me | 
-*BrandsApi* | [**upsertMyBrand**](doc//BrandsApi.md#upsertmybrand) | **PUT** /brands/me | 
-*CampaignsApi* | [**closeCampaign**](doc//CampaignsApi.md#closecampaign) | **POST** /campaigns/{id}/close | 
-*CampaignsApi* | [**createCampaign**](doc//CampaignsApi.md#createcampaign) | **POST** /campaigns | 
-*CampaignsApi* | [**getMyActiveCampaign**](doc//CampaignsApi.md#getmyactivecampaign) | **GET** /campaigns/mine/active | 
-*CampaignsApi* | [**updateCampaign**](doc//CampaignsApi.md#updatecampaign) | **PATCH** /campaigns/{id} | 
-*CardDetailsApi* | [**getCampaignDetail**](doc//CardDetailsApi.md#getcampaigndetail) | **GET** /campaigns/{id}/detail | 캠페인 상세(크리에이터). 보이지 않거나 내가 넘긴 캠페인은 404, 예산은 담지 않는다.
-*CardDetailsApi* | [**getCreatorCard**](doc//CardDetailsApi.md#getcreatorcard) | **GET** /creators/{id}/card | 크리에이터 카드 상세(브랜드). 보이지 않거나 내가 넘긴 크리에이터는 404.
 *CardDetailsApi* | [**getCreatorProfile**](doc//CardDetailsApi.md#getcreatorprofile) | **GET** /creators/{id}/profile | 크리에이터 공개 프로필(사장님). 가게 계정만 열 수 있고, 본인·차단·그 업종을 피하는 크리에이터는 404. 내 결정(넘김 등)과 상관없다.
-*CollaborationDraftsApi* | [**allowExtraDraftRevision**](doc//CollaborationDraftsApi.md#allowextradraftrevision) | **POST** /collaborations/{id}/drafts/allow-extra | 수정을 한 번 더 허용한다(브랜드만). 검토 중이고 허용한 횟수를 다 썼을 때만이고, 아니면 409. 크리에이터에게 알림이 간다.
-*CollaborationDraftsApi* | [**createDraftVersion**](doc//CollaborationDraftsApi.md#createdraftversion) | **POST** /collaborations/{id}/drafts | 새 초안 판본을 만들고 파일마다 이어 올리기 토큰을 발급한다(크리에이터만). 올라가는 중인 판본이 있으면 버리고 새로 시작한다. 기획 방향을 검토 요청하기 전, 승인 뒤, 방향 수정 요청 중, 허용 횟수를 다 쓴 때는 409.
-*CollaborationDraftsApi* | [**getDraftOverview**](doc//CollaborationDraftsApi.md#getdraftoverview) | **GET** /collaborations/{id}/drafts | 초안 올리기와 판본 목록(당사자만, 브랜드 계약만). 올라가는 중인 판본은 크리에이터에게만 보인다.
 *CollaborationsApi* | [**acceptCollaborationCancel**](doc//CollaborationsApi.md#acceptcollaborationcancel) | **POST** /collaborations/{id}/cancel-requests/{requestId}/accept | 크리에이터가 사장님의 취소 요청에 동의한다(직접 그만두는 것과 같은 처리).
 *CollaborationsApi* | [**cancelCollaboration**](doc//CollaborationsApi.md#cancelcollaboration) | **POST** /collaborations/{id}/cancel | 크리에이터가 링크를 제출하기 전에 협업을 그만둔다(수수료까지 전액 환급).
-*CollaborationsApi* | [**dropCollaboration**](doc//CollaborationsApi.md#dropcollaboration) | **POST** /collaborations/{id}/drop | 계약 전 협의를 그만둔다(당사자만). 이유는 상대에게 알리지 않는다. 계약 전 단계가 아니거나 브랜드가 결제를 진행 중이면 409.
 *CollaborationsApi* | [**getCollaboration**](doc//CollaborationsApi.md#getcollaboration) | **GET** /collaborations/{id} | 
 *CollaborationsApi* | [**listCollaborations**](doc//CollaborationsApi.md#listcollaborations) | **GET** /collaborations | 
 *CollaborationsApi* | [**requestCollaborationCancel**](doc//CollaborationsApi.md#requestcollaborationcancel) | **POST** /collaborations/{id}/cancel-requests | 사장님이 취소를 요청한다. 3일 안에 답이 없으면 사라진다.
 *ContentDraftsApi* | [**listMyContentDrafts**](doc//ContentDraftsApi.md#listmycontentdrafts) | **GET** /stores/me/content-drafts | 
 *ContentDraftsApi* | [**regenerateMyContentDraft**](doc//ContentDraftsApi.md#regeneratemycontentdraft) | **POST** /stores/me/content-drafts/{kind}/regenerate | 
-*ContractsApi* | [**consentContractAsBrand**](doc//ContractsApi.md#consentcontractasbrand) | **POST** /collaborations/{id}/contract/brand-consent | 브랜드가 계약에 동의하면서 결제를 시작한다. 크리에이터가 동의하기 전에는 409. 결제 금액은 계약 사본(최대 현금 부담 + 수수료)에서만 계산한다. 결제가 승인되는 순간 계약이 체결된다(CONTRACTED).
-*ContractsApi* | [**consentContractAsCreator**](doc//ContractsApi.md#consentcontractascreator) | **POST** /collaborations/{id}/contract/creator-consent | 크리에이터가 계약에 동의한다(브랜드보다 먼저). 협업이 합의(AGREED) 상태이고 termsVersion이 최신일 때만: 최신이 아니면 409 STALE_VERSION(latestVersion), 그 밖의 상태는 409 CONFLICT, 확인한 문구가 서버의 문구와 다르면 400. 같은 판본에 다시 동의하면 바뀌는 것 없이 같은 계약을 돌려준다.
-*ContractsApi* | [**getContract**](doc//ContractsApi.md#getcontract) | **GET** /collaborations/{id}/contract | 계약 화면(당사자만). 양쪽이 같은 판본을 확인하기 전(NOT_READY)에는 최신 판본과 문구를 미리 보기로 준다. 브랜드에게는 동의하면 결제할 금액(quote)이 함께 간다.
-*ConversationsApi* | [**acceptMessageRequest**](doc//ConversationsApi.md#acceptmessagerequest) | **POST** /conversations/{id}/request/accept | 메시지 요청을 수락해 대화를 연다. 받은 사람만. 협업은 INQUIRY에 남고, 요청을 보낸 사람에게 알린다.
-*ConversationsApi* | [**declineMessageRequest**](doc//ConversationsApi.md#declinemessagerequest) | **POST** /conversations/{id}/request/decline | 메시지 요청을 거절한다. 받은 사람만. 협업은 끝나 같은 캠페인으로 다시 요청할 수 없고, 상대에게 알리지 않는다.
 *ConversationsApi* | [**getConversation**](doc//ConversationsApi.md#getconversation) | **GET** /conversations/{id} | 방 머리: 상대, 협업 단계, 조건, 내가 할 수 있는 일.
 *ConversationsApi* | [**listConversations**](doc//ConversationsApi.md#listconversations) | **GET** /conversations | 내 대화 목록. 답해야 하는 메시지 요청이 먼저, 다음은 마지막 메시지가 최근인 순. 내가 거절한 요청은 빠진다.
 *ConversationsApi* | [**listMessages**](doc//ConversationsApi.md#listmessages) | **GET** /conversations/{id}/messages | 메시지를 번호 오름차순으로. afterSeq(빠진 번호 받기)나 beforeSeq(위로 넘기기)를 주고, 둘 다 없으면 마지막 50개.
@@ -107,26 +90,11 @@ Class | Method | HTTP request | Description
 *CreatorsApi* | [**upsertMyCreatorProfile**](doc//CreatorsApi.md#upsertmycreatorprofile) | **PUT** /creators/me | 
 *DeliveryApi* | [**confirmDelivery**](doc//DeliveryApi.md#confirmdelivery) | **POST** /collaborations/{id}/delivery/confirm | 맡긴 쪽(가게 오퍼의 사장님)이 올라온 콘텐츠를 확인한다(\"납품 확인\"). 제공 혜택만 오퍼는 이때 끝나고, 돈이 있는 오퍼는 측정·정산 일정대로 지급된다. 남의 협업은 404, 크리에이터는 403, 브랜드 계약이거나 확인할 수 없는 상태면 409.
 *DeliveryApi* | [**disputeDelivery**](doc//DeliveryApi.md#disputedelivery) | **POST** /collaborations/{id}/delivery/dispute | 맡긴 쪽(가게 오퍼의 사장님)이 올라온 콘텐츠에 이의한다(\"문제가 있어요\"). 확인 기한 안에 한 번만 할 수 있고, 협업이 멈추며 운영팀이 확인한다. 남의 협업은 404, 크리에이터는 403, 브랜드 계약·기한이 지난 뒤·이미 확인하거나 이의한 뒤·멈춘 상태면 409.
-*DiscoveryApi* | [**compareCandidates**](doc//DiscoveryApi.md#comparecandidates) | **GET** /discovery/compare | 후보 비교(브랜드). 이 캠페인에서 내가 저장한 두 크리에이터를 같은 결과물 기준으로 견주고 다른 줄을 알려 준다. 팔로워 수는 없다.
-*DiscoveryApi* | [**createInquiry**](doc//DiscoveryApi.md#createinquiry) | **POST** /discovery/received-proposals/{campaignId}/inquiry | \"조건부터 질문하기\": 서로 관심을 만들지 않고 브랜드에게 메시지 요청을 보낸다. 협업(INQUIRY)과 메시지 요청 방과 첫 메시지가 한 번에 만들어진다.
-*DiscoveryApi* | [**listInterests**](doc//DiscoveryApi.md#listinterests) | **GET** /discovery/interests | 하트·저장 목록. 내가 하트를 보냈거나 저장한 것만 나온다(넘긴 것은 어디에도 나오지 않는다).
-*DiscoveryApi* | [**listReceivedProposals**](doc//DiscoveryApi.md#listreceivedproposals) | **GET** /discovery/received-proposals | 크리에이터가 받은 제안: 글이나 조건 제안이 붙은 브랜드의 하트 가운데 아직 결정하지 않은 것.
 *DiscoveryApi* | [**listStoreInterests**](doc//DiscoveryApi.md#liststoreinterests) | **GET** /discovery/store-interests | 사장님 저장함: tab=saved는 내가 저장한 크리에이터, tab=sent는 내가 하트를 보낸 크리에이터(서로 관심 표지 포함). 가게 계정만 쓴다. 보낸 제안은 GET /offers/proposals를 쓴다.
-*DiscoveryApi* | [**putDecision**](doc//DiscoveryApi.md#putdecision) | **PUT** /discovery/decisions | 하트(LIKE)·넘김(PASS)·저장(HOLD)을 저장한다. 브랜드·크리에이터는 반대쪽도 하트면 서로 관심(협업과 조건 버전 1)이 만들어진다. 사장님은 크리에이터에게만(campaign 없음) 결정하며 협업을 만들지 않는다.
+*DiscoveryApi* | [**putDecision**](doc//DiscoveryApi.md#putdecision) | **PUT** /discovery/decisions | 하트(LIKE)·넘김(PASS)·저장(HOLD)을 저장한다. 사장님만 크리에이터에게(campaign 없음) 결정하며 협업을 만들지 않는다. 크리에이터의 가게 넘김은 PUT /discovery/store-passes/{storeId}를 쓴다.
 *DiscoveryApi* | [**putPassReason**](doc//DiscoveryApi.md#putpassreason) | **PUT** /discovery/decisions/pass-reason | 넘긴 카드에 이유를 남긴다. 이유 없이 넘기는 것은 이 호출을 하지 않는 것이다.
 *DiscoveryApi* | [**putStorePass**](doc//DiscoveryApi.md#putstorepass) | **PUT** /discovery/store-passes/{storeId} | 가게 카드를 넘긴다(가게 카드의 하트는 지원 API로 보낸다).
 *DiscoveryApi* | [**undoLastDecision**](doc//DiscoveryApi.md#undolastdecision) | **DELETE** /discovery/decisions/last | 오늘(한국 날짜) 내가 가장 나중에 한 결정을 지운다. 오늘 한 결정이 없으면 본문 없이 200이다. 서로 관심이 된 결정(사장님은 하트를 보낸 크리에이터가 그 가게에 지원해 있을 때)은 409다.
-*DraftsApi* | [**abandonDraftVersion**](doc//DraftsApi.md#abandondraftversion) | **DELETE** /drafts/{draftId} | 올라가는 중인 판본을 버린다(크리에이터만). 파일도 지운다. 이미 제출했으면 409.
-*DraftsApi* | [**approveDraftVersion**](doc//DraftsApi.md#approvedraftversion) | **POST** /drafts/{draftId}/approve | 이 판본(v{n})의 게시를 승인한다(브랜드만). 양쪽이 광고 표시를 확인해야 하고(아니면 409), 보내는 version이 판본 번호와 다르면 400, 최신 판본이 아니면 409 STALE_VERSION(details.latestVersion, details.latestDraftId). 승인하면 협업이 APPROVED가 되고 크리에이터에게 알림이 간다.
-*DraftsApi* | [**completeDraftVersion**](doc//DraftsApi.md#completedraftversion) | **POST** /drafts/{draftId}/complete | 초안 제출을 마친다(크리에이터만). 저장소의 실제 파일이 선언과 다르거나 없으면 409. 한 번만 성공하고, 첫 판본이면 GUIDED에서 REVIEWING으로 올라간다. 브랜드에게 알림이 간다.
-*DraftsApi* | [**createDraftComment**](doc//DraftsApi.md#createdraftcomment) | **POST** /drafts/{draftId}/comments | 초안에 댓글을 남긴다(당사자만, 최신 판본이 검토 중일 때만). 영상은 초, 카드뉴스는 장 번호, 블로그는 본문 또는 사진 번호에 단다. 한 개에 300자. 이전 판본이거나 게시 승인 뒤면 409. 상대에게 알림이 간다.
-*DraftsApi* | [**getDraftVersion**](doc//DraftsApi.md#getdraftversion) | **GET** /drafts/{draftId} | 초안 판본과 파일 읽기 주소(당사자만, 제출된 판본만). 주소는 1시간짜리 서명 주소이고 당사자가 아니면 404라 주소를 만들지 않는다. 파일이 정리된 판본은 주소가 null이고 파일 번호는 남는다.
-*DraftsApi* | [**reissueDraftUploadTokens**](doc//DraftsApi.md#reissuedraftuploadtokens) | **POST** /drafts/{draftId}/upload-tokens | 이어 올리기 토큰을 다시 발급한다(크리에이터만, 올라가는 중인 판본만). 토큰이 만료된 뒤 이어 올리기를 다시 시작할 때 쓴다.
-*DraftsApi* | [**setDraftAdDisclosure**](doc//DraftsApi.md#setdraftaddisclosure) | **PUT** /drafts/{draftId}/ad-disclosure | 내 쪽 \"광고 표시를 확인했어요\"를 켜거나 끈다(당사자만). 상대의 확인은 바뀌지 않는다. 최신 판본이 검토 중이고 게시 승인 전일 때만이고, 아니면 409. 확인은 판본마다 따로다.
-*GuidesApi* | [**getProductionGuide**](doc//GuidesApi.md#getproductionguide) | **GET** /collaborations/{id}/guide | 기획 가이드(당사자만, 브랜드 계약만, 계약 체결 뒤). 크리에이터가 처음 읽으면 두 열과 제안 장면 세 개로 만든다. 브랜드는 검토 요청 전이면 장면이 비어 있고 행을 만들지 않는다. 브랜드 응답에는 크리에이터의 작업본이 없다.
-*GuidesApi* | [**requestGuideReview**](doc//GuidesApi.md#requestguidereview) | **POST** /collaborations/{id}/guide/review-request | 브랜드에 검토 요청(크리에이터만). 사본을 만들고 첫 요청이면 CONTRACTED에서 GUIDED로 올린다. 브랜드에게 알림이 간다. 더 고칠 수 없는 때와 동시에 온 두 번째 요청은 409.
-*GuidesApi* | [**requestGuideRevision**](doc//GuidesApi.md#requestguiderevision) | **POST** /collaborations/{id}/guide/revision-request | 방향 수정 요청(브랜드만). 수정 범위가 기획안 기준 1회이고 GUIDED이며 제출된 초안이 없고 요청한 적이 없을 때만, 아니면 409. 크리에이터에게 알림이 간다.
-*GuidesApi* | [**saveProductionGuideDraft**](doc//GuidesApi.md#saveproductionguidedraft) | **PUT** /collaborations/{id}/guide | 나만 보는 초안 저장(크리에이터만). 작업본과 저장 시각만 바꾸고 단계도 알림도 건드리지 않는다. 횟수 제한이 없다. 더 고칠 수 없는 때는 409.
 *HealthApi* | [**getHealth**](doc//HealthApi.md#gethealth) | **GET** /health | 
 *InstagramApi* | [**beginInstagramConnect**](doc//InstagramApi.md#begininstagramconnect) | **POST** /instagram/connect | 
 *InstagramApi* | [**completeInstagramConnect**](doc//InstagramApi.md#completeinstagramconnect) | **POST** /instagram/connect/complete | 
@@ -137,6 +105,7 @@ Class | Method | HTTP request | Description
 *KeepApi* | [**createReconnectGreeting**](doc//KeepApi.md#createreconnectgreeting) | **POST** /keep-entries/{id}/greeting | 재협업 인사 글을 만든다. 글만 돌려주고 메시지는 보내지 않는다(대화방 입력란에 넣고 보내기는 본인이 누른다). 대화방이 닫혔으면 409, 하루(한국 날짜) 10번을 넘으면 429, 글을 만들지 못하면 409.
 *KeepApi* | [**listKeepEntries**](doc//KeepApi.md#listkeepentries) | **GET** /keep-entries | 내 보관함(끝난 협업). 내 줄만, 끝난 지 최근인 것부터. tab으로 전체·완료한 협업·무산된 상대를 거른다.
 *KeepApi* | [**updateKeepEntry**](doc//KeepApi.md#updatekeepentry) | **PATCH** /keep-entries/{id} | 내 보관함 줄의 다음에 가능한 날과 희망 제작비를 고친다(완료한 줄도 된다). 남의 줄은 404.
+*MyApplicationsApi* | [**listMyApplications**](doc//MyApplicationsApi.md#listmyapplications) | **GET** /applications/mine | 
 *NotificationSettingsApi* | [**getNotificationSettings**](doc//NotificationSettingsApi.md#getnotificationsettings) | **GET** /me/notification-settings | 
 *NotificationSettingsApi* | [**putNotificationSettings**](doc//NotificationSettingsApi.md#putnotificationsettings) | **PUT** /me/notification-settings | 
 *NotificationsApi* | [**countUnreadNotifications**](doc//NotificationsApi.md#countunreadnotifications) | **GET** /notifications/unread-count | 
@@ -164,11 +133,9 @@ Class | Method | HTTP request | Description
 *PayoutAccountsApi* | [**upsertPayoutAccount**](doc//PayoutAccountsApi.md#upsertpayoutaccount) | **PUT** /payout-account | 
 *PrinciplesApi* | [**getMyPrinciples**](doc//PrinciplesApi.md#getmyprinciples) | **GET** /creators/me/principles | 
 *PrinciplesApi* | [**upsertMyPrinciples**](doc//PrinciplesApi.md#upsertmyprinciples) | **PUT** /creators/me/principles | 
-*ProposalInboxApi* | [**listTermsProposalInbox**](doc//ProposalInboxApi.md#listtermsproposalinbox) | **GET** /terms/proposal-inbox | 제안함의 브랜드 계약 줄(브랜드와 크리에이터 모두). 내가 당사자인 협업만, 내가 응답할 차례 → 상대 대기 → 끝남 순이고 같은 묶음에서는 최근 순이다. 계약 이후와 요청 거절·차단으로 끝난 협업은 없다.
 *ProposalsApi* | [**getProposal**](doc//ProposalsApi.md#getproposal) | **GET** /offers/{id} | 
 *ProposalsApi* | [**listProposals**](doc//ProposalsApi.md#listproposals) | **GET** /offers/proposals | 
-*RecommendationsApi* | [**listCampaignRecommendations**](doc//RecommendationsApi.md#listcampaignrecommendations) | **GET** /recommendations/campaigns | 크리에이터의 오늘 캠페인·가게 추천
-*RecommendationsApi* | [**listCreatorRecommendations**](doc//RecommendationsApi.md#listcreatorrecommendations) | **GET** /recommendations/creators | 브랜드의 오늘 크리에이터 추천(진행 중인 캠페인 필요)
+*RecommendationsApi* | [**listCampaignRecommendations**](doc//RecommendationsApi.md#listcampaignrecommendations) | **GET** /recommendations/campaigns | 크리에이터의 오늘 가게 추천
 *RecommendationsApi* | [**listPreviewCards**](doc//RecommendationsApi.md#listpreviewcards) | **GET** /recommendations/preview | 역할이 없는 사용자의 둘러보기 카드(읽기 전용)
 *RecommendationsApi* | [**listStoreCreatorRecommendations**](doc//RecommendationsApi.md#liststorecreatorrecommendations) | **GET** /recommendations/store-creators | 사장님의 오늘 전체 둘러보기 크리에이터 카드(하루 최대 10장, 한국 시간 자정에 새로 채움)
 *ReportsApi* | [**createReport**](doc//ReportsApi.md#createreport) | **POST** /reports | 내가 참가한 방이나 그 상대를 신고한다. 운영자에게 메일이 간다. 돈이 보관 중인 협업이면 그 협업이 멈춘다.
@@ -193,10 +160,6 @@ Class | Method | HTTP request | Description
 *StoresApi* | [**snoozeMyStoreTrialCompare**](doc//StoresApi.md#snoozemystoretrialcompare) | **POST** /stores/me/trial-info/snooze | 
 *StoresApi* | [**updateMyStore**](doc//StoresApi.md#updatemystore) | **PATCH** /stores/me | 
 *SubmissionsApi* | [**submitContentLink**](doc//SubmissionsApi.md#submitcontentlink) | **POST** /collaborations/{id}/submission | 
-*TermsApi* | [**confirmTerms**](doc//TermsApi.md#confirmterms) | **POST** /collaborations/{id}/terms/{version}/confirm | 이 판본 수락. 최신이 아니면 409 STALE_VERSION(본문에 latestVersion), 성과 추가가 있는데 인스타그램 연동이 없으면 크리에이터는 409.
-*TermsApi* | [**getLatestTerms**](doc//TermsApi.md#getlatestterms) | **GET** /collaborations/{id}/terms/latest | 브랜드 계약의 가장 최근 조건 판본(당사자만).
-*TermsApi* | [**listTermsVersions**](doc//TermsApi.md#listtermsversions) | **GET** /collaborations/{id}/terms | 조건 판본 이력(당사자만). 최신이 먼저이고 판본마다 바뀐 항목을 담는다. agreement는 최신 판본의 확인 상태, editable은 지금 수정 제안을 낼 수 있는가.
-*TermsApi* | [**proposeReward**](doc//TermsApi.md#proposereward) | **POST** /collaborations/{id}/terms | 새 판본을 낸다(조건 수정 제안). 빠진 항목은 직전 판본에서 옮기고 성과 추가는 null이면 끈다. 낸 쪽은 확인함이고 단계는 협의가 되며 크리에이터의 계약 동의는 취소된다. 최신 판본이 아니면 409 STALE_VERSION, 브랜드 결제가 진행 중이면 409, 바뀐 것이 없으면 400.
 *UploadsApi* | [**createPhotoUpload**](doc//UploadsApi.md#createphotoupload) | **POST** /uploads/photos | 
 *UsersApi* | [**getMe**](doc//UsersApi.md#getme) | **GET** /me | 
 *UsersApi* | [**updateMyRole**](doc//UsersApi.md#updatemyrole) | **PATCH** /me/role | 
@@ -219,34 +182,20 @@ Class | Method | HTTP request | Description
  - [ApplicationModel](doc//ApplicationModel.md)
  - [ApplicationStatus](doc//ApplicationStatus.md)
  - [ApplyDto](doc//ApplyDto.md)
- - [ApproveDraftDto](doc//ApproveDraftDto.md)
  - [BankModel](doc//BankModel.md)
  - [BlogPhotoImportFailureModel](doc//BlogPhotoImportFailureModel.md)
  - [BlogPhotoImportModel](doc//BlogPhotoImportModel.md)
  - [BlogPhotoPickDto](doc//BlogPhotoPickDto.md)
  - [BlogPostCandidateModel](doc//BlogPostCandidateModel.md)
  - [BlogVerificationModel](doc//BlogVerificationModel.md)
- - [BrandConsentDto](doc//BrandConsentDto.md)
- - [BrandProfileModel](doc//BrandProfileModel.md)
- - [BrandProgressModel](doc//BrandProgressModel.md)
- - [BrandProgressNote](doc//BrandProgressNote.md)
- - [BrandProposalDto](doc//BrandProposalDto.md)
- - [BrandUsageRights](doc//BrandUsageRights.md)
- - [CampaignBudgetLeftModel](doc//CampaignBudgetLeftModel.md)
- - [CampaignDetailModel](doc//CampaignDetailModel.md)
  - [CampaignListCardKind](doc//CampaignListCardKind.md)
  - [CampaignListCardModel](doc//CampaignListCardModel.md)
- - [CampaignModel](doc//CampaignModel.md)
  - [CampaignRecommendationsModel](doc//CampaignRecommendationsModel.md)
- - [CampaignStatus](doc//CampaignStatus.md)
- - [CampaignTermsModel](doc//CampaignTermsModel.md)
  - [CancelRequestModel](doc//CancelRequestModel.md)
- - [CollaborationCampaignModel](doc//CollaborationCampaignModel.md)
  - [CollaborationCounterpartModel](doc//CollaborationCounterpartModel.md)
  - [CollaborationDeliveryModel](doc//CollaborationDeliveryModel.md)
  - [CollaborationKind](doc//CollaborationKind.md)
  - [CollaborationModel](doc//CollaborationModel.md)
- - [CollaborationNextAction](doc//CollaborationNextAction.md)
  - [CollaborationRole](doc//CollaborationRole.md)
  - [CollaborationScope](doc//CollaborationScope.md)
  - [CollaborationSettlementModel](doc//CollaborationSettlementModel.md)
@@ -257,18 +206,12 @@ Class | Method | HTTP request | Description
  - [CollaborationStoreModel](doc//CollaborationStoreModel.md)
  - [CollaborationTermsModel](doc//CollaborationTermsModel.md)
  - [CollaborationViewReportStatus](doc//CollaborationViewReportStatus.md)
- - [CommentPositionKind](doc//CommentPositionKind.md)
- - [CompareField](doc//CompareField.md)
- - [CompareModel](doc//CompareModel.md)
- - [CompareSideModel](doc//CompareSideModel.md)
  - [CompleteInstagramConnectDto](doc//CompleteInstagramConnectDto.md)
  - [ContentCountModel](doc//ContentCountModel.md)
  - [ContentDraftKind](doc//ContentDraftKind.md)
  - [ContentDraftModel](doc//ContentDraftModel.md)
  - [ContentFormat](doc//ContentFormat.md)
- - [ContractModel](doc//ContractModel.md)
  - [ContractProgress](doc//ContractProgress.md)
- - [ContractStatus](doc//ContractStatus.md)
  - [ConversationCounterpartModel](doc//ConversationCounterpartModel.md)
  - [ConversationDetailModel](doc//ConversationDetailModel.md)
  - [ConversationLastMessageModel](doc//ConversationLastMessageModel.md)
@@ -277,20 +220,13 @@ Class | Method | HTTP request | Description
  - [ConversationStatus](doc//ConversationStatus.md)
  - [ConversationSummaryModel](doc//ConversationSummaryModel.md)
  - [CoraSideModel](doc//CoraSideModel.md)
- - [CreateCampaignDto](doc//CreateCampaignDto.md)
  - [CreateCreatorSeriesDto](doc//CreateCreatorSeriesDto.md)
- - [CreateDraftCommentDto](doc//CreateDraftCommentDto.md)
- - [CreateDraftVersionDto](doc//CreateDraftVersionDto.md)
  - [CreateFromNaverDto](doc//CreateFromNaverDto.md)
  - [CreatePaymentDto](doc//CreatePaymentDto.md)
  - [CreatePhotoUploadDto](doc//CreatePhotoUploadDto.md)
  - [CreateReportDto](doc//CreateReportDto.md)
- - [CreatorCardDetailModel](doc//CreatorCardDetailModel.md)
- - [CreatorCardModel](doc//CreatorCardModel.md)
- - [CreatorConsentDto](doc//CreatorConsentDto.md)
  - [CreatorProfileModel](doc//CreatorProfileModel.md)
  - [CreatorPublicProfileModel](doc//CreatorPublicProfileModel.md)
- - [CreatorRecommendationsModel](doc//CreatorRecommendationsModel.md)
  - [CreatorSeriesModel](doc//CreatorSeriesModel.md)
  - [CreatorSummaryModel](doc//CreatorSummaryModel.md)
  - [DecisionResultModel](doc//DecisionResultModel.md)
@@ -300,22 +236,7 @@ Class | Method | HTTP request | Description
  - [DeliveryStatus](doc//DeliveryStatus.md)
  - [DisputeDeliveryDto](doc//DisputeDeliveryDto.md)
  - [DisputeViewReportDto](doc//DisputeViewReportDto.md)
- - [DraftApprovalModel](doc//DraftApprovalModel.md)
- - [DraftCommentModel](doc//DraftCommentModel.md)
- - [DraftFileManifestDto](doc//DraftFileManifestDto.md)
- - [DraftOverviewModel](doc//DraftOverviewModel.md)
- - [DraftPieceKind](doc//DraftPieceKind.md)
- - [DraftPieceManifestDto](doc//DraftPieceManifestDto.md)
- - [DraftPieceModel](doc//DraftPieceModel.md)
  - [DraftSceneModel](doc//DraftSceneModel.md)
- - [DraftUploadModel](doc//DraftUploadModel.md)
- - [DraftUploadTargetModel](doc//DraftUploadTargetModel.md)
- - [DraftUploadingModel](doc//DraftUploadingModel.md)
- - [DraftVersionModel](doc//DraftVersionModel.md)
- - [DraftVersionSummaryModel](doc//DraftVersionSummaryModel.md)
- - [DraftVideoModel](doc//DraftVideoModel.md)
- - [DropCollaborationDto](doc//DropCollaborationDto.md)
- - [DropReasonChoice](doc//DropReasonChoice.md)
  - [EndOfferDto](doc//EndOfferDto.md)
  - [EndedOfferModel](doc//EndedOfferModel.md)
  - [FeaturedPostDraftModel](doc//FeaturedPostDraftModel.md)
@@ -327,19 +248,13 @@ Class | Method | HTTP request | Description
  - [FeeRatesModel](doc//FeeRatesModel.md)
  - [FixedCashMaxModel](doc//FixedCashMaxModel.md)
  - [FixedCashRangeModel](doc//FixedCashRangeModel.md)
- - [GuideScenesDto](doc//GuideScenesDto.md)
  - [HealthModel](doc//HealthModel.md)
  - [ImportBlogPhotosDto](doc//ImportBlogPhotosDto.md)
  - [ImportInstagramPostsDto](doc//ImportInstagramPostsDto.md)
  - [IndustryCategory](doc//IndustryCategory.md)
- - [InquiryDto](doc//InquiryDto.md)
- - [InquiryResultModel](doc//InquiryResultModel.md)
  - [InstagramConnectUrlModel](doc//InstagramConnectUrlModel.md)
  - [InstagramConnectionModel](doc//InstagramConnectionModel.md)
  - [InstagramPostModel](doc//InstagramPostModel.md)
- - [InterestCardModel](doc//InterestCardModel.md)
- - [InterestState](doc//InterestState.md)
- - [InterestTab](doc//InterestTab.md)
  - [KeepCounterpartKind](doc//KeepCounterpartKind.md)
  - [KeepCounterpartModel](doc//KeepCounterpartModel.md)
  - [KeepDropReason](doc//KeepDropReason.md)
@@ -358,6 +273,7 @@ Class | Method | HTTP request | Description
  - [MessageKind](doc//MessageKind.md)
  - [MessageModel](doc//MessageModel.md)
  - [MutedModel](doc//MutedModel.md)
+ - [MyApplicationModel](doc//MyApplicationModel.md)
  - [MyApplicationStatus](doc//MyApplicationStatus.md)
  - [MyFeaturedPostModel](doc//MyFeaturedPostModel.md)
  - [MyOpenOfferModel](doc//MyOpenOfferModel.md)
@@ -366,7 +282,6 @@ Class | Method | HTTP request | Description
  - [NewProposalRecipientKind](doc//NewProposalRecipientKind.md)
  - [NewProposalScreen](doc//NewProposalScreen.md)
  - [NewProposalTargetModel](doc//NewProposalTargetModel.md)
- - [NotRequired](doc//NotRequired.md)
  - [NoticesModel](doc//NoticesModel.md)
  - [NotificationActorModel](doc//NotificationActorModel.md)
  - [NotificationGlyph](doc//NotificationGlyph.md)
@@ -399,20 +314,14 @@ Class | Method | HTTP request | Description
  - [PreviewCardsModel](doc//PreviewCardsModel.md)
  - [PrinciplesModel](doc//PrinciplesModel.md)
  - [ProductTrialDays](doc//ProductTrialDays.md)
- - [ProductionGuideModel](doc//ProductionGuideModel.md)
  - [ProposalCounterpartModel](doc//ProposalCounterpartModel.md)
  - [ProposalDetailModel](doc//ProposalDetailModel.md)
  - [ProposalEndKind](doc//ProposalEndKind.md)
  - [ProposalGroup](doc//ProposalGroup.md)
- - [ProposalInboxRowModel](doc//ProposalInboxRowModel.md)
- - [ProposalModel](doc//ProposalModel.md)
- - [ProposalPerformanceDto](doc//ProposalPerformanceDto.md)
- - [ProposalPerformanceModel](doc//ProposalPerformanceModel.md)
  - [ProposalPersonModel](doc//ProposalPersonModel.md)
  - [ProposalRowModel](doc//ProposalRowModel.md)
  - [ProposalStoreModel](doc//ProposalStoreModel.md)
  - [ProposalTab](doc//ProposalTab.md)
- - [ProposeRewardDto](doc//ProposeRewardDto.md)
  - [ProposeVersionDto](doc//ProposeVersionDto.md)
  - [PutDecisionDto](doc//PutDecisionDto.md)
  - [QuietHours](doc//QuietHours.md)
@@ -428,18 +337,14 @@ Class | Method | HTTP request | Description
  - [ReportTargetKind](doc//ReportTargetKind.md)
  - [RetroChip](doc//RetroChip.md)
  - [RetrospectiveModel](doc//RetrospectiveModel.md)
- - [RevisionScope](doc//RevisionScope.md)
  - [RewardConfigModel](doc//RewardConfigModel.md)
  - [RewardInputDto](doc//RewardInputDto.md)
- - [RewardPerformanceDto](doc//RewardPerformanceDto.md)
  - [RewardRangeModel](doc//RewardRangeModel.md)
  - [SaveRetrospectiveDto](doc//SaveRetrospectiveDto.md)
- - [SavedDecision](doc//SavedDecision.md)
  - [SendMessageDto](doc//SendMessageDto.md)
  - [SendOfferDto](doc//SendOfferDto.md)
  - [SendableMessageKind](doc//SendableMessageKind.md)
  - [SentOfferModel](doc//SentOfferModel.md)
- - [SetAdDisclosureDto](doc//SetAdDisclosureDto.md)
  - [SetDefaultTermsDto](doc//SetDefaultTermsDto.md)
  - [SetMutedDto](doc//SetMutedDto.md)
  - [SettlementMethod](doc//SettlementMethod.md)
@@ -464,13 +369,6 @@ Class | Method | HTTP request | Description
  - [SubmitViewEvidenceDto](doc//SubmitViewEvidenceDto.md)
  - [SwipeDecisionKind](doc//SwipeDecisionKind.md)
  - [SwipeTargetKind](doc//SwipeTargetKind.md)
- - [TermsAgreement](doc//TermsAgreement.md)
- - [TermsField](doc//TermsField.md)
- - [TermsHistoryModel](doc//TermsHistoryModel.md)
- - [TermsLatestModel](doc//TermsLatestModel.md)
- - [TermsPerformanceModel](doc//TermsPerformanceModel.md)
- - [TermsProposer](doc//TermsProposer.md)
- - [TermsVersionModel](doc//TermsVersionModel.md)
  - [TrialBanner](doc//TrialBanner.md)
  - [TrialComparisonModel](doc//TrialComparisonModel.md)
  - [TrialInfoDto](doc//TrialInfoDto.md)
@@ -478,12 +376,10 @@ Class | Method | HTTP request | Description
  - [TrialSideModel](doc//TrialSideModel.md)
  - [UndoneDecisionModel](doc//UndoneDecisionModel.md)
  - [UnreadCountModel](doc//UnreadCountModel.md)
- - [UpdateCampaignDto](doc//UpdateCampaignDto.md)
  - [UpdateKeepEntryDto](doc//UpdateKeepEntryDto.md)
  - [UpdateNotificationSettingsDto](doc//UpdateNotificationSettingsDto.md)
  - [UpdateRoleDto](doc//UpdateRoleDto.md)
  - [UpdateStoreDto](doc//UpdateStoreDto.md)
- - [UpsertBrandProfileDto](doc//UpsertBrandProfileDto.md)
  - [UpsertCreatorProfileDto](doc//UpsertCreatorProfileDto.md)
  - [UpsertPayoutAccountDto](doc//UpsertPayoutAccountDto.md)
  - [UpsertPrinciplesDto](doc//UpsertPrinciplesDto.md)

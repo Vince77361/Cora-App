@@ -235,28 +235,6 @@ void main() {
     }
   });
 
-  test(
-    'a retrospective whose recipient is a brand has no next proposal',
-    () async {
-      // 서버는 통합 2 전까지 크리에이터의 브랜드 상대 회고에 받는 사람 BRAND(F1·KEEP)를 내려 준다.
-      for (final screen in ['F1', 'KEEP']) {
-        final fake = FakeHttpClient()
-          ..body = jsonEncode(
-            _json(
-              newProposal: {
-                'screen': screen,
-                'recipientKind': 'BRAND',
-                'recipientId': 'brand-1',
-                'campaignId': 'camp-1',
-              },
-            ),
-          );
-        final r = await _repo(fake).fetchMine('col-1');
-        expect(r!.newProposal, isNull, reason: screen);
-      }
-    },
-  );
-
   test('save maps 409 to a conflict with the server text', () async {
     final fake = FakeHttpClient()
       ..statusCode = 409

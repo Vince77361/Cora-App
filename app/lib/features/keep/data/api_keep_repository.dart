@@ -75,21 +75,18 @@ class ApiKeepRepository implements KeepRepository {
     }
   }
 
-  /// 상대 종류. 서버는 통합 2 전까지 브랜드 상대 줄을 내려 주는데, 앱에는 브랜드가 없어 null(줄을 버림)로 읽는다.
-  /// 브랜드 값은 이름으로 부르지 않는다(통합 2가 생성 클라이언트를 다시 만들어도 컴파일되게).
+  /// 상대 종류.
   static CounterpartKind? _counterpartKind(api.KeepCounterpartKind kind) =>
       switch (kind) {
         api.KeepCounterpartKind.STORE => CounterpartKind.store,
         api.KeepCounterpartKind.CREATOR => CounterpartKind.creator,
-        _ => null,
       };
 
-  /// 다음 걸음. 브랜드의 것(크리에이터에게·캠페인에 `관심 보내기`)은 열 화면이 없어 걸음 없음(null)으로 읽는다.
+  /// 다음 걸음.
   static NextActionKind? _nextActionKind(api.KeepNextActionKind kind) =>
       switch (kind) {
         api.KeepNextActionKind.SEND_OFFER => NextActionKind.sendOffer,
         api.KeepNextActionKind.APPLY_STORE => NextActionKind.applyStore,
-        _ => null,
       };
 
   static KeepEntry? _fromModel(api.KeepEntryModel m) {

@@ -16,7 +16,7 @@ void main() {
   // final instance = ConversationSummaryModel();
 
   group('test ConversationSummaryModel', () {
-    // 캠페인 한 줄 또는 가게 이름.
+    // 가게 이름.
     // String contextLabel
     test('to test the property `contextLabel`', () async {
       // TODO

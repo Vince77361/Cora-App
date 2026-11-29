@@ -16,17 +16,10 @@ void main() {
   // final instance = RecommendationsApi();
 
   group('tests for RecommendationsApi', () {
-    // 크리에이터의 오늘 캠페인·가게 추천
+    // 크리에이터의 오늘 가게 추천
     //
     //Future<CampaignRecommendationsModel> listCampaignRecommendations() async
     test('test listCampaignRecommendations', () async {
-      // TODO
-    });
-
-    // 브랜드의 오늘 크리에이터 추천(진행 중인 캠페인 필요)
-    //
-    //Future<CreatorRecommendationsModel> listCreatorRecommendations() async
-    test('test listCreatorRecommendations', () async {
       // TODO
     });
 

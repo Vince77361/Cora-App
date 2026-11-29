@@ -16,7 +16,7 @@ class RecommendationsApi {
 
   final ApiClient apiClient;
 
-  /// 크리에이터의 오늘 캠페인·가게 추천
+  /// 크리에이터의 오늘 가게 추천
   ///
   /// Note: This method returns the HTTP [Response].
   Future<Response> listCampaignRecommendationsWithHttpInfo({
@@ -46,7 +46,7 @@ class RecommendationsApi {
     );
   }
 
-  /// 크리에이터의 오늘 캠페인·가게 추천
+  /// 크리에이터의 오늘 가게 추천
   Future<CampaignRecommendationsModel?> listCampaignRecommendations({
     Future<void>? abortTrigger,
   }) async {
@@ -65,59 +65,6 @@ class RecommendationsApi {
         await _decodeBodyBytes(response),
         'CampaignRecommendationsModel',
       ) as CampaignRecommendationsModel;
-    }
-    return null;
-  }
-
-  /// 브랜드의 오늘 크리에이터 추천(진행 중인 캠페인 필요)
-  ///
-  /// Note: This method returns the HTTP [Response].
-  Future<Response> listCreatorRecommendationsWithHttpInfo({
-    Future<void>? abortTrigger,
-  }) async {
-    // ignore: prefer_const_declarations
-    final path = r'/recommendations/creators';
-
-    // ignore: prefer_final_locals
-    Object? postBody;
-
-    final queryParams = <QueryParam>[];
-    final headerParams = <String, String>{};
-    final formParams = <String, String>{};
-
-    const contentTypes = <String>[];
-
-    return apiClient.invokeAPI(
-      path,
-      'GET',
-      queryParams,
-      postBody,
-      headerParams,
-      formParams,
-      contentTypes.isEmpty ? null : contentTypes.first,
-      abortTrigger: abortTrigger,
-    );
-  }
-
-  /// 브랜드의 오늘 크리에이터 추천(진행 중인 캠페인 필요)
-  Future<CreatorRecommendationsModel?> listCreatorRecommendations({
-    Future<void>? abortTrigger,
-  }) async {
-    final response = await listCreatorRecommendationsWithHttpInfo(
-      abortTrigger: abortTrigger,
-    );
-    if (response.statusCode >= HttpStatus.badRequest) {
-      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
-    }
-    // When a remote server returns no body with a status of 204, we shall not decode it.
-    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
-    // FormatException when trying to decode an empty string.
-    if (response.body.isNotEmpty &&
-        response.statusCode != HttpStatus.noContent) {
-      return await apiClient.deserializeAsync(
-        await _decodeBodyBytes(response),
-        'CreatorRecommendationsModel',
-      ) as CreatorRecommendationsModel;
     }
     return null;
   }

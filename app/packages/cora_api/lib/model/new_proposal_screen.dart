@@ -10,11 +10,10 @@
 
 part of cora_api;
 
-/// F1: 제안 만들기, F6: 가게에 내 방식으로 제안, KEEP: 보관함에서 관심 보내기(크리에이터가 브랜드에게).
+/// F1: 제안 만들기, F6: 가게에 내 방식으로 제안.
 enum NewProposalScreen {
   F1._(r'F1'),
   F6._(r'F6'),
-  KEEP._(r'KEEP'),
   ;
 
   /// Instantiate a new enum with the provided value.
@@ -83,8 +82,6 @@ class NewProposalScreenTypeTransformer {
           return NewProposalScreen.F1;
         case r'F6':
           return NewProposalScreen.F6;
-        case r'KEEP':
-          return NewProposalScreen.KEEP;
         default:
           if (!allowNull) {
             throw ArgumentError('Unknown enum value to decode: $data');

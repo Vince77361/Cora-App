@@ -8,7 +8,7 @@ import 'package:cora_api/api.dart';
 ## Properties
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**contextLabel** | **String** | 캠페인 한 줄 또는 가게 이름. | 
+**contextLabel** | **String** | 가게 이름. | 
 **counterpart** | [**ConversationCounterpartModel**](ConversationCounterpartModel.md) |  | 
 **id** | **String** |  | 
 **kind** | [**CollaborationKind**](CollaborationKind.md) |  | 

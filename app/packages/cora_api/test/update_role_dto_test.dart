@@ -16,6 +16,7 @@ void main() {
   // final instance = UpdateRoleDto();
 
   group('test UpdateRoleDto', () {
+    // STORE(광고주) 또는 CREATOR. BRAND는 받지 않는다.
     // UserRole role
     test('to test the property `role`', () async {
       // TODO

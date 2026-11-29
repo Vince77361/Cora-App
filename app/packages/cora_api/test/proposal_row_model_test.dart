@@ -62,6 +62,12 @@ void main() {
       // TODO
     });
 
+    // 제안을 시작한 쪽. STORE: 사장님이 보낸 오퍼. CREATOR: 크리에이터가 가게 페이지에서 먼저 낸 제안(F6, 판본 1은 가게의 모집 조건이다).
+    // OfferParty initiatedBy
+    test('to test the property `initiatedBy`', () async {
+      // TODO
+    });
+
     // String offerId
     test('to test the property `offerId`', () async {
       // TODO

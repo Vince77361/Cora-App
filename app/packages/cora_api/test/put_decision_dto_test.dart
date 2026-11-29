@@ -21,25 +21,19 @@ void main() {
       // TODO
     });
 
-    // LIKE에 붙이는 글. 크리에이터는 40자(조건 버전의 제목), 브랜드는 100자(좋아한 점). 사장님은 글을 받지 않아요(보내면 400).
+    // 사장님은 글을 받지 않아요(보내면 400).
     // Object note
     test('to test the property `note`', () async {
       // TODO
     });
 
-    // 브랜드의 LIKE에만 붙인다(크리에이터가 보내면 400). 이미 LIKE인 결정에 다시 보내면 값만 덮어쓴다.
-    // BrandProposalDto proposal
-    test('to test the property `proposal`', () async {
-      // TODO
-    });
-
-    // 크리에이터(사용자) 또는 캠페인의 id.
+    // 크리에이터(사용자)의 id.
     // String targetId
     test('to test the property `targetId`', () async {
       // TODO
     });
 
-    // 브랜드는 CREATOR만, 크리에이터는 CAMPAIGN만 보낸다.
+    // 사장님은 CREATOR만 보낸다. CAMPAIGN은 400이다.
     // DecisionTargetKind targetKind
     test('to test the property `targetKind`', () async {
       // TODO

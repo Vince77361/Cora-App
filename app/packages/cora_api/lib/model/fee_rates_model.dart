@@ -14,15 +14,11 @@ class FeeRatesModel {
   /// Returns a new [FeeRatesModel] instance.
   FeeRatesModel({
     required this.bid,
-    required this.brandContract,
     required this.storeOffer,
   });
 
   /// 입찰 수수료율(%).
   int bid;
-
-  /// 브랜드 계약 수수료율(%).
-  int brandContract;
 
   /// 가게 오퍼 수수료율(%).
   int storeOffer;
@@ -32,22 +28,19 @@ class FeeRatesModel {
       identical(this, other) ||
       other is FeeRatesModel &&
           other.bid == bid &&
-          other.brandContract == brandContract &&
           other.storeOffer == storeOffer;
 
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
-      (bid.hashCode) + (brandContract.hashCode) + (storeOffer.hashCode);
+      (bid.hashCode) + (storeOffer.hashCode);
 
   @override
-  String toString() =>
-      'FeeRatesModel[bid=$bid, brandContract=$brandContract, storeOffer=$storeOffer]';
+  String toString() => 'FeeRatesModel[bid=$bid, storeOffer=$storeOffer]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
     json[r'bid'] = this.bid;
-    json[r'brandContract'] = this.brandContract;
     json[r'storeOffer'] = this.storeOffer;
     return json;
   }
@@ -67,10 +60,6 @@ class FeeRatesModel {
             'Required key "FeeRatesModel[bid]" is missing from JSON.');
         assert(json[r'bid'] != null,
             'Required key "FeeRatesModel[bid]" has a null value in JSON.');
-        assert(json.containsKey(r'brandContract'),
-            'Required key "FeeRatesModel[brandContract]" is missing from JSON.');
-        assert(json[r'brandContract'] != null,
-            'Required key "FeeRatesModel[brandContract]" has a null value in JSON.');
         assert(json.containsKey(r'storeOffer'),
             'Required key "FeeRatesModel[storeOffer]" is missing from JSON.');
         assert(json[r'storeOffer'] != null,
@@ -80,7 +69,6 @@ class FeeRatesModel {
 
       return FeeRatesModel(
         bid: mapValueOfType<int>(json, r'bid')!,
-        brandContract: mapValueOfType<int>(json, r'brandContract')!,
         storeOffer: mapValueOfType<int>(json, r'storeOffer')!,
       );
     }
@@ -139,7 +127,6 @@ class FeeRatesModel {
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
     'bid',
-    'brandContract',
     'storeOffer',
   };
 }

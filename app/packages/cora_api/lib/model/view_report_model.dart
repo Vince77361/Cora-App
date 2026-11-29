@@ -46,7 +46,7 @@ class ViewReportModel {
   /// 올라온 캡처 자료. 없으면 null.
   ViewReportEvidenceModel? evidence;
 
-  /// 협업의 종류. STORE_OFFER는 가게 오퍼(사장님), BRAND_CONTRACT는 브랜드 계약이다. 화면 문구를 고를 때 쓴다.
+  /// 협업의 종류. 지금은 가게 오퍼(STORE_OFFER)만 있다. 화면 문구를 고를 때 쓴다.
   CollaborationKind kind;
 
   /// 집계가 끝나는 시각.

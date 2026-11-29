@@ -10,12 +10,10 @@
 
 part of cora_api;
 
-/// SEND_OFFER: 사장님이 오퍼 보내기, LIKE_CREATOR: 브랜드가 관심 보내기, APPLY_STORE: 크리에이터가 가게에 지원하기, LIKE_CAMPAIGN: 크리에이터가 브랜드의 진행 중인 캠페인에 관심 보내기.
+/// SEND_OFFER: 사장님이 오퍼 보내기, APPLY_STORE: 크리에이터가 가게에 지원하기.
 enum KeepNextActionKind {
   SEND_OFFER._(r'SEND_OFFER'),
-  LIKE_CREATOR._(r'LIKE_CREATOR'),
   APPLY_STORE._(r'APPLY_STORE'),
-  LIKE_CAMPAIGN._(r'LIKE_CAMPAIGN'),
   ;
 
   /// Instantiate a new enum with the provided value.
@@ -82,12 +80,8 @@ class KeepNextActionKindTypeTransformer {
       switch (data) {
         case r'SEND_OFFER':
           return KeepNextActionKind.SEND_OFFER;
-        case r'LIKE_CREATOR':
-          return KeepNextActionKind.LIKE_CREATOR;
         case r'APPLY_STORE':
           return KeepNextActionKind.APPLY_STORE;
-        case r'LIKE_CAMPAIGN':
-          return KeepNextActionKind.LIKE_CAMPAIGN;
         default:
           if (!allowNull) {
             throw ArgumentError('Unknown enum value to decode: $data');

@@ -10,7 +10,7 @@
 
 part of cora_api;
 
-/// 크리에이터의 협업 원칙과 겹치는 규칙. 많을수록 잘 맞는다.
+/// CAMPAIGN만. 크리에이터의 협업 원칙과 겹치는 규칙.
 enum MatchReason {
   FIELD._(r'FIELD'),
   FACE._(r'FACE'),

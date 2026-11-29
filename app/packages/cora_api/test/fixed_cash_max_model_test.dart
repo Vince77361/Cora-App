@@ -16,12 +16,6 @@ void main() {
   // final instance = FixedCashMaxModel();
 
   group('test FixedCashMaxModel', () {
-    // 브랜드가 맡길 때의 최대(원).
-    // int brand
-    test('to test the property `brand`', () async {
-      // TODO
-    });
-
     // 가게가 맡길 때의 최대(원).
     // int store
     test('to test the property `store`', () async {

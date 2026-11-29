@@ -25,7 +25,7 @@ class ConversationSummaryModel {
     required this.unreadCount,
   });
 
-  /// 캠페인 한 줄 또는 가게 이름.
+  /// 가게 이름.
   String contextLabel;
 
   ConversationCounterpartModel counterpart;

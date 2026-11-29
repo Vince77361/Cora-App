@@ -22,30 +22,6 @@ void main() {
       // TODO
     });
 
-    // 서로 관심 전(INQUIRY)의 캠페인 조건. 그 밖은 null.
-    // CampaignTermsModel campaignTerms
-    test('to test the property `campaignTerms`', () async {
-      // TODO
-    });
-
-    // 협의를 그만둘 수 있는 단계이면 true.
-    // bool canDrop
-    test('to test the property `canDrop`', () async {
-      // TODO
-    });
-
-    // 서로 관심 전, 크리에이터가 캠페인에 관심을 보낼 수 있으면 true.
-    // bool canLikeCampaign
-    test('to test the property `canLikeCampaign`', () async {
-      // TODO
-    });
-
-    // 조건 수정 제안을 보낼 수 있는 단계이면 true.
-    // bool canProposeTerms
-    test('to test the property `canProposeTerms`', () async {
-      // TODO
-    });
-
     // 지금 글을 보낼 수 있으면 true(방이 열려 있다).
     // bool canSend
     test('to test the property `canSend`', () async {
@@ -64,7 +40,7 @@ void main() {
       // TODO
     });
 
-    // 캠페인 한 줄 또는 가게 이름.
+    // 가게 이름.
     // String contextLabel
     test('to test the property `contextLabel`', () async {
       // TODO
@@ -124,7 +100,7 @@ void main() {
       // TODO
     });
 
-    // 방의 가게 오퍼. 오퍼 없이 생긴 방(브랜드 등)은 null.
+    // 방의 가게 오퍼. 오퍼 없이 생긴 방은 null.
     // String offerId
     test('to test the property `offerId`', () async {
       // TODO
@@ -158,15 +134,9 @@ void main() {
       // TODO
     });
 
-    // 가게 오퍼의 수락된 판본의 조건(사본). 브랜드 계약은 null.
+    // 가게 오퍼의 수락된 판본의 조건(사본). 협업 없는 오퍼 방은 null.
     // OfferTermsModel storeTerms
     test('to test the property `storeTerms`', () async {
-      // TODO
-    });
-
-    // 브랜드 계약의 최신 조건 버전. 아직 없으면 null.
-    // TermsVersionModel terms
-    test('to test the property `terms`', () async {
       // TODO
     });
 

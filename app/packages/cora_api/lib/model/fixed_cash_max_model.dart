@@ -13,12 +13,8 @@ part of cora_api;
 class FixedCashMaxModel {
   /// Returns a new [FixedCashMaxModel] instance.
   FixedCashMaxModel({
-    required this.brand,
     required this.store,
   });
-
-  /// 브랜드가 맡길 때의 최대(원).
-  int brand;
 
   /// 가게가 맡길 때의 최대(원).
   int store;
@@ -26,21 +22,18 @@ class FixedCashMaxModel {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is FixedCashMaxModel &&
-          other.brand == brand &&
-          other.store == store;
+      other is FixedCashMaxModel && other.store == store;
 
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
-      (brand.hashCode) + (store.hashCode);
+      (store.hashCode);
 
   @override
-  String toString() => 'FixedCashMaxModel[brand=$brand, store=$store]';
+  String toString() => 'FixedCashMaxModel[store=$store]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
-    json[r'brand'] = this.brand;
     json[r'store'] = this.store;
     return json;
   }
@@ -56,10 +49,6 @@ class FixedCashMaxModel {
       // Note 1: the values aren't checked for validity beyond being non-null.
       // Note 2: this code is stripped in release mode!
       assert(() {
-        assert(json.containsKey(r'brand'),
-            'Required key "FixedCashMaxModel[brand]" is missing from JSON.');
-        assert(json[r'brand'] != null,
-            'Required key "FixedCashMaxModel[brand]" has a null value in JSON.');
         assert(json.containsKey(r'store'),
             'Required key "FixedCashMaxModel[store]" is missing from JSON.');
         assert(json[r'store'] != null,
@@ -68,7 +57,6 @@ class FixedCashMaxModel {
       }());
 
       return FixedCashMaxModel(
-        brand: mapValueOfType<int>(json, r'brand')!,
         store: mapValueOfType<int>(json, r'store')!,
       );
     }
@@ -126,7 +114,6 @@ class FixedCashMaxModel {
 
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
-    'brand',
     'store',
   };
 }

@@ -25,7 +25,7 @@ class ApiProposalRepository implements ProposalRepository {
       ProposalTab.ended => api.ProposalTab.ended,
     });
     if (rows == null) throw const ProposalFailure();
-    return [for (final m in rows) _row(m)];
+    return [for (final m in rows) rowFromWire(m)];
   });
 
   @override
@@ -104,7 +104,8 @@ class ApiProposalRepository implements ProposalRepository {
     }
   }
 
-  static ProposalRow _row(api.ProposalRowModel m) => ProposalRow(
+  /// 제안함 줄 하나. 크리에이터 03의 보낸 제안도 같은 줄을 쓴다.
+  static ProposalRow rowFromWire(api.ProposalRowModel m) => ProposalRow(
     offerId: m.offerId,
     name: m.counterpart.name,
     photoUrl: m.counterpart.photoUrl,

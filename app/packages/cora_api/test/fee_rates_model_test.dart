@@ -22,12 +22,6 @@ void main() {
       // TODO
     });
 
-    // 브랜드 계약 수수료율(%).
-    // int brandContract
-    test('to test the property `brandContract`', () async {
-      // TODO
-    });
-
     // 가게 오퍼 수수료율(%).
     // int storeOffer
     test('to test the property `storeOffer`', () async {

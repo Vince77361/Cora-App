@@ -8,7 +8,7 @@ import 'package:cora_api/api.dart';
 ## Properties
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**name** | **String** | 크리에이터에게는 브랜드 이름이나 가게 이름, 맡긴 쪽에게는 크리에이터의 활동 이름. | 
+**name** | **String** | 크리에이터에게는 가게 이름, 맡긴 쪽에게는 크리에이터의 활동 이름. | 
 **photoUrl** | **String** |  | 
 **userId** | **String** |  | 
 

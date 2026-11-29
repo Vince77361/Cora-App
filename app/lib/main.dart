@@ -171,8 +171,8 @@ Future<void> main() async {
         storeInterestsRepositoryProvider.overrideWith(
           (ref) => ApiStoreInterestsRepository(ref.watch(apiClientProvider)),
         ),
-        creatorInterestsRepositoryProvider.overrideWithValue(
-          const ApiCreatorInterestsRepository(),
+        creatorInterestsRepositoryProvider.overrideWith(
+          (ref) => ApiCreatorInterestsRepository(ref.watch(apiClientProvider)),
         ),
         storeBrowseRepositoryProvider.overrideWith(
           (ref) => ApiStoreBrowseRepository(ref.watch(apiClientProvider)),

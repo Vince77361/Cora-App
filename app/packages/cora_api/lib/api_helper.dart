@@ -71,23 +71,11 @@ String parameterToString(dynamic value) {
   if (value is ApplicationStatus) {
     return ApplicationStatusTypeTransformer().encode(value).toString();
   }
-  if (value is BrandProgressNote) {
-    return BrandProgressNoteTypeTransformer().encode(value).toString();
-  }
-  if (value is BrandUsageRights) {
-    return BrandUsageRightsTypeTransformer().encode(value).toString();
-  }
   if (value is CampaignListCardKind) {
     return CampaignListCardKindTypeTransformer().encode(value).toString();
   }
-  if (value is CampaignStatus) {
-    return CampaignStatusTypeTransformer().encode(value).toString();
-  }
   if (value is CollaborationKind) {
     return CollaborationKindTypeTransformer().encode(value).toString();
-  }
-  if (value is CollaborationNextAction) {
-    return CollaborationNextActionTypeTransformer().encode(value).toString();
   }
   if (value is CollaborationRole) {
     return CollaborationRoleTypeTransformer().encode(value).toString();
@@ -109,12 +97,6 @@ String parameterToString(dynamic value) {
         .encode(value)
         .toString();
   }
-  if (value is CommentPositionKind) {
-    return CommentPositionKindTypeTransformer().encode(value).toString();
-  }
-  if (value is CompareField) {
-    return CompareFieldTypeTransformer().encode(value).toString();
-  }
   if (value is ContentDraftKind) {
     return ContentDraftKindTypeTransformer().encode(value).toString();
   }
@@ -123,9 +105,6 @@ String parameterToString(dynamic value) {
   }
   if (value is ContractProgress) {
     return ContractProgressTypeTransformer().encode(value).toString();
-  }
-  if (value is ContractStatus) {
-    return ContractStatusTypeTransformer().encode(value).toString();
   }
   if (value is ConversationSection) {
     return ConversationSectionTypeTransformer().encode(value).toString();
@@ -145,12 +124,6 @@ String parameterToString(dynamic value) {
   if (value is DeliveryStatus) {
     return DeliveryStatusTypeTransformer().encode(value).toString();
   }
-  if (value is DraftPieceKind) {
-    return DraftPieceKindTypeTransformer().encode(value).toString();
-  }
-  if (value is DropReasonChoice) {
-    return DropReasonChoiceTypeTransformer().encode(value).toString();
-  }
   if (value is FeaturedPostKind) {
     return FeaturedPostKindTypeTransformer().encode(value).toString();
   }
@@ -162,12 +135,6 @@ String parameterToString(dynamic value) {
   }
   if (value is IndustryCategory) {
     return IndustryCategoryTypeTransformer().encode(value).toString();
-  }
-  if (value is InterestState) {
-    return InterestStateTypeTransformer().encode(value).toString();
-  }
-  if (value is InterestTab) {
-    return InterestTabTypeTransformer().encode(value).toString();
   }
   if (value is KeepCounterpartKind) {
     return KeepCounterpartKindTypeTransformer().encode(value).toString();
@@ -198,9 +165,6 @@ String parameterToString(dynamic value) {
   }
   if (value is NewProposalScreen) {
     return NewProposalScreenTypeTransformer().encode(value).toString();
-  }
-  if (value is NotRequired) {
-    return NotRequiredTypeTransformer().encode(value).toString();
   }
   if (value is NotificationGlyph) {
     return NotificationGlyphTypeTransformer().encode(value).toString();
@@ -265,12 +229,6 @@ String parameterToString(dynamic value) {
   if (value is RetroChip) {
     return RetroChipTypeTransformer().encode(value).toString();
   }
-  if (value is RevisionScope) {
-    return RevisionScopeTypeTransformer().encode(value).toString();
-  }
-  if (value is SavedDecision) {
-    return SavedDecisionTypeTransformer().encode(value).toString();
-  }
   if (value is SendableMessageKind) {
     return SendableMessageKindTypeTransformer().encode(value).toString();
   }
@@ -294,15 +252,6 @@ String parameterToString(dynamic value) {
   }
   if (value is SwipeTargetKind) {
     return SwipeTargetKindTypeTransformer().encode(value).toString();
-  }
-  if (value is TermsAgreement) {
-    return TermsAgreementTypeTransformer().encode(value).toString();
-  }
-  if (value is TermsField) {
-    return TermsFieldTypeTransformer().encode(value).toString();
-  }
-  if (value is TermsProposer) {
-    return TermsProposerTypeTransformer().encode(value).toString();
   }
   if (value is TrialBanner) {
     return TrialBannerTypeTransformer().encode(value).toString();

@@ -16,6 +16,7 @@ class UpdateRoleDto {
     required this.role,
   });
 
+  /// STORE(광고주) 또는 CREATOR. BRAND는 받지 않는다.
   UserRole role;
 
   @override

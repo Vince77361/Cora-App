@@ -10,7 +10,7 @@
 
 part of cora_api;
 
-/// 브랜드는 CREATOR만, 크리에이터는 CAMPAIGN만 보낸다.
+/// 사장님은 CREATOR만 보낸다. CAMPAIGN은 400이다.
 enum DecisionTargetKind {
   CREATOR._(r'CREATOR'),
   CAMPAIGN._(r'CAMPAIGN'),
