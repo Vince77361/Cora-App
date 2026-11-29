@@ -20,7 +20,6 @@ import {
 import { LedgerService } from '../ledger/ledger.service';
 import { Clock } from '../common/clock';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
-import { readSnapshot } from '../contracts/contract-snapshot';
 import { hasViewPay } from '../stores/reward-terms';
 import { InstagramService } from '../instagram/instagram.service';
 import { OperatorAlertPort } from '../integrations/operator-alert/operator-alert.port';
@@ -172,20 +171,6 @@ export class SettlementsService {
     if (settlement && settlement.status === 'CONFIRMED') {
       await this.finisher.finish(collaboration, settlement, context);
     }
-  }
-
-  // 체결된 브랜드 계약의 조건 사본. 운영 명령이 재개할 때 지급 작업을 올릴지 가리는 데 쓴다.
-  async brandTermsOf(collaborationId: string) {
-    return readSnapshot(
-      await this.repository.findConcludedContractSnapshot(collaborationId),
-    );
-  }
-
-  // 체결된 사본이 아예 없으면 null이고, 있는데 읽을 수 없으면 던진다. 운영이 "사본 없음"과 "사본 깨짐"을 구별해 다루려는 것이다.
-  async brandTermsOrNull(collaborationId: string) {
-    const raw =
-      await this.repository.findConcludedContractSnapshot(collaborationId);
-    return raw === null ? null : readSnapshot(raw);
   }
 
   private async settleCounting(

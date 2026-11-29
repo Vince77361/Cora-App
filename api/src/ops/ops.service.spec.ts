@@ -26,7 +26,6 @@ const service = new OpsService(
   trap as never,
   trap as never,
   trap as never,
-  trap as never,
 );
 
 describe('OpsService input checks', () => {
@@ -136,5 +135,100 @@ describe('OpsService input checks', () => {
     await expect(
       service.resetOperator('kim.ops', { operator: ' ', reason: '확인' }),
     ).rejects.toBeInstanceOf(OpsError);
+  });
+});
+
+// 돈 명령이 가게 오퍼가 아닌 협업(소프트 삭제되지 않고 남은 옛 행)에 닿으면 돈을 움직이지 않고 거절해야 한다.
+// 거절이 확인되도록 나머지 의존성은 돈 길을 끝까지 갈 수 있게 답한다(장부 줄을 쓰면 기록된다).
+describe('OpsService forced endings on a collaboration that is not a store offer', () => {
+  const HALTED_BRAND = {
+    id: ID,
+    kind: 'BRAND_CONTRACT',
+    stage: 'HALTED',
+    stageBeforeHalt: 'PUBLISHED',
+    haltedReason: 'OPERATOR_HALT',
+    deletedAt: null,
+  };
+
+  function build(collaboration: Record<string, unknown>) {
+    const moneyMoves: string[] = [];
+    const tx = {};
+    const repository = {
+      transaction: (run: (t: unknown) => Promise<unknown>) => run(tx),
+      lockCollaboration: () => Promise.resolve(true),
+      writeAudit: () => Promise.resolve(),
+    };
+    const collaborations = {
+      findById: () => Promise.resolve(collaboration),
+      advance: () => Promise.resolve(true),
+    };
+    const ledger = {
+      accountBalances: () =>
+        Promise.resolve({ ESCROW: 100000, FEE_REVENUE: 10000 }),
+      escrowBalance: () => Promise.resolve(100000),
+      post: (_id: string, postings: unknown[]) => {
+        moneyMoves.push(...postings.map(() => 'ledger'));
+        return Promise.resolve('posted');
+      },
+      assertCollaborationBalanced: () => Promise.resolve(),
+    };
+    const settlements = {
+      settleForced: () => {
+        moneyMoves.push('settle-forced');
+        return Promise.resolve({ payout: 50000, refund: 50000 });
+      },
+      finishSettlementOf: () => Promise.resolve(),
+    };
+    const settlementsRepository = {
+      findSettlement: () => Promise.resolve(null),
+    };
+    const refunds = {
+      request: () => {
+        moneyMoves.push('refund');
+        return Promise.resolve({ id: 'refund-1' });
+      },
+      retry: () => Promise.resolve(),
+    };
+    const jobs = { cancel: () => Promise.resolve() };
+    const endings = { onEnded: () => Promise.resolve() };
+    const clock = { now: () => new Date('2026-12-01T03:00:00.000Z') };
+    const ops = new OpsService(
+      repository as never,
+      collaborations as never,
+      ledger as never,
+      jobs as never,
+      trap as never,
+      settlements as never,
+      settlementsRepository as never,
+      trap as never,
+      refunds as never,
+      clock,
+      trap as never,
+      trap as never,
+      endings as never,
+      trap as never,
+      trap as never,
+      trap as never,
+    );
+    return { ops, moneyMoves };
+  }
+
+  it('refuses force-refund on a brand contract collaboration', async () => {
+    const { ops, moneyMoves } = build(HALTED_BRAND);
+    await expect(ops.forceRefund(ID, actor)).rejects.toBeInstanceOf(OpsError);
+    expect(moneyMoves).toEqual([]);
+  });
+
+  it('refuses force-payout on a brand contract collaboration', async () => {
+    const { ops, moneyMoves } = build({
+      ...HALTED_BRAND,
+      stage: 'PUBLISHED',
+      stageBeforeHalt: null,
+      haltedReason: null,
+    });
+    await expect(ops.forcePayout(ID, 50000, actor)).rejects.toBeInstanceOf(
+      OpsError,
+    );
+    expect(moneyMoves).toEqual([]);
   });
 });

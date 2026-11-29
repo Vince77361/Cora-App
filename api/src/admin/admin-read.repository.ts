@@ -22,7 +22,7 @@ export interface PageCursor {
   id: string;
 }
 
-// 목록 줄에 필요한 협업 값. 제목은 가게 이름(가게 오퍼) 또는 캠페인·브랜드 이름(브랜드 계약)에서 만든다.
+// 목록 줄에 필요한 협업 값. 제목은 가게 이름에서 만든다.
 export interface CollaborationRecord {
   id: string;
   kind: CollaborationKind;
@@ -33,8 +33,6 @@ export interface CollaborationRecord {
   updatedAt: Date;
   offerId: string | null;
   storeName: string | null;
-  campaignHeadline: string | null;
-  brandName: string | null;
   // 납품 확인 행(가게 오퍼). 없으면 null.
   delivery: { status: DeliveryStatus; confirmDueAt: Date } | null;
   // 보관을 시작시킨 승인 결제의 보관액. 없으면 null.
@@ -66,8 +64,6 @@ export interface ReportRecord {
 export interface TitleSource {
   kind: CollaborationKind;
   storeName: string | null;
-  campaignHeadline: string | null;
-  brandName: string | null;
 }
 
 export interface SettlementRecord extends TitleSource {
@@ -99,8 +95,6 @@ export interface Counted<T> {
 const TITLE_SELECT = {
   kind: true,
   store: { select: { name: true } },
-  campaign: { select: { headline: true } },
-  commissioner: { select: { brandProfile: { select: { name: true } } } },
 } satisfies Prisma.CollaborationSelect;
 
 const COLLABORATION_SELECT = {
@@ -160,8 +154,6 @@ function titleSourceOf(row: TitleRow): TitleSource {
   return {
     kind: row.kind,
     storeName: row.store?.name ?? null,
-    campaignHeadline: row.campaign?.headline ?? null,
-    brandName: row.commissioner.brandProfile?.name ?? null,
   };
 }
 

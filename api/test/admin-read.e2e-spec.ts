@@ -114,7 +114,7 @@ describe('admin web read API (e2e)', () => {
     return `cora_admin=${token}`;
   }
 
-  async function newUser(role: 'STORE' | 'CREATOR' | 'BRAND') {
+  async function newUser(role: 'STORE' | 'CREATOR') {
     const id = randomUUID();
     await prisma.user.create({ data: { id, role } });
     return id;
@@ -462,6 +462,42 @@ describe('admin web read API (e2e)', () => {
       400,
     );
     await get('/admin/api/collaborations?name=x', cookie).expect(400);
+  });
+
+  it('lists collaborations without reading campaign or brand names', async () => {
+    const cookie = await sessionOf('VIEWER');
+    const store = await seedCollab({ stage: 'HALTED' });
+    // 통합 마이그레이션이 남긴 옛 브랜드 협업: 맡긴 쪽은 역할이 빈 옛 브랜드 계정이고 행은 소프트 삭제됐다.
+    const oldBrandOwner = randomUUID();
+    await prisma.user.create({ data: { id: oldBrandOwner } });
+    const oldBrand = await prisma.collaboration.create({
+      data: {
+        kind: 'BRAND_CONTRACT',
+        stage: 'HALTED',
+        stageBeforeHalt: 'PUBLISHED',
+        haltedReason: 'OPERATOR_HALT',
+        commissionerId: oldBrandOwner,
+        creatorId,
+        terms: {},
+        settlementMethod: 'FIXED',
+        fundedAt: T0,
+        deletedAt: T0,
+      },
+    });
+
+    type Page = { items: Row[]; nextCursor: string | null };
+    const page = (await get('/admin/api/collaborations', cookie).expect(200))
+      .body as Page;
+    expect(page.items.map((r) => [r.id, r.title])).toEqual([
+      [store.id, '하루 한 컵'],
+    ]);
+    const todo = (await get('/admin/api/todo', cookie).expect(200))
+      .body as Todo;
+    expect(todo.haltedCollaborations.items.map((r) => r.id)).toEqual([
+      store.id,
+    ]);
+    expect(todo.haltedCollaborations.items[0].title).toBe('하루 한 컵');
+    await get(`/admin/api/collaborations/${oldBrand.id}`, cookie).expect(404);
   });
 
   it('returns the show output lines for a collaboration', async () => {

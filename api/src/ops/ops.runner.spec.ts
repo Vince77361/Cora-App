@@ -96,7 +96,6 @@ function setup() {
     trap as never,
     trap as never,
     trap as never,
-    trap as never,
     // 설정 코드를 고정해 출력·저장 값을 그대로 비교한다.
     new OperatorAccountsService(operators, clock, () => SETUP_CODE),
     trap as never,

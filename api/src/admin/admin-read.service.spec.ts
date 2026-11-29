@@ -36,8 +36,6 @@ function record(over: Partial<CollaborationRecord> = {}): CollaborationRecord {
     updatedAt: T0,
     offerId: null,
     storeName: '하루 한 컵',
-    campaignHeadline: null,
-    brandName: null,
     delivery: null,
     escrowAmount: null,
     ...over,
@@ -238,6 +236,22 @@ describe('AdminReadService', () => {
 
     repository.collaborations = repository.collaborations.slice(0, 3);
     expect((await service.collaborations({})).nextCursor).toBeNull();
+  });
+
+  it('titles a collaboration by the store name only, never by a campaign or brand name', async () => {
+    // 저장소가 옛 캠페인·브랜드 값을 실어 보내도(지금은 읽지 않는다) 제목에 쓰지 않는다.
+    const oldNames = { campaignHeadline: '여름 캠페인', brandName: '모아브' };
+    repository.collaborations = [
+      record({ ...(oldNames as object) }),
+      record({
+        id: '0b6f1c2e-3a4d-4e5f-8a9b-000000000002',
+        kind: 'BRAND_CONTRACT',
+        storeName: null,
+        ...(oldNames as object),
+      }),
+    ];
+    const page = await service.collaborations({});
+    expect(page.items.map((r) => r.title)).toEqual(['하루 한 컵', '가게']);
   });
 
   it('answers not found for a missing collaboration without running show', async () => {

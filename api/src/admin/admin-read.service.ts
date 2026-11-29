@@ -110,9 +110,7 @@ export function stagesOf(filter: StageFilter): CollaborationStage[] | null {
 }
 
 function titleOf(s: TitleSource): string {
-  return s.kind === 'STORE_OFFER'
-    ? (s.storeName ?? '가게')
-    : (s.campaignHeadline ?? s.brandName ?? '브랜드 협업');
+  return s.storeName ?? '가게';
 }
 
 const CURSOR_SHAPE =
@@ -189,7 +187,7 @@ export function hideTexts(lines: string[], texts: string[]): string[] {
 }
 
 // 관리자 웹 읽기 화면(설계 2026-11-25 관리자 웹 4장 W3~W6·W8). 모두 읽기 전용이고 감사 기록을 남기지 않는다(설계 3.10: 목록 읽기는 남기지 않는다).
-// 사람은 이름·연락처를 싣지 않고 가게·캠페인 이름만 쓴다.
+// 사람은 이름·연락처를 싣지 않고 가게 이름만 쓴다.
 @Injectable()
 export class AdminReadService {
   constructor(

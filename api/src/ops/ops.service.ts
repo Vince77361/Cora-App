@@ -6,24 +6,16 @@ import {
   Prisma,
 } from '@prisma/client';
 import {
-  scheduleDraftDueReminder,
   scheduleSubmissionDeadlineJobs,
   submissionDeadlineJobKeys,
 } from '../collaborations/collaboration-jobs';
-import {
-  BRAND_BEFORE_LINK_STAGES,
-  BRAND_HALT_CHECK_DAYS,
-  canTransition,
-  isMoneyHeld,
-} from '../collaborations/collaboration-stage';
+import { canTransition } from '../collaborations/collaboration-stage';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { Clock } from '../common/clock';
 import { hasUnsafeControlChars } from '../common/text-validation';
 import { ConversationsService } from '../conversations/conversations.service';
-import { kstMidnightOfDay } from '../common/kst';
 import { JobScheduler } from '../jobs/job-scheduler';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
-import { DraftsService } from '../production/drafts/drafts.service';
 import {
   postingsForFullRefund,
   postingsForPaymentApproved,
@@ -35,14 +27,12 @@ import {
   forcePayoutKey,
   forcePayoutRefundKey,
   forceRefundKey,
-  brandHaltJobKey,
   DELIVERY_DISPUTED_HALT_REASON,
   haltJobKeys,
   lateRefundKey,
   payoutJobKey,
   paymentLedgerKey,
   SETTLEMENT_DISPUTED_HALT_REASON,
-  settleFixedJobKey,
   settleJobKey,
   snapshotJobKey,
   VIEW_COUNT_HALT_REASON,
@@ -122,7 +112,6 @@ export class OpsService {
     private readonly viewReport: ViewReportService,
     private readonly safety: SafetyService,
     private readonly endings: CollaborationEndingsService,
-    private readonly drafts: DraftsService,
     private readonly deliveries: DeliveriesService,
     private readonly accounts: OperatorAccountsService,
     private readonly conversations: ConversationsService,
@@ -271,88 +260,8 @@ export class OpsService {
           now,
         );
       });
-    } else if (collaboration.kind === 'BRAND_CONTRACT') {
-      await this.afterCommit(warnings, '브랜드 계약 작업 등록', () =>
-        this.rescheduleBrand(collaboration, to, now, warnings),
-      );
     }
     return { lines: [`협업을 다시 열었어요. (HALTED → ${to})`], warnings };
-  }
-
-  // 브랜드 계약을 재개하면 멈추기 전 단계에 맞는 작업을 다시 올린다. 멈추면서 모두 취소했으므로 같은 키로 올릴 수 있다.
-  // - 링크를 내기 전(CONTRACTED~APPROVED): 60일 점검을 지금부터 60일 뒤로 다시 올린다(운영자가 확인하고 푼 협업에 새 60일을 준다).
-  //   CONTRACTED·GUIDED(초안을 올리기 전)로 돌아가면 크리에이터 초안 기한 알림도 다시 올린다.
-  // - 링크를 낸 뒤(PUBLISHED): 성과 추가가 없으면 지급 작업을 max(지금, 원래 지급 시각)에 올린다. 지급 조건이 끝나기 전에 풀어도
-  //   일찍 지급하지 않는다. 성과 추가가 있으면 가게 오퍼와 같은 길로 측정을 이어 간다(기록되지 않은 날의 조회수 작업과 정산을 다시 올린다).
-  // - 그 밖의 단계로는 되돌아갈 일이 없다: 정산이 끝난 협업(SETTLED)은 멈춘 적이 없고, 이의 제기로 멈춘 협업은 resolve-dispute로만
-  //   움직인다(resume이 확인 전·이의 중인 정산을 거절한다).
-  private async rescheduleBrand(
-    c: Collaboration,
-    to: CollaborationStage,
-    now: Date,
-    warnings: string[],
-  ): Promise<void> {
-    if (BRAND_BEFORE_LINK_STAGES.includes(to)) {
-      const key = brandHaltJobKey(c.id);
-      await this.jobs.cancel(key);
-      await this.jobs.schedule(
-        'brand-halt-check',
-        { collaborationId: c.id },
-        new Date(now.getTime() + BRAND_HALT_CHECK_DAYS * DAY_MS),
-        key,
-      );
-      // 초안을 올리기 전 단계로 돌아가면 크리에이터 기한 알림도 다시 올린다(멈추면서 지웠다). 같은 키라 이미 올라가 있으면 그대로이고,
-      // 시각이 지났으면 바로 돌며, 알림은 협업마다 한 번이라 이미 보냈다면 다시 보내지 않는다.
-      if (to === 'CONTRACTED' || to === 'GUIDED') {
-        const startDate = await this.concludedStartDate(c.id, warnings);
-        if (startDate) {
-          await scheduleDraftDueReminder(this.jobs, c.id, startDate);
-        }
-      }
-      // 검토 중으로 돌아가면 브랜드 반응 알림도 다시 올린다(멈춘 동안 시각이 지나 작업이 끝났을 수 있다).
-      // 승인(APPROVED)은 반응 알림이 필요 없다: 승인할 때 지웠고 처리기도 승인된 판본은 건너뛴다.
-      if (to === 'REVIEWING') {
-        await this.drafts.rescheduleBrandReminder(c.id);
-      }
-      return;
-    }
-    if (to !== 'PUBLISHED') return;
-    if ((await this.settlements.brandTermsOf(c.id)).performance) {
-      await this.rescheduleCounting(c, now);
-      return;
-    }
-    const endsAt = c.countingEndsAt;
-    if (!endsAt) return;
-    const key = settleFixedJobKey(c.id);
-    await this.jobs.cancel(key);
-    await this.jobs.schedule(
-      'settle-fixed',
-      { collaborationId: c.id },
-      new Date(Math.max(now.getTime(), endsAt.getTime())),
-      key,
-    );
-  }
-
-  // 체결된 계약 사본의 제작 시작일. 사본이 아예 없으면 null이다(신고 시험 데이터처럼 계약이 없는 협업): 알림 하나 때문에 재개를 막지 않는다.
-  // 사본이 있는데 읽을 수 없으면 null을 돌려주되 운영자에게 경고를 남긴다: 알림이 다시 안 올라갔다는 사실을 모르면 안 된다.
-  private async concludedStartDate(
-    collaborationId: string,
-    warnings: string[],
-  ): Promise<string | null> {
-    try {
-      const terms = await this.settlements.brandTermsOrNull(collaborationId);
-      if (!terms) return null;
-      kstMidnightOfDay(terms.startDate);
-      return terms.startDate;
-    } catch (error) {
-      this.logger.error(
-        `계약 사본의 제작 시작일을 읽지 못했어요: ${describe(error)}`,
-      );
-      warnings.push(
-        `초안 기한 알림을 다시 올리지 못했어요(계약 사본의 제작 시작일을 읽을 수 없어요). 계약 사본을 확인해 주세요.`,
-      );
-      return null;
-    }
   }
 
   // 집계 중이던 협업을 재개하면 멈추기 전의 일정을 이어 간다(일찍 정산하지 않는다):
@@ -369,7 +278,7 @@ export class OpsService {
     if (!submittedAt || !endsAt) return;
     // 조회수 수당이 없는 협업(고정 현금만)은 조회수를 세지 않으니 조회수 작업은 올리지 않고 정산만 올린다.
     const viewPay = hasViewPay(await rewardOf(c, this.settlementsRepository));
-    // 측정 일수는 협업이 정한다(가게 오퍼 7일, 브랜드 계약 7·14일).
+    // 측정 일수는 협업이 정한다(가게 오퍼 7일).
     const lastDay = measurementDaysOf(c);
     const recorded = new Set(
       (await this.settlementsRepository.listSnapshots(c.id)).map(
@@ -455,7 +364,7 @@ export class OpsService {
     const { refundId, escrow, fee } = await this.inCollaboration(
       collaborationId,
       async (tx, c) => {
-        this.assertForceable(c, 'REFUNDED');
+        this.assertForceable(c);
         await this.assertNoOpenSettlement(c, tx);
         const refunded = await this.refundAll(tx, c);
         await this.finish(tx, 'force-refund', c.id, actor, {
@@ -496,7 +405,7 @@ export class OpsService {
       haltedReason: null,
       stageBeforeHalt: null,
     });
-    // 환급으로 끝난 협업(멈춘 브랜드 계약은 HALTED_REFUND, 가게 협업은 확인 행이 DISPUTED면 HALTED_REFUND, 아니면 MISSED_DEADLINE)의
+    // 환급으로 끝난 협업(확인 행이 DISPUTED면 HALTED_REFUND, 아니면 MISSED_DEADLINE)의
     // 보관함 줄을 같은 트랜잭션에서 만든다.
     await this.endings.onEnded(c.id, tx);
     const key = forceRefundKey(c.id);
@@ -651,7 +560,7 @@ export class OpsService {
     const result = await this.inCollaboration(
       collaborationId,
       async (tx, c) => {
-        this.assertForceable(c, 'SETTLED');
+        this.assertForceable(c);
         await this.assertNoOpenSettlement(c, tx);
         const escrow = await this.ledger.escrowBalance(c.id, tx);
         if (amount > escrow) {
@@ -1414,21 +1323,11 @@ export class OpsService {
   }
 
   // 강제 환급·지급이 가능한 단계. 가게 오퍼는 돈이 보관 중인 FUNDED·COUNTING·HALTED다.
-  // 브랜드 계약은 단계 규칙(canTransition)이 허락하는 끝으로만 끝낸다: 환급(REFUNDED)은 멈춘(HALTED) 협업만, 지급(SETTLED)은
-  // 링크를 낸(PUBLISHED) 협업이나 멈춘 협업만이다. 계약 뒤 링크 전에 끝낼 일은 60일 점검이 멈춘 뒤 운영자가 이어서 한다.
-  private assertForceable(c: Collaboration, end: 'REFUNDED' | 'SETTLED'): void {
-    if (c.kind === 'BRAND_CONTRACT') {
-      if (
-        !isMoneyHeld(c.kind, c.stage) ||
-        !canTransition(c.kind, c.stage, end)
-      ) {
-        throw new OpsError(
-          end === 'REFUNDED'
-            ? `브랜드 계약은 멈춘(HALTED) 뒤에 강제 환급할 수 있어요. 먼저 halt로 멈춰 주세요. (지금 단계: ${c.stage})`
-            : `브랜드 계약은 링크를 낸(PUBLISHED) 협업이나 멈춘(HALTED) 협업만 강제 지급할 수 있어요. (지금 단계: ${c.stage})`,
-        );
-      }
-      return;
+  // 가게 오퍼가 아닌 협업은 강제로 끝내지 않는다: 그런 옛 행은 광고주 통합 때 끝내고 소프트 삭제했으니, 지우지 않고 남은 행이
+  // 있어도 돈 길(장부·환급·지급)에 들이지 않는다(이 검사가 없으면 HALTED 단계라는 이유만으로 환급이 열린다).
+  private assertForceable(c: Collaboration): void {
+    if (c.kind !== 'STORE_OFFER') {
+      throw new OpsError('가게 오퍼 협업만 강제로 끝낼 수 있어요.');
     }
     if (!FORCEABLE_STAGES.includes(c.stage)) {
       throw new OpsError(
