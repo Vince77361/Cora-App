@@ -21,10 +21,6 @@ import '../../features/discovery/presentation/pages/creator_discovery_page.dart'
 import '../../features/keep/presentation/pages/keep_list_page.dart';
 import '../../features/keep/presentation/pages/profile_menu_page.dart';
 import '../../features/retrospective/presentation/pages/retrospective_page.dart';
-import '../../features/production/presentation/draft_arrival.dart';
-import '../../features/production/presentation/pages/draft_review_page.dart';
-import '../../features/production/presentation/pages/draft_upload_page.dart';
-import '../../features/production/presentation/pages/production_guide_page.dart';
 import '../../features/interests/presentation/pages/interests_page.dart';
 import '../../features/interests/presentation/viewmodels/interests_view_model.dart'
     show InterestTab;
@@ -161,54 +157,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.collaborationRetrospectivePattern,
         pageBuilder: (context, state) => CoraTransitions.push(
           RetrospectivePage(collaborationId: state.pathParameters['id']!),
-          key: state.pageKey,
-        ),
-      ),
-      // 기획 가이드(13). 브랜드와 크리에이터가 함께 쓴다(07과 알림이 연다).
-      GoRoute(
-        path: AppRoutes.collaborationGuidePattern,
-        pageBuilder: (context, state) => CoraTransitions.push(
-          ProductionGuidePage(collaborationId: state.pathParameters['id']!),
-          key: state.pageKey,
-        ),
-      ),
-      // 초안 검토(14): 협업의 최신 판본(초안이 없으면 빈 상태). 올리기를 마친 뒤에는 `extra`로 도착 안내가 온다.
-      GoRoute(
-        path: AppRoutes.collaborationDraftsPattern,
-        pageBuilder: (context, state) => CoraTransitions.push(
-          DraftReviewPage(
-            collaborationId: state.pathParameters['id']!,
-            arrival: state.extra is DraftArrival
-                ? state.extra! as DraftArrival
-                : null,
-          ),
-          key: state.pageKey,
-        ),
-      ),
-      // 초안 올리기. 판본 id 라우트보다 먼저 있어야 한다.
-      GoRoute(
-        path: AppRoutes.collaborationDraftUploadPattern,
-        pageBuilder: (context, state) => CoraTransitions.push(
-          DraftUploadPage(collaborationId: state.pathParameters['id']!),
-          key: state.pageKey,
-        ),
-      ),
-      // 초안 검토(14)의 한 판본.
-      GoRoute(
-        path: AppRoutes.collaborationDraftPattern,
-        pageBuilder: (context, state) => CoraTransitions.push(
-          DraftReviewPage(
-            collaborationId: state.pathParameters['id']!,
-            draftId: state.pathParameters['draftId']!,
-          ),
-          key: state.pageKey,
-        ),
-      ),
-      // 알림이 여는 초안 검토(14): 판본 id만으로.
-      GoRoute(
-        path: AppRoutes.draftReviewPattern,
-        pageBuilder: (context, state) => CoraTransitions.push(
-          DraftReviewPage(draftId: state.pathParameters['draftId']!),
           key: state.pageKey,
         ),
       ),

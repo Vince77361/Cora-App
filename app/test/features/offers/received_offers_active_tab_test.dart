@@ -70,7 +70,7 @@ void main() {
         active: [
           collaboration(),
           collaboration(
-            kind: CollaborationKind.brandContract,
+            kind: CollaborationKind.other,
             id: 'b0b0b0b0-0000-0000-0000-000000000009',
             storeName: '느린결',
             stage: CollaborationStage.other,
@@ -94,7 +94,7 @@ void main() {
       final collaborations = FakeCollaborationRepository(
         active: [
           collaboration(
-            kind: CollaborationKind.brandContract,
+            kind: CollaborationKind.other,
             id: 'b0b0b0b0-0000-0000-0000-000000000009',
             storeName: '느린결',
             stage: CollaborationStage.other,
@@ -118,7 +118,7 @@ void main() {
         repo: FakeCollaborationRepository(
           active: [
             collaboration(
-              kind: CollaborationKind.brandContract,
+              kind: CollaborationKind.other,
               id: id,
               storeName: '느린결',
               stage: CollaborationStage.other,

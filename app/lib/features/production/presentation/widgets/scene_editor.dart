@@ -1,3 +1,5 @@
+// 휴면: 광고주 통합(2026-11-26)으로 닿는 곳이 없다. '초안 검토 받기' 계획이 다시 연결한다. 화면·저장소는 태그 before-advertiser-merge에 있다.
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -7,7 +9,17 @@ import '../../../../core/theme/cora_production_tokens.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/ui/canvas_text.dart';
 import '../production_text.dart';
-import '../viewmodels/production_guide_view_model.dart';
+
+/// 화면 안에서 고치는 장면 하나. [id]는 이름이나 자리가 바뀌어도 따라다녀서, 순서를 바꿔도 입력 칸이 그 장면을
+/// 따라간다. (가이드 viewmodel을 지우면서 이 위젯이 쓰던 타입만 여기로 옮겼다.)
+class SceneDraft {
+  const SceneDraft({required this.id, required this.name});
+
+  final int id;
+  final String name;
+
+  SceneDraft withName(String name) => SceneDraft(id: id, name: name);
+}
 
 /// 장면 이름의 최대 글자 수(서버 검증과 같다: 앞뒤 공백을 뗀 뒤 1~20자, 줄바꿈 없음).
 const sceneNameMaxLength = 20;

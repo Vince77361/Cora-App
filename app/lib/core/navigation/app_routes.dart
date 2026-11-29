@@ -125,45 +125,6 @@ abstract final class AppRoutes {
   /// 크리에이터의 03 보낸 관심 탭. 08의 하트 알림 `보낸 관심`이 연다.
   static const creatorSent = '$creatorInterests?$tabParam=sent';
 
-  /// 기획 가이드(13). 브랜드와 크리에이터 모두 브랜드 협업 [collaborationId]의 기획 방향을 여기서 본다(크리에이터는
-  /// 고치고, 브랜드는 읽기 전용). 07의 `지금 할 일` 상자·4단계 줄과 알림이 연다.
-  static String collaborationGuide(String collaborationId) =>
-      '/collaborations/${Uri.encodeComponent(collaborationId)}/guide';
-
-  /// [collaborationGuide]의 라우트 패턴.
-  static const collaborationGuidePattern = '/collaborations/:id/guide';
-
-  /// 초안 검토(14). 07의 5단계 줄과 `지금 할 일` 상자가 연다. 화면은 11번 작업이 만든다.
-  static String collaborationDrafts(String collaborationId) =>
-      '/collaborations/${Uri.encodeComponent(collaborationId)}/drafts';
-
-  /// [collaborationDrafts]의 라우트 패턴.
-  static const collaborationDraftsPattern = '/collaborations/:id/drafts';
-
-  /// 초안 검토(14)의 한 판본. [collaborationId]를 알 때(07, 올리기 뒤) 쓴다.
-  static String collaborationDraft(String collaborationId, String draftId) =>
-      '/collaborations/${Uri.encodeComponent(collaborationId)}/drafts/${Uri.encodeComponent(draftId)}';
-
-  /// [collaborationDraft]의 라우트 패턴. 올리기 라우트(`drafts/upload`)보다 뒤에 등록한다.
-  static const collaborationDraftPattern =
-      '/collaborations/:id/drafts/:draftId';
-
-  /// 초안 검토(14)를 판본 id만으로 연다. 알림은 판본 id만 안다. 화면이 판본이 알려 주는 협업 id로 협업 현황을 읽어, 07에서
-  /// 온 것처럼 판본 고르기·새 버전 올리기·수정 허용·링크 제출을 한다.
-  static String draftReview(String draftId) =>
-      '/drafts/${Uri.encodeComponent(draftId)}';
-
-  /// [draftReview]의 라우트 패턴.
-  static const draftReviewPattern = '/drafts/:draftId';
-
-  /// 초안 올리기. 크리에이터가 14의 `초안 올리기`·`새 버전 올리기`에서 연다.
-  static String collaborationDraftUpload(String collaborationId) =>
-      '/collaborations/${Uri.encodeComponent(collaborationId)}/drafts/upload';
-
-  /// [collaborationDraftUpload]의 라우트 패턴. 판본 id 패턴보다 먼저 등록해야 `upload`가 판본 id로 읽히지 않는다.
-  static const collaborationDraftUploadPattern =
-      '/collaborations/:id/drafts/upload';
-
   /// 나만 보는 회고(15). 정산이 끝난 협업의 `회고 남기기`·`회고 고치기`가 연다(가게 협업과 브랜드 협업 모두).
   static String collaborationRetrospective(String collaborationId) =>
       '/collaborations/${Uri.encodeComponent(collaborationId)}/retrospective';

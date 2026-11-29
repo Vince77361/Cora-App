@@ -4,7 +4,6 @@ import 'package:cora/core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
 import 'package:cora/features/discovery/domain/discovery_card.dart';
 import 'package:cora/features/discovery/domain/discovery_repository.dart';
 import 'package:cora/features/discovery/domain/discovery_target.dart';
-import 'package:cora/features/discovery/domain/featured_post_ref.dart';
 import 'package:cora/features/discovery/domain/pass_reason.dart';
 import 'package:cora/features/discovery/domain/reward_proposal.dart';
 import 'package:cora/features/principles/domain/principles.dart' show FeeBand;
@@ -14,19 +13,9 @@ import '../store_browse/fake_store_browse_repository.dart' show ramenStore;
 
 /// 손으로 쓴 가짜 발견 저장소. 오늘 목록과 결정, 되돌리기를 흉내 낸다.
 class FakeDiscoveryRepository implements DiscoveryRepository {
-  FakeDiscoveryRepository({
-    List<CreatorCard>? cards,
-    int? total,
-    List<StoreCard>? campaignCards,
-    int? campaignTotal,
-  }) : cards = cards ?? [],
-       total = total ?? (cards?.length ?? 0),
-       campaignCards = campaignCards ?? [],
-       campaignTotal = campaignTotal ?? (campaignCards?.length ?? 0);
-
-  /// 서버가 주는 아직 결정하지 않은 카드와 오늘 전체 수.
-  List<CreatorCard> cards;
-  int total;
+  FakeDiscoveryRepository({List<StoreCard>? campaignCards, int? campaignTotal})
+    : campaignCards = campaignCards ?? [],
+      campaignTotal = campaignTotal ?? (campaignCards?.length ?? 0);
 
   /// 서버가 주는 크리에이터용(08) 아직 결정하지 않은 가게 카드와 오늘 전체 수.
   List<StoreCard> campaignCards;
@@ -40,7 +29,6 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   bool failPreview = false;
   int previewFetchCalls = 0;
 
-  bool failFetch = false;
   bool failDecide = false;
 
   /// 이 대상의 결정만 실패한다(짝의 둘째 가게만 실패하는 경우를 보려고).
@@ -68,22 +56,6 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
       >[];
   final reasons = <({DiscoveryTarget target, PassReason reason})>[];
   int undoCalls = 0;
-  int fetchCalls = 0;
-
-  @override
-  Future<({int total, List<CreatorCard> cards})> fetchCreatorCards() async {
-    fetchCalls++;
-    if (failFetch) throw const DiscoveryFailure();
-    // 결정한 카드는 서버 목록에서 빠진다.
-    final decided = {for (final d in decisions) d.target.id};
-    return (
-      total: total,
-      cards: [
-        for (final c in cards)
-          if (!decided.contains(c.creatorId)) c,
-      ],
-    );
-  }
 
   @override
   Future<({int total, List<StoreCard> cards})> fetchCampaignCards() async {
@@ -146,24 +118,6 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
     return decisions.removeLast().target;
   }
 }
-
-CreatorCard creatorCard(
-  String id, {
-  String name = '서윤의 작은 취향',
-  String? headline = '출근 전 30초, 오늘의 손목 루틴',
-  FeeBand feeBand = FeeBand.w300k,
-  List<String> tags = const ['얼굴출연없음', '소품'],
-  List<MatchReason> reasons = const [MatchReason.field, MatchReason.fee],
-  List<FeaturedPostRef> posts = const [],
-}) => CreatorCard(
-  creatorId: id,
-  displayName: name,
-  headline: headline,
-  feeBand: feeBand,
-  tags: tags,
-  reasons: reasons,
-  posts: posts,
-);
 
 PreviewCard previewCard(
   String id, {

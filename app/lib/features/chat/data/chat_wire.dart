@@ -120,7 +120,7 @@ ConversationDetail conversationDetailFromWire(api.ConversationDetailModel m) =>
       collaborationId: m.collaborationId,
       kind: m.kind == api.CollaborationKind.STORE_OFFER
           ? CollaborationKind.storeOffer
-          : CollaborationKind.brandContract,
+          : CollaborationKind.other,
       counterpartName: m.counterpart.name,
       counterpartPhotoUrl: m.counterpart.photoUrl,
       contextLabel: m.contextLabel,

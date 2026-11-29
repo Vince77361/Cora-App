@@ -117,7 +117,7 @@ void main() {
       // 제안으로 가는 길이 없다.
       final handle = tester.ensureSemantics();
       final chat = _chat(
-        detail: roomDetail(id: _room, kind: CollaborationKind.brandContract),
+        detail: roomDetail(id: _room, kind: CollaborationKind.other),
       );
       await _open(tester, chat);
 

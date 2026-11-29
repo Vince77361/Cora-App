@@ -19,8 +19,13 @@ enum CollaborationStage {
   other,
 }
 
-/// 협업의 종류. 가게 오퍼 화면은 [storeOffer]만 그리고, 브랜드 계약은 조건 판본이 조건을 담는다.
-enum CollaborationKind { storeOffer, brandContract }
+/// 협업의 종류. 화면은 가게 오퍼([storeOffer])만 다룬다.
+enum CollaborationKind {
+  storeOffer,
+
+  /// 가게 오퍼가 아닌 협업 — 옛 브랜드 계약. 서버가 광고주 통합 2 전까지 보낸다. 화면은 가게 오퍼만 다룬다.
+  other,
+}
 
 /// 브랜드 계약에서 지금 내가 할 일(07의 `지금 할 일`). 서버가 단계와 내 차례로 정해 준다.
 /// [respondTerms]는 최신 조건 판본을 아직 확인하지 않음, [signContract]는 양쪽이 합의해 계약할 차례다.
@@ -165,7 +170,7 @@ class Collaboration {
 
   /// 브랜드 계약이 체결됐다(`CONTRACTED` 이후). 멈춘 협업은 계약 뒤에만 생기므로 포함한다. 가게 오퍼는 늘 false다.
   bool get contractConcluded =>
-      kind == CollaborationKind.brandContract &&
+      kind == CollaborationKind.other &&
       switch (stage) {
         CollaborationStage.contracted ||
         CollaborationStage.guided ||

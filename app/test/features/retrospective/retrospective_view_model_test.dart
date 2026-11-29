@@ -75,7 +75,7 @@ void main() {
       final (brand, _) = await _open(
         collab: settledCollaboration(
           role: CollaborationRole.commissioner,
-          kind: CollaborationKind.brandContract,
+          kind: CollaborationKind.other,
         ),
       );
       expect(_state(brand).storeOwner, isFalse);

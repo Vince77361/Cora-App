@@ -16,10 +16,6 @@ class DecisionResult {
 
 /// 발견(01·08·9A)이 서버와 주고받는 포트.
 abstract class DiscoveryRepository {
-  /// 오늘 브랜드에게 보일 크리에이터 카드. [total]은 오늘 목록 전체(이미 결정한 카드 포함)이고
-  /// [cards]는 아직 결정하지 않은 것이다.
-  Future<({int total, List<CreatorCard> cards})> fetchCreatorCards();
-
   /// 오늘 크리에이터에게 보일 가게 카드(08). 서버가 섞어 주는 캠페인 카드는 버리고, [total]도 남긴 가게
   /// 카드만 센다.
   Future<({int total, List<StoreCard> cards})> fetchCampaignCards();

@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:cora/core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
 import 'package:cora/features/discovery/data/api_discovery_repository.dart';
-import 'package:cora/features/discovery/domain/discovery_card.dart';
 import 'package:cora/features/discovery/domain/discovery_repository.dart';
 import 'package:cora/features/discovery/domain/discovery_target.dart';
 import 'package:cora/features/discovery/domain/pass_reason.dart';
@@ -19,55 +18,7 @@ ApiDiscoveryRepository _repo(FakeHttpClient fake) => ApiDiscoveryRepository(
   api.ApiClient(basePath: 'http://127.0.0.1:3000')..client = fake,
 );
 
-const _creatorCard = {
-  'creatorId': 'c1',
-  'displayName': '서윤의 작은 취향',
-  'feeBand': 'W300K',
-  'headline': '출근 전 30초, 오늘의 손목 루틴',
-  'instagramHandle': null,
-  'photoUrl': 'https://x/y.jpg',
-  // 서버는 대표 게시물을 항상 내려 준다(없으면 빈 목록).
-  'posts': [
-    {
-      'id': 'p1',
-      'position': 1,
-      'source': 'GALLERY',
-      'kind': 'PHOTO',
-      'photoUrl': 'https://x/p1.jpg',
-      'mediaUrl': 'https://x/p1.jpg',
-      'caption': '한 줄 1',
-      'instagramMediaId': null,
-      'hidden': false,
-    },
-  ],
-  'reasons': ['FIELD', 'TRIAL'],
-  'tags': ['얼굴출연없음', '소품'],
-  'theyLikedMe': true,
-};
-
 void main() {
-  test('fetchCreatorCards maps cards and the total', () async {
-    final fake = FakeHttpClient()
-      ..body = jsonEncode({
-        'day': '2026-11-16',
-        'total': 3,
-        'cards': [_creatorCard],
-      });
-
-    final result = await _repo(fake).fetchCreatorCards();
-
-    expect(fake.requests.single.url.path, '/recommendations/creators');
-    expect(result.total, 3);
-    final card = result.cards.single;
-    expect(card.creatorId, 'c1');
-    expect(card.feeBand, FeeBand.w300k);
-    expect(card.tags, ['얼굴출연없음', '소품']);
-    expect(card.reasons, [MatchReason.field, MatchReason.trial]);
-    expect(card.theyLikedMe, isTrue);
-    expect(card.posts.single.photoUrl, 'https://x/p1.jpg');
-    expect(card.posts.single.caption, '한 줄 1');
-  });
-
   test(
     'fetchCampaignCards keeps the reward line and the other province',
     () async {

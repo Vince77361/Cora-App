@@ -120,7 +120,7 @@ class ApiCollaborationRepository implements CollaborationRepository {
     // 가게 오퍼가 아니면 모두 브랜드 협업으로 읽는다. 생성 enum의 브랜드 값은 통합 2에서 없어지므로 이름을 쓰지 않는다.
     kind: m.kind == api.CollaborationKind.STORE_OFFER
         ? CollaborationKind.storeOffer
-        : CollaborationKind.brandContract,
+        : CollaborationKind.other,
     role: m.role == api.CollaborationRole.COMMISSIONER
         ? CollaborationRole.commissioner
         : CollaborationRole.creator,

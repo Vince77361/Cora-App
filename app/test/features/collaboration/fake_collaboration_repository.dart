@@ -85,12 +85,12 @@ Collaboration collaboration({
   stage: stage,
   counterpartName: storeName,
   // 브랜드 계약은 조건 사본이 없다.
-  terms: kind == CollaborationKind.brandContract ? null : terms,
+  terms: kind == CollaborationKind.other ? null : terms,
   // 서버처럼: 결제 전과 식사권만 있는 협업은 보관액이 0이다.
   escrowAmount:
       escrowAmount ??
       (stage == CollaborationStage.awaitingPayment ||
-              kind == CollaborationKind.brandContract ||
+              kind == CollaborationKind.other ||
               terms.reward.maxCashBurden == 0
           ? 0
           : 100000),

@@ -1,3 +1,5 @@
+// 휴면: 광고주 통합(2026-11-26)으로 닿는 곳이 없다. '초안 검토 받기' 계획이 다시 연결한다. 화면·저장소는 태그 before-advertiser-merge에 있다.
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 올리다 만 판본의 로컬 파일 위치. 앱을 껐다 켠 뒤 같은 파일로 이어 올리려고 판본 id마다 기기에 남긴다.

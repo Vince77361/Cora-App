@@ -1,3 +1,5 @@
+// 휴면: 광고주 통합(2026-11-26)으로 닿는 곳이 없다. '초안 검토 받기' 계획이 다시 연결한다. 화면·저장소는 태그 before-advertiser-merge에 있다.
+
 import '../../collaboration/domain/collaboration.dart';
 
 /// 07 진행 단계 위쪽 `지금 할 일` 상자에 `CONTRACTED` 뒤로 들어가는 일(설계 3장의 표).

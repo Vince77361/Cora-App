@@ -69,7 +69,7 @@ void main() {
       tester,
       collab: settledCollaboration(
         role: CollaborationRole.commissioner,
-        kind: CollaborationKind.brandContract,
+        kind: CollaborationKind.other,
         name: '서윤의 작은 취향',
       ),
     );

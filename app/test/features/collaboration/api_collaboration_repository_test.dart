@@ -170,7 +170,7 @@ void main() {
 
     final c = await _repo(fake).fetch('col-1');
 
-    expect(c.kind, CollaborationKind.brandContract);
+    expect(c.kind, CollaborationKind.other);
     expect(c.isStoreOffer, isFalse);
     expect(c.terms, isNull);
     expect(c.stage, CollaborationStage.other);

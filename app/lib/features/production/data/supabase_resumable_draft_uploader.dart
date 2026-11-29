@@ -1,3 +1,5 @@
+// 휴면: 광고주 통합(2026-11-26)으로 닿는 곳이 없다. '초안 검토 받기' 계획이 다시 연결한다. 화면·저장소는 태그 before-advertiser-merge에 있다.
+
 // 공개 이름 인자(client 등)를 비공개 필드로 받는 생성자라 이니셜라이징 포맬을 쓸 수 없다.
 // ignore_for_file: prefer_initializing_formals
 

@@ -8,7 +8,6 @@ import '../../store_browse/data/api_store_browse_repository.dart'
 import '../domain/discovery_card.dart';
 import '../domain/discovery_repository.dart';
 import '../domain/discovery_target.dart';
-import '../domain/featured_post_ref.dart';
 import '../domain/pass_reason.dart';
 import '../domain/reward_proposal.dart';
 
@@ -21,17 +20,6 @@ class ApiDiscoveryRepository implements DiscoveryRepository {
 
   final api.RecommendationsApi _recommendations;
   final api.DiscoveryApi _discovery;
-
-  @override
-  Future<({int total, List<CreatorCard> cards})> fetchCreatorCards() =>
-      _guard(() async {
-        final model = await _recommendations.listCreatorRecommendations();
-        if (model == null) throw const DiscoveryFailure();
-        return (
-          total: model.total,
-          cards: [for (final c in model.cards) _creatorCard(c)],
-        );
-      });
 
   @override
   Future<({int total, List<StoreCard> cards})> fetchCampaignCards() =>
@@ -180,21 +168,6 @@ class ApiDiscoveryRepository implements DiscoveryRepository {
                 ratePer1000: p.performance!.ratePer1000,
               ),
       );
-
-  static CreatorCard _creatorCard(api.CreatorCardModel m) => CreatorCard(
-    creatorId: m.creatorId,
-    displayName: m.displayName,
-    headline: m.headline,
-    photoUrl: m.photoUrl,
-    feeBand: _feeBand(m.feeBand),
-    posts: [
-      for (final p in m.posts)
-        FeaturedPostRef(photoUrl: p.photoUrl, caption: p.caption),
-    ],
-    tags: List.unmodifiable(m.tags),
-    reasons: [for (final r in m.reasons) _reason(r)],
-    theyLikedMe: m.theyLikedMe,
-  );
 
   static StoreCard _storeCard(
     api.CampaignListCardModel m,

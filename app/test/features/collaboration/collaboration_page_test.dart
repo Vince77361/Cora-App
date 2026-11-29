@@ -218,10 +218,7 @@ void main() {
     'the voucher screen of a brand collaboration shows the error state, not a '
     'redirect',
     (tester) async {
-      final brand = collaboration(
-        id: _id,
-        kind: CollaborationKind.brandContract,
-      );
+      final brand = collaboration(id: _id, kind: CollaborationKind.other);
       await pumpCollaboration(tester, repo: _repo(brand), open: false);
       routerOf(tester).push(AppRoutes.creatorVoucher(_id));
       await tester.pumpAndSettle();
