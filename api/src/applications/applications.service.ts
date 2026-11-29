@@ -16,6 +16,7 @@ import { ApplicationsRepository } from './applications.repository';
 import { ApplicantModel } from './dto/applicant.model';
 import { ApplyDto } from './dto/apply.dto';
 import { ApplicationModel } from './dto/application.model';
+import { MyApplicationModel } from './dto/my-application.model';
 import {
   RecommendedApplicantModel,
   RecommendedApplicantsModel,
@@ -166,6 +167,34 @@ export class ApplicationsService {
       );
     }
     throw this.notFound();
+  }
+
+  // 크리에이터 03의 "보낸 관심". 거둔(CANCELLED)·끝난(CLOSED) 지원은 이미 관심이 아니라 빼고,
+  // 가게가 지금 공개되어 내게 보이는 것만 낸다(비공개가 됐거나 내가 피하는 업종이면 가게 상세도 404라 열 수 없다).
+  // 크리에이터의 살아 있는 지원은 몇 개뿐이라 페이지를 나누지 않는다. 최근 지원 순.
+  async listMine(userId: string): Promise<MyApplicationModel[]> {
+    await this.assertRole(userId, 'CREATOR', '크리에이터 계정만 쓸 수 있어요.');
+    const rows = await this.applications.listLiveByCreator(userId);
+    if (rows.length === 0) return [];
+    const cards = await this.stores.findPublishedCards(
+      [...new Set(rows.map((row) => row.storeId))],
+      userId,
+    );
+    const byId = new Map(cards.map((card) => [card.summary.id, card.summary]));
+    return rows.flatMap((row) => {
+      const store = byId.get(row.storeId);
+      if (!store) return [];
+      return [
+        {
+          applicationId: row.id,
+          storeId: row.storeId,
+          storeName: store.name,
+          photoUrl: store.coverPhotoUrl,
+          status: row.status,
+          appliedAt: row.createdAt.toISOString(),
+        },
+      ];
+    });
   }
 
   // 내 가게의 지원 중인 크리에이터. 가게와 가까운 지역이 먼저, 같은 묶음에서는 최근 지원 순.

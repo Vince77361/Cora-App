@@ -21,6 +21,7 @@ import { ApplicantModel } from './dto/applicant.model';
 import { RecommendedApplicantsModel } from './dto/recommended-applicants.model';
 import { ApplyDto } from './dto/apply.dto';
 import { ApplicationModel } from './dto/application.model';
+import { MyApplicationModel } from './dto/my-application.model';
 
 @ApiBearerAuth()
 @Controller('stores')
@@ -64,5 +65,19 @@ export class ApplicationsController {
     @Param('id') id: string,
   ): Promise<void> {
     return this.applications.cancel(user.userId, id);
+  }
+}
+
+// 크리에이터가 자기 지원을 읽는 경로. /stores/me/... 는 사장님의 것이고 /stores/:id 계열과 겹치지 않게 따로 둔다.
+@ApiBearerAuth()
+@Controller('applications')
+export class MyApplicationsController {
+  constructor(private readonly applications: ApplicationsService) {}
+
+  @Get('mine')
+  @ApiOperation({ operationId: 'listMyApplications' })
+  @ApiOkResponse({ type: [MyApplicationModel] })
+  listMine(@CurrentUser() user: AuthUser): Promise<MyApplicationModel[]> {
+    return this.applications.listMine(user.userId);
   }
 }

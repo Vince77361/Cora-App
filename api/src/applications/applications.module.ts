@@ -5,7 +5,10 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { StoresModule } from '../stores/stores.module';
 import { UsersModule } from '../users/users.module';
 import { VisibilityModule } from '../visibility/visibility.module';
-import { ApplicationsController } from './applications.controller';
+import {
+  ApplicationsController,
+  MyApplicationsController,
+} from './applications.controller';
 import { ApplicationsRepository } from './applications.repository';
 import { ApplicationsService } from './applications.service';
 
@@ -20,7 +23,7 @@ import { ApplicationsService } from './applications.service';
     CollaborationsModule,
     VisibilityModule,
   ],
-  controllers: [ApplicationsController],
+  controllers: [ApplicationsController, MyApplicationsController],
   providers: [ApplicationsService, ApplicationsRepository],
   // 오퍼 모듈이 지원 상태를 바꾸고 센다.
   exports: [ApplicationsService],

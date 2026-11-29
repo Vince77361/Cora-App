@@ -30,6 +30,7 @@ const PER_VIEW_TERMS = {
 
 interface RowBody {
   offerId: string;
+  initiatedBy: 'STORE' | 'CREATOR';
   counterpart: { name: string; photoUrl: string | null };
   group: 'MY_TURN' | 'WAITING' | 'ENDED';
   version: number;
@@ -195,6 +196,51 @@ describe('proposals', () => {
   it('refuses a brand account', async () => {
     await setRole('BRAND');
     await list('active').expect(403);
+  });
+
+  // 사장님은 user-a, 오퍼를 받는 크리에이터는 user-b, 가게 페이지에서 먼저 제안하는 크리에이터는 user-c다.
+  it('tells who wrote the first version of each proposal', async () => {
+    const authB = { Authorization: 'Bearer user-b' };
+    const authC = { Authorization: 'Bearer user-c' };
+    const storeId = await seedMyStore();
+    for (const userId of [OTHER, STRANGER]) {
+      await prisma.user.create({ data: { id: userId, role: 'CREATOR' } });
+      await prisma.creatorProfile.create({
+        data: { userId, displayName: '하루 한 컵', ...REGION },
+      });
+    }
+    const { id: sent } = (
+      await request(server)
+        .post('/offers')
+        .set(auth)
+        .send({ creatorId: OTHER, format: 'REELS', reward: { voucher: {} } })
+        .expect(201)
+    ).body as { id: string };
+    const { offerId: proposed } = (
+      await request(server)
+        .post(`/stores/${storeId}/proposals`)
+        .set(authC)
+        .send({ format: 'REELS', reward: { voucher: {}, fixedCash: 30000 } })
+        .expect(201)
+    ).body as { offerId: string };
+    const initiatorsOf = async (headers: Record<string, string>) =>
+      Object.fromEntries(
+        (
+          (
+            await request(server)
+              .get('/offers/proposals?tab=active')
+              .set(headers)
+              .expect(200)
+          ).body as RowBody[]
+        ).map((row) => [row.offerId, row.initiatedBy]),
+      );
+
+    expect(await initiatorsOf(auth)).toEqual({
+      [sent]: 'STORE',
+      [proposed]: 'CREATOR',
+    });
+    expect(await initiatorsOf(authB)).toEqual({ [sent]: 'STORE' });
+    expect(await initiatorsOf(authC)).toEqual({ [proposed]: 'CREATOR' });
   });
 
   it('closes the offer room when the expiry is discovered on read', async () => {

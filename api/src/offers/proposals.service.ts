@@ -80,6 +80,8 @@ export class ProposalsService {
         at: latest.createdAt.getTime(),
         row: {
           offerId: offer.id,
+          // 크리에이터 03의 "보낸 제안"은 이 칸이 CREATOR인 줄만 고른다(서버 필터를 따로 두지 않는다).
+          initiatedBy: offer.initiatedBy,
           counterpart,
           group,
           version: latest.number,

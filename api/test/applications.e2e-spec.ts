@@ -24,6 +24,14 @@ interface ApplicationBody {
   storeId: string;
   status: string;
 }
+interface MyApplicationBody {
+  applicationId: string;
+  storeId: string;
+  storeName: string;
+  photoUrl: string | null;
+  status: string;
+  appliedAt: string;
+}
 interface ApplicantBody {
   applicationId: string;
   pitch: string | null;
@@ -66,9 +74,11 @@ describe('applications', () => {
       status: 'DRAFT' | 'PUBLISHED';
       regionSido: string;
       regionSigungu: string | null;
+      ownerId: string;
+      name: string;
     }> = {},
   ): Promise<{ id: string; ownerId: string }> {
-    const ownerId = randomUUID();
+    const ownerId = over.ownerId ?? randomUUID();
     await prisma.user.create({ data: { id: ownerId, role: 'STORE' } });
     const status = over.status ?? 'PUBLISHED';
     const store = await prisma.store.create({
@@ -76,7 +86,7 @@ describe('applications', () => {
         ownerId,
         status,
         onboardingStep: status === 'PUBLISHED' ? 'DONE' : 'PAGE',
-        name: '남의 가게',
+        name: over.name ?? '남의 가게',
         regionSido: over.regionSido ?? '서울특별시',
         regionSigungu:
           over.regionSigungu === undefined ? '성동구' : over.regionSigungu,
@@ -899,6 +909,109 @@ describe('applications', () => {
       await request(server)
         .get('/stores/me/applications/recommended')
         .expect(401);
+    });
+  });
+
+  // 크리에이터 03의 "보낸 관심". 사장님 쪽은 user-b(오퍼를 보내는 시험에서만 쓴다).
+  describe('my applications', () => {
+    const authB = { Authorization: 'Bearer user-b' };
+    const mine = () => request(server).get('/applications/mine').set(auth);
+    const mineOf = async (): Promise<MyApplicationBody[]> =>
+      (await mine().expect(200)).body as MyApplicationBody[];
+
+    beforeEach(async () => {
+      await setRole('CREATOR');
+      await putProfile();
+    });
+
+    it('lists the live stores a creator applied to, newest first', async () => {
+      const older = await seedStore({ name: '먼저 지원한 가게' });
+      const newer = await seedStore({ name: '나중에 지원한 가게' });
+      const withdrawn = await seedStore({ name: '거둔 가게' });
+      await apply(older.id).expect(201);
+      await apply(newer.id).expect(201);
+      await apply(withdrawn.id).expect(201);
+      await cancel(withdrawn.id).expect(204);
+      // 같은 밀리초에 만들어져도 순서가 갈리게 지원 시각을 벌린다.
+      await prisma.application.updateMany({
+        where: { storeId: older.id },
+        data: { createdAt: new Date('2026-11-20T00:00:00.000Z') },
+      });
+      await prisma.application.updateMany({
+        where: { storeId: newer.id },
+        data: { createdAt: new Date('2026-11-21T00:00:00.000Z') },
+      });
+
+      const rows = await mineOf();
+      expect(rows.map((row) => row.storeName)).toEqual([
+        '나중에 지원한 가게',
+        '먼저 지원한 가게',
+      ]);
+      expect(rows[0]).toEqual({
+        applicationId: expect.any(String) as string,
+        storeId: newer.id,
+        storeName: '나중에 지원한 가게',
+        photoUrl: null,
+        status: 'APPLIED',
+        appliedAt: '2026-11-21T00:00:00.000Z',
+      });
+    });
+
+    it('keeps an application that turned into an offer', async () => {
+      const store = await seedStore({ ownerId: OTHER, name: '오퍼 보낸 가게' });
+      await apply(store.id).expect(201);
+      await request(server)
+        .post('/offers')
+        .set(authB)
+        .send({ creatorId: USER_A, format: 'REELS', reward: { voucher: {} } })
+        .expect(201);
+      expect((await prisma.application.findFirstOrThrow()).status).toBe(
+        'OFFERED',
+      );
+
+      const rows = await mineOf();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        storeId: store.id,
+        storeName: '오퍼 보낸 가게',
+        status: 'OFFERED',
+      });
+    });
+
+    it('hides a store that is no longer published', async () => {
+      const kept = await seedStore({ name: '공개된 가게' });
+      const hidden = await seedStore({ name: '내린 가게' });
+      await apply(kept.id).expect(201);
+      await apply(hidden.id).expect(201);
+      await prisma.store.update({
+        where: { id: hidden.id },
+        data: { status: 'DRAFT' },
+      });
+
+      expect((await mineOf()).map((row) => row.storeId)).toEqual([kept.id]);
+    });
+
+    it('leaves out closed applications and those of other creators', async () => {
+      const closed = await seedStore({ name: '끝난 가게' });
+      await apply(closed.id).expect(201);
+      await prisma.application.updateMany({ data: { status: 'CLOSED' } });
+      const others = await seedStore({ name: '남의 지원' });
+      await seedApplicant(others.id, '다른 크리에이터', REGION);
+
+      expect(await mineOf()).toEqual([]);
+    });
+
+    it('refuses my applications to a store owner', async () => {
+      await setRole('STORE');
+      const res = await mine().expect(403);
+      expect(codeOf(res)).toBe('FORBIDDEN');
+      expect((res.body as { error: { message: string } }).error.message).toBe(
+        '크리에이터 계정만 쓸 수 있어요.',
+      );
+    });
+
+    it('rejects requests with no token', async () => {
+      await request(server).get('/applications/mine').expect(401);
     });
   });
 });

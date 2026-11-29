@@ -60,6 +60,14 @@ export class ApplicationsRepository {
     return new Set(rows.map((r) => r.targetId));
   }
 
+  // 이 크리에이터의 살아 있는 지원. 최근 지원 순이고, 가게가 공개됐는지는 서비스가 가게 모듈에 묻는다.
+  listLiveByCreator(creatorId: string): Promise<Application[]> {
+    return this.prisma.application.findMany({
+      where: { creatorId, ...LIVE },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+    });
+  }
+
   // 같은 가게·크리에이터의 살아 있는 지원은 부분 유니크 인덱스가 하나로 막는다.
   // 미리 읽은 뒤 동시에 만들어 unique 위반(P2002)이 나면 null로 돌려 서비스가 409로 바꾸게 한다.
   async create(

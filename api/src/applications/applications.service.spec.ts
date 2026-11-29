@@ -15,6 +15,8 @@ import {
   NotifyInput,
   NotificationsService,
 } from '../notifications/notifications.service';
+import type { StoreCardSource } from '../stores/dto/store-card-source';
+import type { StoreSummaryModel } from '../stores/dto/store-public.model';
 import { StoresService } from '../stores/stores.service';
 import { UsersService } from '../users/users.service';
 import { ApplicationsRepository } from './applications.repository';
@@ -134,6 +136,19 @@ class FakeApplicationsRepository extends ApplicationsRepository {
     return Promise.resolve();
   }
 
+  listLiveByCreator(creatorId: string): Promise<Application[]> {
+    return Promise.resolve(
+      this.rows
+        .filter(
+          (r) =>
+            r.creatorId === creatorId &&
+            !r.deletedAt &&
+            (r.status === 'APPLIED' || r.status === 'OFFERED'),
+        )
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()),
+    );
+  }
+
   countApplied(storeId: string): Promise<number> {
     return Promise.resolve(
       this.rows.filter((r) => r.storeId === storeId && r.status === 'APPLIED')
@@ -210,6 +225,32 @@ class FakeStoresService extends StoresService {
     if (!this.store)
       throw new AppError('NOT_FOUND', '가게를 먼저 만들어 주세요.');
     return Promise.resolve(this.store);
+  }
+
+  // 지금 공개되어 이 크리에이터에게 보이는 가게. 공개·피하는 업종 판단은 가게 서비스의 일이라 여기서는 손으로 정한다.
+  readonly visibleCards = new Map<
+    string,
+    { name: string; coverPhotoUrl: string | null }
+  >();
+  readonly cardRequests: string[][] = [];
+
+  findPublishedCards(ids: string[]): Promise<StoreCardSource[]> {
+    this.cardRequests.push(ids);
+    return Promise.resolve(
+      ids.flatMap((id) => {
+        const card = this.visibleCards.get(id);
+        if (!card) return [];
+        return [
+          {
+            ownerId: OWNER,
+            summary: { id, ...card } as StoreSummaryModel,
+            intro: null,
+            recruitLine: null,
+            publishedAt: null,
+          },
+        ];
+      }),
+    );
   }
 }
 
@@ -651,6 +692,94 @@ describe('ApplicationsService', () => {
       expect(await codeOf(service.cancel(CREATOR, 'not-a-uuid'))).toBe(
         'NOT_FOUND',
       );
+    });
+  });
+
+  describe('listMine', () => {
+    const at = (day: number) => new Date(Date.UTC(2026, 10, day));
+    const seed = (
+      storeId: string,
+      status: Application['status'],
+      createdAt: Date,
+      over: Partial<Application> = {},
+    ): Application => {
+      const row: Application = {
+        id: randomUUID(),
+        storeId,
+        creatorId: CREATOR,
+        status,
+        pitch: null,
+        skippedFromPicksAt: null,
+        createdAt,
+        updatedAt: createdAt,
+        deletedAt: null,
+        ...over,
+      };
+      repo.rows.push(row);
+      return row;
+    };
+
+    it('requires the CREATOR role', async () => {
+      users.role = 'STORE';
+      await expect(service.listMine(CREATOR)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        message: '크리에이터 계정만 쓸 수 있어요.',
+      });
+    });
+
+    it('lists live applications to visible stores, newest first', async () => {
+      const [a, b, c, d, e] = Array.from({ length: 5 }, () => randomUUID());
+      for (const id of [a, b, c, d, e]) {
+        stores.visibleCards.set(id, {
+          name: `가게 ${id.slice(0, 4)}`,
+          coverPhotoUrl: `https://img.test/${id}.jpg`,
+        });
+      }
+      const applied = seed(a, 'APPLIED', at(10));
+      const offered = seed(b, 'OFFERED', at(12));
+      seed(c, 'CANCELLED', at(13));
+      seed(d, 'CLOSED', at(14));
+      seed(e, 'APPLIED', at(15), { deletedAt: at(16) });
+      seed(a, 'APPLIED', at(17), { creatorId: CREATOR_B });
+
+      expect(await service.listMine(CREATOR)).toEqual([
+        {
+          applicationId: offered.id,
+          storeId: b,
+          storeName: `가게 ${b.slice(0, 4)}`,
+          photoUrl: `https://img.test/${b}.jpg`,
+          status: 'OFFERED',
+          appliedAt: at(12).toISOString(),
+        },
+        {
+          applicationId: applied.id,
+          storeId: a,
+          storeName: `가게 ${a.slice(0, 4)}`,
+          photoUrl: `https://img.test/${a}.jpg`,
+          status: 'APPLIED',
+          appliedAt: at(10).toISOString(),
+        },
+      ]);
+    });
+
+    it('leaves out stores that are no longer published or visible to me', async () => {
+      const shown = randomUUID();
+      const hidden = randomUUID();
+      stores.visibleCards.set(shown, {
+        name: '보이는 가게',
+        coverPhotoUrl: null,
+      });
+      seed(shown, 'APPLIED', at(10));
+      seed(hidden, 'APPLIED', at(11));
+
+      const rows = await service.listMine(CREATOR);
+      expect(rows.map((row) => row.storeId)).toEqual([shown]);
+      expect(stores.cardRequests).toEqual([[hidden, shown]]);
+    });
+
+    it('does not ask for store cards when nothing is live', async () => {
+      expect(await service.listMine(CREATOR)).toEqual([]);
+      expect(stores.cardRequests).toEqual([]);
     });
   });
 
