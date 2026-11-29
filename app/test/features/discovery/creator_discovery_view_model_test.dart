@@ -17,6 +17,7 @@ import 'fake_discovery_repository.dart';
 
 const _s1 = DiscoveryTarget.store('s1');
 const _s2 = DiscoveryTarget.store('s2');
+const _s3 = DiscoveryTarget.store('s3');
 
 ({
   ProviderContainer container,
@@ -190,6 +191,30 @@ void main() {
         expect(_state(s.container).done, isEmpty);
       },
     );
+
+    test('an apply turns undo off until the next pass', () async {
+      final s = _setup([
+        discoveryStore('s1'),
+        discoveryStore('s2'),
+        discoveryStore('s3'),
+      ]);
+      await s.container.read(creatorDiscoveryViewModelProvider.future);
+      StoreCard card(DiscoveryTarget t) =>
+          _state(s.container).remaining.firstWhere((c) => c.target == t);
+
+      await s.vm.decide(card(_s3), SwipeOutcome.pass);
+      await s.vm.decide(card(_s1), SwipeOutcome.like);
+
+      // 지원은 서버의 결정 기록에 없어서, 되돌리면 그 전의 넘김(s3)이 엉뚱하게 돌아온다.
+      expect(_state(s.container).canUndo, isFalse);
+      expect(await s.vm.undoLast(), UndoResult.nothing);
+      expect(s.repo.undoCalls, 0);
+      expect(_state(s.container).done, {_s1, _s3});
+
+      await s.vm.decide(card(_s2), SwipeOutcome.pass);
+
+      expect(_state(s.container).canUndo, isTrue);
+    });
 
     test('saves the pass reason to both stores', () async {
       final s = _setup([discoveryStore('s1'), discoveryStore('s2')]);

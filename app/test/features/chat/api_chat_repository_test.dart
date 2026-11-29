@@ -206,6 +206,9 @@ void main() {
       expect(detail.offerId, 'offer-1');
       expect(detail.isOfferRoom, isTrue);
       expect(detail.kind, CollaborationKind.storeOffer);
+      // 대화방 머리의 `제안 보기`가 어느 쪽 제안 화면으로 갈지는 이 둘로 정한다.
+      expect(detail.myRole, ChatRole.commissioner);
+      expect(detail.stage, ConversationStage.other);
       expect(detail.offerHead?.version, 2);
       expect(detail.offerHead?.format, ContentFormat.cardNews);
       expect(detail.offerHead?.pieces, 1);
