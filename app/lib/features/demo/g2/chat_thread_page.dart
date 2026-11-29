@@ -594,8 +594,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
       summary: offerHeadSummary(head),
       status: offerHeadStatus(head),
       actionLabel: ChatTexts.viewProposal,
-      // 제안 상세: 사장님은 F3 `응답하기`가 여는 12(광고주 통합 1에서 지워 지운 화면 표가 홈으로 보낸다),
-      // 크리에이터는 F3 대기 줄이 여는 F2다.
+      // 제안 상세: 사장님은 F3 `응답하기`가 여는 12, 크리에이터는 F3 대기 줄이 여는 F2다.
       onAction: () =>
           demoGo(context, store ? 'Agreement.dc.html' : 'NReviewSend.dc.html'),
     );

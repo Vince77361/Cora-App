@@ -29,7 +29,8 @@ final Set<String> _account = {
   DemoPaths.help,
 };
 
-/// 대화: 역할이 함께 쓴다. 조건 합의(12)·계약(D4)은 브랜드 계약 흐름이라 광고주 통합 1에서 지웠다.
+/// 대화: 역할이 함께 쓴다. 계약(D4)은 브랜드 계약 흐름이라 광고주 통합 1에서 지웠다. 조건 합의(12)는 가게
+/// 오퍼의 제안 상세 판본만 되살려 사장님 화면이다(아래 `_storeOnly`).
 final Set<String> _shared = {
   DemoPaths.chat,
   DemoPaths.chatThread,
@@ -65,6 +66,9 @@ final Set<String> _storeOnly = {
   // B1 릴스 탐색, F1 보상·예산. 브랜드와 함께 쓰던 화면이라 브랜드를 지운 뒤 사장님 묶음으로 옮겼다.
   DemoPaths.reels,
   DemoPaths.budget,
+  // 12 제안 상세(가게 오퍼 판본). 브랜드 계약 판본을 지운 뒤 소유자 결정(2026-11-29)으로 가게 판본만 되살렸다.
+  // 크리에이터가 보던 것은 브랜드 계약 판본이라 크리에이터의 링크는 되돌림 표가 F2로 보낸다.
+  DemoPaths.agreement,
 };
 
 /// 크리에이터의 협업은 가게 오퍼 흐름 하나다: 받은 오퍼(A6) → 에스크로·방문·게시·링크 제출(A7).
@@ -118,7 +122,8 @@ String demoHomePath(DemoRole role) => switch (role) {
 /// 화면 확인) 역할 고르기(A1)로 보낸다.
 /// - 가게 사장님: 홈(A9). B5만 기존처럼 숫자 없는 크리에이터 프로필로 간다(11/23 회의 (나) Ruling 8).
 /// - 크리에이터: 브랜드 발견 화면은 발견(08)·보관함(D5)·대화(11)·제안(10)으로, 브랜드 계약 흐름은 이미 있는
-///   가게 오퍼 흐름의 가장 가까운 단계(D2 오퍼 상세, F2 제안 검토, A7 에스크로·링크 제출)로 잇는다.
+///   가게 오퍼 흐름의 가장 가까운 단계(D2 오퍼 상세, A7 에스크로·링크 제출)로 잇는다.
+/// 12 조건 합의(`Agreement`)는 가게 판본을 되살려 이 표에 없다(크리에이터의 링크는 [_redirects]가 F2로 보낸다).
 final Map<String, ({String store, String creator})> _retired = {
   // 01 발견 · 브랜드 관점
   'Main': (store: DemoPaths.storeHome, creator: DemoPaths.creatorDiscover),
@@ -145,8 +150,6 @@ final Map<String, ({String store, String creator})> _retired = {
   'Review': (store: DemoPaths.storeHome, creator: DemoPaths.escrow),
   // 13 기획 가이드 → D2: 무엇을 만들지는 오퍼 상세에 있다.
   'Guide': (store: DemoPaths.storeHome, creator: DemoPaths.storeView),
-  // 12 조건 합의 → F2: 오퍼 방의 "제안 보기"가 크리에이터에게 여는 화면과 같다.
-  'Agreement': (store: DemoPaths.storeHome, creator: DemoPaths.reviewSend),
   // D4 최종 계약 → A7: F3 "합의 완료 · 계약으로 이동"이 크리에이터에게 여는 화면과 같다.
   'NContract': (store: DemoPaths.storeHome, creator: DemoPaths.escrow),
 };
@@ -181,8 +184,8 @@ final Map<DemoRole, Map<String, String>> _redirects = {
     '${DemoPaths.offer}>${DemoPaths.offerInbox}': DemoPaths.storeHome,
     // 회고는 크리에이터 화면이다.
     '*>${DemoPaths.retro}': DemoPaths.storeHome,
-    // 콘텐츠 제안(10)은 크리에이터 화면. 사장님이 받은 제안은 조건 합의(12)에서 보았는데 12를 지워 홈으로 간다.
-    '*>${DemoPaths.proposal}': DemoPaths.storeHome,
+    // 콘텐츠 제안(10)은 크리에이터 화면. 사장님은 받은 제안을 조건 합의(12)에서 본다.
+    '*>${DemoPaths.proposal}': DemoPaths.agreement,
     // F8 빈 상태 화면의 예시 버튼 "콘텐츠 올리기"는 크리에이터의 B6. 사장님은 홈으로.
     '${DemoPaths.states}>${DemoPaths.upload}': DemoPaths.storeHome,
     // F4 조회 자료의 뒤로는 크리에이터의 에스크로. 사장님은 7일 결과(F5)에서 온다.
@@ -195,6 +198,9 @@ final Map<DemoRole, Map<String, String>> _redirects = {
     '${DemoPaths.storeView}>${DemoPaths.storePage}': DemoPaths.storeView,
     // F1 보상·예산은 맡기는 쪽 화면. 크리에이터가 조건을 정하는 곳은 F6 역제안이다(회고 "다음 조건", 검토의 "고치기").
     '*>${DemoPaths.budget}': DemoPaths.counter,
+    // 12 조건 합의는 사장님의 제안 상세(가게 판본)만 남았다. 크리에이터의 링크(기본 D3 방의 합의 띠·"조건 수정
+    // 제안", F8 "판본 3 보기")는 오퍼 방의 "제안 보기"가 크리에이터에게 여는 F2로 간다(광고주 통합 1과 같은 곳).
+    '*>${DemoPaths.agreement}': DemoPaths.reviewSend,
     // 제안함의 뒤로(캔버스)는 사장님 홈. 크리에이터는 발견으로.
     '${DemoPaths.proposals}>${DemoPaths.storeHome}': DemoPaths.creatorDiscover,
   },

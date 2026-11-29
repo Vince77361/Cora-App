@@ -3,6 +3,7 @@
 ///
 /// 브랜드 화면(01~06, B5)과 크리에이터가 보던 브랜드 계약 흐름(07, 12, D4, 13, 14, D1)은 광고주 통합 1에서 지웠다.
 /// 남은 화면이 그 캔버스 이름으로 거는 링크는 `demo_role.dart`의 지운 화면 표가 역할별 대체 화면으로 보낸다.
+/// 12는 소유자 결정(2026-11-29)으로 가게 오퍼의 제안 상세 판본만 되살렸다.
 abstract final class DemoPaths {
   /// E1 로그인 (`NLogin.dc.html`)
   static const login = '/login';
@@ -24,6 +25,9 @@ abstract final class DemoPaths {
 
   /// D3 대화방 (`NChatThread.dc.html`)
   static const chatThread = '/chat-thread';
+
+  /// 12 조건 합의·변경 기록 (`Agreement.dc.html`). 가게 오퍼의 제안 상세 판본만 있다.
+  static const agreement = '/agreement';
 
   /// 15 회고·재협업 (`Retro.dc.html`)
   static const retro = '/retro';
@@ -168,6 +172,7 @@ abstract final class DemoPaths {
     proposal,
     chat,
     chatThread,
+    agreement,
     retro,
     keepList,
     creatorDiscover,
@@ -228,6 +233,7 @@ abstract final class DemoPaths {
     'Proposal': proposal,
     'Chat': chat,
     'NChatThread': chatThread,
+    'Agreement': agreement,
     'Retro': retro,
     'NKeepList': keepList,
     'CreatorDiscover': creatorDiscover,

@@ -342,7 +342,6 @@ void main() {
       '/progress',
       '/review',
       '/guide',
-      '/agreement',
       '/contract',
     ]) {
       expect(routes, isNot(contains(gone)));
@@ -412,10 +411,15 @@ void main() {
           case null:
             expect(reached['${DemoPaths.role}>Main.dc.html'], DemoPaths.role);
           case DemoRole.store:
-            expect(
-              reached['${DemoPaths.proposals}>Agreement.dc.html'],
-              DemoPaths.storeHome,
-            );
+            // 12(가게 판본)로 가는 사장님 링크: F3 `응답하기`, F8 `판본 3 보기`, D3 `제안 보기`·콘텐츠 카드(10 → 12).
+            for (final from in [
+              '${DemoPaths.proposals}>Agreement.dc.html',
+              '${DemoPaths.states}>Agreement.dc.html',
+              '${DemoPaths.chatThread}>Agreement.dc.html',
+              '${DemoPaths.chatThread}>Proposal.dc.html',
+            ]) {
+              expect(reached[from], DemoPaths.agreement, reason: from);
+            }
             expect(
               reached['${DemoPaths.storeHome}>NCreatorView.dc.html'],
               DemoPaths.creatorProfile,
@@ -428,6 +432,10 @@ void main() {
             expect(
               reached['${DemoPaths.retro}>Review.dc.html'],
               DemoPaths.escrow,
+            );
+            expect(
+              reached['${DemoPaths.chatThread}>Agreement.dc.html'],
+              DemoPaths.reviewSend,
             );
         }
       }
@@ -452,7 +460,6 @@ void main() {
       'Progress': (DemoPaths.storeHome, DemoPaths.escrow),
       'Review': (DemoPaths.storeHome, DemoPaths.escrow),
       'Guide': (DemoPaths.storeHome, DemoPaths.storeView),
-      'Agreement': (DemoPaths.storeHome, DemoPaths.reviewSend),
       'NContract': (DemoPaths.storeHome, DemoPaths.escrow),
     };
     for (final MapEntry(key: name, value: (store, creator))
@@ -473,6 +480,31 @@ void main() {
     expect(demoIsRetiredCanvas('NStoreHome.dc.html'), isFalse);
     expect(demoPathForCanvas('NStoreHome.dc.html'), DemoPaths.storeHome);
   });
+
+  test(
+    'the restored 12 is a store screen and creator links to it go to F2',
+    () {
+      for (final file in ['Agreement.dc.html', 'DarkAgreement.dc.html']) {
+        expect(demoIsRetiredCanvas(file), isFalse, reason: file);
+        expect(demoPathForCanvas(file), DemoPaths.agreement, reason: file);
+        demoRole.value = DemoRole.store;
+        expect(demoCanOpen(file), isTrue, reason: file);
+        expect(
+          demoResolvePath(DemoPaths.proposals, demoPathForCanvas(file)),
+          DemoPaths.agreement,
+        );
+        // 크리에이터가 보던 12는 브랜드 계약 판본이었다. 가게 판본은 크리에이터가 열지 않고 F2로 간다.
+        demoRole.value = DemoRole.creator;
+        expect(demoCanOpen(file), isFalse, reason: file);
+        expect(
+          demoResolvePath(DemoPaths.chatThread, demoPathForCanvas(file)),
+          DemoPaths.reviewSend,
+        );
+        demoRole.value = null;
+      }
+      expect(demoRedirectFallbacks, isEmpty);
+    },
+  );
 
   testWidgets('demo A1 shows two cards with the advertiser copy', (
     tester,

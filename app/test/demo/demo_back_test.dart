@@ -20,6 +20,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// 광고주 통합 1에서 지운 화면은 표에서 뺐다. 남은 화면의 뒤로 링크가 지운 화면(`Main`, `Review`)을 가리키면
 /// 지운 화면 표(`demoPathForCanvas`)가 역할별 대체 화면으로 보낸다.
 const Map<String, String> _canvasBack = {
+  // 12는 가게 오퍼의 제안 상세 판본만 되살렸다(사장님 화면).
+  'Agreement': 'Chat',
   'Chat': 'Proposal',
   'NAIOrder': 'NStoreAI',
   'NApplicants': 'NStoreHome',

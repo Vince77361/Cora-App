@@ -208,12 +208,12 @@ void main() {
     demoRole.value = DemoRole.store;
     demoRedirectFallbacks.clear();
     await start(tester, DemoPaths.reels);
-    demoRouter.push(DemoPaths.proposals);
+    demoRouter.push(DemoPaths.states);
     await settle(tester);
     expect(stackSize(), 2);
-    // F3 `응답하기`는 지운 12(`Agreement.dc.html`)를 가리킨다. 사장님의 대체 화면은 홈이고, 홈이 아래에 없으므로
-    // 쌓지 않고 홈에서 새로 시작한다(`go`).
-    await tapText(tester, '응답하기');
+    // F8 `다시 시도`는 지운 01(`Main.dc.html`)을 가리킨다. 사장님의 대체 화면은 홈이고, 홈이 아래에 없으므로
+    // 쌓지 않고 홈에서 새로 시작한다(`go`). (12는 가게 판본을 되살려 F3 `응답하기`는 이제 12를 쌓는다.)
+    await tapText(tester, '다시 시도');
     expect(path(), DemoPaths.storeHome);
     expect(stackSize(), 1);
     expect(demoRouter.canPop(), isFalse);

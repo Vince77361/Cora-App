@@ -133,11 +133,11 @@ void main() {
       },
     );
 
-    // 사장님의 제안 상세(12)는 Task 10에서 지웠다. 그 링크는 지운 화면 표(`_retired`)를 따라 사장님 홈으로 간다.
-    testWidgets('store view proposal goes to the store home', (tester) async {
+    testWidgets('store view proposal opens the store 12', (tester) async {
       await open(tester, DemoRole.store, DemoPaths.chatThread);
       await tapText(tester, ChatTexts.viewProposal);
-      expect(path(), DemoPaths.storeHome);
+      expect(path(), DemoPaths.agreement);
+      expect(find.text('하루 한 컵의 역제안'), findsOneWidget);
       expect(demoRedirectFallbacks, isEmpty);
     });
 
@@ -220,6 +220,36 @@ void main() {
     testWidgets('creator F3 has no seen mark', (tester) async {
       await open(tester, DemoRole.creator, DemoPaths.proposals);
       expect(visibleText(seenMark), findsNothing);
+    });
+  });
+
+  group('store 12 proposal detail', () {
+    testWidgets('shows the delivery tile, the disclaimer and a chat button', (
+      tester,
+    ) async {
+      await open(tester, DemoRole.store, DemoPaths.agreement);
+      expect(find.text('납품일'), findsOneWidget);
+      expect(find.text('11월 23일까지'), findsOneWidget);
+      expect(find.text('결제 후 14일 안에서 변경', findRichText: true), findsOneWidget);
+      expect(find.text(DemoCollabRules.disclaimer), findsOneWidget);
+      // 사장님이 답할 차례라 보낸 쪽의 "상대가 봤어요" 줄은 없다.
+      expect(visibleText(seenMark), findsNothing);
+
+      await tapText(tester, '대화하기');
+      expect(path(), DemoPaths.chatThread);
+      expect(find.text(offerSent), findsOneWidget);
+      expect(demoRedirectFallbacks, isEmpty);
+    });
+
+    testWidgets('chat button returns to the room it came from', (tester) async {
+      await open(tester, DemoRole.store, DemoPaths.chatThread);
+      await tapText(tester, ChatTexts.viewProposal);
+      await tapText(tester, '대화하기');
+      final stack = [
+        for (final m in demoRouter.routerDelegate.currentConfiguration.matches)
+          m.matchedLocation,
+      ];
+      expect(stack, [DemoPaths.chatThread]);
     });
   });
 
