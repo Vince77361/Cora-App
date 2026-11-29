@@ -372,6 +372,28 @@ void main() {
     expect(reports.fetched.length, 2);
   });
 
+  testWidgets('creator F4 says the refund goes to the advertiser', (
+    tester,
+  ) async {
+    await pumpCreatorReport(
+      tester,
+      reports: FakeViewReportRepository(
+        report: sampleReport(canConfirm: false),
+      ),
+    );
+
+    expect(find.text('광고주에게 환불'), findsOneWidget);
+    expect(find.text('사장님께 환불'), findsNothing);
+    expect(find.text('35,000원'), findsOneWidget);
+  });
+
+  testWidgets('store F4 keeps the canvas refund label', (tester) async {
+    await pumpOwnerReport(tester);
+
+    expect(find.text('사장님께 환불'), findsOneWidget);
+    expect(find.text('광고주에게 환불'), findsNothing);
+  });
+
   testWidgets('F4 gives the creator only the dispute button', (tester) async {
     await pumpCreatorReport(
       tester,

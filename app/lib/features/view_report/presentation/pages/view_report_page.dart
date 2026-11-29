@@ -47,6 +47,10 @@ class ViewReportPage extends ConsumerStatefulWidget {
   static const cap = '1인 상한';
   static const fixedCash = '고정 현금';
   static const refund = '사장님께 환불';
+
+  /// 크리에이터가 보는 환불 줄. 팝업 운영자도 광고주가 되므로 크리에이터에게 상대는 "광고주"다(설계
+  /// 6.3.4). 광고주 본인은 캔버스대로 [refund]를 본다.
+  static const refundForCreator = '광고주에게 환불';
   static const payout = '크리에이터 지급 예정';
   static const countingPlaceholder = '집계가 끝나면 계산해요.';
   static const guide =
@@ -132,6 +136,7 @@ class _ViewReportPageState extends ConsumerState<ViewReportPage> {
                   padding: const EdgeInsets.only(bottom: 16),
                   child: _Content(
                     report: value.report,
+                    viewer: widget.viewer,
                     onOpenPost: () => _openPost(value.report),
                   ),
                 ),
@@ -169,9 +174,14 @@ class _ViewReportPageState extends ConsumerState<ViewReportPage> {
 }
 
 class _Content extends StatelessWidget {
-  const _Content({required this.report, required this.onOpenPost});
+  const _Content({
+    required this.report,
+    required this.viewer,
+    required this.onOpenPost,
+  });
 
   final ViewReport report;
+  final ViewReportViewer viewer;
   final VoidCallback onOpenPost;
 
   @override
@@ -189,7 +199,7 @@ class _Content extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
           child: calc == null
               ? const _CountingBox()
-              : _CalcBox(calc: calc, views: report.views),
+              : _CalcBox(calc: calc, views: report.views, viewer: viewer),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 10, 24, 0),
@@ -336,10 +346,15 @@ class _StatusBadge extends StatelessWidget {
 
 /// 보상 계산 상자(캔버스 둘째 `section`): 모서리 26, 안쪽 14/18/6, `surface`.
 class _CalcBox extends StatelessWidget {
-  const _CalcBox({required this.calc, required this.views});
+  const _CalcBox({
+    required this.calc,
+    required this.views,
+    required this.viewer,
+  });
 
   final ViewReportCalc calc;
   final int? views;
+  final ViewReportViewer viewer;
 
   @override
   Widget build(BuildContext context) {
@@ -376,7 +391,9 @@ class _CalcBox extends StatelessWidget {
                 value: wonExact(calc.fixedCash),
               ),
             _KeyValueRow(
-              term: ViewReportPage.refund,
+              term: viewer == ViewReportViewer.creator
+                  ? ViewReportPage.refundForCreator
+                  : ViewReportPage.refund,
               value: wonExact(calc.refund),
             ),
             _KeyValueRow(

@@ -5,7 +5,7 @@ abstract final class FeaturedPostsText {
   // 대표 게시물 화면(Empty·Full·Personal)
   static const title = '대표 게시물';
   static const intro =
-      '가게 사장님에게 가장 먼저 보여요. 최대 ${FeaturedPostLimits.maxPosts}개, 언제든 바꿀 수 있어요.';
+      '광고주에게 가장 먼저 보여요. 최대 ${FeaturedPostLimits.maxPosts}개, 언제든 바꿀 수 있어요.';
   static const emptyHint = '대표 게시물 1개만 있어도 지원할 수 있어요.';
   static const reorderHint = '꾹 눌러 끌면 순서를 바꿀 수 있어요';
   static const fromInstagram = '인스타에서 고르기';

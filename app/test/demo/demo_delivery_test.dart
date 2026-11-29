@@ -212,7 +212,7 @@ void main() {
     await open(tester, DemoRole.creator, DemoPaths.escrow);
     expect(find.text('11월 23일까지'), findsOneWidget);
     await tapText(tester, '콘텐츠 링크 제출');
-    expect(find.text('사장님 확인을 기다려요 · 11월 22일 15시 자동 확인'), findsOneWidget);
+    expect(find.text('광고주 확인을 기다려요 · 11월 22일 15시 자동 확인'), findsOneWidget);
     expect(find.text('11월 23일까지'), findsNothing);
   });
 

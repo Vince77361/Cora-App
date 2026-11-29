@@ -501,9 +501,9 @@ void main() {
         repo: _repo(voucherOnlyCounting(delivery: delivery())),
       );
 
-      expect(find.text('사장님 확인을 기다려요 · 12월 3일 09시 자동 확인'), findsOneWidget);
+      expect(find.text('광고주 확인을 기다려요 · 12월 3일 09시 자동 확인'), findsOneWidget);
       // 아래 큰 단추도 집계가 아니라 확인을 기다린다고 말한다.
-      expect(find.text('사장님 확인을 기다려요'), findsOneWidget);
+      expect(find.text('광고주 확인을 기다려요'), findsOneWidget);
       expect(find.text('집계를 확인하고 있어요'), findsNothing);
     });
 
@@ -522,7 +522,7 @@ void main() {
         ),
       );
       await pumpCollaboration(tester, repo: _repo(byOwner));
-      expect(find.text('사장님이 확인했어요'), findsOneWidget);
+      expect(find.text('광고주가 확인했어요'), findsOneWidget);
     });
 
     testWidgets('says the team is checking for a delivery dispute', (
@@ -551,7 +551,7 @@ void main() {
         // 단계 아래 글과 아래 큰 단추가 같은 말이고, 사장님을 기다린다는 말은 없다.
         expect(find.text('집계를 확인하고 있어요'), findsNWidgets(2));
         expect(find.textContaining('자동 확인'), findsNothing);
-        expect(find.text('사장님 확인을 기다려요'), findsNothing);
+        expect(find.text('광고주 확인을 기다려요'), findsNothing);
       },
     );
 

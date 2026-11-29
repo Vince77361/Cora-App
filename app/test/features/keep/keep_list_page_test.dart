@@ -354,7 +354,7 @@ void main() {
     await _tap(tester, find.text('지원하기'));
 
     expect(env.browse.applied, ['store-9']);
-    expect(find.text('지원했어요. 사장님이 고르면 오퍼가 도착해요.'), findsOneWidget);
+    expect(find.text('지원했어요. 광고주가 고르면 오퍼가 도착해요.'), findsOneWidget);
   });
 
   testWidgets('says so when the next step fails', (tester) async {

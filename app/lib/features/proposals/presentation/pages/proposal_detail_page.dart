@@ -62,7 +62,7 @@ class ProposalDetailPage extends ConsumerStatefulWidget {
   static const declineLabel = '거절';
   static const cancelLabel = '제안 취소';
   static const acceptedTitle = '수락했어요.';
-  static const acceptedBody = '사장님이 결제하면 알려드릴게요.';
+  static const acceptedBody = '광고주가 결제하면 알려드릴게요.';
   static const confirm = '확인';
   static const senderLabel = '보낸 사람';
   static const ideaLabel = '아이디어';

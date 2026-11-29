@@ -149,10 +149,7 @@ void main() {
 
     expect(find.text('대표 게시물'), findsOneWidget);
     expect(find.text('2 / 3'), findsOneWidget);
-    expect(
-      find.text('가게 사장님에게 가장 먼저 보여요. 최대 3개, 언제든 바꿀 수 있어요.'),
-      findsOneWidget,
-    );
+    expect(find.text('광고주에게 가장 먼저 보여요. 최대 3개, 언제든 바꿀 수 있어요.'), findsOneWidget);
     expect(find.text('꾹 눌러 끌면 순서를 바꿀 수 있어요'), findsOneWidget);
     expect(find.text('인스타에서 고르기'), findsOneWidget);
     expect(find.text('사진첩에서 올리기'), findsOneWidget);

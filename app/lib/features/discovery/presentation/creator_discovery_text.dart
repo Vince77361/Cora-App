@@ -38,7 +38,7 @@ abstract final class CreatorDiscoveryTexts {
   static const alreadyAppliedToast = '이미 지원한 가게예요.';
 
   // 가게 카드를 오른쪽으로 밀면(가게 흐름 개정의 `조건 그대로 지원`과 같은 호출, 계획의 문구).
-  static const appliedToast = '지원했어요. 사장님이 고르면 오퍼가 도착해요.';
+  static const appliedToast = '지원했어요. 광고주가 고르면 오퍼가 도착해요.';
 
   // 다 봤을 때(캔버스 08 + F8 모양)
   static const allSeenTitle = '오늘 맞는 캠페인을 모두 봤어요.';

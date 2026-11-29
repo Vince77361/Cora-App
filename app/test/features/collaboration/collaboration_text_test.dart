@@ -198,7 +198,7 @@ void main() {
         // 서버 알림과 같은 두 자리 시: 12월 3일 09시(한국).
         expect(
           stepSubtitle(c, StepKey.submit),
-          '사장님 확인을 기다려요 · 12월 3일 09시 자동 확인',
+          '광고주 확인을 기다려요 · 12월 3일 09시 자동 확인',
         );
       },
     );
@@ -215,7 +215,7 @@ void main() {
         );
         final byOwner = confirmedBy(DeliveryConfirmedBy.commissioner);
 
-        expect(stepSubtitle(byOwner, StepKey.submit), '사장님이 확인했어요');
+        expect(stepSubtitle(byOwner, StepKey.submit), '광고주가 확인했어요');
         // 자동 확인과 운영팀 확인은 사장님이 한 일이 아니라 같은 말이다(알림의 "납품이 확인됐어요"와 맞춤).
         expect(
           stepSubtitle(confirmedBy(DeliveryConfirmedBy.auto), StepKey.submit),
@@ -266,7 +266,7 @@ void main() {
 
         expect(
           stepSubtitle(c, StepKey.submit),
-          '사장님 확인을 기다려요 · 12월 3일 09시 자동 확인',
+          '광고주 확인을 기다려요 · 12월 3일 09시 자동 확인',
         );
       },
     );
@@ -317,7 +317,7 @@ void main() {
       () {
         final c = counting(delivery: delivery());
 
-        expect(activeRowSubtitle(c, now), '사장님 확인을 기다려요');
+        expect(activeRowSubtitle(c, now), '광고주 확인을 기다려요');
       },
     );
 

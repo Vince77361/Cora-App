@@ -42,8 +42,9 @@ String? _visitSubtitle(Collaboration c) {
   return lines.isEmpty ? null : lines.join('\n');
 }
 
-/// 크리에이터가 사장님 확인을 기다린다(탭 줄 설명과 아래 큰 단추가 쓴다).
-const waitingOwnerConfirmText = '사장님 확인을 기다려요';
+/// 크리에이터가 광고주 확인을 기다린다(탭 줄 설명과 아래 큰 단추가 쓴다).
+/// 크리에이터에게 상대는 "광고주"다(설계 6.3.4).
+const waitingOwnerConfirmText = '광고주 확인을 기다려요';
 
 /// 납품 이의로 운영팀이 협업을 확인한다(제출 단계 아래, 탭 줄, 아래 큰 단추가 같은 말을 한다. 설계 R22).
 const teamCheckingText = '운영팀이 확인하고 있어요';
@@ -53,13 +54,13 @@ const teamCheckingText = '운영팀이 확인하고 있어요';
 const checkingCountText = '집계를 확인하고 있어요';
 
 /// A7 제출 단계 아래의 납품 확인 글. 자동 확인 시각은 서버 알림과 같은 두 자리 시로 쓴다.
-/// 사장님이 직접 확인했을 때만 "사장님이 확인했어요"다. 자동 확인과 운영팀 확인은 서버 알림의
+/// 광고주가 직접 확인했을 때만 "광고주가 확인했어요"다. 자동 확인과 운영팀 확인은 서버 알림의
 /// "납품이 확인됐어요"와 같게 "확인됐어요"다.
 String deliveryStateLabel(Delivery d) => switch (d.status) {
   DeliveryStatus.pending =>
     '$waitingOwnerConfirmText · ${kstMonthDayHour(d.confirmDueAt)} 자동 확인',
   DeliveryStatus.confirmed =>
-    d.confirmedBy == DeliveryConfirmedBy.commissioner ? '사장님이 확인했어요' : '확인됐어요',
+    d.confirmedBy == DeliveryConfirmedBy.commissioner ? '광고주가 확인했어요' : '확인됐어요',
   DeliveryStatus.disputed => teamCheckingText,
 };
 

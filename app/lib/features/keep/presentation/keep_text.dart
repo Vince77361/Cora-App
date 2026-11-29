@@ -88,7 +88,7 @@ abstract final class KeepTexts {
   static const greetingFailed = '메시지를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.';
   static const emptyTitle = '아직 보관한 상대가 없어요. 협업이 끝나면 여기에 모여요.';
   static const loadFailed = '보관함을 불러오지 못했어요';
-  static const applied = '지원했어요. 사장님이 고르면 오퍼가 도착해요.';
+  static const applied = '지원했어요. 광고주가 고르면 오퍼가 도착해요.';
   static const nextActionFailed = '처리하지 못했어요. 다시 시도해 주세요.';
   static const editFailed = '저장하지 못했어요. 다시 시도해 주세요.';
 

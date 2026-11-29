@@ -353,7 +353,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     expect(find.text('제안을 보냈어요.'), findsNothing);
     // 가게 상세를 다시 읽어 사장님의 답을 기다린다.
-    expect(find.text('사장님의 답을 기다리고 있어요.'), findsOneWidget);
+    expect(find.text('광고주의 답을 기다리고 있어요.'), findsOneWidget);
     expect(find.text('조건 그대로 지원'), findsNothing);
   });
 

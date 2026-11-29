@@ -187,7 +187,7 @@ class _BodyState extends ConsumerState<_Body> {
   late final _idea = TextEditingController(text: widget.state.idea);
 
   static const sent = '제안을 보냈어요.';
-  static const waitingNote = '사장님의 답을 기다리고 있어요.';
+  static const waitingNote = '광고주의 답을 기다리고 있어요.';
 
   @override
   void dispose() {

@@ -262,7 +262,7 @@ class _CreatorProfileSetupPageState
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            '가게 사장님에게 이 이름으로 보여요.',
+                            '광고주에게 이 이름으로 보여요.',
                             style: CoraTextStyles.body.copyWith(
                               color: c.textSecondary,
                             ),

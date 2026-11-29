@@ -224,7 +224,7 @@ void main() {
 
       expect(stores.applied, ['1']);
       expect(stores.pitches, ['김 오르는 첫 숟가락을 슬로모션으로']);
-      expect(find.text('지원했어요. 사장님이 고르면 오퍼가 도착해요.'), findsOneWidget);
+      expect(find.text('지원했어요. 광고주가 고르면 오퍼가 도착해요.'), findsOneWidget);
       expect(find.text('취소'), findsOneWidget);
       expect(find.text('조건 그대로 지원'), findsNothing);
       // 한 줄 칸은 지원한 뒤에도 남고, 쓴 글이 그대로 보이며 더는 고칠 수 없다.
@@ -249,7 +249,7 @@ void main() {
         find.text('이 가게라면 이렇게 찍겠다 · 한 줄 · 조회수가 없어도 지원할 수 있어요'),
         findsOneWidget,
       );
-      expect(find.text('지원했어요. 사장님이 고르면 오퍼가 도착해요.'), findsOneWidget);
+      expect(find.text('지원했어요. 광고주가 고르면 오퍼가 도착해요.'), findsOneWidget);
     });
 
     testWidgets('D2 applies without a pitch and limits it to 100 characters', (
@@ -276,14 +276,14 @@ void main() {
         ..statuses['1'] = MyApplicationStatus.applied;
       await pumpCreatorApp(tester, stores: stores);
       await _openFirstStore(tester);
-      expect(find.text('지원했어요. 사장님이 고르면 오퍼가 도착해요.'), findsOneWidget);
+      expect(find.text('지원했어요. 광고주가 고르면 오퍼가 도착해요.'), findsOneWidget);
 
       await tester.tap(find.text('취소'));
       await tester.pumpAndSettle();
 
       expect(stores.cancelled, ['1']);
       expect(find.text('조건 그대로 지원'), findsOneWidget);
-      expect(find.text('지원했어요. 사장님이 고르면 오퍼가 도착해요.'), findsNothing);
+      expect(find.text('지원했어요. 광고주가 고르면 오퍼가 도착해요.'), findsNothing);
     });
 
     testWidgets('points to the offer inbox once offered', (tester) async {
@@ -334,7 +334,7 @@ void main() {
       await pumpCreatorApp(tester, stores: stores);
       await _openFirstStore(tester);
 
-      expect(find.text('사장님의 답을 기다리고 있어요.'), findsOneWidget);
+      expect(find.text('광고주의 답을 기다리고 있어요.'), findsOneWidget);
       expect(find.text('오퍼가 도착했어요.'), findsNothing);
       expect(find.text('조건 그대로 지원'), findsNothing);
       expect(
@@ -402,7 +402,7 @@ void main() {
       final panel = tester.widget<DecoratedBox>(
         find
             .ancestor(
-              of: find.text('지원했어요. 사장님이 고르면 오퍼가 도착해요.'),
+              of: find.text('지원했어요. 광고주가 고르면 오퍼가 도착해요.'),
               matching: find.byType(DecoratedBox),
             )
             .first,

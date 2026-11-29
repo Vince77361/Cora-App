@@ -14,7 +14,7 @@ import 'package:cora/features/proposals/domain/proposal_repository.dart';
 import 'package:cora/features/proposals/presentation/pages/proposal_detail_page.dart';
 import 'package:cora/features/proposals/presentation/viewmodels/proposal_detail_view_model.dart';
 import 'package:cora/features/server_config/domain/server_config_repository.dart';
-import 'package:flutter/widgets.dart' show SingleChildScrollView;
+import 'package:flutter/widgets.dart' show SingleChildScrollView, SizedBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -348,11 +348,35 @@ void main() {
     await tester.tap(find.text('이 판본 수락'));
     await tester.pumpAndSettle();
     expect(find.text('수락했어요.'), findsOneWidget);
-    expect(find.text('사장님이 결제하면 알려드릴게요.'), findsOneWidget);
+    expect(find.text('광고주가 결제하면 알려드릴게요.'), findsOneWidget);
 
     await tester.tap(find.text('확인'));
     await tester.pumpAndSettle();
     expect(topPath(tester), AppRoutes.creatorCollaboration('collab-1'));
+  });
+
+  testWidgets('the accepted note shows only to the creator', (tester) async {
+    // 광고주가 수락하면 결제 화면으로 가고 안내를 띄우지 않는다. 그래서 안내 문구는 크리에이터에게만 보이고
+    // 상대(광고주)를 3인칭으로 부른다.
+    final owner = _repo(proposalDetail());
+    await _openStoreDetail(tester, owner);
+    await tester.tap(find.text('이 판본 수락'));
+    await tester.pumpAndSettle();
+    expect(topPath(tester), AppRoutes.storePay('collab-1'));
+    expect(find.text('수락했어요.'), findsNothing);
+    expect(find.text('광고주가 결제하면 알려드릴게요.'), findsNothing);
+    expect(find.text('사장님이 결제하면 알려드릴게요.'), findsNothing);
+
+    // 광고주 앱을 내리고(덮어쓰기 값이 다른 ProviderScope를 새로 띄우려면) 크리에이터 앱을 띄운다.
+    await tester.pumpWidget(const SizedBox());
+    final creator = _repo(
+      proposalDetail(myParty: ProposalParty.creator, latest: _v1()),
+    );
+    await _openCreatorDetail(tester, creator);
+    await tester.tap(find.text('이 판본 수락'));
+    await tester.pumpAndSettle();
+    expect(find.text('수락했어요.'), findsOneWidget);
+    expect(find.text('광고주가 결제하면 알려드릴게요.'), findsOneWidget);
   });
 
   testWidgets('ending asks for one of four reasons', (tester) async {

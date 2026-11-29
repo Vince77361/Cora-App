@@ -104,7 +104,7 @@ void main() {
       expect(find.text('대표 게시물'), findsOneWidget);
       expect(find.text('0 / $_max'), findsOneWidget);
       expect(
-        find.text('가게 사장님에게 가장 먼저 보여요. 최대 $_max개, 언제든 바꿀 수 있어요.'),
+        find.text('광고주에게 가장 먼저 보여요. 최대 $_max개, 언제든 바꿀 수 있어요.'),
         findsOneWidget,
       );
       for (final n in ['1', '2', '3']) {
@@ -126,10 +126,7 @@ void main() {
 
   testWidgets('says up to three in the intro and pick rule', (tester) async {
     await _open(tester, FakeFeaturedPostsRepository());
-    expect(
-      find.text('가게 사장님에게 가장 먼저 보여요. 최대 3개, 언제든 바꿀 수 있어요.'),
-      findsOneWidget,
-    );
+    expect(find.text('광고주에게 가장 먼저 보여요. 최대 3개, 언제든 바꿀 수 있어요.'), findsOneWidget);
 
     await tester.tap(find.text('인스타에서 고르기'));
     await tester.pumpAndSettle();

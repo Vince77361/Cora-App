@@ -221,12 +221,12 @@ void main() {
       FakeDiscoveryRepository(campaignCards: [discoveryStore('s1')]),
     );
     await _swipe(tester, '한그릇 라멘', const Offset(300, 0));
-    expect(find.text('지원했어요. 사장님이 고르면 오퍼가 도착해요.'), findsOneWidget);
+    expect(find.text('지원했어요. 광고주가 고르면 오퍼가 도착해요.'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 3));
     await tester.pump();
 
-    expect(find.text('지원했어요. 사장님이 고르면 오퍼가 도착해요.'), findsNothing);
+    expect(find.text('지원했어요. 광고주가 고르면 오퍼가 도착해요.'), findsNothing);
   });
 
   group('store cards', () {
@@ -247,7 +247,7 @@ void main() {
       expect(stores.applied, ['s1']);
       expect(stores.pitches, [null]);
       expect(repo.decisions, isEmpty);
-      expect(find.text('지원했어요. 사장님이 고르면 오퍼가 도착해요.'), findsOneWidget);
+      expect(find.text('지원했어요. 광고주가 고르면 오퍼가 도착해요.'), findsOneWidget);
       expect(find.text('한그릇 라멘'), findsNothing);
     });
 
@@ -262,7 +262,7 @@ void main() {
       expect(find.text('한그릇 라멘'), findsNothing);
       // 지원했다고 말하지 않고 중립 안내 하나만 뜬다.
       expect(find.text('이미 지원한 가게예요.'), findsOneWidget);
-      expect(find.text('지원했어요. 사장님이 고르면 오퍼가 도착해요.'), findsNothing);
+      expect(find.text('지원했어요. 광고주가 고르면 오퍼가 도착해요.'), findsNothing);
       expect(find.byType(DiscoveryToastBanner), findsOneWidget);
     });
 
@@ -673,7 +673,7 @@ void main() {
       await _swipe(tester, '연남 비스트로', const Offset(300, 0));
 
       expect(stores.applied, ['s3']);
-      expect(find.text('지원했어요. 사장님이 고르면 오퍼가 도착해요.'), findsOneWidget);
+      expect(find.text('지원했어요. 광고주가 고르면 오퍼가 도착해요.'), findsOneWidget);
     });
 
     testWidgets('exposes the halves as buttons and the pass button works for '

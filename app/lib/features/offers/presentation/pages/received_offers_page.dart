@@ -44,7 +44,7 @@ class ReceivedOffersPage extends ConsumerWidget {
   static const undo = '되돌리기';
   static const nextOffer = '다음 오퍼 보기';
   static const acceptedTitle = '수락했어요.';
-  static const acceptedBody = '사장님이 결제하면 알려드릴게요.';
+  static const acceptedBody = '광고주가 결제하면 알려드릴게요.';
   static const confirm = '확인';
   static const noNewOffers = '새 오퍼가 없어요.';
   static const noNewOffersDescription = '가게에 지원하면 오퍼가 도착해요.';

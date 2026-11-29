@@ -91,7 +91,7 @@ void main() {
 
     expect(currentPath(tester), AppRoutes.creatorProfileSetup);
     expect(find.text('어떤 이름으로\n활동하나요?'), findsOneWidget);
-    expect(find.text('가게 사장님에게 이 이름으로 보여요.'), findsOneWidget);
+    expect(find.text('광고주에게 이 이름으로 보여요.'), findsOneWidget);
     expect(find.text('활동 이름'), findsOneWidget);
     expect(find.text('활동 지역'), findsOneWidget);
     expect(find.text('구·군 (선택)'), findsOneWidget);

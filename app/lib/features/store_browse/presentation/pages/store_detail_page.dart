@@ -42,13 +42,13 @@ class StoreDetailPage extends ConsumerStatefulWidget {
   static const pitchMaxLength = 100;
   static const counter = '내 방식으로 제안';
   static const apply = '조건 그대로 지원';
-  static const applied = '지원했어요. 사장님이 고르면 오퍼가 도착해요.';
+  static const applied = '지원했어요. 광고주가 고르면 오퍼가 도착해요.';
   static const cancel = '취소';
   static const offered = '오퍼가 도착했어요.';
   static const viewOffer = '오퍼 보기';
 
   /// 캔버스 밖: 열린 제안이 있는데 내 차례가 아닐 때.
-  static const waiting = '사장님의 답을 기다리고 있어요.';
+  static const waiting = '광고주의 답을 기다리고 있어요.';
   static const actionFailed = '처리하지 못했어요. 다시 시도해 주세요.';
   static const loadFailed = '가게를 불러오지 못했어요.';
 
