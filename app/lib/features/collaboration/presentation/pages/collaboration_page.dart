@@ -503,7 +503,7 @@ class _BottomBar extends StatelessWidget {
           return (label: CollaborationPage.checking, onPressed: null);
         }
         final end = co.countingEndsAt;
-        // 제공 혜택만 협업은 집계가 없다: 링크를 낸 뒤에는 사장님 확인이 곧 끝이다.
+        // 제공 혜택만 협업은 집계가 없다: 링크를 낸 뒤에는 광고주 확인이 곧 끝이다.
         if (end == null && co.awaitsDeliveryConfirmation) {
           return (label: waitingOwnerConfirmText, onPressed: null);
         }

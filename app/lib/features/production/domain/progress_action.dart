@@ -7,7 +7,7 @@ enum ProgressAction {
   /// 크리에이터가 기획 가이드를 정한다(→ 13).
   planGuide,
 
-  /// 브랜드가 기획 가이드를 본다(→ 13).
+  /// 광고주가 기획 가이드를 본다(→ 13).
   viewGuide,
 
   /// 크리에이터가 초안을 올린다(→ 14).
@@ -19,7 +19,7 @@ enum ProgressAction {
   /// 크리에이터가 게시 링크를 제출한다(→ 3번의 링크 제출).
   submitLink,
 
-  /// 브랜드가 게시 승인한 판본을 본다(→ 14).
+  /// 광고주가 게시 승인한 판본을 본다(→ 14).
   viewApprovedDraft,
 
   /// 조회 자료와 보상 계산을 확인한다(→ F4).
@@ -38,7 +38,7 @@ enum ProgressAction {
 /// - [evidenceReady]: 조회 자료의 계산이 만들어졌다. `PUBLISHED`에서 [viewBonus]와 함께 참일 때만 F4를 연다.
 /// - [hasRetro]: 이미 회고를 남겼다(`SETTLED`에서 `회고 고치기`).
 ///
-/// 계약 전 단계와 멈춘 협업은 서버가 준 `nextAction`이나 운영팀 안내가 맡으므로 null이다.
+/// 계약 전 단계와 멈춘 협업은 이 상자가 맡지 않으므로 null이다.
 ProgressAction? progressAction(
   CollaborationStage stage,
   CollaborationRole role, {
@@ -95,7 +95,7 @@ ProgressTarget targetOfAction(ProgressAction action) => switch (action) {
 
 /// 진행 단계 [step](1~6) 줄을 눌렀을 때 가는 곳. 가는 곳이 없으면 null이다.
 ///
-/// 4단계 줄은 계약이 체결된 뒤 기획 가이드를, 5단계 줄은 기획 가이드를 브랜드에 보낸 뒤 초안 검토를 연다. 6단계 줄은
+/// 4단계 줄은 계약이 체결된 뒤 기획 가이드를, 5단계 줄은 기획 가이드를 광고주에게 보낸 뒤 초안 검토를 연다. 6단계 줄은
 /// 크리에이터가 게시 승인을 받은 뒤(`APPROVED`)에만 링크 제출을 연다(조회 자료는 그 아래 줄이 연다).
 ProgressTarget? stepTarget(
   CollaborationStage stage,

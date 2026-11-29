@@ -68,7 +68,6 @@ class KeepEntry {
     this.contextLabel = '',
     this.availableFrom,
     this.hopeFee,
-    this.hasContract = false,
     this.canMakeGreeting = true,
     this.nextAction,
   });
@@ -90,7 +89,6 @@ class KeepEntry {
   final DateTime? availableFrom;
   final int? hopeFee;
   final DateTime endedAt;
-  final bool hasContract;
   final String conversationId;
 
   /// 대화방이 닫히지 않았다. false이면 `재협업 메시지 만들기`가 꺼진다.
@@ -116,7 +114,6 @@ class KeepEntry {
         : (availableFrom ?? this.availableFrom),
     hopeFee: clearHopeFee ? null : (hopeFee ?? this.hopeFee),
     endedAt: endedAt,
-    hasContract: hasContract,
     conversationId: conversationId,
     canMakeGreeting: canMakeGreeting,
     nextAction: nextAction,

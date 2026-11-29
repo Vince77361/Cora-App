@@ -114,8 +114,6 @@ class Collaboration {
     required this.steps,
     this.kind = CollaborationKind.storeOffer,
     this.counterpartPhotoUrl,
-    this.title,
-    this.securedAmount,
     this.earnedSoFar,
     this.currentViews,
     this.countingEndsAt,
@@ -148,31 +146,11 @@ class Collaboration {
   /// 수락할 때의 조건 사본. 가게 오퍼에만 있고 브랜드 계약은 null이다.
   final OfferTerms? terms;
 
-  /// 브랜드 계약만: 최신 조건 판본의 제목. 판본이 없으면 null.
-  final String? title;
-
-  /// 브랜드 계약만: 이번 협업의 확보액(원) = 최신 판본의 최대 현금 부담. 크리에이터에게도 내려온다.
-  final int? securedAmount;
-
   /// 가게 오퍼 화면이 읽는 조건. 브랜드 계약에는 없으므로 그 화면에 브랜드 협업이 들어오면 바로 드러나게 던진다.
   OfferTerms get offerTerms =>
       terms ?? (throw StateError('가게 오퍼가 아닌 협업이에요: $id'));
 
   bool get isStoreOffer => kind == CollaborationKind.storeOffer;
-
-  /// 브랜드 계약이 체결됐다(`CONTRACTED` 이후). 멈춘 협업은 계약 뒤에만 생기므로 포함한다. 가게 오퍼는 늘 false다.
-  bool get contractConcluded =>
-      kind == CollaborationKind.other &&
-      switch (stage) {
-        CollaborationStage.contracted ||
-        CollaborationStage.guided ||
-        CollaborationStage.reviewing ||
-        CollaborationStage.approved ||
-        CollaborationStage.published ||
-        CollaborationStage.settled ||
-        CollaborationStage.halted => true,
-        _ => false,
-      };
 
   /// Cora가 보관하는 금액(원). 식사권만 있는 협업은 0이다.
   final int escrowAmount;

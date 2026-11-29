@@ -77,7 +77,6 @@ void main() {
     expect(e.availableFrom, DateTime(2026, 12, 1));
     expect(e.hopeFee, 400000);
     expect(e.endedAt, DateTime.utc(2026, 11, 20, 3));
-    expect(e.hasContract, isTrue);
     expect(e.canMakeGreeting, isTrue);
     expect(e.nextAction, isNull);
   });
@@ -137,7 +136,6 @@ void main() {
     expect(e.hopeFee, isNull);
     expect(e.counterpart.photoUrl, isNull);
     expect(e.canMakeGreeting, isFalse);
-    expect(e.hasContract, isFalse);
   });
 
   test('counterpart kinds and next actions map', () async {

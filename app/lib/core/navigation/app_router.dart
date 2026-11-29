@@ -140,7 +140,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           key: state.pageKey,
         ),
       ),
-      // 하단 메뉴의 `프로필`(브랜드·크리에이터)은 계정·설정 계획이 만든다. 그때까지 보관함과 역할 다시 고르기,
+      // 하단 메뉴의 `프로필`(크리에이터)은 계정·설정 계획이 만든다. 그때까지 보관함과 역할 다시 고르기,
       // 로그아웃이 있는 메뉴다. 보관함(D5)은 사장님의 `내 가게`도 연다. 두 역할이 함께 쓰는 경로라 역할 홈 밖에 있다.
       GoRoute(
         path: AppRoutes.profile,
@@ -152,7 +152,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) =>
             CoraTransitions.push(const KeepListPage(), key: state.pageKey),
       ),
-      // 회고(15). 가게 협업과 브랜드 협업이 함께 쓴다(협업 화면의 `회고 남기기`·`회고 고치기`가 연다).
+      // 회고(15). 가게 협업이 쓴다(협업 화면의 `회고 남기기`·`회고 고치기`가 연다).
       GoRoute(
         path: AppRoutes.collaborationRetrospectivePattern,
         pageBuilder: (context, state) => CoraTransitions.push(

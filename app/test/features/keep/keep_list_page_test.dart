@@ -284,7 +284,6 @@ void main() {
           keepEntry(
             id: 'a',
             name: '다 있는 곳',
-            hasContract: true,
             nextAction: const NextAction(
               kind: NextActionKind.sendOffer,
               targetId: 'creator-7',
@@ -417,7 +416,6 @@ void main() {
       repo: FakeKeepRepository(
         entries: [
           keepEntry(
-            hasContract: true,
             nextAction: const NextAction(
               kind: NextActionKind.sendOffer,
               targetId: 'c',

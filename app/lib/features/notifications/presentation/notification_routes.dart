@@ -70,7 +70,8 @@ String? locationFor(String targetKind, String? targetId, UserRole role) {
       // 서로 관심(05)은 브랜드 캠페인에만 있었고 광고주 통합 1로 없어졌다. 옛 알림은 눌러도 읽음으로만 바뀐다.
       return null;
     case 'CONVERSATION':
-      // 새 메시지·메시지 요청 푸시. 서버는 방 id를 주고, 세 역할 모두 같은 대화방을 연다(요청이면 대화방이 11로 바꿔 연다).
+      // 새 메시지 푸시. 서버는 방 id만 주고 방 종류는 모르므로, 두 역할 모두 같은 대화방을 연다. 통합 2 전까지
+      // 남은 브랜드 방이 열리면 대화방이 닫힌 방으로 보여 글을 보낼 수 없다.
       return id == null ? null : AppRoutes.chat(id);
     case 'WALLET':
       return role == UserRole.creator ? NotificationRoutes.wallet : null;

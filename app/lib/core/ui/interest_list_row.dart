@@ -10,7 +10,7 @@ import 'interest_icons.dart';
 /// 이름 옆 표지.
 enum InterestRowChip { none, mutual, waiting }
 
-/// 저장함의 줄 하나(캔버스 M19G2TabsB `.row`). 사장님 저장함과 브랜드 03의 보낸 제안 탭이 함께 쓴다: 안쪽 위아래 9·좌우 12, 사진 46 원 + 이름(15/500)과 표지 + 설명(12 보조색,
+/// 저장함의 줄 하나(캔버스 M19G2TabsB `.row`). 사장님 저장함(G2)과 크리에이터 03 저장함이 함께 쓴다: 안쪽 위아래 9·좌우 12, 사진 46 원 + 이름(15/500)과 표지 + 설명(12 보조색,
 /// 줄 높이 1.4) + 오른쪽 단추(높이 38, 13/500). 단추가 형광이면 `highlightAction`, 아니면 `surface`다. 줄 전체를 누르면
 /// [onTap], 단추는 따로 [onAction]이다. 사진이 없으면 이름 첫 글자를 사진 바탕 위에 보인다.
 class InterestListRow extends StatelessWidget {

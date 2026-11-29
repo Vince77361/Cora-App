@@ -64,7 +64,7 @@ String deliveryStateLabel(Delivery d) => switch (d.status) {
   DeliveryStatus.disputed => teamCheckingText,
 };
 
-/// 확인 대기인데 협업이 멈춘 경우(납품 이의가 아닌 신고·운영 멈춤)는 사장님을 기다리는 게 아니라 운영이
+/// 확인 대기인데 협업이 멈춘 경우(납품 이의가 아닌 신고·운영 멈춤)는 광고주를 기다리는 게 아니라 운영이
 /// 집계를 보는 중이라, 탭 줄(`activeRowSubtitle`)과 같은 말을 한다. 이의로 멈춘 경우는 그대로 운영팀 문구다.
 String _submitDeliveryLabel(Collaboration c, Delivery d) {
   if (d.status == DeliveryStatus.pending &&
@@ -124,7 +124,7 @@ String activeRowSubtitle(Collaboration c, DateTime now) {
     case CollaborationStage.counting:
       // 집계가 끝나고 자료 확인을 기다리는 중이다(단계는 그대로 집계 중). "N일 남음"이 아니다.
       if (c.awaitsReportConfirmation) return checkingCountText;
-      // 제공 혜택만 협업은 집계가 없어 끝나는 시각도 없다. 사장님 확인이 곧 끝이다.
+      // 제공 혜택만 협업은 집계가 없어 끝나는 시각도 없다. 광고주 확인이 곧 끝이다.
       if (c.awaitsDeliveryConfirmation && _isVoucherOnly(c)) {
         return waitingOwnerConfirmText;
       }

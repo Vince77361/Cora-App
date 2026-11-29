@@ -136,7 +136,6 @@ class ApiKeepRepository implements KeepRepository {
             ),
       hopeFee: m.hopeFee,
       endedAt: m.endedAt,
-      hasContract: m.hasContract,
       canMakeGreeting: m.canMakeGreeting,
       nextAction: nextKind == null
           ? null

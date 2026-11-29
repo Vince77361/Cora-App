@@ -125,7 +125,7 @@ abstract final class AppRoutes {
   /// 크리에이터의 03 보낸 관심 탭. 08의 하트 알림 `보낸 관심`이 연다.
   static const creatorSent = '$creatorInterests?$tabParam=sent';
 
-  /// 나만 보는 회고(15). 정산이 끝난 협업의 `회고 남기기`·`회고 고치기`가 연다(가게 협업과 브랜드 협업 모두).
+  /// 나만 보는 회고(15). 정산이 끝난 협업의 `회고 남기기`·`회고 고치기`가 연다(가게 협업).
   static String collaborationRetrospective(String collaborationId) =>
       '/collaborations/${Uri.encodeComponent(collaborationId)}/retrospective';
 
@@ -133,11 +133,11 @@ abstract final class AppRoutes {
   static const collaborationRetrospectivePattern =
       '/collaborations/:id/retrospective';
 
-  /// 보관함(D5). 끝난 협업과 무산된 상대의 줄이다. 사장님은 `내 가게`의 `보관함`, 브랜드·크리에이터는 프로필 메뉴의
+  /// 보관함(D5). 끝난 협업과 무산된 상대의 줄이다. 사장님은 `내 가게`의 `보관함`, 크리에이터는 프로필 메뉴의
   /// `보관함`이 연다. 스와이프로 저장한 후보를 모은 저장함과는 다른 것이다.
   static const keep = '/keep';
 
-  /// 브랜드·크리에이터 하단 메뉴의 `프로필`이 여는 메뉴(보관함 줄이 있다). 계정·설정 계획이 프로필 화면을 만들면
+  /// 크리에이터 하단 메뉴의 `프로필`이 여는 메뉴(보관함 줄이 있다). 계정·설정 계획이 프로필 화면을 만들면
   /// 이 줄들을 그 화면으로 옮긴다.
   static const profile = '/profile';
 
@@ -230,7 +230,7 @@ abstract final class AppRoutes {
   /// 열 때 `extra`로 넘긴다. 넘기지 않으면 제자리에서 나타난다(진입과 구별할 수 없어서).
   static const stacked = 'stacked';
 
-  /// 이상형 월드컵의 대결과 결과(G3). 사장님과 브랜드의 저장함이 `extra`로 판 정보를 넘겨 연다. 상태가 `extra`에만
+  /// 이상형 월드컵의 대결과 결과(G3). 사장님의 저장함이 `extra`로 판 정보를 넘겨 연다. 상태가 `extra`에만
   /// 있어서 앱을 다시 켠 뒤에는 열 수 없다(첫 화면으로 보낸다).
   static const worldCupMatch = '/world-cup/match';
   static const worldCupResult = '/world-cup/result';

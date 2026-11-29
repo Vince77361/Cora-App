@@ -97,7 +97,7 @@ void main() {
     expect(find.text('cora'), findsOneWidget);
     expect(find.text('어떤 일로\n오셨나요?'), findsOneWidget);
     expect(find.text('고른 역할에 맞는 첫 화면을 보여드려요. 나중에 바꿀 수 있어요.'), findsOneWidget);
-    // 가게와 브랜드는 광고주 카드 한 장이다(2026-11-26 회의). 카드는 둘뿐이다.
+    // 일을 맡기는 쪽은 광고주 카드 한 장이다(2026-11-26 회의). 카드는 둘뿐이다.
     expect(find.byType(CoraSelectCard), findsNWidgets(2));
     expect(find.text('일을 맡기는 쪽'), findsOneWidget);
     expect(find.text('일을 하는 쪽'), findsOneWidget);

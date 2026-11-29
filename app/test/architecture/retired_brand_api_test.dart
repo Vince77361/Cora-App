@@ -32,6 +32,7 @@ const _retiredNames = [
   'TermsVersionModel',
   'KeepCounterpartKind.BRAND',
   'KeepNextActionKind.LIKE_CAMPAIGN',
+  'KeepNextActionKind.LIKE_CREATOR',
   'NewProposalRecipientKind.BRAND',
   // 메시지 요청 묶음. 대화 목록은 방을 `status`로만 거른다.
   'ConversationSection.REQUEST',
@@ -49,6 +50,8 @@ const _retiredNames = [
 ];
 
 /// 이름 앞뒤가 식별자 글자가 아닐 때만 걸린다(`ContentDraftsApi`는 `DraftsApi`에 걸리지 않는다).
+/// 한계: 점이 든 이름은 글자 그대로만 찾는다. Dart 점 줄임(`case .BRAND:`)이나 `?.`(`maxByCommissioner?.brand`)로
+/// 쓰면 걸리지 않으므로, 생성 enum의 브랜드 값은 계속 `_` 기본 갈래로만 받는다.
 RegExp _wordPattern(String name) =>
     RegExp('(?<![A-Za-z0-9_\$])${RegExp.escape(name)}(?![A-Za-z0-9_\$])');
 

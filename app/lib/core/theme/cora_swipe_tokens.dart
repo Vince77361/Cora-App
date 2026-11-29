@@ -31,7 +31,7 @@ abstract final class CoraSwipeTokens {
   static const actionIcon = Color(0xFFFFFFFF);
   static const actionIconShadow = Color(0x8C000000);
 
-  /// 시트(02 넘기기 이유, 보류, 05 서로 관심) 뒤 덮개. 캔버스 Pass의 rgba(15,16,18,0.45)로 두 모드가 같다.
+  /// 시트(02 넘기기 이유, 월드컵 몇 강 고르기) 뒤 덮개. 캔버스 Pass의 rgba(15,16,18,0.45)로 두 모드가 같다.
   static const sheetBarrier = Color(0x730F1012);
 
   /// 08 알림 문구의 다크 그림자 `0 8px 24px rgba(23,24,28,0.16)`.

@@ -147,8 +147,6 @@ class ApiCollaborationRepository implements CollaborationRepository {
         : offerTermsFromWire(
             _offerTermsOf(m.terms!),
           ).withDeliveryDueDate(deliveryDateFromWire(m.terms!.deliveryDueDate)),
-    title: m.title,
-    securedAmount: m.securedAmount,
     escrowAmount: m.escrowAmount,
     steps: [
       for (final s in m.steps)

@@ -91,7 +91,7 @@ class _Role {
   final String button;
 }
 
-// [제안] 캔버스 밖(2026-11-26 회의 반영): 일을 맡기는 쪽(가게·브랜드)을 광고주 카드 한 장으로
+// [제안] 캔버스 밖(2026-11-26 회의 반영): 일을 맡기는 쪽을 광고주 카드 한 장으로
 // 합쳤다. 캔버스 시안에는 카드가 셋이라, 이 카드의 문구는 소유자 확인 뒤 캔버스에 반영한다.
 // 버튼 문구는 눌렀을 때 가는 곳이 가게 입구(`storeEntryPath`)라서 기존 가게 카드의 것을 쓴다.
 // 회의의 임시 문구 "인플루언서"는 앱 전체의 "크리에이터"와 갈려 쓰지 않는다.
@@ -286,8 +286,8 @@ class _ContentState extends ConsumerState<_Content> {
     final after = ref.read(roleSelectViewModelProvider).value;
     // 저장에 성공했을 때만 홈으로 간다(실패하면 saveFailed가 켜져 있다).
     if (after == null || after.saveFailed || after.saving) return;
-    // 저장한 뒤의 내 역할로 간다. 기존 브랜드 계정이 광고주 카드를 그대로 저장하면 역할이
-    // BRAND로 남아 브랜드 홈으로 가고, 그 밖에는 방금 고른 카드의 역할과 같다.
+    // 저장한 뒤의 내 역할로 간다. 서버의 옛 `BRAND`는 앱이 역할 없음으로 읽어 이 화면에 오고,
+    // 광고주 카드를 저장하면 `STORE`가 저장되므로 늘 방금 고른 카드의 역할과 같다.
     context.go(
       AppRoutes.withFromRoleSelect(
         roleHomePath(after.me.role ?? after.selected),
