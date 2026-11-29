@@ -57,6 +57,18 @@
       "file": "images/unused-illustration-portrait-grey-knit.png",
       "description": "회색 니트를 입은 사람 정면 일러스트. 받아 둔 artifact 화면 어디에서도 쓰이지 않아요",
       "usedIn": []
+    },
+    {
+      "assetId": null,
+      "file": "images/creator-soup.collector-1.jpg",
+      "description": "여러 가지 국물 요리(국밥, 칼국수, 순두부)를 위에서 본 사진 (국물 수집가 프로필, 2026-11-29 소유자가 준 사진)",
+      "usedIn": []
+    },
+    {
+      "assetId": null,
+      "file": "images/creator-alley.gourmet-1.jpg",
+      "description": "저녁 무렵 작은 식당들이 불을 켠 좁은 골목 (골목 미식회 프로필, 2026-11-29 소유자가 준 사진)",
+      "usedIn": []
     }
   ],
   "creators": [
@@ -127,7 +139,7 @@
       "followers": "2.3만",
       "fields": [],
       "joined": false,
-      "avatarImage": null,
+      "avatarImage": "images/creator-soup.collector-1.jpg",
       "directoryNote": "1일 전 업데이트",
       "source": ["NDirectory.dc.html", "NStoreHome.dc.html"]
     },
@@ -138,7 +150,7 @@
       "followers": "8,900",
       "fields": [],
       "joined": false,
-      "avatarImage": null,
+      "avatarImage": "images/creator-alley.gourmet-1.jpg",
       "directoryNote": "6일 전 업데이트",
       "source": ["NDirectory.dc.html"]
     }
