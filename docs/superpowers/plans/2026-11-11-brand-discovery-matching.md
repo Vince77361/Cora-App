@@ -1,5 +1,7 @@
 # 브랜드 탐색·매칭과 협업 원칙 Implementation Plan
 
+**2026-11-26 광고주 통합으로 대체됨. 기록으로만 둔다** (`docs/superpowers/specs/2026-11-26-advertiser-merge-design.md`)
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ] **Step N**`) syntax for tracking.
 
 **Goal:** 크리에이터가 협업 원칙을 정하고, 브랜드가 캠페인을 만들고, 양쪽이 카드를 넘겨 서로 관심이 닿으면 협업과 조건 버전 1이 만들어져 "이 판본 수락"(옛 "이 조건으로 협의")을 누를 수 있는 데까지를 만든다. 2026-11-12 개정으로 둘러보기, 넘김 되돌리기, 후보 비교표, 브랜드의 제안(F1·F2를 열어 돈과 혜택을 정함), 캠페인 예산이 더해졌다.

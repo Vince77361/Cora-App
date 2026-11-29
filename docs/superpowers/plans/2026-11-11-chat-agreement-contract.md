@@ -1,5 +1,7 @@
 # 대화·조건 합의·계약 Implementation Plan
 
+(2026-11-26, 광고주 통합, `docs/superpowers/specs/2026-11-26-advertiser-merge-design.md`) **계약·조건 버전·메시지 요청 부분은 대체됨.** 대화(방·메시지·차단·신고) 부분은 유효
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ] **Step N**`) syntax for tracking.
 
 **Goal:** 협업마다 대화방이 열려 당사자 둘이 글과 콘텐츠 카드를 주고받고, 브랜드 계약은 조건을 버전으로 고쳐 가며 합의한 뒤 크리에이터 동의 → 브랜드 동의와 결제로 계약을 맺고, 게시 링크 제출 뒤 정확히 N일째에 제작비 전액을(성과 추가가 있으면 조회 자료가 확인된 뒤 제작비와 성과 추가 지급액을) 지급하는 데까지를 만든다. 가게 흐름 개정 계획이 만든 F3·F4·F8과 F1의 보상 편집 위젯을 브랜드 계약의 조건 버전에 연결한다(F1 → F2로 돈과 혜택만 바꾸는 길은 4번 계획이 만든다).

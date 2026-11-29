@@ -1,5 +1,7 @@
 # 제작·검토·회고 Implementation Plan
 
+(2026-11-26, 광고주 통합, `docs/superpowers/specs/2026-11-26-advertiser-merge-design.md`) **가이드·초안 검토는 휴면**(M9, 뒤의 '초안 검토 받기' 계획). 회고·보관함은 유효(브랜드 줄 제외)
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ] **Step N**`) syntax for tracking.
 
 **Goal:** 계약된 브랜드 협업에서 크리에이터가 기획 방향을 나만 보는 초안으로 정리하다가 브랜드에 검토를 요청하고, 초안을 비공개로 올려 브랜드와 위치별 댓글로 검토하고, 양쪽이 광고 표시를 확인한 뒤 브랜드가 파일 번호가 붙은 그 판본의 게시를 승인하게 한다. 협업이 끝나면 두 종류 모두 양쪽 보관함에 줄이 생기고, 정산이 끝난 협업에는 나만 보는 회고를 남겨 새 제안(F1)으로 잇는다.
