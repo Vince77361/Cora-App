@@ -4,7 +4,7 @@ import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_production_tokens.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../domain/draft_comment.dart';
-import '../../../negotiation/presentation/widgets/canvas_text.dart';
+import '../../../../core/ui/canvas_text.dart';
 import '../production_text.dart';
 
 /// 댓글 목록(캔버스 `ul`, 좌우 12): 위치 글자와 내용이 한 줄에 놓이고, 고른 줄은 연한 라임 바탕이다.

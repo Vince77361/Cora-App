@@ -21,8 +21,6 @@ import '../../features/discovery/presentation/pages/creator_discovery_page.dart'
 import '../../features/keep/presentation/pages/keep_list_page.dart';
 import '../../features/keep/presentation/pages/profile_menu_page.dart';
 import '../../features/retrospective/presentation/pages/retrospective_page.dart';
-import '../../features/negotiation/presentation/pages/contract_page.dart';
-import '../../features/negotiation/presentation/pages/draft_terms_page.dart';
 import '../../features/production/presentation/draft_arrival.dart';
 import '../../features/production/presentation/pages/draft_review_page.dart';
 import '../../features/production/presentation/pages/draft_upload_page.dart';
@@ -166,17 +164,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           key: state.pageKey,
         ),
       ),
-      // 조건 협의(06). 브랜드와 크리에이터가 함께 쓴다(알림과 05, 07이 연다). 07에서 열면 `extra`로 알려 준다.
-      GoRoute(
-        path: AppRoutes.collaborationTermsPattern,
-        pageBuilder: (context, state) => CoraTransitions.push(
-          DraftTermsPage(
-            collaborationId: state.pathParameters['id']!,
-            fromProgress: state.extra == AppRoutes.fromProgress,
-          ),
-          key: state.pageKey,
-        ),
-      ),
       // 기획 가이드(13). 브랜드와 크리에이터가 함께 쓴다(07과 알림이 연다).
       GoRoute(
         path: AppRoutes.collaborationGuidePattern,
@@ -260,14 +247,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             // 보관함의 `재협업 메시지 만들기`가 인사 글을 `extra`로 넘긴다. 입력란에 넣을 뿐 보내지 않는다.
             prefill: state.extra is String ? state.extra! as String : null,
           ),
-          key: state.pageKey,
-        ),
-      ),
-      // 협업 계약(D4). 12의 `계약하러 가기`와 07의 `계약서 확인하고 동의하기`가 연다.
-      GoRoute(
-        path: AppRoutes.collaborationContractPattern,
-        pageBuilder: (context, state) => CoraTransitions.push(
-          ContractPage(collaborationId: state.pathParameters['id']!),
           key: state.pageKey,
         ),
       ),

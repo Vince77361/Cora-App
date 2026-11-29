@@ -10,7 +10,7 @@ import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../../core/ui/cora_step_header.dart' show CoraBackButton;
-import '../../../negotiation/presentation/widgets/canvas_text.dart';
+import '../../../../core/ui/canvas_text.dart';
 import '../production_text.dart';
 import '../viewmodels/production_guide_view_model.dart';
 import '../widgets/guide_columns.dart';
@@ -29,7 +29,8 @@ class ProductionGuidePage extends ConsumerWidget {
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go(AppRoutes.collaborationProgress(collaborationId));
+      // 협업 진행 화면(07)은 광고주 통합으로 지웠다. 돌아갈 곳이 없으면 시작 화면이다.
+      context.go(AppRoutes.splash);
     }
   }
 

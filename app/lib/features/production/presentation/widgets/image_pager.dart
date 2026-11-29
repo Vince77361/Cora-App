@@ -4,7 +4,7 @@ import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_production_tokens.dart';
 import '../../../../core/ui/cora_network_photo.dart';
 import '../../domain/draft_comment.dart';
-import '../../../negotiation/presentation/widgets/canvas_text.dart';
+import '../../../../core/ui/canvas_text.dart';
 import 'comment_list.dart';
 import 'draft_video_player.dart';
 

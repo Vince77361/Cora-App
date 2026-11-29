@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
-import '../../../negotiation/presentation/widgets/canvas_text.dart';
+import '../../../../core/ui/canvas_text.dart';
 
 /// 13의 두 열 표(Guide `grid-template-columns: repeat(2, 1fr)`, 간격 8). 위 머리 한 줄과 같은 번호의 두 칸이
 /// 한 줄이다(칸 높이가 같다). 왼쪽 머리는 보조색, 오른쪽 머리는 본문색이다. 열 길이가 다르면 짧은 쪽의 칸을

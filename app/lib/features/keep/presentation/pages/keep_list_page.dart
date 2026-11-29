@@ -10,7 +10,7 @@ import '../../../../core/ui/cora_network_photo.dart';
 import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_state_view.dart';
-import '../../../negotiation/presentation/widgets/canvas_text.dart';
+import '../../../../core/ui/canvas_text.dart';
 import '../../domain/keep_entry.dart';
 import '../keep_text.dart';
 import '../proposal_launcher.dart';

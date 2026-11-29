@@ -10,7 +10,7 @@ import '../../../../core/time/kst.dart';
 import '../../../../core/ui/cora_field_box.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
-import '../../../negotiation/presentation/widgets/canvas_text.dart';
+import '../../../../core/ui/canvas_text.dart';
 import '../../../offer_terms/presentation/widgets/offer_sheet_frame.dart';
 import '../../domain/keep_entry.dart';
 import '../keep_text.dart';

@@ -299,6 +299,55 @@ void main() {
   });
 
   testWidgets(
+    'has no collaboration terms, agreement, contract or progress route',
+    (tester) async {
+      await pumpCoraApp(tester, auth: FakeAuthRepository());
+      final paths = _paths(routerOf(tester).configuration.routes);
+      // 조건 협의(06)·조건 합의(12)·조건 수정 제안(05)·계약(D4)·브랜드 진행(07)은 광고주 통합으로 지웠다.
+      final removed = RegExp(
+        r'^/collaborations/:id/(terms|agreement|contract|progress)(/|$)',
+      );
+      expect(paths.where(removed.hasMatch), isEmpty);
+    },
+  );
+
+  testWidgets(
+    'opening a removed collaboration negotiation path lands on the role entry',
+    (tester) async {
+      usePhone(tester);
+      await pumpCoraApp(
+        tester,
+        auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
+        me: FakeMeRepository(role: UserRole.creator),
+        overrides: [
+          roleEntryResolverProvider.overrideWithValue(
+            (ref, role) async => AppRoutes.creatorProfileSetup,
+          ),
+        ],
+      );
+
+      // 옛 알림이나 앱을 다시 켰을 때 남은 위치. 경로는 상수가 지워져도 남도록 글자로 쓴다.
+      for (final path in [
+        '/collaborations/c1/terms',
+        '/collaborations/c1/terms/propose',
+        '/collaborations/c1/agreement',
+        '/collaborations/c1/contract',
+        '/collaborations/c1/progress',
+      ]) {
+        routerOf(tester).go(path);
+        await tester.pumpAndSettle();
+
+        expect(
+          currentPath(tester),
+          AppRoutes.creatorProfileSetup,
+          reason: path,
+        );
+        expect(tester.takeException(), isNull, reason: path);
+      }
+    },
+  );
+
+  testWidgets(
     'opening /brand/interests lands on the role entry instead of a dead screen',
     (tester) async {
       usePhone(tester);
@@ -771,7 +820,6 @@ void main() {
           '/keep',
           '/collaborations/:id/retrospective',
           '/creator/interests',
-          '/collaborations/:id/terms',
         ]),
       );
     });

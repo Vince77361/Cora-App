@@ -79,9 +79,8 @@ Future<ReviewRig> pumpReview(
             DraftReviewPage(draftId: state.pathParameters['draftId']!),
       ),
       GoRoute(
-        path: '/collaborations/:id/progress',
-        builder: (context, state) =>
-            const Scaffold(body: Text('progress-page')),
+        path: '/',
+        builder: (context, state) => const Scaffold(body: Text('splash-page')),
       ),
       GoRoute(
         path: '/creator/collaborations/:id/submit',

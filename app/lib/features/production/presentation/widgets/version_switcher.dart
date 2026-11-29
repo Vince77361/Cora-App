@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../domain/draft_overview.dart';
-import '../../../negotiation/presentation/widgets/canvas_text.dart';
+import '../../../../core/ui/canvas_text.dart';
 import '../production_text.dart';
 
 /// 머리 오른쪽 위의 판본 고르기(`v2 ▾`). 누르면 `v1` `v2`… 목록이 올라온다. 지난 판본은 읽기만 한다.

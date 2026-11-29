@@ -189,13 +189,14 @@ void main() {
   });
 
   testWidgets('leaving a notification entry with nothing to go back to opens '
-      'the collaboration progress', (tester) async {
+      'the splash', (tester) async {
     await pumpReview(tester, path: '/drafts/draft-2');
 
     await tester.tap(find.bySemanticsLabel('뒤로'));
     await tester.pumpAndSettle();
 
-    expect(find.text('progress-page'), findsOneWidget);
+    // 협업 진행 화면(07)은 광고주 통합으로 지웠다.
+    expect(find.text('splash-page'), findsOneWidget);
   });
 
   test(

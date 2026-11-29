@@ -11,7 +11,7 @@ import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../collaboration/domain/collaboration.dart';
-import '../../../negotiation/presentation/widgets/canvas_text.dart';
+import '../../../../core/ui/canvas_text.dart';
 import '../../domain/draft_comment.dart';
 import '../../domain/draft_overview.dart';
 import '../../domain/draft_version.dart';
@@ -47,13 +47,10 @@ class DraftReviewPage extends ConsumerWidget {
   DraftReviewArgs get _args =>
       DraftReviewArgs(collaborationId: collaborationId, draftId: draftId);
 
-  /// 돌아갈 곳이 없으면(알림으로 바로 열었을 때) 이 초안의 협업 진행 화면으로 간다. 협업 id는 인자에 있거나, 알림
-  /// 진입이면 판본이 알려 준 값([collabId])이다. 아직 모르면 시작 화면이다.
-  void _leave(BuildContext context, String? collabId) {
+  /// 돌아갈 곳이 없으면(알림으로 바로 열었을 때) 시작 화면으로 간다. 협업 진행 화면(07)은 광고주 통합으로 지웠다.
+  void _leave(BuildContext context) {
     if (context.canPop()) {
       context.pop();
-    } else if (collabId != null) {
-      context.go(AppRoutes.collaborationProgress(collabId));
     } else {
       context.go(AppRoutes.splash);
     }
@@ -86,7 +83,7 @@ class DraftReviewPage extends ConsumerWidget {
           children: [
             CoraPageHeader(
               title: title,
-              onBack: () => _leave(context, collabId),
+              onBack: () => _leave(context),
               trailing:
                   overview != null &&
                       overview.versions.length > 1 &&

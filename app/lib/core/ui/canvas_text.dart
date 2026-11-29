@@ -1,6 +1,6 @@
 import 'package:flutter/painting.dart';
 
-import '../../../../core/theme/cora_text_styles.dart';
+import '../theme/cora_text_styles.dart';
 
 /// 캔버스 `font-size`·`font-weight`·`letter-spacing`(em)을 글자 모양으로 옮긴다(06·07). 줄 높이를 안 적은
 /// 곳은 CSS `normal`(1.448)이다.

@@ -125,48 +125,6 @@ abstract final class AppRoutes {
   /// 크리에이터의 03 보낸 관심 탭. 08의 하트 알림 `보낸 관심`이 연다.
   static const creatorSent = '$creatorInterests?$tabParam=sent';
 
-  /// 조건 협의(06). 브랜드와 크리에이터 모두 협업 [collaborationId]의 최신 조건 판본을 여기서 본다.
-  static String collaborationTerms(String collaborationId) =>
-      '/collaborations/${Uri.encodeComponent(collaborationId)}/terms';
-
-  /// [collaborationTerms]의 라우트 패턴.
-  static const collaborationTermsPattern = '/collaborations/:id/terms';
-
-  /// 조건 합의(12). 대화방 머리의 조건 요약이 연다(5번 계획 Task 12가 채운다).
-  static String collaborationAgreement(String collaborationId) =>
-      '/collaborations/${Uri.encodeComponent(collaborationId)}/agreement';
-
-  /// [collaborationAgreement]의 라우트 패턴.
-  static const collaborationAgreementPattern = '/collaborations/:id/agreement';
-
-  /// 조건 수정 제안(Task 12). 대화방의 더하기 메뉴 `조건 수정 제안`이 연다.
-  static String collaborationTermsPropose(String collaborationId) =>
-      '${collaborationTerms(collaborationId)}/propose';
-
-  /// [collaborationTermsPropose]의 라우트 패턴.
-  static const collaborationTermsProposePattern =
-      '/collaborations/:id/terms/propose';
-
-  /// 12에서 수정 제안을 열 때 `extra`로 넘긴다. 보낸 뒤 12를 새로 쌓지 않고 12로 돌아간다.
-  static const fromAgreement = 'fromAgreement';
-
-  /// 협업 계약(D4). 12의 `계약서 미리 보기`·`계약하러 가기`·`계약서 보기`가 연다(5번 계획 Task 13이 채운다).
-  static String collaborationContract(String collaborationId) =>
-      '/collaborations/${Uri.encodeComponent(collaborationId)}/contract';
-
-  /// [collaborationContract]의 라우트 패턴.
-  static const collaborationContractPattern = '/collaborations/:id/contract';
-
-  /// 07에서 06을 열 때 `extra`로 넘긴다. 06에서 수락하면 07을 새로 쌓지 않고 07로 돌아간다.
-  static const fromProgress = 'fromProgress';
-
-  /// 진행 단계(07). 브랜드와 크리에이터 모두 브랜드 협업 [collaborationId]의 여섯 단계를 여기서 본다.
-  static String collaborationProgress(String collaborationId) =>
-      '/collaborations/${Uri.encodeComponent(collaborationId)}/progress';
-
-  /// [collaborationProgress]의 라우트 패턴.
-  static const collaborationProgressPattern = '/collaborations/:id/progress';
-
   /// 기획 가이드(13). 브랜드와 크리에이터 모두 브랜드 협업 [collaborationId]의 기획 방향을 여기서 본다(크리에이터는
   /// 고치고, 브랜드는 읽기 전용). 07의 `지금 할 일` 상자·4단계 줄과 알림이 연다.
   static String collaborationGuide(String collaborationId) =>

@@ -43,8 +43,6 @@ import 'features/store_interests/data/api_store_interests_repository.dart';
 import 'features/store_interests/domain/store_interests_repository.dart';
 import 'features/interests/data/api_creator_interests_repository.dart';
 import 'features/interests/domain/creator_interests_repository.dart';
-import 'features/negotiation/data/api_negotiation_repository.dart';
-import 'features/negotiation/domain/negotiation_repository.dart';
 import 'features/production/data/api_production_repository.dart';
 import 'features/production/data/image_picker_draft_media_picker.dart';
 import 'features/production/data/supabase_resumable_draft_uploader.dart';
@@ -213,9 +211,6 @@ Future<void> main() async {
         ),
         collaborationRepositoryProvider.overrideWith(
           (ref) => ApiCollaborationRepository(ref.watch(apiClientProvider)),
-        ),
-        negotiationRepositoryProvider.overrideWith(
-          (ref) => ApiNegotiationRepository(ref.watch(apiClientProvider)),
         ),
         productionRepositoryProvider.overrideWith(
           (ref) => ApiProductionRepository(ref.watch(apiClientProvider)),

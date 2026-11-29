@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_production_tokens.dart';
 import '../../domain/draft_comment.dart';
-import '../../../negotiation/presentation/widgets/canvas_text.dart';
+import '../../../../core/ui/canvas_text.dart';
 import '../production_text.dart';
 import 'comment_list.dart';
 import 'comment_scrubber.dart';

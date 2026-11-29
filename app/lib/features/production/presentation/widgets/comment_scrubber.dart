@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/cora_colors.dart';
-import '../../../negotiation/presentation/widgets/canvas_text.dart';
+import '../../../../core/ui/canvas_text.dart';
 import '../production_text.dart';
 
 /// 재생 막대 위의 댓글 표시 하나. 같은 초에 댓글이 여럿이면 한 점과 수([count])다.

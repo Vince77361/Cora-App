@@ -97,11 +97,6 @@ Future<KeepEnv> pumpKeep(
           prefill: state.extra is String ? state.extra! as String : null,
         ),
       ),
-      GoRoute(
-        path: AppRoutes.collaborationContractPattern,
-        builder: (context, state) =>
-            Scaffold(body: Text('contract ${state.pathParameters['id']}')),
-      ),
     ],
   );
   addTearDown(router.dispose);

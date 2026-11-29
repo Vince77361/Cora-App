@@ -4,7 +4,7 @@ import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/ui/cora_network_photo.dart';
 import '../../domain/draft_comment.dart';
-import '../../../negotiation/presentation/widgets/canvas_text.dart';
+import '../../../../core/ui/canvas_text.dart';
 import 'comment_list.dart';
 
 /// 블로그 편의 검토 화면(캔버스 밖): 글 본문과 사진을 보고, 댓글을 본문 전체나 고른 사진에 남긴다. `본문 전체`를 누르면

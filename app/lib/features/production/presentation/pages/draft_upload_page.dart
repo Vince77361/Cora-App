@@ -11,7 +11,7 @@ import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_state_view.dart';
-import '../../../negotiation/presentation/widgets/canvas_text.dart';
+import '../../../../core/ui/canvas_text.dart';
 import '../../domain/draft_media_picker.dart';
 import '../../domain/draft_overview.dart';
 import '../draft_arrival.dart';

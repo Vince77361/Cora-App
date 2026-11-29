@@ -18,7 +18,7 @@ import '../../../keep/presentation/keep_text.dart';
 import '../../../keep/presentation/proposal_launcher.dart';
 import '../../../keep/presentation/widgets/keep_toast.dart';
 import '../../../keep/presentation/widgets/value_sheets.dart';
-import '../../../negotiation/presentation/widgets/canvas_text.dart';
+import '../../../../core/ui/canvas_text.dart';
 import '../../../offer_terms/presentation/offer_terms_text.dart' show won;
 import '../../domain/retro_chip.dart';
 import '../../domain/retrospective.dart';

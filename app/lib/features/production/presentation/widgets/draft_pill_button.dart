@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/ui/cora_pressable.dart';
-import '../../../negotiation/presentation/widgets/canvas_text.dart';
+import '../../../../core/ui/canvas_text.dart';
 
 /// 알약 버튼(캔버스 14의 `height: 56`, 13의 `54`, 글자 15~16). [onTap]이 null이면 꺼진 버튼이다. 큰 글자에서도
 /// 한 줄에 맞게 글자를 줄인다.

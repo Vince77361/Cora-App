@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
-import '../../../negotiation/presentation/widgets/canvas_text.dart';
+import '../../../../core/ui/canvas_text.dart';
 import '../production_text.dart';
 
 /// 댓글 입력줄(캔버스: 높이 50, 안쪽 0 6 0 16, 알약, `surface` 바탕, 40 크기 라임 보내기 버튼). 300자를 넘기면 보내기가

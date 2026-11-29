@@ -513,15 +513,15 @@ void main() {
     expect(find.text('초안 v2를 올렸어요. 브랜드에게 알렸어요.'), findsOneWidget);
   });
 
-  testWidgets(
-    'the back button returns to the progress page when nothing is below',
-    (tester) async {
-      await pumpReview(tester);
-      await tester.tap(find.bySemanticsLabel('뒤로'));
-      await tester.pumpAndSettle();
-      expect(find.text('progress-page'), findsOneWidget);
-    },
-  );
+  testWidgets('the back button returns to the splash when nothing is below', (
+    tester,
+  ) async {
+    await pumpReview(tester);
+    await tester.tap(find.bySemanticsLabel('뒤로'));
+    await tester.pumpAndSettle();
+    // 협업 진행 화면(07)은 광고주 통합으로 지웠다.
+    expect(find.text('splash-page'), findsOneWidget);
+  });
 
   testWidgets('does not overflow at 1.3x text scale in light and dark', (
     tester,

@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_production_tokens.dart';
 import '../../../../core/theme/cora_shapes.dart';
-import '../../../negotiation/presentation/widgets/canvas_text.dart';
+import '../../../../core/ui/canvas_text.dart';
 import '../production_text.dart';
 import '../viewmodels/production_guide_view_model.dart';
 
