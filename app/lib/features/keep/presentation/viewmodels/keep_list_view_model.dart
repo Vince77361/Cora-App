@@ -1,9 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
 import '../../../auth/domain/current_user_provider.dart';
-import '../../../discovery/domain/discovery_repository.dart';
-import '../../../discovery/domain/discovery_target.dart';
 import '../../../onboarding/domain/user_role.dart';
 import '../../../onboarding/presentation/viewmodels/me_view_model.dart';
 import '../../../store_browse/domain/store_browse_repository.dart';
@@ -113,8 +110,8 @@ class KeepListViewModel extends AsyncNotifier<KeepListState> {
     }
   }
 
-  /// 서버를 바로 부르는 다음 걸음(`지원하기`, 캠페인에 `관심 보내기`). 결과 문구를 돌려준다. 성공하면 줄을 다시 읽어
-  /// 그 걸음이 사라지게 한다. 오퍼 보내기와 크리에이터에게 보내는 관심은 제안 화면을 여는 길이라 여기서 하지 않는다.
+  /// 서버를 바로 부르는 다음 걸음(`지원하기`). 결과 문구를 돌려준다. 성공하면 줄을 다시 읽어 그 걸음이 사라지게
+  /// 한다. 오퍼 보내기는 제안 화면을 여는 길이라 여기서 하지 않는다.
   Future<String> sendNextAction(KeepEntry entry) async {
     final action = entry.nextAction;
     final s = state.value;
@@ -128,16 +125,7 @@ class KeepListViewModel extends AsyncNotifier<KeepListState> {
           await ref.read(storeBrowseRepositoryProvider).apply(action.targetId);
           if (ref.mounted) ref.invalidateSelf();
           return KeepTexts.applied;
-        case NextActionKind.likeCampaign:
-          await ref
-              .read(discoveryRepositoryProvider)
-              .decide(
-                DiscoveryTarget.campaign(action.targetId),
-                SwipeOutcome.like,
-              );
-          if (ref.mounted) ref.invalidateSelf();
-          return KeepTexts.likeSent;
-        case NextActionKind.sendOffer || NextActionKind.likeCreator:
+        case NextActionKind.sendOffer:
           return KeepTexts.nextActionFailed;
       }
     } catch (_) {

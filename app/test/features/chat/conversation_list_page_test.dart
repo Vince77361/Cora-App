@@ -22,30 +22,6 @@ Finder _nav(String label) =>
 void main() {
   setUpAll(loadAppFonts);
 
-  testWidgets('groups message requests above the conversations', (
-    tester,
-  ) async {
-    final chat = FakeChatRepository(
-      list: [
-        requestSummary('r1', name: '모아 스튜디오'),
-        summary('c1', name: '한그릇 라멘', preview: '내일 뵐게요'),
-      ],
-    );
-    await pumpChatApp(tester, chat: chat);
-    await openChatTab(tester);
-
-    expect(topPath(tester), AppRoutes.chats);
-    expect(find.byType(ConversationListPage), findsOneWidget);
-    expect(find.text('대화'), findsWidgets);
-    expect(find.text('메시지 요청 1'), findsOneWidget);
-    final request = tester.getTopLeft(find.textContaining('모아 스튜디오').first).dy;
-    final conversation = tester
-        .getTopLeft(find.textContaining('한그릇 라멘').first)
-        .dy;
-    expect(request, lessThan(conversation));
-    expect(find.text('내일 뵐게요'), findsOneWidget);
-  });
-
   testWidgets('shows the time, the context tail and the unread count', (
     tester,
   ) async {
@@ -125,23 +101,18 @@ void main() {
     },
   );
 
-  testWidgets('tells the requester that the request waits or was declined', (
-    tester,
-  ) async {
+  testWidgets('tells that a closed room has ended', (tester) async {
     final chat = FakeChatRepository(
       list: [
-        summary('c1', status: ConversationStatus.requested),
-        summary('c2', name: '다른 가게', status: ConversationStatus.declined),
+        summary('c1', preview: '열린 방'),
         summary('c3', name: '닫힌 방', status: ConversationStatus.closed),
       ],
     );
     await pumpChatApp(tester, chat: chat);
     await openChatTab(tester);
 
-    // 내가 보낸 요청은 묶음이 아니라 일반 줄이다.
     expect(find.textContaining('메시지 요청'), findsNothing);
-    expect(find.text('수락을 기다리고 있어요'), findsOneWidget);
-    expect(find.text('대화가 열리지 않았어요.'), findsOneWidget);
+    expect(find.text('열린 방'), findsOneWidget);
     expect(find.text('대화가 종료됐어요.'), findsOneWidget);
   });
 
@@ -220,33 +191,17 @@ void main() {
     expect(find.text('대화를 불러오지 못했어요'), findsNothing);
   });
 
-  testWidgets('a conversation row opens the room and a request opens 11', (
-    tester,
-  ) async {
-    final chat = FakeChatRepository(
-      list: [
-        requestSummary('r1'),
-        summary('c1', name: '한그릇 라멘'),
-      ],
-      details: {'r1': requestDetail('r1')},
-    );
+  testWidgets('a conversation row opens the room', (tester) async {
+    final chat = FakeChatRepository(list: [summary('c1', name: '한그릇 라멘')]);
     await pumpChatApp(tester, chat: chat);
     await openChatTab(tester);
 
     await tester.tap(find.textContaining('한그릇 라멘'));
     await tester.pumpAndSettle();
     expect(topPath(tester), AppRoutes.chat('c1'));
-
-    routerOf(tester).pop();
-    await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('모아 스튜디오').first);
-    await tester.pumpAndSettle();
-    expect(topPath(tester), AppRoutes.chatRequest('r1'));
   });
 
-  testWidgets('the chat tab is live for store, brand and creator', (
-    tester,
-  ) async {
+  testWidgets('the chat tab is live for store and creator', (tester) async {
     for (final role in UserRole.values) {
       // 역할마다 새 앱이다(같은 자리의 ProviderScope는 override 개수를 바꿀 수 없다).
       await tester.pumpWidget(const SizedBox());
@@ -281,10 +236,11 @@ void main() {
   testWidgets('does not overflow at 1.3x text scale', (tester) async {
     final chat = FakeChatRepository(
       list: [
-        requestSummary(
+        summary(
           'r1',
           name: '아주 긴 이름의 스튜디오 이름이 계속 이어집니다',
           preview: '아주 긴 첫 메시지가 한 줄에 다 들어가지 않을 만큼 길게 이어집니다. 정말로 길어요.',
+          unread: 1,
         ),
         summary(
           'c1',

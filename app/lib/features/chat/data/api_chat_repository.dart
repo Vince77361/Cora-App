@@ -23,7 +23,10 @@ class ApiChatRepository implements ChatRepository {
   Future<List<ConversationSummary>> fetchList() => _guard(() async {
     final rows = await _conversations.listConversations();
     if (rows == null) throw const ChatFailure.failed();
-    return [for (final m in rows) conversationSummaryFromWire(m)];
+    return [
+      for (final m in rows)
+        if (isListedConversation(m)) conversationSummaryFromWire(m),
+    ];
   });
 
   @override
@@ -95,17 +98,6 @@ class ApiChatRepository implements ChatRepository {
       ),
     ),
   );
-
-  @override
-  Future<ConversationDetail> acceptRequest(String id) => _guard(() async {
-    final m = await _conversations.acceptMessageRequest(id);
-    if (m == null) throw const ChatFailure.failed();
-    return conversationDetailFromWire(m);
-  });
-
-  @override
-  Future<void> declineRequest(String id) =>
-      _guard(() => _conversations.declineMessageRequest(id));
 
   static Future<T> _guard<T>(Future<T> Function() call) async {
     try {

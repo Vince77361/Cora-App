@@ -53,14 +53,12 @@ String retroChipLabel(RetroChip chip, {required bool storeOwner}) =>
 /// 회고 맨 아래 질문. 상대가 가게면 `이 가게와`, 크리에이터면 `이 크리에이터와`다.
 String wantAgainQuestion(CounterpartKind counterpart) => switch (counterpart) {
   CounterpartKind.store => '이 가게와 다시 만날래요?',
-  CounterpartKind.brand => '이 브랜드와 다시 만날래요?',
   CounterpartKind.creator => '이 크리에이터와 다시 만날래요?',
 };
 
 /// 줄 아래 다음 걸음 버튼의 글자.
 String nextActionLabel(NextAction action) => switch (action.kind) {
   NextActionKind.sendOffer => '오퍼 보내기',
-  NextActionKind.likeCreator || NextActionKind.likeCampaign => '관심 보내기',
   NextActionKind.applyStore => '지원하기',
 };
 
@@ -90,7 +88,6 @@ abstract final class KeepTexts {
   static const greetingFailed = '메시지를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.';
   static const emptyTitle = '아직 보관한 상대가 없어요. 협업이 끝나면 여기에 모여요.';
   static const loadFailed = '보관함을 불러오지 못했어요';
-  static const likeSent = '관심을 보냈어요. 상대도 고르면 알려드려요.';
   static const applied = '지원했어요. 사장님이 고르면 오퍼가 도착해요.';
   static const nextActionFailed = '처리하지 못했어요. 다시 시도해 주세요.';
   static const editFailed = '저장하지 못했어요. 다시 시도해 주세요.';

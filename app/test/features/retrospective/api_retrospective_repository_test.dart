@@ -191,7 +191,6 @@ void main() {
     expect(r.newProposal!.screen, NewProposalScreen.f1);
     expect(r.newProposal!.recipientKind, CounterpartKind.creator);
     expect(r.newProposal!.recipientId, 'cr-1');
-    expect(r.newProposal!.campaignId, 'camp-1');
   });
 
   test('save sends null values to clear them', () async {
@@ -216,9 +215,7 @@ void main() {
   test('new proposal targets of each screen and recipient kind map', () async {
     const cases = [
       ('F1', 'CREATOR', NewProposalScreen.f1, CounterpartKind.creator),
-      ('F1', 'BRAND', NewProposalScreen.f1, CounterpartKind.brand),
       ('F6', 'STORE', NewProposalScreen.f6, CounterpartKind.store),
-      ('KEEP', 'BRAND', NewProposalScreen.keep, CounterpartKind.brand),
     ];
     for (final (screen, kind, wantScreen, wantKind) in cases) {
       final fake = FakeHttpClient()
@@ -235,9 +232,30 @@ void main() {
       final r = await _repo(fake).fetchMine('col-1');
       expect(r!.newProposal!.screen, wantScreen, reason: '$screen/$kind');
       expect(r.newProposal!.recipientKind, wantKind, reason: '$screen/$kind');
-      expect(r.newProposal!.campaignId, isNull);
     }
   });
+
+  test(
+    'a retrospective whose recipient is a brand has no next proposal',
+    () async {
+      // 서버는 통합 2 전까지 크리에이터의 브랜드 상대 회고에 받는 사람 BRAND(F1·KEEP)를 내려 준다.
+      for (final screen in ['F1', 'KEEP']) {
+        final fake = FakeHttpClient()
+          ..body = jsonEncode(
+            _json(
+              newProposal: {
+                'screen': screen,
+                'recipientKind': 'BRAND',
+                'recipientId': 'brand-1',
+                'campaignId': 'camp-1',
+              },
+            ),
+          );
+        final r = await _repo(fake).fetchMine('col-1');
+        expect(r!.newProposal, isNull, reason: screen);
+      }
+    },
+  );
 
   test('save maps 409 to a conflict with the server text', () async {
     final fake = FakeHttpClient()

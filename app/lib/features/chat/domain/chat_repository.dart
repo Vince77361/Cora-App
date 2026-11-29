@@ -17,9 +17,9 @@ class ReportTarget {
 /// 신고 사유 하나. 서버의 `SPAM | ABUSE | FRAUD | OTHER`와 같다.
 enum ReportReason { spam, abuse, fraud, other }
 
-/// 대화 목록, 대화방, 메시지 요청이 서버와 주고받는 포트. 실패하면 [ChatFailure]를 던진다.
+/// 대화 목록과 대화방이 서버와 주고받는 포트. 실패하면 [ChatFailure]를 던진다.
 abstract class ChatRepository {
-  /// 내 대화 목록. 답해야 하는 메시지 요청이 먼저, 다음은 마지막 메시지가 최근인 순.
+  /// 내 대화 목록. 마지막 메시지가 최근인 순.
   Future<List<ConversationSummary>> fetchList();
 
   Future<ConversationDetail> fetch(String id);
@@ -49,12 +49,6 @@ abstract class ChatRepository {
 
   /// 신고한다. 이미 신고했으면 [ChatFailure.conflict]다.
   Future<void> report(ReportTarget target, ReportReason reason, String? detail);
-
-  /// 메시지 요청을 수락해 방을 연다. 이미 답한 요청이면 [ChatFailure.conflict]다.
-  Future<ConversationDetail> acceptRequest(String id);
-
-  /// 메시지 요청을 거절한다. 상대에게는 대화가 열리지 않았다고만 보인다.
-  Future<void> declineRequest(String id);
 }
 
 /// 서버와 주고받지 못했다. 서버 응답의 문구는 담지 않는다.
@@ -64,7 +58,7 @@ class ChatFailure implements Exception {
   /// 연결 문제이거나 서버가 처리하지 못한 일.
   const ChatFailure.failed() : kind = ChatFailureKind.failed, message = null;
 
-  /// 이미 답했거나 상태가 맞지 않다(409). [message]는 서버가 사용자에게 보이라고 준 문구다(같은 409라도 이유가
+  /// 이미 처리했거나 상태가 맞지 않다(409). [message]는 서버가 사용자에게 보이라고 준 문구다(같은 409라도 이유가
   /// 여럿인 요청이 가려 쓴다). 없으면 null이다.
   const ChatFailure.conflict([this.message]) : kind = ChatFailureKind.conflict;
 

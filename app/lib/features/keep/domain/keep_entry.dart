@@ -1,5 +1,6 @@
-/// 보관함 줄의 상대가 누구인가. 서버 `counterpart.kind`와 같다.
-enum CounterpartKind { store, brand, creator }
+/// 보관함 줄의 상대가 누구인가. 서버 `counterpart.kind`와 같다(서버가 통합 2 전까지 내려 주는 브랜드 상대 줄은
+/// 읽을 때 버린다).
+enum CounterpartKind { store, creator }
 
 /// 보관함의 탭 셋. 서버 `GET /keep-entries?tab=`의 값과 같다.
 enum KeepTab { all, completed, dropped }
@@ -19,10 +20,10 @@ enum KeepDropReason {
   haltedRefund,
 }
 
-/// 줄 아래의 다음 걸음 종류.
-enum NextActionKind { sendOffer, likeCreator, applyStore, likeCampaign }
+/// 줄 아래의 다음 걸음 종류. 사장님의 오퍼 보내기, 크리에이터의 가게 지원하기다.
+enum NextActionKind { sendOffer, applyStore }
 
-/// 줄에서 바로 할 수 있는 다음 걸음. [targetId]는 걸음마다 크리에이터·가게·캠페인 번호다.
+/// 줄에서 바로 할 수 있는 다음 걸음. [targetId]는 걸음마다 크리에이터·가게 번호다.
 class NextAction {
   const NextAction({required this.kind, required this.targetId});
 

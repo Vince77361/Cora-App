@@ -129,29 +129,22 @@ class ChatIconButton extends StatelessWidget {
   );
 }
 
-/// 머리 아래의 조건 요약 상자(캔버스 D3): 좌우 16, 안쪽 12·16, 모서리 18, `surface`. 그림 하나, 두 줄(조건 요약과
-/// 상태), 오른쪽 `>`. [onTap]이 있으면 눌러 조건 합의(12)를 연다. [onAction]을 주면 `>` 자리에 [actionLabel]
-/// 알약이 선다(서로 관심 전 크리에이터의 `관심 보내기`, 제안 단계 오퍼 방의 `제안 보기`).
+/// 머리 아래의 조건 요약 상자(캔버스 D3): 좌우 16, 안쪽 12·16, 모서리 18, `surface`. 그림 하나, 한두 줄(조건 요약과
+/// 상태). [onAction]을 주면 오른쪽에 [actionLabel] 알약이 선다(제안 단계 오퍼 방의 `제안 보기`).
 class ChatTermsBar extends StatelessWidget {
   const ChatTermsBar({
     super.key,
     required this.summary,
     this.status,
-    this.onTap,
     this.onAction,
-    this.actionEnabled = true,
-    this.actionLabel = ChatTexts.likeCampaign,
+    this.actionLabel = ChatTexts.viewProposal,
   });
 
   final String summary;
   final String? status;
-  final VoidCallback? onTap;
 
   /// 상자 오른쪽 알약을 눌렀을 때. null이면 알약이 없다.
   final VoidCallback? onAction;
-
-  /// false이면 알약이 흐려져 누를 수 없다(관심을 보내는 중이거나 이미 보냈다).
-  final bool actionEnabled;
   final String actionLabel;
 
   @override
@@ -180,16 +173,7 @@ class ChatTermsBar extends StatelessWidget {
               ),
             ),
             if (onAction != null)
-              _ActionPill(
-                label: actionLabel,
-                onTap: actionEnabled ? onAction : null,
-              )
-            else if (onTap != null)
-              ChatGlyphIcon(
-                ChatGlyph.chevronForward,
-                size: 16,
-                color: c.onAccent,
-              ),
+              _ActionPill(label: actionLabel, onTap: onAction!),
           ],
         ),
       ),
@@ -199,31 +183,21 @@ class ChatTermsBar extends StatelessWidget {
       // 알약이 있으면 안쪽 버튼이 자기 의미를 가지므로 상자 전체를 하나로 묶지 않는다.
       child: onAction != null
           ? body
-          : onTap == null
-          ? Semantics(
+          : Semantics(
               container: true,
               label: lines.replaceAll('\n', ', '),
               child: ExcludeSemantics(child: body),
-            )
-          : Semantics(
-              container: true,
-              button: true,
-              label: lines.replaceAll('\n', ', '),
-              onTap: onTap,
-              child: ExcludeSemantics(
-                child: CoraPressable(onTap: onTap, child: body),
-              ),
             ),
     );
   }
 }
 
-/// 요약 상자 오른쪽 알약(캔버스에 없는 모양): 라임 바탕, 13px 700. `onTap`이 null이면 흐려진다.
+/// 요약 상자 오른쪽 알약(캔버스에 없는 모양): 라임 바탕, 13px 700.
 class _ActionPill extends StatelessWidget {
   const _ActionPill({required this.label, required this.onTap});
 
   final String label;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -231,30 +205,23 @@ class _ActionPill extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
-      enabled: onTap != null,
       label: label,
       onTap: onTap,
       child: ExcludeSemantics(
         child: CoraPressable(
           onTap: onTap,
-          child: Opacity(
-            opacity: onTap == null ? 0.5 : 1,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: c.accent,
-                borderRadius: BorderRadius.circular(CoraRadius.pill),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                child: Text(
-                  label,
-                  style: CoraTextStyles.label.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: c.onAccent,
-                  ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: c.accent,
+              borderRadius: BorderRadius.circular(CoraRadius.pill),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Text(
+                label,
+                style: CoraTextStyles.label.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: c.onAccent,
                 ),
               ),
             ),

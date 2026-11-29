@@ -102,21 +102,6 @@ void main() {
     expect(find.text('브랜드 이해'), findsNothing);
   });
 
-  testWidgets('a creator toward a brand asks about meeting the brand again', (
-    tester,
-  ) async {
-    await pumpRetro(
-      tester,
-      collab: settledCollaboration(
-        kind: CollaborationKind.brandContract,
-        name: '결 리빙',
-      ),
-    );
-
-    expect(find.text('이 브랜드와 다시 만날래요?'), findsOneWidget);
-    expect(find.text('결 리빙'), findsOneWidget);
-  });
-
   testWidgets('shows the two canvas buttons and no separate save button', (
     tester,
   ) async {
@@ -192,33 +177,6 @@ void main() {
 
     expect(env.launcher.opened, ['store:store-9']);
     expect(repo.saves.single.input.wantAgain, isTrue);
-  });
-
-  testWidgets('a creator new proposal toward a brand goes to the keep list '
-      'with the like hint', (tester) async {
-    final repo = FakeRetrospectiveRepository(
-      newProposal: const NewProposalTarget(
-        screen: NewProposalScreen.keep,
-        recipientKind: CounterpartKind.brand,
-        recipientId: 'brand-1',
-        campaignId: 'campaign-2',
-      ),
-    );
-    final env = await pumpRetro(
-      tester,
-      repo: repo,
-      collab: settledCollaboration(
-        kind: CollaborationKind.brandContract,
-        name: '결 리빙',
-      ),
-    );
-
-    await _tap(tester, _newProposal);
-
-    expect(repo.saves.single.input.wantAgain, isTrue);
-    expect(env.path, '/keep');
-    expect(find.text('브랜드에게는 보관함에서 관심을 보내 다시 시작할 수 있어요.'), findsOneWidget);
-    expect(env.launcher.opened, isEmpty);
   });
 
   testWidgets('new proposal falls back to the keep list when no proposal can '

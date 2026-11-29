@@ -8,18 +8,12 @@ import '../../domain/conversation.dart';
 import '../../domain/realtime_connection.dart';
 
 class ConversationListState {
-  const ConversationListState({
-    required this.requests,
-    required this.conversations,
-  });
+  const ConversationListState({required this.conversations});
 
-  /// 내가 답해야 하는 메시지 요청. 목록 맨 위에 따로 모인다.
-  final List<ConversationSummary> requests;
-
-  /// 그 밖의 대화. 서버가 마지막 메시지가 최근인 순으로 준다.
+  /// 대화. 서버가 마지막 메시지가 최근인 순으로 준다.
   final List<ConversationSummary> conversations;
 
-  bool get isEmpty => requests.isEmpty && conversations.isEmpty;
+  bool get isEmpty => conversations.isEmpty;
 }
 
 /// 대화 목록(하단 메뉴의 `대화`). 로그인한 사용자가 바뀌면 다시 읽고, 소켓이 새 메시지나 방의 변경을
@@ -54,19 +48,8 @@ class ConversationListViewModel extends AsyncNotifier<ConversationListState> {
     return _load();
   }
 
-  Future<ConversationListState> _load() async {
-    final rows = await _repo.fetchList();
-    return ConversationListState(
-      requests: [
-        for (final r in rows)
-          if (r.section == ConversationSection.request) r,
-      ],
-      conversations: [
-        for (final r in rows)
-          if (r.section != ConversationSection.request) r,
-      ],
-    );
-  }
+  Future<ConversationListState> _load() async =>
+      ConversationListState(conversations: await _repo.fetchList());
 
   /// 서버 값으로 다시 읽는다. 실패하면 보던 내용을 그대로 둔다. 읽는 중에 또 부르면 끝난 뒤 한 번 더 읽는다.
   Future<void> refresh() async {

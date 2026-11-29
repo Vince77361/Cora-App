@@ -65,11 +65,6 @@ void main() {
       expect(_state(creatorToStore).counterpart, CounterpartKind.store);
       expect(_state(creatorToStore).storeOwner, isFalse);
 
-      final (creatorToBrand, _) = await _open(
-        collab: settledCollaboration(kind: CollaborationKind.brandContract),
-      );
-      expect(_state(creatorToBrand).counterpart, CounterpartKind.brand);
-
       final (owner, _) = await _open(
         collab: settledCollaboration(role: CollaborationRole.commissioner),
       );

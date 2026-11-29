@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/id/uuid_v4.dart';
 import '../../../../core/time/clock.dart';
 import '../../../auth/domain/current_user_provider.dart';
-import '../../../negotiation/domain/negotiation_repository.dart';
 import '../../domain/chat_repository.dart';
 import '../../domain/conversation.dart';
 import '../../domain/message.dart';
@@ -68,8 +67,6 @@ class ChatThreadState {
     this.pending = const [],
     this.hasOlder = false,
     this.loadingOlder = false,
-    this.liking = false,
-    this.likeSent = false,
     this.notice,
     this.prefill,
     this.replaceDraftWith,
@@ -84,10 +81,6 @@ class ChatThreadState {
   final List<ChatMessage> pending;
   final bool hasOlder;
   final bool loadingOlder;
-
-  /// `관심 보내기`를 보내는 중이거나 보냈다(서로 관심이 아직 아니다).
-  final bool liking;
-  final bool likeSent;
 
   /// 방금 한 일이 실패했을 때 입력란 위에 보일 문구.
   final String? notice;
@@ -106,8 +99,6 @@ class ChatThreadState {
     List<ChatMessage>? pending,
     bool? hasOlder,
     bool? loadingOlder,
-    bool? liking,
-    bool? likeSent,
     String? notice,
     bool clearNotice = false,
     DraftPrefill? prefill,
@@ -119,8 +110,6 @@ class ChatThreadState {
     pending: pending ?? this.pending,
     hasOlder: hasOlder ?? this.hasOlder,
     loadingOlder: loadingOlder ?? this.loadingOlder,
-    liking: liking ?? this.liking,
-    likeSent: likeSent ?? this.likeSent,
     notice: clearNotice ? null : (notice ?? this.notice),
     prefill: prefill ?? this.prefill,
     replaceDraftWith: clearReplaceDraft
@@ -551,52 +540,6 @@ class ChatThreadViewModel extends AsyncNotifier<ChatThreadState> {
     }
   }
 
-  /// 계약 전 협의를 그만둔다. 성공하면 null, 서버가 문구와 함께 거절하면 그 문구, 그 밖의 실패는 일반 문구를
-  /// 돌려준다. 이유는 서버에만 남고 상대에게는 `이번에는 함께하기 어렵대요.` 줄만 간다.
-  Future<String?> drop(DropReason reason) async {
-    final collaborationId = state.value?.detail.collaborationId;
-    if (collaborationId == null) return ChatTexts.actionFailed;
-    try {
-      await ref
-          .read(negotiationRepositoryProvider)
-          .drop(collaborationId, reason);
-    } on NegotiationRejected catch (rejected) {
-      return rejected.message ?? ChatTexts.actionFailed;
-    } on NegotiationFailure {
-      return ChatTexts.actionFailed;
-    }
-    final current = state.value;
-    if (!ref.mounted || current == null) return null;
-    state = AsyncData(
-      current.copyWith(
-        detail: current.detail.copyWith(
-          stage: ConversationStage.dropped,
-          canDrop: false,
-        ),
-        clearNotice: true,
-      ),
-    );
-    _refreshList();
-    unawaited(_refreshDetail());
-    return null;
-  }
-
-  /// `관심 보내기`(서로 관심 전, 크리에이터만). 관심을 보낼 캠페인 번호를 협업에서 읽었는데, 그 칸을 광고주 통합 1에서
-  /// 지웠다(브랜드 협업은 앱이 읽지 않는다). 메시지 요청 방과 이 버튼이 지워지기 전까지는 누르면 실패 안내만 보인다.
-  Future<void> likeCampaign() async {
-    final current = state.value;
-    if (current == null || current.liking || current.likeSent) return;
-    _likeFailed();
-  }
-
-  void _likeFailed() {
-    final latest = state.value;
-    if (!ref.mounted || latest == null) return;
-    state = AsyncData(
-      latest.copyWith(liking: false, notice: ChatTexts.likeFailed),
-    );
-  }
-
   /// 화면이 보이는 동안(앱이 앞에 있을 때)만 true. 보이는 동안 새 메시지는 곧바로 읽음으로 알린다.
   void setVisible(bool visible) {
     _visible = visible;
@@ -625,7 +568,7 @@ class ChatThreadViewModel extends AsyncNotifier<ChatThreadState> {
     }
   }
 
-  /// 목록은 읽음·알림 끄기·관심으로 바뀐 줄을 다시 읽는다. 목록이 열려 있지 않으면 건드리지 않는다.
+  /// 목록은 읽음·알림 끄기로 바뀐 줄을 다시 읽는다. 목록이 열려 있지 않으면 건드리지 않는다.
   void _refreshList() {
     if (!ref.read(conversationListViewModelProvider.exists)) return;
     unawaited(ref.read(conversationListViewModelProvider.notifier).refresh());

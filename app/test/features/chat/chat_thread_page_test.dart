@@ -3,7 +3,6 @@ import 'package:cora/features/chat/domain/chat_repository.dart';
 import 'package:cora/features/chat/domain/conversation.dart';
 import 'package:cora/features/chat/domain/message.dart';
 import 'package:cora/features/chat/domain/realtime_connection.dart';
-import 'package:cora/features/chat/presentation/pages/chat_thread_page.dart';
 import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart'
     show ContentFormat, OfferTerms, Reward, Voucher;
@@ -34,7 +33,7 @@ FakeChatRepository _chat({
   ConversationDetail? detail,
   List<ChatMessage>? messages,
 }) => FakeChatRepository(
-  details: {_room: detail ?? roomDetail(id: _room, terms: termsVersion())},
+  details: {_room: detail ?? roomDetail(id: _room, storeTerms: _storeTerms)},
   messages: {
     _room:
         messages ??
@@ -90,28 +89,6 @@ Future<void> _tapSend(WidgetTester tester) async {
 void main() {
   setUpAll(loadAppFonts);
 
-  testWidgets('shows the terms summary and status line in the header', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await _open(tester, _chat());
-
-    expect(find.byType(ChatThreadPage), findsOneWidget);
-    expect(find.text('모아 스튜디오'), findsOneWidget);
-    expect(find.text('느린 결, 일상의 주얼리 캠페인'), findsOneWidget);
-    expect(
-      find.text('릴스 1편, 35만 원 + 제품, 11월 23일 시작\n조건 버전 2 · 브랜드 확인 대기'),
-      findsOneWidget,
-    );
-    // 날짜 구분선, 상대와 내 말풍선, 입력란 안내.
-    expect(find.text('11월 11일'), findsOneWidget);
-    expect(find.textContaining('주얼리를 먼저 7일'), findsOneWidget);
-    expect(find.textContaining('네, 가능해요'), findsOneWidget);
-    expect(find.text('메시지를 입력하세요'), findsOneWidget);
-    expect(find.bySemanticsLabel('대화 관리'), findsOneWidget);
-    handle.dispose();
-  });
-
   testWidgets('shows the store offer reward line without a status line', (
     tester,
   ) async {
@@ -120,7 +97,6 @@ void main() {
         id: _room,
         kind: CollaborationKind.storeOffer,
         stage: ConversationStage.contracted,
-        canProposeTerms: false,
         storeTerms: _storeTerms,
       ),
     );
@@ -133,6 +109,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(topPath(tester), AppRoutes.chat(_room));
   });
+
+  testWidgets(
+    'a room without an offer head or store terms has no summary box',
+    (tester) async {
+      // 서버가 통합 2 전까지 내려 주는 브랜드 협업 방은 보상 조건이 없어 그냥 메시지 방으로 보인다. 조건 합의나 조건 수정
+      // 제안으로 가는 길이 없다.
+      final handle = tester.ensureSemantics();
+      final chat = _chat(
+        detail: roomDetail(id: _room, kind: CollaborationKind.brandContract),
+      );
+      await _open(tester, chat);
+
+      expect(find.text('모아 스튜디오'), findsOneWidget);
+      expect(find.textContaining('주얼리를 먼저 7일'), findsOneWidget);
+      expect(find.text('메시지를 입력하세요'), findsOneWidget);
+      expect(find.text('제안 보기'), findsNothing);
+      await tester.tap(find.bySemanticsLabel('콘텐츠 카드 보내기'));
+      await tester.pumpAndSettle();
+      expect(find.text('내 콘텐츠 카드'), findsOneWidget);
+      expect(find.text('조건 수정 제안'), findsNothing);
+      expect(topPath(tester), AppRoutes.chat(_room));
+      handle.dispose();
+    },
+  );
 
   testWidgets(
     'shows the version summary and a link to the proposal in an offer room head',
@@ -215,7 +215,6 @@ void main() {
         id: _room,
         myRole: ChatRole.creator,
         canSendContentCard: true,
-        canProposeTerms: true,
       ),
     );
     await _open(tester, chat);
@@ -235,9 +234,7 @@ void main() {
   testWidgets('has no attach button in an offer room without a content card', (
     tester,
   ) async {
-    final chat = _chat(
-      detail: offerRoomDetail(id: _room, canProposeTerms: true),
-    );
+    final chat = _chat(detail: offerRoomDetail(id: _room));
     await _open(tester, chat, role: UserRole.store);
 
     expect(find.bySemanticsLabel('콘텐츠 카드 보내기'), findsNothing);
@@ -302,7 +299,6 @@ void main() {
         kind: CollaborationKind.storeOffer,
         stage: ConversationStage.contracted,
         status: ConversationStatus.closed,
-        canProposeTerms: false,
         storeTerms: _storeTerms,
       ),
     );
@@ -424,7 +420,7 @@ void main() {
   ) async {
     await _open(tester, _chat());
 
-    final bar = tester.getBottomLeft(find.textContaining('릴스 1편, 35만 원'));
+    final bar = tester.getBottomLeft(find.textContaining('2인 식사권'));
     final divider = tester.getTopLeft(find.text('11월 11일'));
     final bubble = tester.getTopLeft(find.textContaining('주얼리를 먼저 7일'));
     // 요약 상자 아래 간격 12와 목록 안쪽 14 뒤에 날짜 구분선이 온다(캔버스). 아래에 붙지 않는다.
@@ -470,7 +466,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('콘텐츠 카드 보내기'));
     await tester.pumpAndSettle();
     expect(find.text('내 콘텐츠 카드'), findsOneWidget);
-    expect(find.text('조건 수정 제안'), findsOneWidget);
+    expect(find.text('조건 수정 제안'), findsNothing);
 
     await tester.tap(find.text('내 콘텐츠 카드'));
     await tester.pumpAndSettle();
@@ -517,10 +513,9 @@ void main() {
     final chat = _chat(
       detail: roomDetail(
         id: _room,
-        terms: termsVersion(),
+        storeTerms: _storeTerms,
         stage: ConversationStage.contracted,
         canSendContentCard: false,
-        canProposeTerms: false,
       ),
     );
     await _open(tester, chat);
@@ -547,28 +542,8 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('replaces the input while the request waits for the other side', (
-    tester,
-  ) async {
-    final chat = _chat(
-      detail: roomDetail(
-        id: _room,
-        status: ConversationStatus.requested,
-        requestedByMe: true,
-        canProposeTerms: false,
-        canSendContentCard: false,
-      ),
-    );
-    await _open(tester, chat);
-
-    expect(find.text('상대가 수락하면 대화를 이어갈 수 있어요.'), findsOneWidget);
-    expect(find.byType(TextField), findsNothing);
-  });
-
   testWidgets('replaces the input in a blocked room', (tester) async {
-    final chat = _chat(
-      detail: roomDetail(id: _room, blockedByMe: true, canProposeTerms: false),
-    );
+    final chat = _chat(detail: roomDetail(id: _room, blockedByMe: true));
     await _open(tester, chat);
 
     expect(find.text('차단한 대화예요.'), findsOneWidget);
@@ -598,20 +573,6 @@ void main() {
     expect(find.text('알림 켜기'), findsNothing);
     expect(chat.mutes, hasLength(1));
     handle.dispose();
-  });
-
-  testWidgets('opens the request screen for a request waiting for me', (
-    tester,
-  ) async {
-    final chat = FakeChatRepository(
-      details: {_room: requestDetail(_room)},
-      messages: {
-        _room: [message()],
-      },
-    );
-    await _open(tester, chat);
-
-    expect(topPath(tester), AppRoutes.chatRequest(_room));
   });
 
   testWidgets('shows a retry state when the room cannot be read', (

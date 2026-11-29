@@ -93,10 +93,6 @@ class _RetrospectivePageState extends ConsumerState<RetrospectivePage> {
     final collaboration = s.collaboration;
     final launcher = ref.read(proposalLauncherProvider);
     switch (target.screen) {
-      case NewProposalScreen.keep:
-        showKeepToast(context, RetroTexts.keepLikeHint);
-        context.go(AppRoutes.keep);
-        return;
       case NewProposalScreen.f1:
         // 브랜드 협업의 F1(브랜드 보상 제안)은 광고주 통합 1로 없어졌다. 그때는 열 화면 없이 회고만 닫는다.
         if (collaboration.isStoreOffer) {

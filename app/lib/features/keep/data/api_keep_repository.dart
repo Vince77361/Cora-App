@@ -20,7 +20,8 @@ class ApiKeepRepository implements KeepRepository {
       },
     );
     if (rows == null) throw const KeepFailure();
-    return [for (final m in rows) _fromModel(m)];
+    // 읽지 않는 줄(브랜드 상대)은 [_fromModel]이 null로 돌려주어 빠진다.
+    return [for (final m in rows) ?_fromModel(m)];
   });
 
   @override
@@ -41,7 +42,8 @@ class ApiKeepRepository implements KeepRepository {
       ),
     );
     if (m == null) throw const KeepFailure();
-    return _fromModel(m);
+    // 목록에 없는 브랜드 상대 줄은 고칠 수 없다. 오면 실패로 본다.
+    return _fromModel(m) ?? (throw const KeepFailure());
   });
 
   @override
@@ -73,63 +75,74 @@ class ApiKeepRepository implements KeepRepository {
     }
   }
 
-  static KeepEntry _fromModel(api.KeepEntryModel m) => KeepEntry(
-    id: m.id,
-    collaborationId: m.collaborationId,
-    conversationId: m.conversationId,
-    kind: m.kind == api.KeepKind.COMPLETED
-        ? KeepKind.completed
-        : KeepKind.dropped,
-    dropReason: switch (m.dropReason) {
-      api.KeepDropReason.SCHEDULE => KeepDropReason.schedule,
-      api.KeepDropReason.BUDGET => KeepDropReason.budget,
-      api.KeepDropReason.DIRECTION => KeepDropReason.direction,
-      api.KeepDropReason.OTHER => KeepDropReason.other,
-      api.KeepDropReason.ENDED_BY_OTHER => KeepDropReason.endedByOther,
-      api.KeepDropReason.CANCELLED_IN_PROGRESS =>
-        KeepDropReason.cancelledInProgress,
-      api.KeepDropReason.MISSED_DEADLINE => KeepDropReason.missedDeadline,
-      api.KeepDropReason.HALTED_REFUND => KeepDropReason.haltedRefund,
-      null => null,
-    },
-    hasRetrospective: m.hasRetrospective,
-    wantAgain: m.wantAgain,
-    counterpart: KeepCounterpart(
-      userId: m.counterpart.userId,
-      kind: switch (m.counterpart.kind) {
+  /// 상대 종류. 서버는 통합 2 전까지 브랜드 상대 줄을 내려 주는데, 앱에는 브랜드가 없어 null(줄을 버림)로 읽는다.
+  /// 브랜드 값은 이름으로 부르지 않는다(통합 2가 생성 클라이언트를 다시 만들어도 컴파일되게).
+  static CounterpartKind? _counterpartKind(api.KeepCounterpartKind kind) =>
+      switch (kind) {
         api.KeepCounterpartKind.STORE => CounterpartKind.store,
-        api.KeepCounterpartKind.BRAND => CounterpartKind.brand,
         api.KeepCounterpartKind.CREATOR => CounterpartKind.creator,
+        _ => null,
+      };
+
+  /// 다음 걸음. 브랜드의 것(크리에이터에게·캠페인에 `관심 보내기`)은 열 화면이 없어 걸음 없음(null)으로 읽는다.
+  static NextActionKind? _nextActionKind(api.KeepNextActionKind kind) =>
+      switch (kind) {
+        api.KeepNextActionKind.SEND_OFFER => NextActionKind.sendOffer,
+        api.KeepNextActionKind.APPLY_STORE => NextActionKind.applyStore,
+        _ => null,
+      };
+
+  static KeepEntry? _fromModel(api.KeepEntryModel m) {
+    final counterpartKind = _counterpartKind(m.counterpart.kind);
+    if (counterpartKind == null) return null;
+    final nextKind = m.nextAction == null
+        ? null
+        : _nextActionKind(m.nextAction!.kind);
+    return KeepEntry(
+      id: m.id,
+      collaborationId: m.collaborationId,
+      conversationId: m.conversationId,
+      kind: m.kind == api.KeepKind.COMPLETED
+          ? KeepKind.completed
+          : KeepKind.dropped,
+      dropReason: switch (m.dropReason) {
+        api.KeepDropReason.SCHEDULE => KeepDropReason.schedule,
+        api.KeepDropReason.BUDGET => KeepDropReason.budget,
+        api.KeepDropReason.DIRECTION => KeepDropReason.direction,
+        api.KeepDropReason.OTHER => KeepDropReason.other,
+        api.KeepDropReason.ENDED_BY_OTHER => KeepDropReason.endedByOther,
+        api.KeepDropReason.CANCELLED_IN_PROGRESS =>
+          KeepDropReason.cancelledInProgress,
+        api.KeepDropReason.MISSED_DEADLINE => KeepDropReason.missedDeadline,
+        api.KeepDropReason.HALTED_REFUND => KeepDropReason.haltedRefund,
+        null => null,
       },
-      name: m.counterpart.name,
-      photoUrl: m.counterpart.photoUrl,
-    ),
-    contextLabel: m.contextLabel,
-    // 서버의 `YYYY-MM-DD`는 날짜만 있는 값이다. 시각 없이 그 날의 `DateTime`으로 둔다.
-    availableFrom: m.availableFrom == null
-        ? null
-        : DateTime(
-            m.availableFrom!.year,
-            m.availableFrom!.month,
-            m.availableFrom!.day,
-          ),
-    hopeFee: m.hopeFee,
-    endedAt: m.endedAt,
-    hasContract: m.hasContract,
-    canMakeGreeting: m.canMakeGreeting,
-    nextAction: m.nextAction == null
-        ? null
-        : NextAction(
-            kind: switch (m.nextAction!.kind) {
-              api.KeepNextActionKind.SEND_OFFER => NextActionKind.sendOffer,
-              api.KeepNextActionKind.LIKE_CREATOR => NextActionKind.likeCreator,
-              api.KeepNextActionKind.APPLY_STORE => NextActionKind.applyStore,
-              api.KeepNextActionKind.LIKE_CAMPAIGN =>
-                NextActionKind.likeCampaign,
-            },
-            targetId: m.nextAction!.targetId,
-          ),
-  );
+      hasRetrospective: m.hasRetrospective,
+      wantAgain: m.wantAgain,
+      counterpart: KeepCounterpart(
+        userId: m.counterpart.userId,
+        kind: counterpartKind,
+        name: m.counterpart.name,
+        photoUrl: m.counterpart.photoUrl,
+      ),
+      contextLabel: m.contextLabel,
+      // 서버의 `YYYY-MM-DD`는 날짜만 있는 값이다. 시각 없이 그 날의 `DateTime`으로 둔다.
+      availableFrom: m.availableFrom == null
+          ? null
+          : DateTime(
+              m.availableFrom!.year,
+              m.availableFrom!.month,
+              m.availableFrom!.day,
+            ),
+      hopeFee: m.hopeFee,
+      endedAt: m.endedAt,
+      hasContract: m.hasContract,
+      canMakeGreeting: m.canMakeGreeting,
+      nextAction: nextKind == null
+          ? null
+          : NextAction(kind: nextKind, targetId: m.nextAction!.targetId),
+    );
+  }
 }
 
 /// 서버 PATCH는 보낸 칸만 바꾸고 `null`이면 비운다. 생성된 [api.UpdateKeepEntryDto]는 값이 없는 칸도 `null`로 보내

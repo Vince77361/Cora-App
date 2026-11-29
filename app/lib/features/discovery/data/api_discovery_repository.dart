@@ -129,7 +129,6 @@ class ApiDiscoveryRepository implements DiscoveryRepository {
     if (model == null) return null;
     return DiscoveryTarget(switch (model.targetKind) {
       api.SwipeTargetKind.CREATOR => DiscoveryTargetKind.creator,
-      api.SwipeTargetKind.CAMPAIGN => DiscoveryTargetKind.campaign,
       _ => DiscoveryTargetKind.store,
     }, model.targetId);
   });
@@ -147,9 +146,8 @@ class ApiDiscoveryRepository implements DiscoveryRepository {
       note: note,
       proposal: proposal == null ? null : _proposalDto(proposal),
       targetId: target.id,
-      targetKind: target.kind == DiscoveryTargetKind.creator
-          ? api.DecisionTargetKind.CREATOR
-          : api.DecisionTargetKind.CAMPAIGN,
+      // 가게는 [decide]가 넘김 길로 따로 보내므로 여기에는 크리에이터만 온다.
+      targetKind: api.DecisionTargetKind.CREATOR,
     ),
   );
 
@@ -168,7 +166,6 @@ class ApiDiscoveryRepository implements DiscoveryRepository {
   static api.SwipeTargetKind _swipeTargetKind(DiscoveryTargetKind kind) =>
       switch (kind) {
         DiscoveryTargetKind.creator => api.SwipeTargetKind.CREATOR,
-        DiscoveryTargetKind.campaign => api.SwipeTargetKind.CAMPAIGN,
         DiscoveryTargetKind.store => api.SwipeTargetKind.STORE,
       };
 

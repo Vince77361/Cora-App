@@ -16,8 +16,7 @@ import '../viewmodels/conversation_list_view_model.dart';
 import '../widgets/conversation_row.dart';
 
 /// 대화 목록(하단 메뉴의 `대화`). 캔버스에 없는 화면이라 계획 문구와 기존 토큰, 공용 위젯으로 최소로 만들었다.
-/// 내가 답해야 하는 메시지 요청은 맨 위 `메시지 요청 {n}` 묶음에 모이고, 그 아래에 대화가 마지막 메시지가 최근인
-/// 순서로 있다. 하단 메뉴는 역할(사장님·브랜드·크리에이터)에 맞는 것이고 `대화`가 켜져 있다.
+/// 대화가 마지막 메시지가 최근인 순서로 있다. 하단 메뉴는 역할(사장님·크리에이터)에 맞는 것이고 `대화`가 켜져 있다.
 class ConversationListPage extends ConsumerWidget {
   const ConversationListPage({super.key});
 
@@ -97,13 +96,12 @@ class _List extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final now = ref.watch(clockProvider).now();
     final vm = ref.read(conversationListViewModelProvider.notifier);
 
     Future<void> open(String route) async {
       await context.push(route);
-      // 방에서 읽거나 답하고 돌아오면 안 읽은 수와 순서가 바뀌어 있다.
+      // 방에서 읽고 돌아오면 안 읽은 수와 순서가 바뀌어 있다.
       if (context.mounted) await vm.refresh();
     }
 
@@ -117,36 +115,6 @@ class _List extends ConsumerWidget {
           ConversationListPage._navClearance,
         ),
         children: [
-          if (state.requests.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  ChatTexts.requestGroup(state.requests.length),
-                  style: CoraTextStyles.label.copyWith(color: c.textSecondary),
-                ),
-              ),
-            ),
-            for (final row in state.requests)
-              ConversationRow(
-                key: ValueKey('request-${row.id}'),
-                row: row,
-                now: now,
-                onTap: () => open(AppRoutes.chatRequest(row.id)),
-              ),
-            if (state.conversations.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                child: ColoredBox(
-                  color: c.line,
-                  child: const SizedBox(height: 1, width: double.infinity),
-                ),
-              ),
-          ],
           for (final row in state.conversations)
             ConversationRow(
               key: ValueKey('conversation-${row.id}'),

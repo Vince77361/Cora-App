@@ -21,7 +21,6 @@ import '../widgets/chat_composer.dart';
 import '../widgets/chat_glyphs.dart';
 import '../widgets/chat_header.dart';
 import '../widgets/content_card_bubble.dart';
-import '../widgets/drop_sheet.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/report_sheet.dart';
 import '../widgets/system_line.dart';
@@ -120,8 +119,6 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
       context,
       muted: detail.muted,
       canBlock: !detail.blockedByMe,
-      // 협의 그만두기는 브랜드 협업의 것이다. 오퍼 방은 제안 상세의 `제안 종료`·`거절`이 맡는다.
-      canDrop: detail.canDrop && !detail.isOfferRoom,
     );
     if (!mounted || action == null) return;
     switch (action) {
@@ -136,8 +133,6 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
       case ThreadMenuAction.report:
         final sent = await showReportSheet(context, onSubmit: _vm.report);
         if (sent == true && mounted) _toast(ChatTexts.reportDone);
-      case ThreadMenuAction.drop:
-        await showDropSheet(context, onConfirm: _vm.drop);
     }
   }
 
@@ -177,14 +172,6 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
     if (sent && mounted) _toBottom();
   }
 
-  void _proposeTerms(ConversationDetail detail) {
-    setState(() => _attachOpen = false);
-    // 조건 수정 제안은 브랜드 협업 방에만 열린다(협업이 없는 방은 canProposeTerms가 false).
-    final collaborationId = detail.collaborationId;
-    if (collaborationId == null) return;
-    context.push(AppRoutes.collaborationTermsPropose(collaborationId));
-  }
-
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(chatThreadViewModelProvider(widget.conversationId));
@@ -201,8 +188,6 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
     return Scaffold(
       backgroundColor: c.background,
       body: switch (async) {
-        AsyncData(:final value) when value.detail.isRequestForMe =>
-          _RedirectToRequest(conversationId: widget.conversationId),
         AsyncData(:final value) => _body(context, value),
         AsyncError() => SafeArea(
           child: Column(
@@ -234,9 +219,7 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
   Widget _body(BuildContext context, ChatThreadState state) {
     final detail = state.detail;
     final closedText = _closedText(detail);
-    final canProposeTerms = _canProposeTerms(detail);
-    final canAttach =
-        closedText == null && (detail.canSendContentCard || canProposeTerms);
+    final canAttach = closedText == null && detail.canSendContentCard;
     return Stack(
       children: [
         SafeArea(
@@ -300,9 +283,6 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
               onContentCard: detail.canSendContentCard
                   ? _sendContentCard
                   : null,
-              onProposeTerms: canProposeTerms
-                  ? () => _proposeTerms(detail)
-                  : null,
             ),
           ),
         ],
@@ -310,48 +290,23 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
     );
   }
 
-  /// 조건 수정 제안은 협업이 있는 브랜드 방만이다. 오퍼 방에서는 서버 값과 상관없이 조건을 바꾸는 길을 두지 않는다
-  /// (R12: 판본은 제안 상세·F6·F1에서만 낸다).
-  bool _canProposeTerms(ConversationDetail d) =>
-      d.canProposeTerms && d.collaborationId != null && !d.isOfferRoom;
-
   bool _insideComposer(Offset global) {
     final box = _composerKey.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.attached) return false;
     return (box.localToGlobal(Offset.zero) & box.size).contains(global);
   }
 
-  /// 머리 아래 조건 요약 상자. 조건이 없는 방(아직 판본이 없는 협업)은 상자가 없다.
+  /// 머리 아래 조건 요약 상자. 제안 단계 오퍼 방은 판본 요약, 수락된 오퍼의 방은 보상 줄이다. 둘 다 없는 방(서버가
+  /// 통합 2 전까지 내려 주는 브랜드 방 등)은 상자가 없다. 가게 오퍼의 판본 주고받기는 제안 상세가 맡아 상자를 눌러
+  /// 여는 곳이 없다.
   Widget _terms(BuildContext context, ChatThreadState state) {
     final d = state.detail;
     final head = d.offerHead;
     final offerId = d.offerId;
     if (head != null && offerId != null) return _offerHead(d, head, offerId);
-    final inquiry = d.stage == ConversationStage.inquiry;
-    final String? summary;
-    if (inquiry && d.campaignTerms != null) {
-      summary = campaignSummary(d.campaignTerms!);
-    } else if (d.terms != null) {
-      summary = termsSummary(d.terms!);
-    } else if (d.storeTerms != null) {
-      summary = storeHeaderLine(d.storeTerms!);
-    } else {
-      summary = null;
-    }
-    if (summary == null) return const SizedBox.shrink();
-    return ChatTermsBar(
-      summary: summary,
-      status: statusLine(d),
-      // 조건 합의(12)는 조건 판본이 있는 브랜드 계약만 연다. 가게 오퍼의 판본 주고받기는 대화방이 열리기 전에 끝난다.
-      onTap: !inquiry && d.terms != null && d.collaborationId != null
-          ? () => context.push(
-              AppRoutes.collaborationAgreement(d.collaborationId!),
-            )
-          : null,
-      onAction: d.canLikeCampaign ? _vm.likeCampaign : null,
-      actionEnabled: !state.liking && !state.likeSent,
-      actionLabel: state.likeSent ? ChatTexts.likeSent : ChatTexts.likeCampaign,
-    );
+    final storeTerms = d.storeTerms;
+    if (storeTerms == null) return const SizedBox.shrink();
+    return ChatTermsBar(summary: storeHeaderLine(storeTerms));
   }
 
   /// 제안 단계 오퍼 방의 머리 상자: 최신 판본 한 줄, 차례 한 줄, `제안 보기`(제안 상세로). 조건을 바꾸는 버튼은
@@ -428,41 +383,15 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
     if (d.blockedByMe) return ChatTexts.composerBlocked;
     return switch (d.status) {
       ConversationStatus.open => null,
-      ConversationStatus.requested =>
-        d.requestedByMe ? ChatTexts.composerWaiting : null,
-      ConversationStatus.declined => ChatTexts.notOpened,
       // 협업 없이 닫힌 오퍼 방은 제안이 끝난 방이다. 차단으로 닫혔어도 차단당한 쪽에는 같은 말만 보인다(닫힌 까닭은
       // 서버가 보내지 않는다).
       ConversationStatus.closed =>
         d.isOfferRoom ? ChatTexts.composerOfferEnded : ChatTexts.closed,
+      // 메시지 요청 방(브랜드 캠페인의 것)은 목록에서 버린다. 알림 등으로 열려도 글을 보낼 수 없는 방으로 둔다.
+      ConversationStatus.requested ||
+      ConversationStatus.declined => ChatTexts.closed,
     };
   }
-}
-
-/// 내가 답해야 하는 메시지 요청 방은 11이 연다(알림이 방 번호로 열어도 요청이면 11로 바꾼다).
-class _RedirectToRequest extends StatefulWidget {
-  const _RedirectToRequest({required this.conversationId});
-
-  final String conversationId;
-
-  @override
-  State<_RedirectToRequest> createState() => _RedirectToRequestState();
-}
-
-class _RedirectToRequestState extends State<_RedirectToRequest> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        context.pushReplacement(AppRoutes.chatRequest(widget.conversationId));
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      const SafeArea(child: CoraStateView.loading());
 }
 
 /// 대화방을 읽는 동안과 읽지 못했을 때의 뒤로 가기(머리가 없어서 글자색 `text`의 `<`만 있다).

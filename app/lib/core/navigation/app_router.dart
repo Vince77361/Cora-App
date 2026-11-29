@@ -10,7 +10,6 @@ import '../../features/blog_import/presentation/pages/blog_pick_page.dart';
 import '../../features/blog_import/presentation/pages/blog_verify_page.dart';
 import '../../features/chat/presentation/pages/chat_thread_page.dart';
 import '../../features/chat/presentation/pages/conversation_list_page.dart';
-import '../../features/chat/presentation/pages/message_request_page.dart';
 import '../../features/collaboration/presentation/pages/collaboration_page.dart';
 import '../../features/creator_public_profile/presentation/pages/creator_public_profile_page.dart';
 import '../../features/collaboration/presentation/pages/store_collaboration_page.dart';
@@ -251,14 +250,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.chats,
         pageBuilder: (context, state) =>
             _entryPage(state, const ConversationListPage()),
-      ),
-      // 메시지 요청(11). 목록의 `메시지 요청` 묶음이 연다. `대화 열기`를 누르면 대화방으로 바뀐다.
-      GoRoute(
-        path: AppRoutes.chatRequestPattern,
-        pageBuilder: (context, state) => CoraTransitions.push(
-          MessageRequestPage(conversationId: state.pathParameters['id']!),
-          key: state.pageKey,
-        ),
       ),
       // 대화방(D3).
       GoRoute(

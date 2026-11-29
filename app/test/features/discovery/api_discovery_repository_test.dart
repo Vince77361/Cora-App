@@ -215,7 +215,7 @@ void main() {
     },
   );
 
-  test('decide maps pass and hold and the campaign target', () async {
+  test('decide maps pass and hold', () async {
     for (final (outcome, wire) in [
       (SwipeOutcome.pass, 'PASS'),
       (SwipeOutcome.hold, 'HOLD'),
@@ -227,12 +227,10 @@ void main() {
           'collaborationId': null,
           'conversationId': null,
         });
-      await _repo(
-        fake,
-      ).decide(const DiscoveryTarget.campaign('camp-1'), outcome);
+      await _repo(fake).decide(const DiscoveryTarget.creator('c1'), outcome);
       final body = jsonDecode((fake.requests.single as http.Request).body);
       expect(body['decision'], wire);
-      expect(body['targetKind'], 'CAMPAIGN');
+      expect(body['targetKind'], 'CREATOR');
       // 비운 칸은 명시적 null이다. 서버가 보내지 않은 것으로 읽는다(2ed39d4).
       expect(body['proposal'], isNull);
       expect(body['note'], isNull);

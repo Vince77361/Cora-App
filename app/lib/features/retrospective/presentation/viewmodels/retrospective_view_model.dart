@@ -53,13 +53,10 @@ class RetrospectiveState {
       collaboration.role == CollaborationRole.commissioner &&
       collaboration.isStoreOffer;
 
-  /// 회고 상대의 종류. 크리에이터의 상대는 가게 오퍼면 가게, 브랜드 계약이면 브랜드다.
+  /// 회고 상대의 종류. 사장님의 상대는 크리에이터, 크리에이터의 상대는 가게다.
   CounterpartKind get counterpart => switch (collaboration.role) {
     CollaborationRole.commissioner => CounterpartKind.creator,
-    CollaborationRole.creator =>
-      collaboration.isStoreOffer
-          ? CounterpartKind.store
-          : CounterpartKind.brand,
+    CollaborationRole.creator => CounterpartKind.store,
   };
 
   RetroChips get chips => chipsFor(role);

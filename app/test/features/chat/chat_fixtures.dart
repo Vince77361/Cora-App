@@ -6,10 +6,8 @@ import 'package:cora/features/chat/domain/message.dart';
 import 'package:cora/features/chat/domain/realtime_connection.dart';
 import 'package:cora/features/collaboration/domain/collaboration.dart'
     show CollaborationKind;
-import 'package:cora/features/negotiation/domain/brand_usage_rights.dart';
-import 'package:cora/features/negotiation/domain/terms_version.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart'
-    show ContentFormat, OfferTerms, ViewPay;
+    show ContentFormat, OfferTerms;
 
 /// 오퍼 방 머리 요약에 든 보이지 않는 묶음 문자를 걷어 낸 글(보이는 그대로).
 String plainText(String text) =>
@@ -21,7 +19,6 @@ ConversationSummary summary(
   String name = '모아 스튜디오',
   String contextLabel = '느린 결, 일상의 주얼리 캠페인',
   ConversationStatus status = ConversationStatus.open,
-  ConversationSection section = ConversationSection.normal,
   String? preview = '안녕하세요!',
   DateTime? at,
   int unread = 0,
@@ -40,83 +37,22 @@ ConversationSummary summary(
           at: at ?? DateTime.utc(2026, 11, 11, 6, 20),
         ),
   muted: muted,
-  section: section,
   status: status,
   unreadCount: unread,
 );
 
-/// 메시지 요청 줄(내가 답해야 한다).
-ConversationSummary requestSummary(
-  String id, {
-  String name = '모아 스튜디오',
-  String preview = '안녕하세요! 조건부터 여쭤볼게요.',
-}) => summary(
-  id,
-  name: name,
-  status: ConversationStatus.requested,
-  section: ConversationSection.request,
-  preview: preview,
-  unread: 1,
-);
-
-/// 11이 읽는 메시지 요청의 방 머리. 캔버스의 값(`릴스 1편`, `30만 원`, `11/16 이후`)이다.
-ConversationDetail requestDetail(
-  String id, {
-  String name = '모아 스튜디오',
-  ConversationStatus status = ConversationStatus.requested,
-  bool requestedByMe = false,
-  CampaignTerms? campaignTerms,
-}) => ConversationDetail(
-  id: id,
-  collaborationId: 'collab-$id',
-  kind: CollaborationKind.brandContract,
-  counterpartName: name,
-  contextLabel: '느린 결, 일상의 주얼리 캠페인',
-  status: status,
-  section: ConversationSection.request,
-  requestedByMe: requestedByMe,
-  myRole: ChatRole.commissioner,
-  stage: ConversationStage.inquiry,
-  contractStatus: ContractProgress.none,
-  lastSeq: 1,
-  lastReadSeq: 0,
-  unreadCount: 1,
-  muted: false,
-  blockedByMe: false,
-  canSend: false,
-  canSendContentCard: false,
-  canProposeTerms: false,
-  canDrop: false,
-  canLikeCampaign: false,
-  campaignTerms:
-      campaignTerms ??
-      CampaignTerms(
-        fee: 300000,
-        format: ContentFormat.reels,
-        productProvided: false,
-        startFrom: DateTime(2026, 11, 16),
-      ),
-);
-
-/// 방 머리. 협업 단계와 조건 판본을 바꿔 가며 쓴다. 기본은 크리에이터가 본 열린 브랜드 협업이다.
+/// 방 머리. 협업 단계와 보상 조건을 바꿔 가며 쓴다. 기본은 크리에이터가 본 열린 협업 방(보상 줄 없음)이다.
 ConversationDetail roomDetail({
   String id = 'room-1',
   ConversationStage stage = ConversationStage.negotiating,
-  ContractProgress contractStatus = ContractProgress.none,
-  TermsVersion? terms,
   ChatRole myRole = ChatRole.creator,
-  CollaborationKind kind = CollaborationKind.brandContract,
+  CollaborationKind kind = CollaborationKind.storeOffer,
   ConversationStatus status = ConversationStatus.open,
-  bool requestedByMe = false,
   bool blockedByMe = false,
   bool muted = false,
   bool canSendContentCard = true,
-  bool canProposeTerms = true,
-  bool canDrop = true,
-  bool canLikeCampaign = false,
   int lastSeq = 3,
   int lastReadSeq = 3,
-  CampaignTerms? campaignTerms,
   OfferTerms? storeTerms,
 }) => ConversationDetail(
   id: id,
@@ -125,11 +61,8 @@ ConversationDetail roomDetail({
   counterpartName: '모아 스튜디오',
   contextLabel: '느린 결, 일상의 주얼리 캠페인',
   status: status,
-  section: ConversationSection.normal,
-  requestedByMe: requestedByMe,
   myRole: myRole,
   stage: stage,
-  contractStatus: contractStatus,
   lastSeq: lastSeq,
   lastReadSeq: lastReadSeq,
   unreadCount: 0,
@@ -137,12 +70,7 @@ ConversationDetail roomDetail({
   blockedByMe: blockedByMe,
   canSend: status == ConversationStatus.open,
   canSendContentCard: canSendContentCard,
-  canProposeTerms: canProposeTerms,
-  canDrop: canDrop,
-  canLikeCampaign: canLikeCampaign,
-  terms: terms,
   storeTerms: storeTerms,
-  campaignTerms: campaignTerms,
 );
 
 /// 제안 단계 가게 오퍼 방(협업 없음). 기본은 사장님이 본, 크리에이터의 역제안(판본 2)에 답할 차례인 열린 방이다.
@@ -153,8 +81,6 @@ ConversationDetail offerRoomDetail({
   ConversationStatus status = ConversationStatus.open,
   bool blockedByMe = false,
   bool canSendContentCard = false,
-  bool canProposeTerms = false,
-  bool canDrop = false,
   OfferHead? head = const OfferHead(
     version: 2,
     format: ContentFormat.reels,
@@ -169,11 +95,8 @@ ConversationDetail offerRoomDetail({
   counterpartName: '하루 한 컵',
   contextLabel: '한그릇 라멘',
   status: status,
-  section: ConversationSection.normal,
-  requestedByMe: false,
   myRole: myRole,
   stage: ConversationStage.other,
-  contractStatus: ContractProgress.none,
   lastSeq: 3,
   lastReadSeq: 3,
   unreadCount: 0,
@@ -181,36 +104,8 @@ ConversationDetail offerRoomDetail({
   blockedByMe: blockedByMe,
   canSend: status == ConversationStatus.open && !blockedByMe,
   canSendContentCard: canSendContentCard,
-  canProposeTerms: canProposeTerms,
-  canDrop: canDrop,
-  canLikeCampaign: false,
   offerId: offerId,
   offerHead: head,
-);
-
-TermsVersion termsVersion({
-  int version = 2,
-  int fee = 350000,
-  bool productProvided = true,
-  ViewPay? performance,
-  bool brandConfirmed = false,
-  bool creatorConfirmed = true,
-}) => TermsVersion(
-  version: version,
-  title: '이런 분위기로 찍을게요',
-  fee: fee,
-  productProvided: productProvided,
-  performance: performance,
-  format: ContentFormat.reels,
-  pieces: 1,
-  startDate: DateTime(2026, 11, 23),
-  revisionScope: RevisionScope.draftOnce,
-  usageRights: BrandUsageRights.repostOnly,
-  payoutDays: 7,
-  maxCash: fee,
-  brandConfirmed: brandConfirmed,
-  creatorConfirmed: creatorConfirmed,
-  proposedBy: TermsProposer.creator,
 );
 
 ChatMessage message({
@@ -276,12 +171,6 @@ class FakeChatRepository implements ChatRepository {
   bool failList = false;
   bool failDetail = false;
 
-  /// 설정하면 [acceptRequest]·[declineRequest]가 이 예외를 던진다.
-  ChatFailure? answerFailure;
-
-  /// 설정하면 [acceptRequest]가 이 Completer가 끝날 때까지 기다린다.
-  Completer<void>? holdAccept;
-
   /// 설정하면 [send]가 이 예외를 던진다(네트워크가 꺼진 것처럼).
   ChatFailure? sendFailure;
 
@@ -305,8 +194,6 @@ class FakeChatRepository implements ChatRepository {
   Completer<void>? holdFetch;
 
   int listCalls = 0;
-  final accepted = <String>[];
-  final declined = <String>[];
   final fetches = <({int? afterSeq, int? beforeSeq})>[];
   final sends = <({String id, String clientId, MessageKind kind})>[];
   final reads = <({String id, int seq})>[];
@@ -447,35 +334,6 @@ class FakeChatRepository implements ChatRepository {
     final failure = reportFailure;
     if (failure != null) throw failure;
     reports.add((target: target, reason: reason, detail: detail));
-  }
-
-  @override
-  Future<ConversationDetail> acceptRequest(String id) async {
-    await holdAccept?.future;
-    final failure = answerFailure;
-    if (failure != null) throw failure;
-    accepted.add(id);
-    final before = details[id] ?? requestDetail(id);
-    // 서버처럼 수락하면 방이 열린다.
-    final opened = requestDetail(
-      id,
-      name: before.counterpartName,
-      status: ConversationStatus.open,
-      campaignTerms: before.campaignTerms,
-    );
-    details[id] = opened;
-    return opened;
-  }
-
-  @override
-  Future<void> declineRequest(String id) async {
-    final failure = answerFailure;
-    if (failure != null) throw failure;
-    declined.add(id);
-    list = [
-      for (final r in list)
-        if (r.id != id) r,
-    ];
   }
 }
 

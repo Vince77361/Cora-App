@@ -53,7 +53,7 @@ List<KeepEntry> canvasKeepEntries() => [
   keepEntry(
     id: 'keep-2',
     name: '결 리빙',
-    counterpartKind: CounterpartKind.brand,
+    counterpartKind: CounterpartKind.store,
     kind: KeepKind.dropped,
     dropReason: KeepDropReason.schedule,
     hasRetrospective: false,
@@ -64,7 +64,7 @@ List<KeepEntry> canvasKeepEntries() => [
   keepEntry(
     id: 'keep-3',
     name: '오늘의 잔',
-    counterpartKind: CounterpartKind.brand,
+    counterpartKind: CounterpartKind.store,
     kind: KeepKind.dropped,
     dropReason: KeepDropReason.budget,
     hasRetrospective: false,

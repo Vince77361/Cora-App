@@ -11,7 +11,6 @@ abstract final class RetroTexts {
   static const newProposal = '새 제안 만들기';
   static const footnote = '회고는 나만 봐요. 새 제안은 지난 합의를 고치지 않고 새로 만들어요.';
   static const saved = '회고를 저장했어요.';
-  static const keepLikeHint = '브랜드에게는 보관함에서 관심을 보내 다시 시작할 수 있어요.';
   static const cannotProposeNow = '지금은 새 제안을 보낼 수 없어요. 보관함에 남겨 둘게요.';
 
   /// 협업 화면에서 회고를 여는 버튼. 이미 남겼으면 `회고 고치기`다.

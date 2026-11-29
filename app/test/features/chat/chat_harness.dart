@@ -1,4 +1,3 @@
-import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/features/chat/domain/chat_repository.dart';
 import 'package:cora/features/chat/domain/realtime_connection.dart';
 import 'package:cora/features/collaboration/domain/collaboration_repository.dart';
@@ -72,6 +71,3 @@ Future<void> pushRoute(WidgetTester tester, String path) async {
   routerOf(tester).push(path);
   await tester.pumpAndSettle();
 }
-
-Future<void> openRequest(WidgetTester tester, String id) =>
-    pushRoute(tester, AppRoutes.chatRequest(id));

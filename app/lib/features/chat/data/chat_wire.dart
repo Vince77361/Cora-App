@@ -1,7 +1,6 @@
 import 'package:cora_api/api.dart' as api;
 
 import '../../collaboration/domain/collaboration.dart' show CollaborationKind;
-import '../../negotiation/data/terms_version_from_wire.dart';
 import '../../offer_terms/data/offer_terms_from_wire.dart';
 import '../domain/chat_repository.dart' show ReportReason, ReportTargetKind;
 import '../domain/conversation.dart';
@@ -65,10 +64,15 @@ ConversationStatus _status(api.ConversationStatus s) => switch (s) {
   _ => ConversationStatus.closed,
 };
 
-ConversationSection _section(api.ConversationSection s) =>
-    s == api.ConversationSection.REQUEST
-    ? ConversationSection.request
-    : ConversationSection.normal;
+/// 목록에 둘 방인가. 서버는 통합 2 전까지 브랜드 협업 방과 메시지 요청 방(`REQUESTED`·`DECLINED`, 브랜드 캠페인에만
+/// 붙는다)을 함께 내려 준다. 앱에는 브랜드 쪽이 없으니 가게 오퍼 방(제안 단계 방도 종류가 `STORE_OFFER`)의 열린 방과
+/// 닫힌 방만 남긴다. 브랜드 종류 값은 이름으로 부르지 않는다(통합 2가 생성 클라이언트를 다시 만들어도 컴파일되게).
+bool isListedConversation(api.ConversationSummaryModel m) =>
+    m.kind == api.CollaborationKind.STORE_OFFER &&
+    switch (_status(m.status)) {
+      ConversationStatus.open || ConversationStatus.closed => true,
+      ConversationStatus.requested || ConversationStatus.declined => false,
+    };
 
 ConversationLastMessage? _last(api.ConversationLastMessageModel? m) => m == null
     ? null
@@ -87,7 +91,6 @@ ConversationSummary conversationSummaryFromWire(
   contextLabel: m.contextLabel,
   lastMessage: _last(m.lastMessage),
   muted: m.muted,
-  section: _section(m.section),
   status: _status(m.status),
   unreadCount: m.unreadCount,
   stageLabel: m.stageLabel,
@@ -122,18 +125,11 @@ ConversationDetail conversationDetailFromWire(api.ConversationDetailModel m) =>
       counterpartPhotoUrl: m.counterpart.photoUrl,
       contextLabel: m.contextLabel,
       status: _status(m.status),
-      section: _section(m.section),
-      requestedByMe: m.requestedByMe,
       myRole: m.myRole == api.CollaborationRole.COMMISSIONER
           ? ChatRole.commissioner
           : ChatRole.creator,
       // 협업이 없는 방(제안 단계 오퍼 방)은 단계가 없다.
       stage: m.stage == null ? ConversationStage.other : _stage(m.stage!),
-      contractStatus: switch (m.contractStatus) {
-        api.ContractProgress.AWAITING_BRAND => ContractProgress.awaitingBrand,
-        api.ContractProgress.CONCLUDED => ContractProgress.concluded,
-        _ => ContractProgress.none,
-      },
       lastSeq: m.lastSeq,
       lastReadSeq: m.lastReadSeq,
       unreadCount: m.unreadCount,
@@ -141,11 +137,7 @@ ConversationDetail conversationDetailFromWire(api.ConversationDetailModel m) =>
       blockedByMe: m.blockedByMe,
       canSend: m.canSend,
       canSendContentCard: m.canSendContentCard,
-      canProposeTerms: m.canProposeTerms,
-      canDrop: m.canDrop,
-      canLikeCampaign: m.canLikeCampaign,
       lastMessage: _last(m.lastMessage),
-      terms: m.terms == null ? null : termsVersionFromWire(m.terms!),
       storeTerms: m.storeTerms == null
           ? null
           : offerTermsFromWire(m.storeTerms!),
@@ -158,13 +150,5 @@ ConversationDetail conversationDetailFromWire(api.ConversationDetailModel m) =>
               pieces: m.offerHead!.pieces,
               maxCashBurden: m.offerHead!.maxCashBurden,
               myTurn: m.offerHead!.myTurn,
-            ),
-      campaignTerms: m.campaignTerms == null
-          ? null
-          : CampaignTerms(
-              fee: m.campaignTerms!.fee,
-              format: formatFromWire(m.campaignTerms!.format),
-              productProvided: m.campaignTerms!.productProvided,
-              startFrom: dateOnly(m.campaignTerms!.startFrom),
             ),
     );

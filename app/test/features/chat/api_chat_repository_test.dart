@@ -47,54 +47,52 @@ const _summaryJson = {
   'id': 'room-1',
   'contextLabel': '느린 결, 일상의 주얼리 캠페인',
   'counterpart': _counterpart,
-  'kind': 'BRAND_CONTRACT',
+  'kind': 'STORE_OFFER',
   'lastMessage': {
     'at': '2026-11-11T05:14:00.000Z',
     'kind': 'TEXT',
     'preview': '안녕하세요!',
   },
   'muted': true,
-  'section': 'REQUEST',
+  'section': 'NORMAL',
   'stageLabel': null,
-  'status': 'REQUESTED',
+  'status': 'OPEN',
   'unreadCount': 2,
 };
 
-Map<String, Object?> _detailJson({
-  Object? terms,
-  Object? campaignTerms,
-  Map<String, Object?> overrides = const {},
-}) => {
-  'id': 'room-1',
-  'blockedByMe': false,
-  'campaignTerms': campaignTerms,
-  'canDrop': false,
-  'canLikeCampaign': false,
-  'canProposeTerms': false,
-  'canSend': false,
-  'canSendContentCard': false,
-  'collaborationId': 'collab-1',
-  'contextLabel': '느린 결, 일상의 주얼리 캠페인',
-  'contractStatus': 'NONE',
-  'counterpart': _counterpart,
-  'kind': 'BRAND_CONTRACT',
-  'lastMessage': null,
-  'lastReadSeq': 0,
-  'lastSeq': 1,
-  'muted': false,
-  'myRole': 'COMMISSIONER',
-  'offerHead': null,
-  'offerId': null,
-  'requestedByMe': false,
-  'section': 'REQUEST',
-  'stage': 'INQUIRY',
-  'stageLabel': null,
-  'status': 'REQUESTED',
-  'storeTerms': null,
-  'terms': terms,
-  'unreadCount': 1,
-  ...overrides,
-};
+/// 서버가 지금 내려 주는 모양 그대로다(통합 2 전까지 브랜드 칸이 남아 있다). 앱은 브랜드 칸을 읽지 않는다.
+Map<String, Object?> _detailJson({Map<String, Object?> overrides = const {}}) =>
+    {
+      'id': 'room-1',
+      'blockedByMe': false,
+      'campaignTerms': null,
+      'canDrop': false,
+      'canLikeCampaign': false,
+      'canProposeTerms': false,
+      'canSend': false,
+      'canSendContentCard': false,
+      'collaborationId': 'collab-1',
+      'contextLabel': '느린 결, 일상의 주얼리 캠페인',
+      'contractStatus': 'NONE',
+      'counterpart': _counterpart,
+      'kind': 'BRAND_CONTRACT',
+      'lastMessage': null,
+      'lastReadSeq': 0,
+      'lastSeq': 1,
+      'muted': false,
+      'myRole': 'COMMISSIONER',
+      'offerHead': null,
+      'offerId': null,
+      'requestedByMe': false,
+      'section': 'REQUEST',
+      'stage': 'INQUIRY',
+      'stageLabel': null,
+      'status': 'REQUESTED',
+      'storeTerms': null,
+      'terms': null,
+      'unreadCount': 1,
+      ...overrides,
+    };
 
 const _messageJson = {
   'id': 'm1',
@@ -113,7 +111,7 @@ void main() {
   setUp(() => debugPrint = (message, {wrapWidth}) {});
   tearDown(() => debugPrint = originalDebugPrint);
 
-  test('maps the list rows with their section and status', () async {
+  test('maps the list rows with their status', () async {
     final rows = await _repo(_Client(200, [_summaryJson])).fetchList();
 
     expect(rows, hasLength(1));
@@ -121,38 +119,52 @@ void main() {
     expect(row.id, 'room-1');
     expect(row.counterpartName, '모아 스튜디오');
     expect(row.counterpartPhotoUrl, 'https://x/moa.jpg');
-    expect(row.section, ConversationSection.request);
-    expect(row.status, ConversationStatus.requested);
+    expect(row.status, ConversationStatus.open);
     expect(row.muted, isTrue);
     expect(row.unreadCount, 2);
     expect(row.lastMessage?.preview, '안녕하세요!');
     expect(row.lastMessage?.kind, MessageKind.text);
   });
 
-  test('maps the campaign terms of an inquiry', () async {
-    final detail = await _repo(
-      _Client(
-        200,
-        _detailJson(
-          campaignTerms: {
-            'fee': 300000,
-            'format': 'REELS',
-            'productProvided': false,
-            'startFrom': '2026-11-16',
+  test(
+    'drops requested and declined rooms when reading the conversation list',
+    () async {
+      // 서버는 통합 2 전까지 메시지 요청 방(REQUESTED)과 거절된 방(DECLINED)을 내려 준다. 앱에는 메시지 요청이 없다.
+      final rows = await _repo(
+        _Client(200, [
+          {
+            ..._summaryJson,
+            'id': 'requested',
+            'status': 'REQUESTED',
+            'section': 'REQUEST',
           },
-        ),
-      ),
-    ).fetch('room-1');
+          {..._summaryJson, 'id': 'declined', 'status': 'DECLINED'},
+          {..._summaryJson, 'id': 'open', 'status': 'OPEN'},
+          {..._summaryJson, 'id': 'closed', 'status': 'CLOSED'},
+        ]),
+      ).fetchList();
 
-    expect(detail.kind, CollaborationKind.brandContract);
-    expect(detail.myRole, ChatRole.commissioner);
-    expect(detail.stage, ConversationStage.inquiry);
-    expect(detail.isRequestForMe, isTrue);
-    expect(detail.campaignTerms?.fee, 300000);
-    expect(detail.campaignTerms?.format, ContentFormat.reels);
-    expect(detail.campaignTerms?.startFrom, DateTime(2026, 11, 16));
-    expect(detail.terms, isNull);
-  });
+      expect([for (final r in rows) r.id], ['open', 'closed']);
+      expect(
+        [for (final r in rows) r.status],
+        [ConversationStatus.open, ConversationStatus.closed],
+      );
+    },
+  );
+
+  test(
+    'drops brand collaboration rooms when reading the conversation list',
+    () async {
+      final rows = await _repo(
+        _Client(200, [
+          {..._summaryJson, 'id': 'brand', 'kind': 'BRAND_CONTRACT'},
+          {..._summaryJson, 'id': 'store', 'kind': 'STORE_OFFER'},
+        ]),
+      ).fetchList();
+
+      expect([for (final r in rows) r.id], ['store']);
+    },
+  );
 
   test('maps the proposing tail of an offer room row', () async {
     final rows = await _repo(
@@ -242,28 +254,6 @@ void main() {
     expect(sent.card?.title, '이런 분위기로 찍을게요');
   });
 
-  test('accepts a request and returns the opened room', () async {
-    final client = _Client(200, _detailJson());
-    final detail = await _repo(client).acceptRequest('room-1');
-
-    expect(client.requests.single.method, 'POST');
-    expect(
-      client.requests.single.url.path,
-      '/conversations/room-1/request/accept',
-    );
-    expect(detail.id, 'room-1');
-  });
-
-  test('declines a request', () async {
-    final client = _Client(204, null);
-    await _repo(client).declineRequest('room-1');
-
-    expect(
-      client.requests.single.url.path,
-      '/conversations/room-1/request/decline',
-    );
-  });
-
   test('reads and mutes through the matching endpoints', () async {
     final read = _Client(204, null);
     await _repo(read).markRead('room-1', 4);
@@ -280,7 +270,7 @@ void main() {
       'error': {'code': 'CONFLICT', 'message': '이미 답했어요.', 'details': null},
     };
     await expectLater(
-      _repo(_Client(409, body)).acceptRequest('room-1'),
+      _repo(_Client(409, body)).markRead('room-1', 1),
       throwsA(isA<ChatFailure>().having((f) => f.isConflict, 'conflict', true)),
     );
     await expectLater(

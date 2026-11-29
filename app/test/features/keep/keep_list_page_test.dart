@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/core/theme/cora_theme.dart';
-import 'package:cora/core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
-import 'package:cora/features/discovery/domain/discovery_target.dart';
 import 'package:cora/features/keep/domain/keep_entry.dart';
 import 'package:cora/features/keep/domain/keep_repository.dart';
 import 'package:cora/features/onboarding/domain/user_role.dart';
@@ -357,34 +355,6 @@ void main() {
 
     expect(env.browse.applied, ['store-9']);
     expect(find.text('지원했어요. 사장님이 고르면 오퍼가 도착해요.'), findsOneWidget);
-  });
-
-  testWidgets('a creator sends a like to a brand campaign from the next step', (
-    tester,
-  ) async {
-    final env = await pumpKeep(
-      tester,
-      repo: FakeKeepRepository(
-        entries: [
-          keepEntry(
-            counterpartKind: CounterpartKind.brand,
-            nextAction: const NextAction(
-              kind: NextActionKind.likeCampaign,
-              targetId: 'campaign-2',
-            ),
-          ),
-        ],
-      ),
-    );
-
-    await _tap(tester, find.text('관심 보내기'));
-
-    expect(
-      env.discovery.decisions.single.target,
-      DiscoveryTarget.campaign('campaign-2'),
-    );
-    expect(env.discovery.decisions.single.outcome, SwipeOutcome.like);
-    expect(find.text('관심을 보냈어요. 상대도 고르면 알려드려요.'), findsOneWidget);
   });
 
   testWidgets('says so when the next step fails', (tester) async {

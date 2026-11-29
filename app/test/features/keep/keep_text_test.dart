@@ -94,7 +94,6 @@ void main() {
   );
 
   test('asks whether to meet again by the kind of counterpart', () {
-    expect(wantAgainQuestion(CounterpartKind.brand), '이 브랜드와 다시 만날래요?');
     expect(wantAgainQuestion(CounterpartKind.store), '이 가게와 다시 만날래요?');
     expect(wantAgainQuestion(CounterpartKind.creator), '이 크리에이터와 다시 만날래요?');
   });
@@ -103,8 +102,6 @@ void main() {
     String label(NextActionKind kind) =>
         nextActionLabel(NextAction(kind: kind, targetId: 'x'));
     expect(label(NextActionKind.sendOffer), '오퍼 보내기');
-    expect(label(NextActionKind.likeCreator), '관심 보내기');
-    expect(label(NextActionKind.likeCampaign), '관심 보내기');
     expect(label(NextActionKind.applyStore), '지원하기');
   });
 
