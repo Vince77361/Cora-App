@@ -45,10 +45,10 @@ describe('devCredentials', () => {
     }
   });
 
-  it('defines one STORE, one BRAND and five CREATOR accounts', () => {
+  it('defines one STORE, one role-less former brand and five CREATOR accounts', () => {
     expect(DEV_ACCOUNTS.map((a) => a.role)).toEqual([
       'STORE',
-      'BRAND',
+      null,
       'CREATOR',
       'CREATOR',
       'CREATOR',

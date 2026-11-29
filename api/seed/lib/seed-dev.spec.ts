@@ -1,3 +1,4 @@
+import type { UserRole } from '@prisma/client';
 import { DevUsers } from './dev-users';
 import { FakeSupabaseAdmin } from '../../test/support/fake-supabase-admin';
 import { runSeedDev } from './seed-dev';
@@ -5,9 +6,9 @@ import { SeedError } from './supabase-admin';
 
 // 손으로 쓴 users 가짜. id별 역할을 기억한다.
 class FakeDevUsers implements DevUsers {
-  readonly rows = new Map<string, string>();
+  readonly rows = new Map<string, UserRole | null>();
 
-  upsertRole(id: string, role: string): Promise<{ created: boolean }> {
+  upsertRole(id: string, role: UserRole | null): Promise<{ created: boolean }> {
     const created = !this.rows.has(id);
     this.rows.set(id, role);
     return Promise.resolve({ created });
@@ -45,14 +46,15 @@ describe('runSeedDev', () => {
       Array(7).fill(true) as boolean[],
     );
     expect(admin.users.size).toBe(7);
+    // 기본 정렬은 null을 문자열 "null"로 비교해 대문자 역할들 뒤에 둔다.
     expect([...users.rows.values()].sort()).toEqual([
-      'BRAND',
       'CREATOR',
       'CREATOR',
       'CREATOR',
       'CREATOR',
       'CREATOR',
       'STORE',
+      null,
     ]);
   });
 

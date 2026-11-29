@@ -2,7 +2,8 @@ import type { UserRole } from '@prisma/client';
 
 export interface DevAccount {
   phone: string;
-  role: UserRole;
+  // null은 역할을 아직 고르지 않은 계정이다. 로그인하면 역할 고르기부터 한다.
+  role: UserRole | null;
 }
 
 // 개발용 역할별 계정. 번호는 E1(로그인)에서 인증번호 000000과 함께 쓰는 값이다.
@@ -10,7 +11,8 @@ export interface DevAccount {
 // 이 번호들 말고 다른 번호는 쓰지 않는다.
 export const DEV_ACCOUNTS: readonly DevAccount[] = [
   { phone: '010-0000-0001', role: 'STORE' },
-  { phone: '010-0000-0002', role: 'BRAND' },
+  // 옛 브랜드 계정: A1부터 광고주로 들어가 보는 계정
+  { phone: '010-0000-0002', role: null },
   { phone: '010-0000-0003', role: 'CREATOR' },
   { phone: '010-0000-0004', role: 'CREATOR' },
   { phone: '010-0000-0005', role: 'CREATOR' },

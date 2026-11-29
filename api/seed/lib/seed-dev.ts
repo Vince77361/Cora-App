@@ -17,7 +17,7 @@ export interface SeedDevDeps {
 
 export interface SeedDevResult {
   phoneLast4: string;
-  role: string;
+  role: string | null;
   accountCreated: boolean;
   passwordReset: boolean;
   rowCreated: boolean;
@@ -43,7 +43,7 @@ export async function runSeedDev(deps: SeedDevDeps): Promise<SeedDevResult[]> {
     // 출력에는 번호 끝 4자리와 결과만 남긴다. 이메일·비밀번호·id는 찍지 않는다.
     const phoneLast4 = account.phone.slice(-4);
     deps.log(
-      `…${phoneLast4} ${account.role}: 계정 ${accountCreated ? '새로 만듦' : '이미 있음'}${passwordReset ? '(비밀번호 맞춤)' : ''}, users 행 ${rowCreated ? '새로 만듦' : '이미 있음(역할 맞춤)'}`,
+      `…${phoneLast4} ${account.role ?? '역할 없음'}: 계정 ${accountCreated ? '새로 만듦' : '이미 있음'}${passwordReset ? '(비밀번호 맞춤)' : ''}, users 행 ${rowCreated ? '새로 만듦' : '이미 있음(역할 맞춤)'}`,
     );
     results.push({
       phoneLast4,

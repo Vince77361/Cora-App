@@ -19,14 +19,15 @@ describe('seed:dev users upsert', () => {
     await run();
 
     const rows = await prisma.user.findMany();
+    // 기본 정렬은 null을 문자열 "null"로 비교해 대문자 역할들 뒤에 둔다.
     expect(rows.map((r) => r.role).sort()).toEqual([
-      'BRAND',
       'CREATOR',
       'CREATOR',
       'CREATOR',
       'CREATOR',
       'CREATOR',
       'STORE',
+      null,
     ]);
   });
 
