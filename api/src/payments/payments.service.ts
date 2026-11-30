@@ -341,7 +341,7 @@ export class PaymentsService {
     // 사장님(가게 오퍼)이 자기 결제를 읽는다. 크리에이터는 읽지 못한다.
     const role = await this.users.getRole(userId);
     if (role !== 'STORE') {
-      throw new AppError('FORBIDDEN', '가게 계정만 쓸 수 있어요.');
+      throw new AppError('FORBIDDEN', '광고주 계정만 쓸 수 있어요.');
     }
     const payment = UUID.test(paymentId)
       ? await this.payments.findById(paymentId)
@@ -723,7 +723,7 @@ export class PaymentsService {
 
   private async assertStoreRole(userId: string): Promise<void> {
     if ((await this.users.getRole(userId)) !== 'STORE') {
-      throw new AppError('FORBIDDEN', '가게 계정만 쓸 수 있어요.');
+      throw new AppError('FORBIDDEN', '광고주 계정만 쓸 수 있어요.');
     }
   }
 

@@ -1116,7 +1116,7 @@ describe('PaymentsService', () => {
     for (const other of [CREATOR, BRAND]) {
       await expect(t.service.getStatus(other, PAYMENT)).rejects.toMatchObject({
         code: 'FORBIDDEN',
-        message: '가게 계정만 쓸 수 있어요.',
+        message: '광고주 계정만 쓸 수 있어요.',
       });
     }
   });

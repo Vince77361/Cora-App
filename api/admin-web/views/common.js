@@ -73,7 +73,7 @@ export function table(headers, rows) {
 }
 
 // 협업 줄(CollaborationRow) 표. W3의 두 묶음과 W4가 쓴다.
-export const COLLABORATION_HEADERS = ['id', '종류', '단계', '가게·캠페인', '보관액', '기한', '마지막 변경'];
+export const COLLABORATION_HEADERS = ['id', '종류', '단계', '가게', '보관액', '기한', '마지막 변경'];
 
 export function collaborationRow(row, ctx) {
   return linkRow(

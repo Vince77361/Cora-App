@@ -112,7 +112,7 @@ export class OffersService {
 
   // 검사 순서: 역할 → 내 가게 공개됨 → 나 자신 아님 → 받는 사람 프로필 → 조건 → 기한 지난 오퍼 정리 → 열린 오퍼 중복.
   async send(userId: string, input: SendOfferDto): Promise<SentOfferModel> {
-    await this.assertRole(userId, 'STORE', '가게 계정만 쓸 수 있어요.');
+    await this.assertRole(userId, 'STORE', '광고주 계정만 쓸 수 있어요.');
     const store = await this.stores.requireMyStore(userId);
     if (store.status !== 'PUBLISHED') {
       throw new AppError('CONFLICT', '가게를 먼저 공개해 주세요.');
@@ -204,7 +204,7 @@ export class OffersService {
   }
 
   async listSent(userId: string): Promise<SentOfferModel[]> {
-    await this.assertRole(userId, 'STORE', '가게 계정만 쓸 수 있어요.');
+    await this.assertRole(userId, 'STORE', '광고주 계정만 쓸 수 있어요.');
     const store = await this.stores.requireMyStore(userId);
     const now = this.clock.now();
     const rows = await this.settleAll(
@@ -229,7 +229,7 @@ export class OffersService {
   }
 
   async cancel(userId: string, id: string): Promise<SentOfferModel> {
-    await this.assertRole(userId, 'STORE', '가게 계정만 쓸 수 있어요.');
+    await this.assertRole(userId, 'STORE', '광고주 계정만 쓸 수 있어요.');
     const store = await this.stores.requireMyStore(userId);
     const row = UUID.test(id)
       ? await this.offers.findForStore(id, store.id)
@@ -1059,7 +1059,7 @@ export class OffersService {
 
   // 사장님 홈의 숫자 세 개. 목록과 같은 정리를 거친 뒤 센다.
   async getHomeSummary(userId: string): Promise<StoreHomeSummaryModel> {
-    await this.assertRole(userId, 'STORE', '가게 계정만 쓸 수 있어요.');
+    await this.assertRole(userId, 'STORE', '광고주 계정만 쓸 수 있어요.');
     const store = await this.stores.requireMyStore(userId);
     const now = this.clock.now();
     const rows = await this.settleAll(
@@ -1256,7 +1256,7 @@ export class OffersService {
       userId,
       party,
       party === 'STORE'
-        ? '가게 계정만 쓸 수 있어요.'
+        ? '광고주 계정만 쓸 수 있어요.'
         : '크리에이터 계정만 쓸 수 있어요.',
     );
     return { row, card, party };

@@ -199,7 +199,7 @@ export class ApplicationsService {
 
   // 내 가게의 지원 중인 크리에이터. 가게와 가까운 지역이 먼저, 같은 묶음에서는 최근 지원 순.
   async listApplicants(userId: string): Promise<ApplicantModel[]> {
-    await this.assertRole(userId, 'STORE', '가게 계정만 쓸 수 있어요.');
+    await this.assertRole(userId, 'STORE', '광고주 계정만 쓸 수 있어요.');
     const store = await this.stores.requireMyStore(userId);
     const rows = await this.visibleApplied(store);
     const summaries = await Promise.all(
@@ -227,7 +227,7 @@ export class ApplicationsService {
   // 사장님 홈의 추천 3명. 점수는 서버가 계산한다(recommendation.ts).
   // 이 가게에 지원 중인 사람이 있으면 그 중에서(옛 "추천에서 넘김" 표시는 보지 않는다), 없으면 Cora 크리에이터 전체에서 뽑는다.
   async listRecommended(userId: string): Promise<RecommendedApplicantsModel> {
-    await this.assertRole(userId, 'STORE', '가게 계정만 쓸 수 있어요.');
+    await this.assertRole(userId, 'STORE', '광고주 계정만 쓸 수 있어요.');
     const store = await this.stores.requireMyStore(userId);
     const rows = await this.visibleApplied(store);
     const applicants = await this.pickAmongApplicants(store, rows);

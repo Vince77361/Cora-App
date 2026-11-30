@@ -329,7 +329,7 @@ describe('creator public profile (사장님이 보는 프로필)', () => {
     const creatorRole = await open(creator, authB).expect(403);
 
     expect(codeOf(noRole)).toBe('FORBIDDEN');
-    expect(messageOf(noRole)).toBe('가게 계정만 볼 수 있어요.');
+    expect(messageOf(noRole)).toBe('광고주 계정만 볼 수 있어요.');
     expect(codeOf(creatorRole)).toBe('FORBIDDEN');
   });
 });

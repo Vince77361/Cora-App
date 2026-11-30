@@ -78,7 +78,7 @@ export class ContentDraftsService {
 
   private async requireStore(userId: string): Promise<Store> {
     if ((await this.users.getRole(userId)) !== 'STORE') {
-      throw new AppError('FORBIDDEN', '가게 계정만 쓸 수 있어요.');
+      throw new AppError('FORBIDDEN', '광고주 계정만 쓸 수 있어요.');
     }
     return this.stores.requireMyStore(userId);
   }

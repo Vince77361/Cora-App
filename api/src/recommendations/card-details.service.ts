@@ -30,7 +30,7 @@ export class CardDetailsService {
     creatorId: string,
   ): Promise<CreatorPublicProfileModel> {
     if ((await this.users.getRole(userId)) !== 'STORE') {
-      throw new AppError('FORBIDDEN', '가게 계정만 볼 수 있어요.');
+      throw new AppError('FORBIDDEN', '광고주 계정만 볼 수 있어요.');
     }
     const store = await this.stores.requireMyStore(userId);
     const visible =

@@ -72,7 +72,7 @@ export class RecommendationsService {
   async listStoreCreators(
     userId: string,
   ): Promise<StoreCreatorRecommendationsModel> {
-    await this.assertRole(userId, 'STORE', '사장님 계정만 쓸 수 있어요.');
+    await this.assertRole(userId, 'STORE', '광고주 계정만 쓸 수 있어요.');
     const store = await this.stores.requireMyStore(userId);
     const now = this.clock.now();
     const day = kstDateString(now);

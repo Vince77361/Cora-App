@@ -16,7 +16,7 @@ const TARGET_LABELS = { USER: '사용자', CONVERSATION: '대화방' };
 
 function settlementTable(items, ctx) {
   return table(
-    ['협업', '가게·캠페인', '상태', '자료 출처', '지급액', '환급액', '자동 확인', '만든 시각'],
+    ['협업', '가게', '상태', '자료 출처', '지급액', '환급액', '자동 확인', '만든 시각'],
     items.map((s) =>
       linkRow(
         h(
@@ -41,7 +41,7 @@ function settlementTable(items, ctx) {
 // 지급·환급 줄. 다시 보내기 명령(retry-payout·retry-refund)에 그 id가 필요해 전체 id를 보여 준다.
 function transferTable(items, ctx, { idHeader, withSchedule }) {
   return table(
-    [idHeader, '협업', '가게·캠페인', '상태', '금액', ...(withSchedule ? ['지급일'] : []), '만든 시각'],
+    [idHeader, '협업', '가게', '상태', '금액', ...(withSchedule ? ['지급일'] : []), '만든 시각'],
     items.map((t) =>
       linkRow(
         h(
