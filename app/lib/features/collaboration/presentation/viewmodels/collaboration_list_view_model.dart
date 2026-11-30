@@ -34,7 +34,8 @@ class CollaborationListState {
   final int activeCount;
 
   /// 진행 중과 끝난 가게 오퍼 전체의 지금 조회수 합. 아직 조회수가 없는 협업은 0으로 센다(설계 F12).
-  final int totalViews;
+  /// 끝난 목록을 읽지 못하면 null이다(요약 상자가 `–`를 보인다).
+  final int? totalViews;
 }
 
 class CollaborationListViewModel extends AsyncNotifier<CollaborationListState> {
@@ -44,24 +45,27 @@ class CollaborationListViewModel extends AsyncNotifier<CollaborationListState> {
     final repo = ref.read(collaborationRepositoryProvider);
     final activeFuture = repo.fetchActive();
     // 끝난 목록을 못 읽어도 진행 중 목록은 보이게 한다(홈의 협업 읽기와 같은 방식). 그때 조회수 합은
-    // 진행 중인 것만 더한 값이 된다 — 실패를 알리지 않고 작은 수를 보이는 쪽을 골랐다.
-    final doneFuture = repo.fetchDone().catchError(
-      (Object _) => <Collaboration>[],
+    // 모른다고 둔다. 진행 중인 것만 더한 작은 수를 보이면 크리에이터가 그것을 사실로 읽는다(설계 4).
+    final doneFuture = repo.fetchDone().then<List<Collaboration>?>(
+      (list) => list,
+      onError: (Object _) => null,
     );
     final active = (await activeFuture).where((c) => c.isStoreOffer).toList();
-    final done = (await doneFuture).where((c) => c.isStoreOffer).toList();
+    final done = (await doneFuture)?.where((c) => c.isStoreOffer).toList();
     return CollaborationListState(
       rows: [
         ...active,
         // 지급이 끝나면(done) 목록에서 빠진다.
-        for (final c in done)
+        for (final c in done ?? const <Collaboration>[])
           if (_awaitsPayout(c)) c,
       ],
       activeCount: active.length,
-      totalViews: [
-        ...active,
-        ...done,
-      ].fold(0, (sum, c) => sum + (c.currentViews ?? 0)),
+      totalViews: done == null
+          ? null
+          : [
+              ...active,
+              ...done,
+            ].fold<int>(0, (sum, c) => sum + (c.currentViews ?? 0)),
     );
   }
 

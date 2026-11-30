@@ -186,6 +186,9 @@ class FakeCollaborationRepository implements CollaborationRepository {
 
   bool failFetch = false;
 
+  /// true이면 끝난 목록 읽기만 실패한다(진행 중 목록은 읽힌다).
+  bool failFetchDone = false;
+
   /// 설정하면 제출·취소·동의가 이 오류로 실패한다.
   CollaborationFailure? failAction;
 
@@ -217,7 +220,7 @@ class FakeCollaborationRepository implements CollaborationRepository {
 
   @override
   Future<List<Collaboration>> fetchDone() async {
-    if (failFetch) throw const CollaborationFailure();
+    if (failFetch || failFetchDone) throw const CollaborationFailure();
     return List.of(done);
   }
 

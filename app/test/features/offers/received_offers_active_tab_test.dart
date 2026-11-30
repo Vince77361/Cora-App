@@ -334,6 +334,37 @@ void main() {
       },
     );
 
+    testWidgets('shows a dash for views when the done list fails', (
+      tester,
+    ) async {
+      final collaborations = FakeCollaborationRepository(
+        active: [
+          collaboration(
+            stage: CollaborationStage.counting,
+            now: StepKey.settle,
+            currentViews: 1000,
+            countingEndsAt: DateTime.utc(2026, 11, 18, 12),
+          ),
+        ],
+        done: [
+          collaboration(
+            id: 'd1111111-0000-0000-0000-000000000001',
+            storeName: '달빛 베이커리',
+            stage: CollaborationStage.settled,
+            now: StepKey.settle,
+            payoutStatus: PayoutStatus.done,
+            currentViews: 234,
+          ),
+        ],
+      )..failFetchDone = true;
+      await _openActiveTab(tester, collaborations);
+
+      // 진행 중 줄과 수는 그대로 보이고, 끝난 협업을 모르는 조회수 합만 `–`다(설계 4).
+      expect(find.text('한그릇 라멘'), findsOneWidget);
+      expect(find.bySemanticsLabel('진행 중 1'), findsOneWidget);
+      expect(find.bySemanticsLabel('올린 게시물 조회수 –'), findsOneWidget);
+    });
+
     testWidgets('shows dashes while collaborations load and when they fail', (
       tester,
     ) async {
