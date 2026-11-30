@@ -689,7 +689,11 @@ export class PaymentsService {
     if (escrow <= 0) {
       throw new Error('결제를 기다리는 협업의 조건에 낼 돈이 없어요.');
     }
-    const feeRate = this.feeRate('FEE_RATE_STORE_OFFER');
+    // 빠른 입찰로 시작한 협업은 입찰 수수료율을 쓴다. 결제 행에는 이 값의 사본이 남는다.
+    const kind = await this.payments.offerKindOf(collaboration.id);
+    const feeRate = this.feeRate(
+      kind === 'BID' ? 'FEE_RATE_BID' : 'FEE_RATE_STORE_OFFER',
+    );
     const fee = feeFor(escrow, feeRate);
     const card = collaboration.storeId
       ? await this.stores.getOfferCard(collaboration.storeId)
@@ -713,7 +717,7 @@ export class PaymentsService {
     };
   }
 
-  private feeRate(key: 'FEE_RATE_STORE_OFFER'): number {
+  private feeRate(key: 'FEE_RATE_STORE_OFFER' | 'FEE_RATE_BID'): number {
     const rate = Number(this.config.getOrThrow(key));
     if (!Number.isInteger(rate) || rate < 0 || rate > 100) {
       throw new Error(`수수료율이 올바르지 않아요: ${rate}`);

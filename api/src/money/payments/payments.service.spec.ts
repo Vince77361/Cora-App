@@ -56,6 +56,10 @@ class FakePaymentsRepository extends PaymentsRepository {
   findById(id: string) {
     return Promise.resolve(this.rows.find((p) => p.id === id) ?? null);
   }
+  // 이 시험들의 협업은 모두 보통 오퍼로 시작했다. 입찰 수수료율은 e2e가 실제 DB로 확인한다.
+  offerKindOf() {
+    return Promise.resolve('STANDARD' as const);
+  }
   replacePending(input: Parameters<PaymentsRepository['replacePending']>[0]) {
     for (const p of this.rows) {
       if (p.collaborationId === input.collaborationId && p.status === 'PENDING')

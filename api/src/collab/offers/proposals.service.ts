@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { OfferParty } from '@prisma/client';
+import { OfferKind, OfferParty } from '@prisma/client';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { Clock } from '../../core/common/clock';
 import { AppError } from '../../core/common/errors/app-error';
@@ -162,7 +162,7 @@ export class ProposalsService {
         recruitLine: card.recruitLine,
       },
       counterpart,
-      feeRate: this.feeRate(),
+      feeRate: this.feeRate(row.kind),
       // 답을 기다리는 제안에만 알린다. 끝난 제안에는 해당이 없다.
       needsInstagram:
         status === 'WAITING' &&
@@ -211,8 +211,10 @@ export class ProposalsService {
     return new Map([...found].map(([offerId, c]) => [offerId, c.id]));
   }
 
-  private feeRate(): number {
-    const rate = Number(this.config.getOrThrow('FEE_RATE_STORE_OFFER'));
+  // 결제 견적과 같은 규칙: 빠른 입찰이면 입찰 수수료율, 아니면 광고주 오퍼 수수료율(입찰 설계 B4).
+  private feeRate(kind: OfferKind): number {
+    const key = kind === 'BID' ? 'FEE_RATE_BID' : 'FEE_RATE_STORE_OFFER';
+    const rate = Number(this.config.getOrThrow(key));
     if (!Number.isInteger(rate) || rate < 0 || rate > 100) {
       throw new Error(`수수료율이 올바르지 않아요: ${rate}`);
     }

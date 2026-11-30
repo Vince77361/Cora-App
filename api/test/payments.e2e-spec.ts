@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { INestApplication, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   CollaborationStage,
   PaymentStatus,
@@ -205,9 +206,12 @@ describe('payments', () => {
   const jobOf = (jobKey: string) =>
     scheduler.pending().find((j) => j.jobKey === jobKey);
 
+  // 입찰 수수료율을 보통 오퍼(10)와 다른 값으로 띄워, 어느 키를 읽었는지 금액으로 가린다.
   beforeAll(async () => {
     prisma = new PrismaClient();
     app = await createTestApp();
+    // 설정은 AppModule을 import할 때 읽으므로 환경 변수 대신 만든 앱의 설정에 넣는다.
+    app.get(ConfigService).set('FEE_RATE_BID', 12);
     server = httpOf(app);
     clock = app.get<FakeClock>(Clock);
     scheduler = app.get<FakeJobScheduler>(JobScheduler);
@@ -228,6 +232,16 @@ describe('payments', () => {
     await app.close();
     await prisma.$disconnect();
   });
+
+  // 수락된 5만 원 입찰: 오퍼는 kind BID, 협업의 조건 사본은 조회수 수당 상한 5만 원(고정 현금 0)이다. 협업 종류는 그대로 STORE_OFFER다.
+  async function seedBid(): Promise<Seeded> {
+    const s = await seed({ copy: { ...TERMS, perViewCap: 50000 } });
+    await prisma.offer.update({
+      where: { id: s.offerId },
+      data: { kind: 'BID', bidAmount: 50000 },
+    });
+    return s;
+  }
 
   it('rejects requests with no token except the signed webhook', async () => {
     const id = randomUUID();
@@ -265,6 +279,28 @@ describe('payments', () => {
         perViewCap: 60000,
       });
       expect((res.body as QuoteBody).orderName.length).toBeGreaterThan(0);
+    });
+
+    it('quotes a bid with the bid fee rate', async () => {
+      const s = await seedBid();
+      expect((await quote(s.collaborationId).expect(200)).body).toMatchObject({
+        escrow: 50000,
+        fee: 6000,
+        feeRate: 12,
+        total: 56000,
+        fixedCash: 0,
+        perViewCap: 50000,
+      });
+    });
+
+    it('still quotes a regular offer with the store offer fee rate', async () => {
+      const s = await seed({ copy: { ...TERMS, perViewCap: 50000 } });
+      expect((await quote(s.collaborationId).expect(200)).body).toMatchObject({
+        escrow: 50000,
+        fee: 5000,
+        feeRate: 10,
+        total: 55000,
+      });
     });
 
     it('quotes fixed cash plus the cap plus the fee', async () => {
@@ -407,6 +443,19 @@ describe('payments', () => {
       expect(recheck?.name).toBe('payment-recheck');
       expect(recheck?.runAt).toEqual(new Date(T0.getTime() + 10 * MINUTE));
       await statusOf(body.paymentId).expect(200, { status: 'PENDING' });
+    });
+
+    it('creates the payment of a bid with the bid fee rate', async () => {
+      const s = await seedBid();
+      const res = await pay(s.collaborationId).expect(201);
+      const row = await prisma.payment.findUniqueOrThrow({
+        where: { id: (res.body as CreatedBody).paymentId },
+      });
+      expect(row).toMatchObject({
+        amountEscrow: 50000,
+        amountFee: 6000,
+        feeRate: 12,
+      });
     });
 
     it('rejects a payment for a collaboration that is not awaiting payment', async () => {

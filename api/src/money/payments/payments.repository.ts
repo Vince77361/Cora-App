@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Payment, PaymentMethod, Prisma } from '@prisma/client';
+import { OfferKind, Payment, PaymentMethod, Prisma } from '@prisma/client';
 import { PrismaService } from '../../core/prisma/prisma.service';
 
 export interface NewPayment {
@@ -26,6 +26,16 @@ export class PaymentsRepository {
 
   findById(id: string): Promise<Payment | null> {
     return this.prisma.payment.findFirst({ where: { id, deletedAt: null } });
+  }
+
+  // 협업을 만든 오퍼의 종류. 수수료율을 고를 때 쓴다(입찰 설계 B4: 협업 종류는 늘 STORE_OFFER라 오퍼로 가린다).
+  // 오퍼 없는 협업(옛 데이터)은 보통 오퍼로 본다.
+  async offerKindOf(collaborationId: string): Promise<OfferKind> {
+    const row = await this.prisma.collaboration.findUnique({
+      where: { id: collaborationId },
+      select: { offer: { select: { kind: true } } },
+    });
+    return row?.offer?.kind ?? 'STANDARD';
   }
 
   // 협업의 보관을 시작시킨 결제. 승인 트랜잭션이 결제의 승인 시각과 협업의 fundedAt에 같은 시각(now)을 쓰므로,

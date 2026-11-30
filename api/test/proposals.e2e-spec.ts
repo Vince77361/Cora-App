@@ -9,6 +9,7 @@ import {
   createOffer,
   type TestOfferInput,
 } from './helpers/create-offer';
+import { seedBidOffer } from './helpers/bids';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
 import { FakeClock } from './support/fake-clock';
@@ -170,9 +171,12 @@ describe('proposals', () => {
     return offer;
   }
 
+  // 입찰 수수료율을 보통 오퍼와 다른 값으로 띄워, 미리 보기가 어느 키를 읽었는지 가린다.
   beforeAll(async () => {
     prisma = new PrismaClient();
     app = await createTestApp();
+    // 설정은 AppModule을 import할 때 읽으므로 환경 변수 대신 만든 앱의 설정에 넣는다.
+    app.get(ConfigService).set('FEE_RATE_BID', 12);
     server = httpOf(app);
     clock = app.get<FakeClock>(Clock);
   });
@@ -530,6 +534,40 @@ describe('proposals', () => {
       await seedOffer(elsewhere, await seedCreator());
       expect(await rowsOf('active')).toEqual([]);
       expect(await rowsOf('ended')).toEqual([]);
+    });
+
+    it('shows the kind of a bid on its row and detail and previews the bid fee rate', async () => {
+      const bid = await seedBidOffer(prisma, {
+        storeId,
+        creatorId: await seedCreator('입찰 받은 사람'),
+        amount: 50000,
+        createdAt: clock.now(),
+      });
+      const regular = await seedOffer(storeId, await seedCreator('보통'));
+      const kinds = Object.fromEntries(
+        ((await rowsOf('active')) as (RowBody & { kind: string })[]).map(
+          (row) => [row.offerId, row.kind],
+        ),
+      );
+      expect(kinds).toEqual({ [bid.id]: 'BID', [regular.id]: 'STANDARD' });
+
+      const bidDetail = (await detail(bid.id).expect(200))
+        .body as DetailBody & {
+        kind: string;
+      };
+      expect(bidDetail).toMatchObject({ kind: 'BID', feeRate: 12 });
+      expect(bidDetail.latest.terms).toMatchObject({
+        fixedCash: 0,
+        perViewCap: 50000,
+      });
+      const regularDetail = (await detail(regular.id).expect(200))
+        .body as DetailBody & { kind: string };
+      expect(regularDetail).toMatchObject({
+        kind: 'STANDARD',
+        feeRate: Number(
+          app.get(ConfigService).getOrThrow('FEE_RATE_STORE_OFFER'),
+        ),
+      });
     });
 
     it('returns the latest and previous versions with the changed fields', async () => {
