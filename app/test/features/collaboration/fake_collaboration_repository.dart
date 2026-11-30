@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/collaboration/domain/collaboration_repository.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
@@ -190,6 +192,9 @@ class FakeCollaborationRepository implements CollaborationRepository {
   /// 제출이 성공하면 돌려줄 협업(없으면 집계 중 협업을 만든다).
   Collaboration? afterSubmit;
 
+  /// 설정하면 진행 중 목록 읽기가 이것이 끝날 때까지 기다린다(읽는 중 화면을 보려고).
+  Completer<void>? activeGate;
+
   int fetchActiveCalls = 0;
   final submitted = <({String id, String url})>[];
   final cancelled = <String>[];
@@ -205,6 +210,7 @@ class FakeCollaborationRepository implements CollaborationRepository {
   @override
   Future<List<Collaboration>> fetchActive() async {
     fetchActiveCalls++;
+    await activeGate?.future;
     if (failFetch) throw const CollaborationFailure();
     return List.of(active);
   }

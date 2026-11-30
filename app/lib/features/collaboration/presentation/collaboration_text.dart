@@ -1,3 +1,4 @@
+import '../../../core/text/count_and_date_labels.dart';
 import '../../../core/time/kst.dart';
 import '../../offer_terms/domain/offer_terms.dart';
 import '../../offer_terms/presentation/offer_terms_text.dart';
@@ -113,8 +114,15 @@ String inquirySubject(String collaborationId) {
 }
 
 /// 진행 중 탭 줄의 설명: `결제를 기다리고 있어요` / `방문하고 촬영해 주세요 · 11월 23일까지` /
-/// `집계 중 · 7일 남음`. 그 밖의 단계는 지금 하는 단계 이름을 보인다.
+/// `집계 중 · 7일 남음`. 그 밖의 단계는 지금 하는 단계 이름을 보인다. 서버가 조회수를 알려 주면(게시물을
+/// 올린 뒤) 끝에 ` · 조회수 1,234회`를 붙인다. [제안] 캔버스에 없는 꼬리라 새로 썼다.
 String activeRowSubtitle(Collaboration c, DateTime now) {
+  final stage = _activeRowStage(c, now);
+  final views = c.currentViews;
+  return views == null ? stage : '$stage · 조회수 ${withCommas(views)}회';
+}
+
+String _activeRowStage(Collaboration c, DateTime now) {
   switch (c.stage) {
     case CollaborationStage.awaitingPayment:
       return '결제를 기다리고 있어요';

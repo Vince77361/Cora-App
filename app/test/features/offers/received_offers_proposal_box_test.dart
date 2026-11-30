@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/load_app_fonts.dart';
 import '../proposals/fake_proposal_repository.dart';
 import '../store_browse/creator_app_harness.dart';
+import 'received_offers_tabs.dart';
 
 void main() {
   setUpAll(loadAppFonts);
@@ -33,8 +34,7 @@ void main() {
     );
     await tester.tap(find.text('협업'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('진행 중'));
-    await tester.pumpAndSettle();
+    await tapActiveTab(tester);
 
     // 줄 오른쪽에 내가 응답할 차례의 수가 있다.
     expect(find.text('제안함'), findsOneWidget);

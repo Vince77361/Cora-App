@@ -1,5 +1,6 @@
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/ui/cora_state_view.dart';
+import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/offers/domain/offer_view.dart';
 import 'package:cora/features/offers/domain/received_offers_repository.dart';
@@ -9,19 +10,23 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/fake_clock.dart';
 import '../../support/load_app_fonts.dart';
 import '../../support/pump_cora_app.dart';
+import '../collaboration/fake_collaboration_repository.dart';
 import '../store_browse/creator_app_harness.dart';
 import 'fake_received_offers_repository.dart';
+import 'received_offers_tabs.dart';
 
 const _undoWindow = Duration(seconds: 5);
 
 Future<void> _openInbox(
   WidgetTester tester, {
   required FakeReceivedOffersRepository offers,
+  FakeCollaborationRepository? collaborations,
   bool smallPhoneLargeText = false,
 }) async {
   await pumpCreatorApp(
     tester,
     offers: offers,
+    collaborations: collaborations,
     undoWindow: _undoWindow,
     smallPhoneLargeText: smallPhoneLargeText,
   );
@@ -65,7 +70,7 @@ void main() {
       await _openInbox(tester, offers: _twoOffers());
 
       expect(find.text('새 오퍼 2'), findsOneWidget);
-      expect(find.text('진행 중'), findsOneWidget);
+      expect(find.bySemanticsLabel('진행 중'), findsOneWidget);
       // 첫 카드: 캔버스 문구 그대로.
       expect(find.text('소상공인 · 오늘 도착'), findsOneWidget);
       expect(find.text('한그릇 라멘, 성수동'), findsOneWidget);
@@ -482,8 +487,7 @@ void main() {
       expect(find.text('새 오퍼가 없어요.'), findsOneWidget);
       expect(find.text('가게에 지원하면 오퍼가 도착해요.'), findsOneWidget);
 
-      await tester.tap(find.text('진행 중'));
-      await tester.pumpAndSettle();
+      await tapActiveTab(tester);
       expect(find.byType(CoraStateView), findsOneWidget);
       expect(find.text('아직 진행 중인 협업이 없어요.'), findsOneWidget);
     });
@@ -534,5 +538,44 @@ void main() {
     await tester.tap(find.text('협업'));
     await tester.pumpAndSettle();
     expect(find.text('소상공인 · 3일 전 도착'), findsOneWidget);
+  });
+
+  group('summary box', () {
+    testWidgets('shows the received offer count equal to the new offers tab', (
+      tester,
+    ) async {
+      await _openInbox(tester, offers: _twoOffers());
+
+      expect(find.text('새 오퍼 2'), findsOneWidget);
+      expect(find.bySemanticsLabel('받은 오퍼 2'), findsOneWidget);
+    });
+
+    testWidgets('shows the summary box on both tabs', (tester) async {
+      final collaborations = FakeCollaborationRepository(
+        active: [
+          collaboration(
+            stage: CollaborationStage.counting,
+            now: StepKey.settle,
+            currentViews: 1234,
+            countingEndsAt: DateTime.utc(2026, 11, 18, 12),
+          ),
+        ],
+      );
+      await _openInbox(
+        tester,
+        offers: _twoOffers(),
+        collaborations: collaborations,
+      );
+
+      for (final label in ['받은 오퍼 2', '진행 중 1', '올린 게시물 조회수 1,234']) {
+        expect(find.bySemanticsLabel(label), findsOneWidget);
+      }
+
+      await tapActiveTab(tester);
+      for (final label in ['받은 오퍼 2', '진행 중 1', '올린 게시물 조회수 1,234']) {
+        expect(find.bySemanticsLabel(label), findsOneWidget);
+      }
+      expect(find.text('집계 중 · 7일 남음 · 조회수 1,234회'), findsOneWidget);
+    });
   });
 }

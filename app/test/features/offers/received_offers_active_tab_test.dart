@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/ui/cora_list_row.dart';
 import 'package:cora/features/collaboration/domain/collaboration.dart';
@@ -9,6 +11,7 @@ import '../collaboration/collaboration_harness.dart';
 import '../collaboration/fake_collaboration_repository.dart';
 import '../store_browse/creator_app_harness.dart';
 import 'fake_received_offers_repository.dart';
+import 'received_offers_tabs.dart';
 
 Future<void> _openActiveTab(
   WidgetTester tester,
@@ -22,8 +25,7 @@ Future<void> _openActiveTab(
   );
   await tester.tap(find.text('협업'));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('진행 중'));
-  await tester.pumpAndSettle();
+  await tapActiveTab(tester);
 }
 
 void main() {
@@ -59,7 +61,7 @@ void main() {
     expect(find.text('한그릇 라멘'), findsOneWidget);
     expect(find.text('방문하고 촬영해 주세요 · 11월 23일까지'), findsOneWidget);
     expect(find.text('달빛 베이커리'), findsOneWidget);
-    expect(find.text('집계 중 · 7일 남음'), findsOneWidget);
+    expect(find.text('집계 중 · 7일 남음 · 조회수 0회'), findsOneWidget);
   });
 
   testWidgets(
@@ -250,5 +252,111 @@ void main() {
     expect(find.text('가게 1'), findsOneWidget);
     expect(find.text('가게 2'), findsNothing);
     expect(find.text('가게 3'), findsNothing);
+  });
+
+  group('summary box', () {
+    testWidgets('counts only active collaborations as in progress', (
+      tester,
+    ) async {
+      final collaborations = FakeCollaborationRepository(
+        active: [
+          collaboration(),
+          collaboration(
+            kind: CollaborationKind.other,
+            id: 'b0b0b0b0-0000-0000-0000-000000000009',
+            storeName: '느린결',
+            stage: CollaborationStage.other,
+          ),
+        ],
+        done: [
+          collaboration(
+            id: 'd1111111-0000-0000-0000-000000000001',
+            storeName: '달빛 베이커리',
+            stage: CollaborationStage.settled,
+            now: StepKey.settle,
+            payoutStatus: PayoutStatus.needsAccount,
+          ),
+        ],
+      );
+      await _openActiveTab(tester, collaborations);
+
+      // 지급 대기 줄은 탭에 보이지만 일이 끝난 협업이라 진행 중 수에 없다(설계 F12).
+      expect(find.text('한그릇 라멘'), findsOneWidget);
+      expect(find.text('달빛 베이커리'), findsOneWidget);
+      expect(find.bySemanticsLabel('진행 중 1'), findsOneWidget);
+    });
+
+    testWidgets(
+      'sums views over active and done collaborations and skips missing views',
+      (tester) async {
+        final collaborations = FakeCollaborationRepository(
+          active: [
+            collaboration(
+              stage: CollaborationStage.counting,
+              now: StepKey.settle,
+              currentViews: 1000,
+              countingEndsAt: DateTime.utc(2026, 11, 18, 12),
+            ),
+            collaboration(
+              id: 'a1111111-0000-0000-0000-000000000001',
+              storeName: '하루 한 컵',
+            ),
+            // 브랜드 협업은 탭에 없으니 합에도 없다.
+            collaboration(
+              kind: CollaborationKind.other,
+              id: 'b0b0b0b0-0000-0000-0000-000000000009',
+              storeName: '느린결',
+              stage: CollaborationStage.other,
+              currentViews: 5000,
+            ),
+          ],
+          done: [
+            collaboration(
+              id: 'd1111111-0000-0000-0000-000000000001',
+              storeName: '달빛 베이커리',
+              stage: CollaborationStage.settled,
+              now: StepKey.settle,
+              payoutStatus: PayoutStatus.done,
+              currentViews: 234,
+            ),
+            collaboration(
+              id: 'd2222222-0000-0000-0000-000000000002',
+              storeName: '봄날 카페',
+              stage: CollaborationStage.cancelled,
+            ),
+          ],
+        );
+        await _openActiveTab(tester, collaborations);
+
+        expect(find.bySemanticsLabel('올린 게시물 조회수 1,234'), findsOneWidget);
+        expect(find.text('1,234'), findsOneWidget);
+        expect(find.bySemanticsLabel('진행 중 2'), findsOneWidget);
+      },
+    );
+
+    testWidgets('shows dashes while collaborations load and when they fail', (
+      tester,
+    ) async {
+      final collaborations = FakeCollaborationRepository(
+        active: [collaboration(currentViews: 1200)],
+      );
+      await pumpCreatorApp(tester, collaborations: collaborations);
+      // 읽는 동안 기다리게 하고, 다 읽으면 실패하게 한다.
+      final gate = collaborations.activeGate = Completer<void>();
+      collaborations.failFetch = true;
+      await tester.tap(find.text('협업'));
+      await tester.pumpAndSettle();
+
+      expect(find.bySemanticsLabel('받은 오퍼 0'), findsOneWidget);
+      expect(find.bySemanticsLabel('진행 중 –'), findsOneWidget);
+      expect(find.bySemanticsLabel('올린 게시물 조회수 –'), findsOneWidget);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      await tapActiveTab(tester);
+      expect(find.text('진행 중인 협업을 불러오지 못했어요.'), findsOneWidget);
+      expect(find.bySemanticsLabel('진행 중 –'), findsOneWidget);
+      expect(find.bySemanticsLabel('올린 게시물 조회수 –'), findsOneWidget);
+    });
   });
 }

@@ -7,6 +7,7 @@ import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shadows.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
+import '../../../../core/text/count_and_date_labels.dart';
 import '../../../../core/time/clock.dart';
 import '../../../../core/ui/cora_bottom_nav.dart';
 import '../../../../core/ui/cora_list_row.dart';
@@ -60,6 +61,13 @@ class ReceivedOffersPage extends ConsumerWidget {
   static const actionFailed = '처리하지 못했어요. 다시 시도해 주세요.';
   static const loadFailed = '받은 오퍼를 불러오지 못했어요.';
 
+  // [제안] 머리 아래 요약 상자(설계 4, F12·F13). 캔버스에 없는 상자라 칸 이름을 새로 썼다. 번 금액은 넣지
+  // 않는다(소유자 7-2). 수를 아직 모르거나 못 읽으면 `–`다.
+  static const summaryReceived = '받은 오퍼';
+  static const summaryActive = '진행 중';
+  static const summaryViews = '올린 게시물 조회수';
+  static const summaryUnknown = '–';
+
   static String newTab(int count) => '새 오퍼 $count';
 
   @override
@@ -80,6 +88,8 @@ class ReceivedOffersPage extends ConsumerWidget {
                     tab: value.tab,
                     onTab: vm.selectTab,
                   ),
+                  // 두 탭 모두에 있다: 받은 오퍼 수는 `새 오퍼 n`과 같은 수다.
+                  _SummaryBox(receivedCount: value.waitingCount),
                   Expanded(
                     child: value.tab == ReceivedOffersTab.newOffers
                         ? _NewTab(state: value, vm: vm)
@@ -166,6 +176,96 @@ class _Header extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 머리 아래 요약 상자(캔버스 밖): `제안함` 줄과 같은 `surface` 둥근 상자에 같은 너비의 칸 셋. 칸마다 수가
+/// 위(19/700), 이름이 아래(12/500 보조색)다. 진행 중 수와 조회수 합은 진행 중 탭의 협업 목록에서 읽는다.
+class _SummaryBox extends ConsumerWidget {
+  const _SummaryBox({required this.receivedCount});
+
+  final int receivedCount;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    // 진행 중 탭이 줄을 그릴 때(AsyncData)만 수를 보인다. 읽는 중이거나 못 읽었으면 `–`라서, 다시 읽다
+    // 실패해도 탭의 오류 칸 위에 이전 수가 남지 않는다.
+    final list = switch (ref.watch(collaborationListViewModelProvider)) {
+      AsyncData(:final value) => value,
+      _ => null,
+    };
+    String count(int? n) =>
+        n == null ? ReceivedOffersPage.summaryUnknown : withCommas(n);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(CoraRadius.panel),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _SummaryCell(
+                label: ReceivedOffersPage.summaryReceived,
+                value: count(receivedCount),
+              ),
+              _SummaryCell(
+                label: ReceivedOffersPage.summaryActive,
+                value: count(list?.activeCount),
+              ),
+              _SummaryCell(
+                label: ReceivedOffersPage.summaryViews,
+                value: count(list?.totalViews),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 요약 상자의 칸 하나. 읽기 프로그램은 `{이름} {수}` 한 마디로 읽는다.
+class _SummaryCell extends StatelessWidget {
+  const _SummaryCell({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Expanded(
+      child: Semantics(
+        container: true,
+        label: '$label $value',
+        child: ExcludeSemantics(
+          child: Column(
+            spacing: 2,
+            children: [
+              // 조회수가 커져도 칸을 넘지 않게 줄인다.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  style: CoraTextStyles.heading.copyWith(color: c.text),
+                ),
+              ),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: CoraTextStyles.caption.copyWith(color: c.textSecondary),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -622,7 +722,7 @@ class _TextAction extends StatelessWidget {
 /// 진행 중 탭: 수락한 오퍼가 만든 협업의 가게 줄. 설명은 단계에 따라 `결제를 기다리고 있어요` /
 /// `방문하고 촬영해 주세요 · {기한}까지` / `집계 중 · {n}일 남음`이고, 누르면 협업 진행(A7)이 열린다.
 ///
-/// 서버는 통합 2 전까지 브랜드 협업도 내려 준다. 그 줄을 열 화면이 없어서 가게 오퍼 줄만 남긴다.
+/// 서버는 통합 2 전까지 브랜드 협업도 내려 준다. 그 줄을 열 화면이 없어서 뷰모델이 가게 오퍼 줄만 남긴다.
 class _ActiveTab extends ConsumerWidget {
   const _ActiveTab();
 
@@ -630,9 +730,7 @@ class _ActiveTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(collaborationListViewModelProvider);
     final now = ref.watch(clockProvider).now();
-    final rows = async.value
-        ?.where((collaboration) => collaboration.isStoreOffer)
-        .toList();
+    final rows = async.value?.rows;
     final Widget content = switch (async) {
       AsyncData() when rows!.isEmpty => const Padding(
         padding: EdgeInsets.only(top: 12),

@@ -345,4 +345,25 @@ void main() {
       },
     );
   });
+
+  group('active row views', () {
+    final now = DateTime.utc(2026, 11, 11, 12);
+
+    test('appends views to the active row subtitle when known', () {
+      final c = collaboration(
+        stage: CollaborationStage.counting,
+        now: StepKey.settle,
+        currentViews: 1234,
+        countingEndsAt: DateTime.utc(2026, 11, 18, 12),
+      );
+
+      expect(activeRowSubtitle(c, now), '집계 중 · 7일 남음 · 조회수 1,234회');
+    });
+
+    test('leaves the row subtitle unchanged when views are unknown', () {
+      final c = collaboration();
+
+      expect(activeRowSubtitle(c, now), '방문하고 촬영해 주세요 · 11월 23일까지');
+    });
+  });
 }

@@ -108,7 +108,8 @@ void main() {
       await tester.tap(_navItem('협업'));
       await tester.pumpAndSettle();
       expect(currentPath(tester), AppRoutes.creatorOffers);
-      expect(find.text('받은 오퍼'), findsOneWidget);
+      // 머리 제목과 요약 상자의 칸 이름이 같은 글이다.
+      expect(find.text('받은 오퍼'), findsNWidgets(2));
     });
 
     testWidgets('the chat menu item opens the conversation list', (
@@ -300,7 +301,8 @@ void main() {
       await tester.tap(find.text('오퍼 보기'));
       await tester.pumpAndSettle();
       expect(topPath(tester), AppRoutes.creatorOffers);
-      expect(find.text('받은 오퍼'), findsOneWidget);
+      // 머리 제목과 요약 상자의 칸 이름이 같은 글이다.
+      expect(find.text('받은 오퍼'), findsNWidgets(2));
     });
 
     testWidgets('offers my own way on an open offer when it is my turn', (
