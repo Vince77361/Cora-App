@@ -1,6 +1,7 @@
 /// 가게 정보를 가져올 링크의 종류. 서버의 `SourceLinkKind`와 같다.
 ///
-/// 선언 순서가 A2 입력란의 순서다(캔버스: 네이버 지도, 캐치테이블, 체험단 후기 글, 인스타그램).
+/// A2가 보이는 종류는 [onboardingKinds]다. 캐치테이블은 화면에서만 뺐고, 서버 값과 저장된
+/// `CATCHTABLE` 행을 읽으려고 값은 남긴다(2026-11-30 소유자 결정, 설계 F1).
 enum SourceLinkKind {
   naverMap('네이버 지도', '네이버 지도', ['naver.me', 'map.naver.com']),
   catchtable('캐치테이블', '캐치테이블', ['app.catchtable.co.kr']),
@@ -11,6 +12,9 @@ enum SourceLinkKind {
   instagram('인스타그램 · 선택', '인스타그램', ['instagram.com', 'www.instagram.com']);
 
   const SourceLinkKind(this.fieldLabel, this.serviceName, this._hosts);
+
+  /// A2 입력란에 보이는 종류와 그 순서. 선언 순서에서 캐치테이블만 뺐다.
+  static const onboardingKinds = [naverMap, reviewPost, instagram];
 
   /// 입력란 이름(A2).
   final String fieldLabel;

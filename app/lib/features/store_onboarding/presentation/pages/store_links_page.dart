@@ -25,8 +25,9 @@ class StoreLinksPage extends ConsumerWidget {
   const StoreLinksPage({super.key});
 
   static const title = '가게 링크 하나면 돼요.';
+  // [제안] 캐치테이블을 입력란에서 빼며 캔버스 문구에서도 그 이름만 지웠다(2026-11-30).
   static const subtitle =
-      '네이버 지도, 캐치테이블, 인스타그램, 체험단 후기 글 중 무엇이든 괜찮아요. 가입 없이 먼저 볼 수 있어요.';
+      '네이버 지도, 인스타그램, 체험단 후기 글 중 무엇이든 괜찮아요. 가입 없이 먼저 볼 수 있어요.';
   static const note = '가져온 정보는 다음 화면에서 고칠 수 있어요. 공개 정보만 사용해요. ';
   static const manualEntryLabel = '링크가 없거나 안 열리면 직접 입력';
   static const createLabel = '가게 페이지 만들기';
@@ -60,10 +61,12 @@ class _LinksForm extends ConsumerStatefulWidget {
 
 class _LinksFormState extends ConsumerState<_LinksForm> {
   late final Map<SourceLinkKind, TextEditingController> _controllers = {
-    for (final kind in SourceLinkKind.values)
+    for (final kind in SourceLinkKind.onboardingKinds)
       kind: TextEditingController(text: widget.initial.textOf(kind)),
   };
-  final _focus = {for (final kind in SourceLinkKind.values) kind: FocusNode()};
+  final _focus = {
+    for (final kind in SourceLinkKind.onboardingKinds) kind: FocusNode(),
+  };
 
   /// 한 번이라도 입력란을 떠난 종류. 입력하는 도중에 틀렸다고 알리면 `n`, `na`처럼 쓰는
   /// 동안 계속 깜빡이므로, 떠난 뒤부터 형식 안내를 보여 준다.
@@ -72,7 +75,7 @@ class _LinksFormState extends ConsumerState<_LinksForm> {
   @override
   void initState() {
     super.initState();
-    for (final kind in SourceLinkKind.values) {
+    for (final kind in SourceLinkKind.onboardingKinds) {
       _focus[kind]!.addListener(() {
         if (!_focus[kind]!.hasFocus && _touched.add(kind) && mounted) {
           setState(() {});
@@ -104,7 +107,7 @@ class _LinksFormState extends ConsumerState<_LinksForm> {
   Future<void> _submit() async {
     FocusManager.instance.primaryFocus?.unfocus();
     // 눌러서 만드는 순간에는 모든 입력란의 안내를 보여 준다.
-    setState(() => _touched.addAll(SourceLinkKind.values));
+    setState(() => _touched.addAll(SourceLinkKind.onboardingKinds));
     final outcome = await ref
         .read(storeLinksViewModelProvider.notifier)
         .submit();
@@ -191,7 +194,7 @@ class _LinksFormState extends ConsumerState<_LinksForm> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: 10,
                       children: [
-                        for (final kind in SourceLinkKind.values)
+                        for (final kind in SourceLinkKind.onboardingKinds)
                           _LinkField(
                             kind: kind,
                             controller: _controllers[kind]!,

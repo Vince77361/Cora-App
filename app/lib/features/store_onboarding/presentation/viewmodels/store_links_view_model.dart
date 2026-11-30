@@ -45,9 +45,9 @@ class StoreLinksState {
 
   String textOf(SourceLinkKind kind) => inputs[kind] ?? '';
 
-  /// 적은 링크의 종류들.
+  /// 적은 링크의 종류들. 화면에 보이는 종류만 센다. 보이지 않는 칸의 값을 사장님 모르게 보내면 안 된다.
   List<SourceLinkKind> get filled => [
-    for (final kind in SourceLinkKind.values)
+    for (final kind in SourceLinkKind.onboardingKinds)
       if (textOf(kind).trim().isNotEmpty) kind,
   ];
 
@@ -104,8 +104,11 @@ class StoreLinksViewModel extends AsyncNotifier<StoreLinksState> {
         if (!link.isNaverFound) link,
     ];
     return StoreLinksState(
+      // 저장된 캐치테이블 링크는 화면에 칸이 없으니 채우지 않는다(설계 F2). [analyzed]에는 남겨 둔다.
       inputs: {
-        for (final link in links) link.kind: SourceLinkKind.display(link.url),
+        for (final link in links)
+          if (SourceLinkKind.onboardingKinds.contains(link.kind))
+            link.kind: SourceLinkKind.display(link.url),
       },
       analyzed: links,
     );

@@ -83,9 +83,7 @@ void main() {
     expect(find.text('1 / 3'), findsOneWidget);
     expect(find.text('가게 링크 하나면 돼요.'), findsOneWidget);
     expect(
-      find.text(
-        '네이버 지도, 캐치테이블, 인스타그램, 체험단 후기 글 중 무엇이든 괜찮아요. 가입 없이 먼저 볼 수 있어요.',
-      ),
+      find.text('네이버 지도, 인스타그램, 체험단 후기 글 중 무엇이든 괜찮아요. 가입 없이 먼저 볼 수 있어요.'),
       findsOneWidget,
     );
     expect(
@@ -103,32 +101,38 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets(
-    'A2 shows the four link fields in canvas order and the new wording',
-    (tester) async {
-      await pumpStoreLinksApp(tester);
+  testWidgets('shows three link fields in order naver map, review, instagram', (
+    tester,
+  ) async {
+    await pumpStoreLinksApp(tester);
 
-      final labels = [
-        '네이버 지도',
-        '캐치테이블',
-        '체험단 후기 글 · 선택 · 인스타 게시물로 바꿔 드려요',
-        '인스타그램 · 선택',
-      ];
-      final tops = [
-        for (final label in labels) tester.getTopLeft(find.text(label)).dy,
-      ];
-      expect([...tops]..sort(), tops);
-      expect(tops.toSet(), hasLength(4));
-      expect(find.text('blog.naver.com/[후기 글]'), findsOneWidget);
-      expect(find.text('instagram.com/가게계정'), findsOneWidget);
-    },
-  );
+    final labels = ['네이버 지도', '체험단 후기 글 · 선택 · 인스타 게시물로 바꿔 드려요', '인스타그램 · 선택'];
+    final tops = [
+      for (final label in labels) tester.getTopLeft(find.text(label)).dy,
+    ];
+    expect([...tops]..sort(), tops);
+    expect(tops.toSet(), hasLength(3));
+    expect(find.byType(TextField), findsNWidgets(3));
+    expect(_field(SourceLinkKind.naverMap), findsOneWidget);
+    expect(_field(SourceLinkKind.reviewPost), findsOneWidget);
+    expect(_field(SourceLinkKind.instagram), findsOneWidget);
+    expect(_field(SourceLinkKind.catchtable), findsNothing);
+    expect(find.text('blog.naver.com/[후기 글]'), findsOneWidget);
+    expect(find.text('instagram.com/가게계정'), findsOneWidget);
+  });
+
+  testWidgets('does not mention 캐치테이블 anywhere on the page', (tester) async {
+    await pumpStoreLinksApp(tester);
+
+    expect(find.textContaining('캐치테이블', findRichText: true), findsNothing);
+    expect(find.textContaining('catchtable', findRichText: true), findsNothing);
+  });
 
   testWidgets('A2 enables the button with a single link', (tester) async {
     await pumpStoreLinksApp(tester);
     expect(_createAction(tester), isNull);
 
-    await _type(tester, SourceLinkKind.catchtable, 'app.catchtable.co.kr/abc');
+    await _type(tester, SourceLinkKind.instagram, 'instagram.com/shop');
 
     expect(_createAction(tester), isNotNull);
   });
@@ -192,14 +196,14 @@ void main() {
   testWidgets('hints use the service name of each field', (tester) async {
     await pumpStoreLinksApp(tester);
 
-    await _type(tester, SourceLinkKind.catchtable, 'https://naver.me/abc');
+    await _type(tester, SourceLinkKind.reviewPost, 'https://naver.me/abc');
     await tester.testTextInput.receiveAction(TextInputAction.next);
     await tester.pump();
     await _type(tester, SourceLinkKind.instagram, 'https://example.com/x');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
 
-    expect(find.text('캐치테이블 링크가 맞는지 확인해 주세요.'), findsOneWidget);
+    expect(find.text('체험단 후기 글 링크가 맞는지 확인해 주세요.'), findsOneWidget);
     expect(find.text('인스타그램 링크가 맞는지 확인해 주세요.'), findsOneWidget);
   });
 

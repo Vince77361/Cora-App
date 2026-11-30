@@ -103,8 +103,8 @@ void main() {
                 summary: naverFoundSummary,
               ),
               SourceLink(
-                kind: SourceLinkKind.catchtable,
-                url: 'https://app.catchtable.co.kr/abc',
+                kind: SourceLinkKind.instagram,
+                url: 'https://instagram.com/shop',
                 summary: '사진 3장 찾음',
               ),
             ],
@@ -114,14 +114,69 @@ void main() {
 
       expect(_state(c).textOf(SourceLinkKind.naverMap), isEmpty);
       expect(_state(c).summaryOf(SourceLinkKind.naverMap), isNull);
-      expect(_state(c).analyzed.map((l) => l.kind), [
-        SourceLinkKind.catchtable,
-      ]);
-      expect(_state(c).filled, [SourceLinkKind.catchtable]);
-      expect(
-        _state(c).textOf(SourceLinkKind.catchtable),
-        'app.catchtable.co.kr/abc',
+      expect(_state(c).analyzed.map((l) => l.kind), [SourceLinkKind.instagram]);
+      expect(_state(c).filled, [SourceLinkKind.instagram]);
+      expect(_state(c).textOf(SourceLinkKind.instagram), 'instagram.com/shop');
+    },
+  );
+
+  test('keeps SourceLinkKind.catchtable for reading saved links', () async {
+    // 서버 enum과 저장된 `CATCHTABLE` 행을 읽으려면 값은 남아야 한다. 화면에서만 뺀다.
+    expect(SourceLinkKind.values, contains(SourceLinkKind.catchtable));
+    expect(
+      SourceLinkKind.onboardingKinds,
+      isNot(contains(SourceLinkKind.catchtable)),
+    );
+    expect(SourceLinkKind.onboardingKinds, [
+      SourceLinkKind.naverMap,
+      SourceLinkKind.reviewPost,
+      SourceLinkKind.instagram,
+    ]);
+
+    final c = await _open(
+      stores: FakeStoreRepository(
+        store: naverStore(
+          sourceLinks: const [
+            SourceLink(
+              kind: SourceLinkKind.catchtable,
+              url: 'https://app.catchtable.co.kr/abc',
+              summary: '사진 3장 찾음',
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(_state(c).analyzed.map((l) => l.kind), [SourceLinkKind.catchtable]);
+  });
+
+  test(
+    'does not prefill or send a saved catchtable link the page no longer shows',
+    () async {
+      final stores = FakeStoreRepository(
+        store: naverStore(
+          sourceLinks: const [
+            SourceLink(
+              kind: SourceLinkKind.catchtable,
+              url: 'https://app.catchtable.co.kr/abc',
+              summary: '사진 3장 찾음',
+            ),
+            SourceLink(
+              kind: SourceLinkKind.instagram,
+              url: 'https://instagram.com/shop',
+              summary: '사진 5장 찾음',
+            ),
+          ],
+        ),
       );
+      final c = await _open(stores: stores);
+
+      expect(_state(c).textOf(SourceLinkKind.catchtable), isEmpty);
+      expect(_state(c).filled, [SourceLinkKind.instagram]);
+
+      expect(await _vm(c).submit(), StoreLinksOutcome.analyzed);
+      expect(stores.analyzed.single.map((l) => l.kind), [
+        SourceLinkKind.instagram,
+      ]);
     },
   );
 
