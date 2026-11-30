@@ -1,6 +1,6 @@
 import type { IndustryCategory } from '@prisma/client';
-import { RECOMMEND_POLICY } from '../common/collaboration-policy';
-import { INDUSTRY_LABELS } from '../common/industry';
+import { RECOMMEND_POLICY } from '../core/common/collaboration-policy';
+import { INDUSTRY_LABELS } from '../core/common/industry';
 
 // "주로 만드는 콘텐츠"(자유 글)가 가게의 업종 분류와 맞는지 보는 낱말 표. 글에 낱말이 하나라도 들어 있으면 맞는 것으로 본다.
 // 크리에이터의 "받고 싶은 분야"는 4번 계획이 만들면 이 판정에 더한다.

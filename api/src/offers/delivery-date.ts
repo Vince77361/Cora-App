@@ -1,5 +1,5 @@
-import { AppError } from '../common/errors/app-error';
-import { kstMidnightOfDay, startOfKstDay } from '../common/kst';
+import { AppError } from '../core/common/errors/app-error';
+import { kstMidnightOfDay, startOfKstDay } from '../core/common/kst';
 
 // 합의 납품일 규칙은 모두 순수 함수다. 시각은 인자로 받는다(Clock은 서비스가 쥔다).
 // 납품일은 판본의 한국 날짜 칸('YYYY-MM-DD')이고, 비어 있으면 결제 후 14일(지금 규칙)이다.

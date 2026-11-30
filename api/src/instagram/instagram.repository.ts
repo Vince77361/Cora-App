@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InstagramConnection, Prisma } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../core/prisma/prisma.service';
 
 export interface InstagramConnectionData {
   handle: string;

@@ -409,7 +409,7 @@ class FakeStoreRepository implements StoreRepository {
       slug: 'store-slug',
       publicUrl: 'cora.page/l/store-slug',
       // 서버는 이전 출처 링크를 지우고 네이버 지도 검색 링크 하나만 고정 요약과 함께 저장한다
-      // (`api/src/integrations/place-search/naver-place.mapper.ts`의 `mapLinkOf`: 동네 + 이름).
+      // (`api/src/core/integrations/place-search/naver-place.mapper.ts`의 `mapLinkOf`: 동네 + 이름).
       sourceLinks: [
         SourceLink(
           kind: SourceLinkKind.naverMap,

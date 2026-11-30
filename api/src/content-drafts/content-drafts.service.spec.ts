@@ -5,12 +5,12 @@ import {
   StoreContentDraft,
   UserRole,
 } from '@prisma/client';
-import { AppError } from '../common/errors/app-error';
+import { AppError } from '../core/common/errors/app-error';
 import {
   ContentDraftPort,
   DraftContent,
-} from '../integrations/content-draft/content-draft.port';
-import { FakeContentDraftAdapter } from '../integrations/content-draft/fake-content-draft.adapter';
+} from '../core/integrations/content-draft/content-draft.port';
+import { FakeContentDraftAdapter } from '../core/integrations/content-draft/fake-content-draft.adapter';
 import { StoresService } from '../stores/stores.service';
 import { UsersService } from '../users/users.service';
 import { FakeClock } from '../../test/support/fake-clock';

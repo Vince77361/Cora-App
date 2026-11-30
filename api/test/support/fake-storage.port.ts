@@ -1,11 +1,11 @@
-import { Clock, SystemClock } from '../../src/common/clock';
-import { AppError } from '../../src/common/errors/app-error';
+import { Clock, SystemClock } from '../../src/core/common/clock';
+import { AppError } from '../../src/core/common/errors/app-error';
 import {
   DRAFTS_BUCKET,
   DRAFTS_CONTENT_TYPES,
   PHOTOS_BUCKET,
   StoragePort,
-} from '../../src/integrations/storage/storage.port';
+} from '../../src/core/integrations/storage/storage.port';
 
 // 실제 서명 업로드 토큰과 같은 2시간.
 const RESUMABLE_TTL_MS = 2 * 60 * 60 * 1000;

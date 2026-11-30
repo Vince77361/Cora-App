@@ -1,4 +1,4 @@
-import { AppError } from '../common/errors/app-error';
+import { AppError } from '../core/common/errors/app-error';
 import { SafetyService } from './safety.service';
 
 const USER = '11111111-1111-4111-8111-111111111111';

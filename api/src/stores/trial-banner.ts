@@ -1,5 +1,5 @@
-import { STORE_PAGE_POLICY } from '../common/collaboration-policy';
-import { kstDateString } from '../common/kst';
+import { STORE_PAGE_POLICY } from '../core/common/collaboration-policy';
+import { kstDateString } from '../core/common/kst';
 
 export type TrialBanner = 'COMPARE' | 'HINT';
 export const TRIAL_BANNERS: readonly TrialBanner[] = ['COMPARE', 'HINT'];

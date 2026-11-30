@@ -6,7 +6,7 @@ import {
   DraftPieceKind,
   Prisma,
 } from '@prisma/client';
-import { PrismaService } from '../../prisma/prisma.service';
+import { PrismaService } from '../../core/prisma/prisma.service';
 
 const WITH_PARTS = {
   pieces: {

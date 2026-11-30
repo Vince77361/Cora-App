@@ -1,4 +1,7 @@
-import { canReadByApi, SnsPlatform } from '../integrations/platform-metrics';
+import {
+  canReadByApi,
+  SnsPlatform,
+} from '../core/integrations/platform-metrics';
 
 // 아직 옛 조회수 길(ViewCountPort)로 읽는 플랫폼. 인스타그램은 새 길(공식 API) 전환을 3단계에서 하므로
 // 1단계에서는 옛 동작과 e2e를 그대로 지키려고 여기 둔다. 3단계에서 이 목록을 비운다.

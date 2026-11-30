@@ -6,8 +6,8 @@ import {
   ApiNotFoundResponse,
   ApiOperation,
 } from '@nestjs/swagger';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthUser } from '../auth/current-user.decorator';
+import { CurrentUser } from '../core/auth/current-user.decorator';
+import type { AuthUser } from '../core/auth/current-user.decorator';
 import { CreateReportDto } from './dto/create-report.dto';
 import { ReportCreatedModel } from './dto/report-created.model';
 import { SafetyService } from './safety.service';

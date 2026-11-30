@@ -1,4 +1,4 @@
-import { FakeClock } from '../../test/support/fake-clock';
+import { FakeClock } from '../../../test/support/fake-clock';
 import {
   UPLOAD_URL_LIMIT,
   UPLOAD_URL_WINDOW_MS,

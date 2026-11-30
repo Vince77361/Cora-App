@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CreatorPrinciples, FeeBand } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../core/prisma/prisma.service';
 import { UpsertPrinciplesDto } from './dto/upsert-principles.dto';
 
 // 크리에이터마다 한 줄이다(creator_id 유니크). 지워진(deleted_at) 줄은 없는 것으로 본다.

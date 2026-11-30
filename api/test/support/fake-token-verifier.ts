@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { AppError } from '../../src/common/errors/app-error';
-import { Clock } from '../../src/common/clock';
-import { TokenVerifier, VerifiedToken } from '../../src/auth/token-verifier';
+import { AppError } from '../../src/core/common/errors/app-error';
+import { Clock } from '../../src/core/common/clock';
+import {
+  TokenVerifier,
+  VerifiedToken,
+} from '../../src/core/auth/token-verifier';
 
 export const USER_A = '11111111-1111-4111-8111-111111111111';
 export const OTHER = '22222222-2222-4222-8222-222222222222';

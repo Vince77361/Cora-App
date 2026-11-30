@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthUser } from '../auth/current-user.decorator';
+import { CurrentUser } from '../core/auth/current-user.decorator';
+import type { AuthUser } from '../core/auth/current-user.decorator';
 import { BankModel } from './dto/bank.model';
 import { PayoutAccountModel } from './dto/payout-account.model';
 import { UpsertPayoutAccountDto } from './dto/upsert-payout-account.dto';

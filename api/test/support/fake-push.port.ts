@@ -1,4 +1,4 @@
-import { PushPort } from '../../src/integrations/push/push.port';
+import { PushPort } from '../../src/core/integrations/push/push.port';
 
 type PushInput = Parameters<PushPort['send']>[0];
 

@@ -1,7 +1,7 @@
 import { DynamicModule, Module, Type } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { SecretBox } from '../common/crypto/secret-box';
-import { Env } from '../config/env';
+import { SecretBox } from '../core/common/crypto/secret-box';
+import { Env } from '../core/config/env';
 import { OpsModule } from '../ops/ops.module';
 import { AdminAuthController } from './admin-auth.controller';
 import { AdminCommandsController } from './admin-commands.controller';

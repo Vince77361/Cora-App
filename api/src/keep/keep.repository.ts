@@ -9,7 +9,7 @@ import {
   KeepKind,
   Prisma,
 } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../core/prisma/prisma.service';
 
 // 끝난 단계. 이 단계의 협업은 "끝나지 않은 협업"으로 세지 않는다.
 const END_STAGES: CollaborationStage[] = [

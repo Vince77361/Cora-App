@@ -1,13 +1,13 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { Clock } from '../common/clock';
-import { SecretBox } from '../common/crypto/secret-box';
+import { Clock } from '../core/common/clock';
+import { SecretBox } from '../core/common/crypto/secret-box';
 import {
   canReadByApi,
   PlatformMetricsPort,
   PostRef,
   SnsConnection,
   SnsPlatform,
-} from '../integrations/platform-metrics';
+} from '../core/integrations/platform-metrics';
 import { postRefOf } from './post-ref-of';
 import {
   ActiveSnsConnection,

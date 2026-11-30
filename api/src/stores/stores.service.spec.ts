@@ -6,21 +6,21 @@ import {
   StoreSourceLink,
   UserRole,
 } from '@prisma/client';
-import { AppError } from '../common/errors/app-error';
+import { AppError } from '../core/common/errors/app-error';
 import { CreatorsService } from '../creators/creators.service';
 import type { CreatorSummaryModel } from '../creators/dto/creator-profile.model';
 import {
   PlaceCandidate,
   PlaceSearchError,
   PlaceSearchPort,
-} from '../integrations/place-search/place-search.port';
+} from '../core/integrations/place-search/place-search.port';
 import {
   SourceLinkInput,
   StoreLinkAnalysisError,
   StoreLinkPort,
   StoreLinkResult,
-} from '../integrations/store-link/store-link.port';
-import { UploadsService } from '../uploads/uploads.service';
+} from '../core/integrations/store-link/store-link.port';
+import { UploadsService } from '../core/uploads/uploads.service';
 import { UsersService } from '../users/users.service';
 import { FakeClock } from '../../test/support/fake-clock';
 import { FakeVisibility } from '../../test/support/fake-visibility';

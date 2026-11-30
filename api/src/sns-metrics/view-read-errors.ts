@@ -6,7 +6,7 @@ import {
   SnsPostNotOwnedError,
   SnsRateLimitedError,
   SnsTokenExpiredError,
-} from '../integrations/platform-metrics';
+} from '../core/integrations/platform-metrics';
 
 export type SnsReadFailedKind = 'RATE_LIMITED' | 'UNKNOWN';
 

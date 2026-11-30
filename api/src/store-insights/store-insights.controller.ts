@@ -1,7 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthUser } from '../auth/current-user.decorator';
+import { CurrentUser } from '../core/auth/current-user.decorator';
+import type { AuthUser } from '../core/auth/current-user.decorator';
 import { TrialComparisonModel } from './dto/trial-comparison.model';
 import { StoreInsightsService } from './store-insights.service';
 

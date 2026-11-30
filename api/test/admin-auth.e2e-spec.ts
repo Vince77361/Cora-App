@@ -53,7 +53,7 @@ async function createAdminApp(env: Record<string, string>): Promise<AdminApp> {
     }>('./helpers/create-test-app');
     const clockModule = jest.requireActual<{
       Clock: abstract new () => unknown;
-    }>('../src/common/clock');
+    }>('../src/core/common/clock');
     const openapi = jest.requireActual<{
       buildOpenApiDocument: AdminApp['buildDoc'];
     }>('../src/openapi');

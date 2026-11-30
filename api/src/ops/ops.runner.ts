@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { securityLog } from '../common/logging/security-log';
-import { runWithRequestContext } from '../common/request-context/request-context';
+import { securityLog } from '../core/common/logging/security-log';
+import { runWithRequestContext } from '../core/common/request-context/request-context';
 import { OpsError } from './ops-error';
 import { ParsedOpsCommand, parseOpsArgs, usageLines } from './ops-args';
 import { OpsResult, OpsService } from './ops.service';

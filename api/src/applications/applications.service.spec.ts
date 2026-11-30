@@ -4,7 +4,7 @@ import { Application, Store, UserRole } from '@prisma/client';
 import { FakeClock } from '../../test/support/fake-clock';
 import { FakeVisibility } from '../../test/support/fake-visibility';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
-import { AppError } from '../common/errors/app-error';
+import { AppError } from '../core/common/errors/app-error';
 import { CreatorsService } from '../creators/creators.service';
 import type { CreatorCardSource } from '../creators/dto/creator-card-source';
 import type {
@@ -14,7 +14,7 @@ import type {
 import {
   NotifyInput,
   NotificationsService,
-} from '../notifications/notifications.service';
+} from '../core/notifications/notifications.service';
 import type { StoreCardSource } from '../stores/dto/store-card-source';
 import type { StoreSummaryModel } from '../stores/dto/store-public.model';
 import { StoresService } from '../stores/stores.service';

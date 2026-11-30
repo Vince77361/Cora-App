@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { UnrecoverableError } from 'bullmq';
-import { FakeClock } from '../../test/support/fake-clock';
-import { FakeJobScheduler } from '../../test/support/fake-job-scheduler';
+import { FakeClock } from '../../../test/support/fake-clock';
+import { FakeJobScheduler } from '../../../test/support/fake-job-scheduler';
 import { BullMqJobScheduler, toBullJobId } from './bullmq-job-scheduler';
 import type { JobLike, JobQueue } from './bullmq-job-scheduler';
 import type { CollaborationJobPayload } from './job-scheduler';

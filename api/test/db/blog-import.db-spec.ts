@@ -1,7 +1,7 @@
 import { BlogImportRepository } from '../../src/blog-import/blog-import.repository';
 import { FeaturedPostsRepository } from '../../src/creators/featured-posts.repository';
 import { OpsRepository } from '../../src/ops/ops.repository';
-import type { PrismaService } from '../../src/prisma/prisma.service';
+import type { PrismaService } from '../../src/core/prisma/prisma.service';
 import { prisma } from './setup-db';
 
 const CREATOR = '99999999-9999-4999-8999-999999999991';

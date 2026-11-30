@@ -6,8 +6,8 @@ import {
   DraftPieceKind,
   RevisionScope,
 } from '@prisma/client';
-import { AppError } from '../common/errors/app-error';
-import { hasUnsafeControlChars } from '../common/text-validation';
+import { AppError } from '../core/common/errors/app-error';
+import { hasUnsafeControlChars } from '../core/common/text-validation';
 
 // 기획 가이드와 초안 검토의 순수 규칙. DB·Nest·시각을 모른다(난수는 인자로 받는다).
 // 가이드 두 열, 허용 버전 수, 파일 번호, 편 구성 검사, 댓글 위치 검사가 여기 있다.

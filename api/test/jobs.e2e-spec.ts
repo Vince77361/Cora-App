@@ -1,14 +1,17 @@
 import { INestApplication, Logger } from '@nestjs/common';
 import { UnrecoverableError } from 'bullmq';
-import { Clock } from '../src/common/clock';
-import { BullMqJobScheduler, JobQueue } from '../src/jobs/bullmq-job-scheduler';
-import { JobHandlerRegistry } from '../src/jobs/job-handler-registry';
-import { JOB_NAMES, RETIRED_JOB_NAMES } from '../src/jobs/job-names';
+import { Clock } from '../src/core/common/clock';
+import {
+  BullMqJobScheduler,
+  JobQueue,
+} from '../src/core/jobs/bullmq-job-scheduler';
+import { JobHandlerRegistry } from '../src/core/jobs/job-handler-registry';
+import { JOB_NAMES, RETIRED_JOB_NAMES } from '../src/core/jobs/job-names';
 import {
   CollaborationJobPayload,
   JobScheduler,
-} from '../src/jobs/job-scheduler';
-import { PaymentPort } from '../src/integrations/payment/payment.port';
+} from '../src/core/jobs/job-scheduler';
+import { PaymentPort } from '../src/core/integrations/payment/payment.port';
 import { createTestApp } from './helpers/create-test-app';
 import { FakeJobScheduler } from './support/fake-job-scheduler';
 

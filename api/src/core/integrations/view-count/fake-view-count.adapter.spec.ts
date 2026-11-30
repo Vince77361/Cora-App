@@ -1,4 +1,4 @@
-import { FakeClock } from '../../../test/support/fake-clock';
+import { FakeClock } from '../../../../test/support/fake-clock';
 import { FakeViewCountAdapter } from './fake-view-count.adapter';
 import { ViewCountPort, ViewCountUnavailableError } from './view-count.port';
 

@@ -5,8 +5,8 @@ import {
   SnsConnectionStatus,
   SnsPlatform as PrismaSnsPlatform,
 } from '@prisma/client';
-import { ApiMetricPlatform } from '../integrations/platform-metrics';
-import { PrismaService } from '../prisma/prisma.service';
+import { ApiMetricPlatform } from '../core/integrations/platform-metrics';
+import { PrismaService } from '../core/prisma/prisma.service';
 import {
   ActiveSnsConnection,
   SnsConnectionsReader,

@@ -1,5 +1,5 @@
 import { Collaboration, Prisma } from '@prisma/client';
-import { AppError } from '../common/errors/app-error';
+import { AppError } from '../core/common/errors/app-error';
 import { readTerms, RewardTerms } from '../stores/reward-terms';
 import { SettlementsRepository } from './settlements.repository';
 

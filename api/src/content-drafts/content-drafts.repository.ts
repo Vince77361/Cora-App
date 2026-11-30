@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ContentDraftKind, StoreContentDraft } from '@prisma/client';
-import { DraftContent } from '../integrations/content-draft/content-draft.port';
-import { PrismaService } from '../prisma/prisma.service';
+import { DraftContent } from '../core/integrations/content-draft/content-draft.port';
+import { PrismaService } from '../core/prisma/prisma.service';
 
 // 하루에 한 종류를 다시 만들 수 있는 최대 횟수. 실제 AI를 붙였을 때의 비용 한도다.
 export const DAILY_REGENERATION_LIMIT = 10;

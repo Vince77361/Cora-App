@@ -1,8 +1,8 @@
 import { Collaboration } from '@prisma/client';
-import { Clock } from '../common/clock';
-import { PostMetrics } from '../integrations/platform-metrics';
-import { ViewCountUnavailableError } from '../integrations/view-count/view-count.port';
-import { JobRunContext } from '../jobs/job-scheduler';
+import { Clock } from '../core/common/clock';
+import { PostMetrics } from '../core/integrations/platform-metrics';
+import { ViewCountUnavailableError } from '../core/integrations/view-count/view-count.port';
+import { JobRunContext } from '../core/jobs/job-scheduler';
 import { SnsMetricsService } from '../sns-metrics/sns-metrics.service';
 import {
   SnsReadFailedError,

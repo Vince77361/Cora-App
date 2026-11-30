@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 /// 설계: `docs/superpowers/specs/2026-11-25-meeting-1123-collab-rules-design.md` 7장.
 abstract final class DemoCollabRules {
   /// 협업 면책 한 줄. 실제 앱은 서버 `GET /config`의 `notices.collaborationDisclaimer`를 받아 쓰는데, 시연에는 서버가
-  /// 없어 서버 기본값(`api/src/common/collaboration-policy.ts`, 설정 `COLLAB_DISCLAIMER_TEXT`가 비었을 때의 글)을 그대로 옮겼다.
+  /// 없어 서버 기본값(`api/src/core/common/collaboration-policy.ts`, 설정 `COLLAB_DISCLAIMER_TEXT`가 비었을 때의 글)을 그대로 옮겼다.
   static const disclaimer =
       'Cora는 협업을 연결하고 대금을 보관해요. 방문·체험 중 생긴 사고나 손해는 가게와 크리에이터가 직접 해결해야 해요. 자세한 내용은 이용약관을 확인해 주세요.';
 }

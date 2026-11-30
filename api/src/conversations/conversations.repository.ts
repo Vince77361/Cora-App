@@ -7,7 +7,7 @@ import {
   MessageKind,
   Prisma,
 } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../core/prisma/prisma.service';
 import { Room } from './room-subject';
 
 export function isUniqueViolation(error: unknown): boolean {

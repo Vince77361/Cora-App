@@ -1,5 +1,5 @@
 /// 활동 지역·가게 지역의 시·도 고정 목록(공통 모델 4장). 순서와 이름은 서버의
-/// `api/src/common/regions.ts`의 `SIDO_LIST`와 같아야 한다(서버가 이 값만 받는다).
+/// `api/src/core/common/regions.ts`의 `SIDO_LIST`와 같아야 한다(서버가 이 값만 받는다).
 const sidoList = <String>[
   '서울특별시',
   '부산광역시',

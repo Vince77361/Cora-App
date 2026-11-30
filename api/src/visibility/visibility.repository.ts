@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../core/prisma/prisma.service';
 
 // 차단 관계를 읽는 저장소. blocks 표는 안전(차단·신고) 모듈이 쓰지만, 안전 모듈은 오퍼 모듈을 import하고 오퍼 모듈은
 // 이 모듈을 import하므로 안전 모듈의 것을 가져다 쓰면 순환이 된다. 그래서 읽기만 여기서 직접 한다(협업 저장소가 오퍼 표를 읽는 것과 같다).

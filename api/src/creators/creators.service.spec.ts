@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { CreatorSeries, UserRole } from '@prisma/client';
-import { AppError } from '../common/errors/app-error';
-import { UploadRateLimiter } from '../uploads/upload-rate-limiter';
-import { UploadsService } from '../uploads/uploads.service';
+import { AppError } from '../core/common/errors/app-error';
+import { UploadRateLimiter } from '../core/uploads/upload-rate-limiter';
+import { UploadsService } from '../core/uploads/uploads.service';
 import { UsersService } from '../users/users.service';
 import { FakeClock } from '../../test/support/fake-clock';
 import { FakeFeaturedPostsRepository } from '../../test/support/fake-featured-posts.repository';

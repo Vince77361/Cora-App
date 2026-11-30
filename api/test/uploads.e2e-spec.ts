@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
-import { StoragePort } from '../src/integrations/storage/storage.port';
+import { StoragePort } from '../src/core/integrations/storage/storage.port';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
 import { FakeStoragePort } from './support/fake-storage.port';

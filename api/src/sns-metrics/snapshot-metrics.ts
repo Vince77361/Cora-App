@@ -6,7 +6,7 @@ import {
   primaryViewsOf,
   SNS_PLATFORMS,
   SnsPlatform,
-} from '../integrations/platform-metrics';
+} from '../core/integrations/platform-metrics';
 
 // view_snapshots.metrics(JSON)의 모양(1단계 설계 6장). 대표 조회수(열)와 시각(takenAt 열)은 중복해서 넣지 않는다.
 export interface SnapshotMetrics {

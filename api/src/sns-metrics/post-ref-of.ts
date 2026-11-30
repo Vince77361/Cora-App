@@ -2,7 +2,7 @@ import {
   parseSnsPostUrl,
   PostRef,
   SnsPlatform,
-} from '../integrations/platform-metrics';
+} from '../core/integrations/platform-metrics';
 
 // 협업이 가리키는 게시물. 제출 때 저장한 platform·postKey가 있으면 그것을 믿는다(제출 시점의 해석이
 // 이후 파서 변경에 흔들리지 않게). 옛 행처럼 없으면 제출 주소를 지금 파서로 해석하고, 안 되면 null이다.

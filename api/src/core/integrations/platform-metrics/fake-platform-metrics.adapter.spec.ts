@@ -1,4 +1,4 @@
-import { FakeClock } from '../../../test/support/fake-clock';
+import { FakeClock } from '../../../../test/support/fake-clock';
 import { FakePlatformMetricsAdapter } from './fake-platform-metrics.adapter';
 import {
   PlatformMetricsPort,

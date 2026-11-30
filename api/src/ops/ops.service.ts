@@ -11,10 +11,10 @@ import {
 } from '../collaborations/collaboration-jobs';
 import { canTransition } from '../collaborations/collaboration-stage';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
-import { Clock } from '../common/clock';
-import { hasUnsafeControlChars } from '../common/text-validation';
+import { Clock } from '../core/common/clock';
+import { hasUnsafeControlChars } from '../core/common/text-validation';
 import { ConversationsService } from '../conversations/conversations.service';
-import { JobScheduler } from '../jobs/job-scheduler';
+import { JobScheduler } from '../core/jobs/job-scheduler';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import {
   postingsForFullRefund,

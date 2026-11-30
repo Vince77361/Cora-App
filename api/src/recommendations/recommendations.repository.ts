@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, RecommendationScope, SwipeTargetKind } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../core/prisma/prisma.service';
 import { DecisionRow, OfferStateRow } from './candidate-rules';
 
 export type StoredItem = {

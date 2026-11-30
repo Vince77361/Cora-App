@@ -1,4 +1,4 @@
-import { NotificationsRepository } from '../../src/notifications/notifications.repository';
+import { NotificationsRepository } from '../../src/core/notifications/notifications.repository';
 import { prisma } from './setup-db';
 
 const USER = '66666666-6666-4666-8666-666666666661';

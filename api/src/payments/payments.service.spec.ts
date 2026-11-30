@@ -5,17 +5,17 @@ import { FakeClock } from '../../test/support/fake-clock';
 import { FakeJobScheduler } from '../../test/support/fake-job-scheduler';
 import { PAYMENT_LOCK_MINUTES } from '../collaborations/collaboration-stage';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
-import { AppError } from '../common/errors/app-error';
+import { AppError } from '../core/common/errors/app-error';
 import { CreatorsService } from '../creators/creators.service';
-import { FakePaymentAdapter } from '../integrations/payment/fake-payment.adapter';
-import { OperatorAlertPort } from '../integrations/operator-alert/operator-alert.port';
-import { JobHandlerRegistry } from '../jobs/job-handler-registry';
+import { FakePaymentAdapter } from '../core/integrations/payment/fake-payment.adapter';
+import { OperatorAlertPort } from '../core/integrations/operator-alert/operator-alert.port';
+import { JobHandlerRegistry } from '../core/jobs/job-handler-registry';
 import { Posting } from '../ledger/ledger-postings';
 import { LedgerService } from '../ledger/ledger.service';
 import {
   NotificationsService,
   NotifyInput,
-} from '../notifications/notifications.service';
+} from '../core/notifications/notifications.service';
 import { OffersService } from '../offers/offers.service';
 import { StoresService } from '../stores/stores.service';
 import { UsersService } from '../users/users.service';

@@ -13,9 +13,9 @@ import {
   ApiParam,
 } from '@nestjs/swagger';
 import { ContentDraftKind } from '@prisma/client';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthUser } from '../auth/current-user.decorator';
-import { AppError } from '../common/errors/app-error';
+import { CurrentUser } from '../core/auth/current-user.decorator';
+import type { AuthUser } from '../core/auth/current-user.decorator';
+import { AppError } from '../core/common/errors/app-error';
 import { ContentDraftsService } from './content-drafts.service';
 import { ContentDraftModel } from './dto/content-draft.model';
 

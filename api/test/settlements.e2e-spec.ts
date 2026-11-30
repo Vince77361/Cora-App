@@ -8,27 +8,27 @@ import {
 import request from 'supertest';
 import { scheduleSubmissionDeadlineJobs } from '../src/collaborations/collaboration-jobs';
 import { cancelRefundKey } from '../src/collaborations/collaborations.service';
-import { Clock } from '../src/common/clock';
-import { AppError } from '../src/common/errors/app-error';
-import { FakePaymentAdapter } from '../src/integrations/payment/fake-payment.adapter';
-import { PaymentPort } from '../src/integrations/payment/payment.port';
-import { FakePayoutAdapter } from '../src/integrations/payout/fake-payout.adapter';
-import { PayoutPort } from '../src/integrations/payout/payout.port';
+import { Clock } from '../src/core/common/clock';
+import { AppError } from '../src/core/common/errors/app-error';
+import { FakePaymentAdapter } from '../src/core/integrations/payment/fake-payment.adapter';
+import { PaymentPort } from '../src/core/integrations/payment/payment.port';
+import { FakePayoutAdapter } from '../src/core/integrations/payout/fake-payout.adapter';
+import { PayoutPort } from '../src/core/integrations/payout/payout.port';
 import { assertBalanced } from '../src/ledger/ledger-postings';
 import { PayoutAccountsService } from '../src/payout-accounts/payout-accounts.service';
-import { NotificationsService } from '../src/notifications/notifications.service';
+import { NotificationsService } from '../src/core/notifications/notifications.service';
 import { DeliveriesService } from '../src/settlements/deliveries.service';
 import { RefundsService } from '../src/settlements/refunds.service';
 import { SettlementsRepository } from '../src/settlements/settlements.repository';
 import { SettlementsService } from '../src/settlements/settlements.service';
 import { ViewReportService } from '../src/settlements/view-report.service';
-import { OperatorAlertPort } from '../src/integrations/operator-alert/operator-alert.port';
+import { OperatorAlertPort } from '../src/core/integrations/operator-alert/operator-alert.port';
 import {
   ViewCountPort,
   ViewCountUnavailableError,
-} from '../src/integrations/view-count/view-count.port';
-import { JobScheduler } from '../src/jobs/job-scheduler';
-import { PushPort } from '../src/integrations/push/push.port';
+} from '../src/core/integrations/view-count/view-count.port';
+import { JobScheduler } from '../src/core/jobs/job-scheduler';
+import { PushPort } from '../src/core/integrations/push/push.port';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
 import { FakeClock } from './support/fake-clock';

@@ -5,7 +5,7 @@ import {
   SwipeDecision,
   SwipeTargetKind,
 } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../core/prisma/prisma.service';
 import { DecisionFields } from './discovery-rules';
 
 // 결정 한 줄을 가리키는 키. 남은 결정(가게 넘김, 사장님의 크리에이터 결정)은 campaignId가 늘 null이다.

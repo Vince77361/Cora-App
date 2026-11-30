@@ -9,7 +9,7 @@ import {
   proposalGroup,
   type ProposalGroup,
   type ProposalOfferState,
-} from '../common/offer-turn';
+} from '../core/common/offer-turn';
 import { OfferTermsModel } from '../stores/dto/offer-terms.model';
 import { RewardDefaults, termsModelOf } from '../stores/reward-terms';
 import { deliveryDateFromColumn } from './delivery-date';

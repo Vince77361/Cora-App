@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { Namespace, Socket } from 'socket.io';
-import { FakeClock } from '../../test/support/fake-clock';
+import { FakeClock } from '../../../test/support/fake-clock';
 import { TokenRejectedError, TokenVerifier } from '../auth/token-verifier';
 import { AppError } from '../common/errors/app-error';
 import { ConnectionLimiter } from './connection-limiter';

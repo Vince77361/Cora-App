@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CancelRequest, Prisma } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../core/prisma/prisma.service';
 
 // 되돌리기 신호. 값(result)을 실어 transaction이 그 값을 돌려주게 한다(결제·정산 저장소와 같은 방식).
 class Rollback<R> extends Error {

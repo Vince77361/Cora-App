@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
-import { FakeClock } from '../../test/support/fake-clock';
-import { FakePushPort } from '../../test/support/fake-push.port';
+import { FakeClock } from '../../../test/support/fake-clock';
+import { FakePushPort } from '../../../test/support/fake-push.port';
 import { NOTIFICATION_CATALOG } from './notification-catalog';
 import {
   NewNotificationRow,

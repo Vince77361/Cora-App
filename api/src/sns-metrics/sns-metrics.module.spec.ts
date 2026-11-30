@@ -1,9 +1,9 @@
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { Clock } from '../common/clock';
-import { SecretBox } from '../common/crypto/secret-box';
-import { PlatformMetricsPort } from '../integrations/platform-metrics';
-import { PrismaService } from '../prisma/prisma.service';
+import { Clock } from '../core/common/clock';
+import { SecretBox } from '../core/common/crypto/secret-box';
+import { PlatformMetricsPort } from '../core/integrations/platform-metrics';
+import { PrismaService } from '../core/prisma/prisma.service';
 import { SnsConnectionsReader } from './sns-connections.reader';
 import { SnsConnectionsRepository } from './sns-connections.repository';
 import { SnsMetricsService } from './sns-metrics.service';

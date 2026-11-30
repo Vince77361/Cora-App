@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { Collaboration, OfferEndReason, Store, UserRole } from '@prisma/client';
 import { ApplicationsService } from '../applications/applications.service';
-import { AppError } from '../common/errors/app-error';
+import { AppError } from '../core/common/errors/app-error';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { ConversationsService } from '../conversations/conversations.service';
 import type { SystemCode, SystemParams } from '../conversations/system-lines';
@@ -12,10 +12,10 @@ import type { CreatorSummaryModel } from '../creators/dto/creator-profile.model'
 import {
   NotifyInput,
   NotificationsService,
-} from '../notifications/notifications.service';
+} from '../core/notifications/notifications.service';
 import { StoresService } from '../stores/stores.service';
 import { UsersService } from '../users/users.service';
-import { JobHandlerRegistry } from '../jobs/job-handler-registry';
+import { JobHandlerRegistry } from '../core/jobs/job-handler-registry';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { DeclineNoticeHandler } from './jobs/decline-notice.handler';
 import { FakeClock } from '../../test/support/fake-clock';

@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { Collaboration, Settlement } from '@prisma/client';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
-import { Clock } from '../common/clock';
+import { Clock } from '../core/common/clock';
 import {
   ViewCountPort,
   ViewCountUnavailableError,
-} from '../integrations/view-count/view-count.port';
-import { JobRunContext } from '../jobs/job-scheduler';
-import { NotificationsService } from '../notifications/notifications.service';
+} from '../core/integrations/view-count/view-count.port';
+import { JobRunContext } from '../core/jobs/job-scheduler';
+import { NotificationsService } from '../core/notifications/notifications.service';
 import { StoresService } from '../stores/stores.service';
 import { hasViewPay, readTerms } from '../stores/reward-terms';
 import { settlePayoutKey, settleRefundKey } from './job-keys';

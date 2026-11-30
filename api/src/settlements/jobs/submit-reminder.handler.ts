@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { JobPayload } from '../../jobs/job-scheduler';
+import type { JobPayload } from '../../core/jobs/job-scheduler';
 import { DeadlinesService } from '../deadlines.service';
 import { collaborationIdOf, daysLeftOf } from './collaboration-job-payload';
 

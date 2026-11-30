@@ -1,4 +1,4 @@
-import { FakeClock } from '../../../test/support/fake-clock';
+import { FakeClock } from '../../../../test/support/fake-clock';
 import { FakeSnsConnectAdapter } from './fake-sns-connect.adapter';
 import {
   SnsPersonalAccountError,

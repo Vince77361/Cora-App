@@ -1,11 +1,11 @@
 import { Module, OnModuleInit } from '@nestjs/common';
 import { CreatorsModule } from '../creators/creators.module';
-import { IntegrationsModule } from '../integrations/integrations.module';
-import { JobHandlerRegistry } from '../jobs/job-handler-registry';
-import { JobsModule } from '../jobs/jobs.module';
+import { IntegrationsModule } from '../core/integrations/integrations.module';
+import { JobHandlerRegistry } from '../core/jobs/job-handler-registry';
+import { JobsModule } from '../core/jobs/jobs.module';
 import { KeepModule } from '../keep/keep.module';
 import { LedgerModule } from '../ledger/ledger.module';
-import { NotificationsModule } from '../notifications/notifications.module';
+import { NotificationsModule } from '../core/notifications/notifications.module';
 import { OffersModule } from '../offers/offers.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { PayoutAccountsModule } from '../payout-accounts/payout-accounts.module';

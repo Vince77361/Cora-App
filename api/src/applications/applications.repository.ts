@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Application, Prisma } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../core/prisma/prisma.service';
 
 // 살아 있는 지원: 지원 중(APPLIED)이거나 오퍼를 받은(OFFERED) 지원. 지워지지 않은 것만.
 const LIVE = {

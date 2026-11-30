@@ -19,7 +19,7 @@ enum PhotoPurpose {
   featuredPost,
 }
 
-/// 서버가 받는 사진 한 장의 최대 크기(`api/src/uploads/photo-rules.ts`의 `MAX_PHOTO_BYTES`).
+/// 서버가 받는 사진 한 장의 최대 크기(`api/src/core/uploads/photo-rules.ts`의 `MAX_PHOTO_BYTES`).
 const maxPhotoBytes = 5 * 1024 * 1024;
 
 /// 5MB를 넘는 사진. 서버에 묻기 전에 앱이 먼저 막는다.

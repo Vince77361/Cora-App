@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { Clock } from '../common/clock';
-import { AppError } from '../common/errors/app-error';
-import { startOfKstDayMonthsAgo } from '../common/kst';
+import { Clock } from '../core/common/clock';
+import { AppError } from '../core/common/errors/app-error';
+import { startOfKstDayMonthsAgo } from '../core/common/kst';
 import { PaymentsService } from '../payments/payments.service';
 import { SettlementsRepository } from '../settlements/settlements.repository';
 import { readTerms } from '../stores/reward-terms';

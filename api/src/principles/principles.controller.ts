@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthUser } from '../auth/current-user.decorator';
+import { CurrentUser } from '../core/auth/current-user.decorator';
+import type { AuthUser } from '../core/auth/current-user.decorator';
 import { PrinciplesModel } from './dto/principles.model';
 import { UpsertPrinciplesDto } from './dto/upsert-principles.dto';
 import { PrinciplesService } from './principles.service';

@@ -1,4 +1,4 @@
-import { AppError } from '../common/errors/app-error';
+import { AppError } from '../core/common/errors/app-error';
 
 // 보관함 줄과 회고가 함께 쓰는 값(다음에 가능한 날, 희망 제작비)의 검사. 서버가 모든 값을 다시 본다.
 

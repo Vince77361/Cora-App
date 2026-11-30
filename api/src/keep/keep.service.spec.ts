@@ -1,5 +1,5 @@
-import { AppError } from '../common/errors/app-error';
-import { ContentDraftPort } from '../integrations/content-draft/content-draft.port';
+import { AppError } from '../core/common/errors/app-error';
+import { ContentDraftPort } from '../core/integrations/content-draft/content-draft.port';
 import { FakeClock } from '../../test/support/fake-clock';
 import { KeepContextService } from './keep-context.service';
 import { DAILY_GREETING_LIMIT, KeepService } from './keep.service';

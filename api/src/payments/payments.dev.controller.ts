@@ -1,10 +1,10 @@
 import { Controller, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthUser } from '../auth/current-user.decorator';
-import { AppError } from '../common/errors/app-error';
-import { FakePaymentAdapter } from '../integrations/payment/fake-payment.adapter';
-import { PaymentPort } from '../integrations/payment/payment.port';
+import { CurrentUser } from '../core/auth/current-user.decorator';
+import type { AuthUser } from '../core/auth/current-user.decorator';
+import { AppError } from '../core/common/errors/app-error';
+import { FakePaymentAdapter } from '../core/integrations/payment/fake-payment.adapter';
+import { PaymentPort } from '../core/integrations/payment/payment.port';
 import { PaymentStatusModel } from './dto/payment-status.model';
 import { PaymentsService } from './payments.service';
 

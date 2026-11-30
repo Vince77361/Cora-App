@@ -4,9 +4,9 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
-import { NotificationsService } from '../notifications/notifications.service';
-import { PresenceService } from '../realtime/presence.service';
-import { RealtimePublisher } from '../realtime/realtime-publisher';
+import { NotificationsService } from '../core/notifications/notifications.service';
+import { PresenceService } from '../core/realtime/presence.service';
+import { RealtimePublisher } from '../core/realtime/realtime-publisher';
 import { ConversationsService, MessageDelivery } from './conversations.service';
 import { MessageCreated, MessageEvents } from './message-events';
 

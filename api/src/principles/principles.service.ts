@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CreatorPrinciples, FeeBand } from '@prisma/client';
-import { AppError } from '../common/errors/app-error';
+import { AppError } from '../core/common/errors/app-error';
 import { UsersService } from '../users/users.service';
 import { PrinciplesModel } from './dto/principles.model';
 import { UpsertPrinciplesDto } from './dto/upsert-principles.dto';

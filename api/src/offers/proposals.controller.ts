@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthUser } from '../auth/current-user.decorator';
+import { CurrentUser } from '../core/auth/current-user.decorator';
+import type { AuthUser } from '../core/auth/current-user.decorator';
 import { ProposalDetailModel } from './dto/proposal-detail.model';
 import { ProposalRowModel } from './dto/proposal-row.model';
 import { ProposalsQueryDto } from './dto/proposals-query.dto';

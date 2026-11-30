@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ContentFormat, CreatorProfile, CreatorSeries } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../core/prisma/prisma.service';
 
 // 저장할 값. 선택 항목은 비어 있으면 null이다.
 export interface CreatorProfileData {

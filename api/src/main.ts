@@ -2,11 +2,11 @@ import { config as loadDotenv } from 'dotenv';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { setupApp } from './app.setup';
-import { loadEnv } from './config/env';
-import { assertNoFakesInProduction } from './integrations/assert-no-fakes';
-import { assertWorkerOnInProduction } from './jobs/assert-worker';
+import { loadEnv } from './core/config/env';
+import { assertNoFakesInProduction } from './core/integrations/assert-no-fakes';
+import { assertWorkerOnInProduction } from './core/jobs/assert-worker';
 import { deliveryStartupWarnings } from './settlements/delivery-startup';
-import { RedisIoAdapter } from './realtime/redis-io.adapter';
+import { RedisIoAdapter } from './core/realtime/redis-io.adapter';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 

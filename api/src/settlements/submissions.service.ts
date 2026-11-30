@@ -3,15 +3,18 @@ import { Collaboration, CollaborationKind } from '@prisma/client';
 import { CollaborationStage } from '@prisma/client';
 import { submissionDeadlineJobKeys } from '../collaborations/collaboration-jobs';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
-import { Clock } from '../common/clock';
+import { Clock } from '../core/common/clock';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
-import { AppError } from '../common/errors/app-error';
+import { AppError } from '../core/common/errors/app-error';
 import { CreatorsService } from '../creators/creators.service';
 import { InstagramService } from '../instagram/instagram.service';
-import { parseSnsPostUrl, PostRef } from '../integrations/platform-metrics';
-import { ViewCountPort } from '../integrations/view-count/view-count.port';
-import { JobScheduler } from '../jobs/job-scheduler';
-import { NotificationsService } from '../notifications/notifications.service';
+import {
+  parseSnsPostUrl,
+  PostRef,
+} from '../core/integrations/platform-metrics';
+import { ViewCountPort } from '../core/integrations/view-count/view-count.port';
+import { JobScheduler } from '../core/jobs/job-scheduler';
+import { NotificationsService } from '../core/notifications/notifications.service';
 import { SnsMetricsService } from '../sns-metrics/sns-metrics.service';
 import { viaSnsMetrics } from '../sns-metrics/via-sns-metrics';
 import { readTerms } from '../stores/reward-terms';

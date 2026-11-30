@@ -1,4 +1,4 @@
-import { BlogFeed } from '../integrations/blog-feed/blog-feed.port';
+import { BlogFeed } from '../core/integrations/blog-feed/blog-feed.port';
 import { FakeClock } from '../../test/support/fake-clock';
 import {
   BlogImportLimits,

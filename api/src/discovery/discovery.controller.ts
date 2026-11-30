@@ -17,8 +17,8 @@ import {
   ApiOperation,
   getSchemaPath,
 } from '@nestjs/swagger';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthUser } from '../auth/current-user.decorator';
+import { CurrentUser } from '../core/auth/current-user.decorator';
+import type { AuthUser } from '../core/auth/current-user.decorator';
 import { DiscoveryService } from './discovery.service';
 import { StoreInterestsService } from './store-interests.service';
 import {

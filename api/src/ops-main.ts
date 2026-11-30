@@ -1,8 +1,8 @@
 import { config as loadDotenv } from 'dotenv';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { loadEnv } from './config/env';
-import { assertNoFakesInProduction } from './integrations/assert-no-fakes';
+import { loadEnv } from './core/config/env';
+import { assertNoFakesInProduction } from './core/integrations/assert-no-fakes';
 import { parseOpsArgs, usageLines } from './ops/ops-args';
 import { OpsRunner } from './ops/ops.runner';
 

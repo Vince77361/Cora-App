@@ -9,8 +9,8 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { SIDO_LIST } from '../../common/regions';
-import type { Sido } from '../../common/regions';
+import { SIDO_LIST } from '../../core/common/regions';
+import type { Sido } from '../../core/common/regions';
 
 // 길이는 앞뒤 공백을 자른 뒤에 잰다. 문자열이 아니면 그대로 둬서 IsString이 거절하게 한다.
 const trim = ({ value }: { value: unknown }): unknown =>

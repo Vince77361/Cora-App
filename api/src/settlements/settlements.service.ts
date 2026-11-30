@@ -18,18 +18,21 @@ import {
   postingsForSettlement,
 } from '../ledger/ledger-postings';
 import { LedgerService } from '../ledger/ledger.service';
-import { Clock } from '../common/clock';
+import { Clock } from '../core/common/clock';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { hasViewPay } from '../stores/reward-terms';
 import { InstagramService } from '../instagram/instagram.service';
-import { OperatorAlertPort } from '../integrations/operator-alert/operator-alert.port';
-import { canReadByApi, PostMetrics } from '../integrations/platform-metrics';
+import { OperatorAlertPort } from '../core/integrations/operator-alert/operator-alert.port';
+import {
+  canReadByApi,
+  PostMetrics,
+} from '../core/integrations/platform-metrics';
 import {
   ViewCountPort,
   ViewCountUnavailableError,
-} from '../integrations/view-count/view-count.port';
-import { JobRunContext, JobScheduler } from '../jobs/job-scheduler';
-import { NotificationsService } from '../notifications/notifications.service';
+} from '../core/integrations/view-count/view-count.port';
+import { JobRunContext, JobScheduler } from '../core/jobs/job-scheduler';
+import { NotificationsService } from '../core/notifications/notifications.service';
 import { postRefOf } from '../sns-metrics/post-ref-of';
 import { buildSnapshotMetrics } from '../sns-metrics/snapshot-metrics';
 import { SnsMetricsService } from '../sns-metrics/sns-metrics.service';
@@ -47,7 +50,7 @@ import {
   VIEW_COUNT_HALT_REASON,
 } from './job-keys';
 import { measurementDaysOf, measurementStageOf } from './measurement';
-import { VIEW_REPORT_POLICY } from '../common/collaboration-policy';
+import { VIEW_REPORT_POLICY } from '../core/common/collaboration-policy';
 import { assertEscrowMatches } from './escrow-check';
 import { PayoutsService } from './payouts.service';
 import { RefundsService } from './refunds.service';

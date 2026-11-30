@@ -9,8 +9,8 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { SIDO_LIST } from '../../common/regions';
-import type { Sido } from '../../common/regions';
+import { SIDO_LIST } from '../../core/common/regions';
+import type { Sido } from '../../core/common/regions';
 import {
   NO_CONTROL_CHARS,
   NO_CONTROL_CHARS_MESSAGE,

@@ -5,8 +5,8 @@ import {
   Injectable,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { AppError } from '../common/errors/app-error';
-import { securityLog } from '../common/logging/security-log';
+import { AppError } from '../core/common/errors/app-error';
+import { securityLog } from '../core/common/logging/security-log';
 import { ADMIN_HEADER, CROSS_SITE_MESSAGE } from './admin-header.guard';
 import { readCookie, SESSION_COOKIE_NAME } from './cookies';
 import {

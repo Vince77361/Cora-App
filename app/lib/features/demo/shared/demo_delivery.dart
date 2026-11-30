@@ -41,7 +41,7 @@ abstract final class DemoDelivery {
   static const String postUrl = 'instagram.com/p/[게시 링크]';
 
   /// A9의 알림 줄. 서버 `DELIVERY_CONFIRM_REQUESTED` 알림 문구를 그대로 옮겼다
-  /// (`api/src/notifications/notification-catalog.ts`의 `…님이 콘텐츠를 올렸어요. {시각}까지 확인해 주세요.`).
+  /// (`api/src/core/notifications/notification-catalog.ts`의 `…님이 콘텐츠를 올렸어요. {시각}까지 확인해 주세요.`).
   /// 시각은 서버와 같은 두 자리 시 모양(`kstMonthDayHour`)이다.
   static String confirmRequestedNotice() =>
       '$creatorName님이 콘텐츠를 올렸어요. ${kstMonthDayHour(confirmDueAt)}까지 확인해 주세요.';

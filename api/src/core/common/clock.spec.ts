@@ -1,6 +1,6 @@
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { FakeClock } from '../../test/support/fake-clock';
+import { FakeClock } from '../../../test/support/fake-clock';
 import { Clock, SystemClock } from './clock';
 import { CommonModule } from './common.module';
 

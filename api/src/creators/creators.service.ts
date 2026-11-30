@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { CreatorSeries } from '@prisma/client';
-import { PROPOSAL_POLICY } from '../common/collaboration-policy';
-import { AppError } from '../common/errors/app-error';
-import { StoragePort } from '../integrations/storage/storage.port';
-import { UploadsService } from '../uploads/uploads.service';
+import { PROPOSAL_POLICY } from '../core/common/collaboration-policy';
+import { AppError } from '../core/common/errors/app-error';
+import { StoragePort } from '../core/integrations/storage/storage.port';
+import { UploadsService } from '../core/uploads/uploads.service';
 import { UsersService } from '../users/users.service';
 import {
   CreatorCardRow,

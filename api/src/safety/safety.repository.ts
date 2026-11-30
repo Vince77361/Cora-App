@@ -6,8 +6,8 @@ import {
   ReportReason,
   ReportTargetKind,
 } from '@prisma/client';
-import { blockPairLockKey } from '../common/block-pair';
-import { PrismaService } from '../prisma/prisma.service';
+import { blockPairLockKey } from '../core/common/block-pair';
+import { PrismaService } from '../core/prisma/prisma.service';
 
 export interface NewReport {
   reporterId: string;

@@ -1,4 +1,4 @@
-/// 받침에 따라 갈리는 조사 짝. 서버의 `api/src/notifications/josa.ts`와 같은 네 쌍이다.
+/// 받침에 따라 갈리는 조사 짝. 서버의 `api/src/core/notifications/josa.ts`와 같은 네 쌍이다.
 enum JosaPair {
   iGa('이', '가'),
   gwaWa('과', '와'),

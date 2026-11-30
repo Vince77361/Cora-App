@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { AppError } from '../../common/errors/app-error';
-import { FakeClock } from '../../../test/support/fake-clock';
+import { FakeClock } from '../../../../test/support/fake-clock';
 import { BlogFeedError } from './blog-feed.port';
 import { NaverBlogRssAdapter } from './naver-blog-rss.adapter';
 import { NAVER_BLOG_IMAGE_HOSTS, NAVER_RSS_HOST } from './naver-hosts';

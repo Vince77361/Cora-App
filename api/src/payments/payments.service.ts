@@ -3,16 +3,16 @@ import { ConfigService } from '@nestjs/config';
 import { Collaboration, Payment, PaymentMethod, Prisma } from '@prisma/client';
 import { scheduleSubmissionDeadlineJobs } from '../collaborations/collaboration-jobs';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
-import { Clock } from '../common/clock';
-import { AppError } from '../common/errors/app-error';
-import { securityLog } from '../common/logging/security-log';
+import { Clock } from '../core/common/clock';
+import { AppError } from '../core/common/errors/app-error';
+import { securityLog } from '../core/common/logging/security-log';
 import { CreatorsService } from '../creators/creators.service';
-import { OperatorAlertPort } from '../integrations/operator-alert/operator-alert.port';
-import { PaymentPort } from '../integrations/payment/payment.port';
-import { JobScheduler } from '../jobs/job-scheduler';
+import { OperatorAlertPort } from '../core/integrations/operator-alert/operator-alert.port';
+import { PaymentPort } from '../core/integrations/payment/payment.port';
+import { JobScheduler } from '../core/jobs/job-scheduler';
 import { postingsForPaymentApproved } from '../ledger/ledger-postings';
 import { LedgerService } from '../ledger/ledger.service';
-import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationsService } from '../core/notifications/notifications.service';
 import {
   deliveryLeadOk,
   PAYMENT_MIN_LEAD_HOURS,

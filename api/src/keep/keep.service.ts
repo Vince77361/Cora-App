@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Clock } from '../common/clock';
-import { AppError } from '../common/errors/app-error';
-import { kstDateString } from '../common/kst';
-import { ContentDraftPort } from '../integrations/content-draft/content-draft.port';
+import { Clock } from '../core/common/clock';
+import { AppError } from '../core/common/errors/app-error';
+import { kstDateString } from '../core/common/kst';
+import { ContentDraftPort } from '../core/integrations/content-draft/content-draft.port';
 import { KeepEntryModel, ReconnectGreetingModel } from './dto/keep-entry.model';
 import { KeepTabQuery } from './dto/keep-entries-query.dto';
 import { UpdateKeepEntryDto } from './dto/update-keep-entry.dto';

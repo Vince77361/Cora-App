@@ -5,8 +5,8 @@ import {
   ApiOkResponse,
   ApiOperation,
 } from '@nestjs/swagger';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthUser } from '../auth/current-user.decorator';
+import { CurrentUser } from '../core/auth/current-user.decorator';
+import type { AuthUser } from '../core/auth/current-user.decorator';
 import { CompleteInstagramConnectDto } from './dto/complete-instagram-connect.dto';
 import { FeaturedPostDraftModel } from '../creators/dto/featured-post-draft.model';
 import { ImportInstagramPostsDto } from './dto/import-instagram-posts.dto';

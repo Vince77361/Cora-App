@@ -1,4 +1,4 @@
-import { PROPOSAL_POLICY } from '../common/collaboration-policy';
+import { PROPOSAL_POLICY } from '../core/common/collaboration-policy';
 import {
   DECLINE_UNDO_SECONDS,
   needsInstagram,

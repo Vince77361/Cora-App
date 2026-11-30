@@ -4,14 +4,14 @@ import {
   Collaboration,
   SettlementConfirmer,
 } from '@prisma/client';
-import { Clock } from '../common/clock';
-import { AppError } from '../common/errors/app-error';
+import { Clock } from '../core/common/clock';
+import { AppError } from '../core/common/errors/app-error';
 import { CreatorsService } from '../creators/creators.service';
-import { JobRunContext, JobScheduler } from '../jobs/job-scheduler';
+import { JobRunContext, JobScheduler } from '../core/jobs/job-scheduler';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { postingsForFullRefund } from '../ledger/ledger-postings';
 import { LedgerService } from '../ledger/ledger.service';
-import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationsService } from '../core/notifications/notifications.service';
 import { OffersService } from '../offers/offers.service';
 import { PaymentsService } from '../payments/payments.service';
 import { PayoutAccountsService } from '../payout-accounts/payout-accounts.service';

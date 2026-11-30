@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { AppError } from '../common/errors/app-error';
+import { AppError } from '../core/common/errors/app-error';
 import { COMMAND_SPECS, CommandSpec } from '../ops/commands/command-specs';
 import type { ParsedOpsCommand } from '../ops/ops-args';
 import type { OpsRunner, OpsRunResult } from '../ops/ops.runner';

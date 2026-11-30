@@ -6,15 +6,15 @@ import {
   PrismaClient,
 } from '@prisma/client';
 import request from 'supertest';
-import { Clock } from '../src/common/clock';
+import { Clock } from '../src/core/common/clock';
 import { ConversationsService } from '../src/conversations/conversations.service';
 import {
   MessageCreated,
   MessageEvents,
 } from '../src/conversations/message-events';
-import { PushPort } from '../src/integrations/push/push.port';
-import { PresenceService } from '../src/realtime/presence.service';
-import { RealtimePublisher } from '../src/realtime/realtime-publisher';
+import { PushPort } from '../src/core/integrations/push/push.port';
+import { PresenceService } from '../src/core/realtime/presence.service';
+import { RealtimePublisher } from '../src/core/realtime/realtime-publisher';
 import { addVersion, createOffer } from './helpers/create-offer';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { setCardPost } from './helpers/featured-posts';

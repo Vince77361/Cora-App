@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../core/prisma/prisma.service';
 
 // 크리에이터 프로필의 블로그 아이디와 본인 확인 열.
 export interface BlogVerificationState {

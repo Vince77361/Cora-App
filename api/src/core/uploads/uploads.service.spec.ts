@@ -1,8 +1,8 @@
 import { UserRole } from '@prisma/client';
 import { AppError } from '../common/errors/app-error';
-import { UsersService } from '../users/users.service';
-import { FakeClock } from '../../test/support/fake-clock';
-import { FakeStoragePort } from '../../test/support/fake-storage.port';
+import { UsersService } from '../../users/users.service';
+import { FakeClock } from '../../../test/support/fake-clock';
+import { FakeStoragePort } from '../../../test/support/fake-storage.port';
 import { UploadRateLimiter } from './upload-rate-limiter';
 import { UploadsService } from './uploads.service';
 

@@ -8,15 +8,15 @@ import {
   SettlementMethod,
 } from '@prisma/client';
 import request from 'supertest';
-import { Clock } from '../src/common/clock';
-import { FakePaymentAdapter } from '../src/integrations/payment/fake-payment.adapter';
-import { OperatorAlertPort } from '../src/integrations/operator-alert/operator-alert.port';
-import { PaymentPort } from '../src/integrations/payment/payment.port';
+import { Clock } from '../src/core/common/clock';
+import { FakePaymentAdapter } from '../src/core/integrations/payment/fake-payment.adapter';
+import { OperatorAlertPort } from '../src/core/integrations/operator-alert/operator-alert.port';
+import { PaymentPort } from '../src/core/integrations/payment/payment.port';
 import { assertBalanced } from '../src/ledger/ledger-postings';
-import { PushPort } from '../src/integrations/push/push.port';
-import { JobHandlerRegistry } from '../src/jobs/job-handler-registry';
-import { JobScheduler } from '../src/jobs/job-scheduler';
-import { NotificationsService } from '../src/notifications/notifications.service';
+import { PushPort } from '../src/core/integrations/push/push.port';
+import { JobHandlerRegistry } from '../src/core/jobs/job-handler-registry';
+import { JobScheduler } from '../src/core/jobs/job-scheduler';
+import { NotificationsService } from '../src/core/notifications/notifications.service';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
 import { FakeClock } from './support/fake-clock';

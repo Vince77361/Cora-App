@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { OperatorRole, Prisma } from '@prisma/client';
-import { Clock } from '../common/clock';
-import { hasUnsafeControlChars } from '../common/text-validation';
+import { Clock } from '../core/common/clock';
+import { hasUnsafeControlChars } from '../core/common/text-validation';
 import { RandomSource, sha256Hex } from './operator-credentials';
 import { OperatorsRepository } from './operators.repository';
 

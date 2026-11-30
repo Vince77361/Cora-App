@@ -1,10 +1,10 @@
 import { INestApplication } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
-import { Clock } from '../src/common/clock';
-import { BlogFeedPort } from '../src/integrations/blog-feed/blog-feed.port';
-import { FakeBlogFeedAdapter } from '../src/integrations/blog-feed/fake-blog-feed.adapter';
-import { StoragePort } from '../src/integrations/storage/storage.port';
+import { Clock } from '../src/core/common/clock';
+import { BlogFeedPort } from '../src/core/integrations/blog-feed/blog-feed.port';
+import { FakeBlogFeedAdapter } from '../src/core/integrations/blog-feed/fake-blog-feed.adapter';
+import { StoragePort } from '../src/core/integrations/storage/storage.port';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
 import { FakeClock } from './support/fake-clock';

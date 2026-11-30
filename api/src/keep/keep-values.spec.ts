@@ -1,4 +1,4 @@
-import { AppError } from '../common/errors/app-error';
+import { AppError } from '../core/common/errors/app-error';
 import { assertHopeFee, dayString, parseAvailableFrom } from './keep-values';
 
 const code = (run: () => unknown): string | null => {

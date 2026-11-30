@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { OperatorRole } from '@prisma/client';
-import { AppError } from '../common/errors/app-error';
-import { securityLog } from '../common/logging/security-log';
+import { AppError } from '../core/common/errors/app-error';
+import { securityLog } from '../core/common/logging/security-log';
 import { COMMAND_SPECS, CommandSpec } from '../ops/commands/command-specs';
 import { parseOpsArgs } from '../ops/ops-args';
 import { OpsRunner } from '../ops/ops.runner';

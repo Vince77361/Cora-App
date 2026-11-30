@@ -5,8 +5,8 @@ import {
   ApiOkResponse,
   ApiOperation,
 } from '@nestjs/swagger';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthUser } from '../auth/current-user.decorator';
+import { CurrentUser } from '../core/auth/current-user.decorator';
+import type { AuthUser } from '../core/auth/current-user.decorator';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { PaymentCreatedModel } from './dto/payment-created.model';
 import { PaymentQuoteModel } from './dto/payment-quote.model';

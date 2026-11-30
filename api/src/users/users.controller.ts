@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Patch } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthUser } from '../auth/current-user.decorator';
+import { CurrentUser } from '../core/auth/current-user.decorator';
+import type { AuthUser } from '../core/auth/current-user.decorator';
 import { MeModel } from './dto/me.model';
 import { UpdateRoleDto } from './dto/update-role.dto';
 import { UsersService } from './users.service';

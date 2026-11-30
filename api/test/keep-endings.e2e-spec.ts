@@ -7,11 +7,11 @@ import {
 } from '@prisma/client';
 import request from 'supertest';
 import { scheduleSubmissionDeadlineJobs } from '../src/collaborations/collaboration-jobs';
-import { Clock } from '../src/common/clock';
+import { Clock } from '../src/core/common/clock';
 import { CollaborationEndingsService } from '../src/keep/collaboration-endings.service';
 import { KeepRepository } from '../src/keep/keep.repository';
-import { OperatorAlertPort } from '../src/integrations/operator-alert/operator-alert.port';
-import { JobScheduler } from '../src/jobs/job-scheduler';
+import { OperatorAlertPort } from '../src/core/integrations/operator-alert/operator-alert.port';
+import { JobScheduler } from '../src/core/jobs/job-scheduler';
 import { OpsRunner } from '../src/ops/ops.runner';
 import { VIEW_COUNT_HALT_REASON } from '../src/settlements/job-keys';
 import { SettlementsService } from '../src/settlements/settlements.service';

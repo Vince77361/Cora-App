@@ -10,8 +10,8 @@ import {
   totpAt,
 } from '../src/admin/operator-credentials';
 import { hashSessionToken } from '../src/admin/operators.repository';
-import { SecretBox } from '../src/common/crypto/secret-box';
-import type { FakePaymentAdapter } from '../src/integrations/payment/fake-payment.adapter';
+import { SecretBox } from '../src/core/common/crypto/secret-box';
+import type { FakePaymentAdapter } from '../src/core/integrations/payment/fake-payment.adapter';
 import { COMMAND_SPECS } from '../src/ops/commands/command-specs';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { createOffer } from './helpers/create-offer';
@@ -56,10 +56,10 @@ async function createAdminApp(env: Record<string, string>): Promise<AdminApp> {
     }>('./helpers/create-test-app');
     const clockModule = jest.requireActual<{
       Clock: abstract new () => unknown;
-    }>('../src/common/clock');
+    }>('../src/core/common/clock');
     const paymentModule = jest.requireActual<{
       PaymentPort: abstract new () => unknown;
-    }>('../src/integrations/payment/payment.port');
+    }>('../src/core/integrations/payment/payment.port');
     const common = jest.requireActual<{ Logger: typeof Logger }>(
       '@nestjs/common',
     );

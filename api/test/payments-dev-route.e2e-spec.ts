@@ -2,22 +2,22 @@ import { INestApplication, ModuleMetadata } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { AuthModule } from '../src/auth/auth.module';
-import { TokenVerifier } from '../src/auth/token-verifier';
-import { Clock } from '../src/common/clock';
-import { CommonModule } from '../src/common/common.module';
-import { loadEnv } from '../src/config/env';
-import { PushPort } from '../src/integrations/push/push.port';
-import { StoragePort } from '../src/integrations/storage/storage.port';
-import { JobHandlerRegistry } from '../src/jobs/job-handler-registry';
-import { JobScheduler } from '../src/jobs/job-scheduler';
+import { AuthModule } from '../src/core/auth/auth.module';
+import { TokenVerifier } from '../src/core/auth/token-verifier';
+import { Clock } from '../src/core/common/clock';
+import { CommonModule } from '../src/core/common/common.module';
+import { loadEnv } from '../src/core/config/env';
+import { PushPort } from '../src/core/integrations/push/push.port';
+import { StoragePort } from '../src/core/integrations/storage/storage.port';
+import { JobHandlerRegistry } from '../src/core/jobs/job-handler-registry';
+import { JobScheduler } from '../src/core/jobs/job-scheduler';
 import {
   DevPaymentEnv,
   devPaymentRoutesEnabled,
   PaymentsDevModule,
 } from '../src/payments/payments-dev.module';
 import { PaymentsModule } from '../src/payments/payments.module';
-import { PrismaModule } from '../src/prisma/prisma.module';
+import { PrismaModule } from '../src/core/prisma/prisma.module';
 import { setupApp } from '../src/app.setup';
 import { httpOf } from './helpers/create-test-app';
 import { FakeClock } from './support/fake-clock';

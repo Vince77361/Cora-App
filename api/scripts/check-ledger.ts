@@ -1,7 +1,7 @@
 import { config } from 'dotenv';
 import { LedgerRepository } from '../src/ledger/ledger.repository';
 import { LedgerService } from '../src/ledger/ledger.service';
-import { PrismaService } from '../src/prisma/prisma.service';
+import { PrismaService } from '../src/core/prisma/prisma.service';
 import { assertCheckLedgerTarget } from '../seed/lib/check-ledger-target';
 import { readDevProjectRef } from '../seed/lib/dev-target';
 import { SeedError } from '../seed/lib/supabase-admin';

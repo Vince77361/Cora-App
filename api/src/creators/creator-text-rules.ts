@@ -1,5 +1,5 @@
-import { AppError } from '../common/errors/app-error';
-import { hasUnsafeControlChars } from '../common/text-validation';
+import { AppError } from '../core/common/errors/app-error';
+import { hasUnsafeControlChars } from '../core/common/text-validation';
 
 export const MAX_BIO_CHARS = 100;
 

@@ -2,10 +2,10 @@ import { Controller, Headers, HttpCode, Post, Req } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import type { Request } from 'express';
-import { Public } from '../auth/public.decorator';
-import { AppError } from '../common/errors/app-error';
-import { SkipRateLimit } from '../common/rate-limit/rate-limit';
-import { PaymentPort } from '../integrations/payment/payment.port';
+import { Public } from '../core/auth/public.decorator';
+import { AppError } from '../core/common/errors/app-error';
+import { SkipRateLimit } from '../core/common/rate-limit/rate-limit';
+import { PaymentPort } from '../core/integrations/payment/payment.port';
 import { PaymentsService } from './payments.service';
 
 // PG가 부르는 주소라 앱 API 문서와 생성 클라이언트에 넣지 않는다.

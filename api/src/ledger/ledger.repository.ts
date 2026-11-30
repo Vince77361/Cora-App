@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { LedgerAccount, Prisma } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../core/prisma/prisma.service';
 import { EntryAmounts } from './ledger-postings';
 
 export interface NewLedgerRow {

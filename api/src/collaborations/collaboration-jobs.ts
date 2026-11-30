@@ -1,6 +1,6 @@
-import { kstTimeOnDate } from '../common/kst';
-import type { JobName } from '../jobs/job-names';
-import type { JobScheduler } from '../jobs/job-scheduler';
+import { kstTimeOnDate } from '../core/common/kst';
+import type { JobName } from '../core/jobs/job-names';
+import type { JobScheduler } from '../core/jobs/job-scheduler';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // 제출 기한 알림은 기한 3일 전과 하루 전 날의 한국 시간 10:00에 보낸다.

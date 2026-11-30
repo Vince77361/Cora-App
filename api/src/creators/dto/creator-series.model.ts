@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ContentFormat } from '@prisma/client';
-import { PROPOSAL_POLICY } from '../../common/collaboration-policy';
+import { PROPOSAL_POLICY } from '../../core/common/collaboration-policy';
 
 // 크리에이터가 만들어 둔 시리즈. 제안을 낼 때 고르면 이름·형식·설명이 판본에 사본으로 들어간다.
 export class CreatorSeriesModel {

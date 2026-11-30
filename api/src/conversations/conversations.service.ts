@@ -7,15 +7,15 @@ import {
   UserRole,
 } from '@prisma/client';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
-import { Clock } from '../common/clock';
-import { AppError } from '../common/errors/app-error';
+import { Clock } from '../core/common/clock';
+import { AppError } from '../core/common/errors/app-error';
 import { CreatorsService } from '../creators/creators.service';
-import { StoragePort } from '../integrations/storage/storage.port';
+import { StoragePort } from '../core/integrations/storage/storage.port';
 import {
   ConversationUpdatedPayload,
   ConversationUpdateReason,
   RealtimePublisher,
-} from '../realtime/realtime-publisher';
+} from '../core/realtime/realtime-publisher';
 import { readTerms } from '../stores/reward-terms';
 import { StoresService } from '../stores/stores.service';
 import {

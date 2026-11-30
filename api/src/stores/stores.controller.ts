@@ -16,8 +16,8 @@ import {
   ApiOkResponse,
   ApiOperation,
 } from '@nestjs/swagger';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthUser } from '../auth/current-user.decorator';
+import { CurrentUser } from '../core/auth/current-user.decorator';
+import type { AuthUser } from '../core/auth/current-user.decorator';
 import { AdvanceOnboardingDto } from './dto/advance-onboarding.dto';
 import { AnalyzeLinksDto } from './dto/analyze-links.dto';
 import { CreateFromNaverDto } from './dto/create-from-naver.dto';

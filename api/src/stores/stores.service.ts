@@ -1,25 +1,25 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { Store, StoreOnboardingStep } from '@prisma/client';
-import { Clock } from '../common/clock';
-import { STORE_PAGE_POLICY } from '../common/collaboration-policy';
-import { RATE_LIMITED_MESSAGE } from '../common/errors/all-exceptions.filter';
-import { AppError } from '../common/errors/app-error';
-import { regionTier, SIDO_LIST } from '../common/regions';
+import { Clock } from '../core/common/clock';
+import { STORE_PAGE_POLICY } from '../core/common/collaboration-policy';
+import { RATE_LIMITED_MESSAGE } from '../core/common/errors/all-exceptions.filter';
+import { AppError } from '../core/common/errors/app-error';
+import { regionTier, SIDO_LIST } from '../core/common/regions';
 import { CreatorsService } from '../creators/creators.service';
 import {
   PlaceSearchPort,
   PlaceCandidate,
   PlaceSearchError,
-} from '../integrations/place-search/place-search.port';
-import { StoragePort } from '../integrations/storage/storage.port';
+} from '../core/integrations/place-search/place-search.port';
+import { StoragePort } from '../core/integrations/storage/storage.port';
 import {
   SourceLinkInput,
   StoreLinkAnalysisError,
   StoreLinkPort,
   StoreLinkResult,
-} from '../integrations/store-link/store-link.port';
-import { UploadsService } from '../uploads/uploads.service';
+} from '../core/integrations/store-link/store-link.port';
+import { UploadsService } from '../core/uploads/uploads.service';
 import { UsersService } from '../users/users.service';
 import { VisibilityService } from '../visibility/visibility.service';
 import { AdvanceStep } from './dto/advance-onboarding.dto';

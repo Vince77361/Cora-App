@@ -1,4 +1,4 @@
-import { ApiMetricPlatform } from '../integrations/platform-metrics';
+import { ApiMetricPlatform } from '../core/integrations/platform-metrics';
 
 // 지표를 읽을 때 필요한 연결 한 줄. 토큰은 봉한 채(accessTokenEnc)로만 오고, 여는 것은 서비스 함수 안에서뿐이다.
 export interface ActiveSnsConnection {

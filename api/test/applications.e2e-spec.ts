@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { IndustryCategory, PrismaClient } from '@prisma/client';
 import request from 'supertest';
-import { PushPort } from '../src/integrations/push/push.port';
+import { PushPort } from '../src/core/integrations/push/push.port';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
 import { FakePushPort } from './support/fake-push.port';

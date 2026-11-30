@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { OperatorAccountsModule } from '../admin/operator-accounts.module';
 import { CollaborationsModule } from '../collaborations/collaborations.module';
 import { ConversationsModule } from '../conversations/conversations.module';
-import { JobsModule } from '../jobs/jobs.module';
+import { JobsModule } from '../core/jobs/jobs.module';
 import { KeepModule } from '../keep/keep.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { PaymentsModule } from '../payments/payments.module';

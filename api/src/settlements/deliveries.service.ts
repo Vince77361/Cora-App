@@ -8,12 +8,12 @@ import {
   SettlementConfirmer,
 } from '@prisma/client';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
-import { Clock } from '../common/clock';
-import { AppError } from '../common/errors/app-error';
-import { OperatorAlertPort } from '../integrations/operator-alert/operator-alert.port';
+import { Clock } from '../core/common/clock';
+import { AppError } from '../core/common/errors/app-error';
+import { OperatorAlertPort } from '../core/integrations/operator-alert/operator-alert.port';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
-import { JobRunContext, JobScheduler } from '../jobs/job-scheduler';
-import { NotificationsService } from '../notifications/notifications.service';
+import { JobRunContext, JobScheduler } from '../core/jobs/job-scheduler';
+import { NotificationsService } from '../core/notifications/notifications.service';
 import { StoresService } from '../stores/stores.service';
 import { DeliveriesRepository } from './deliveries.repository';
 import {

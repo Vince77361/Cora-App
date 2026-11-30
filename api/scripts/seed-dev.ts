@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { config } from 'dotenv';
-import { SystemClock } from '../src/common/clock';
-import { SupabaseStorageAdapter } from '../src/integrations/storage/supabase-storage.adapter';
+import { SystemClock } from '../src/core/common/clock';
+import { SupabaseStorageAdapter } from '../src/core/integrations/storage/supabase-storage.adapter';
 import { PrismaDevUsers } from '../seed/lib/dev-users';
 import { assertDevTarget, readDevProjectRef } from '../seed/lib/dev-target';
 import { PrismaMockSeedDb } from '../seed/lib/mock-seed-db';

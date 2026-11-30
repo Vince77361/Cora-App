@@ -9,7 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
-import { Public } from '../auth/public.decorator';
+import { Public } from '../core/auth/public.decorator';
 import { AdminConversationsService } from './admin-conversations.service';
 import { AdminIpGuard } from './admin-ip.guard';
 import { AdminSessionGuard, CurrentOperator } from './admin-session.guard';

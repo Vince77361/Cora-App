@@ -1,6 +1,6 @@
-import { JobHandlerRegistry } from '../../src/jobs/job-handler-registry';
-import type { JobName } from '../../src/jobs/job-names';
-import { JobPayload, JobScheduler } from '../../src/jobs/job-scheduler';
+import { JobHandlerRegistry } from '../../src/core/jobs/job-handler-registry';
+import type { JobName } from '../../src/core/jobs/job-names';
+import { JobPayload, JobScheduler } from '../../src/core/jobs/job-scheduler';
 
 export type FakeJob = {
   name: JobName;

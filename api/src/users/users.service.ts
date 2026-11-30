@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { User, UserRole } from '@prisma/client';
-import { securityLog } from '../common/logging/security-log';
+import { securityLog } from '../core/common/logging/security-log';
 import { MeModel } from './dto/me.model';
 import { UsersRepository } from './users.repository';
 

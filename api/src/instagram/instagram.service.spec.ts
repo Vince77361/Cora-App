@@ -5,16 +5,16 @@ import {
   SettlementMethod,
 } from '@prisma/client';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
-import { SecretBox } from '../common/crypto/secret-box';
-import { AppError } from '../common/errors/app-error';
+import { SecretBox } from '../core/common/crypto/secret-box';
+import { AppError } from '../core/common/errors/app-error';
 import { CreatorsService } from '../creators/creators.service';
 import { FeaturedPostsService } from '../creators/featured-posts.service';
-import { FakeInstagramAdapter } from '../integrations/instagram/fake-instagram.adapter';
+import { FakeInstagramAdapter } from '../core/integrations/instagram/fake-instagram.adapter';
 import {
   InstagramMediaPart,
   InstagramPort,
   InstagramPost,
-} from '../integrations/instagram/instagram.port';
+} from '../core/integrations/instagram/instagram.port';
 import { UsersService } from '../users/users.service';
 import { FakeClock } from '../../test/support/fake-clock';
 import { FakeStoragePort } from '../../test/support/fake-storage.port';

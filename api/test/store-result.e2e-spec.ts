@@ -7,7 +7,7 @@ import {
   SettlementMethod,
 } from '@prisma/client';
 import request from 'supertest';
-import { Clock } from '../src/common/clock';
+import { Clock } from '../src/core/common/clock';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
 import { FakeClock } from './support/fake-clock';

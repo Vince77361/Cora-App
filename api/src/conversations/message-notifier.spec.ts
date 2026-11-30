@@ -5,7 +5,7 @@ import { FakeRealtimePublisher } from '../../test/support/fake-realtime-publishe
 import {
   NotificationsService,
   NotifyInput,
-} from '../notifications/notifications.service';
+} from '../core/notifications/notifications.service';
 import {
   ConversationsService,
   MessageDeliveries,

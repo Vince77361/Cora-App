@@ -9,7 +9,7 @@ import {
   Min,
   ValidateBy,
 } from 'class-validator';
-import { NO_UNSAFE_CONTROL_CHARS } from '../../common/text-validation';
+import { NO_UNSAFE_CONTROL_CHARS } from '../../core/common/text-validation';
 import { ONE_LINE_TEXT } from './run-command.dto';
 
 // 관리자 웹의 대화 보기·운영팀 메시지(설계 6장, W7). 관리자 API는 OpenAPI에서 빠지므로 @ApiProperty를 달지 않는다.

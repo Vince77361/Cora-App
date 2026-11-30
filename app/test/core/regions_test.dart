@@ -12,7 +12,7 @@ void main() {
   });
 
   test('matches the server SIDO_LIST file when it is next to the app', () {
-    final file = File('../api/src/common/regions.ts');
+    final file = File('../api/src/core/common/regions.ts');
     if (!file.existsSync()) return;
     final server = RegExp(
       r"'([^']+)',",

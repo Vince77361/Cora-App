@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CollaborationKind, IndustryCategory } from '@prisma/client';
-import { AppError } from '../common/errors/app-error';
+import { AppError } from '../core/common/errors/app-error';
 import { CreatorsService } from '../creators/creators.service';
 import { StoresService } from '../stores/stores.service';
 import { VisibilityService } from '../visibility/visibility.service';

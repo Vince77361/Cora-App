@@ -4,7 +4,7 @@ import {
   SnsRateLimitedError,
   SnsTokenExpiredError,
   PostMetrics,
-} from '../integrations/platform-metrics';
+} from '../core/integrations/platform-metrics';
 import {
   mapReadFailure,
   outcomeOfMetrics,

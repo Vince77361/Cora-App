@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import type { ContentFormat } from '@prisma/client';
-import { Clock } from '../../src/common/clock';
-import { kstDateString } from '../../src/common/kst';
-import { SIDO_LIST } from '../../src/common/regions';
-import { StoragePort } from '../../src/integrations/storage/storage.port';
+import { Clock } from '../../src/core/common/clock';
+import { kstDateString } from '../../src/core/common/kst';
+import { SIDO_LIST } from '../../src/core/common/regions';
+import { StoragePort } from '../../src/core/integrations/storage/storage.port';
 import {
   postingsForPaymentApproved,
   postingsForSettlement,

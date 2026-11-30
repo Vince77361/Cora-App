@@ -3,7 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
-import { Clock } from '../src/common/clock';
+import { Clock } from '../src/core/common/clock';
 import {
   addVersion,
   createOffer,

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { JobPayload } from '../../jobs/job-scheduler';
+import type { JobPayload } from '../../core/jobs/job-scheduler';
 import { PaymentsService } from '../payments.service';
 
 // 결제 대기 재확인 작업. 무엇을 할지는 서비스가 정한다(웹훅과 같은 applyResult 길).

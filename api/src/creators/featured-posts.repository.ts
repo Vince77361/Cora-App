@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { FeaturedPost } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../core/prisma/prisma.service';
 import { MAX_FEATURED_POSTS } from './featured-post-rules';
 import type { FeaturedPostDraft } from './featured-post-rules';
 

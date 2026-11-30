@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, MaxLength, MinLength } from 'class-validator';
-import { VIEW_REPORT_POLICY } from '../../common/collaboration-policy';
+import { VIEW_REPORT_POLICY } from '../../core/common/collaboration-policy';
 
 export class DisputeViewReportDto {
   @ApiProperty({

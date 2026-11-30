@@ -1,4 +1,4 @@
-import type { Env } from '../config/env';
+import type { Env } from '../core/config/env';
 
 // 서버(main.ts)가 시작할 때 부른다. 납품 확인 스위치가 꺼져 있으면 경고 문장을 돌려준다(설계 R9):
 // 꺼진 채 잊히면 링크 제출이 확인 없이 지급되는 옛 동작으로 돌아가므로, 켜 두는 것이 정상이라는 것을 시작 때 남긴다.

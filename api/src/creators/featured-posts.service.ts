@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { AppError } from '../common/errors/app-error';
-import { Clock } from '../common/clock';
+import { AppError } from '../core/common/errors/app-error';
+import { Clock } from '../core/common/clock';
 import {
   PHOTOS_BUCKET,
   StoragePort,
-} from '../integrations/storage/storage.port';
-import { UploadsService } from '../uploads/uploads.service';
+} from '../core/integrations/storage/storage.port';
+import { UploadsService } from '../core/uploads/uploads.service';
 import { UsersService } from '../users/users.service';
 import {
   FeaturedPostModel,

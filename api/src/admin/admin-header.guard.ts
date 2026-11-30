@@ -1,7 +1,7 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import type { Request } from 'express';
-import { AppError } from '../common/errors/app-error';
-import { securityLog } from '../common/logging/security-log';
+import { AppError } from '../core/common/errors/app-error';
+import { securityLog } from '../core/common/logging/security-log';
 
 export const ADMIN_HEADER = 'x-cora-admin';
 export const CROSS_SITE_MESSAGE = '허용되지 않은 요청이에요.';

@@ -1,4 +1,4 @@
-import { josa } from '../common/josa';
+import { josa } from '../core/common/josa';
 
 // 안내 줄은 코드와 값만 저장하고 문구는 읽는 사람에 맞춰 이 함수가 만든다(Global Constraints).
 // 상대에게 그만둔 이유와 차단 사실을 알리는 코드는 만들지 않는다.

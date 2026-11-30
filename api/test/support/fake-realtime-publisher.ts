@@ -1,7 +1,7 @@
 import {
   RealtimeEvent,
   RealtimePublisher,
-} from '../../src/realtime/realtime-publisher';
+} from '../../src/core/realtime/realtime-publisher';
 
 export interface PublishedEvent {
   userIds: string[];

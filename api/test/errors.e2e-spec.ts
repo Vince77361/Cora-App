@@ -8,8 +8,8 @@ import {
 } from '@nestjs/common';
 import { IsInt } from 'class-validator';
 import request from 'supertest';
-import { Public } from '../src/auth/public.decorator';
-import { AppError } from '../src/common/errors/app-error';
+import { Public } from '../src/core/auth/public.decorator';
+import { AppError } from '../src/core/common/errors/app-error';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 
 class SampleDto {

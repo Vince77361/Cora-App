@@ -1112,7 +1112,7 @@ enum NotificationGlyph {
   @@map("notification_glyph")
 }
 
-// 종류의 탭·스위치·그림·문구는 src/notifications/notification-catalog.ts가 정한다. 4~8번 계획이 자기 종류를 더한다.
+// 종류의 탭·스위치·그림·문구는 src/core/notifications/notification-catalog.ts가 정한다. 4~8번 계획이 자기 종류를 더한다.
 enum NotificationKind {
   APPLICATION_RECEIVED
   OFFER_RECEIVED

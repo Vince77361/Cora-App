@@ -6,7 +6,7 @@ import 'package:cora_api/api.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-/// 서버가 오류 응답에 담는 코드(`api/src/common/errors/app-error.ts`의 `ErrorCode`)와 앱이
+/// 서버가 오류 응답에 담는 코드(`api/src/core/common/errors/app-error.ts`의 `ErrorCode`)와 앱이
 /// 더하는 값. 서버 목록과 어긋나면 안 되므로 서버 쪽을 바꾸면 여기도 함께 바꾼다.
 abstract final class ApiErrorCode {
   static const validationFailed = 'VALIDATION_FAILED';

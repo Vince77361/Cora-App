@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CreatorsModule } from '../creators/creators.module';
-import { IntegrationsModule } from '../integrations/integrations.module';
+import { IntegrationsModule } from '../core/integrations/integrations.module';
 import { StoresModule } from '../stores/stores.module';
 import { VisibilityModule } from '../visibility/visibility.module';
 import { CollaborationEndingsService } from './collaboration-endings.service';

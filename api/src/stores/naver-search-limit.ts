@@ -1,4 +1,4 @@
-import { Clock } from '../common/clock';
+import { Clock } from '../core/common/clock';
 
 // 키(사용자)마다 최근 windowMs 안의 호출 시각을 세는 슬라이딩 창 한도.
 // 기존 요청 수 제한(throttler)은 한 사용자의 모든 경로 요청을 합쳐 세서 경로별 한도를 따로 둘 수 없으므로,

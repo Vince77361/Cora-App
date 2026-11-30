@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { IntegrationsModule } from '../integrations/integrations.module';
+import { IntegrationsModule } from '../core/integrations/integrations.module';
 import { StoresModule } from '../stores/stores.module';
 import { UsersModule } from '../users/users.module';
 import { ContentDraftsController } from './content-drafts.controller';

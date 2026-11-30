@@ -7,7 +7,7 @@ import {
   ValidateBy,
   ValidationArguments,
 } from 'class-validator';
-import { STORE_PAGE_POLICY } from '../../common/collaboration-policy';
+import { STORE_PAGE_POLICY } from '../../core/common/collaboration-policy';
 
 // 'YYYY-MM-DD'이고 달력에 있는 날짜인가(2월 30일 같은 값을 막는다).
 export function isCalendarDate(value: unknown): boolean {

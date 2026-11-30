@@ -1,4 +1,4 @@
-import type { JobPayload } from '../../jobs/job-scheduler';
+import type { JobPayload } from '../../core/jobs/job-scheduler';
 import { MAX_SNAPSHOT_DAYS } from '../job-keys';
 
 // 협업에 붙은 작업의 payload에서 협업 id를 꺼낸다. 없으면 던져서, 잘못 등록된 작업이 조용히 사라지지 않고 큐에 실패로 남게 한다.

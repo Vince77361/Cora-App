@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { AppError } from '../../common/errors/app-error';
-import { FakeClock } from '../../../test/support/fake-clock';
+import { FakeClock } from '../../../../test/support/fake-clock';
 import { NaverPlaceSearchAdapter } from './naver-place-search.adapter';
 import { PlaceSearchError } from './place-search.port';
 

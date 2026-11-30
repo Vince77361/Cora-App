@@ -8,7 +8,7 @@ import {
   OfferParty,
   OfferVersion,
 } from '@prisma/client';
-import { proposalGroup } from '../common/offer-turn';
+import { proposalGroup } from '../core/common/offer-turn';
 import { maxCashBurden } from '../stores/reward-terms';
 
 // 방의 주인은 "협업 또는 오퍼"다(설계 2026-11-25 5.2). 오퍼 방은 제안 단계의 가게 오퍼 방이라 협업이 아직 없다.

@@ -1,8 +1,8 @@
 import { Collaboration } from '@prisma/client';
 import { CollaborationPatch } from '../collaborations/collaborations.repository';
-import { Clock } from '../common/clock';
-import { AppError } from '../common/errors/app-error';
-import { PostRef } from '../integrations/platform-metrics';
+import { Clock } from '../core/common/clock';
+import { AppError } from '../core/common/errors/app-error';
+import { PostRef } from '../core/integrations/platform-metrics';
 import { OwnershipResult } from '../sns-metrics/sns-metrics.service';
 import { SubmissionsService } from './submissions.service';
 

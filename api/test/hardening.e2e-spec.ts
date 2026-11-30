@@ -1,6 +1,6 @@
 import { Body, Controller, INestApplication, Post } from '@nestjs/common';
 import request from 'supertest';
-import { Public } from '../src/auth/public.decorator';
+import { Public } from '../src/core/auth/public.decorator';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 
 // 테스트 전용 컨트롤러. 토큰 없이 본문 처리만 보려고 공개로 연다.

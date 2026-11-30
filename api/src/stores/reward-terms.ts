@@ -1,7 +1,7 @@
 import { ContentFormat, Prisma, UsageRights } from '@prisma/client';
-import { REWARD_POLICY } from '../common/collaboration-policy';
-import { AppError } from '../common/errors/app-error';
-import { josa } from '../common/josa';
+import { REWARD_POLICY } from '../core/common/collaboration-policy';
+import { AppError } from '../core/common/errors/app-error';
+import { josa } from '../core/common/josa';
 import { OfferTermsModel } from './dto/offer-terms.model';
 
 // 보상의 세 요소(식사권, 고정 현금, 조회수 수당)를 한 모양으로 다루는 순수 함수 모음.

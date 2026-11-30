@@ -7,21 +7,21 @@ import {
   storeInProgressStages,
 } from '../collaborations/collaboration-stage';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
-import { Clock } from '../common/clock';
-import { PROPOSAL_POLICY } from '../common/collaboration-policy';
+import { Clock } from '../core/common/clock';
+import { PROPOSAL_POLICY } from '../core/common/collaboration-policy';
 import {
   ConversationsService,
   RoomLine,
 } from '../conversations/conversations.service';
-import { AppError } from '../common/errors/app-error';
+import { AppError } from '../core/common/errors/app-error';
 import { CreatorsService } from '../creators/creators.service';
 import { InstagramService } from '../instagram/instagram.service';
-import { JobScheduler, OfferJobPayload } from '../jobs/job-scheduler';
+import { JobScheduler, OfferJobPayload } from '../core/jobs/job-scheduler';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import {
   NotificationsService,
   NotifyInput,
-} from '../notifications/notifications.service';
+} from '../core/notifications/notifications.service';
 import { StoresService } from '../stores/stores.service';
 import {
   buildTerms,

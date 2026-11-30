@@ -1,4 +1,4 @@
-import type { PlaceCandidate } from '../integrations/place-search/place-search.port';
+import type { PlaceCandidate } from '../core/integrations/place-search/place-search.port';
 import { filledFieldsFor, removeFilledOnEdit } from './naver-fill';
 
 const ALL = ['name', 'category', 'industry', 'address', 'region'];

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
-import { SecretBox } from '../src/common/crypto/secret-box';
+import { SecretBox } from '../src/core/common/crypto/secret-box';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
 import { USER_A } from './support/fake-token-verifier';

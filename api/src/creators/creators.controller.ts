@@ -5,8 +5,8 @@ import {
   ApiOkResponse,
   ApiOperation,
 } from '@nestjs/swagger';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthUser } from '../auth/current-user.decorator';
+import { CurrentUser } from '../core/auth/current-user.decorator';
+import type { AuthUser } from '../core/auth/current-user.decorator';
 import { CreatorsService } from './creators.service';
 import { MyFeaturedPostModel } from './dto/featured-post.model';
 import { ReplaceFeaturedPostsDto } from './dto/replace-featured-posts.dto';

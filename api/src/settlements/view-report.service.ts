@@ -10,21 +10,21 @@ import {
   CollaborationPatch,
   CollaborationsRepository,
 } from '../collaborations/collaborations.repository';
-import { VIEW_REPORT_POLICY } from '../common/collaboration-policy';
-import { Clock } from '../common/clock';
+import { VIEW_REPORT_POLICY } from '../core/common/collaboration-policy';
+import { Clock } from '../core/common/clock';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
-import { AppError } from '../common/errors/app-error';
-import { OperatorAlertPort } from '../integrations/operator-alert/operator-alert.port';
+import { AppError } from '../core/common/errors/app-error';
+import { OperatorAlertPort } from '../core/integrations/operator-alert/operator-alert.port';
 import {
   PRIVATE_BUCKET,
   StoragePort,
-} from '../integrations/storage/storage.port';
-import { JobRunContext, JobScheduler } from '../jobs/job-scheduler';
+} from '../core/integrations/storage/storage.port';
+import { JobRunContext, JobScheduler } from '../core/jobs/job-scheduler';
 import { postingsForSettlement } from '../ledger/ledger-postings';
 import { LedgerService } from '../ledger/ledger.service';
-import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationsService } from '../core/notifications/notifications.service';
 import { hasViewPay } from '../stores/reward-terms';
-import { UploadsService } from '../uploads/uploads.service';
+import { UploadsService } from '../core/uploads/uploads.service';
 import { DeliveriesService } from './deliveries.service';
 import { assertEscrowMatches } from './escrow-check';
 import {

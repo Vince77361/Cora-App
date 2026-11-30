@@ -1,4 +1,4 @@
-import { PresenceService } from '../../src/realtime/presence.service';
+import { PresenceService } from '../../src/core/realtime/presence.service';
 
 // 소켓 없이 연결 여부를 흉내 낸다. online에 넣은 사용자만 연결돼 있다.
 export class FakePresence extends PresenceService {

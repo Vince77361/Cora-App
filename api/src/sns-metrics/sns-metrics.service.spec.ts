@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { SecretBox } from '../common/crypto/secret-box';
+import { SecretBox } from '../core/common/crypto/secret-box';
 import {
   PlatformMetricsPort,
   PostMetrics,
@@ -9,7 +9,7 @@ import {
   SnsPostNotOwnedError,
   SnsRateLimitedError,
   SnsTokenExpiredError,
-} from '../integrations/platform-metrics';
+} from '../core/integrations/platform-metrics';
 import { FakeClock } from '../../test/support/fake-clock';
 import { FakeSnsConnectionsReader } from '../../test/support/fake-sns-connections.reader';
 import { ActiveSnsConnection } from './sns-connections.reader';

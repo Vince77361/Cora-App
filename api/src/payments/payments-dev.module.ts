@@ -1,5 +1,5 @@
 import { DynamicModule, Module } from '@nestjs/common';
-import { IntegrationsModule } from '../integrations/integrations.module';
+import { IntegrationsModule } from '../core/integrations/integrations.module';
 import { PaymentsDevController } from './payments.dev.controller';
 import { PaymentsModule } from './payments.module';
 

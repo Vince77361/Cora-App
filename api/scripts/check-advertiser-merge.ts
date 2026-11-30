@@ -9,9 +9,9 @@ import {
 import { assertCheckLedgerTarget } from '../seed/lib/check-ledger-target';
 import { readDevProjectRef } from '../seed/lib/dev-target';
 import { SeedError } from '../seed/lib/supabase-admin';
-import { JOB_QUEUE_NAME } from '../src/jobs/bullmq-job-scheduler';
-import { RETIRED_JOB_NAMES } from '../src/jobs/job-names';
-import { redisConnectionFromUrl } from '../src/jobs/redis-connection';
+import { JOB_QUEUE_NAME } from '../src/core/jobs/bullmq-job-scheduler';
+import { RETIRED_JOB_NAMES } from '../src/core/jobs/job-names';
+import { redisConnectionFromUrl } from '../src/core/jobs/redis-connection';
 
 // 광고주 통합(브랜드 걷어내기) 전에 남은 브랜드 데이터와 큐의 옛 작업을 센다(읽기만 한다). 설계 6.1.1 1번.
 //   개발 DB(public): yarn check:advertiser-merge

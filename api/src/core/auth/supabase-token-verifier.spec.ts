@@ -7,7 +7,7 @@ import {
   JWTVerifyGetKey,
   SignJWT,
 } from 'jose';
-import { FakeClock } from '../../test/support/fake-clock';
+import { FakeClock } from '../../../test/support/fake-clock';
 import { AppError } from '../common/errors/app-error';
 import { TokenRejectedError } from './token-verifier';
 import { SupabaseTokenVerifier } from './supabase-token-verifier';

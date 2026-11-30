@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { SecretBox } from '../common/crypto/secret-box';
-import { IntegrationsModule } from '../integrations/integrations.module';
+import { SecretBox } from '../core/common/crypto/secret-box';
+import { IntegrationsModule } from '../core/integrations/integrations.module';
 import { SnsConnectionsReader } from './sns-connections.reader';
 import { SnsConnectionsRepository } from './sns-connections.repository';
 import { SnsMetricsService } from './sns-metrics.service';

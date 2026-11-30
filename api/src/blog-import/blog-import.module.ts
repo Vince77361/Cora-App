@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CreatorsModule } from '../creators/creators.module';
-import { IntegrationsModule } from '../integrations/integrations.module';
+import { IntegrationsModule } from '../core/integrations/integrations.module';
 import { UsersModule } from '../users/users.module';
 import { BlogImportLimits } from './blog-import-limits';
 import { BlogImportController } from './blog-import.controller';

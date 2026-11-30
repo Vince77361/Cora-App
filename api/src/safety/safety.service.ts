@@ -8,13 +8,13 @@ import {
 } from '@prisma/client';
 import { isMoneyHeld } from '../collaborations/collaboration-stage';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
-import { Clock } from '../common/clock';
-import { AppError } from '../common/errors/app-error';
+import { Clock } from '../core/common/clock';
+import { AppError } from '../core/common/errors/app-error';
 import { ConversationDetailModel } from '../conversations/dto/conversation.model';
 import { ConversationsService } from '../conversations/conversations.service';
-import { OperatorAlertPort } from '../integrations/operator-alert/operator-alert.port';
-import { JobScheduler } from '../jobs/job-scheduler';
-import { NotificationsService } from '../notifications/notifications.service';
+import { OperatorAlertPort } from '../core/integrations/operator-alert/operator-alert.port';
+import { JobScheduler } from '../core/jobs/job-scheduler';
+import { NotificationsService } from '../core/notifications/notifications.service';
 import { OffersService } from '../offers/offers.service';
 import { haltedNoticeKey, haltJobKeys } from '../settlements/job-keys';
 import { SettlementsRepository } from '../settlements/settlements.repository';

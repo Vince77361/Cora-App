@@ -11,7 +11,7 @@ import {
 import {
   GENERAL_INDUSTRIES,
   SENSITIVE_INDUSTRIES,
-} from '../../common/industry';
+} from '../../core/common/industry';
 
 // 전체 교체 요청이다. 받고 싶은 분야에는 일반 업종만, 피하는 업종에는 민감 업종만 들어간다.
 export class UpsertPrinciplesDto {

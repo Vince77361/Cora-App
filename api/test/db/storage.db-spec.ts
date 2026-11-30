@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { SupabaseStorageAdapter } from '../../src/integrations/storage/supabase-storage.adapter';
+import { SupabaseStorageAdapter } from '../../src/core/integrations/storage/supabase-storage.adapter';
 
 // 개발용 원격 Supabase의 실제 Storage(drafts 버킷)로 어댑터를 확인한다. 로컬 Supabase는 쓰지 않는다.
 // 이 시험이 만든 객체는 시험 안에서 지운다. 키는 api/.env에서 오고(with-test-db가 불러옴) 값을 출력하지 않는다.

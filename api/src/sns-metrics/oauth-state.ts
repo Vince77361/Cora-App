@@ -8,7 +8,7 @@ import {
 import {
   API_METRIC_PLATFORMS,
   ApiMetricPlatform,
-} from '../integrations/platform-metrics';
+} from '../core/integrations/platform-metrics';
 
 // 로그인 CSRF를 막는 서명된 OAuth state와 PKCE 값(1단계 설계 5장).
 // 순수 함수다: 시각은 Clock에서 받은 값을 인자로 넘겨 받는다(만료 시험이 실제 시간을 기다리지 않게).

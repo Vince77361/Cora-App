@@ -1,4 +1,4 @@
-import type { PlaceCandidate } from '../integrations/place-search/place-search.port';
+import type { PlaceCandidate } from '../core/integrations/place-search/place-search.port';
 import type { StoreUpdateData } from './stores.repository';
 
 // "네이버에서 가져옴" 표시의 칸 이름(설계 3장). 앱이 이 이름으로 칸 옆에 "네이버"를 보인다.

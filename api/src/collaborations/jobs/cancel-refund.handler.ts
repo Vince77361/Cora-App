@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { JobPayload, JobRunContext } from '../../jobs/job-scheduler';
+import type { JobPayload, JobRunContext } from '../../core/jobs/job-scheduler';
 import { CollaborationsService } from '../collaborations.service';
 
 // 결제 뒤 취소로 만든 환급이 바로 나가지 못했을 때 도는 작업. 오류는 그대로 던져 큐가 다시 시도하게 한다

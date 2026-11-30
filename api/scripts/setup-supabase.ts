@@ -1,17 +1,17 @@
 import { config } from 'dotenv';
 import { assertDevTarget, readDevProjectRef } from '../seed/lib/dev-target';
 import { SeedError } from '../seed/lib/supabase-admin';
-import { SupabaseStorageAdapter } from '../src/integrations/storage/supabase-storage.adapter';
-import { ensureDraftsBucket } from '../src/integrations/storage/ensure-drafts-bucket';
+import { SupabaseStorageAdapter } from '../src/core/integrations/storage/supabase-storage.adapter';
+import { ensureDraftsBucket } from '../src/core/integrations/storage/ensure-drafts-bucket';
 import {
   DRAFTS_BUCKET,
   PHOTOS_BUCKET,
   PRIVATE_BUCKET,
-} from '../src/integrations/storage/storage.port';
+} from '../src/core/integrations/storage/storage.port';
 import {
   MAX_PHOTO_BYTES,
   PHOTO_CONTENT_TYPES,
-} from '../src/uploads/photo-rules';
+} from '../src/core/uploads/photo-rules';
 
 // api/.env를 읽는다. 값은 코드에서 출력하지 않는다.
 config({ quiet: true });

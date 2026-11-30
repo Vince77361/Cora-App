@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { Clock } from '../common/clock';
-import { isEndStage } from '../common/collaboration-end';
+import { Clock } from '../core/common/clock';
+import { isEndStage } from '../core/common/collaboration-end';
 import { keepEntriesFor } from './keep-rules';
 import { KeepRepository } from './keep.repository';
 

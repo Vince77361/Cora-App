@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { CollaborationsModule } from '../collaborations/collaborations.module';
 import { CreatorsModule } from '../creators/creators.module';
-import { IntegrationsModule } from '../integrations/integrations.module';
-import { NotificationsModule } from '../notifications/notifications.module';
-import { RealtimeModule } from '../realtime/realtime.module';
+import { IntegrationsModule } from '../core/integrations/integrations.module';
+import { NotificationsModule } from '../core/notifications/notifications.module';
+import { RealtimeModule } from '../core/realtime/realtime.module';
 import { StoresModule } from '../stores/stores.module';
 import { ConversationsController } from './conversations.controller';
 import { ConversationsRepository } from './conversations.repository';

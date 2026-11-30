@@ -14,8 +14,8 @@ import {
   ApiOkResponse,
   ApiOperation,
 } from '@nestjs/swagger';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthUser } from '../auth/current-user.decorator';
+import { CurrentUser } from '../core/auth/current-user.decorator';
+import type { AuthUser } from '../core/auth/current-user.decorator';
 import { ApplicationsService } from './applications.service';
 import { ApplicantModel } from './dto/applicant.model';
 import { RecommendedApplicantsModel } from './dto/recommended-applicants.model';

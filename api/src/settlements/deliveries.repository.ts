@@ -6,7 +6,7 @@ import {
   Prisma,
   SettlementConfirmer,
 } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../core/prisma/prisma.service';
 
 // 납품 확인 행(delivery_confirmations)의 저장소. Prisma는 여기서만 쓴다.
 // 행은 협업마다 하나이고, 잠금 순서는 협업 → 확인 행이다(행을 바꾸는 호출은 협업 행을 먼저 잠근 트랜잭션 안에서 한다).

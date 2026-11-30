@@ -1,5 +1,5 @@
 import type { IndustryCategory } from '@prisma/client';
-import { INDUSTRY_LABELS } from '../common/industry';
+import { INDUSTRY_LABELS } from '../core/common/industry';
 
 // 카드에 들어가는 짧은 글을 만드는 순수 함수들. 화면 문구는 2026-11-12 캔버스 그대로다.
 

@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { ContentDraftKind, Store, StoreContentDraft } from '@prisma/client';
-import { Clock } from '../common/clock';
-import { AppError } from '../common/errors/app-error';
+import { Clock } from '../core/common/clock';
+import { AppError } from '../core/common/errors/app-error';
 import {
   ContentDraftPort,
   DraftScene,
-} from '../integrations/content-draft/content-draft.port';
+} from '../core/integrations/content-draft/content-draft.port';
 import { StoresService } from '../stores/stores.service';
 import { UsersService } from '../users/users.service';
 import {

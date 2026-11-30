@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { isMoneyHeld } from '../collaborations/collaboration-stage';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
-import { Clock } from '../common/clock';
-import { SecretBox } from '../common/crypto/secret-box';
-import { AppError } from '../common/errors/app-error';
+import { Clock } from '../core/common/clock';
+import { SecretBox } from '../core/common/crypto/secret-box';
+import { AppError } from '../core/common/errors/app-error';
 import { CreatorsService } from '../creators/creators.service';
 import { FeaturedPostsService } from '../creators/featured-posts.service';
 import {
@@ -12,8 +12,8 @@ import {
   InstagramPersonalAccountError,
   InstagramPort,
   InstagramPost,
-} from '../integrations/instagram/instagram.port';
-import { StoragePort } from '../integrations/storage/storage.port';
+} from '../core/integrations/instagram/instagram.port';
+import { StoragePort } from '../core/integrations/storage/storage.port';
 import { UsersService } from '../users/users.service';
 import { FeaturedPostDraftModel } from '../creators/dto/featured-post-draft.model';
 import { InstagramConnectionModel } from './dto/instagram-connection.model';

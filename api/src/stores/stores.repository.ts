@@ -12,8 +12,8 @@ import {
   StoreSourceLink,
   UsageRights,
 } from '@prisma/client';
-import { PROPOSAL_POLICY } from '../common/collaboration-policy';
-import { PrismaService } from '../prisma/prisma.service';
+import { PROPOSAL_POLICY } from '../core/common/collaboration-policy';
+import { PrismaService } from '../core/prisma/prisma.service';
 import { numberedSlug, SLUG_MAX_LENGTH } from './slugify';
 
 // 공개하려는 가게의 네이버 장소 키를 이미 다른 가게가 공개해 두었다(부분 유니크 위반).

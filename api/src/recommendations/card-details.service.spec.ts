@@ -1,6 +1,6 @@
 import { Store } from '@prisma/client';
 import { FakeVisibility } from '../../test/support/fake-visibility';
-import { AppError } from '../common/errors/app-error';
+import { AppError } from '../core/common/errors/app-error';
 import { CreatorsService } from '../creators/creators.service';
 import { CreatorPublicSource } from '../creators/dto/creator-public-source';
 import { FeaturedPostModel } from '../creators/dto/featured-post.model';

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { Clock } from '../common/clock';
-import { BlogFeed } from '../integrations/blog-feed/blog-feed.port';
+import { Clock } from '../core/common/clock';
+import { BlogFeed } from '../core/integrations/blog-feed/blog-feed.port';
 
 // 설계 5-2.5의 한도. 크리에이터 한 사람이 10분에 RSS 읽기(목록·본인 확인 합쳐) 5번, 가져오기 3번.
 export const RSS_READ_LIMIT = 5;

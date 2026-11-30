@@ -9,7 +9,7 @@ import {
 import request from 'supertest';
 import { newTotpSecret } from '../src/admin/operator-credentials';
 import { hashSessionToken } from '../src/admin/operators.repository';
-import { SecretBox } from '../src/common/crypto/secret-box';
+import { SecretBox } from '../src/core/common/crypto/secret-box';
 import type { MessageNotifier } from '../src/conversations/message-notifier';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { createOffer } from './helpers/create-offer';
@@ -55,10 +55,10 @@ async function createAdminApp(env: Record<string, string>): Promise<AdminApp> {
     }>('./helpers/create-test-app');
     const clockModule = jest.requireActual<{
       Clock: abstract new () => unknown;
-    }>('../src/common/clock');
+    }>('../src/core/common/clock');
     const pushModule = jest.requireActual<{
       PushPort: abstract new () => unknown;
-    }>('../src/integrations/push/push.port');
+    }>('../src/core/integrations/push/push.port');
     const notifierModule = jest.requireActual<{
       MessageNotifier: new (...args: never[]) => unknown;
     }>('../src/conversations/message-notifier');

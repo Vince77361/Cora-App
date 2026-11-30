@@ -1,4 +1,4 @@
-import { AppError } from '../common/errors/app-error';
+import { AppError } from '../core/common/errors/app-error';
 import { blogUrlOf, normalizeBio, normalizeBlogId } from './creator-text-rules';
 
 function messageOf(fn: () => unknown): string | undefined {

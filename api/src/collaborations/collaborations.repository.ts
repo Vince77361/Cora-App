@@ -9,8 +9,8 @@ import {
   SettlementMethod,
   SnsPlatform,
 } from '@prisma/client';
-import { Clock } from '../common/clock';
-import { PrismaService } from '../prisma/prisma.service';
+import { Clock } from '../core/common/clock';
+import { PrismaService } from '../core/prisma/prisma.service';
 import {
   PAYMENT_LOCK_MINUTES,
   COLLABORATION_DONE_STAGES,

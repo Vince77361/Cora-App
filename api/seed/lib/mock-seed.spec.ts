@@ -1,5 +1,5 @@
 import { balances, assertBalanced } from '../../src/ledger/ledger-postings';
-import { SIDO_LIST } from '../../src/common/regions';
+import { SIDO_LIST } from '../../src/core/common/regions';
 import { endKind, proposalGroup } from '../../src/offers/proposal-rules';
 import { readTerms } from '../../src/stores/reward-terms';
 import { FakeClock } from '../../test/support/fake-clock';

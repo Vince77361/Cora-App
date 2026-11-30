@@ -1,4 +1,4 @@
-import { Clock } from '../../src/common/clock';
+import { Clock } from '../../src/core/common/clock';
 
 // 손으로 시각을 움직이는 시계. 만료·기한 테스트가 실제 시간을 기다리지 않게 한다.
 export class FakeClock extends Clock {

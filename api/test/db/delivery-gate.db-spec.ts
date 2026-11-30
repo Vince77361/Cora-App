@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { CollaborationsRepository } from '../../src/collaborations/collaborations.repository';
-import { Clock } from '../../src/common/clock';
+import { Clock } from '../../src/core/common/clock';
 import { KeepRepository } from '../../src/keep/keep.repository';
 import { CollaborationEndingsService } from '../../src/keep/collaboration-endings.service';
 import { LedgerRepository } from '../../src/ledger/ledger.repository';

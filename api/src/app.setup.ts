@@ -11,11 +11,11 @@ import { SwaggerModule } from '@nestjs/swagger';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { isAllowed, parseAllowedIps } from './admin/admin-ip';
-import { AppError } from './common/errors/app-error';
-import { AllExceptionsFilter } from './common/errors/all-exceptions.filter';
-import { securityLog } from './common/logging/security-log';
-import { requestIdMiddleware } from './common/request-context/request-id.middleware';
-import { Env } from './config/env';
+import { AppError } from './core/common/errors/app-error';
+import { AllExceptionsFilter } from './core/common/errors/all-exceptions.filter';
+import { securityLog } from './core/common/logging/security-log';
+import { requestIdMiddleware } from './core/common/request-context/request-id.middleware';
+import { Env } from './core/config/env';
 import { buildOpenApiDocument } from './openapi';
 
 // JSON 본문의 최대 크기. 이 API의 요청은 작은 JSON뿐이고 사진은 서명된 주소로 Storage에 바로 올린다.

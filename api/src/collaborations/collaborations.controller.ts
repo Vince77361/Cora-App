@@ -5,8 +5,8 @@ import {
   ApiOkResponse,
   ApiOperation,
 } from '@nestjs/swagger';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthUser } from '../auth/current-user.decorator';
+import { CurrentUser } from '../core/auth/current-user.decorator';
+import type { AuthUser } from '../core/auth/current-user.decorator';
 import { CollaborationsService } from './collaborations.service';
 import { CollaborationQueryDto } from './dto/collaboration-query.dto';
 import { CollaborationModel } from './dto/collaboration.model';

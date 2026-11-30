@@ -1,5 +1,5 @@
 import { UserRole } from '@prisma/client';
-import { AppError } from '../common/errors/app-error';
+import { AppError } from '../core/common/errors/app-error';
 import { FeaturedPostsService } from '../creators/featured-posts.service';
 import {
   BlogFeed,
@@ -7,8 +7,8 @@ import {
   BlogFeedErrorKind,
   BlogFeedPort,
   BlogFeedPost,
-} from '../integrations/blog-feed/blog-feed.port';
-import { FakeBlogFeedAdapter } from '../integrations/blog-feed/fake-blog-feed.adapter';
+} from '../core/integrations/blog-feed/blog-feed.port';
+import { FakeBlogFeedAdapter } from '../core/integrations/blog-feed/fake-blog-feed.adapter';
 import { UsersService } from '../users/users.service';
 import { FakeClock } from '../../test/support/fake-clock';
 import { FakeFeaturedPostsRepository } from '../../test/support/fake-featured-posts.repository';

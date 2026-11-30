@@ -1,4 +1,4 @@
-import { PostMetrics } from '../integrations/platform-metrics';
+import { PostMetrics } from '../core/integrations/platform-metrics';
 import { buildSnapshotMetrics, parseSnapshotMetrics } from './snapshot-metrics';
 
 const metrics = (patch: Partial<PostMetrics> = {}): PostMetrics => ({

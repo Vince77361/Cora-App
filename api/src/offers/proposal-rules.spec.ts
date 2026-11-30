@@ -1,5 +1,5 @@
 import { OfferVersion } from '@prisma/client';
-import * as offerTurn from '../common/offer-turn';
+import * as offerTurn from '../core/common/offer-turn';
 import { OfferVersionModel } from './dto/offer-version.model';
 import {
   changedFields,

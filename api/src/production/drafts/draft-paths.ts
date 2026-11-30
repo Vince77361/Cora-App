@@ -1,6 +1,6 @@
 // 휴면: 광고주 통합(2026-11-26)으로 닿는 곳이 없다. '초안 검토 받기' 계획이 다시 연결한다. 서비스·컨트롤러는 태그 before-advertiser-merge에 있다.
 import { randomUUID } from 'crypto';
-import { AppError } from '../../common/errors/app-error';
+import { AppError } from '../../core/common/errors/app-error';
 
 // 허용 형식마다 파일 확장자. 형식 목록은 production-rules의 검사와 저장소 쪽 허용 목록이 같다.
 const EXTENSIONS: Record<string, string> = {

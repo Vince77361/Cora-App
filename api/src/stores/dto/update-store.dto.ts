@@ -12,9 +12,9 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import { STORE_PAGE_POLICY } from '../../common/collaboration-policy';
-import { SIDO_LIST } from '../../common/regions';
-import type { Sido } from '../../common/regions';
+import { STORE_PAGE_POLICY } from '../../core/common/collaboration-policy';
+import { SIDO_LIST } from '../../core/common/regions';
+import type { Sido } from '../../core/common/regions';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;

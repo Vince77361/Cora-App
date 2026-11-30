@@ -3,7 +3,7 @@ import {
   kstWeekdayFromMonday,
   startOfKstDay,
   startOfKstWeek,
-} from '../common/kst';
+} from '../core/common/kst';
 
 // 송금은 매주 수요일 10:00(한국 시간)에 모아서 한다(2026-11-11 소유자 결정). 순수 함수이고 시각은 인자로 받는다.
 const DAY_MS = 24 * 60 * 60 * 1000;

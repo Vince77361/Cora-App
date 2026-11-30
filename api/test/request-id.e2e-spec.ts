@@ -1,7 +1,7 @@
 import { Controller, Get, INestApplication, Logger } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
-import { AppError } from '../src/common/errors/app-error';
+import { AppError } from '../src/core/common/errors/app-error';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
 import { USER_A } from './support/fake-token-verifier';

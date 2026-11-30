@@ -8,7 +8,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { PROPOSAL_POLICY } from '../../common/collaboration-policy';
+import { PROPOSAL_POLICY } from '../../core/common/collaboration-policy';
 
 // 길이는 앞뒤 공백을 자른 뒤에 잰다. 문자열이 아니면 그대로 둬서 IsString이 거절하게 한다.
 const trim = ({ value }: { value: unknown }): unknown =>

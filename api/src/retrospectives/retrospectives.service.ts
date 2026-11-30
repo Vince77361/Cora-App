@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Collaboration, Retrospective } from '@prisma/client';
-import { Clock } from '../common/clock';
-import { AppError } from '../common/errors/app-error';
-import { kstDateString } from '../common/kst';
+import { Clock } from '../core/common/clock';
+import { AppError } from '../core/common/errors/app-error';
+import { kstDateString } from '../core/common/kst';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { NewProposalTargetModel } from '../keep/dto/next-step.model';
 import { KeepContextService } from '../keep/keep-context.service';

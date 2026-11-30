@@ -1,14 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Application, Prisma, Store } from '@prisma/client';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
-import { Clock } from '../common/clock';
-import { AppError } from '../common/errors/app-error';
-import { regionTier } from '../common/regions';
+import { Clock } from '../core/common/clock';
+import { AppError } from '../core/common/errors/app-error';
+import { regionTier } from '../core/common/regions';
 import { CreatorsService } from '../creators/creators.service';
 import {
   NotificationsService,
   NotifyInput,
-} from '../notifications/notifications.service';
+} from '../core/notifications/notifications.service';
 import { StoresService } from '../stores/stores.service';
 import { UsersService } from '../users/users.service';
 import { VisibilityService } from '../visibility/visibility.service';
