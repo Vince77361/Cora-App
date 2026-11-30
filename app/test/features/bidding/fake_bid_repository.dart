@@ -4,6 +4,7 @@ import 'package:cora/features/bidding/domain/bid_budget.dart';
 import 'package:cora/features/bidding/domain/bid_candidate.dart';
 import 'package:cora/features/bidding/domain/bid_repository.dart';
 import 'package:cora/features/bidding/domain/bid_result.dart';
+import 'package:cora/features/offers/domain/offer_view.dart';
 import 'package:cora/features/store_onboarding/domain/my_store.dart'
     show IndustryCategory;
 
@@ -43,6 +44,47 @@ BidCandidate bidCandidate(
   otherSido: otherSido,
 );
 
+/// 보낸 입찰 한 건(B7 줄). 기본은 캔버스 B7 둘째 줄 `민의 옷장 기록`의 5만 원 대기다.
+BidResult bidResult(
+  String creatorId, {
+  String name = '민의 옷장 기록',
+  int amount = 50000,
+  OfferView view = OfferView.waiting,
+  bool paid = false,
+  String? collaborationId,
+  DateTime? respondDueAt,
+  DateTime? sentAt,
+}) => BidResult(
+  offerId: 'o-$creatorId',
+  creatorId: creatorId,
+  creatorName: name,
+  creatorPhotoUrl: 'https://example.test/$creatorId.jpg',
+  amount: amount,
+  view: view,
+  paid: paid,
+  collaborationId: collaborationId,
+  sentAt: sentAt ?? DateTime.utc(2026, 11, 30, 3),
+  respondDueAt: respondDueAt ?? DateTime.utc(2026, 12, 2, 3),
+);
+
+/// 이번 주 결과. 기본은 캔버스 B7의 `180,000원` / `500,000원`이다.
+BidResults bidResults({
+  int? budget = 500000,
+  int used = 180000,
+  BidResultCounts counts = const BidResultCounts(
+    accepted: 0,
+    waiting: 0,
+    declined: 0,
+  ),
+  List<BidResult> bids = const [],
+}) => BidResults(
+  weekStart: DateTime.utc(2026, 11, 30),
+  budget: budget,
+  used: used,
+  counts: counts,
+  bids: bids,
+);
+
 /// 손으로 쓴 가짜 입찰 저장소. 서버의 예산 확인(409)과 후보 더 받기를 흉내 낸다.
 class FakeBidRepository implements BidRepository {
   FakeBidRepository({
@@ -80,6 +122,13 @@ class FakeBidRepository implements BidRepository {
 
   /// 설정하면 [setBudget]이 이 서버 문구로 실패한다(예: 이미 쓴 금액보다 적은 예산).
   String? setBudgetError;
+
+  /// [fetchResults]가 주는 결과. 비우면 [budget]으로 만든 빈 결과다.
+  BidResults? results;
+
+  /// true이면 [fetchResults]가 연결 실패로 끝난다.
+  bool failResults = false;
+  int fetchResultsCalls = 0;
 
   /// 설정하면 [place]가 이 Future가 끝날 때까지 기다린다(서버 응답을 기다리는 동안을 보려고).
   Completer<void>? placeGate;
@@ -144,11 +193,16 @@ class FakeBidRepository implements BidRepository {
   }
 
   @override
-  Future<BidResults> fetchResults() async => BidResults(
-    weekStart: budget.weekStart,
-    budget: budget.amount,
-    used: budget.used,
-    counts: const BidResultCounts(accepted: 0, waiting: 0, declined: 0),
-    bids: const [],
-  );
+  Future<BidResults> fetchResults() async {
+    fetchResultsCalls++;
+    if (failResults) throw const BidFailure();
+    return results ??
+        BidResults(
+          weekStart: budget.weekStart,
+          budget: budget.amount,
+          used: budget.used,
+          counts: const BidResultCounts(accepted: 0, waiting: 0, declined: 0),
+          bids: const [],
+        );
+  }
 }

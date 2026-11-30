@@ -122,6 +122,9 @@ abstract final class AppRoutes {
   /// 이번 주 입찰 예산. 빠른 입찰이 예산이 없을 때와 예산 막대를 눌렀을 때 연다. 저장하면 `true`를 돌려준다.
   static const storeBidBudget = '/store/bids/budget';
 
+  /// 이번 주 입찰 결과(B7). 빠른 입찰 머리의 `입찰 {n}건`과 다 본 뒤의 `입찰 결과 보기`가 연다.
+  static const storeBidResults = '/store/bids/results';
+
   /// 아직 만들지 않은 가게 쪽 화면. [title]이 한글이어도 되도록 인코딩한다.
   static String storeComingSoon(String title) =>
       '/store/coming-soon/${Uri.encodeComponent(title)}';

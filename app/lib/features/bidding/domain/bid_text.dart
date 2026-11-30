@@ -1,8 +1,11 @@
 import 'dart:math' as math;
 
 import '../../../core/text/count_and_date_labels.dart';
+import '../../offer_terms/presentation/offer_terms_text.dart' show won;
+import '../../offers/domain/offer_view.dart';
 import 'bid_budget.dart';
 import 'bid_candidate.dart';
+import 'bid_result.dart';
 
 // 빠른 입찰(B4·예산·B7)의 숫자를 캔버스 글자로 바꾸는 순수 함수들.
 
@@ -66,3 +69,52 @@ int defaultAmount(int? remaining) {
   ];
   return fits.isEmpty ? BidRules.amounts.first : fits.last;
 }
+
+/// B7 줄 오른쪽의 동작(설계 5.4 표).
+enum BidResultAction {
+  /// `결제하기` → 결제(A8).
+  pay,
+
+  /// `진행 보기` → 협업 진행. // [제안]
+  viewProgress,
+
+  /// `대기` 표지. 누를 수 없다.
+  waiting,
+
+  /// `다시 입찰` → 그 크리에이터를 맨 앞에 둔 B4.
+  rebid,
+
+  /// 동작 없음(취소).
+  none,
+}
+
+/// B7 줄의 상태 문장(설계 5.4 표). 금액은 `won()`의 짧은 글자(`10만 원`)다. 대기는 응답 기한까지 남은 시간을
+/// 올림한 날 수이고, 하루가 안 남았으면(기한이 지났는데 만료 작업이 아직 돌지 않은 때도) `오늘 안에`다.
+String bidResultLine(BidResult r, DateTime now) {
+  final head = '${won(r.amount)} 입찰';
+  return switch (r.view) {
+    OfferView.accepted when r.paid => '$head, 결제했어요', // [제안]
+    OfferView.accepted => '$head, 수락했어요',
+    OfferView.waiting => '$head, ${_answerDue(r.respondDueAt, now)}',
+    OfferView.declined => '$head, 거절했어요', // [제안][소유자 답] 이유는 보이지 않는다(B12)
+    OfferView.expired => '$head, 답이 없어 만료됐어요', // [제안]
+    OfferView.cancelled => '$head, 취소했어요', // [제안]
+  };
+}
+
+String _answerDue(DateTime due, DateTime now) {
+  final left = due.difference(now);
+  if (left < const Duration(days: 1)) return '오늘 안에 답이 와요'; // [제안]
+  final days = (left.inMicroseconds / Duration.microsecondsPerDay).ceil();
+  return '$days일 안에 답이 와요';
+}
+
+/// B7 줄의 동작. 수락됐는데 협업이 없으면(서버가 보내지 않는 경우) 갈 곳이 없어 동작을 두지 않는다.
+BidResultAction bidResultAction(BidResult r) => switch (r.view) {
+  OfferView.accepted when r.collaborationId == null => BidResultAction.none,
+  OfferView.accepted =>
+    r.paid ? BidResultAction.viewProgress : BidResultAction.pay,
+  OfferView.waiting => BidResultAction.waiting,
+  OfferView.declined || OfferView.expired => BidResultAction.rebid,
+  OfferView.cancelled => BidResultAction.none,
+};

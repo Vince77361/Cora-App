@@ -132,7 +132,7 @@ void main() {
     tester,
   ) async {
     final repo = _three();
-    await pumpBids(tester, repo);
+    final opened = await pumpBids(tester, repo);
 
     await _swipe(tester, '민의 옷장 기록', const Offset(-300, 0));
     expect(repo.passed, ['c1']);
@@ -155,6 +155,10 @@ void main() {
     expect(find.text('지금 입찰할 수 있는 크리에이터를 모두 봤어요.'), findsOneWidget);
     expect(find.text('넘긴 크리에이터는 다음 주에 다시 나와요.'), findsOneWidget);
     expect(find.text('입찰 결과 보기'), findsOneWidget);
+
+    await tester.tap(find.text('입찰 결과 보기'));
+    await tester.pumpAndSettle();
+    expect(opened, [AppRoutes.storeBidResults]);
   });
 
   testWidgets('disables bidding when the amount exceeds the remaining budget', (
@@ -354,11 +358,11 @@ void main() {
     expect(find.text('빠른 입찰'), findsOneWidget);
   });
 
-  testWidgets('opens the results placeholder from the header', (tester) async {
+  testWidgets('opens the results from the header', (tester) async {
     final opened = await pumpBids(tester, _three());
     await tester.tap(find.text('입찰 2건'));
     await tester.pumpAndSettle();
-    expect(opened, [AppRoutes.storeComingSoon('입찰 결과')]);
+    expect(opened, [AppRoutes.storeBidResults]);
   });
 
   testWidgets('opens the quick bid from the proposals header', (tester) async {

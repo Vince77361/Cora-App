@@ -60,7 +60,7 @@ class BidDeckPage extends ConsumerStatefulWidget {
   static const emptyTitle = '아직 입찰할 수 있는 크리에이터가 없어요.';
   static const emptyBody = '인스타그램을 연동하고 대표 게시물을 올린 크리에이터가 여기에 나와요.';
 
-  /// B7(Task 7) 전까지 머리의 `입찰 {n}건`과 `입찰 결과 보기`가 여는 준비 중 화면의 제목. // [제안]
+  /// 머리의 `입찰 {n}건`이 여는 화면(B7)의 이름. 읽어 주기 글자에만 쓴다.
   static const resultsTitle = '입찰 결과';
 
   // [제안] 캔버스에 없는 상태 문구.
@@ -106,10 +106,7 @@ class _BidDeckPageState extends ConsumerState<BidDeckPage> {
     }
   }
 
-  void _openResults() => context.push(
-    AppRoutes.storeComingSoon(BidDeckPage.resultsTitle),
-    extra: AppRoutes.stacked,
-  );
+  void _openResults() => context.push(AppRoutes.storeBidResults);
 
   /// 예산 화면을 연다. 저장하고 오면 예산을 다시 읽는다. 예산이 없어 연 것([required])인데 저장하지 않고 오면
   /// 입찰할 수 없으므로 이 화면도 닫는다.

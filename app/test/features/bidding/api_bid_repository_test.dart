@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:cora/features/bidding/data/api_bid_repository.dart';
 import 'package:cora/features/bidding/domain/bid_candidate.dart';
 import 'package:cora/features/bidding/domain/bid_repository.dart';
+import 'package:cora/features/offers/domain/offer_view.dart';
 import 'package:cora/features/store_onboarding/domain/my_store.dart'
     show IndustryCategory;
 import 'package:cora_api/api.dart' as api;
@@ -146,4 +147,69 @@ void main() {
       throwsA(isA<BidFailure>().having((e) => e.message, 'message', isNull)),
     );
   });
+
+  test(
+    'maps this week results with creator, view, payment and dates',
+    () async {
+      Map<String, Object?> creator(String id, String name) => {
+        'userId': id,
+        'displayName': name,
+        'photoUrl': 'https://x/$id.jpg',
+        'instagramConnected': true,
+        'nationwide': false,
+        'contentFocus': null,
+        'followers': 2100,
+        'regionSido': null,
+        'regionSigungu': null,
+      };
+      final fake = FakeHttpClient()
+        ..body = jsonEncode({
+          'weekStart': '2026-11-30',
+          'budget': 500000,
+          'used': 180000,
+          'counts': {'accepted': 1, 'waiting': 1, 'declined': 1},
+          'bids': [
+            {
+              'offerId': 'o1',
+              'creator': creator('c1', '서윤의 작은 취향'),
+              'amount': 100000,
+              'view': 'ACCEPTED',
+              'paid': true,
+              'collaborationId': 'k1',
+              'respondDueAt': '2026-12-02T03:00:00.000Z',
+              'sentAt': '2026-11-30T03:00:00.000Z',
+            },
+            {
+              'offerId': 'o3',
+              'creator': creator('c3', '하루 한 컵'),
+              'amount': 30000,
+              'view': 'EXPIRED',
+              'paid': false,
+              'collaborationId': null,
+              'respondDueAt': '2026-12-01T03:00:00.000Z',
+              'sentAt': '2026-11-29T03:00:00.000Z',
+            },
+          ],
+        });
+
+      final results = await _repo(fake).fetchResults();
+
+      expect(fake.requests.single.url.path, '/bids/results');
+      expect(results.budget, 500000);
+      expect(results.used, 180000);
+      expect(results.counts.accepted, 1);
+      expect(results.counts.declined, 1);
+      final paid = results.bids.first;
+      expect(paid.creatorId, 'c1');
+      expect(paid.creatorName, '서윤의 작은 취향');
+      expect(paid.creatorPhotoUrl, 'https://x/c1.jpg');
+      expect(paid.view, OfferView.accepted);
+      expect(paid.paid, isTrue);
+      expect(paid.collaborationId, 'k1');
+      expect(paid.respondDueAt, DateTime.utc(2026, 12, 2, 3));
+      final expired = results.bids.last;
+      expect(expired.view, OfferView.expired);
+      expect(expired.collaborationId, isNull);
+    },
+  );
 }
