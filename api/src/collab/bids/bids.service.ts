@@ -11,18 +11,25 @@ import { Clock } from '../../core/common/clock';
 import { AppError } from '../../core/common/errors/app-error';
 import { regionTier } from '../../core/common/regions';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
+import { SentOfferModel } from '../offers/dto/sent-offer.model';
+import { viewForStore } from '../offers/offer-rules';
+import { OffersService } from '../offers/offers.service';
 import {
   bidWeek,
   CANDIDATE_PAGE,
+  committedSum,
   expectedViews,
+  isValidBidAmount,
   isValidBudget,
   sortCandidates,
 } from './bid-rules';
-import { BidsRepository } from './bids.repository';
+import { BidsRepository, CandidateRow } from './bids.repository';
 import { BidBudgetModel } from './dto/bid-budget.model';
 import { BidCandidateModel } from './dto/bid-candidate.model';
+import { BidResultModel } from './dto/bid-result.model';
+import { BidResultsModel } from './dto/bid-results.model';
 
-// 빠른 입찰의 주간 예산·후보·넘김(입찰 설계 3·4장). 입찰 보내기와 결과는 Task 5가 여기에 더한다.
+// 빠른 입찰의 주간 예산·후보·넘김·보내기·결과(입찰 설계 3·4·5.4·6장).
 // 모든 동작은 광고주(STORE)만, 가게가 공개된(PUBLISHED) 뒤에만 쓴다. 오류 코드와 문구는 보통 오퍼 보내기와 같다.
 @Injectable()
 export class BidsService {
@@ -34,6 +41,7 @@ export class BidsService {
     private readonly principles: PrinciplesService,
     private readonly visibility: VisibilityService,
     private readonly collaborations: CollaborationsRepository,
+    private readonly offers: OffersService,
     private readonly repository: BidsRepository,
     private readonly clock: Clock,
   ) {}
@@ -106,27 +114,15 @@ export class BidsService {
       now,
     );
     const ids = rows.map((r) => r.creatorId);
-    const [visibleIds, open, summaries, principles] = await Promise.all([
-      this.visibility.filterCreators(ids, {
-        userId: store.ownerId,
-        kind: 'STORE',
-        industry: store.industry,
-      }),
-      this.collaborations.listOpenCreatorIds(store.ownerId, ids),
+    const [eligible, summaries, principles] = await Promise.all([
+      this.eligibleIds(store, rows),
       this.creators.getSummaries(ids),
       this.principles.findMany(ids),
     ]);
-    const visible = new Set(visibleIds);
     const ranked = sortCandidates(
       rows.flatMap((row) => {
         const summary = summaries.get(row.creatorId);
-        if (
-          !summary ||
-          !visible.has(row.creatorId) ||
-          open.has(row.creatorId)
-        ) {
-          return [];
-        }
+        if (!summary || !eligible.has(row.creatorId)) return [];
         const fields = principles.get(row.creatorId)?.fields ?? [];
         return [
           {
@@ -177,6 +173,152 @@ export class BidsService {
     }
     const week = bidWeek(this.clock.now());
     await this.repository.addPass(store.id, creatorId, week.weekStart);
+  }
+
+  // 입찰을 보낸다(설계 6장). 검사 순서: 역할 403 → 공개 전 409 → 금액 400 → 이번 주 예산 없음 409 → 후보 아님 404
+  // → 예산 행을 잠근 트랜잭션에서 남은 예산 확인(409) → 오퍼 만들기(열린 오퍼면 409) → 커밋 뒤 방 알림·기한 작업·알림.
+  async placeBid(
+    userId: string,
+    creatorId: string,
+    amount: number,
+  ): Promise<SentOfferModel> {
+    const store = await this.requirePublishedStore(userId);
+    if (!isValidBidAmount(amount)) {
+      // [제안] 설계에 400 문구가 없어 고를 수 있는 금액을 그대로 알려 준다.
+      throw new AppError(
+        'VALIDATION_FAILED',
+        '입찰 금액은 3만 원, 5만 원, 10만 원 가운데 골라 주세요.',
+      );
+    }
+    const now = this.clock.now();
+    const week = bidWeek(now);
+    if (!(await this.repository.findBudget(store.id, week.weekStart))) {
+      throw this.budgetMissing();
+    }
+    // 기한 지난 오퍼를 먼저 만료로 저장한다(오퍼 모듈이 자기 트랜잭션으로 커밋한다). 예산 잠금 트랜잭션 안에서 하면
+    // 잠금을 쥔 채 연결을 하나 더 잡게 된다. 후보 검사보다 앞에 두는 것은, 결제 기한이 지난 수락은 정리가 그 협업을
+    // 취소해야 "끝나지 않은 협업"에서 빠지기 때문이다(아니면 만료 작업이 돌 때까지 404).
+    await this.offers.settleOpenBetween(store.id, creatorId, now);
+    if (!(await this.isCandidate(store, creatorId, week.weekStart, now))) {
+      throw new AppError('NOT_FOUND', '크리에이터를 찾을 수 없어요.');
+    }
+    // 같은 광고주의 입찰·예산 바꾸기는 이번 주 예산 행 잠금으로 한 줄로 선다. 쓴 금액은 잠근 뒤에 읽어야
+    // 동시에 온 두 입찰이 같은 남은 예산을 보지 않는다. 잠금 순서는 예산 행 → (createBidOffer 안의) 두 사람 쌍이고,
+    // 그 사이에 다른 행을 잠그지 않는다.
+    const created = await this.repository.transaction(async (tx) => {
+      const budget = await this.repository.lockBudget(
+        store.id,
+        week.weekStart,
+        tx,
+      );
+      // 예산 행은 지우지 않지만, 읽은 뒤 사라졌다면 처음 입찰과 같게 예산을 먼저 정하게 한다.
+      if (!budget) throw this.budgetMissing();
+      const used = await this.repository.committedAmount(
+        store.id,
+        week,
+        now,
+        tx,
+      );
+      if (used + amount > budget.amount) {
+        throw new AppError('CONFLICT', '남은 예산이 부족해요.', {
+          reason: 'BUDGET_EXCEEDED',
+          remaining: Math.max(0, budget.amount - used),
+        });
+      }
+      return this.offers.createBidOffer(
+        { userId, store, creatorId, amount, now },
+        tx,
+      );
+    });
+    return this.offers.afterBidCreated(userId, store, created.id, created.line);
+  }
+
+  // 이번 주 입찰 결과(B7). 보낸 시각이 이번 주인 입찰만, 최근에 보낸 순. 상태는 읽는 시각으로 정한다(만료 작업을 기다리지 않는다).
+  async listResults(userId: string): Promise<BidResultsModel> {
+    const store = await this.requirePublishedStore(userId);
+    const now = this.clock.now();
+    const week = bidWeek(now);
+    const [budget, rows] = await Promise.all([
+      this.repository.findBudget(store.id, week.weekStart),
+      this.repository.weekBids(store.id, week),
+    ]);
+    const summaries = await this.creators.getSummaries([
+      ...new Set(rows.map((r) => r.creatorId)),
+    ]);
+    const bids: BidResultModel[] = rows.flatMap((row) => {
+      const creator = summaries.get(row.creatorId);
+      // 프로필이 지워진 크리에이터는 보여 줄 것이 없어 뺀다(보낸 오퍼 목록과 같다). 숫자도 보이는 줄로만 센다.
+      if (!creator) return [];
+      return [
+        {
+          offerId: row.offerId,
+          creator,
+          amount: row.amount,
+          view: viewForStore(row, now),
+          paid: row.paid,
+          collaborationId: row.collaborationId,
+          respondDueAt: row.expiresAt.toISOString(),
+          sentAt: row.sentAt.toISOString(),
+        },
+      ];
+    });
+    const count = (view: BidResultModel['view']) =>
+      bids.filter((b) => b.view === view).length;
+    return {
+      weekStart: week.weekStart,
+      budget: budget?.amount ?? null,
+      // 예산 화면(GET /bids/budget)의 used와 같은 규칙이다. 프로필을 지운 크리에이터의 입찰도 돈은 묶이므로 센다.
+      used: committedSum(rows, now),
+      counts: {
+        accepted: count('ACCEPTED'),
+        waiting: count('WAITING'),
+        declined: count('DECLINED'),
+      },
+      bids,
+    };
+  }
+
+  // 한 크리에이터가 지금 입찰 후보인지(설계 4장). 후보 목록과 같은 쿼리·같은 거르기를 쓴다.
+  // 열린 오퍼만은 거르지 않는다: 오퍼 모듈이 트랜잭션 안에서 409 '이미 보낸 오퍼가 있어요.'로 막는다(설계 6장).
+  private async isCandidate(
+    store: Store,
+    creatorId: string,
+    weekStart: string,
+    now: Date,
+  ): Promise<boolean> {
+    const rows = await this.repository.candidateRows(
+      store.id,
+      store.ownerId,
+      weekStart,
+      now,
+      { creatorId, keepOpenOffers: true },
+    );
+    const eligible = await this.eligibleIds(store, rows);
+    return eligible.has(creatorId);
+  }
+
+  // 후보 쿼리 결과에서 가시성(본인·차단·피하는 업종)과 이 광고주와 끝나지 않은 협업을 그 모듈의 창구로 거른다.
+  private async eligibleIds(
+    store: Store,
+    rows: CandidateRow[],
+  ): Promise<Set<string>> {
+    const ids = rows.map((r) => r.creatorId);
+    if (ids.length === 0) return new Set();
+    const [visibleIds, open] = await Promise.all([
+      this.visibility.filterCreators(ids, {
+        userId: store.ownerId,
+        kind: 'STORE',
+        industry: store.industry,
+      }),
+      this.collaborations.listOpenCreatorIds(store.ownerId, ids),
+    ]);
+    return new Set(visibleIds.filter((id) => !open.has(id)));
+  }
+
+  private budgetMissing(): AppError {
+    return new AppError('CONFLICT', '이번 주 예산을 먼저 정해 주세요.', {
+      reason: 'BUDGET_MISSING',
+    });
   }
 
   // 보통 오퍼 보내기(OffersService.send)와 같은 순서·코드·문구: 역할 403 → 가게 없음 404 → 공개 전 409.

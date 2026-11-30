@@ -106,6 +106,17 @@ export function countsTowardBudget(o: BidCommitInput, now: Date): boolean {
   }
 }
 
+// 그 주 입찰들 가운데 아직 예산을 쓰는 것의 금액 합. 저장소의 예산 셈과 결과 화면의 "사용"이 같은 값을 내게 한 곳에 둔다.
+export function committedSum(
+  bids: (BidCommitInput & { amount: number })[],
+  now: Date,
+): number {
+  return bids.reduce(
+    (sum, bid) => (countsTowardBudget(bid, now) ? sum + bid.amount : sum),
+    0,
+  );
+}
+
 export type CandidateSortInput = {
   creatorId: string;
   tier: number;

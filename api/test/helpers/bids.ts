@@ -57,6 +57,8 @@ export async function seedBidOffer(prisma: Client, input: SeedBidOfferInput) {
 
 export interface SeedBidCreatorInput {
   name: string;
+  // 이미 있는 크리에이터 사용자(예: 토큰으로 로그인하는 user-b)에게 후보 재료를 붙일 때. 비우면 새 사용자를 만든다.
+  userId?: string;
   regionSido?: string | null;
   regionSigungu?: string | null;
   nationwide?: boolean;
@@ -84,8 +86,10 @@ export async function seedBidCreator(
   prisma: Client,
   input: SeedBidCreatorInput,
 ): Promise<string> {
-  const userId = randomUUID();
-  await prisma.user.create({ data: { id: userId, role: 'CREATOR' } });
+  const userId = input.userId ?? randomUUID();
+  if (!input.userId) {
+    await prisma.user.create({ data: { id: userId, role: 'CREATOR' } });
+  }
   const nationwide = input.nationwide ?? false;
   await prisma.creatorProfile.create({
     data: {

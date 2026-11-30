@@ -1,15 +1,39 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { OfferStatus, Prisma } from '@prisma/client';
 import { FeaturedPostsService } from '../../accounts/creators/featured-posts.service';
 import { PROPOSAL_POLICY } from '../../core/common/collaboration-policy';
 import { PrismaService } from '../../core/prisma/prisma.service';
-import { countsTowardBudget } from './bid-rules';
+import { committedSum } from './bid-rules';
 
 // 후보 쿼리가 돌려주는 재료. 가시성·끝나지 않은 협업은 서비스가 다른 모듈의 창구로 거른다.
 export interface CandidateRow {
   creatorId: string;
   // 남에게 보이는 대표 게시물(지우지 않은 1~3번) 가운데 가장 늦게 올린 시각. 정렬의 셋째 기준이다.
   latestPostAt: Date;
+}
+
+// 한 크리에이터만 볼 때(입찰 저장)와 목록(후보 카드)이 같은 후보 쿼리를 쓰도록 거르는 조건을 고른다.
+export interface CandidateFilter {
+  // 이 크리에이터 한 사람만 본다.
+  creatorId?: string;
+  // 열린 오퍼가 있어도 남긴다. 입찰 저장은 열린 오퍼를 오퍼 모듈이 트랜잭션 안에서 409로 막으므로 여기서 404로 바꾸지 않는다.
+  keepOpenOffers?: boolean;
+}
+
+// 그 주에 보낸 입찰 한 줄. 예산 셈(committedSum)과 결과 화면이 같은 행을 읽는다.
+export interface WeekBidRow {
+  offerId: string;
+  creatorId: string;
+  amount: number;
+  status: OfferStatus;
+  expiresAt: Date;
+  declinedAt: Date | null;
+  paymentDueAt: Date | null;
+  sentAt: Date;
+  // 협업에 승인된 결제가 하나라도 있으면 결제됨이다. 결제 뒤 환급·취소가 있어도 결제됨으로 남는다.
+  paid: boolean;
+  collaborationId: string | null;
+  collaborationCancelled: boolean;
 }
 
 type Client = PrismaService | Prisma.TransactionClient;
@@ -38,14 +62,22 @@ export class BidsRepository {
     return this.prisma.$transaction(run);
   }
 
-  // 그 주에 보낸 입찰 가운데 아직 돈이 나갈 수 있는 것의 금액 합(설계 3장 표). 판단은 countsTowardBudget이 한다.
-  // 결제는 승인된 행이 하나라도 있으면 결제됨이다. 결제 뒤 환급·취소가 있어도 결제됨으로 남는다.
+  // 그 주에 보낸 입찰 가운데 아직 돈이 나갈 수 있는 것의 금액 합(설계 3장 표). 판단은 committedSum이 한다.
   async committedAmount(
     storeId: string,
     week: { start: Date; end: Date },
     now: Date,
     tx?: Prisma.TransactionClient,
   ): Promise<number> {
+    return committedSum(await this.weekBids(storeId, week, tx), now);
+  }
+
+  // 그 주(보낸 시각 기준)에 이 광고주가 보낸 입찰, 최근에 보낸 순.
+  async weekBids(
+    storeId: string,
+    week: { start: Date; end: Date },
+    tx?: Prisma.TransactionClient,
+  ): Promise<WeekBidRow[]> {
     const client: Client = tx ?? this.prisma;
     const rows = await client.offer.findMany({
       where: {
@@ -54,15 +86,21 @@ export class BidsRepository {
         deletedAt: null,
         createdAt: { gte: week.start, lt: week.end },
       },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       select: {
+        id: true,
+        creatorId: true,
         status: true,
         expiresAt: true,
         declinedAt: true,
         paymentDueAt: true,
         bidAmount: true,
+        createdAt: true,
         collaboration: {
           select: {
+            id: true,
             stage: true,
+            deletedAt: true,
             payments: {
               where: { status: 'APPROVED', deletedAt: null },
               select: { id: true },
@@ -72,24 +110,26 @@ export class BidsRepository {
         },
       },
     });
-    let sum = 0;
-    for (const row of rows) {
-      const paid = (row.collaboration?.payments.length ?? 0) > 0;
-      const counts = countsTowardBudget(
-        {
-          status: row.status,
-          expiresAt: row.expiresAt,
-          declinedAt: row.declinedAt,
-          paymentDueAt: row.paymentDueAt,
-          paid,
-          collaborationCancelled:
-            row.collaboration?.stage === 'CANCELLED' && !paid,
-        },
-        now,
-      );
-      if (counts) sum += row.bidAmount ?? 0;
-    }
-    return sum;
+    return rows.map((row) => {
+      const collaboration = row.collaboration;
+      return {
+        offerId: row.id,
+        creatorId: row.creatorId,
+        amount: row.bidAmount ?? 0,
+        status: row.status,
+        expiresAt: row.expiresAt,
+        declinedAt: row.declinedAt,
+        paymentDueAt: row.paymentDueAt,
+        sentAt: row.createdAt,
+        paid: (collaboration?.payments.length ?? 0) > 0,
+        // 지운 협업은 화면에서 열 수 없어 id를 주지 않는다. 예산 셈은 지운 것과 상관없이 단계와 결제로 본다.
+        collaborationId:
+          collaboration && collaboration.deletedAt === null
+            ? collaboration.id
+            : null,
+        collaborationCancelled: collaboration?.stage === 'CANCELLED',
+      };
+    });
   }
 
   // 그 주에 보낸 입찰의 수(상태와 상관없이).
@@ -167,17 +207,37 @@ export class BidsRepository {
   // 이 광고주와 읽을 때 열린 오퍼가 없고, 이번 주에 넘기지 않은 사람. 광고주 본인은 뺀다.
   // 열린 오퍼는 만료 작업을 기다리지 않고 지금 시각으로 판단한다. 되돌리기 30초 안의 거절도 열린 것으로 본다:
   // 그때 입찰하면 오퍼 쪽이 409로 막으므로 카드를 보여 주지 않는다.
+  // 입찰 저장도 같은 쿼리로 한 사람을 본다(filter): 후보 조건이 두 곳에서 따로 자라지 않게 한다.
   candidateRows(
     storeId: string,
     ownerId: string,
     weekStart: string,
     now: Date,
+    filter: CandidateFilter = {},
   ): Promise<CandidateRow[]> {
     // 시각은 ISO 문자열로 넘겨 timestamptz로 바꾼다: 세션 시간대에 따라 해석이 달라지지 않게 한다.
     const at = now.toISOString();
     const undoSince = new Date(
       now.getTime() - PROPOSAL_POLICY.declineUndoSeconds * 1000,
     ).toISOString();
+    const onlyCreator = filter.creatorId
+      ? Prisma.sql`AND cp.user_id = ${filter.creatorId}::uuid`
+      : Prisma.empty;
+    const noOpenOffer = filter.keepOpenOffers
+      ? Prisma.empty
+      : Prisma.sql`
+        AND NOT EXISTS (
+          SELECT 1 FROM offers o
+          WHERE o.store_id = ${storeId}::uuid
+            AND o.creator_id = cp.user_id
+            AND o.deleted_at IS NULL
+            AND (
+              (o.status = 'SENT' AND o.expires_at > ${at}::timestamptz)
+              OR (o.status = 'ACCEPTED' AND o.closed_at IS NULL
+                  AND o.payment_due_at > ${at}::timestamptz)
+              OR (o.status = 'DECLINED' AND o.declined_at > ${undoSince}::timestamptz)
+            )
+        )`;
     return this.prisma.$queryRaw<CandidateRow[]>`
       SELECT cp.user_id AS "creatorId", max(fp.created_at) AS "latestPostAt"
       FROM creator_profiles cp
@@ -192,18 +252,8 @@ export class BidsRepository {
         AND u.role = 'CREATOR'
         AND u.deleted_at IS NULL
         AND cp.user_id <> ${ownerId}::uuid
-        AND NOT EXISTS (
-          SELECT 1 FROM offers o
-          WHERE o.store_id = ${storeId}::uuid
-            AND o.creator_id = cp.user_id
-            AND o.deleted_at IS NULL
-            AND (
-              (o.status = 'SENT' AND o.expires_at > ${at}::timestamptz)
-              OR (o.status = 'ACCEPTED' AND o.closed_at IS NULL
-                  AND o.payment_due_at > ${at}::timestamptz)
-              OR (o.status = 'DECLINED' AND o.declined_at > ${undoSince}::timestamptz)
-            )
-        )
+        ${onlyCreator}
+        ${noOpenOffer}
         AND NOT EXISTS (
           SELECT 1 FROM bid_passes bp
           WHERE bp.store_id = ${storeId}::uuid

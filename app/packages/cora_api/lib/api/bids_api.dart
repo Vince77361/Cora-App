@@ -139,6 +139,59 @@ class BidsApi {
     return null;
   }
 
+  /// 이번 주에 보낸 입찰과 결과 숫자(수락·대기·거절). 최근에 보낸 순. 거절 이유는 싣지 않는다.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  Future<Response> listBidResultsWithHttpInfo({
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/bids/results';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// 이번 주에 보낸 입찰과 결과 숫자(수락·대기·거절). 최근에 보낸 순. 거절 이유는 싣지 않는다.
+  Future<BidResultsModel?> listBidResults({
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await listBidResultsWithHttpInfo(
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'BidResultsModel',
+      ) as BidResultsModel;
+    }
+    return null;
+  }
+
   /// 이번 주 후보에서 크리에이터를 넘긴다. 다음 주에 다시 나온다. 이미 넘겼으면 그대로 204.
   ///
   /// Note: This method returns the HTTP [Response].
@@ -190,6 +243,70 @@ class BidsApi {
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+  }
+
+  /// 크리에이터에게 입찰을 보낸다(조회수 수당, 상한 = 입찰 금액, 응답 기한 2일). 금액이 30,000·50,000·100,000원이 아니면 400, 이번 주 예산이 없으면 409(details.reason BUDGET_MISSING), 후보가 아니면 404, 남은 예산을 넘으면 409(details.reason BUDGET_EXCEEDED, details.remaining), 열린 오퍼가 있으면 409.
+  ///
+  /// Note: This method returns the HTTP [Response].
+  ///
+  /// Parameters:
+  ///
+  /// * [PlaceBidDto] placeBidDto (required):
+  Future<Response> placeBidWithHttpInfo(
+    PlaceBidDto placeBidDto, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/bids';
+
+    // ignore: prefer_final_locals
+    Object? postBody = placeBidDto;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// 크리에이터에게 입찰을 보낸다(조회수 수당, 상한 = 입찰 금액, 응답 기한 2일). 금액이 30,000·50,000·100,000원이 아니면 400, 이번 주 예산이 없으면 409(details.reason BUDGET_MISSING), 후보가 아니면 404, 남은 예산을 넘으면 409(details.reason BUDGET_EXCEEDED, details.remaining), 열린 오퍼가 있으면 409.
+  ///
+  /// Parameters:
+  ///
+  /// * [PlaceBidDto] placeBidDto (required):
+  Future<SentOfferModel?> placeBid(
+    PlaceBidDto placeBidDto, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await placeBidWithHttpInfo(
+      placeBidDto,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'SentOfferModel',
+      ) as SentOfferModel;
+    }
+    return null;
   }
 
   /// 이번 주 입찰 예산을 정하거나 바꾼다. 30,000~10,000,000원, 10,000원 단위(아니면 400). 이미 쓴 금액보다 적으면 409.

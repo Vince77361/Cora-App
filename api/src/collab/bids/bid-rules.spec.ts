@@ -8,6 +8,7 @@ import {
   BidCommitInput,
   CANDIDATE_PAGE,
   bidWeek,
+  committedSum,
   countsTowardBudget,
   expectedViews,
   isValidBidAmount,
@@ -165,6 +166,33 @@ describe('countsTowardBudget', () => {
     expect(
       countsTowardBudget({ ...base, status: OfferStatus.CANCELLED }, now),
     ).toBe(false);
+  });
+});
+
+describe('committedSum', () => {
+  it('adds up only the bids that still count toward the budget', () => {
+    const now = new Date('2026-12-02T03:00:00Z');
+    const bid = (amount: number, over: Partial<BidCommitInput> = {}) => ({
+      amount,
+      status: OfferStatus.SENT,
+      expiresAt: new Date(now.getTime() + 60_000),
+      declinedAt: null,
+      paymentDueAt: null,
+      paid: false,
+      collaborationCancelled: false,
+      ...over,
+    });
+    expect(committedSum([], now)).toBe(0);
+    expect(
+      committedSum(
+        [
+          bid(30000),
+          bid(50000, { expiresAt: now }),
+          bid(100000, { status: OfferStatus.ACCEPTED, paid: true }),
+        ],
+        now,
+      ),
+    ).toBe(130000);
   });
 });
 

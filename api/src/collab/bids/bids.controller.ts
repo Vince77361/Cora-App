@@ -9,17 +9,21 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../core/auth/current-user.decorator';
 import type { AuthUser } from '../../core/auth/current-user.decorator';
+import { SentOfferModel } from '../offers/dto/sent-offer.model';
 import { BidsService } from './bids.service';
 import { BidBudgetModel } from './dto/bid-budget.model';
 import { BidCandidateModel } from './dto/bid-candidate.model';
 import { BidCandidatesQueryDto } from './dto/bid-candidates-query.dto';
+import { BidResultsModel } from './dto/bid-results.model';
 import { PassBidDto } from './dto/pass-bid.dto';
+import { PlaceBidDto } from './dto/place-bid.dto';
 import { SetBidBudgetDto } from './dto/set-bid-budget.dto';
 
 // 빠른 입찰(B4). 모든 끝점은 광고주 계정만 쓰고(403), 가게가 공개되지 않았으면 409다.
@@ -80,5 +84,32 @@ export class BidsController {
     @Body() dto: PassBidDto,
   ): Promise<void> {
     await this.bids.pass(user.userId, dto.creatorId);
+  }
+
+  @Post()
+  @ApiOperation({
+    operationId: 'placeBid',
+    summary:
+      '크리에이터에게 입찰을 보낸다(조회수 수당, 상한 = 입찰 금액, 응답 기한 2일). 금액이 30,000·50,000·100,000원이 아니면 400, ' +
+      '이번 주 예산이 없으면 409(details.reason BUDGET_MISSING), 후보가 아니면 404, ' +
+      '남은 예산을 넘으면 409(details.reason BUDGET_EXCEEDED, details.remaining), 열린 오퍼가 있으면 409.',
+  })
+  @ApiCreatedResponse({ type: SentOfferModel })
+  place(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: PlaceBidDto,
+  ): Promise<SentOfferModel> {
+    return this.bids.placeBid(user.userId, dto.creatorId, dto.amount);
+  }
+
+  @Get('results')
+  @ApiOperation({
+    operationId: 'listBidResults',
+    summary:
+      '이번 주에 보낸 입찰과 결과 숫자(수락·대기·거절). 최근에 보낸 순. 거절 이유는 싣지 않는다.',
+  })
+  @ApiOkResponse({ type: BidResultsModel })
+  listResults(@CurrentUser() user: AuthUser): Promise<BidResultsModel> {
+    return this.bids.listResults(user.userId);
   }
 }

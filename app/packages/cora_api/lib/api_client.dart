@@ -230,6 +230,12 @@ class ApiClient {
           return BidBudgetModel.fromJson(value);
         case 'BidCandidateModel':
           return BidCandidateModel.fromJson(value);
+        case 'BidResultCountsModel':
+          return BidResultCountsModel.fromJson(value);
+        case 'BidResultModel':
+          return BidResultModel.fromJson(value);
+        case 'BidResultsModel':
+          return BidResultsModel.fromJson(value);
         case 'BlogPhotoImportFailureModel':
           return BlogPhotoImportFailureModel.fromJson(value);
         case 'BlogPhotoImportModel':
@@ -492,6 +498,8 @@ class ApiClient {
           return PerViewInputDto.fromJson(value);
         case 'PhotoUploadModel':
           return PhotoUploadModel.fromJson(value);
+        case 'PlaceBidDto':
+          return PlaceBidDto.fromJson(value);
         case 'PreviewCardModel':
           return PreviewCardModel.fromJson(value);
         case 'PreviewCardsModel':

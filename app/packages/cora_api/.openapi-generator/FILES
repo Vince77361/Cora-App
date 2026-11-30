@@ -16,6 +16,9 @@ doc/ApplyDto.md
 doc/BankModel.md
 doc/BidBudgetModel.md
 doc/BidCandidateModel.md
+doc/BidResultCountsModel.md
+doc/BidResultModel.md
+doc/BidResultsModel.md
 doc/BidsApi.md
 doc/BlocksApi.md
 doc/BlogImportApi.md
@@ -166,6 +169,7 @@ doc/PayoutAccountsApi.md
 doc/PayoutStatus.md
 doc/PerViewInputDto.md
 doc/PhotoUploadModel.md
+doc/PlaceBidDto.md
 doc/PreviewCardModel.md
 doc/PreviewCardsModel.md
 doc/PrinciplesApi.md
@@ -323,6 +327,9 @@ lib/model/apply_dto.dart
 lib/model/bank_model.dart
 lib/model/bid_budget_model.dart
 lib/model/bid_candidate_model.dart
+lib/model/bid_result_counts_model.dart
+lib/model/bid_result_model.dart
+lib/model/bid_results_model.dart
 lib/model/blog_photo_import_failure_model.dart
 lib/model/blog_photo_import_model.dart
 lib/model/blog_photo_pick_dto.dart
@@ -454,6 +461,7 @@ lib/model/payout_account_model.dart
 lib/model/payout_status.dart
 lib/model/per_view_input_dto.dart
 lib/model/photo_upload_model.dart
+lib/model/place_bid_dto.dart
 lib/model/preview_card_model.dart
 lib/model/preview_cards_model.dart
 lib/model/principles_model.dart
@@ -558,6 +566,9 @@ test/apply_dto_test.dart
 test/bank_model_test.dart
 test/bid_budget_model_test.dart
 test/bid_candidate_model_test.dart
+test/bid_result_counts_model_test.dart
+test/bid_result_model_test.dart
+test/bid_results_model_test.dart
 test/bids_api_test.dart
 test/blocks_api_test.dart
 test/blog_import_api_test.dart
@@ -708,6 +719,7 @@ test/payout_accounts_api_test.dart
 test/payout_status_test.dart
 test/per_view_input_dto_test.dart
 test/photo_upload_model_test.dart
+test/place_bid_dto_test.dart
 test/preview_card_model_test.dart
 test/preview_cards_model_test.dart
 test/principles_api_test.dart

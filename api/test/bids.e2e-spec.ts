@@ -10,6 +10,7 @@ import {
   seedBidOffer,
   seedSettledViews,
   type SeedBidCreatorInput,
+  type SeedBidOfferInput,
 } from './helpers/bids';
 import { createOffer } from './helpers/create-offer';
 import { createTestApp, httpOf } from './helpers/create-test-app';
@@ -559,5 +560,644 @@ describe('bids', () => {
       data: { deletedAt: T0 },
     });
     expect(await idsOf()).toEqual([ok]);
+  });
+
+  describe('placing bids and reading results', () => {
+    interface SentBody {
+      id: string;
+      kind: string;
+      bidAmount: number | null;
+      view: string;
+      version: number;
+      collaborationId: string | null;
+      sentAt: string;
+      creator: { userId: string };
+      terms: Record<string, unknown>;
+    }
+    interface ResultBody {
+      offerId: string;
+      creator: { userId: string; displayName: string };
+      amount: number;
+      view: string;
+      paid: boolean;
+      collaborationId: string | null;
+      respondDueAt: string;
+      sentAt: string;
+    }
+    interface ResultsBody {
+      weekStart: string;
+      budget: number | null;
+      used: number;
+      counts: { accepted: number; waiting: number; declined: number };
+      bids: ResultBody[];
+    }
+
+    const placeBid = (creatorId: unknown, amount: unknown, auth = authA) =>
+      request(server).post('/bids').set(auth).send({ creatorId, amount });
+    const resultsRes = (auth = authA) =>
+      request(server).get('/bids/results').set(auth);
+    const results = async () =>
+      (await resultsRes().expect(200)).body as ResultsBody;
+    const used = async () =>
+      ((await getBudget().expect(200)).body as BudgetBody).used;
+    const detailsOf = (res: request.Response) =>
+      (res.body as { error: { details: unknown } }).error.details;
+    const idOf = (res: request.Response) => (res.body as SentBody).id;
+    // user-b를 후보로 만든다: 받은 오퍼와 거절을 토큰으로 직접 해 볼 수 있다.
+    const creatorB = () => creator({ name: '비 크리에이터', userId: OTHER });
+    const at = (ms: number) => new Date(T0.getTime() + ms);
+
+    it('rejects placing bids and reading results with no token', async () => {
+      await request(server)
+        .post('/bids')
+        .send({ creatorId: randomUUID(), amount: 50000 })
+        .expect(401);
+      await request(server).get('/bids/results').expect(401);
+    });
+
+    it('refuses placing bids and reading results to creators and unpublished stores', async () => {
+      const creatorId = await creator();
+      await putBudget(500000).expect(200);
+      // 역할 검사가 금액 검사보다 먼저다.
+      for (const res of [
+        await placeBid(creatorId, 40000, authB),
+        await resultsRes(authB),
+      ]) {
+        expect(res.status).toBe(403);
+        expect(codeOf(res)).toBe('FORBIDDEN');
+      }
+      await prisma.store.update({
+        where: { id: storeId },
+        data: { status: 'DRAFT' },
+      });
+      for (const res of [
+        await placeBid(creatorId, 40000),
+        await resultsRes(),
+      ]) {
+        expect(res.status).toBe(409);
+        expect(messageOf(res)).toBe('가게를 먼저 공개해 주세요.');
+      }
+      expect(await prisma.offer.count()).toBe(0);
+    });
+
+    it('places a bid as a per-view offer capped at the amount with a 2 day deadline', async () => {
+      await creatorB();
+      await putBudget(500000).expect(200);
+
+      const res = await placeBid(OTHER, 50000).expect(201);
+      const body = res.body as SentBody;
+      expect(body).toMatchObject({
+        kind: 'BID',
+        bidAmount: 50000,
+        view: 'WAITING',
+        version: 1,
+        collaborationId: null,
+        sentAt: T0.toISOString(),
+        creator: { userId: OTHER },
+        terms: {
+          format: 'REELS',
+          fixedCash: 0,
+          viewRatePerThousand: 2000,
+          perViewCap: 50000,
+        },
+      });
+      const stored = await prisma.offer.findUniqueOrThrow({
+        where: { id: body.id },
+        include: { conversation: true },
+      });
+      expect(stored).toMatchObject({
+        kind: 'BID',
+        bidAmount: 50000,
+        status: 'SENT',
+        storeId,
+        creatorId: OTHER,
+        applicationId: null,
+        expiresAt: at(2 * DAY),
+      });
+      // 대화방은 보통 오퍼처럼 열린다.
+      expect(stored.conversation).toMatchObject({ status: 'OPEN' });
+
+      const received = (
+        await request(server)
+          .get('/offers/received?tab=new')
+          .set(authB)
+          .expect(200)
+      ).body as { id: string; kind: string; respondDueAt: string }[];
+      expect(received.find((r) => r.id === body.id)).toMatchObject({
+        kind: 'BID',
+        respondDueAt: at(2 * DAY).toISOString(),
+      });
+
+      const notes = await prisma.notification.findMany();
+      expect(notes).toHaveLength(1);
+      expect(notes[0]).toMatchObject({
+        userId: OTHER,
+        kind: 'OFFER_RECEIVED',
+        actorUserId: USER_A,
+        targetId: body.id,
+      });
+      expect((await getBudget().expect(200)).body).toMatchObject({
+        used: 50000,
+        remaining: 450000,
+        sentCount: 1,
+      });
+    });
+
+    it('asks for a budget before the first bid of the week', async () => {
+      await creatorB();
+      // 지난주 예산은 이번 주 예산이 아니다.
+      await prisma.bidBudget.create({
+        data: {
+          storeId,
+          weekStart: new Date('2026-11-23T00:00:00.000Z'),
+          amount: 500000,
+        },
+      });
+      const res = await placeBid(OTHER, 50000).expect(409);
+      expect(codeOf(res)).toBe('CONFLICT');
+      expect(messageOf(res)).toBe('이번 주 예산을 먼저 정해 주세요.');
+      expect(detailsOf(res)).toEqual({ reason: 'BUDGET_MISSING' });
+      expect(await prisma.offer.count()).toBe(0);
+    });
+
+    it('rejects an amount other than the three bid amounts', async () => {
+      await creatorB();
+      await putBudget(500000).expect(200);
+      for (const amount of [40000, 0, -50000, 200000, '50000', 50000.5]) {
+        const res = await placeBid(OTHER, amount).expect(400);
+        expect(codeOf(res)).toBe('VALIDATION_FAILED');
+      }
+      const malformed = await placeBid('not-a-uuid', 50000).expect(400);
+      expect(codeOf(malformed)).toBe('VALIDATION_FAILED');
+      expect(await prisma.offer.count()).toBe(0);
+      for (const amount of [30000, 100000]) {
+        await placeBid(await creator({ name: `${amount}` }), amount).expect(
+          201,
+        );
+      }
+    });
+
+    it('refuses a bid that would pass the weekly budget', async () => {
+      await creatorB();
+      await putBudget(500000).expect(200);
+      // 10만 원 셋 + 5만 원 하나 + 3만 원 넷 = 47만 원을 이미 썼다.
+      for (const amount of [
+        100000, 100000, 100000, 50000, 30000, 30000, 30000, 30000,
+      ]) {
+        await seedBidOffer(prisma, {
+          storeId,
+          creatorId: await creator({ name: `${amount}` }),
+          amount,
+          createdAt: T0,
+        });
+      }
+      expect(await used()).toBe(470000);
+
+      const res = await placeBid(OTHER, 50000).expect(409);
+      expect(codeOf(res)).toBe('CONFLICT');
+      expect(messageOf(res)).toBe('남은 예산이 부족해요.');
+      expect(detailsOf(res)).toEqual({
+        reason: 'BUDGET_EXCEEDED',
+        remaining: 30000,
+      });
+      expect(await prisma.offer.count({ where: { creatorId: OTHER } })).toBe(0);
+      expect(await prisma.conversation.count()).toBe(0);
+      expect(await prisma.notification.count()).toBe(0);
+
+      // 남은 만큼은 그대로 쓸 수 있다.
+      await placeBid(OTHER, 30000).expect(201);
+      expect((await getBudget().expect(200)).body).toMatchObject({
+        used: 500000,
+        remaining: 0,
+      });
+    });
+
+    it('lets only one of two concurrent bids take the last of the budget', async () => {
+      await putBudget(100000).expect(200);
+      await seedBidOffer(prisma, {
+        storeId,
+        creatorId: await creator({ name: '먼저 보낸 사람' }),
+        amount: 50000,
+        createdAt: T0,
+      });
+      const first = await creator({ name: '첫째' });
+      const second = await creator({ name: '둘째' });
+
+      // 서로 다른 크리에이터라 쌍 잠금·열린 오퍼 유일 인덱스로는 막히지 않는다. 예산 행 잠금만이 둘을 한 줄로 세운다.
+      const [a, b] = await Promise.all([
+        placeBid(first, 50000),
+        placeBid(second, 50000),
+      ]);
+      expect([a.status, b.status].sort()).toEqual([201, 409]);
+      const lost = a.status === 409 ? a : b;
+      expect(detailsOf(lost)).toEqual({
+        reason: 'BUDGET_EXCEEDED',
+        remaining: 0,
+      });
+      expect(await prisma.offer.count({ where: { kind: 'BID' } })).toBe(2);
+      expect(await prisma.conversation.count()).toBe(1);
+      expect(await used()).toBe(100000);
+    });
+
+    it('returns 404 when bidding on a creator who avoids the store industry', async () => {
+      await prisma.store.update({
+        where: { id: storeId },
+        data: { industry: 'ALCOHOL' },
+      });
+      await putBudget(500000).expect(200);
+      const avoider = await creator({
+        name: '주류 피함',
+        principles: { fields: ['FOOD_CAFE'], blockedIndustries: ['ALCOHOL'] },
+      });
+      const res = await placeBid(avoider, 50000).expect(404);
+      expect(codeOf(res)).toBe('NOT_FOUND');
+      expect(messageOf(res)).toBe('크리에이터를 찾을 수 없어요.');
+      expect(await prisma.offer.count()).toBe(0);
+    });
+
+    it('returns 404 when bidding on someone who is not a candidate', async () => {
+      await putBudget(500000).expect(200);
+      const blocker = await creator({ name: '광고주를 차단' });
+      await prisma.block.create({
+        data: { blockerId: blocker, blockedId: USER_A },
+      });
+      const noInstagram = await creator({
+        name: '인스타 없음',
+        instagram: false,
+      });
+      const noPost = await creator({ name: '게시물 없음', posts: [] });
+      const passed = await creator({ name: '이번 주 넘김' });
+      await pass(passed).expect(204);
+      // 결제를 마친 협업이 끝나지 않았다(오퍼는 닫혔지만 협업 중이다).
+      const working = await creator({ name: '협업 중' });
+      const funded = await seedBidOffer(prisma, {
+        storeId,
+        creatorId: working,
+        amount: 30000,
+        createdAt: at(-5 * DAY),
+        status: 'ACCEPTED',
+        paymentDueAt: at(-2 * DAY),
+        closedAt: at(-3 * DAY),
+      });
+      await seedBidCollaboration(prisma, {
+        offer: funded,
+        ownerId: USER_A,
+        stage: 'FUNDED',
+        paid: true,
+      });
+      const before = await prisma.offer.count();
+
+      for (const id of [
+        blocker,
+        noInstagram,
+        noPost,
+        passed,
+        working,
+        randomUUID(),
+        // 광고주 본인은 크리에이터 프로필이 없다.
+        USER_A,
+      ]) {
+        const res = await placeBid(id, 30000);
+        expect([id, res.status]).toEqual([id, 404]);
+        expect(codeOf(res)).toBe('NOT_FOUND');
+      }
+      expect(await prisma.offer.count()).toBe(before);
+    });
+
+    it('returns 409 when an open offer to that creator already exists', async () => {
+      await creatorB();
+      await putBudget(500000).expect(200);
+      await placeBid(OTHER, 30000).expect(201);
+      const again = await placeBid(OTHER, 50000).expect(409);
+      expect(messageOf(again)).toBe('이미 보낸 오퍼가 있어요.');
+
+      // 답을 기다리는 보통 오퍼도 막는다.
+      const standard = await creator({ name: '보통 오퍼 대기' });
+      await createOffer(prisma, {
+        storeId,
+        creatorId: standard,
+        status: 'SENT',
+        createdAt: T0,
+        expiresAt: at(7 * DAY),
+      });
+      const blocked = await placeBid(standard, 30000).expect(409);
+      expect(messageOf(blocked)).toBe('이미 보낸 오퍼가 있어요.');
+
+      expect(await prisma.offer.count({ where: { kind: 'BID' } })).toBe(1);
+      expect(await used()).toBe(30000);
+    });
+
+    it('lets a bid through when the open offer to that creator has already lapsed', async () => {
+      await creatorB();
+      await putBudget(500000).expect(200);
+      // 기한이 지났지만 아직 SENT로 저장된 보통 오퍼. 입찰 전에 정리돼 막지 않는다.
+      const lapsed = await createOffer(prisma, {
+        storeId,
+        creatorId: OTHER,
+        status: 'SENT',
+        createdAt: at(-8 * DAY),
+        expiresAt: at(-DAY),
+      });
+      await placeBid(OTHER, 50000).expect(201);
+      expect(
+        (await prisma.offer.findUniqueOrThrow({ where: { id: lapsed.id } }))
+          .status,
+      ).toBe('EXPIRED');
+    });
+
+    it('returns the amount on decline after the undo window, expiry and cancel', async () => {
+      await creatorB();
+      const cancelled = await creator({ name: '취소할 사람' });
+      const unanswered = await creator({ name: '답 없는 사람' });
+      await putBudget(300000).expect(200);
+      const declinedId = idOf(await placeBid(OTHER, 100000).expect(201));
+      const cancelledId = idOf(await placeBid(cancelled, 100000).expect(201));
+      clock.advance(HOUR);
+      await placeBid(unanswered, 100000).expect(201);
+      expect(await used()).toBe(300000);
+
+      await request(server)
+        .post(`/offers/${declinedId}/decline`)
+        .set(authB)
+        .send({})
+        .expect(200);
+      clock.advance(30 * SECOND);
+      expect(await used()).toBe(200000);
+
+      await request(server)
+        .post(`/offers/${cancelledId}/cancel`)
+        .set(authA)
+        .expect(200);
+      expect(await used()).toBe(100000);
+
+      // 응답 기한(보낸 때부터 2일)이 지나면 만료 작업 전이어도 돌아온다.
+      clock.set(at(HOUR + 2 * DAY));
+      expect(await used()).toBe(0);
+      expect((await getBudget().expect(200)).body).toMatchObject({
+        remaining: 300000,
+        sentCount: 3,
+      });
+    });
+
+    it('keeps counting a declined bid during the 30 second undo window', async () => {
+      await creatorB();
+      const next = await creator({ name: '다음 사람' });
+      await putBudget(100000).expect(200);
+      const id = idOf(await placeBid(OTHER, 100000).expect(201));
+      await request(server)
+        .post(`/offers/${id}/decline`)
+        .set(authB)
+        .send({ reason: 'SCHEDULE' })
+        .expect(200);
+
+      // 크리에이터가 되돌릴 수 있는 동안은 예산을 그대로 쥐고, 광고주에게는 대기로 보인다.
+      expect(await used()).toBe(100000);
+      const refused = await placeBid(next, 30000).expect(409);
+      expect(detailsOf(refused)).toEqual({
+        reason: 'BUDGET_EXCEEDED',
+        remaining: 0,
+      });
+      expect((await results()).bids).toMatchObject([
+        { offerId: id, view: 'WAITING' },
+      ]);
+
+      clock.advance(30 * SECOND);
+      expect(await used()).toBe(0);
+      const after = await results();
+      expect(after.bids).toMatchObject([{ offerId: id, view: 'DECLINED' }]);
+      expect(after.counts).toEqual({ accepted: 0, waiting: 0, declined: 1 });
+      await placeBid(next, 30000).expect(201);
+    });
+
+    it('returns the amount when an accepted bid passes its payment deadline unpaid', async () => {
+      await creatorB();
+      await putBudget(100000).expect(200);
+      const offer = await seedBidOffer(prisma, {
+        storeId,
+        creatorId: OTHER,
+        amount: 100000,
+        createdAt: T0,
+        status: 'ACCEPTED',
+        acceptedAt: T0,
+        paymentDueAt: at(3 * DAY),
+      });
+      const collaboration = await seedBidCollaboration(prisma, {
+        offer,
+        ownerId: USER_A,
+        stage: 'AWAITING_PAYMENT',
+      });
+      expect(await used()).toBe(100000);
+      clock.set(at(3 * DAY - SECOND));
+      expect(await used()).toBe(100000);
+
+      clock.set(at(3 * DAY));
+      expect(await used()).toBe(0);
+      // 같은 크리에이터에게 다시 입찰할 수 있다: 입찰 전에 기한 지난 수락과 그 협업을 정리한다.
+      await placeBid(OTHER, 100000).expect(201);
+      expect(
+        (await prisma.offer.findUniqueOrThrow({ where: { id: offer.id } }))
+          .status,
+      ).toBe('EXPIRED');
+      expect(
+        (
+          await prisma.collaboration.findUniqueOrThrow({
+            where: { id: collaboration.id },
+          })
+        ).stage,
+      ).toBe('CANCELLED');
+    });
+
+    it('keeps counting a paid bid after it is cancelled', async () => {
+      await putBudget(300000).expect(200);
+      // 결제가 승인되면 결제 기한을 지운다.
+      const paid = await seedBidOffer(prisma, {
+        storeId,
+        creatorId: await creator({ name: '결제 뒤 취소' }),
+        amount: 100000,
+        createdAt: T0,
+        status: 'ACCEPTED',
+        acceptedAt: T0,
+        paymentDueAt: null,
+      });
+      await seedBidCollaboration(prisma, {
+        offer: paid,
+        ownerId: USER_A,
+        stage: 'CANCELLED',
+        paid: true,
+      });
+      const unpaid = await seedBidOffer(prisma, {
+        storeId,
+        creatorId: await creator({ name: '결제 전 취소' }),
+        amount: 50000,
+        createdAt: T0,
+        status: 'ACCEPTED',
+        acceptedAt: T0,
+        paymentDueAt: at(3 * DAY),
+      });
+      await seedBidCollaboration(prisma, {
+        offer: unpaid,
+        ownerId: USER_A,
+        stage: 'CANCELLED',
+      });
+
+      expect(await used()).toBe(100000);
+      // 결제 기한이 지나도 결제된 입찰은 돌아오지 않는다.
+      clock.set(at(4 * DAY));
+      expect(await used()).toBe(100000);
+    });
+
+    it('lists results with counts, views and payment state', async () => {
+      await putBudget(500000).expect(200);
+      const seed = async (
+        name: string,
+        amount: number,
+        sentAgo: number,
+        over: Partial<SeedBidOfferInput> = {},
+      ) => {
+        const creatorId = await creator({ name });
+        const offer = await seedBidOffer(prisma, {
+          storeId,
+          creatorId,
+          amount,
+          createdAt: at(-sentAgo),
+          ...over,
+        });
+        return { creatorId, offer };
+      };
+      const accepted = await seed('수락', 30000, 5 * HOUR, {
+        status: 'ACCEPTED',
+        acceptedAt: at(-HOUR),
+        paymentDueAt: at(3 * DAY),
+      });
+      const acceptedCollab = await seedBidCollaboration(prisma, {
+        offer: accepted.offer,
+        ownerId: USER_A,
+        stage: 'AWAITING_PAYMENT',
+      });
+      const paid = await seed('결제됨', 50000, 4 * HOUR, {
+        status: 'ACCEPTED',
+        acceptedAt: at(-HOUR),
+        paymentDueAt: null,
+      });
+      const paidCollab = await seedBidCollaboration(prisma, {
+        offer: paid.offer,
+        ownerId: USER_A,
+        stage: 'FUNDED',
+        paid: true,
+      });
+      const waiting = await seed('대기', 100000, 3 * HOUR);
+      const declined = await seed('거절', 30000, 2 * HOUR, {
+        status: 'DECLINED',
+        declinedAt: at(-HOUR),
+      });
+      const expired = await seed('만료', 50000, HOUR, { status: 'EXPIRED' });
+
+      const body = await results();
+      expect(body).toMatchObject({
+        weekStart: '2026-11-30',
+        budget: 500000,
+        used: 180000,
+        counts: { accepted: 2, waiting: 1, declined: 1 },
+      });
+      const row = (
+        x: { creatorId: string; offer: { id: string; expiresAt: Date } },
+        name: string,
+        amount: number,
+        sentAgo: number,
+      ) => ({
+        offerId: x.offer.id,
+        creator: { userId: x.creatorId, displayName: name },
+        amount,
+        respondDueAt: x.offer.expiresAt.toISOString(),
+        sentAt: at(-sentAgo).toISOString(),
+      });
+      // 최근에 보낸 것부터.
+      expect(body.bids).toMatchObject([
+        {
+          ...row(expired, '만료', 50000, HOUR),
+          view: 'EXPIRED',
+          paid: false,
+          collaborationId: null,
+        },
+        {
+          ...row(declined, '거절', 30000, 2 * HOUR),
+          view: 'DECLINED',
+          paid: false,
+          collaborationId: null,
+        },
+        {
+          ...row(waiting, '대기', 100000, 3 * HOUR),
+          view: 'WAITING',
+          paid: false,
+          collaborationId: null,
+        },
+        {
+          ...row(paid, '결제됨', 50000, 4 * HOUR),
+          view: 'ACCEPTED',
+          paid: true,
+          collaborationId: paidCollab.id,
+        },
+        {
+          ...row(accepted, '수락', 30000, 5 * HOUR),
+          view: 'ACCEPTED',
+          paid: false,
+          collaborationId: acceptedCollab.id,
+        },
+      ]);
+      expect(body.bids).toHaveLength(5);
+      // 거절 이유 칸은 없다(설계 B12).
+      expect(Object.keys(body.bids[1]).sort()).toEqual(
+        [
+          'amount',
+          'collaborationId',
+          'creator',
+          'offerId',
+          'paid',
+          'respondDueAt',
+          'sentAt',
+          'view',
+        ].sort(),
+      );
+    });
+
+    it('does not show last week bids in this week results or count', async () => {
+      // 지난주 토요일에 보낸, 아직 답을 기다리는 입찰.
+      await seedBidOffer(prisma, {
+        storeId,
+        creatorId: await creator({ name: '지난주' }),
+        amount: 100000,
+        createdAt: at(-3 * DAY),
+        expiresAt: at(DAY),
+      });
+      const thisWeek = await seedBidOffer(prisma, {
+        storeId,
+        creatorId: await creator({ name: '이번 주' }),
+        amount: 30000,
+        createdAt: at(-HOUR),
+      });
+
+      const body = await results();
+      expect(body).toMatchObject({
+        weekStart: '2026-11-30',
+        budget: null,
+        used: 30000,
+        counts: { accepted: 0, waiting: 1, declined: 0 },
+      });
+      expect(body.bids.map((b) => b.offerId)).toEqual([thisWeek.id]);
+      expect((await getBudget().expect(200)).body).toMatchObject({
+        used: 30000,
+        sentCount: 1,
+      });
+    });
+
+    it('shows an empty week with zero counts', async () => {
+      expect(await results()).toEqual({
+        weekStart: '2026-11-30',
+        budget: null,
+        used: 0,
+        counts: { accepted: 0, waiting: 0, declined: 0 },
+        bids: [],
+      });
+    });
   });
 });

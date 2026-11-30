@@ -65,7 +65,9 @@ Class | Method | HTTP request | Description
 *ApplicationsApi* | [**listRecommendedApplicants**](doc//ApplicationsApi.md#listrecommendedapplicants) | **GET** /stores/me/applications/recommended | 
 *BidsApi* | [**getBidBudget**](doc//BidsApi.md#getbidbudget) | **GET** /bids/budget | 이번 주(한국 시간 월요일 0시 시작) 입찰 예산과 쓴 금액.
 *BidsApi* | [**listBidCandidates**](doc//BidsApi.md#listbidcandidates) | **GET** /bids/candidates | 이번 주 입찰 후보(최대 20명). 가까운 지역 → 받고 싶은 분야 일치 → 대표 게시물을 최근에 올린 순.
+*BidsApi* | [**listBidResults**](doc//BidsApi.md#listbidresults) | **GET** /bids/results | 이번 주에 보낸 입찰과 결과 숫자(수락·대기·거절). 최근에 보낸 순. 거절 이유는 싣지 않는다.
 *BidsApi* | [**passBidCandidate**](doc//BidsApi.md#passbidcandidate) | **POST** /bids/passes | 이번 주 후보에서 크리에이터를 넘긴다. 다음 주에 다시 나온다. 이미 넘겼으면 그대로 204.
+*BidsApi* | [**placeBid**](doc//BidsApi.md#placebid) | **POST** /bids | 크리에이터에게 입찰을 보낸다(조회수 수당, 상한 = 입찰 금액, 응답 기한 2일). 금액이 30,000·50,000·100,000원이 아니면 400, 이번 주 예산이 없으면 409(details.reason BUDGET_MISSING), 후보가 아니면 404, 남은 예산을 넘으면 409(details.reason BUDGET_EXCEEDED, details.remaining), 열린 오퍼가 있으면 409.
 *BidsApi* | [**setBidBudget**](doc//BidsApi.md#setbidbudget) | **PUT** /bids/budget | 이번 주 입찰 예산을 정하거나 바꾼다. 30,000~10,000,000원, 10,000원 단위(아니면 400). 이미 쓴 금액보다 적으면 409.
 *BlocksApi* | [**blockConversationMember**](doc//BlocksApi.md#blockconversationmember) | **POST** /conversations/{id}/block | 이 방의 상대를 차단한다. 두 사람 사이의 모든 방이 닫히고 계약 전 협업이 끝난다. 상대에게는 알리지 않는다.
 *BlogImportApi* | [**checkBlogVerification**](doc//BlogImportApi.md#checkblogverification) | **POST** /creators/me/blog/verification/check | 블로그 RSS의 소개글(채널 설명)에서 코드를 찾는다. 못 찾으면 200에 verified: false
@@ -189,6 +191,9 @@ Class | Method | HTTP request | Description
  - [BankModel](doc//BankModel.md)
  - [BidBudgetModel](doc//BidBudgetModel.md)
  - [BidCandidateModel](doc//BidCandidateModel.md)
+ - [BidResultCountsModel](doc//BidResultCountsModel.md)
+ - [BidResultModel](doc//BidResultModel.md)
+ - [BidResultsModel](doc//BidResultsModel.md)
  - [BlogPhotoImportFailureModel](doc//BlogPhotoImportFailureModel.md)
  - [BlogPhotoImportModel](doc//BlogPhotoImportModel.md)
  - [BlogPhotoPickDto](doc//BlogPhotoPickDto.md)
@@ -320,6 +325,7 @@ Class | Method | HTTP request | Description
  - [PayoutStatus](doc//PayoutStatus.md)
  - [PerViewInputDto](doc//PerViewInputDto.md)
  - [PhotoUploadModel](doc//PhotoUploadModel.md)
+ - [PlaceBidDto](doc//PlaceBidDto.md)
  - [PreviewCardModel](doc//PreviewCardModel.md)
  - [PreviewCardsModel](doc//PreviewCardsModel.md)
  - [PrinciplesModel](doc//PrinciplesModel.md)

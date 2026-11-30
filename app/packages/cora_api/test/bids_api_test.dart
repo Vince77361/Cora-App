@@ -30,10 +30,24 @@ void main() {
       // TODO
     });
 
+    // 이번 주에 보낸 입찰과 결과 숫자(수락·대기·거절). 최근에 보낸 순. 거절 이유는 싣지 않는다.
+    //
+    //Future<BidResultsModel> listBidResults() async
+    test('test listBidResults', () async {
+      // TODO
+    });
+
     // 이번 주 후보에서 크리에이터를 넘긴다. 다음 주에 다시 나온다. 이미 넘겼으면 그대로 204.
     //
     //Future passBidCandidate(PassBidDto passBidDto) async
     test('test passBidCandidate', () async {
+      // TODO
+    });
+
+    // 크리에이터에게 입찰을 보낸다(조회수 수당, 상한 = 입찰 금액, 응답 기한 2일). 금액이 30,000·50,000·100,000원이 아니면 400, 이번 주 예산이 없으면 409(details.reason BUDGET_MISSING), 후보가 아니면 404, 남은 예산을 넘으면 409(details.reason BUDGET_EXCEEDED, details.remaining), 열린 오퍼가 있으면 409.
+    //
+    //Future<SentOfferModel> placeBid(PlaceBidDto placeBidDto) async
+    test('test placeBid', () async {
       // TODO
     });
 

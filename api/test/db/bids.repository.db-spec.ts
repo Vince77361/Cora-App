@@ -403,4 +403,110 @@ describe('BidsRepository', () => {
     expect(views.get(settled.creatorId)).toEqual([4000]);
     expect(views.get(counting.creatorId) ?? []).toEqual([]);
   });
+
+  it('checks one creator against the candidate rules and can leave open offers to the offer module', async () => {
+    const ok = await seedBidCreator(prisma, { name: '후보' });
+    await seedBidCreator(prisma, { name: '다른 후보' });
+    const noInstagram = await seedBidCreator(prisma, {
+      name: '인스타 없음',
+      instagram: false,
+    });
+    const passed = await seedBidCreator(prisma, { name: '이번 주 넘김' });
+    await repo.addPass(storeId, passed, week.weekStart);
+    const waiting = await seedBidCreator(prisma, { name: '응답 대기' });
+    await seedBidOffer(prisma, {
+      storeId,
+      creatorId: waiting,
+      amount: 30000,
+      createdAt: ago(DAY),
+    });
+    const only = async (creatorId: string, keepOpenOffers = true) =>
+      (
+        await repo.candidateRows(storeId, OWNER, week.weekStart, NOW, {
+          creatorId,
+          keepOpenOffers,
+        })
+      ).map((r) => r.creatorId);
+
+    expect(await only(ok)).toEqual([ok]);
+    expect(await only(noInstagram)).toEqual([]);
+    expect(await only(passed)).toEqual([]);
+    // 열린 오퍼는 입찰 저장(오퍼 모듈)이 409로 막으므로, 한 사람만 볼 때는 거르지 않을 수 있다.
+    expect(await only(waiting)).toEqual([waiting]);
+    expect(await only(waiting, false)).toEqual([]);
+  });
+
+  it('reads this week bids newest first with payment and collaboration', async () => {
+    // 이번 주는 한국 시간 월요일 0시(= 일요일 15:00 UTC)에 시작한다. 그 조금 뒤에 보낸 입찰.
+    const older = await bid(30000, {
+      createdAt: new Date(week.start.getTime() + SECOND),
+      status: 'ACCEPTED',
+      paymentDueAt: null,
+    });
+    const funded = await seedBidCollaboration(prisma, {
+      offer: older,
+      ownerId: OWNER,
+      stage: 'FUNDED',
+      paid: true,
+    });
+    const pending = await bid(50000, {
+      createdAt: ago(DAY),
+      status: 'ACCEPTED',
+      paymentDueAt: later(DAY),
+    });
+    const cancelled = await seedBidCollaboration(prisma, {
+      offer: pending,
+      ownerId: OWNER,
+      stage: 'CANCELLED',
+      paymentStatus: 'PENDING',
+    });
+    const newest = await bid(100000, { createdAt: ago(SECOND) });
+    // 지난주 입찰과 보통 오퍼는 읽지 않는다.
+    await bid(100000, { createdAt: new Date(week.start.getTime() - SECOND) });
+    await offer(CREATOR);
+
+    const rows = await repo.weekBids(storeId, week);
+    expect(rows).toEqual([
+      {
+        offerId: newest.id,
+        creatorId: newest.creatorId,
+        amount: 100000,
+        status: 'SENT',
+        expiresAt: newest.expiresAt,
+        declinedAt: null,
+        paymentDueAt: null,
+        sentAt: ago(SECOND),
+        paid: false,
+        collaborationId: null,
+        collaborationCancelled: false,
+      },
+      {
+        offerId: pending.id,
+        creatorId: pending.creatorId,
+        amount: 50000,
+        status: 'ACCEPTED',
+        expiresAt: pending.expiresAt,
+        declinedAt: null,
+        paymentDueAt: later(DAY),
+        sentAt: ago(DAY),
+        // 승인되지 않은 결제 행은 결제됨이 아니다.
+        paid: false,
+        collaborationId: cancelled.id,
+        collaborationCancelled: true,
+      },
+      {
+        offerId: older.id,
+        creatorId: older.creatorId,
+        amount: 30000,
+        status: 'ACCEPTED',
+        expiresAt: older.expiresAt,
+        declinedAt: null,
+        paymentDueAt: null,
+        sentAt: new Date(week.start.getTime() + SECOND),
+        paid: true,
+        collaborationId: funded.id,
+        collaborationCancelled: false,
+      },
+    ]);
+  });
 });
