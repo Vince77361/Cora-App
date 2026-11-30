@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:cora/features/bidding/data/api_bid_repository.dart';
 import 'package:cora/features/bidding/domain/bid_candidate.dart';
@@ -149,6 +151,39 @@ void main() {
   });
 
   test(
+    'turns a server error or a network failure into a plain failure',
+    () async {
+      // 서버 500(공통 오류 형식의 INTERNAL)은 문구를 싣지 않는 실패다. 화면이 기본 문구를 쓴다.
+      final fake = FakeHttpClient()
+        ..statusCode = 500
+        ..body = jsonEncode({
+          'error': {'code': 'INTERNAL', 'message': '서버 오류', 'details': null},
+        });
+      await expectLater(
+        _repo(fake).place('c1', 50000),
+        throwsA(isA<BidFailure>().having((e) => e.message, 'message', isNull)),
+      );
+
+      // 응답을 받지 못한 연결 실패와 시간 초과도 같다.
+      for (final error in <Object>[
+        const SocketException('끊김'),
+        TimeoutException('늦음'),
+      ]) {
+        final broken = _ThrowingClient(error);
+        final repo = ApiBidRepository(
+          api.ApiClient(basePath: 'http://127.0.0.1:3000')..client = broken,
+        );
+        await expectLater(
+          repo.place('c1', 50000),
+          throwsA(
+            isA<BidFailure>().having((e) => e.message, 'message', isNull),
+          ),
+        );
+      }
+    },
+  );
+
+  test(
     'maps this week results with creator, view, payment and dates',
     () async {
       Map<String, Object?> creator(String id, String name) => {
@@ -212,4 +247,15 @@ void main() {
       expect(expired.collaborationId, isNull);
     },
   );
+}
+
+/// 요청마다 [error]를 던지는 HTTP 클라이언트(연결 실패·시간 초과 흉내).
+class _ThrowingClient extends http.BaseClient {
+  _ThrowingClient(this.error);
+
+  final Object error;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+      Future.error(error);
 }

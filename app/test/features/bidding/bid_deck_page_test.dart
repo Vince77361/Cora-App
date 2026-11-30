@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/theme/cora_colors.dart';
@@ -6,12 +7,15 @@ import 'package:cora/core/theme/cora_theme.dart';
 import 'package:cora/features/bidding/domain/bid_candidate.dart';
 import 'package:cora/core/ui/cora_pressable.dart';
 import 'package:cora/core/ui/interest_icons.dart';
+import 'package:cora/features/bidding/data/api_bid_repository.dart';
 import 'package:cora/features/bidding/domain/bid_repository.dart';
+import 'package:cora_api/api.dart' as api;
 import 'package:cora/features/bidding/presentation/widgets/bid_card.dart';
 import 'package:cora/features/proposals/domain/proposal_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/fake_http_client.dart';
 import '../../support/load_app_fonts.dart';
 import '../../support/pump_cora_app.dart' show routerOf;
 import '../proposals/fake_proposal_repository.dart';
@@ -210,6 +214,101 @@ void main() {
       expect(find.text(_short), findsOneWidget);
     },
   );
+
+  testWidgets('returns the card and asks to retry when the bid fails', (
+    tester,
+  ) async {
+    final repo = _three()..failPlace = true;
+    await pumpBids(tester, repo);
+
+    await tester.tap(_bidButton);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    // 예산 밖 이유의 실패(서버 500·연결 실패)는 다시 시도 안내를 보이고 카드를 돌려놓는다.
+    expect(tester.takeException(), isNull);
+    expect(find.text('잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(repo.placed, isEmpty);
+    expect(find.text('코디 릴스, 팔로워 2,100명'), findsOneWidget);
+    expect(find.text('320,000원'), findsOneWidget);
+    expect(find.text('입찰 2건'), findsOneWidget);
+
+    // 돌아온 카드로 다시 입찰할 수 있다.
+    repo.failPlace = false;
+    await tester.tap(_bidButton);
+    await tester.pumpAndSettle();
+    expect(repo.placed, [('c1', 50000)]);
+  });
+
+  testWidgets('asks to retry when the real repository gets a server 500', (
+    tester,
+  ) async {
+    // 시뮬레이터에서 본 길 그대로: 생성 클라이언트 + 실제 저장소, POST /bids만 500.
+    final http = FakeHttpClient()
+      ..respond = ((r) =>
+          r.method == 'POST' && r.url.path == '/bids' ? 500 : 200);
+    final bodies = <String, String>{
+      '/bids/budget': jsonEncode({
+        'weekStart': '2026-11-30',
+        'amount': 500000,
+        'used': 0,
+        'remaining': 500000,
+        'sentCount': 0,
+      }),
+      '/bids/candidates': jsonEncode([
+        {
+          'creatorId': 'c1',
+          'displayName': '민의 옷장 기록',
+          'coverUrl': 'https://x/c1.jpg',
+          'coverKind': 'PHOTO',
+          'field': null,
+          'contentFocus': '코디',
+          'followers': 2100,
+          'expectedViews': {'min': 3200, 'max': 5400, 'estimated': false},
+          'otherSido': null,
+        },
+      ]),
+    };
+    http.beforeRespond = () {
+      final path = http.requests.last.url.path;
+      http.body =
+          bodies[path] ??
+          jsonEncode({
+            'error': {'code': 'INTERNAL', 'message': '서버 오류', 'details': null},
+          });
+    };
+    final repo = ApiBidRepository(
+      api.ApiClient(basePath: 'http://127.0.0.1:3000')..client = http,
+    );
+    await pumpBids(tester, repo);
+    expect(find.text('입찰 0건'), findsOneWidget);
+
+    await tester.tap(_bidButton);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('500,000원'), findsOneWidget);
+    expect(find.text('입찰 0건'), findsOneWidget);
+    expect(find.text('코디 릴스, 팔로워 2,100명'), findsNothing);
+    expect(find.text('코디 사진, 팔로워 2,100명'), findsOneWidget);
+  });
+
+  testWidgets('opens the budget page when the budget is gone at bid time', (
+    tester,
+  ) async {
+    final repo = _three()..missingOnPlace = true;
+    await pumpBids(tester, repo);
+
+    await tester.tap(_bidButton);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('이번 주에 얼마까지 쓸까요?'), findsOneWidget);
+    expect(find.text('잠시 뒤 다시 시도해 주세요.'), findsNothing);
+    expect(repo.placed, isEmpty);
+  });
 
   testWidgets('blocks other swipes while the bid is being sent', (
     tester,

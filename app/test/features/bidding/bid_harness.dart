@@ -12,13 +12,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../support/fake_clock.dart';
 import '../../support/pump_cora_app.dart';
-import 'fake_bid_repository.dart';
 
 /// 입찰 화면 둘(B4·예산)만 올린 라우터로 띄운다. 그 밖의 경로는 위치 글자만 보이는 빈 화면이고, 연 경로를
 /// 돌려준다.
 Future<List<String>> pumpBids(
   WidgetTester tester,
-  FakeBidRepository repo, {
+  BidRepository repo, {
   String initial = AppRoutes.storeBids,
   ThemeData? theme,
   bool smallPhoneLargeText = false,
@@ -83,7 +82,7 @@ final bidResultsNow = DateTime.utc(2026, 12, 1, 3);
 /// 밀어 넣는 테스트용).
 Future<BidResultsHarness> pumpBidResults(
   WidgetTester tester,
-  FakeBidRepository repo, {
+  BidRepository repo, {
   String initial = AppRoutes.storeBidResults,
   ThemeData? theme,
   bool smallPhoneLargeText = false,
