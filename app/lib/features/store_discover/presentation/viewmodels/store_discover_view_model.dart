@@ -114,6 +114,7 @@ class StoreDiscoverViewModel extends AsyncNotifier<StoreDiscoverState> {
 
   /// 되돌리기가 아직 가져가지 않은 결정을 한 순서대로. 저장에 실패한 결정은 마지막일 때만 남는다
   /// (그 결정은 서버에 없어서, 되돌리기가 그것을 건너뛰고 서버를 부르면 그 앞 결정이 지워진다. F9).
+  /// 되돌리기 한 번이 그 실패한 결정을 가져가면 다음 되돌리기는 평소대로 서버로 간다.
   final _decisions = <_Decision>[];
 
   @override
@@ -204,7 +205,8 @@ class StoreDiscoverViewModel extends AsyncNotifier<StoreDiscoverState> {
 
   /// 마지막 결정을 되돌린다. 되돌린 카드는 덱 맨 앞에 다시 놓인다. 앞의 저장이 모두 끝난 뒤에 서버에
   /// 보내서 서버가 결정과 되돌리기를 사용자가 한 순서대로 받는다(서로 관심이 된 하트는 서버가 막는다).
-  /// 되돌릴 결정의 저장이 실패해 카드가 이미 돌아왔으면 서버를 부르지 않고 [UndoResult.nothing]이다(F9).
+  /// 되돌릴 결정의 저장이 실패해 카드가 이미 덱 맨 앞에 돌아왔으면 서버를 부르지 않고 [UndoResult.undone]이다
+  /// (F9, 조율자 결정으로 고침: 사용자가 되돌리려던 카드가 이미 앞에 있으니 따로 안내하지 않는다).
   Future<UndoResult> undoLast() {
     if (state.value == null) return Future.value(UndoResult.failed);
     // 누른 때의 마지막 결정이 이 되돌리기의 대상이다. 다음 되돌리기는 그 앞 결정을 본다.
@@ -212,7 +214,8 @@ class StoreDiscoverViewModel extends AsyncNotifier<StoreDiscoverState> {
     return _queue.run(() async {
       // 앞의 저장을 기다리는 사이 화면을 떠났으면 서버에 보내지 않는다(되돌린 카드를 보여 줄 곳이 없다).
       if (!ref.mounted) return UndoResult.failed;
-      if (target != null && target.failed) return UndoResult.nothing;
+      // 실패한 결정은 서버에 없다. 서버를 부르면 그 앞 결정이 지워진다.
+      if (target != null && target.failed) return UndoResult.undone;
       return _undoOnServer();
     });
   }

@@ -130,29 +130,43 @@ void main() {
     expect(o.remaining, ['c1', 'c2', 'c3']);
   });
 
+  /// c1은 저장되고, c2는 되돌리기를 누른 뒤 저장이 실패한다(c2는 이미 덱 맨 앞에 돌아와 있다).
+  Future<(FakeStoreDiscoverRepository, _Open, Future<UndoResult>)>
+  undoBehindFailedSave() async {
+    final repo = _three();
+    final o = await _open(repo);
+    o.vm.decide(o.state.remaining.first, SwipeOutcome.like);
+    await pumpEventQueue();
+    repo.heldDecides[0].complete();
+    await pumpEventQueue();
+    o.vm.decide(o.state.remaining.first, SwipeOutcome.pass);
+    final undo = o.vm.undoLast();
+    await pumpEventQueue();
+    repo.heldDecides[1].completeError(const StoreDiscoverFailure());
+    return (repo, o, undo);
+  }
+
   test(
     'does not call the server undo when the last decision failed to save',
     () async {
-      final repo = _three();
-      final o = await _open(repo);
+      final (repo, o, undo) = await undoBehindFailedSave();
 
-      o.vm.decide(o.state.remaining.first, SwipeOutcome.like);
-      await pumpEventQueue();
-      repo.heldDecides[0].complete();
-      await pumpEventQueue();
-
-      o.vm.decide(o.state.remaining.first, SwipeOutcome.pass);
-      final undo = o.vm.undoLast();
-      await pumpEventQueue();
-      repo.heldDecides[1].completeError(const StoreDiscoverFailure());
-
-      // c2는 서버에 없다. 서버 되돌리기를 부르면 그 앞의 c1이 지워진다.
-      expect(await undo, UndoResult.nothing);
+      // c2는 서버에 없다. 서버 되돌리기를 부르면 그 앞의 c1이 지워진다. 사용자가 되돌리려던 c2는
+      // 이미 덱 맨 앞에 있으므로 되돌린 것으로 끝낸다.
+      expect(await undo, UndoResult.undone);
       expect(repo.undoCalls, 0);
       expect(o.remaining, ['c2', 'c3']);
       expect(repo.decisions.map((d) => d.creatorId), ['c1']);
+      expect(o.state.toast?.message, DiscoveryTexts.retryLater);
+    },
+  );
 
-      // 그 뒤의 되돌리기는 평소대로 서버로 간다.
+  test(
+    'sends the next undo to the server after a failed save was undone',
+    () async {
+      final (repo, o, undo) = await undoBehindFailedSave();
+      await undo;
+
       expect(await o.vm.undoLast(), UndoResult.undone);
       expect(repo.undoCalls, 1);
       expect(o.remaining, ['c1', 'c2', 'c3']);
@@ -174,10 +188,12 @@ void main() {
       await pumpEventQueue();
       expect(o.remaining, ['c2', 'c3']);
 
-      expect(await o.vm.undoLast(), UndoResult.nothing);
+      expect(await o.vm.undoLast(), UndoResult.undone);
       expect(repo.undoCalls, 0);
+      expect(o.remaining, ['c2', 'c3']);
       expect(await o.vm.undoLast(), UndoResult.undone);
       expect(repo.undoCalls, 1);
+      expect(o.remaining, ['c1', 'c2', 'c3']);
     },
   );
 
