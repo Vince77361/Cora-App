@@ -380,9 +380,10 @@ describe('proposals', () => {
         endKind: 'AGREED',
         daysLeft: null,
       });
+      // 거절 이유는 광고주에게 감춘다(설계 F5): 크리에이터가 고른 SCHEDULE이 사장님에게는 NO_REASON으로 보인다.
       expect(byId.get(declined.id)).toMatchObject({
         endKind: 'ENDED',
-        endReason: 'SCHEDULE',
+        endReason: 'NO_REASON',
       });
       expect(byId.get(cancelled.id)).toMatchObject({
         endKind: 'ENDED',
