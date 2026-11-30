@@ -441,16 +441,50 @@ void main() {
     expect(find.text('민의 옷장 기록'), findsOneWidget);
   });
 
-  testWidgets('the card returns when the decision fails', (tester) async {
+  testWidgets('the card comes back to the front with the retry notice when '
+      'the decision fails', (tester) async {
+    // 실패가 바로 온다(같은 프레임 안에 카드가 빠졌다 돌아온다). 덱이 그 카드를 계속 숨기면 안 된다.
     final repo = _two()..failDecide = true;
     await _pump(tester, repo);
 
     await _swipe(tester, '하루 한 컵 게시물 1', const Offset(300, 0));
 
-    expect(tester.takeException(), isA<StoreDiscoverFailure>());
+    expect(tester.takeException(), isNull);
     expect(find.text('잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
     expect(find.text('하루 한 컵 게시물 1'), findsOneWidget);
+    expect(_badge('대표 게시물 1 / 4'), findsOneWidget);
     expect(repo.decisions, isEmpty);
+
+    // 돌아온 카드를 다시 넘길 수 있다.
+    repo.failDecide = false;
+    await _swipe(tester, '하루 한 컵 게시물 1', const Offset(300, 0));
+    expect(repo.decisions.single.creatorId, 'c1');
+    expect(find.text('민의 옷장 기록'), findsOneWidget);
+  });
+
+  testWidgets('moves on to the next card while the save is still pending', (
+    tester,
+  ) async {
+    final repo = _two()..holdDecides = true;
+    await _pump(tester, repo);
+
+    await _swipe(tester, '하루 한 컵 게시물 1', const Offset(-300, 0));
+    expect(repo.decisions, isEmpty);
+    expect(find.text('민의 옷장 기록'), findsOneWidget);
+
+    // 앞의 저장을 기다리지 않고 다음 카드도 넘긴다.
+    await tester.tap(find.bySemanticsLabel('저장'));
+    await tester.pumpAndSettle();
+    expect(find.text('민의 옷장 기록'), findsNothing);
+
+    repo.heldDecides[0].complete();
+    await tester.pumpAndSettle();
+    repo.heldDecides[1].complete();
+    await tester.pumpAndSettle();
+    expect(repo.decisions.map((d) => (d.creatorId, d.outcome)), [
+      ('c1', SwipeOutcome.pass),
+      ('c2', SwipeOutcome.hold),
+    ]);
   });
 
   testWidgets('the bottom menu moves to the other store screens', (
@@ -497,7 +531,7 @@ void main() {
     final section = tester.widget<DecoratedBox>(
       find
           .ancestor(
-            of: find.byType(SwipeDeck<StoreCreatorCard>),
+            of: find.byType(SwipeDeck<StoreDeckItem>),
             matching: find.byType(DecoratedBox),
           )
           .first,

@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/async/serial_task_queue.dart';
 import '../../../../core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
 import '../../../discovery/domain/discovery_target.dart';
 import '../../../discovery/domain/pass_reason.dart';
 import '../../../discovery/domain/undo_result.dart';
 import '../../../discovery/domain/discovery_toast.dart';
+import '../../../discovery/presentation/discovery_text.dart';
 import '../../domain/store_creator_card.dart';
 import '../../domain/store_discover_repository.dart';
 import '../../../store_interests/presentation/viewmodels/store_interests_view_model.dart'
@@ -23,11 +27,17 @@ final storeDiscoverViewModelProvider =
       StoreDiscoverState
     >(StoreDiscoverViewModel.new);
 
+/// 덱에 넘기는 한 장. 덱은 넘긴 카드를 `==`로 기억하고, 부모가 그 카드를 목록에서 뺀 것을 한 번 그려
+/// 봐야 잊는다. 저장 실패가 빨리 오면 카드가 빠졌다 돌아오는 일이 한 프레임 안에 끝나 덱이 그 카드를
+/// 계속 숨기므로, 돌아올 때마다 [round]를 올려 덱에는 새 카드로 보이게 한다.
+typedef StoreDeckItem = ({StoreCreatorCard card, int round});
+
 class StoreDiscoverState {
   const StoreDiscoverState({
     required this.total,
     required this.loaded,
     this.done = const {},
+    this.rounds = const {},
     this.toast,
   });
 
@@ -39,12 +49,20 @@ class StoreDiscoverState {
 
   /// 이 세션에서 결정해 덱에서 빠진 카드의 크리에이터 id.
   final Set<String> done;
+
+  /// 크리에이터 id별로 덱에 돌아온 횟수([StoreDeckItem.round]). 없으면 0이다.
+  final Map<String, int> rounds;
   final DiscoveryToast? toast;
 
   /// 아직 결정하지 않은 카드(덱에 넘기는 목록).
   List<StoreCreatorCard> get remaining => [
     for (final c in loaded)
       if (!done.contains(c.creatorId)) c,
+  ];
+
+  /// [remaining]을 덱이 알아보는 한 장씩으로.
+  List<StoreDeckItem> get deckItems => [
+    for (final c in remaining) (card: c, round: rounds[c.creatorId] ?? 0),
   ];
 
   /// 오늘 아예 카드가 없다(다 본 것과 다르다).
@@ -57,18 +75,46 @@ class StoreDiscoverState {
     int? total,
     List<StoreCreatorCard>? loaded,
     Set<String>? done,
+    Map<String, int>? rounds,
     DiscoveryToast? toast,
     bool clearToast = false,
   }) => StoreDiscoverState(
     total: total ?? this.total,
     loaded: loaded ?? this.loaded,
     done: done ?? this.done,
+    rounds: rounds ?? this.rounds,
     toast: clearToast ? null : (toast ?? this.toast),
   );
+
+  /// [creatorId]를 결정에서 빼서 덱 맨 앞에 돌려놓는다. [remaining]은 [loaded]의 순서를 따르므로
+  /// 그 카드를 [loaded] 맨 앞으로 옮긴다.
+  StoreDiscoverState putBack(String creatorId) {
+    final card = loaded.where((c) => c.creatorId == creatorId).firstOrNull;
+    return copyWith(
+      loaded: card == null ? null : [card, ...loaded.where((c) => c != card)],
+      done: {...done}..remove(creatorId),
+      rounds: {...rounds, creatorId: (rounds[creatorId] ?? 0) + 1},
+    );
+  }
+}
+
+/// 이 세션에서 한 결정 하나. 저장이 실패하면 [failed]가 켜진다.
+class _Decision {
+  _Decision(this.creatorId);
+
+  final String creatorId;
+  bool failed = false;
 }
 
 class StoreDiscoverViewModel extends AsyncNotifier<StoreDiscoverState> {
   int _serial = 0;
+
+  /// 결정 저장과 되돌리기를 사용자가 한 순서대로 하나씩 서버에 보낸다(설계 3.4, F8).
+  final _queue = SerialTaskQueue();
+
+  /// 되돌리기가 아직 가져가지 않은 결정을 한 순서대로. 저장에 실패한 결정은 마지막일 때만 남는다
+  /// (그 결정은 서버에 없어서, 되돌리기가 그것을 건너뛰고 서버를 부르면 그 앞 결정이 지워진다. F9).
+  final _decisions = <_Decision>[];
 
   @override
   Future<StoreDiscoverState> build() async {
@@ -87,17 +133,13 @@ class StoreDiscoverViewModel extends AsyncNotifier<StoreDiscoverState> {
     message: message,
   );
 
-  /// [card]에 결정을 보낸다. 성공하면 그 카드는 덱에서 빠지고 알림 문구가 뜬다. 실패하면 던지고
-  /// 아무것도 바꾸지 않는다(덱이 카드를 제자리로 돌려놓는다). 안내는 부른 쪽이 한다. 사장님의 하트는
-  /// 서로 관심을 바로 알리지 않으므로 하트 알림만 있다.
-  Future<void> decide(StoreCreatorCard card, SwipeOutcome outcome) async {
+  /// [card]에 결정을 내린다. 카드는 바로 덱에서 빠지고 알림 문구가 뜨며, 서버 저장은 순서 큐에 넣고
+  /// 기다리지 않는다(덱이 저장을 기다리지 않고 다음 카드를 받게). 저장에 실패하면 그 카드를 덱 맨 앞에
+  /// 돌려놓고 `잠시 뒤 다시 시도해 주세요.`를 띄운다. 사장님의 하트는 서로 관심을 바로 알리지 않으므로
+  /// 하트 알림만 있다.
+  void decide(StoreCreatorCard card, SwipeOutcome outcome) {
     final current = state.value;
     if (current == null || current.done.contains(card.creatorId)) return;
-    await ref
-        .read(storeDiscoverRepositoryProvider)
-        .decide(card.creatorId, outcome);
-    if (!ref.mounted) return;
-    final latest = state.value ?? current;
     final toast = switch (outcome) {
       SwipeOutcome.pass => _toast(
         DiscoveryToastKind.pass,
@@ -107,10 +149,52 @@ class StoreDiscoverViewModel extends AsyncNotifier<StoreDiscoverState> {
       SwipeOutcome.hold => _toast(DiscoveryToastKind.hold),
     };
     state = AsyncData(
-      latest.copyWith(done: {...latest.done, card.creatorId}, toast: toast),
+      current.copyWith(done: {...current.done, card.creatorId}, toast: toast),
     );
-    // 저장(HOLD)이 늘거나 하트·넘김으로 바뀌면 머리 북마크의 저장 수가 따라가야 한다.
-    ref.invalidate(storeSavedPeopleProvider);
+
+    // 앞에서 실패한 결정은 새 결정이 뒤에 오면 더는 "마지막 결정"이 아니다.
+    _decisions.removeWhere((d) => d.failed);
+    final decision = _Decision(card.creatorId);
+    _decisions.add(decision);
+
+    final repository = ref.read(storeDiscoverRepositoryProvider);
+    // 실패 처리를 큐의 일 안에 둔다. 큐 밖에서 받으면 바로 뒤의 되돌리기가 실패 표시보다 먼저 돌 수 있다.
+    unawaited(
+      _queue.run(() async {
+        try {
+          await repository.decide(card.creatorId, outcome);
+        } catch (_) {
+          _onSaveFailed(decision);
+          return;
+        }
+        // 화면을 떠나도 저장은 끝까지 가고 결과만 버린다.
+        if (!ref.mounted) return;
+        // 저장(HOLD)이 늘거나 하트·넘김으로 바뀌면 머리 북마크의 저장 수가 따라가야 한다. 서버에 닿은
+        // 뒤에 다시 읽어야 바뀐 수가 보인다.
+        ref.invalidate(storeSavedPeopleProvider);
+      }),
+    );
+  }
+
+  void _onSaveFailed(_Decision decision) {
+    decision.failed = true;
+    // 뒤에 다른 결정이 있으면 이 결정은 되돌리기와 상관없다(서버의 마지막은 뒤의 결정이다).
+    if (_decisions.isNotEmpty && !identical(_decisions.last, decision)) {
+      _decisions.remove(decision);
+    }
+    if (!ref.mounted) return;
+    final latest = state.value;
+    if (latest == null) return;
+    state = AsyncData(
+      latest
+          .putBack(decision.creatorId)
+          .copyWith(
+            toast: _toast(
+              DiscoveryToastKind.notice,
+              message: DiscoveryTexts.retryLater,
+            ),
+          ),
+    );
   }
 
   /// 넘긴 [creatorId]에 이유를 남긴다. 실패하면 던진다.
@@ -118,8 +202,22 @@ class StoreDiscoverViewModel extends AsyncNotifier<StoreDiscoverState> {
       .read(storeDiscoverRepositoryProvider)
       .setPassReason(creatorId, reason);
 
-  /// 마지막 결정을 되돌린다. 되돌린 카드는 덱 맨 앞에 다시 놓인다.
-  Future<UndoResult> undoLast() async {
+  /// 마지막 결정을 되돌린다. 되돌린 카드는 덱 맨 앞에 다시 놓인다. 앞의 저장이 모두 끝난 뒤에 서버에
+  /// 보내서 서버가 결정과 되돌리기를 사용자가 한 순서대로 받는다(서로 관심이 된 하트는 서버가 막는다).
+  /// 되돌릴 결정의 저장이 실패해 카드가 이미 돌아왔으면 서버를 부르지 않고 [UndoResult.nothing]이다(F9).
+  Future<UndoResult> undoLast() {
+    if (state.value == null) return Future.value(UndoResult.failed);
+    // 누른 때의 마지막 결정이 이 되돌리기의 대상이다. 다음 되돌리기는 그 앞 결정을 본다.
+    final target = _decisions.isEmpty ? null : _decisions.removeLast();
+    return _queue.run(() async {
+      // 앞의 저장을 기다리는 사이 화면을 떠났으면 서버에 보내지 않는다(되돌린 카드를 보여 줄 곳이 없다).
+      if (!ref.mounted) return UndoResult.failed;
+      if (target != null && target.failed) return UndoResult.nothing;
+      return _undoOnServer();
+    });
+  }
+
+  Future<UndoResult> _undoOnServer() async {
     final current = state.value;
     if (current == null) return UndoResult.failed;
     final String? creatorId;
@@ -134,12 +232,7 @@ class StoreDiscoverViewModel extends AsyncNotifier<StoreDiscoverState> {
     ref.invalidate(storeSavedPeopleProvider);
     final latest = state.value ?? current;
     if (latest.done.contains(creatorId)) {
-      state = AsyncData(
-        latest.copyWith(
-          done: {...latest.done}..remove(creatorId),
-          clearToast: true,
-        ),
-      );
+      state = AsyncData(latest.putBack(creatorId).copyWith(clearToast: true));
       return UndoResult.undone;
     }
     // 이 세션에서 결정하지 않은 카드(앱을 다시 켠 뒤의 되돌리기)면 오늘 목록을 새로 읽는다.

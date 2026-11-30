@@ -49,15 +49,10 @@ class _StoreDiscoverPageState extends ConsumerState<StoreDiscoverPage> {
   StoreDiscoverViewModel get _vm =>
       ref.read(storeDiscoverViewModelProvider.notifier);
 
-  Future<void> _onSwiped(StoreCreatorCard card, SwipeOutcome outcome) async {
-    try {
-      await _vm.decide(card, outcome);
-    } catch (_) {
-      // 저장하지 못한 결정이다. 안내를 띄우고 다시 던져 덱이 카드를 제자리로 돌려놓게 한다.
-      _vm.showNotice(DiscoveryTexts.retryLater);
-      rethrow;
-    }
-  }
+  /// 덱은 이 Future가 끝나야 다음 카드를 받는다. 저장은 뷰모델이 순서 큐로 미루고 바로 돌아오므로 덱은
+  /// 날아가기만 기다린다. 저장 실패 안내와 카드 되돌림도 뷰모델이 한다.
+  Future<void> _onSwiped(StoreDeckItem item, SwipeOutcome outcome) async =>
+      _vm.decide(item.card, outcome);
 
   Future<void> _undo(StoreDiscoverState state) async {
     if (_undoing || _controller.busy || !state.canUndo) return;
@@ -256,7 +251,7 @@ class _DeckSection extends StatelessWidget {
 
   final StoreDiscoverState state;
   final SwipeDeckController controller;
-  final Future<void> Function(StoreCreatorCard, SwipeOutcome) onSwiped;
+  final Future<void> Function(StoreDeckItem, SwipeOutcome) onSwiped;
   final void Function(StoreCreatorCard) onOpenProfile;
   final VoidCallback onUndo;
 
@@ -279,15 +274,15 @@ class _DeckSection extends StatelessWidget {
             children: [
               // 위쪽 탭은 카드 안에서 대표 게시물을 넘기고, 아래 글자 덮개(게시물이 하나면 카드 전체)는 크리에이터
               // 프로필을 연다. 브랜드 01의 상세 열기와 같은 규칙이다.
-              SwipeDeck<StoreCreatorCard>(
+              SwipeDeck<StoreDeckItem>(
                 controller: controller,
-                items: state.remaining,
+                items: state.deckItems,
                 onSwiped: onSwiped,
-                cardBuilder: (context, card) => FeaturedPostCard(
-                  card: card,
+                cardBuilder: (context, item) => FeaturedPostCard(
+                  card: item.card,
                   // 뷰어가 부르는 이 길은 덱을 거치지 않아, 날아가는 카드를 막는 검사를 여기서 한다.
                   onOpenDetail: () {
-                    if (!controller.busy) onOpenProfile(card);
+                    if (!controller.busy) onOpenProfile(item.card);
                   },
                 ),
                 empty: const SizedBox.shrink(),
