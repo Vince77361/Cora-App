@@ -37,6 +37,7 @@ Cora는 광고주(가게·팝업)와 크리에이터를 잇는 모바일 앱이�
 
 - 대화, 문서, 코드 주석은 한국어다. 주석은 "왜"를 적는다. 테스트 이름은 영어 문장이다.
 - 서버: 기능별 모듈, controller → service → repository. Prisma는 repository에서만 쓴다. 다른 모듈의 내부 파일을 import하지 않는다. JSON 키는 camelCase, DB는 snake_case.
+- 서버 모듈은 `api/src/{core,accounts,matching,collab,money,admin}/<모듈>` 아래에 둔다. 새 모듈은 성격이 맞는 묶음에 넣는다(배치 근거: `.superpowers/sdd/api-src-domain-grouping/owner-decisions.md`).
 - 새 테이블에는 RLS를 켜고 정책은 만들지 않는다. 앱은 데이터를 NestJS API로만 읽고 쓴다.
 - 앱: `lib/features/<feature>/{data,domain,presentation/{pages,viewmodels}}` + `lib/core/`. ViewModel은 Riverpod `AsyncNotifier`. freezed와 build_runner를 쓰지 않는다. 색과 모양은 `core/theme`의 토큰에서만 가져온다.
 - 외부 연동은 포트 뒤에 두고 가짜 구현(`Fake*`)으로 시작한다. 운영 환경에서 가짜 구현이 선택되면 서버가 시작을 거부한다.
