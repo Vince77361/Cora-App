@@ -185,9 +185,15 @@ export class OffersRepository {
 
   // 같은 가게·크리에이터의 열린 오퍼. 방금 거절해 아직 되돌릴 수 있는 것도 사장님에게는 "답을 기다려요"라 함께 본다.
   // 협업이 끝나 닫힌(closedAt) 오퍼는 열린 것이 아니다. 부분 유니크 인덱스도 같은 기준이다.
-  findOpen(storeId: string, creatorId: string, now: Date): Promise<OfferRow[]> {
+  // client를 주면 그 트랜잭션의 연결로 읽는다(빠른 입찰이 예산 잠금을 쥔 채 연결을 하나 더 잡지 않게).
+  findOpen(
+    storeId: string,
+    creatorId: string,
+    now: Date,
+    client: Prisma.TransactionClient = this.prisma,
+  ): Promise<OfferRow[]> {
     const undoSince = new Date(now.getTime() - DECLINE_UNDO_SECONDS * 1000);
-    return this.prisma.offer.findMany({
+    return client.offer.findMany({
       where: {
         storeId,
         creatorId,

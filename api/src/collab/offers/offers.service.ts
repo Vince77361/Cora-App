@@ -205,9 +205,23 @@ export class OffersService {
     return this.toSent(created, creator, now, null);
   }
 
+  // 두 사람 사이의 기한이 지난 열린 오퍼를 만료로 저장한다(정리는 자기 트랜잭션으로 커밋하고, 방 닫기·지원 닫기·화면 알림까지 한다).
+  // 빠른 입찰은 예산을 잠그는 트랜잭션을 열기 "전에" 이것을 부른다: 정리를 그 트랜잭션 안에서 하면 예산 잠금을 쥔 채
+  // 연결을 하나 더 잡고 커밋 뒤 일까지 기다리게 되어, 입찰이 몰리면 연결 풀이 마르고 트랜잭션이 시간을 넘긴다.
+  async settleOpenBetween(
+    storeId: string,
+    creatorId: string,
+    now: Date,
+  ): Promise<void> {
+    for (const row of await this.offers.findOpen(storeId, creatorId, now)) {
+      await this.settle(row, now);
+    }
+  }
+
   // 빠른 입찰 오퍼를 만든다(입찰 설계 2장). BidsService가 예산 행을 잠근 같은 트랜잭션(tx) 안에서 부른다:
   // 예산 검사와 오퍼 만들기가 한 줄로 서야 두 입찰이 동시에 같은 남은 예산을 쓰지 못한다.
-  // 역할·공개·받는 사람(후보 조건, 가시성) 검사는 부르는 쪽이 이미 했다. 여기서는 열린 오퍼 정리 → 만들기 → 방 열기만 한다.
+  // 부르는 순서: settleOpenBetween → $transaction(tx => { 예산 잠금 → 쓴 금액 → createBidOffer(…, tx) }) → afterBidCreated.
+  // 역할·공개·받는 사람(후보 조건, 가시성) 검사는 부르는 쪽이 이미 했다. 여기서는 tx 안의 일(열린 오퍼 확인 → 만들기 → 방 열기)만 한다.
   // 지원 표시(markOffered)는 하지 않는다: 입찰은 지원과 무관하게 광고주가 고른 크리에이터에게 간다.
   // 납품일은 없다(결제 후 14일 규칙). 돌려준 line은 커밋 뒤 afterBidCreated에 그대로 넘긴다.
   async createBidOffer(
@@ -221,12 +235,11 @@ export class OffersService {
     tx: Prisma.TransactionClient,
   ): Promise<{ id: string; expiresAt: Date; line: RoomLine | null }> {
     const { userId, store, creatorId, amount, now } = input;
-    // 기한이 지난 오퍼가 입찰을 막지 않도록 먼저 만료를 저장한다. 정리는 자기 트랜잭션으로 따로 커밋한다:
-    // 기한이 지난 것은 입찰이 되돌아가도 사실이고, 정리 길(방 닫기, 지원 닫기)을 tx로 다시 짜지 않으려고.
-    for (const row of await this.offers.findOpen(store.id, creatorId, now)) {
-      const settled = await this.settle(row, now);
-      if (settled && this.isOpen(settled, now)) throw this.alreadySent();
-    }
+    // 열린 오퍼가 있으면 만들지 않는다. tx의 연결로 읽는다. 부분 유니크 인덱스는 SENT·ACCEPTED만 막아, 아직 되돌릴 수 있는
+    // 거절(30초)은 이 확인이 막는다(보통 오퍼 보내기와 같은 기준). 기한이 지났는데 정리되지 않은 오퍼도 여기서 409다:
+    // 정리는 부르는 쪽이 트랜잭션 앞에서 settleOpenBetween으로 한다.
+    const open = await this.offers.findOpen(store.id, creatorId, now, tx);
+    if (open.some((row) => this.isOpen(row, now))) throw this.alreadySent();
     const terms = buildBidTerms(defaultsOfStore(store), amount);
     const opened: { line?: RoomLine } = {};
     let created: OfferRow;

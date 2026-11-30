@@ -2282,6 +2282,43 @@ describe('offers', () => {
         expect(await prisma.offer.count()).toBe(before);
       });
 
+      it('lets a bid through after the expired offer is settled before the transaction', async () => {
+        // 이 묶음의 보통 오퍼(7일 기한)가 기한을 넘겼지만 아직 SENT로 저장돼 있다.
+        clock.advance(7 * DAY);
+        // 정리하지 않고 트랜잭션에 들어가면 열린 오퍼로 보고 막는다(정리는 트랜잭션 앞의 일이다).
+        await expect(createBid(50000)).rejects.toMatchObject({
+          message: '이미 보낸 오퍼가 있어요.',
+        });
+        expect(await prisma.offer.count({ where: { kind: 'BID' } })).toBe(0);
+
+        // Task 5와 같은 순서: settleOpenBetween → 트랜잭션 안의 createBidOffer.
+        await app
+          .get(OffersService)
+          .settleOpenBetween(storeId, OTHER, clock.now());
+        expect((await offerRow(offerId)).status).toBe('EXPIRED');
+        const created = await createBid(50000);
+        expect((await offerRow(created.id)).kind).toBe('BID');
+      });
+
+      it('refuses a bid while the creator can still undo a decline', async () => {
+        await post(authB, `/offers/${offerId}/decline`, {
+          reason: 'SCHEDULE',
+        }).expect(200);
+        await app
+          .get(OffersService)
+          .settleOpenBetween(storeId, OTHER, clock.now());
+        await expect(createBid(50000)).rejects.toMatchObject({
+          message: '이미 보낸 오퍼가 있어요.',
+        });
+        // 30초가 지나 거절이 확정되면 보낼 수 있다.
+        clock.advance(30 * SECOND);
+        await app
+          .get(OffersService)
+          .settleOpenBetween(storeId, OTHER, clock.now());
+        await createBid(50000);
+        expect(await prisma.offer.count({ where: { kind: 'BID' } })).toBe(1);
+      });
+
       it('lets only one of two concurrent bids to the same creator win', async () => {
         await prisma.offerVersion.deleteMany({ where: { offerId } });
         await prisma.offer.delete({ where: { id: offerId } });
