@@ -114,6 +114,8 @@ class BidDeckViewModel extends AsyncNotifier<BidDeckState> {
   /// 예산을 다시 읽는다(예산 화면에서 돌아온 뒤). 예산이 없다가 생겼으면 처음 금액도 새로 고른다.
   Future<void> reloadBudget() async {
     final budget = await _repo.fetchBudget();
+    // 기다리는 사이 화면이 닫혀 이 뷰모델이 버려졌으면 상태에 손대지 않는다(riverpod이 던진다).
+    if (!ref.mounted) return;
     final current = state.value;
     if (current == null) return;
     state = AsyncData(
@@ -136,19 +138,24 @@ class BidDeckViewModel extends AsyncNotifier<BidDeckState> {
     _maybeRefill();
   }
 
-  /// [card]에 고른 금액으로 입찰한다. 서버 답을 기다리고, 보냈을 때만 카드를 뺀다. 예산 409면 카드를 남기고
-  /// 예산을 다시 읽는다.
-  Future<BidOutcome> bid(BidCandidate card) async {
+  /// [card]에 입찰한다. 서버 답을 기다리고, 보냈을 때만 카드를 뺀다. 예산 409면 카드를 남기고 예산을 다시 읽는다.
+  ///
+  /// [amount]는 넘기기를 시작할 때 화면에 보이던 금액이다. 카드가 날아가는 동안 칩이 바뀌어도 사용자가 본 금액으로
+  /// 보내려고 받는다. 없으면 지금 고른 금액이다.
+  Future<BidOutcome> bid(BidCandidate card, {int? amount}) async {
     final current = state.value;
     if (current == null || current.placing) return BidOutcome.failed;
-    if (current.short) return BidOutcome.budgetShort;
-    final amount = current.amount;
+    final bidAmount = amount ?? current.amount;
+    if (bidAmount > (current.budget.remaining ?? 0)) {
+      return BidOutcome.budgetShort;
+    }
     _lastFailureMessage = null;
     state = AsyncData(current.copyWith(placing: true));
     try {
-      await _repo.place(card.creatorId, amount);
+      await _repo.place(card.creatorId, bidAmount);
     } on BudgetExceededException catch (e) {
       final budget = await _freshBudget(remaining: e.remaining);
+      if (budget == null) return BidOutcome.budgetShort;
       _settle((s) => s.copyWith(budget: budget, placing: false));
       return BidOutcome.budgetShort;
     } on BudgetMissingException {
@@ -171,9 +178,10 @@ class BidDeckViewModel extends AsyncNotifier<BidDeckState> {
       _settle((s) => s.copyWith(placing: false));
       return BidOutcome.failed;
     }
+    if (!ref.mounted) return BidOutcome.placed;
     _settle(
       (s) => s.copyWith(
-        budget: s.budget.afterBid(amount),
+        budget: s.budget.afterBid(bidAmount),
         cards: [...s.cards.where((c) => c != card)],
         placing: false,
       ),
@@ -182,17 +190,22 @@ class BidDeckViewModel extends AsyncNotifier<BidDeckState> {
     return BidOutcome.placed;
   }
 
+  /// 서버 답을 기다린 뒤에 상태를 바꾼다. 그사이 화면이 닫혀 뷰모델이 버려졌으면 아무것도 하지 않는다.
   void _settle(BidDeckState Function(BidDeckState) change) {
+    if (!ref.mounted) return;
     final current = state.value;
     if (current == null) return;
     state = AsyncData(change(current));
   }
 
-  /// 409 뒤의 예산. 다시 읽지 못하면 서버가 409에 실어 보낸 남은 예산으로 맞춘다.
-  Future<BidBudget> _freshBudget({required int remaining}) async {
+  /// 409 뒤의 예산. 다시 읽지 못하면 서버가 409에 실어 보낸 남은 예산으로 맞춘다. 화면이 닫혔으면 null이다.
+  Future<BidBudget?> _freshBudget({required int remaining}) async {
+    if (!ref.mounted) return null;
     try {
-      return await _repo.fetchBudget();
+      final fresh = await _repo.fetchBudget();
+      return ref.mounted ? fresh : null;
     } on BidFailure {
+      if (!ref.mounted) return null;
       final b = state.value!.budget;
       return BidBudget(
         weekStart: b.weekStart,
@@ -216,6 +229,7 @@ class BidDeckViewModel extends AsyncNotifier<BidDeckState> {
   Future<void> _refill() async {
     try {
       final more = await _repo.fetchCandidates();
+      if (!ref.mounted) return;
       final fresh = [
         for (final c in more)
           if (_known.add(c.creatorId)) c,

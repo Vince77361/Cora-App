@@ -84,6 +84,9 @@ class FakeBidRepository implements BidRepository {
   /// 설정하면 [place]가 이 Future가 끝날 때까지 기다린다(서버 응답을 기다리는 동안을 보려고).
   Completer<void>? placeGate;
 
+  /// 설정하면 두 번째부터의 [fetchCandidates](더 받기)가 이 Future가 끝날 때까지 기다린다.
+  Completer<void>? refillGate;
+
   @override
   Future<BidBudget> fetchBudget() async {
     fetchBudgetCalls++;
@@ -109,6 +112,7 @@ class FakeBidRepository implements BidRepository {
     fetchCandidatesCalls++;
     firsts.add(first);
     if (fetchCandidatesCalls == 1) return List.of(candidates);
+    if (refillGate != null) await refillGate!.future;
     if (morePages.isEmpty) return const [];
     return morePages.removeAt(0);
   }

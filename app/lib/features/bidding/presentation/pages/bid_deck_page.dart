@@ -27,8 +27,8 @@ import '../widgets/bid_card.dart';
 /// 빠른 입찰 B4(캔버스 NBidding / DarkNBidding). 남은 예산을 보며 크리에이터 카드를 넘기고, 고른 금액으로
 /// 입찰한다. 오른쪽은 입찰, 왼쪽은 넘김이고 위로는 받지 않는다. 카드 넘기기 수치는 기존 덱 그대로다.
 ///
-/// 입찰은 서버 답을 기다린 뒤에 카드를 보낸다. 예산 409면 카드가 돌아오고 예산을 다시 읽는다. 넘김은 바로
-/// 보내고 저장은 뒤에서 한다(설계 Ruling B11).
+/// 입찰은 카드가 먼저 날아간 뒤 화면 밖에서 서버 답을 기다리고, 보냈을 때만 덱에서 빠진다. 예산 409면 카드가
+/// 스프링으로 돌아오고 예산을 다시 읽는다. 넘김은 바로 보내고 저장은 뒤에서 한다(설계 Ruling B11).
 class BidDeckPage extends ConsumerStatefulWidget {
   const BidDeckPage({super.key, this.first});
 
@@ -76,6 +76,9 @@ class _BidDeckPageState extends ConsumerState<BidDeckPage> {
 
   /// 예산 화면을 열어 둔 동안. 예산 없음 알림이 여러 번 와도 한 번만 연다.
   bool _openingBudget = false;
+
+  /// 입찰 넘기기를 시작할 때 화면에 보이던 금액. 카드가 날아가는 동안 칩이 바뀌어도 이 금액으로 보낸다.
+  int? _swipeAmount;
 
   /// 카드 위에 3초 뜨는 알림. 새 알림마다 [_toastSerial]이 올라 3초를 다시 센다.
   String? _toast;
@@ -134,15 +137,15 @@ class _BidDeckPageState extends ConsumerState<BidDeckPage> {
       _vm.pass(card);
       return;
     }
-    final amount = ref
-        .read(bidDeckViewModelProvider(widget.first))
-        .value
-        ?.amount;
-    final result = await _vm.bid(card);
+    final amount =
+        _swipeAmount ??
+        ref.read(bidDeckViewModelProvider(widget.first)).value!.amount;
+    _swipeAmount = null;
+    final result = await _vm.bid(card, amount: amount);
     if (!mounted) return;
     switch (result) {
       case BidOutcome.placed:
-        _showToast(BidDeckPage.placedToast(card.displayName, amount!));
+        _showToast(BidDeckPage.placedToast(card.displayName, amount));
       case BidOutcome.budgetShort:
         // 버튼 위 `남은 예산이 부족해요.`가 다시 읽은 예산으로 보인다.
         throw const SwipeCardReturned();
@@ -171,6 +174,7 @@ class _BidDeckPageState extends ConsumerState<BidDeckPage> {
         controller: _controller,
         onSwiped: _onSwiped,
         onPickAmount: _vm.pickAmount,
+        onBidStart: (amount) => _swipeAmount = amount,
         onOpenBudget: _openBudget,
         onOpenResults: _openResults,
       );
@@ -349,6 +353,7 @@ class _Body extends StatelessWidget {
     required this.controller,
     required this.onSwiped,
     required this.onPickAmount,
+    required this.onBidStart,
     required this.onOpenBudget,
     required this.onOpenResults,
   });
@@ -357,6 +362,9 @@ class _Body extends StatelessWidget {
   final SwipeDeckController controller;
   final Future<void> Function(BidCandidate, SwipeOutcome) onSwiped;
   final ValueChanged<int> onPickAmount;
+
+  /// 덱이 입찰 넘기기를 받아 카드를 날리기 시작할 때 그때 고른 금액으로 불린다.
+  final ValueChanged<int> onBidStart;
   final VoidCallback onOpenBudget;
   final VoidCallback onOpenResults;
 
@@ -378,10 +386,18 @@ class _Body extends StatelessWidget {
               onSwiped: onSwiped,
               stampLabels: BidDeckPage.stampLabels,
               // 위로 밀기는 받지 않고, 금액이 남은 예산보다 크면 입찰 쪽도 받지 않는다(카드가 돌아온다).
-              accepts: (outcome) => switch (outcome) {
-                SwipeOutcome.pass => true,
-                SwipeOutcome.like => !state.short && !state.placing,
-                SwipeOutcome.hold => false,
+              // 덱은 카드를 날리기 직전에 이것을 부르므로, 받는 입찰이면 지금 보이는 금액을 여기서 잡아 둔다.
+              accepts: (outcome) {
+                switch (outcome) {
+                  case SwipeOutcome.pass:
+                    return true;
+                  case SwipeOutcome.hold:
+                    return false;
+                  case SwipeOutcome.like:
+                    final ok = !state.short && !state.placing;
+                    if (ok) onBidStart(state.amount);
+                    return ok;
+                }
               },
               prefetch: (context, card) =>
                   CoraNetworkPhoto.precache(context, card.coverUrl),
@@ -425,9 +441,15 @@ class _Body extends StatelessWidget {
                 Flexible(child: section),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                  child: _AmountChips(
-                    selected: state.amount,
-                    onPick: onPickAmount,
+                  // 카드가 날아가거나 서버 답을 기다리는 동안은 칩을 잠근다(보이는 금액과 보내는 금액이 같게).
+                  child: ListenableBuilder(
+                    listenable: controller,
+                    builder: (context, _) => _AmountChips(
+                      selected: state.amount,
+                      onPick: controller.busy || state.placing
+                          ? null
+                          : onPickAmount,
+                    ),
                   ),
                 ),
               ],
@@ -627,7 +649,9 @@ class _AmountChips extends StatelessWidget {
   const _AmountChips({required this.selected, required this.onPick});
 
   final int selected;
-  final ValueChanged<int> onPick;
+
+  /// null이면 칩을 누를 수 없다.
+  final ValueChanged<int>? onPick;
 
   @override
   Widget build(BuildContext context) {
@@ -642,11 +666,12 @@ class _AmountChips extends StatelessWidget {
               inMutuallyExclusiveGroup: true,
               checked: amount == selected,
               button: true,
+              enabled: onPick != null,
               label: won(amount),
-              onTap: () => onPick(amount),
+              onTap: onPick == null ? null : () => onPick!(amount),
               child: ExcludeSemantics(
                 child: CoraPressable(
-                  onTap: () => onPick(amount),
+                  onTap: onPick == null ? null : () => onPick!(amount),
                   child: SizedBox(
                     height: CoraBidTokens.chipHeight,
                     child: DecoratedBox(

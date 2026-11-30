@@ -5,6 +5,7 @@ import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/core/theme/cora_theme.dart';
 import 'package:cora/features/bidding/domain/bid_candidate.dart';
 import 'package:cora/core/ui/cora_pressable.dart';
+import 'package:cora/core/ui/interest_icons.dart';
 import 'package:cora/features/bidding/domain/bid_repository.dart';
 import 'package:cora/features/bidding/presentation/widgets/bid_card.dart';
 import 'package:cora/features/proposals/domain/proposal_repository.dart';
@@ -224,6 +225,68 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.placed, [('c1', 50000)]);
     expect(find.text('리빙 릴스, 팔로워 640명'), findsOneWidget);
+  });
+
+  testWidgets('does not touch the closed page when a pending bid finishes', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    final repo = _three()..placeGate = gate;
+    await pumpBids(tester, repo);
+
+    await tester.tap(_bidButton);
+    await tester.pumpAndSettle();
+    // 서버 답을 기다리는 동안 닫는다(닫기 X는 그동안에도 눌린다).
+    await tester.tap(find.byType(InterestIcon));
+    await tester.pumpAndSettle();
+    expect(find.text('opened /store/proposals'), findsOneWidget);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(repo.placed, [('c1', 50000)]);
+  });
+
+  testWidgets('does not touch the closed page when a pending refill finishes', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    final repo = FakeBidRepository(
+      candidates: [
+        bidCandidate('c1', name: '하나'),
+        bidCandidate('c2', name: '둘'),
+        bidCandidate('c3', name: '셋'),
+        bidCandidate('c4', name: '넷'),
+      ],
+      morePages: [
+        [bidCandidate('c5', name: '다섯')],
+      ],
+    )..refillGate = gate;
+    await pumpBids(tester, repo);
+
+    await tester.tap(find.text('넘기기'));
+    await tester.pumpAndSettle();
+    expect(repo.fetchCandidatesCalls, 2);
+    await tester.tap(find.byType(InterestIcon));
+    await tester.pumpAndSettle();
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('bids the amount shown when the swipe started', (tester) async {
+    final repo = _three();
+    await pumpBids(tester, repo);
+
+    await tester.tap(_bidButton);
+    // 카드가 날아가는 도중(280ms 안)에 다른 칩을 누른다.
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('10만 원'));
+    await tester.pumpAndSettle();
+
+    expect(repo.placed, [('c1', 50000)]);
+    expect(find.text('민의 옷장 기록님에게 5만 원 입찰했어요.'), findsOneWidget);
   });
 
   testWidgets('fetches more candidates at three cards and skips known ones', (
