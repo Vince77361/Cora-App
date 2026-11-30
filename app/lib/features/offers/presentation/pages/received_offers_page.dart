@@ -47,7 +47,8 @@ class ReceivedOffersPage extends ConsumerWidget {
   static const declineSheetDescription = '이유는 선택이에요. 광고주에게는 보이지 않아요.';
   static const declineWithoutReason = '이유 없이 거절';
   static const declinedTitle = '거절했어요.';
-  static const declinedBody = '가게에는 정중한 거절 알림만 가요. 다음 오퍼를 보여드릴게요.';
+  // [제안] 같은 화면의 거절 시트가 `광고주에게는`이라 상대를 부르는 말을 맞췄다(최종 검토 Minor 5).
+  static const declinedBody = '광고주에게는 정중한 거절 알림만 가요. 다음 오퍼를 보여드릴게요.';
   static const undo = '되돌리기';
   static const nextOffer = '다음 오퍼 보기';
   static const acceptedTitle = '수락했어요.';

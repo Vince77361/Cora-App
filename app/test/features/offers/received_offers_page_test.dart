@@ -96,7 +96,7 @@ void main() {
 
       expect(offers.declined, ['o1']);
       expect(find.text('거절했어요.'), findsOneWidget);
-      expect(find.text('가게에는 정중한 거절 알림만 가요. 다음 오퍼를 보여드릴게요.'), findsOneWidget);
+      expect(find.text('광고주에게는 정중한 거절 알림만 가요. 다음 오퍼를 보여드릴게요.'), findsOneWidget);
       expect(find.text('되돌리기'), findsOneWidget);
       // 방금 거절한 오퍼는 탭 숫자에서 빠진다.
       expect(find.text('새 오퍼 1'), findsOneWidget);
@@ -462,7 +462,7 @@ void main() {
 
       await _decline(tester, reason: '조건이 맞지 않아요');
       expect(find.text('거절했어요.'), findsOneWidget);
-      expect(find.text('가게에는 정중한 거절 알림만 가요. 다음 오퍼를 보여드릴게요.'), findsOneWidget);
+      expect(find.text('광고주에게는 정중한 거절 알림만 가요. 다음 오퍼를 보여드릴게요.'), findsOneWidget);
 
       // 되돌리기 시간(시험에서는 짧게 주입) 안에는 되돌릴 수 있다.
       await tester.pump(_undoWindow - const Duration(seconds: 1));
