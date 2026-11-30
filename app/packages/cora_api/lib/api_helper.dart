@@ -181,6 +181,9 @@ String parameterToString(dynamic value) {
   if (value is OfferEndStatus) {
     return OfferEndStatusTypeTransformer().encode(value).toString();
   }
+  if (value is OfferKind) {
+    return OfferKindTypeTransformer().encode(value).toString();
+  }
   if (value is OfferParty) {
     return OfferPartyTypeTransformer().encode(value).toString();
   }

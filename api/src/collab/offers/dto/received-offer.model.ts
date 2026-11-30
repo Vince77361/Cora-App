@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { OfferKind } from '@prisma/client';
 import { OfferTermsModel } from '../../../accounts/stores/dto/offer-terms.model';
 import { StoreSummaryModel } from '../../../accounts/stores/dto/store-public.model';
 import { OFFER_VIEWS } from '../offer-rules';
@@ -59,6 +60,21 @@ export class ReceivedOfferModel {
 
   @ApiProperty({ format: 'date-time', description: '도착한 시각(ISO 8601).' })
   receivedAt!: string;
+
+  @ApiProperty({
+    enum: OfferKind,
+    enumName: 'OfferKind',
+    description:
+      '오퍼의 종류. STANDARD: 보통 오퍼. BID: 빠른 입찰(응답 기한 2일, 조건을 바꿀 수 없어 수락·거절만 한다).',
+  })
+  kind!: OfferKind;
+
+  @ApiProperty({
+    format: 'date-time',
+    description:
+      '가장 새 판본의 응답 기한(ISO 8601). 이 시각이 지나면 만료된다. 입찰은 받은 때부터 2일, 보통 오퍼는 7일이다.',
+  })
+  respondDueAt!: string;
 
   @ApiProperty({
     description: '방금 거절해 30초 안에 되돌릴 수 있으면 true.',

@@ -295,6 +295,7 @@ Class | Method | HTTP request | Description
  - [OfferConversationModel](doc//OfferConversationModel.md)
  - [OfferEndReason](doc//OfferEndReason.md)
  - [OfferEndStatus](doc//OfferEndStatus.md)
+ - [OfferKind](doc//OfferKind.md)
  - [OfferParty](doc//OfferParty.md)
  - [OfferTermsModel](doc//OfferTermsModel.md)
  - [OfferVersionModel](doc//OfferVersionModel.md)

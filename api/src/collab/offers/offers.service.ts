@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { OfferEndReason, OfferParty, Prisma } from '@prisma/client';
+import { OfferEndReason, OfferParty, Prisma, Store } from '@prisma/client';
 import { ApplicationsService } from '../applications/applications.service';
 import { scheduleSubmissionDeadlineJobs } from '../collaborations/collaboration-jobs';
 import {
@@ -24,6 +24,7 @@ import {
 } from '../../core/notifications/notifications.service';
 import { StoresService } from '../../accounts/stores/stores.service';
 import {
+  buildBidTerms,
   buildTerms,
   copyOfTerms,
   defaultsOfStore,
@@ -50,6 +51,7 @@ import {
   DECLINE_UNDO_SECONDS,
   needsInstagram,
   paymentDaysLeft,
+  responseDays,
   storedStatusAt,
   viewForCreator,
   viewForStore,
@@ -163,7 +165,7 @@ export class OffersService {
           // 보낸 시각을 DB 기본값이 아니라 Clock으로 정해, 만료 기한과 같은 기준을 쓴다.
           createdAt: now,
           expiresAt: new Date(
-            now.getTime() + PROPOSAL_POLICY.responseDays * DAY_MS,
+            now.getTime() + responseDays('STANDARD') * DAY_MS,
           ),
         },
         async (tx, offerId) => {
@@ -201,6 +203,98 @@ export class OffersService {
       dedupeKey: `offer-received:${created.id}`,
     });
     return this.toSent(created, creator, now, null);
+  }
+
+  // 빠른 입찰 오퍼를 만든다(입찰 설계 2장). BidsService가 예산 행을 잠근 같은 트랜잭션(tx) 안에서 부른다:
+  // 예산 검사와 오퍼 만들기가 한 줄로 서야 두 입찰이 동시에 같은 남은 예산을 쓰지 못한다.
+  // 역할·공개·받는 사람(후보 조건, 가시성) 검사는 부르는 쪽이 이미 했다. 여기서는 열린 오퍼 정리 → 만들기 → 방 열기만 한다.
+  // 지원 표시(markOffered)는 하지 않는다: 입찰은 지원과 무관하게 광고주가 고른 크리에이터에게 간다.
+  // 납품일은 없다(결제 후 14일 규칙). 돌려준 line은 커밋 뒤 afterBidCreated에 그대로 넘긴다.
+  async createBidOffer(
+    input: {
+      userId: string;
+      store: Store;
+      creatorId: string;
+      amount: number;
+      now: Date;
+    },
+    tx: Prisma.TransactionClient,
+  ): Promise<{ id: string; expiresAt: Date; line: RoomLine | null }> {
+    const { userId, store, creatorId, amount, now } = input;
+    // 기한이 지난 오퍼가 입찰을 막지 않도록 먼저 만료를 저장한다. 정리는 자기 트랜잭션으로 따로 커밋한다:
+    // 기한이 지난 것은 입찰이 되돌아가도 사실이고, 정리 길(방 닫기, 지원 닫기)을 tx로 다시 짜지 않으려고.
+    for (const row of await this.offers.findOpen(store.id, creatorId, now)) {
+      const settled = await this.settle(row, now);
+      if (settled && this.isOpen(settled, now)) throw this.alreadySent();
+    }
+    const terms = buildBidTerms(defaultsOfStore(store), amount);
+    const opened: { line?: RoomLine } = {};
+    let created: OfferRow;
+    try {
+      created = await this.offers.createIn(
+        {
+          storeId: store.id,
+          ownerId: userId,
+          creatorId,
+          applicationId: null,
+          terms,
+          deliveryDueDate: null,
+          kind: 'BID',
+          bidAmount: amount,
+          createdAt: now,
+          expiresAt: new Date(now.getTime() + responseDays('BID') * DAY_MS),
+        },
+        tx,
+        async (inner, offerId) => {
+          opened.line = await this.openOfferRoom(
+            offerId,
+            store.name || '가게',
+            inner,
+            () => this.creatorNotFound(),
+          );
+        },
+      );
+    } catch (error) {
+      // 읽은 뒤 같은 두 사람 사이에 다른 오퍼가 먼저 생겼다. 위반 뒤의 트랜잭션은 쓸 수 없으니 던져 전체를 되돌린다.
+      if (isUniqueViolation(error)) throw this.alreadySent();
+      throw error;
+    }
+    return {
+      id: created.id,
+      expiresAt: created.expiresAt,
+      line: opened.line ?? null,
+    };
+  }
+
+  // 입찰 트랜잭션이 커밋된 뒤의 일: 방의 "제안을 보냈어요" 줄을 화면에 밀고, 판본 1의 응답 기한 작업을 올리고,
+  // 크리에이터에게 보통 오퍼와 같은 OFFER_RECEIVED 알림을 보낸다(입찰 전용 알림은 없다). line은 createBidOffer가 돌려준 값이다.
+  async afterBidCreated(
+    userId: string,
+    store: Store,
+    offerId: string,
+    line: RoomLine | null,
+  ): Promise<SentOfferModel> {
+    const now = this.clock.now();
+    await this.conversations.announce([line]);
+    const row = await this.offers.findForStore(offerId, store.id);
+    if (!row) throw this.notFound();
+    await this.scheduleExpiry(row.id, 1, row.expiresAt);
+    await this.notify({
+      userId: row.creatorId,
+      role: 'CREATOR',
+      kind: 'OFFER_RECEIVED',
+      params: { format: this.termsOf(row).format, pieceCount: 1 },
+      actor: {
+        userId,
+        name: store.name ?? '가게',
+        photoPath: store.coverPhotoPath,
+      },
+      target: { kind: 'OFFER_INBOX', id: row.id },
+      dedupeKey: `offer-received:${row.id}`,
+    });
+    const creator = await this.creators.getSummary(row.creatorId);
+    if (!creator) throw this.creatorNotFound();
+    return this.toSent(row, creator, now, null);
   }
 
   async listSent(userId: string): Promise<SentOfferModel[]> {
@@ -612,6 +706,11 @@ export class OffersService {
     input: ProposeVersionDto,
   ): Promise<OfferVersionModel> {
     const { row, card, party } = await this.requireParty(userId, id);
+    // 입찰은 새 판본을 받지 않는다(입찰 설계 B3): 예산이 세는 것은 입찰 금액(= 상한)이라, 판본이 상한을 바꾸면
+    // 예산 검사를 다시 해야 하고 2일 기한과 판본마다 다시 세는 기한이 부딪힌다. 할 말은 대화방에서 한다.
+    if (row.kind === 'BID') {
+      throw new AppError('CONFLICT', '빠른 입찰은 조건을 바꿀 수 없어요.');
+    }
     const now = this.clock.now();
     const stored = storedStatusAt(row, now);
     if (stored === 'EXPIRED') {
@@ -651,9 +750,7 @@ export class OffersService {
         );
       }
     }
-    const expiresAt = new Date(
-      now.getTime() + PROPOSAL_POLICY.responseDays * DAY_MS,
-    );
+    const expiresAt = new Date(now.getTime() + responseDays(row.kind) * DAY_MS);
     // 판본과 같은 트랜잭션에서 방에 "판본 {n}을 보냈어요" 줄을 남긴다. 이름은 낸 쪽(가게 이름 또는 활동 이름)이다.
     const authorName =
       party === 'STORE'
@@ -775,7 +872,7 @@ export class OffersService {
     }
 
     const expiresAt = new Date(
-      now.getTime() + PROPOSAL_POLICY.responseDays * DAY_MS,
+      now.getTime() + responseDays('STANDARD') * DAY_MS,
     );
     const { idea, principles } = proposalExtras('CREATOR', input);
     // 오퍼와 같은 트랜잭션에서 방을 열고 크리에이터 이름으로 "제안을 보냈어요" 줄을 남긴다(설계 R11).
@@ -1453,6 +1550,8 @@ export class OffersService {
       view: viewForStore(row, now),
       paymentDaysLeft: paymentDaysLeft(row, now),
       sentAt: row.createdAt.toISOString(),
+      kind: row.kind,
+      bidAmount: row.bidAmount,
       ...seenMarkFor(row, 'STORE'),
     };
   }
@@ -1480,6 +1579,9 @@ export class OffersService {
       myTurn: view === 'WAITING' && row.turn === 'CREATOR',
       view,
       receivedAt: row.createdAt.toISOString(),
+      kind: row.kind,
+      // 가장 새 판본의 응답 기한. 입찰은 받은 때부터 2일, 보통 오퍼는 7일이다.
+      respondDueAt: row.expiresAt.toISOString(),
       canUndoDecline: canUndoDecline(row, now),
       // 수락할 수 있는 오퍼(기다리는 중)에만 알린다. 이미 처리된 오퍼에는 해당이 없다.
       needsInstagram:

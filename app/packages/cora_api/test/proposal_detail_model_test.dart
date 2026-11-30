@@ -60,6 +60,12 @@ void main() {
       // TODO
     });
 
+    // 오퍼의 종류. STANDARD: 보통 오퍼. BID: 빠른 입찰(새 판본을 받지 않는다, 수수료율은 입찰 수수료율).
+    // OfferKind kind
+    test('to test the property `kind`', () async {
+      // TODO
+    });
+
     // OfferVersionModel latest
     test('to test the property `latest`', () async {
       // TODO

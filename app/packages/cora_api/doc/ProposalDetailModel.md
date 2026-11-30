@@ -16,6 +16,7 @@ Name | Type | Description | Notes
 **expiresAt** | [**DateTime**](DateTime.md) | 응답 기한(ISO 8601). | 
 **feeRate** | **int** | 결제 때 더해지는 수수료율(%). | 
 **group** | [**ProposalGroup**](ProposalGroup.md) |  | 
+**kind** | [**OfferKind**](OfferKind.md) | 오퍼의 종류. STANDARD: 보통 오퍼. BID: 빠른 입찰(새 판본을 받지 않는다, 수수료율은 입찰 수수료율). | 
 **latest** | [**OfferVersionModel**](OfferVersionModel.md) |  | 
 **myParty** | [**OfferParty**](OfferParty.md) | 이 제안에서 나는 어느 쪽인가. | 
 **needsInstagram** | **bool** | 답을 기다리는 제안이고 조회수 수당이 켜져 있는데 크리에이터가 인스타그램을 연동하지 않았으면 true. | 

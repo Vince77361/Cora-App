@@ -5,6 +5,7 @@ import {
   OfferTimes,
   paymentDaysLeft,
   PAYMENT_DUE_DAYS,
+  responseDays,
   storedStatusAt,
   viewForCreator,
   viewForStore,
@@ -116,6 +117,14 @@ describe('offer rules', () => {
           false,
         );
       }
+    });
+  });
+
+  describe('responseDays', () => {
+    it('gives a regular offer seven days and a bid two days to answer', () => {
+      expect(responseDays('STANDARD')).toBe(7);
+      expect(responseDays('STANDARD')).toBe(PROPOSAL_POLICY.responseDays);
+      expect(responseDays('BID')).toBe(2);
     });
   });
 });

@@ -68,6 +68,12 @@ void main() {
       // TODO
     });
 
+    // 오퍼의 종류. STANDARD: 보통 오퍼. BID: 빠른 입찰.
+    // OfferKind kind
+    test('to test the property `kind`', () async {
+      // TODO
+    });
+
     // String offerId
     test('to test the property `offerId`', () async {
       // TODO

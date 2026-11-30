@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   OfferEndReason,
+  OfferKind,
   OfferParty,
   OfferStatus,
   OfferVersion,
@@ -44,6 +45,9 @@ export interface NewOffer {
   deliveryDueDate?: string | null;
   createdAt: Date;
   expiresAt: Date;
+  // 빠른 입찰이면 BID와 입찰 금액. 비우면 보통 오퍼(STANDARD, 금액 없음)다. 둘은 DB CHECK가 함께 지킨다.
+  kind?: OfferKind;
+  bidAmount?: number | null;
 }
 
 // 크리에이터가 시작한 오퍼. 판본 1은 가게의 모집 조건, 판본 2는 크리에이터의 제안이다.
@@ -204,41 +208,53 @@ export class OffersRepository {
     alongWith?: WithNewOffer,
   ): Promise<OfferRow | null> {
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        // 차단과 줄을 세운다: 차단이 먼저면 방을 열 때 차단을 보고(부르는 쪽이 되돌림), 오퍼가 먼저면 차단이 이 오퍼를 본다.
-        await this.lockPair(data.ownerId, data.creatorId, tx);
-        const offer = await tx.offer.create({
-          data: {
-            storeId: data.storeId,
-            creatorId: data.creatorId,
-            applicationId: data.applicationId,
-            status: 'SENT',
-            latestVersion: 1,
-            // 처음 보낸 쪽은 사장님이고 크리에이터가 답할 차례다.
-            turn: 'CREATOR',
-            initiatedBy: 'STORE',
-            createdAt: data.createdAt,
-            expiresAt: data.expiresAt,
-          },
-        });
-        await this.versions.insert(tx, {
-          offerId: offer.id,
-          number: 1,
-          authorParty: 'STORE',
-          terms: data.terms,
-          deliveryDueDate: data.deliveryDueDate,
-          createdAt: data.createdAt,
-        });
-        await alongWith?.(tx, offer.id);
-        return tx.offer.findUniqueOrThrow({
-          where: { id: offer.id },
-          include: WITH_APPLICATION,
-        });
-      });
+      return await this.prisma.$transaction((tx) =>
+        this.createIn(data, tx, alongWith),
+      );
     } catch (error) {
       if (isUniqueViolation(error)) return null;
       throw error;
     }
+  }
+
+  // create와 같은 일을 부르는 쪽의 트랜잭션 안에서 한다(빠른 입찰이 예산 잠금과 한 트랜잭션으로 만든다).
+  // 유일 위반(P2002)을 잡지 않는다: 위반 뒤의 트랜잭션은 더 쓸 수 없으므로 부르는 쪽이 던져 전체를 되돌려야 한다.
+  async createIn(
+    data: NewOffer,
+    tx: Prisma.TransactionClient,
+    alongWith?: WithNewOffer,
+  ): Promise<OfferRow> {
+    // 차단과 줄을 세운다: 차단이 먼저면 방을 열 때 차단을 보고(부르는 쪽이 되돌림), 오퍼가 먼저면 차단이 이 오퍼를 본다.
+    await this.lockPair(data.ownerId, data.creatorId, tx);
+    const offer = await tx.offer.create({
+      data: {
+        storeId: data.storeId,
+        creatorId: data.creatorId,
+        applicationId: data.applicationId,
+        status: 'SENT',
+        latestVersion: 1,
+        // 처음 보낸 쪽은 사장님이고 크리에이터가 답할 차례다.
+        turn: 'CREATOR',
+        initiatedBy: 'STORE',
+        kind: data.kind ?? 'STANDARD',
+        bidAmount: data.bidAmount ?? null,
+        createdAt: data.createdAt,
+        expiresAt: data.expiresAt,
+      },
+    });
+    await this.versions.insert(tx, {
+      offerId: offer.id,
+      number: 1,
+      authorParty: 'STORE',
+      terms: data.terms,
+      deliveryDueDate: data.deliveryDueDate,
+      createdAt: data.createdAt,
+    });
+    await alongWith?.(tx, offer.id);
+    return tx.offer.findUniqueOrThrow({
+      where: { id: offer.id },
+      include: WITH_APPLICATION,
+    });
   }
 
   // 크리에이터가 먼저 시작한 오퍼: 가게의 모집 조건(판본 1)과 크리에이터의 제안(판본 2)을 한 트랜잭션으로 만든다.

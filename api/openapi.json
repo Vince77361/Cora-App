@@ -3419,6 +3419,14 @@
         ],
         "type": "string"
       },
+      "OfferKind": {
+        "description": "오퍼의 종류. STANDARD: 보통 오퍼. BID: 빠른 입찰(응답 기한 2일, 새 판본을 받지 않는다).",
+        "enum": [
+          "STANDARD",
+          "BID"
+        ],
+        "type": "string"
+      },
       "OfferParty": {
         "description": "이 판본을 쓴 쪽.",
         "enum": [
@@ -4025,6 +4033,14 @@
               }
             ]
           },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OfferKind"
+              }
+            ],
+            "description": "오퍼의 종류. STANDARD: 보통 오퍼. BID: 빠른 입찰(새 판본을 받지 않는다, 수수료율은 입찰 수수료율)."
+          },
           "latest": {
             "$ref": "#/components/schemas/OfferVersionModel"
           },
@@ -4080,6 +4096,7 @@
           "offerId",
           "status",
           "myParty",
+          "kind",
           "group",
           "latest",
           "previous",
@@ -4197,6 +4214,14 @@
             ],
             "description": "제안을 시작한 쪽. STORE: 사장님이 보낸 오퍼. CREATOR: 크리에이터가 가게 페이지에서 먼저 낸 제안(F6, 판본 1은 가게의 모집 조건이다)."
           },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OfferKind"
+              }
+            ],
+            "description": "오퍼의 종류. STANDARD: 보통 오퍼. BID: 빠른 입찰."
+          },
           "offerId": {
             "format": "uuid",
             "type": "string"
@@ -4222,6 +4247,7 @@
         "required": [
           "offerId",
           "initiatedBy",
+          "kind",
           "counterpart",
           "group",
           "version",
@@ -4385,6 +4411,14 @@
             "format": "uuid",
             "type": "string"
           },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OfferKind"
+              }
+            ],
+            "description": "오퍼의 종류. STANDARD: 보통 오퍼. BID: 빠른 입찰(응답 기한 2일, 조건을 바꿀 수 없어 수락·거절만 한다)."
+          },
           "myTurn": {
             "description": "크리에이터가 응답할 차례이면 true. 답을 기다리는 오퍼에만 해당한다.",
             "type": "boolean"
@@ -4395,6 +4429,11 @@
           },
           "receivedAt": {
             "description": "도착한 시각(ISO 8601).",
+            "format": "date-time",
+            "type": "string"
+          },
+          "respondDueAt": {
+            "description": "가장 새 판본의 응답 기한(ISO 8601). 이 시각이 지나면 만료된다. 입찰은 받은 때부터 2일, 보통 오퍼는 7일이다.",
             "format": "date-time",
             "type": "string"
           },
@@ -4433,6 +4472,8 @@
           "myTurn",
           "view",
           "receivedAt",
+          "kind",
+          "respondDueAt",
           "canUndoDecline",
           "needsInstagram"
         ],
@@ -4880,6 +4921,11 @@
       },
       "SentOfferModel": {
         "properties": {
+          "bidAmount": {
+            "description": "빠른 입찰의 금액(원, 조회수 수당 상한과 같다). 보통 오퍼면 null.",
+            "nullable": true,
+            "type": "integer"
+          },
           "collaborationId": {
             "description": "수락돼 만들어진 협업의 id. 수락 전이면 null.",
             "format": "uuid",
@@ -4892,6 +4938,14 @@
           "id": {
             "format": "uuid",
             "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OfferKind"
+              }
+            ],
+            "description": "오퍼의 종류. STANDARD: 보통 오퍼. BID: 빠른 입찰(응답 기한 2일, 새 판본을 받지 않는다)."
           },
           "myTurn": {
             "description": "사장님이 응답할 차례이면 true. 답을 기다리는 오퍼에만 해당한다.",
@@ -4943,6 +4997,8 @@
           "view",
           "paymentDaysLeft",
           "sentAt",
+          "kind",
+          "bidAmount",
           "seenByCounterpart",
           "seenAt"
         ],

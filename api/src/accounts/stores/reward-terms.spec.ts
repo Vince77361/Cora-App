@@ -1,5 +1,6 @@
 import { AppError } from '../../core/common/errors/app-error';
 import {
+  buildBidTerms,
   buildReward,
   buildTerms,
   copyOfTerms,
@@ -457,5 +458,79 @@ describe('the agreed delivery date in the terms copy', () => {
     // 꼴이 틀린 값도 날짜로 읽지 않는다.
     expect(readDeliveryDueDate({ deliveryDueDate: 'soon' })).toBeNull();
     expect(readDeliveryDueDate({ deliveryDueDate: 20261220 })).toBeNull();
+  });
+});
+
+describe('buildBidTerms', () => {
+  it('builds bid terms capped at the amount with the default rate and turns blog into reels', () => {
+    const terms = buildBidTerms(
+      {
+        format: 'BLOG',
+        voucherName: '식사권',
+        voucherValue: 40000,
+        voucherPeople: 2,
+        viewRatePerThousand: 2500,
+        perViewCap: 60000,
+        usageRights: 'STORE_REPOST_6M',
+      },
+      50000,
+    );
+    expect(terms).toEqual({
+      format: 'REELS',
+      pieces: 1,
+      voucherName: '식사권',
+      voucherValue: 40000,
+      voucherPeople: 2,
+      fixedCash: 0,
+      viewRatePerThousand: 2500,
+      perViewCap: 50000,
+      usageRights: 'STORE_REPOST_6M',
+      maxCashBurden: 50000,
+      settlementMethod: 'PER_VIEW',
+    });
+  });
+
+  it('keeps a non-blog default format and leaves the voucher out when the store has none', () => {
+    const terms = buildBidTerms(
+      {
+        format: 'SHORTS',
+        voucherName: null,
+        voucherValue: null,
+        voucherPeople: null,
+        viewRatePerThousand: 3000,
+        perViewCap: null,
+        usageRights: 'NONE',
+      },
+      30000,
+    );
+    expect(terms).toMatchObject({
+      format: 'SHORTS',
+      voucherName: null,
+      voucherValue: null,
+      voucherPeople: null,
+      fixedCash: 0,
+      viewRatePerThousand: 3000,
+      perViewCap: 30000,
+      usageRights: 'NONE',
+      maxCashBurden: 30000,
+    });
+  });
+
+  it('reads the default format from the store', () => {
+    const defaults = defaultsOfStore({
+      defaultFormat: 'CARD_NEWS',
+      defaultVoucherName: null,
+      defaultVoucherValue: null,
+      defaultVoucherPeople: null,
+      defaultViewRatePerThousand: 2000,
+      defaultPerViewCap: null,
+      defaultUsageRights: 'STORE_REPOST_3M',
+    });
+    expect(buildBidTerms(defaults, 100000)).toMatchObject({
+      format: 'CARD_NEWS',
+      viewRatePerThousand: 2000,
+      perViewCap: 100000,
+      usageRights: 'STORE_REPOST_3M',
+    });
   });
 });

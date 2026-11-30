@@ -22,6 +22,7 @@ class ProposalRowModel {
     required this.format,
     required this.group,
     required this.initiatedBy,
+    required this.kind,
     required this.offerId,
     required this.pieces,
     required this.seenAt,
@@ -54,6 +55,9 @@ class ProposalRowModel {
   /// 제안을 시작한 쪽. STORE: 사장님이 보낸 오퍼. CREATOR: 크리에이터가 가게 페이지에서 먼저 낸 제안(F6, 판본 1은 가게의 모집 조건이다).
   OfferParty initiatedBy;
 
+  /// 오퍼의 종류. STANDARD: 보통 오퍼. BID: 빠른 입찰.
+  OfferKind kind;
+
   String offerId;
 
   int pieces;
@@ -80,6 +84,7 @@ class ProposalRowModel {
           other.format == format &&
           other.group == group &&
           other.initiatedBy == initiatedBy &&
+          other.kind == kind &&
           other.offerId == offerId &&
           other.pieces == pieces &&
           other.seenAt == seenAt &&
@@ -98,6 +103,7 @@ class ProposalRowModel {
       (format.hashCode) +
       (group.hashCode) +
       (initiatedBy.hashCode) +
+      (kind.hashCode) +
       (offerId.hashCode) +
       (pieces.hashCode) +
       (seenAt == null ? 0 : seenAt!.hashCode) +
@@ -106,7 +112,7 @@ class ProposalRowModel {
 
   @override
   String toString() =>
-      'ProposalRowModel[collaborationId=$collaborationId, counter=$counter, counterpart=$counterpart, daysLeft=$daysLeft, endKind=$endKind, endReason=$endReason, format=$format, group=$group, initiatedBy=$initiatedBy, offerId=$offerId, pieces=$pieces, seenAt=$seenAt, seenByCounterpart=$seenByCounterpart, version=$version]';
+      'ProposalRowModel[collaborationId=$collaborationId, counter=$counter, counterpart=$counterpart, daysLeft=$daysLeft, endKind=$endKind, endReason=$endReason, format=$format, group=$group, initiatedBy=$initiatedBy, kind=$kind, offerId=$offerId, pieces=$pieces, seenAt=$seenAt, seenByCounterpart=$seenByCounterpart, version=$version]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -135,6 +141,7 @@ class ProposalRowModel {
     json[r'format'] = this.format;
     json[r'group'] = this.group;
     json[r'initiatedBy'] = this.initiatedBy;
+    json[r'kind'] = this.kind;
     json[r'offerId'] = this.offerId;
     json[r'pieces'] = this.pieces;
     if (this.seenAt != null) {
@@ -186,6 +193,10 @@ class ProposalRowModel {
             'Required key "ProposalRowModel[initiatedBy]" is missing from JSON.');
         assert(json[r'initiatedBy'] != null,
             'Required key "ProposalRowModel[initiatedBy]" has a null value in JSON.');
+        assert(json.containsKey(r'kind'),
+            'Required key "ProposalRowModel[kind]" is missing from JSON.');
+        assert(json[r'kind'] != null,
+            'Required key "ProposalRowModel[kind]" has a null value in JSON.');
         assert(json.containsKey(r'offerId'),
             'Required key "ProposalRowModel[offerId]" is missing from JSON.');
         assert(json[r'offerId'] != null,
@@ -217,6 +228,7 @@ class ProposalRowModel {
         format: ContentFormat.fromJson(json[r'format'])!,
         group: ProposalGroup.fromJson(json[r'group'])!,
         initiatedBy: OfferParty.fromJson(json[r'initiatedBy'])!,
+        kind: OfferKind.fromJson(json[r'kind'])!,
         offerId: mapValueOfType<String>(json, r'offerId')!,
         pieces: mapValueOfType<int>(json, r'pieces')!,
         seenAt: mapDateTime(json, r'seenAt', r''),
@@ -287,6 +299,7 @@ class ProposalRowModel {
     'format',
     'group',
     'initiatedBy',
+    'kind',
     'offerId',
     'pieces',
     'seenAt',

@@ -219,11 +219,14 @@ export function termsModelOf(
 }
 
 // 가게의 기본 조건(저장된 열). 오퍼의 빈 값을 채울 때 정책 기본값보다 먼저 쓴다.
+// format은 빠른 입찰(buildBidTerms)만 읽는다: 보통 오퍼는 형식을 입력으로 받는다.
 export type RewardDefaults = Partial<RewardTerms> & {
   usageRights?: UsageRights;
+  format?: ContentFormat | null;
 };
 
 export function defaultsOfStore(store: {
+  defaultFormat?: ContentFormat | null;
   defaultVoucherName: string | null;
   defaultVoucherValue: number | null;
   defaultVoucherPeople: number | null;
@@ -232,6 +235,7 @@ export function defaultsOfStore(store: {
   defaultUsageRights: UsageRights;
 }): RewardDefaults {
   return {
+    format: store.defaultFormat,
     voucherName: store.defaultVoucherName,
     voucherValue: store.defaultVoucherValue,
     voucherPeople: store.defaultVoucherPeople,
@@ -260,6 +264,41 @@ export function buildTerms(
     input.usageRights ??
       defaults.usageRights ??
       REWARD_POLICY.usageRightsDefault,
+  );
+}
+
+// 빠른 입찰의 조건(입찰 설계 2장, B1·B2·B5). 광고주의 모집 조건에서 보상만 "조회수 수당, 상한 = 입찰 금액"으로 바꾼다.
+// - 형식: 기본 형식. 블로그는 조회수를 셀 수 없어 조회수 수당을 켤 수 없으므로 릴스로 바꾼다. 기본 형식이 없으면 릴스다.
+// - 식사권: 기본값 그대로(돈이 아니라 예산에 세지 않는다). 고정 현금은 0원이다.
+// - 단가: 기본 1,000회당 단가(없으면 정책 기본값). 상한: 입찰 금액. 사용권: 기본값.
+// 납품일은 조건이 아니라 오퍼 판본의 칸이라 여기서 다루지 않는다(입찰은 날짜 없이 결제 후 14일 규칙).
+export function buildBidTerms(
+  defaults: RewardDefaults,
+  amount: number,
+): OfferTermsModel {
+  const format: ContentFormat =
+    !defaults.format || defaults.format === 'BLOG' ? 'REELS' : defaults.format;
+  const reward = buildReward(
+    {
+      voucher: defaults.voucherName
+        ? {
+            name: defaults.voucherName,
+            value: defaults.voucherValue,
+            people: defaults.voucherPeople,
+          }
+        : null,
+      fixedCash: 0,
+      perView: {
+        ratePerThousand: defaults.viewRatePerThousand ?? undefined,
+        cap: amount,
+      },
+    },
+    { format },
+  );
+  return termsModelOf(
+    format,
+    reward,
+    defaults.usageRights ?? REWARD_POLICY.usageRightsDefault,
   );
 }
 

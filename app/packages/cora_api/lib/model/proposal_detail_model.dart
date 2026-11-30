@@ -21,6 +21,7 @@ class ProposalDetailModel {
     required this.expiresAt,
     required this.feeRate,
     required this.group,
+    required this.kind,
     required this.latest,
     required this.myParty,
     required this.needsInstagram,
@@ -51,6 +52,9 @@ class ProposalDetailModel {
   int feeRate;
 
   ProposalGroup group;
+
+  /// 오퍼의 종류. STANDARD: 보통 오퍼. BID: 빠른 입찰(새 판본을 받지 않는다, 수수료율은 입찰 수수료율).
+  OfferKind kind;
 
   OfferVersionModel latest;
 
@@ -88,6 +92,7 @@ class ProposalDetailModel {
           other.expiresAt == expiresAt &&
           other.feeRate == feeRate &&
           other.group == group &&
+          other.kind == kind &&
           other.latest == latest &&
           other.myParty == myParty &&
           other.needsInstagram == needsInstagram &&
@@ -109,6 +114,7 @@ class ProposalDetailModel {
       (expiresAt.hashCode) +
       (feeRate.hashCode) +
       (group.hashCode) +
+      (kind.hashCode) +
       (latest.hashCode) +
       (myParty.hashCode) +
       (needsInstagram.hashCode) +
@@ -121,7 +127,7 @@ class ProposalDetailModel {
 
   @override
   String toString() =>
-      'ProposalDetailModel[changed=$changed, collaborationId=$collaborationId, counterpart=$counterpart, endKind=$endKind, endReason=$endReason, expiresAt=$expiresAt, feeRate=$feeRate, group=$group, latest=$latest, myParty=$myParty, needsInstagram=$needsInstagram, offerId=$offerId, previous=$previous, seenAt=$seenAt, seenByCounterpart=$seenByCounterpart, status=$status, store=$store]';
+      'ProposalDetailModel[changed=$changed, collaborationId=$collaborationId, counterpart=$counterpart, endKind=$endKind, endReason=$endReason, expiresAt=$expiresAt, feeRate=$feeRate, group=$group, kind=$kind, latest=$latest, myParty=$myParty, needsInstagram=$needsInstagram, offerId=$offerId, previous=$previous, seenAt=$seenAt, seenByCounterpart=$seenByCounterpart, status=$status, store=$store]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -145,6 +151,7 @@ class ProposalDetailModel {
     json[r'expiresAt'] = this.expiresAt.toUtc().toIso8601String();
     json[r'feeRate'] = this.feeRate;
     json[r'group'] = this.group;
+    json[r'kind'] = this.kind;
     json[r'latest'] = this.latest;
     json[r'myParty'] = this.myParty;
     json[r'needsInstagram'] = this.needsInstagram;
@@ -202,6 +209,10 @@ class ProposalDetailModel {
             'Required key "ProposalDetailModel[group]" is missing from JSON.');
         assert(json[r'group'] != null,
             'Required key "ProposalDetailModel[group]" has a null value in JSON.');
+        assert(json.containsKey(r'kind'),
+            'Required key "ProposalDetailModel[kind]" is missing from JSON.');
+        assert(json[r'kind'] != null,
+            'Required key "ProposalDetailModel[kind]" has a null value in JSON.');
         assert(json.containsKey(r'latest'),
             'Required key "ProposalDetailModel[latest]" is missing from JSON.');
         assert(json[r'latest'] != null,
@@ -250,6 +261,7 @@ class ProposalDetailModel {
         expiresAt: mapDateTime(json, r'expiresAt', r'')!,
         feeRate: mapValueOfType<int>(json, r'feeRate')!,
         group: ProposalGroup.fromJson(json[r'group'])!,
+        kind: OfferKind.fromJson(json[r'kind'])!,
         latest: OfferVersionModel.fromJson(json[r'latest'])!,
         myParty: OfferParty.fromJson(json[r'myParty'])!,
         needsInstagram: mapValueOfType<bool>(json, r'needsInstagram')!,
@@ -323,6 +335,7 @@ class ProposalDetailModel {
     'expiresAt',
     'feeRate',
     'group',
+    'kind',
     'latest',
     'myParty',
     'needsInstagram',

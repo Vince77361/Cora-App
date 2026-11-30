@@ -82,6 +82,7 @@ export class ProposalsService {
           offerId: offer.id,
           // 크리에이터 03의 "보낸 제안"은 이 칸이 CREATOR인 줄만 고른다(서버 필터를 따로 두지 않는다).
           initiatedBy: offer.initiatedBy,
+          kind: offer.kind,
           counterpart,
           group,
           version: latest.number,
@@ -150,6 +151,7 @@ export class ProposalsService {
       offerId: row.id,
       status,
       myParty: party,
+      kind: row.kind,
       group,
       latest: latestModel,
       previous,

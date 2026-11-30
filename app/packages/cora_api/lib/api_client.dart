@@ -450,6 +450,8 @@ class ApiClient {
           return OfferEndReasonTypeTransformer().decode(value);
         case 'OfferEndStatus':
           return OfferEndStatusTypeTransformer().decode(value);
+        case 'OfferKind':
+          return OfferKindTypeTransformer().decode(value);
         case 'OfferParty':
           return OfferPartyTypeTransformer().decode(value);
         case 'OfferTermsModel':

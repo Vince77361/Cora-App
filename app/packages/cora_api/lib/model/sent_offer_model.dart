@@ -13,9 +13,11 @@ part of cora_api;
 class SentOfferModel {
   /// Returns a new [SentOfferModel] instance.
   SentOfferModel({
+    required this.bidAmount,
     required this.collaborationId,
     required this.creator,
     required this.id,
+    required this.kind,
     required this.myTurn,
     required this.paymentDaysLeft,
     required this.seenAt,
@@ -26,12 +28,18 @@ class SentOfferModel {
     required this.view,
   });
 
+  /// 빠른 입찰의 금액(원, 조회수 수당 상한과 같다). 보통 오퍼면 null.
+  int? bidAmount;
+
   /// 수락돼 만들어진 협업의 id. 수락 전이면 null.
   String? collaborationId;
 
   CreatorSummaryModel creator;
 
   String id;
+
+  /// 오퍼의 종류. STANDARD: 보통 오퍼. BID: 빠른 입찰(응답 기한 2일, 새 판본을 받지 않는다).
+  OfferKind kind;
 
   /// 사장님이 응답할 차례이면 true. 답을 기다리는 오퍼에만 해당한다.
   bool myTurn;
@@ -60,9 +68,11 @@ class SentOfferModel {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is SentOfferModel &&
+          other.bidAmount == bidAmount &&
           other.collaborationId == collaborationId &&
           other.creator == creator &&
           other.id == id &&
+          other.kind == kind &&
           other.myTurn == myTurn &&
           other.paymentDaysLeft == paymentDaysLeft &&
           other.seenAt == seenAt &&
@@ -75,9 +85,11 @@ class SentOfferModel {
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
+      (bidAmount == null ? 0 : bidAmount!.hashCode) +
       (collaborationId == null ? 0 : collaborationId!.hashCode) +
       (creator.hashCode) +
       (id.hashCode) +
+      (kind.hashCode) +
       (myTurn.hashCode) +
       (paymentDaysLeft == null ? 0 : paymentDaysLeft!.hashCode) +
       (seenAt == null ? 0 : seenAt!.hashCode) +
@@ -89,10 +101,15 @@ class SentOfferModel {
 
   @override
   String toString() =>
-      'SentOfferModel[collaborationId=$collaborationId, creator=$creator, id=$id, myTurn=$myTurn, paymentDaysLeft=$paymentDaysLeft, seenAt=$seenAt, seenByCounterpart=$seenByCounterpart, sentAt=$sentAt, terms=$terms, version=$version, view=$view]';
+      'SentOfferModel[bidAmount=$bidAmount, collaborationId=$collaborationId, creator=$creator, id=$id, kind=$kind, myTurn=$myTurn, paymentDaysLeft=$paymentDaysLeft, seenAt=$seenAt, seenByCounterpart=$seenByCounterpart, sentAt=$sentAt, terms=$terms, version=$version, view=$view]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
+    if (this.bidAmount != null) {
+      json[r'bidAmount'] = this.bidAmount;
+    } else {
+      json[r'bidAmount'] = null;
+    }
     if (this.collaborationId != null) {
       json[r'collaborationId'] = this.collaborationId;
     } else {
@@ -100,6 +117,7 @@ class SentOfferModel {
     }
     json[r'creator'] = this.creator;
     json[r'id'] = this.id;
+    json[r'kind'] = this.kind;
     json[r'myTurn'] = this.myTurn;
     if (this.paymentDaysLeft != null) {
       json[r'paymentDaysLeft'] = this.paymentDaysLeft;
@@ -130,6 +148,8 @@ class SentOfferModel {
       // Note 1: the values aren't checked for validity beyond being non-null.
       // Note 2: this code is stripped in release mode!
       assert(() {
+        assert(json.containsKey(r'bidAmount'),
+            'Required key "SentOfferModel[bidAmount]" is missing from JSON.');
         assert(json.containsKey(r'collaborationId'),
             'Required key "SentOfferModel[collaborationId]" is missing from JSON.');
         assert(json.containsKey(r'creator'),
@@ -140,6 +160,10 @@ class SentOfferModel {
             'Required key "SentOfferModel[id]" is missing from JSON.');
         assert(json[r'id'] != null,
             'Required key "SentOfferModel[id]" has a null value in JSON.');
+        assert(json.containsKey(r'kind'),
+            'Required key "SentOfferModel[kind]" is missing from JSON.');
+        assert(json[r'kind'] != null,
+            'Required key "SentOfferModel[kind]" has a null value in JSON.');
         assert(json.containsKey(r'myTurn'),
             'Required key "SentOfferModel[myTurn]" is missing from JSON.');
         assert(json[r'myTurn'] != null,
@@ -172,9 +196,11 @@ class SentOfferModel {
       }());
 
       return SentOfferModel(
+        bidAmount: mapValueOfType<int>(json, r'bidAmount'),
         collaborationId: mapValueOfType<String>(json, r'collaborationId'),
         creator: CreatorSummaryModel.fromJson(json[r'creator'])!,
         id: mapValueOfType<String>(json, r'id')!,
+        kind: OfferKind.fromJson(json[r'kind'])!,
         myTurn: mapValueOfType<bool>(json, r'myTurn')!,
         paymentDaysLeft: mapValueOfType<int>(json, r'paymentDaysLeft'),
         seenAt: mapDateTime(json, r'seenAt', r''),
@@ -239,9 +265,11 @@ class SentOfferModel {
 
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
+    'bidAmount',
     'collaborationId',
     'creator',
     'id',
+    'kind',
     'myTurn',
     'paymentDaysLeft',
     'seenAt',

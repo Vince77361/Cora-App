@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { OfferEndReason } from '@prisma/client';
+import { OfferEndReason, OfferKind } from '@prisma/client';
 import { OFFER_VIEWS } from '../offer-rules';
 import type { OfferView } from '../offer-rules';
 import { END_KINDS, PROPOSAL_GROUPS } from '../proposal-rules';
@@ -48,6 +48,14 @@ export class ProposalDetailModel {
     description: '이 제안에서 나는 어느 쪽인가.',
   })
   myParty!: OfferPartyValue;
+
+  @ApiProperty({
+    enum: OfferKind,
+    enumName: 'OfferKind',
+    description:
+      '오퍼의 종류. STANDARD: 보통 오퍼. BID: 빠른 입찰(새 판본을 받지 않는다, 수수료율은 입찰 수수료율).',
+  })
+  kind!: OfferKind;
 
   @ApiProperty({ enum: PROPOSAL_GROUPS, enumName: 'ProposalGroup' })
   group!: ProposalGroup;

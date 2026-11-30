@@ -23,6 +23,7 @@ api.ProposalRowModel _rowModel(String offerId, api.OfferParty initiatedBy) =>
       format: api.ContentFormat.REELS,
       group: api.ProposalGroup.WAITING,
       initiatedBy: initiatedBy,
+      kind: api.OfferKind.STANDARD,
       offerId: offerId,
       pieces: 1,
       seenAt: null,

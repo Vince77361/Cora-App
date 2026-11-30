@@ -16,6 +16,12 @@ void main() {
   // final instance = SentOfferModel();
 
   group('test SentOfferModel', () {
+    // 빠른 입찰의 금액(원, 조회수 수당 상한과 같다). 보통 오퍼면 null.
+    // int bidAmount
+    test('to test the property `bidAmount`', () async {
+      // TODO
+    });
+
     // 수락돼 만들어진 협업의 id. 수락 전이면 null.
     // String collaborationId
     test('to test the property `collaborationId`', () async {
@@ -29,6 +35,12 @@ void main() {
 
     // String id
     test('to test the property `id`', () async {
+      // TODO
+    });
+
+    // 오퍼의 종류. STANDARD: 보통 오퍼. BID: 빠른 입찰(응답 기한 2일, 새 판본을 받지 않는다).
+    // OfferKind kind
+    test('to test the property `kind`', () async {
       // TODO
     });
 

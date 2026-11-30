@@ -114,9 +114,11 @@ void main() {
       collaborationId: null,
       deliveryDueDate: date,
       id: 'o1',
+      kind: api.OfferKind.STANDARD,
       myTurn: true,
       needsInstagram: false,
       receivedAt: DateTime.utc(2026, 11, 20),
+      respondDueAt: DateTime.utc(2026, 11, 27),
       store: api.StoreSummaryModel(
         category: null,
         coverPhotoUrl: null,

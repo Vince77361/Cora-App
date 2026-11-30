@@ -185,6 +185,7 @@ part 'model/notification_target_model.dart';
 part 'model/offer_conversation_model.dart';
 part 'model/offer_end_reason.dart';
 part 'model/offer_end_status.dart';
+part 'model/offer_kind.dart';
 part 'model/offer_party.dart';
 part 'model/offer_terms_model.dart';
 part 'model/offer_version_model.dart';

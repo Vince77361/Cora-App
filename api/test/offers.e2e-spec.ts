@@ -9,12 +9,15 @@ import { JobScheduler } from '../src/core/jobs/job-scheduler';
 import { NotificationsService } from '../src/core/notifications/notifications.service';
 import { ConversationsService } from '../src/collab/conversations/conversations.service';
 import { OffersRepository } from '../src/collab/offers/offers.repository';
+import { OffersService } from '../src/collab/offers/offers.service';
+import { PrismaService } from '../src/core/prisma/prisma.service';
 import { VisibilityService } from '../src/accounts/visibility/visibility.service';
 import {
   addVersion,
   createOffer,
   type TestOfferInput,
 } from './helpers/create-offer';
+import { seedBidOffer } from './helpers/bids';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { flushMessages } from './helpers/flush-messages';
 import { truncateTestDb } from './helpers/truncate-test-db';
@@ -2062,6 +2065,237 @@ describe('offers', () => {
         );
         await scheduler.runDue(clock.now());
         expect((await offerRow(offerId)).status).toBe('DECLINED');
+      });
+    });
+
+    // 빠른 입찰은 kind BID인 보통 오퍼다(입찰 설계 2장). POST /bids가 아직 없어 DB에 바로 만들거나 서비스를 직접 부른다.
+    describe('bids', () => {
+      const BID_DAYS = 2;
+      // 이 묶음의 beforeEach가 만든 보통 오퍼를 지우고, 같은 두 사람 사이에 5만 원 입찰을 둔다.
+      async function replaceWithBid(amount = 50000) {
+        await prisma.offerVersion.deleteMany({ where: { offerId } });
+        await prisma.offer.delete({ where: { id: offerId } });
+        const bid = await seedBidOffer(prisma, {
+          storeId,
+          creatorId: OTHER,
+          amount,
+          createdAt: clock.now(),
+        });
+        return bid.id;
+      }
+      const receivedAs = async (headers: Record<string, string>) =>
+        (
+          await request(server)
+            .get('/offers/received?tab=new')
+            .set(headers)
+            .expect(200)
+        ).body as (ReceivedBody & { kind: string; respondDueAt: string })[];
+      const createBid = async (amount: number) => {
+        const store = await prisma.store.findUniqueOrThrow({
+          where: { id: storeId },
+        });
+        return app.get(PrismaService).$transaction((tx) =>
+          app.get(OffersService).createBidOffer(
+            {
+              userId: USER_A,
+              store,
+              creatorId: OTHER,
+              amount,
+              now: clock.now(),
+            },
+            tx,
+          ),
+        );
+      };
+
+      it('expires an unanswered bid after two days', async () => {
+        const bidId = await replaceWithBid();
+        clock.set(new Date(T0.getTime() + BID_DAYS * DAY - 1));
+        expect(
+          (await receivedAs(authB)).find((row) => row.id === bidId),
+        ).toMatchObject({ view: 'WAITING', kind: 'BID' });
+
+        clock.set(new Date(T0.getTime() + BID_DAYS * DAY));
+        expect(
+          (await receivedAs(authB)).find((row) => row.id === bidId),
+        ).toBeUndefined();
+        expect((await offerRow(bidId)).status).toBe('EXPIRED');
+      });
+
+      it('refuses a new version on a bid from either side', async () => {
+        const bidId = await replaceWithBid();
+        // 크리에이터 차례(판본 1)에 크리에이터가 역제안해도, 사장님이 다시 보내도 막는다.
+        for (const headers of [authB, auth]) {
+          const res = await propose(headers, bidId, {
+            format: 'REELS',
+            reward: { perView: { cap: 100000 } },
+          }).expect(409);
+          expect(
+            (res.body as { error: { message: string } }).error.message,
+          ).toBe('빠른 입찰은 조건을 바꿀 수 없어요.');
+        }
+        expect(await versionCount(bidId)).toBe(1);
+        expect((await offerRow(bidId)).latestVersion).toBe(1);
+      });
+
+      it('refuses a store page proposal that would add a version to an open bid', async () => {
+        const bidId = await replaceWithBid();
+        const res = await post(authB, `/stores/${storeId}/proposals`, {
+          format: 'REELS',
+          reward: { voucher: {} },
+        }).expect(409);
+        expect((res.body as { error: { message: string } }).error.message).toBe(
+          '빠른 입찰은 조건을 바꿀 수 없어요.',
+        );
+        expect(await versionCount(bidId)).toBe(1);
+      });
+
+      it('shows the kind and bid amount on sent and received offers', async () => {
+        const bidId = await replaceWithBid();
+        const sent = ((await sentList().expect(200)).body as SentBody[]).find(
+          (row) => row.id === bidId,
+        ) as SentBody & { kind: string; bidAmount: number | null };
+        expect(sent).toMatchObject({
+          kind: 'BID',
+          bidAmount: 50000,
+          terms: { fixedCash: 0, perViewCap: 50000 },
+        });
+
+        const row = (await receivedAs(authB)).find((r) => r.id === bidId);
+        const stored = await offerRow(bidId);
+        expect(row).toMatchObject({ kind: 'BID' });
+        expect(row?.respondDueAt).toBe(stored.expiresAt.toISOString());
+        expect(row?.respondDueAt).toBe(
+          new Date(T0.getTime() + BID_DAYS * DAY).toISOString(),
+        );
+      });
+
+      it('shows a regular offer as STANDARD without a bid amount', async () => {
+        const sent = ((await sentList().expect(200)).body as SentBody[]).find(
+          (row) => row.id === offerId,
+        ) as SentBody & { kind: string; bidAmount: number | null };
+        expect(sent).toMatchObject({ kind: 'STANDARD', bidAmount: null });
+        const row = (await receivedAs(authB)).find((r) => r.id === offerId);
+        expect(row).toMatchObject({
+          kind: 'STANDARD',
+          respondDueAt: new Date(T0.getTime() + 7 * DAY).toISOString(),
+        });
+      });
+
+      it('hides the decline reason of a bid from the store', async () => {
+        const bidId = await replaceWithBid();
+        await post(authB, `/offers/${bidId}/decline`, {
+          reason: 'SCHEDULE',
+        }).expect(200);
+        clock.advance(30 * SECOND);
+        const detailAs = async (headers: Record<string, string>) =>
+          (
+            await request(server)
+              .get(`/offers/${bidId}`)
+              .set(headers)
+              .expect(200)
+          ).body as { endReason: string | null; kind: string };
+        expect(await detailAs(auth)).toMatchObject({
+          kind: 'BID',
+          endReason: 'NO_REASON',
+        });
+        expect((await detailAs(authB)).endReason).toBe('SCHEDULE');
+      });
+
+      it('creates a bid inside the caller transaction with a two day deadline and announces it after', async () => {
+        await prisma.offerVersion.deleteMany({ where: { offerId } });
+        await prisma.offer.delete({ where: { id: offerId } });
+        const created = await createBid(50000);
+        expect(created.expiresAt).toEqual(
+          new Date(T0.getTime() + BID_DAYS * DAY),
+        );
+        const stored = await prisma.offer.findUniqueOrThrow({
+          where: { id: created.id },
+          include: { versions: true, conversation: true },
+        });
+        expect(stored).toMatchObject({
+          kind: 'BID',
+          bidAmount: 50000,
+          status: 'SENT',
+          latestVersion: 1,
+          turn: 'CREATOR',
+          initiatedBy: 'STORE',
+          applicationId: null,
+          createdAt: T0,
+        });
+        // 광고주 기본 조건(릴스 + 식사권)에 조회수 수당 상한 = 입찰 금액, 고정 현금 0.
+        expect(stored.versions).toHaveLength(1);
+        expect(stored.versions[0]).toMatchObject({
+          number: 1,
+          authorParty: 'STORE',
+          format: 'REELS',
+          voucherName: expect.any(String) as string,
+          fixedCash: 0,
+          perViewCap: 50000,
+          deliveryDueDate: null,
+        });
+        // 대화방은 오퍼와 같은 트랜잭션에서 열린다.
+        expect(stored.conversation).toMatchObject({ status: 'OPEN' });
+        // 커밋 전 일(작업·알림)은 아직 없다.
+        expect(scheduler.pending()).toHaveLength(0);
+        expect(await prisma.notification.count()).toBe(0);
+
+        const store = await prisma.store.findUniqueOrThrow({
+          where: { id: storeId },
+        });
+        const model = await app
+          .get(OffersService)
+          .afterBidCreated(USER_A, store, created.id, created.line);
+        expect(model).toMatchObject({
+          id: created.id,
+          kind: 'BID',
+          bidAmount: 50000,
+          view: 'WAITING',
+          version: 1,
+        });
+        expect(scheduler.pending()).toMatchObject([
+          {
+            name: 'offer-response-expiry',
+            payload: { offerId: created.id, version: 1 },
+            runAt: new Date(T0.getTime() + BID_DAYS * DAY),
+            jobKey: `offer-expiry:${created.id}:1`,
+          },
+        ]);
+        const rows = await prisma.notification.findMany();
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({
+          userId: OTHER,
+          kind: 'OFFER_RECEIVED',
+          params: { format: 'REELS', pieceCount: 1 },
+          actorUserId: USER_A,
+          targetKind: 'OFFER_INBOX',
+          targetId: created.id,
+          dedupeKey: `offer-received:${created.id}`,
+        });
+      });
+
+      it('refuses a bid while another offer to the same creator is open and leaves nothing behind', async () => {
+        const before = await prisma.offer.count();
+        await expect(createBid(50000)).rejects.toMatchObject({
+          message: '이미 보낸 오퍼가 있어요.',
+        });
+        expect(await prisma.offer.count()).toBe(before);
+      });
+
+      it('lets only one of two concurrent bids to the same creator win', async () => {
+        await prisma.offerVersion.deleteMany({ where: { offerId } });
+        await prisma.offer.delete({ where: { id: offerId } });
+        const results = await Promise.allSettled([
+          createBid(50000),
+          createBid(30000),
+        ]);
+        expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+        const lost = results.find((r) => r.status === 'rejected');
+        expect(lost?.reason).toMatchObject({
+          message: '이미 보낸 오퍼가 있어요.',
+        });
+        expect(await prisma.offer.count({ where: { kind: 'BID' } })).toBe(1);
+        expect(await prisma.conversation.count()).toBe(1);
       });
     });
   });

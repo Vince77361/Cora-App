@@ -1,4 +1,5 @@
-import { ContentFormat, OfferStatus } from '@prisma/client';
+import { ContentFormat, OfferKind, OfferStatus } from '@prisma/client';
+import { BID_RESPONSE_DAYS } from '../bids/bid-rules';
 import { PAYMENT_DUE_DAYS } from '../collaborations/collaboration-stage';
 import { PROPOSAL_POLICY } from '../../core/common/collaboration-policy';
 import {
@@ -16,6 +17,11 @@ export type { OfferTimes };
 export const DECLINE_UNDO_SECONDS = PROPOSAL_POLICY.declineUndoSeconds;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+// 응답 기한(일). 보통 오퍼는 7일, 빠른 입찰은 2일이다(입찰 설계 2장). 오퍼를 만들 때와 판본을 낼 때 모두 이 값으로 기한을 정한다.
+export function responseDays(kind: OfferKind): number {
+  return kind === 'BID' ? BID_RESPONSE_DAYS : PROPOSAL_POLICY.responseDays;
+}
 
 export const OFFER_VIEWS = [
   'WAITING',

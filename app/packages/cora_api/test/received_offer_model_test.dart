@@ -44,6 +44,12 @@ void main() {
       // TODO
     });
 
+    // 오퍼의 종류. STANDARD: 보통 오퍼. BID: 빠른 입찰(응답 기한 2일, 조건을 바꿀 수 없어 수락·거절만 한다).
+    // OfferKind kind
+    test('to test the property `kind`', () async {
+      // TODO
+    });
+
     // 크리에이터가 응답할 차례이면 true. 답을 기다리는 오퍼에만 해당한다.
     // bool myTurn
     test('to test the property `myTurn`', () async {
@@ -59,6 +65,12 @@ void main() {
     // 도착한 시각(ISO 8601).
     // DateTime receivedAt
     test('to test the property `receivedAt`', () async {
+      // TODO
+    });
+
+    // 가장 새 판본의 응답 기한(ISO 8601). 이 시각이 지나면 만료된다. 입찰은 받은 때부터 2일, 보통 오퍼는 7일이다.
+    // DateTime respondDueAt
+    test('to test the property `respondDueAt`', () async {
       // TODO
     });
 

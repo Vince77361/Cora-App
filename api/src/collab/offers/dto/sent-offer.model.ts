@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { OfferKind } from '@prisma/client';
 import { CreatorSummaryModel } from '../../../accounts/creators/dto/creator-profile.model';
 import { OfferTermsModel } from '../../../accounts/stores/dto/offer-terms.model';
 import { OFFER_VIEWS } from '../offer-rules';
@@ -52,6 +53,22 @@ export class SentOfferModel {
 
   @ApiProperty({ format: 'date-time', description: '보낸 시각(ISO 8601).' })
   sentAt!: string;
+
+  @ApiProperty({
+    enum: OfferKind,
+    enumName: 'OfferKind',
+    description:
+      '오퍼의 종류. STANDARD: 보통 오퍼. BID: 빠른 입찰(응답 기한 2일, 새 판본을 받지 않는다).',
+  })
+  kind!: OfferKind;
+
+  @ApiProperty({
+    type: 'integer',
+    nullable: true,
+    description:
+      '빠른 입찰의 금액(원, 조회수 수당 상한과 같다). 보통 오퍼면 null.',
+  })
+  bidAmount!: number | null;
 
   @ApiProperty({
     description:

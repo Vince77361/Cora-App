@@ -18,9 +18,11 @@ class ReceivedOfferModel {
     required this.collaborationId,
     required this.deliveryDueDate,
     required this.id,
+    required this.kind,
     required this.myTurn,
     required this.needsInstagram,
     required this.receivedAt,
+    required this.respondDueAt,
     required this.store,
     required this.storeIntro,
     required this.terms,
@@ -41,6 +43,9 @@ class ReceivedOfferModel {
 
   String id;
 
+  /// 오퍼의 종류. STANDARD: 보통 오퍼. BID: 빠른 입찰(응답 기한 2일, 조건을 바꿀 수 없어 수락·거절만 한다).
+  OfferKind kind;
+
   /// 크리에이터가 응답할 차례이면 true. 답을 기다리는 오퍼에만 해당한다.
   bool myTurn;
 
@@ -49,6 +54,9 @@ class ReceivedOfferModel {
 
   /// 도착한 시각(ISO 8601).
   DateTime receivedAt;
+
+  /// 가장 새 판본의 응답 기한(ISO 8601). 이 시각이 지나면 만료된다. 입찰은 받은 때부터 2일, 보통 오퍼는 7일이다.
+  DateTime respondDueAt;
 
   StoreSummaryModel store;
 
@@ -71,9 +79,11 @@ class ReceivedOfferModel {
           other.collaborationId == collaborationId &&
           other.deliveryDueDate == deliveryDueDate &&
           other.id == id &&
+          other.kind == kind &&
           other.myTurn == myTurn &&
           other.needsInstagram == needsInstagram &&
           other.receivedAt == receivedAt &&
+          other.respondDueAt == respondDueAt &&
           other.store == store &&
           other.storeIntro == storeIntro &&
           other.terms == terms &&
@@ -88,9 +98,11 @@ class ReceivedOfferModel {
       (collaborationId == null ? 0 : collaborationId!.hashCode) +
       (deliveryDueDate == null ? 0 : deliveryDueDate!.hashCode) +
       (id.hashCode) +
+      (kind.hashCode) +
       (myTurn.hashCode) +
       (needsInstagram.hashCode) +
       (receivedAt.hashCode) +
+      (respondDueAt.hashCode) +
       (store.hashCode) +
       (storeIntro == null ? 0 : storeIntro!.hashCode) +
       (terms.hashCode) +
@@ -99,7 +111,7 @@ class ReceivedOfferModel {
 
   @override
   String toString() =>
-      'ReceivedOfferModel[bestShootingTime=$bestShootingTime, canUndoDecline=$canUndoDecline, collaborationId=$collaborationId, deliveryDueDate=$deliveryDueDate, id=$id, myTurn=$myTurn, needsInstagram=$needsInstagram, receivedAt=$receivedAt, store=$store, storeIntro=$storeIntro, terms=$terms, version=$version, view=$view]';
+      'ReceivedOfferModel[bestShootingTime=$bestShootingTime, canUndoDecline=$canUndoDecline, collaborationId=$collaborationId, deliveryDueDate=$deliveryDueDate, id=$id, kind=$kind, myTurn=$myTurn, needsInstagram=$needsInstagram, receivedAt=$receivedAt, respondDueAt=$respondDueAt, store=$store, storeIntro=$storeIntro, terms=$terms, version=$version, view=$view]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -120,9 +132,11 @@ class ReceivedOfferModel {
       json[r'deliveryDueDate'] = null;
     }
     json[r'id'] = this.id;
+    json[r'kind'] = this.kind;
     json[r'myTurn'] = this.myTurn;
     json[r'needsInstagram'] = this.needsInstagram;
     json[r'receivedAt'] = this.receivedAt.toUtc().toIso8601String();
+    json[r'respondDueAt'] = this.respondDueAt.toUtc().toIso8601String();
     json[r'store'] = this.store;
     if (this.storeIntro != null) {
       json[r'storeIntro'] = this.storeIntro;
@@ -160,6 +174,10 @@ class ReceivedOfferModel {
             'Required key "ReceivedOfferModel[id]" is missing from JSON.');
         assert(json[r'id'] != null,
             'Required key "ReceivedOfferModel[id]" has a null value in JSON.');
+        assert(json.containsKey(r'kind'),
+            'Required key "ReceivedOfferModel[kind]" is missing from JSON.');
+        assert(json[r'kind'] != null,
+            'Required key "ReceivedOfferModel[kind]" has a null value in JSON.');
         assert(json.containsKey(r'myTurn'),
             'Required key "ReceivedOfferModel[myTurn]" is missing from JSON.');
         assert(json[r'myTurn'] != null,
@@ -172,6 +190,10 @@ class ReceivedOfferModel {
             'Required key "ReceivedOfferModel[receivedAt]" is missing from JSON.');
         assert(json[r'receivedAt'] != null,
             'Required key "ReceivedOfferModel[receivedAt]" has a null value in JSON.');
+        assert(json.containsKey(r'respondDueAt'),
+            'Required key "ReceivedOfferModel[respondDueAt]" is missing from JSON.');
+        assert(json[r'respondDueAt'] != null,
+            'Required key "ReceivedOfferModel[respondDueAt]" has a null value in JSON.');
         assert(json.containsKey(r'store'),
             'Required key "ReceivedOfferModel[store]" is missing from JSON.');
         assert(json[r'store'] != null,
@@ -199,9 +221,11 @@ class ReceivedOfferModel {
         collaborationId: mapValueOfType<String>(json, r'collaborationId'),
         deliveryDueDate: mapValueOfType<String>(json, r'deliveryDueDate'),
         id: mapValueOfType<String>(json, r'id')!,
+        kind: OfferKind.fromJson(json[r'kind'])!,
         myTurn: mapValueOfType<bool>(json, r'myTurn')!,
         needsInstagram: mapValueOfType<bool>(json, r'needsInstagram')!,
         receivedAt: mapDateTime(json, r'receivedAt', r'')!,
+        respondDueAt: mapDateTime(json, r'respondDueAt', r'')!,
         store: StoreSummaryModel.fromJson(json[r'store'])!,
         storeIntro: mapValueOfType<String>(json, r'storeIntro'),
         terms: OfferTermsModel.fromJson(json[r'terms'])!,
@@ -268,9 +292,11 @@ class ReceivedOfferModel {
     'collaborationId',
     'deliveryDueDate',
     'id',
+    'kind',
     'myTurn',
     'needsInstagram',
     'receivedAt',
+    'respondDueAt',
     'store',
     'storeIntro',
     'terms',
