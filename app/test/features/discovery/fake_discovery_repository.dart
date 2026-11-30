@@ -4,7 +4,6 @@ import 'package:cora/core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
 import 'package:cora/features/discovery/domain/discovery_card.dart';
 import 'package:cora/features/discovery/domain/discovery_repository.dart';
 import 'package:cora/features/discovery/domain/discovery_target.dart';
-import 'package:cora/features/discovery/domain/pass_reason.dart';
 import 'package:cora/features/principles/domain/principles.dart' show FeeBand;
 import 'package:cora/features/store_browse/domain/store_summary.dart';
 
@@ -40,7 +39,6 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
 
   /// 서버에 닿은 호출의 순서(`decide`, `undoLast`). 답을 기다리기 전에 남긴다.
   final calls = <String>[];
-  bool failSetReason = false;
   bool failUndo = false;
 
   /// 이 대상에 관심을 보내면 서로 관심이 된다(협업 id는 `collab-<대상>`).
@@ -51,7 +49,6 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
 
   final decisions =
       <({DiscoveryTarget target, SwipeOutcome outcome, String? note})>[];
-  final reasons = <({DiscoveryTarget target, PassReason reason})>[];
   int undoCalls = 0;
 
   @override
@@ -97,12 +94,6 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
     previewFetchCalls++;
     if (failPreview) throw const DiscoveryFailure();
     return previewCards;
-  }
-
-  @override
-  Future<void> setPassReason(DiscoveryTarget target, PassReason reason) async {
-    if (failSetReason) throw const DiscoveryFailure();
-    reasons.add((target: target, reason: reason));
   }
 
   @override

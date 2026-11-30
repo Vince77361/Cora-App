@@ -1,16 +1,15 @@
 import '../../principles/domain/principles.dart' show FeeBand;
 import '../../../core/text/josa.dart';
 
-/// 발견(01)과 넘기기 이유(02), 크리에이터 상세의 문구. 캔버스 글자 그대로이고, 아래 표시한 것만 캔버스에
-/// 없어 계획·설계의 문구를 쓴다.
+/// 발견(01)과 크리에이터 상세의 문구. 캔버스 글자 그대로이고, 아래 표시한 것만 캔버스에 없어 계획·설계의
+/// 문구를 쓴다.
 abstract final class DiscoveryTexts {
   // 01 머리
   static const brandPill = '브랜드';
   static const creatorPill = '크리에이터';
 
-  // 알림 문구와 단추(캔버스 01)
+  // 알림 문구와 단추(캔버스 01). 넘김 알림은 단추 없이 문구만 띄운다(2026-11-30 설계 3.2).
   static const passToast = '넘겼어요. 상대에게는 알리지 않아요.';
-  static const passToastAction = '이유 남기기';
   static const likeToast = '하트를 보냈어요. 상대도 고르면 알려드려요.';
   static const likeToastAction = '보낸 관심';
   static const holdToast = '저장했어요. 나만 볼 수 있어요.';
@@ -41,11 +40,7 @@ abstract final class DiscoveryTexts {
   static const noCandidatesTitle = '아직 추천할 크리에이터가 없어요.';
   static const noCandidatesBody = '크리에이터가 늘어나면 알려드릴게요.';
 
-  // 02 넘기기 이유(캔버스 Pass)
-  static const reasonTitle = '넘겼어요. 이유를 남길까요?';
-  static const reasonBody = '선택이에요. 남기면 다음 추천에만 반영하고 상대에게는 알리지 않아요.';
-  static const reasonSave = '이유 남기고 다음 보기';
-  static const reasonSkip = '건너뛰기';
+  // 되돌리기가 늦었을 때
   static const undoTooLate = '되돌릴 수 없어요. 내일 추천에 다시 나올 수 있어요.';
 
   // 등록 없이 먼저 둘러보기(9A, 계획·설계의 문구. 캔버스에 없다). 알약만 01의 머리를 따른다.

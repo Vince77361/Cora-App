@@ -4,7 +4,6 @@ import 'package:cora/core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
 import 'package:cora/features/discovery/data/api_discovery_repository.dart';
 import 'package:cora/features/discovery/domain/discovery_repository.dart';
 import 'package:cora/features/discovery/domain/discovery_target.dart';
-import 'package:cora/features/discovery/domain/pass_reason.dart';
 import 'package:cora/features/principles/domain/principles.dart' show FeeBand;
 import 'package:cora_api/api.dart' as api;
 import 'package:flutter_test/flutter_test.dart';
@@ -196,24 +195,6 @@ void main() {
       ).decide(const DiscoveryTarget.creator('c1'), SwipeOutcome.like),
       throwsA(isA<DiscoveryFailure>()),
     );
-  });
-
-  test('setPassReason sends the reason for the target', () async {
-    final fake = FakeHttpClient()
-      ..statusCode = 204
-      ..body = '';
-
-    await _repo(
-      fake,
-    ).setPassReason(const DiscoveryTarget.creator('c1'), PassReason.region);
-
-    final request = fake.requests.single as http.Request;
-    expect(request.url.path, '/discovery/decisions/pass-reason');
-    expect(jsonDecode(request.body), {
-      'reason': 'REGION',
-      'targetId': 'c1',
-      'targetKind': 'CREATOR',
-    });
   });
 
   test(

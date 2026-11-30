@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:cora/core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
 import 'package:cora/features/discovery/domain/featured_post_ref.dart';
-import 'package:cora/features/discovery/domain/pass_reason.dart';
 import 'package:cora/features/store_discover/domain/store_creator_card.dart';
 import 'package:cora/features/store_discover/domain/store_discover_repository.dart';
 
@@ -18,7 +17,6 @@ class FakeStoreDiscoverRepository implements StoreDiscoverRepository {
 
   bool failFetch = false;
   bool failDecide = false;
-  bool failSetReason = false;
   bool failUndo = false;
 
   /// true이면 [undoLast]가 되돌릴 것이 없다고(또는 서로 관심이라 못 한다고) 답한다(null).
@@ -33,7 +31,6 @@ class FakeStoreDiscoverRepository implements StoreDiscoverRepository {
   final calls = <String>[];
 
   final decisions = <({String creatorId, SwipeOutcome outcome})>[];
-  final reasons = <({String creatorId, PassReason reason})>[];
   int fetchCalls = 0;
   int undoCalls = 0;
 
@@ -61,12 +58,6 @@ class FakeStoreDiscoverRepository implements StoreDiscoverRepository {
     }
     if (failDecide) throw const StoreDiscoverFailure();
     decisions.add((creatorId: creatorId, outcome: outcome));
-  }
-
-  @override
-  Future<void> setPassReason(String creatorId, PassReason reason) async {
-    if (failSetReason) throw const StoreDiscoverFailure();
-    reasons.add((creatorId: creatorId, reason: reason));
   }
 
   @override

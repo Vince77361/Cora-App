@@ -13,7 +13,6 @@ import '../../../../core/ui/swipe_deck/swipe_deck.dart';
 import '../../../discovery/domain/discovery_toast.dart';
 import '../../../discovery/presentation/discovery_text.dart';
 import '../../../discovery/presentation/widgets/discovery_toast.dart';
-import '../../../discovery/presentation/widgets/pass_reason_sheet.dart';
 import '../../../discovery/presentation/widgets/swipe_action_buttons.dart';
 import '../../../discovery/presentation/widgets/undo_last_link.dart';
 import '../../domain/store_creator_card.dart';
@@ -71,16 +70,6 @@ class _StoreDiscoverPageState extends ConsumerState<StoreDiscoverPage> {
     }
   }
 
-  void _openReason(DiscoveryToast toast) {
-    final target = toast.target;
-    if (target == null) return;
-    _vm.dismissToast(toast.serial);
-    showPassReasonSheet(
-      context,
-      onSave: (reason) => _vm.setPassReason(target.id, reason),
-    );
-  }
-
   /// 크리에이터 프로필(B5)을 연다. 하트·저장은 카드에서 하므로 돌아와도 따로 새로 읽을 것이 없다.
   void _openProfile(StoreCreatorCard card) => context.push(
     AppRoutes.storeCreator(card.creatorId),
@@ -116,8 +105,6 @@ class _StoreDiscoverPageState extends ConsumerState<StoreDiscoverPage> {
       DiscoveryToastKind.pass => DiscoveryToastBanner(
         key: ValueKey(toast.serial),
         message: DiscoveryTexts.passToast,
-        action: DiscoveryTexts.passToastAction,
-        onAction: () => _openReason(toast),
         onDismiss: dismiss,
       ),
       DiscoveryToastKind.like => DiscoveryToastBanner(

@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:cora/core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
-import 'package:cora/features/discovery/domain/pass_reason.dart';
 import 'package:cora/features/store_discover/data/api_store_discover_repository.dart';
 import 'package:cora/features/store_discover/domain/store_discover_repository.dart';
 import 'package:cora_api/api.dart' as api;
@@ -92,18 +91,6 @@ void main() {
       sent.every((b) => !b.containsKey('proposal') || b['proposal'] == null),
       isTrue,
     );
-  });
-
-  test('setPassReason sends the reason for the creator', () async {
-    final fake = FakeHttpClient()..body = '';
-    await _repo(fake).setPassReason('c1', PassReason.region);
-
-    expect(fake.requests.single.url.path, '/discovery/decisions/pass-reason');
-    expect(_body(fake.requests.single), {
-      'reason': 'REGION',
-      'targetId': 'c1',
-      'targetKind': 'CREATOR',
-    });
   });
 
   test(

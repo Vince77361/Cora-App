@@ -18,7 +18,6 @@ import '../viewmodels/creator_discovery_view_model.dart';
 import '../widgets/discovery_header.dart';
 import '../widgets/discovery_swipe_card.dart';
 import '../widgets/discovery_toast.dart';
-import '../widgets/pass_reason_sheet.dart';
 import '../widgets/principles_banner.dart';
 import '../widgets/store_pair_card.dart';
 import '../widgets/swipe_action_buttons.dart';
@@ -85,17 +84,6 @@ class _CreatorDiscoveryPageState extends ConsumerState<CreatorDiscoveryPage> {
     }
   }
 
-  void _openReason(CreatorToast toast) {
-    final target = toast.target;
-    if (target == null) return;
-    _vm.dismissToast(toast.serial);
-    showPassReasonSheet(
-      context,
-      // 짝을 넘긴 알림이면 두 가게 모두에 같은 이유를 남긴다.
-      onSave: (reason) => _vm.savePassReason(toast, reason),
-    );
-  }
-
   void _openDetail(CreatorDiscoveryState state) {
     final items = state.deckItems;
     if (items.isEmpty) return;
@@ -136,8 +124,6 @@ class _CreatorDiscoveryPageState extends ConsumerState<CreatorDiscoveryPage> {
         key: key,
         creator: true,
         message: CreatorDiscoveryTexts.passToast,
-        action: CreatorDiscoveryTexts.passToastAction,
-        onAction: () => _openReason(toast),
         onDismiss: dismiss,
       ),
       CreatorToastKind.applied => DiscoveryToastBanner(

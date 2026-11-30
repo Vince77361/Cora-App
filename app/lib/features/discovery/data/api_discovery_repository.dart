@@ -8,7 +8,6 @@ import '../../store_browse/data/api_store_browse_repository.dart'
 import '../domain/discovery_card.dart';
 import '../domain/discovery_repository.dart';
 import '../domain/discovery_target.dart';
-import '../domain/pass_reason.dart';
 
 /// 생성된 API 클라이언트(`cora_api`)로 발견(추천 카드, 결정, 되돌리기)을 주고받는다. 생성된 타입은
 /// 이 파일 밖으로 내보내지 않는다.
@@ -84,23 +83,6 @@ class ApiDiscoveryRepository implements DiscoveryRepository {
   });
 
   @override
-  Future<void> setPassReason(DiscoveryTarget target, PassReason reason) =>
-      _guard(
-        () => _discovery.putPassReason(
-          api.PassReasonDto(
-            reason: switch (reason) {
-              PassReason.mood => api.PassReason.MOOD,
-              PassReason.region => api.PassReason.REGION,
-              PassReason.fee => api.PassReason.FEE,
-              PassReason.field => api.PassReason.FIELD,
-            },
-            targetId: target.id,
-            targetKind: _swipeTargetKind(target.kind),
-          ),
-        ),
-      );
-
-  @override
   Future<DiscoveryTarget?> undoLast() => _guard(() async {
     // 되돌릴 것이 없으면 서버는 본문 없는 200으로 답하고, 생성된 클라이언트는 그것을 null로 읽는다.
     // 서로 관심이 된 카드는 서버가 409로 거절한다. 사용자에게는 같은 "되돌릴 수 없어요"다.
@@ -145,12 +127,6 @@ class ApiDiscoveryRepository implements DiscoveryRepository {
       throw const DiscoveryFailure();
     }
   }
-
-  static api.SwipeTargetKind _swipeTargetKind(DiscoveryTargetKind kind) =>
-      switch (kind) {
-        DiscoveryTargetKind.creator => api.SwipeTargetKind.CREATOR,
-        DiscoveryTargetKind.store => api.SwipeTargetKind.STORE,
-      };
 
   static StoreCard _storeCard(
     api.CampaignListCardModel m,

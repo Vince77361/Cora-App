@@ -1,5 +1,3 @@
-import 'discovery_target.dart';
-
 /// 카드 위 알림의 종류. 브랜드 01과 사장님 둘러보기가 같이 쓴다.
 enum DiscoveryToastKind { pass, like, hold, match, notice }
 
@@ -10,7 +8,6 @@ class DiscoveryToast {
     required this.serial,
     this.name,
     this.collaborationId,
-    this.target,
     this.message,
   });
 
@@ -22,9 +19,6 @@ class DiscoveryToast {
 
   /// 서로 관심이 닿아 생긴 협업(`match`).
   final String? collaborationId;
-
-  /// 넘긴 대상(`pass`). `이유 남기기`가 이 대상에 이유를 남긴다.
-  final DiscoveryTarget? target;
 
   /// 안내 문구(`notice`).
   final String? message;

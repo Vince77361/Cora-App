@@ -1,7 +1,6 @@
 import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/core/theme/cora_theme.dart';
 import 'package:cora/features/discovery/presentation/widgets/like_note_sheet.dart';
-import 'package:cora/features/discovery/presentation/widgets/pass_reason_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -53,15 +52,6 @@ Future<void> _expectSheetFollowsTheme(WidgetTester tester, _Show show) async {
 
 void main() {
   setUpAll(loadAppFonts);
-
-  testWidgets('the pass reason sheet repaints when the theme flips', (
-    tester,
-  ) async {
-    await _expectSheetFollowsTheme(
-      tester,
-      (context) => showPassReasonSheet(context, onSave: (_) async {}),
-    );
-  });
 
   testWidgets('the like note sheet repaints when the theme flips', (
     tester,

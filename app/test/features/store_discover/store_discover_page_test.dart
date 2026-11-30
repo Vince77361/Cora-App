@@ -5,7 +5,6 @@ import 'package:cora/core/ui/cora_bottom_nav.dart';
 import 'package:cora/core/ui/cora_state_view.dart';
 import 'package:cora/core/ui/swipe_deck/swipe_deck.dart';
 import 'package:cora/features/discovery/domain/featured_post_ref.dart';
-import 'package:cora/features/discovery/domain/pass_reason.dart';
 import 'package:cora/features/discovery/presentation/widgets/featured_post_viewer.dart';
 import 'package:cora/features/discovery/presentation/widgets/swipe_progress_bar.dart';
 import 'package:cora/features/store_discover/domain/store_creator_card.dart';
@@ -341,29 +340,15 @@ void main() {
     expect(opened, ['/store/interests?tab=saved']);
   });
 
-  testWidgets('opens the pass-reason sheet only from the 이유 남기기 action', (
-    tester,
-  ) async {
+  testWidgets('shows the pass toast without a reason action', (tester) async {
     final repo = _two();
     await _pump(tester, repo);
 
     await _swipe(tester, '하루 한 컵 게시물 1', const Offset(-300, 0));
+
     expect(find.text('넘겼어요. 상대에게는 알리지 않아요.'), findsOneWidget);
-    expect(find.text('넘겼어요. 이유를 남길까요?'), findsNothing);
-
-    await tester.tap(find.text('이유 남기기'));
-    await tester.pumpAndSettle();
-    expect(find.text('넘겼어요. 이유를 남길까요?'), findsOneWidget);
-    expect(find.text('건너뛰기'), findsOneWidget);
-
-    await tester.tap(find.text('금액이 안 맞아요'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('이유 남기고 다음 보기'));
-    await tester.pumpAndSettle();
-
-    expect(repo.reasons.single.creatorId, 'c1');
-    expect(repo.reasons.single.reason, PassReason.fee);
-    expect(find.text('넘겼어요. 이유를 남길까요?'), findsNothing);
+    // 넘김 이유는 더 묻지 않는다(설계 3.2).
+    expect(find.text('이유 남기기'), findsNothing);
   });
 
   testWidgets('shows 오늘 추천을 모두 봤어요 with 저장한 후보 보기 when the deck ends', (

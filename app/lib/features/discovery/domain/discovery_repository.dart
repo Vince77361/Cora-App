@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
 import 'discovery_card.dart';
 import 'discovery_target.dart';
-import 'pass_reason.dart';
 
 /// 결정을 보낸 결과. [matched]이면 서로 관심이 닿아 협업 [collaborationId]가 생겼다.
 class DecisionResult {
@@ -29,9 +28,6 @@ abstract class DiscoveryRepository {
 
   /// 역할 없는 사용자의 둘러보기 카드(9A).
   Future<List<PreviewCard>> fetchPreviewCards();
-
-  /// 방금 넘긴 [target]에 이유를 남긴다. 실패하면 [DiscoveryFailure].
-  Future<void> setPassReason(DiscoveryTarget target, PassReason reason);
 
   /// 내가 오늘 한 마지막 결정을 되돌리고 그 대상을 돌려준다. 되돌릴 것이 없으면(다른 결정을 했거나
   /// 자정이 지났거나 서로 관심이 된 카드) null이다. 실패하면 [DiscoveryFailure].

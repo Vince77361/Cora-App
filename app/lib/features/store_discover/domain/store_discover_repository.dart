@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
-import '../../discovery/domain/pass_reason.dart';
 import 'store_creator_card.dart';
 
 /// 사장님의 전체 둘러보기가 서버와 주고받는 포트.
@@ -13,9 +12,6 @@ abstract class StoreDiscoverRepository {
   /// 하트(`like`)·넘김(`pass`)·저장(`hold`)을 보낸다. 사장님 하트에는 글을 붙이지 않는다.
   /// 실패하면 [StoreDiscoverFailure].
   Future<void> decide(String creatorId, SwipeOutcome outcome);
-
-  /// 방금 넘긴 [creatorId]에 이유를 남긴다. 실패하면 [StoreDiscoverFailure].
-  Future<void> setPassReason(String creatorId, PassReason reason);
 
   /// 마지막 결정을 되돌리고 그 크리에이터 id를 돌려준다. 되돌릴 것이 없거나 서로 관심이 된 카드면
   /// null이다. 실패하면 [StoreDiscoverFailure].

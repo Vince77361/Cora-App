@@ -3,7 +3,6 @@ import 'package:cora_api/api.dart' as api;
 import '../../../core/network/api_error.dart';
 import '../../../core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
 import '../../discovery/domain/featured_post_ref.dart';
-import '../../discovery/domain/pass_reason.dart';
 import '../domain/store_creator_card.dart';
 import '../domain/store_discover_repository.dart';
 
@@ -44,22 +43,6 @@ class ApiStoreDiscoverRepository implements StoreDiscoverRepository {
           ),
         );
       });
-
-  @override
-  Future<void> setPassReason(String creatorId, PassReason reason) => _guard(
-    () => _discovery.putPassReason(
-      api.PassReasonDto(
-        reason: switch (reason) {
-          PassReason.mood => api.PassReason.MOOD,
-          PassReason.region => api.PassReason.REGION,
-          PassReason.fee => api.PassReason.FEE,
-          PassReason.field => api.PassReason.FIELD,
-        },
-        targetId: creatorId,
-        targetKind: api.SwipeTargetKind.CREATOR,
-      ),
-    ),
-  );
 
   @override
   Future<String?> undoLast() => _guard(() async {

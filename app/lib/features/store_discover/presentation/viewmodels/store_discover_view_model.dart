@@ -2,8 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/async/serial_task_queue.dart';
 import '../../../../core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
-import '../../../discovery/domain/discovery_target.dart';
-import '../../../discovery/domain/pass_reason.dart';
 import '../../../discovery/domain/undo_result.dart';
 import '../../../discovery/domain/discovery_toast.dart';
 import '../../../discovery/presentation/discovery_text.dart';
@@ -121,16 +119,8 @@ class StoreDiscoverViewModel extends AsyncNotifier<StoreDiscoverState> {
     return StoreDiscoverState(total: result.total, loaded: result.cards);
   }
 
-  DiscoveryToast _toast(
-    DiscoveryToastKind kind, {
-    DiscoveryTarget? target,
-    String? message,
-  }) => DiscoveryToast(
-    kind: kind,
-    serial: ++_serial,
-    target: target,
-    message: message,
-  );
+  DiscoveryToast _toast(DiscoveryToastKind kind, {String? message}) =>
+      DiscoveryToast(kind: kind, serial: ++_serial, message: message);
 
   /// [card]에 결정을 내린다. 카드는 바로 덱에서 빠지고 알림 문구가 뜨며, 서버 저장은 순서 큐에 넣고
   /// 기다리지 않는다(덱이 저장을 기다리지 않고 다음 카드를 받게). 저장에 실패하면 그 카드를 덱 맨 앞에
@@ -140,10 +130,7 @@ class StoreDiscoverViewModel extends AsyncNotifier<StoreDiscoverState> {
     final current = state.value;
     if (current == null || current.done.contains(card.creatorId)) return;
     final toast = switch (outcome) {
-      SwipeOutcome.pass => _toast(
-        DiscoveryToastKind.pass,
-        target: DiscoveryTarget.creator(card.creatorId),
-      ),
+      SwipeOutcome.pass => _toast(DiscoveryToastKind.pass),
       SwipeOutcome.like => _toast(DiscoveryToastKind.like),
       SwipeOutcome.hold => _toast(DiscoveryToastKind.hold),
     };
@@ -193,11 +180,6 @@ class StoreDiscoverViewModel extends AsyncNotifier<StoreDiscoverState> {
           ),
     );
   }
-
-  /// 넘긴 [creatorId]에 이유를 남긴다. 실패하면 던진다.
-  Future<void> setPassReason(String creatorId, PassReason reason) => ref
-      .read(storeDiscoverRepositoryProvider)
-      .setPassReason(creatorId, reason);
 
   /// 마지막 결정을 되돌린다. 되돌린 카드는 덱 맨 앞에 다시 놓인다. 앞의 저장이 모두 끝난 뒤에 서버에
   /// 보내서 서버가 결정과 되돌리기를 사용자가 한 순서대로 받는다(서로 관심이 된 하트는 서버가 막는다).

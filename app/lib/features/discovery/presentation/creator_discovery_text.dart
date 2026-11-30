@@ -7,9 +7,10 @@ abstract final class CreatorDiscoveryTexts {
   static String badge(int position, int total) =>
       '내 원칙과 맞는 캠페인 $position / $total';
 
-  // 알림 문구와 단추(캔버스 08). 브랜드 쪽(01)과 `넘겼어요`·`하트를 보냈어요`의 상대 이름이 다르다.
-  static const passToast = '넘겼어요. 브랜드에는 알리지 않아요.';
-  static const passToastAction = '이유 남기기';
+  // 알림 문구(캔버스 08). 01과 `넘겼어요`·`하트를 보냈어요`의 상대 이름이 다르다. 넘김 알림은 단추 없이
+  // 문구만 띄운다(2026-11-30 설계 3.2).
+  // [제안] 캔버스의 `브랜드에는`을 광고주 통합(2026-11-26)에 맞춰 `광고주에게는`으로 바꿨다.
+  static const passToast = '넘겼어요. 광고주에게는 알리지 않아요.';
 
   /// 캔버스 밖: 08의 시안이 없어 01(`M19G1Heart`)의 문구에 상대 이름만 브랜드로 바꾼다. 08에서는 더 쓰지
   /// 않고 받은 제안(10)만 쓴다.

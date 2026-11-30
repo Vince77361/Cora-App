@@ -10,7 +10,6 @@ import 'package:cora/core/ui/swipe_deck/swipe_physics.dart' show SwipeOutcome;
 import 'package:cora/features/discovery/data/api_discovery_repository.dart';
 import 'package:cora/features/discovery/domain/discovery_repository.dart';
 import 'package:cora/features/discovery/domain/discovery_target.dart';
-import 'package:cora/features/discovery/domain/pass_reason.dart';
 import 'package:cora/features/discovery/presentation/pages/creator_discovery_page.dart';
 import 'package:cora/features/discovery/presentation/widgets/discovery_header.dart';
 import 'package:cora/features/discovery/presentation/widgets/discovery_swipe_card.dart';
@@ -356,9 +355,7 @@ void main() {
       expect(find.text('한그릇 라멘'), findsOneWidget);
     });
 
-    testWidgets('passing a store goes to the store pass and opens the reason', (
-      tester,
-    ) async {
+    testWidgets('shows the pass toast without a reason action', (tester) async {
       final repo = storeFirst();
       await _pump(tester, repo);
 
@@ -366,19 +363,9 @@ void main() {
 
       expect(repo.decisions.single.target, const DiscoveryTarget.store('s1'));
       expect(repo.decisions.single.outcome, SwipeOutcome.pass);
-      expect(find.text('넘겼어요. 브랜드에는 알리지 않아요.'), findsOneWidget);
-
-      // 02 시트는 가게를 넘긴 뒤에도 뜬다.
-      await tester.tap(find.text('이유 남기기'));
-      await tester.pumpAndSettle();
-      expect(find.text('넘겼어요. 이유를 남길까요?'), findsOneWidget);
-      await tester.tap(find.text('지역·방문이 어려워요'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('이유 남기고 다음 보기'));
-      await tester.pumpAndSettle();
-
-      expect(repo.reasons.single.target, const DiscoveryTarget.store('s1'));
-      expect(repo.reasons.single.reason, PassReason.region);
+      expect(find.text('넘겼어요. 광고주에게는 알리지 않아요.'), findsOneWidget);
+      // 넘김 이유는 더 묻지 않는다(설계 3.2).
+      expect(find.text('이유 남기기'), findsNothing);
     });
   });
 
@@ -469,7 +456,7 @@ void main() {
         repo.decisions.map((d) => d.outcome),
         everyElement(SwipeOutcome.pass),
       );
-      expect(find.text('넘겼어요. 브랜드에는 알리지 않아요.'), findsOneWidget);
+      expect(find.text('넘겼어요. 광고주에게는 알리지 않아요.'), findsOneWidget);
       expect(find.text('한그릇 라멘'), findsNothing);
       // 다음은 짝이 없는 셋째 가게다.
       expect(find.text('연남 비스트로'), findsOneWidget);
@@ -517,27 +504,6 @@ void main() {
         const DiscoveryTarget.store('s1'),
         const DiscoveryTarget.store('s2'),
         const DiscoveryTarget.store('s3'),
-      ]);
-    });
-
-    testWidgets('saves the reason chosen from the pair toast to both stores', (
-      tester,
-    ) async {
-      final repo = fourStores();
-      await _pump(tester, repo);
-      await tester.tap(find.bySemanticsLabel('넘기기'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('이유 남기기'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('지역·방문이 어려워요'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('이유 남기고 다음 보기'));
-      await tester.pumpAndSettle();
-
-      expect(repo.reasons.map((r) => r.target), [
-        const DiscoveryTarget.store('s1'),
-        const DiscoveryTarget.store('s2'),
       ]);
     });
 

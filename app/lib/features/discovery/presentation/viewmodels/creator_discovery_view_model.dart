@@ -10,7 +10,6 @@ import '../../domain/creator_deck_item.dart';
 import '../../domain/discovery_card.dart';
 import '../../domain/discovery_repository.dart';
 import '../../domain/discovery_target.dart';
-import '../../domain/pass_reason.dart';
 import '../../domain/undo_result.dart';
 import '../creator_discovery_text.dart';
 import '../discovery_text.dart';
@@ -28,25 +27,10 @@ enum CreatorToastKind { pass, applied, notice }
 
 /// 카드 위에 3초 뜨는 알림 문구 하나. [serial]이 바뀌면 새 알림이다(3초를 다시 센다).
 class CreatorToast {
-  const CreatorToast({
-    required this.kind,
-    required this.serial,
-    this.target,
-    this.pairTarget,
-    this.message,
-  });
+  const CreatorToast({required this.kind, required this.serial, this.message});
 
   final CreatorToastKind kind;
   final int serial;
-
-  /// 넘긴 대상(`pass`). `이유 남기기`가 이 대상에 이유를 남긴다.
-  final DiscoveryTarget? target;
-
-  /// 짝 카드를 넘겼을 때 [target] 옆의 둘째 가게(`pass`). `이유 남기기`가 둘 모두에 이유를 남긴다.
-  final DiscoveryTarget? pairTarget;
-
-  /// 이유를 남길 대상 모두.
-  List<DiscoveryTarget> get targets => [?target, ?pairTarget];
 
   /// 안내 문구(`notice`).
   final String? message;
@@ -186,18 +170,8 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
     }
   }
 
-  CreatorToast _toast(
-    CreatorToastKind kind, {
-    DiscoveryTarget? target,
-    DiscoveryTarget? pairTarget,
-    String? message,
-  }) => CreatorToast(
-    kind: kind,
-    serial: ++_serial,
-    target: target,
-    pairTarget: pairTarget,
-    message: message,
-  );
+  CreatorToast _toast(CreatorToastKind kind, {String? message}) =>
+      CreatorToast(kind: kind, serial: ++_serial, message: message);
 
   /// 가게 카드 한 장에 결정을 내린다. 카드는 바로 덱에서 빠지고, 서버 저장은 순서 큐에 넣고 기다리지
   /// 않는다(덱이 저장을 기다리지 않고 다음 카드를 받게). 저장에 실패하면 그 카드를 덱에 돌려놓고
@@ -216,7 +190,7 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
     state = AsyncData(
       current.copyWith(
         done: {...current.done, target},
-        toast: apply ? null : _toast(CreatorToastKind.pass, target: target),
+        toast: apply ? null : _toast(CreatorToastKind.pass),
         clearToast: apply,
         lastWasApply: apply,
       ),
@@ -282,11 +256,7 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
     state = AsyncData(
       current.copyWith(
         done: {...current.done, ...targets},
-        toast: _toast(
-          CreatorToastKind.pass,
-          target: pair.first.target,
-          pairTarget: pair.second.target,
-        ),
+        toast: _toast(CreatorToastKind.pass),
         lastWasApply: false,
       ),
     );
@@ -381,18 +351,6 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
         lastWasApply: true,
       ),
     );
-  }
-
-  /// 넘긴 [target]에 이유를 남긴다. 실패하면 던진다.
-  Future<void> setPassReason(DiscoveryTarget target, PassReason reason) =>
-      ref.read(discoveryRepositoryProvider).setPassReason(target, reason);
-
-  /// 넘김 [toast]의 대상 모두(짝이면 두 가게)에 같은 이유를 남긴다. 하나라도 실패하면 던진다. 이미 저장한
-  /// 쪽은 다시 눌러도 같은 값으로 덮일 뿐이다.
-  Future<void> savePassReason(CreatorToast toast, PassReason reason) async {
-    for (final target in toast.targets) {
-      await setPassReason(target, reason);
-    }
   }
 
   /// 마지막 결정을 되돌린다. 되돌린 카드는 덱 맨 앞에 다시 놓인다. 앞의 저장이 모두 끝난 뒤에 서버에

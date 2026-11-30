@@ -67,7 +67,6 @@ void _expectBackOnRolePage(WidgetTester tester, {required bool hint}) {
 /// 저장소에 쓰기나 되돌리기가 하나도 가지 않았다.
 void _expectNothingSaved(FakeDiscoveryRepository repo) {
   expect(repo.decisions, isEmpty);
-  expect(repo.reasons, isEmpty);
   expect(repo.undoCalls, 0);
 }
 

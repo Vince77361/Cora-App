@@ -3,7 +3,6 @@ import 'package:cora/features/discovery/domain/creator_deck_item.dart';
 import 'package:cora/features/discovery/domain/discovery_card.dart';
 import 'package:cora/features/discovery/domain/discovery_repository.dart';
 import 'package:cora/features/discovery/domain/discovery_target.dart';
-import 'package:cora/features/discovery/domain/pass_reason.dart';
 import 'package:cora/features/discovery/presentation/creator_discovery_text.dart';
 import 'package:cora/features/discovery/presentation/discovery_text.dart';
 import 'package:cora/features/discovery/presentation/viewmodels/creator_discovery_view_model.dart';
@@ -90,10 +89,8 @@ void main() {
       expect(state.done, {_s1, _s2});
       expect(state.deckItems, hasLength(1));
       expect(state.deckItems.single, isA<SingleCard>());
-      // 알림은 지금 넘김 문구 하나이고, 이유 남기기가 두 대상을 안다.
+      // 알림은 지금 넘김 문구 하나다.
       expect(state.toast!.kind, CreatorToastKind.pass);
-      expect(state.toast!.target, _s1);
-      expect(state.toast!.pairTarget, _s2);
       expect(state.canUndo, isTrue);
     });
 
@@ -201,33 +198,6 @@ void main() {
       expect(_state(s.container).canUndo, isTrue);
     });
 
-    test('saves the pass reason to both stores', () async {
-      final s = _setup([discoveryStore('s1'), discoveryStore('s2')]);
-      await s.container.read(creatorDiscoveryViewModelProvider.future);
-      s.vm.passPair(_pairOf(_state(s.container)));
-      await pumpEventQueue();
-      final toast = _state(s.container).toast!;
-
-      await s.vm.savePassReason(toast, PassReason.region);
-
-      expect(s.repo.reasons.map((r) => r.target), [_s1, _s2]);
-      expect(
-        s.repo.reasons.map((r) => r.reason),
-        everyElement(PassReason.region),
-      );
-    });
-
-    test('saves the pass reason to one target for a single pass', () async {
-      final s = _setup([discoveryStore('s1')]);
-      await s.container.read(creatorDiscoveryViewModelProvider.future);
-      s.vm.decide(_state(s.container).remaining.first, SwipeOutcome.pass);
-      await pumpEventQueue();
-
-      await s.vm.savePassReason(_state(s.container).toast!, PassReason.region);
-
-      expect(s.repo.reasons.map((r) => r.target), [_s1]);
-    });
-
     test('the deck follows the pairing of the original list', () async {
       final s = _setup([
         discoveryStore('s1'),
@@ -262,7 +232,6 @@ void main() {
       var state = _state(s.container);
       expect(state.done, {_s3});
       expect(state.toast?.kind, CreatorToastKind.pass);
-      expect(state.toast?.target, _s3);
       await pumpEventQueue();
       expect(s.repo.heldDecides, hasLength(1));
       expect(s.repo.decisions, isEmpty);
@@ -357,7 +326,6 @@ void main() {
         var state = _state(s.container);
         expect(state.done, {_s1, _s2});
         expect(state.toast?.kind, CreatorToastKind.pass);
-        expect(state.toast?.pairTarget, _s2);
         await pumpEventQueue();
         // 짝의 두 넘김은 차례로 간다. 첫째의 답이 오기 전에는 둘째를 보내지 않는다.
         expect(s.repo.heldDecides, hasLength(1));
