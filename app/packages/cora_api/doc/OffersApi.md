@@ -121,7 +121,7 @@ Name | Type | Description  | Notes
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **declineOffer**
-> ReceivedOfferModel declineOffer(id)
+> ReceivedOfferModel declineOffer(id, declineOfferDto)
 
 
 
@@ -137,9 +137,10 @@ import 'package:cora_api/api.dart';
 
 final api_instance = OffersApi();
 final id = id_example; // String | 
+final declineOfferDto = DeclineOfferDto(); // DeclineOfferDto | 
 
 try {
-    final result = api_instance.declineOffer(id);
+    final result = api_instance.declineOffer(id, declineOfferDto);
     print(result);
 } catch (e) {
     print('Exception when calling OffersApi->declineOffer: $e\n');
@@ -151,6 +152,7 @@ try {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
  **id** | **String**|  | 
+ **declineOfferDto** | [**DeclineOfferDto**](DeclineOfferDto.md)|  | [optional] 
 
 ### Return type
 
@@ -162,7 +164,7 @@ Name | Type | Description  | Notes
 
 ### HTTP request headers
 
- - **Content-Type**: Not defined
+ - **Content-Type**: application/json
  - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)

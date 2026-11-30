@@ -203,12 +203,20 @@ export function endKind(offer: OfferTimes, now: Date): EndKind | null {
 // (화면 "차단해서 종료"), 상대에게는 "이유 없이"(NO_REASON)로 보인다. 사유를 비워 두면 사유 없는 끝이 사장님
 // 자신의 취소뿐이라 "사유 없음 + 종료 알림"의 짝으로 차단을 알아챌 수 있었다. NO_REASON이면 저장 상태·알림·방 줄·
 // 사유가 모두 "차단한 쪽이 이유 없이 끝냄"과 같아진다(설계 R14, 2026-11-26 구현 Ruling).
-// 고른 사유(일정·조건·다른 분·이유 없이)는 지금처럼 양쪽 모두 본다.
+// 30초 되돌리기 거절(declinedAt이 있음)의 이유는 거절한 크리에이터만 본다. 사장님에게는 이유 없이(NO_REASON)로
+// 보인다(설계 3.3, 소유자 6-4). 기준이 status가 아니라 declinedAt인 것은, 받은 쪽이 협의 종료(end)로 끝낸 DECLINED도
+// 있고 그 사유는 지금처럼 양쪽이 보기 때문이다(F5).
+// 그 밖의 고른 사유(일정·조건·다른 분·이유 없이)는 지금처럼 양쪽 모두 본다.
 export function endReasonSeenBy(
-  offer: { endReason: OfferEndReason | null; endedBy: OfferParty | null },
+  offer: {
+    endReason: OfferEndReason | null;
+    endedBy: OfferParty | null;
+    declinedAt: Date | null;
+  },
   me: OfferParty,
 ): OfferEndReason | null {
   if (offer.endReason === 'BLOCKED' && offer.endedBy !== me) return 'NO_REASON';
+  if (offer.declinedAt !== null && offer.endedBy !== me) return 'NO_REASON';
   return offer.endReason;
 }
 

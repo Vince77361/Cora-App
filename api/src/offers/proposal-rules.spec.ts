@@ -310,21 +310,61 @@ describe('endReasonSeenBy', () => {
     const blocked = {
       endReason: 'BLOCKED' as const,
       endedBy: 'CREATOR' as const,
+      declinedAt: null,
     };
     expect(endReasonSeenBy(blocked, 'CREATOR')).toBe('BLOCKED');
     expect(endReasonSeenBy(blocked, 'STORE')).toBe('NO_REASON');
     expect(
-      endReasonSeenBy({ endReason: 'BLOCKED', endedBy: 'STORE' }, 'CREATOR'),
+      endReasonSeenBy(
+        { endReason: 'BLOCKED', endedBy: 'STORE', declinedAt: null },
+        'CREATOR',
+      ),
     ).toBe('NO_REASON');
   });
 
   it('shows a chosen reason to both sides as before', () => {
-    const ended = { endReason: 'SCHEDULE' as const, endedBy: 'STORE' as const };
+    const ended = {
+      endReason: 'SCHEDULE' as const,
+      endedBy: 'STORE' as const,
+      declinedAt: null,
+    };
     expect(endReasonSeenBy(ended, 'STORE')).toBe('SCHEDULE');
     expect(endReasonSeenBy(ended, 'CREATOR')).toBe('SCHEDULE');
-    expect(endReasonSeenBy({ endReason: null, endedBy: null }, 'STORE')).toBe(
-      null,
-    );
+    expect(
+      endReasonSeenBy(
+        { endReason: null, endedBy: null, declinedAt: null },
+        'STORE',
+      ),
+    ).toBe(null);
+  });
+
+  it('hides a decline reason from the store', () => {
+    const declined = {
+      endReason: 'TERMS' as const,
+      endedBy: 'CREATOR' as const,
+      declinedAt: T0,
+    };
+    expect(endReasonSeenBy(declined, 'STORE')).toBe('NO_REASON');
+  });
+
+  it('shows the creator their own decline reason', () => {
+    const declined = {
+      endReason: 'TERMS' as const,
+      endedBy: 'CREATOR' as const,
+      declinedAt: T0,
+    };
+    expect(endReasonSeenBy(declined, 'CREATOR')).toBe('TERMS');
+  });
+
+  it("still shows a receiver's end reason to both sides when nothing was declined", () => {
+    // 받은 쪽이 협의 종료(end)로 끝낸 DECLINED는 30초 거절이 아니라 declinedAt이 비어 있다.
+    const endedByReceiver = {
+      endReason: 'OTHER_PARTNER' as const,
+      endedBy: 'CREATOR' as const,
+      declinedAt: null,
+    };
+    expect(endReasonSeenBy(endedByReceiver, 'STORE')).toBe('OTHER_PARTNER');
+    expect(endReasonSeenBy(endedByReceiver, 'CREATOR')).toBe('OTHER_PARTNER');
   });
 });
 

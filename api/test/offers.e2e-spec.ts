@@ -1850,6 +1850,109 @@ describe('offers', () => {
       });
     });
 
+    // 거절 이유(설계 3.3): 크리에이터 본인의 제안함에는 고른 이유가 남고, 사장님에게는 이유 없이(NO_REASON)로 보인다.
+    describe('decline reasons', () => {
+      const endedRow = async (headers: Record<string, string>) =>
+        (
+          (
+            await request(server)
+              .get('/offers/proposals?tab=ended')
+              .set(headers)
+              .expect(200)
+          ).body as { offerId: string; endReason: string | null }[]
+        ).find((row) => row.offerId === offerId);
+      const detail = async (headers: Record<string, string>) =>
+        (
+          (
+            await request(server)
+              .get(`/offers/${offerId}`)
+              .set(headers)
+              .expect(200)
+          ).body as { endReason: string | null }
+        ).endReason;
+
+      it("declines with a chosen reason and keeps it for the creator's proposal box", async () => {
+        await post(authB, `/offers/${offerId}/decline`, {
+          reason: 'SCHEDULE',
+        }).expect(200);
+        expect(await offerRow(offerId)).toMatchObject({
+          status: 'DECLINED',
+          endReason: 'SCHEDULE',
+          endedBy: 'CREATOR',
+          declinedAt: T0,
+        });
+        // 30초가 지나 거절이 확정돼야 제안함의 끝난 탭에 온다.
+        clock.advance(30 * SECOND);
+        expect(await endedRow(authB)).toMatchObject({ endReason: 'SCHEDULE' });
+        expect(await detail(authB)).toBe('SCHEDULE');
+      });
+
+      it('shows the store NO_REASON for a declined offer', async () => {
+        await post(authB, `/offers/${offerId}/decline`, {
+          reason: 'TERMS',
+        }).expect(200);
+        clock.advance(30 * SECOND);
+        expect(await endedRow(auth)).toMatchObject({ endReason: 'NO_REASON' });
+        expect(await detail(auth)).toBe('NO_REASON');
+        expect((await offerRow(offerId)).endReason).toBe('TERMS');
+      });
+
+      it('declines without a body as NO_REASON', async () => {
+        await request(server)
+          .post(`/offers/${offerId}/decline`)
+          .set(authB)
+          .expect(200);
+        expect(await offerRow(offerId)).toMatchObject({
+          status: 'DECLINED',
+          endReason: 'NO_REASON',
+          endedBy: 'CREATOR',
+        });
+      });
+
+      // 생성 클라이언트는 이유가 없으면 JSON 형식의 빈 본문을, 모델만 넘기면 reason: null을 보낸다.
+      it("declines the generated client's empty body and null reason as NO_REASON", async () => {
+        await request(server)
+          .post(`/offers/${offerId}/decline`)
+          .set(authB)
+          .set('Content-Type', 'application/json')
+          .expect(200);
+        expect((await offerRow(offerId)).endReason).toBe('NO_REASON');
+        await post(authB, `/offers/${offerId}/undo-decline`).expect(200);
+        await post(authB, `/offers/${offerId}/decline`, {
+          reason: null,
+        }).expect(200);
+        expect(await offerRow(offerId)).toMatchObject({
+          status: 'DECLINED',
+          endReason: 'NO_REASON',
+        });
+      });
+
+      it('rejects BLOCKED as a decline reason with 400', async () => {
+        const res = await post(authB, `/offers/${offerId}/decline`, {
+          reason: 'BLOCKED',
+        }).expect(400);
+        expect(codeOf(res)).toBe('VALIDATION_FAILED');
+        expect(await offerRow(offerId)).toMatchObject({
+          status: 'SENT',
+          endReason: null,
+          declinedAt: null,
+        });
+      });
+
+      it('clears the reason when the decline is undone', async () => {
+        await post(authB, `/offers/${offerId}/decline`, {
+          reason: 'OTHER_PARTNER',
+        }).expect(200);
+        await post(authB, `/offers/${offerId}/undo-decline`).expect(200);
+        expect(await offerRow(offerId)).toMatchObject({
+          status: 'SENT',
+          endReason: null,
+          endedBy: null,
+          declinedAt: null,
+        });
+      });
+    });
+
     it('lets the store cancel only an offer whose latest version it wrote', async () => {
       await propose(authB, offerId).expect(201);
       const res = await post(auth, `/offers/${offerId}/cancel`).expect(409);

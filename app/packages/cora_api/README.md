@@ -231,6 +231,7 @@ Class | Method | HTTP request | Description
  - [CreatorSummaryModel](doc//CreatorSummaryModel.md)
  - [DecisionResultModel](doc//DecisionResultModel.md)
  - [DecisionTargetKind](doc//DecisionTargetKind.md)
+ - [DeclineOfferDto](doc//DeclineOfferDto.md)
  - [DeliveryConfirmedBy](doc//DeliveryConfirmedBy.md)
  - [DeliveryDisputeReason](doc//DeliveryDisputeReason.md)
  - [DeliveryStatus](doc//DeliveryStatus.md)

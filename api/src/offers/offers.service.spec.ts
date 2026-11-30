@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
-import { Collaboration, Store, UserRole } from '@prisma/client';
+import { Collaboration, OfferEndReason, Store, UserRole } from '@prisma/client';
 import { ApplicationsService } from '../applications/applications.service';
 import { AppError } from '../common/errors/app-error';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
@@ -167,12 +167,17 @@ class FakeOffersRepository extends OffersRepository {
     await alongWith?.(null as never);
     return true;
   }
-  decline(id: string, creatorId: string, now: Date) {
+  decline(id: string, creatorId: string, now: Date, reason: OfferEndReason) {
     const row = this.rows.find((r) => r.id === id);
     if (row?.creatorId !== creatorId || row.status !== 'SENT') {
       return Promise.resolve(false);
     }
-    Object.assign(row, { status: 'DECLINED', declinedAt: now });
+    Object.assign(row, {
+      status: 'DECLINED',
+      declinedAt: now,
+      endReason: reason,
+      endedBy: 'CREATOR',
+    });
     return Promise.resolve(true);
   }
   undoDecline(id: string, creatorId: string) {
@@ -180,7 +185,12 @@ class FakeOffersRepository extends OffersRepository {
     if (row?.creatorId !== creatorId || row.status !== 'DECLINED') {
       return Promise.resolve(false);
     }
-    Object.assign(row, { status: 'SENT', declinedAt: null });
+    Object.assign(row, {
+      status: 'SENT',
+      declinedAt: null,
+      endReason: null,
+      endedBy: null,
+    });
     return Promise.resolve(true);
   }
   async cancel(
@@ -793,7 +803,7 @@ describe('OffersService', () => {
     });
 
     it('does not notify the owner when the offer is declined', async () => {
-      await service.decline(CREATOR, id);
+      await service.decline(CREATOR, id, 'NO_REASON');
       expect(push.sent).toEqual([]);
     });
 
@@ -1011,7 +1021,7 @@ describe('OffersService', () => {
     });
 
     it('maps a refused undo to 409 CONFLICT', async () => {
-      await service.decline(CREATOR, id);
+      await service.decline(CREATOR, id, 'NO_REASON');
       clock.advance(30 * 1000);
       await expect(service.undoDecline(CREATOR, id)).rejects.toBeInstanceOf(
         AppError,
@@ -1117,7 +1127,7 @@ describe('OffersService', () => {
     });
 
     it('schedules the decline notice 30 seconds after the decline', async () => {
-      await service.decline(CREATOR, id);
+      await service.decline(CREATOR, id, 'NO_REASON');
       expect(pendingExceptExpiry()).toMatchObject([
         {
           name: 'decline-notice',
@@ -1129,13 +1139,13 @@ describe('OffersService', () => {
     });
 
     it('cancels the decline notice on undo and schedules it again on a new decline', async () => {
-      await service.decline(CREATOR, id);
+      await service.decline(CREATOR, id, 'NO_REASON');
       clock.advance(10 * SECOND);
       await service.undoDecline(CREATOR, id);
       expect(pendingExceptExpiry()).toEqual([]);
 
       clock.advance(10 * SECOND);
-      await service.decline(CREATOR, id);
+      await service.decline(CREATOR, id, 'NO_REASON');
       expect(pendingExceptExpiry()).toMatchObject([
         {
           jobKey: `decline:${id}:${clock.now().getTime()}`,
@@ -1149,7 +1159,9 @@ describe('OffersService', () => {
       const warn = jest
         .spyOn(Logger.prototype, 'warn')
         .mockImplementation(() => undefined);
-      await expect(service.decline(CREATOR, id)).resolves.toMatchObject({
+      await expect(
+        service.decline(CREATOR, id, 'NO_REASON'),
+      ).resolves.toMatchObject({
         view: 'DECLINED',
       });
       expect(warn).toHaveBeenCalled();
@@ -1157,7 +1169,7 @@ describe('OffersService', () => {
     });
 
     it('notifies the owner 30 seconds after a decline', async () => {
-      await service.decline(CREATOR, id);
+      await service.decline(CREATOR, id, 'NO_REASON');
       clock.advance(30 * SECOND);
       await service.sendDeclineNotice(id, T0);
       expect(push.sent).toEqual([
@@ -1180,14 +1192,14 @@ describe('OffersService', () => {
       const linked = repo.rows.find((r) => r.id === id);
       Object.assign(linked as OfferRow, { applicationId: 'app-1' });
       repo.appStatus.set('app-1', 'OFFERED');
-      await service.decline(CREATOR, id);
+      await service.decline(CREATOR, id, 'NO_REASON');
       clock.advance(30 * SECOND);
       await service.sendDeclineNotice(id, T0);
       expect(applications.closed).toEqual(['app-1']);
     });
 
     it('does not notify when the decline was undone', async () => {
-      await service.decline(CREATOR, id);
+      await service.decline(CREATOR, id, 'NO_REASON');
       await service.undoDecline(CREATOR, id);
       clock.advance(30 * SECOND);
       await service.sendDeclineNotice(id, T0);
@@ -1195,11 +1207,11 @@ describe('OffersService', () => {
     });
 
     it('does not notify while the undo window of the current decline is still open', async () => {
-      await service.decline(CREATOR, id);
+      await service.decline(CREATOR, id, 'NO_REASON');
       clock.advance(10 * SECOND);
       await service.undoDecline(CREATOR, id);
       clock.advance(10 * SECOND);
-      await service.decline(CREATOR, id);
+      await service.decline(CREATOR, id, 'NO_REASON');
       // 처음 거절의 30초 뒤에 오래된 작업이 돌아도, 지금 거절의 30초는 끝나지 않았다.
       clock.advance(15 * SECOND);
       await service.sendDeclineNotice(id, T0);
@@ -1207,11 +1219,11 @@ describe('OffersService', () => {
     });
 
     it('skips a job of an earlier decline even after the current decline is final', async () => {
-      await service.decline(CREATOR, id);
+      await service.decline(CREATOR, id, 'NO_REASON');
       clock.advance(10 * SECOND);
       await service.undoDecline(CREATOR, id);
       clock.advance(10 * SECOND);
-      await service.decline(CREATOR, id);
+      await service.decline(CREATOR, id, 'NO_REASON');
       clock.advance(30 * SECOND);
       await service.sendDeclineNotice(id, T0);
       expect(push.sent).toEqual([]);
@@ -1223,7 +1235,7 @@ describe('OffersService', () => {
       jobs.registry.register('decline-notice', (p) =>
         new DeclineNoticeHandler(service).run(p),
       );
-      await service.decline(CREATOR, id);
+      await service.decline(CREATOR, id, 'NO_REASON');
       clock.advance(10 * SECOND);
       jest.spyOn(jobs, 'cancel').mockRejectedValueOnce(new Error('redis'));
       const warn = jest
@@ -1232,7 +1244,7 @@ describe('OffersService', () => {
       await service.undoDecline(CREATOR, id);
       warn.mockRestore();
       clock.advance(10 * SECOND);
-      await service.decline(CREATOR, id);
+      await service.decline(CREATOR, id, 'NO_REASON');
       // 취소가 실패해 첫 작업이 남았어도, 키가 달라 두 번째 작업이 막히지 않고 둘 다 올라가 있다.
       expect(pendingExceptExpiry().map((j) => j.runAt)).toEqual([
         new Date(T0.getTime() + 30 * SECOND),
@@ -1255,7 +1267,7 @@ describe('OffersService', () => {
     });
 
     it('sends the decline notice with the same dedupe key when run twice', async () => {
-      await service.decline(CREATOR, id);
+      await service.decline(CREATOR, id, 'NO_REASON');
       clock.advance(30 * SECOND);
       await service.sendDeclineNotice(id, T0);
       await service.sendDeclineNotice(id, T0);
@@ -1266,7 +1278,7 @@ describe('OffersService', () => {
     });
 
     it('lets a failing notification fail the decline notice so the queue retries', async () => {
-      await service.decline(CREATOR, id);
+      await service.decline(CREATOR, id, 'NO_REASON');
       clock.advance(30 * SECOND);
       push.fail = true;
       await expect(service.sendDeclineNotice(id, T0)).rejects.toThrow(

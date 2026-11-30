@@ -1852,6 +1852,18 @@
         ],
         "type": "string"
       },
+      "DeclineOfferDto": {
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OfferEndReason"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
       "DeliveryConfirmedBy": {
         "description": "확인한 쪽. COMMISSIONER: 사장님, AUTO: 기한이 지나 자동 확인, OPERATOR: 운영팀. 확인 전이면 null.",
         "enum": [
@@ -9034,6 +9046,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclineOfferDto"
+              }
+            }
+          },
+          "required": false
+        },
         "responses": {
           "200": {
             "content": {

@@ -32,7 +32,7 @@ void main() {
 
     //
     //
-    //Future<ReceivedOfferModel> declineOffer(String id) async
+    //Future<ReceivedOfferModel> declineOffer(String id, { DeclineOfferDto declineOfferDto }) async
     test('test declineOffer', () async {
       // TODO
     });

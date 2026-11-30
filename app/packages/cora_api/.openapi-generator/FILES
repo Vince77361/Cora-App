@@ -69,6 +69,7 @@ doc/CreatorSummaryModel.md
 doc/CreatorsApi.md
 doc/DecisionResultModel.md
 doc/DecisionTargetKind.md
+doc/DeclineOfferDto.md
 doc/DeliveryApi.md
 doc/DeliveryConfirmedBy.md
 doc/DeliveryDisputeReason.md
@@ -360,6 +361,7 @@ lib/model/creator_series_model.dart
 lib/model/creator_summary_model.dart
 lib/model/decision_result_model.dart
 lib/model/decision_target_kind.dart
+lib/model/decline_offer_dto.dart
 lib/model/delivery_confirmed_by.dart
 lib/model/delivery_dispute_reason.dart
 lib/model/delivery_status.dart
@@ -595,6 +597,7 @@ test/creator_summary_model_test.dart
 test/creators_api_test.dart
 test/decision_result_model_test.dart
 test/decision_target_kind_test.dart
+test/decline_offer_dto_test.dart
 test/delivery_api_test.dart
 test/delivery_confirmed_by_test.dart
 test/delivery_dispute_reason_test.dart

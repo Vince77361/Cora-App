@@ -121,6 +121,7 @@ part 'model/creator_series_model.dart';
 part 'model/creator_summary_model.dart';
 part 'model/decision_result_model.dart';
 part 'model/decision_target_kind.dart';
+part 'model/decline_offer_dto.dart';
 part 'model/delivery_confirmed_by.dart';
 part 'model/delivery_dispute_reason.dart';
 part 'model/delivery_status.dart';

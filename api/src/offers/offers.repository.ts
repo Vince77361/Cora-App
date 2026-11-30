@@ -400,7 +400,12 @@ export class OffersRepository {
     );
   }
 
-  async decline(id: string, creatorId: string, now: Date): Promise<boolean> {
+  async decline(
+    id: string,
+    creatorId: string,
+    now: Date,
+    reason: OfferEndReason,
+  ): Promise<boolean> {
     const { count } = await this.prisma.offer.updateMany({
       where: {
         id,
@@ -415,7 +420,7 @@ export class OffersRepository {
         status: 'DECLINED',
         declinedAt: now,
         respondedAt: now,
-        endReason: 'NO_REASON',
+        endReason: reason,
         endedBy: 'CREATOR',
       },
     });

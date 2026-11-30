@@ -157,21 +157,24 @@ class OffersApi {
   /// Parameters:
   ///
   /// * [String] id (required):
+  ///
+  /// * [DeclineOfferDto] declineOfferDto:
   Future<Response> declineOfferWithHttpInfo(
     String id, {
+    DeclineOfferDto? declineOfferDto,
     Future<void>? abortTrigger,
   }) async {
     // ignore: prefer_const_declarations
     final path = r'/offers/{id}/decline'.replaceAll('{id}', id);
 
     // ignore: prefer_final_locals
-    Object? postBody;
+    Object? postBody = declineOfferDto;
 
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
 
-    const contentTypes = <String>[];
+    const contentTypes = <String>['application/json'];
 
     return apiClient.invokeAPI(
       path,
@@ -190,12 +193,16 @@ class OffersApi {
   /// Parameters:
   ///
   /// * [String] id (required):
+  ///
+  /// * [DeclineOfferDto] declineOfferDto:
   Future<ReceivedOfferModel?> declineOffer(
     String id, {
+    DeclineOfferDto? declineOfferDto,
     Future<void>? abortTrigger,
   }) async {
     final response = await declineOfferWithHttpInfo(
       id,
+      declineOfferDto: declineOfferDto,
       abortTrigger: abortTrigger,
     );
     if (response.statusCode >= HttpStatus.badRequest) {

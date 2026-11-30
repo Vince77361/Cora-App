@@ -136,7 +136,7 @@ describe('OffersRepository', () => {
   it('refuses a response from someone who is not the recipient', async () => {
     const offer = (await repo.create(base()))!;
     expect(await repo.accept(offer.id, OWNER, 1, T0, at(3 * DAY))).toBe(false);
-    expect(await repo.decline(offer.id, OWNER, T0)).toBe(false);
+    expect(await repo.decline(offer.id, OWNER, T0, 'NO_REASON')).toBe(false);
     expect(await statusOf(offer.id)).toBe('SENT');
   });
 
@@ -144,14 +144,14 @@ describe('OffersRepository', () => {
     const offer = (await repo.create(base()))!;
     const results = await Promise.all([
       repo.accept(offer.id, CREATOR, 1, T0, at(3 * DAY)),
-      repo.decline(offer.id, CREATOR, T0),
+      repo.decline(offer.id, CREATOR, T0, 'NO_REASON'),
     ]);
     expect(results.filter(Boolean)).toHaveLength(1);
   });
 
   it('undoes a decline only inside the 30 second window', async () => {
     const offer = (await repo.create(base()))!;
-    await repo.decline(offer.id, CREATOR, T0);
+    await repo.decline(offer.id, CREATOR, T0, 'NO_REASON');
     expect(
       await repo.undoDecline(offer.id, CREATOR, OWNER, at(30 * SECOND)),
     ).toBe(false);
@@ -165,7 +165,7 @@ describe('OffersRepository', () => {
 
   it('refuses an undo once the two users have blocked each other', async () => {
     const offer = (await repo.create(base()))!;
-    await repo.decline(offer.id, CREATOR, T0);
+    await repo.decline(offer.id, CREATOR, T0, 'NO_REASON');
     await prisma.block.create({
       data: { blockerId: CREATOR, blockedId: OWNER },
     });
@@ -177,7 +177,7 @@ describe('OffersRepository', () => {
 
   it('refuses an undo that would collide with a newer open offer', async () => {
     const first = (await repo.create(base()))!;
-    await repo.decline(first.id, CREATOR, T0);
+    await repo.decline(first.id, CREATOR, T0, 'NO_REASON');
     // 이 저장소는 되돌리기 중인 거절을 열린 것으로 보지 않는 직접 삽입 경로(서비스 밖)도 막아야 한다.
     await createOffer(prisma, {
       storeId,
@@ -226,7 +226,7 @@ describe('OffersRepository', () => {
 
   it('finds open offers including an undoable decline', async () => {
     const offer = (await repo.create(base()))!;
-    await repo.decline(offer.id, CREATOR, T0);
+    await repo.decline(offer.id, CREATOR, T0, 'NO_REASON');
     expect(await repo.findOpen(storeId, CREATOR, at(29 * SECOND))).toHaveLength(
       1,
     );
@@ -354,9 +354,13 @@ describe('OffersRepository', () => {
     it('declines only on the creator turn and stores NO_REASON', async () => {
       const offer = (await repo.create(base()))!;
       await repo.propose(proposal(offer.id));
-      expect(await repo.decline(offer.id, CREATOR, at(DAY))).toBe(false);
+      expect(await repo.decline(offer.id, CREATOR, at(DAY), 'NO_REASON')).toBe(
+        false,
+      );
       const other = (await repo.create({ ...base(), storeId: otherStoreId }))!;
-      expect(await repo.decline(other.id, CREATOR, at(DAY))).toBe(true);
+      expect(await repo.decline(other.id, CREATOR, at(DAY), 'NO_REASON')).toBe(
+        true,
+      );
       expect(await offerOf(other.id)).toMatchObject({
         endReason: 'NO_REASON',
         endedBy: 'CREATOR',

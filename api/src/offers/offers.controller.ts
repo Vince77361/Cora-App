@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -18,6 +19,7 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import type { AuthUser } from '../auth/current-user.decorator';
 import { AcceptOfferDto } from './dto/accept-offer.dto';
 import { EndedOfferModel } from './dto/ended-offer.model';
+import { DeclineOfferDto } from './dto/decline-offer.dto';
 import { EndOfferDto } from './dto/end-offer.dto';
 import { MarkSeenDto } from './dto/mark-seen.dto';
 import { OfferConversationModel } from './dto/offer-conversation.model';
@@ -138,12 +140,15 @@ export class OffersController {
   @Post('offers/:id/decline')
   @HttpCode(200)
   @ApiOperation({ operationId: 'declineOffer' })
+  // 본문은 없어도 된다(설계 3.3): 이유 없이 부르는 옛 앱이 그대로 되고, 생성 클라이언트도 이유를 선택 인자로 받는다.
+  @ApiBody({ type: DeclineOfferDto, required: false })
   @ApiOkResponse({ type: ReceivedOfferModel })
   decline(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
+    @Body() dto: DeclineOfferDto,
   ): Promise<ReceivedOfferModel> {
-    return this.offers.decline(user.userId, id);
+    return this.offers.decline(user.userId, id, dto.reason ?? 'NO_REASON');
   }
 
   @Post('offers/:id/conversation')

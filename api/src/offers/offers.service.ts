@@ -957,7 +957,12 @@ export class OffersService {
 
   // 거절은 누르는 즉시 저장한다. 연결된 지원과 제안 단계 방은 30초가 지나 확정된 뒤(거절 알림 작업, 목록을 읽을 때) 닫는다:
   // 되돌릴 수 있는 동안은 사장님에게 거절이 보이지 않아야 해서 방도 그동안 열어 둔다.
-  async decline(userId: string, id: string): Promise<ReceivedOfferModel> {
+  // 고른 이유는 end_reason에 그대로 담는다(F4). 사장님에게는 제안함이 NO_REASON으로 감춘다(endReasonSeenBy).
+  async decline(
+    userId: string,
+    id: string,
+    reason: OfferEndReason,
+  ): Promise<ReceivedOfferModel> {
     await this.assertRole(userId, 'CREATOR', '크리에이터 계정만 쓸 수 있어요.');
     const row = await this.requireReceived(userId, id);
     const now = this.clock.now();
@@ -970,7 +975,7 @@ export class OffersService {
     // 30초 되돌리기 거절은 받은 쪽(크리에이터가 답할 차례)만 쓴다. 내가 쓴 판본의 제안은 종료로 끝낸다.
     if (row.turn !== 'CREATOR') throw this.notYourTurn();
     const card = await this.requireCard(row.storeId);
-    if (!(await this.offers.decline(row.id, userId, now))) {
+    if (!(await this.offers.decline(row.id, userId, now, reason))) {
       await this.settleLatest(row.id, now);
       throw this.alreadyHandled();
     }
