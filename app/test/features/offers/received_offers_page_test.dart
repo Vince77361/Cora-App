@@ -3,6 +3,7 @@ import 'package:cora/core/ui/cora_state_view.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/offers/domain/offer_view.dart';
 import 'package:cora/features/offers/domain/received_offers_repository.dart';
+import 'package:cora/features/proposals/domain/proposal.dart' show EndReason;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_clock.dart';
@@ -27,6 +28,14 @@ Future<void> _openInbox(
   await tester.tap(find.text('협업'));
   await tester.pumpAndSettle();
   expect(currentPath(tester), AppRoutes.creatorOffers);
+}
+
+/// `거절`을 누르고 이유 시트에서 [reason]을 고른다. 이유를 따지지 않는 시험은 `이유 없이 거절`로 거절한다.
+Future<void> _decline(WidgetTester tester, {String reason = '이유 없이 거절'}) async {
+  await tester.tap(find.text('거절'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(reason));
+  await tester.pumpAndSettle();
 }
 
 FakeReceivedOffersRepository _twoOffers() => FakeReceivedOffersRepository(
@@ -78,8 +87,7 @@ void main() {
       final offers = _twoOffers();
       await _openInbox(tester, offers: offers);
 
-      await tester.tap(find.text('거절'));
-      await tester.pumpAndSettle();
+      await _decline(tester);
 
       expect(offers.declined, ['o1']);
       expect(find.text('거절했어요.'), findsOneWidget);
@@ -102,8 +110,7 @@ void main() {
     ) async {
       await _openInbox(tester, offers: _twoOffers());
 
-      await tester.tap(find.text('거절'));
-      await tester.pumpAndSettle();
+      await _decline(tester);
       expect(find.text('거절했어요.'), findsOneWidget);
 
       // 주입한 되돌리기 시간이 지나면 다음 카드가 나온다.
@@ -128,8 +135,7 @@ void main() {
     ) async {
       await _openInbox(tester, offers: _twoOffers());
 
-      await tester.tap(find.text('거절'));
-      await tester.pumpAndSettle();
+      await _decline(tester);
       await tester.tap(find.text('다음 오퍼 보기'));
       await tester.pumpAndSettle();
 
@@ -162,8 +168,7 @@ void main() {
       expect(offers.seen, [(id: 'o1', version: 1)]);
 
       // 거절해 되돌리기 칸이 보이는 동안은 카드가 없다. 되돌리면 같은 판본이라 다시 알리지 않는다.
-      await tester.tap(find.text('거절'));
-      await tester.pumpAndSettle();
+      await _decline(tester);
       await tester.tap(find.text('되돌리기'));
       await tester.pumpAndSettle();
       expect(offers.seen, [(id: 'o1', version: 1)]);
@@ -355,8 +360,7 @@ void main() {
       final offers = _twoOffers()..failAnswer = true;
       await _openInbox(tester, offers: offers);
 
-      await tester.tap(find.text('거절'));
-      await tester.pumpAndSettle();
+      await _decline(tester);
 
       expect(find.text('처리하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
       expect(find.text('릴스 1편을\n부탁했어요'), findsOneWidget);
@@ -382,6 +386,87 @@ void main() {
       await tester.pump(_undoWindow);
       await tester.pumpAndSettle();
       expect(find.text('달빛 베이커리, 성수동'), findsOneWidget);
+    });
+  });
+
+  group('decline reason sheet', () {
+    testWidgets('opens the decline reason sheet when tapping 거절', (
+      tester,
+    ) async {
+      final offers = _twoOffers();
+      await _openInbox(tester, offers: offers);
+
+      await tester.tap(find.text('거절'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('오퍼를 거절할까요?'), findsOneWidget);
+      expect(find.text('이유는 선택이에요. 광고주에게는 보이지 않아요.'), findsOneWidget);
+      expect(find.text('일정이 맞지 않아요'), findsOneWidget);
+      expect(find.text('조건이 맞지 않아요'), findsOneWidget);
+      expect(find.text('다른 분과 진행해요'), findsOneWidget);
+      expect(find.text('이유 없이 거절'), findsOneWidget);
+      // 제안 종료 시트의 문구는 보이지 않는다(거절은 되돌릴 수 있다).
+      expect(find.text('이유 없이 종료'), findsNothing);
+      expect(find.textContaining('되돌릴 수 없어요'), findsNothing);
+      // 시트를 연 것만으로는 거절하지 않는다.
+      expect(offers.declined, isEmpty);
+    });
+
+    testWidgets('declines with the chosen reason', (tester) async {
+      final offers = _twoOffers();
+      await _openInbox(tester, offers: offers);
+
+      await _decline(tester, reason: '일정이 맞지 않아요');
+
+      expect(offers.declined, ['o1']);
+      expect(offers.declinedReasons, [EndReason.schedule]);
+      expect(find.text('오퍼를 거절할까요?'), findsNothing);
+      expect(find.text('거절했어요.'), findsOneWidget);
+    });
+
+    testWidgets('declines with noReason from 이유 없이 거절', (tester) async {
+      final offers = _twoOffers();
+      await _openInbox(tester, offers: offers);
+
+      await _decline(tester);
+
+      expect(offers.declined, ['o1']);
+      expect(offers.declinedReasons, [EndReason.noReason]);
+    });
+
+    testWidgets('does not decline when the sheet is dismissed', (tester) async {
+      final offers = _twoOffers();
+      await _openInbox(tester, offers: offers);
+
+      await tester.tap(find.text('거절'));
+      await tester.pumpAndSettle();
+      // 시트 밖(화면 맨 위)을 눌러 닫는다.
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      expect(find.text('오퍼를 거절할까요?'), findsNothing);
+      expect(offers.declined, isEmpty);
+      expect(find.text('거절했어요.'), findsNothing);
+      expect(find.text('릴스 1편을\n부탁했어요'), findsOneWidget);
+      expect(find.text('새 오퍼 2'), findsOneWidget);
+    });
+
+    testWidgets('keeps the 30-second undo after declining', (tester) async {
+      final offers = _twoOffers();
+      await _openInbox(tester, offers: offers);
+
+      await _decline(tester, reason: '조건이 맞지 않아요');
+      expect(find.text('거절했어요.'), findsOneWidget);
+      expect(find.text('가게에는 정중한 거절 알림만 가요. 다음 오퍼를 보여드릴게요.'), findsOneWidget);
+
+      // 되돌리기 시간(시험에서는 짧게 주입) 안에는 되돌릴 수 있다.
+      await tester.pump(_undoWindow - const Duration(seconds: 1));
+      await tester.tap(find.text('되돌리기'));
+      await tester.pumpAndSettle();
+
+      expect(offers.declinedReasons, [EndReason.terms]);
+      expect(offers.undone, ['o1']);
+      expect(find.text('릴스 1편을\n부탁했어요'), findsOneWidget);
     });
   });
 
@@ -418,7 +503,12 @@ void main() {
       await _openInbox(tester, offers: _twoOffers(), smallPhoneLargeText: true);
       expect(tester.takeException(), isNull);
 
+      // 거절 이유 시트도 넘치지 않는다.
       await tester.tap(find.text('거절'));
+      await tester.pumpAndSettle();
+      expect(find.text('오퍼를 거절할까요?'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('이유 없이 거절'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 

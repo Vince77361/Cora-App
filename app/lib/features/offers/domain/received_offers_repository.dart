@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../proposals/domain/proposal.dart' show EndReason;
 import 'received_offer.dart';
 
 /// 크리에이터가 받은 오퍼를 읽고 답하는 포트.
@@ -10,8 +11,9 @@ abstract class ReceivedOffersRepository {
   /// [version]은 화면이 보고 있는 판본 번호다. 최신이 아니면 서버가 409 STALE_VERSION으로 거절한다.
   Future<void> accept(String id, int version);
 
-  /// 거절은 누르는 즉시 서버에 저장된다. 30초 안에는 [undoDecline]으로 되돌린다.
-  Future<void> decline(String id);
+  /// 거절은 이유를 고르는 즉시 서버에 저장된다. 30초 안에는 [undoDecline]으로 되돌린다. [reason]은 서버가
+  /// 광고주에게 보이지 않게 감춘다(제안함의 내 끝난 줄에서만 보인다). 거절은 협의 종료와 같은 사유 넷을 쓴다.
+  Future<void> decline(String id, EndReason reason);
   Future<void> undoDecline(String id);
 
   /// 카드에 오퍼의 최신 판본 [version]이 보였다고 알린다("상대가 봤어요"). 서버는 차례인 쪽의 최신 판본일 때만

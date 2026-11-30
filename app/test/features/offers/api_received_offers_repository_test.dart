@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:cora/features/offers/data/api_received_offers_repository.dart';
 import 'package:cora/features/offers/domain/received_offers_repository.dart';
+import 'package:cora/features/proposals/domain/proposal.dart' show EndReason;
 import 'package:cora_api/api.dart' as api;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -26,6 +27,26 @@ void main() {
     expect(request.method, 'POST');
     expect(request.url.path, '/offers/o1/seen');
     expect(jsonDecode(request.body), {'version': 2});
+  });
+
+  test('sends the reason to the server', () async {
+    const wire = {
+      EndReason.schedule: 'SCHEDULE',
+      EndReason.terms: 'TERMS',
+      EndReason.otherPartner: 'OTHER_PARTNER',
+      EndReason.noReason: 'NO_REASON',
+    };
+    for (final MapEntry(key: reason, value: code) in wire.entries) {
+      final fake = FakeHttpClient()..statusCode = 204;
+
+      // 응답 본문은 이 테스트가 보는 것이 아니라서 읽지 못해도 요청만 확인한다.
+      await _repo(fake).decline('o1', reason).catchError((_) {});
+
+      final request = fake.requests.single as http.Request;
+      expect(request.method, 'POST');
+      expect(request.url.path, '/offers/o1/decline');
+      expect(jsonDecode(request.body), {'reason': code});
+    }
   });
 
   test('sends the version number when accepting', () async {

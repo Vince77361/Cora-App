@@ -2,6 +2,7 @@ import 'package:cora_api/api.dart' as api;
 
 import '../../../core/network/api_error.dart';
 import '../../offer_terms/data/offer_terms_from_wire.dart';
+import '../../proposals/domain/proposal.dart' show EndReason;
 import '../../store_browse/data/api_store_browse_repository.dart'
     show summaryFromWire;
 import '../domain/offer_view.dart';
@@ -31,7 +32,12 @@ class ApiReceivedOffersRepository implements ReceivedOffersRepository {
   );
 
   @override
-  Future<void> decline(String id) => _guard(() => _offers.declineOffer(id));
+  Future<void> decline(String id, EndReason reason) => _guard(
+    () => _offers.declineOffer(
+      id,
+      declineOfferDto: api.DeclineOfferDto(reason: _reasonToWire(reason)),
+    ),
+  );
 
   @override
   Future<void> undoDecline(String id) =>
@@ -58,6 +64,15 @@ class ApiReceivedOffersRepository implements ReceivedOffersRepository {
       );
     }
   }
+
+  /// 이유 없이 거절해도 `NO_REASON`을 그대로 보낸다(서버는 이유가 없으면 같은 값으로 본다). 앱의 [EndReason]에
+  /// 없는 `BLOCKED`는 서버가 거절 이유로 받지 않으므로 보낼 길이 없다.
+  static api.OfferEndReason _reasonToWire(EndReason r) => switch (r) {
+    EndReason.schedule => api.OfferEndReason.SCHEDULE,
+    EndReason.terms => api.OfferEndReason.TERMS,
+    EndReason.otherPartner => api.OfferEndReason.OTHER_PARTNER,
+    EndReason.noReason => api.OfferEndReason.NO_REASON,
+  };
 
   static ReceivedOffer _fromModel(api.ReceivedOfferModel m) => ReceivedOffer(
     id: m.id,

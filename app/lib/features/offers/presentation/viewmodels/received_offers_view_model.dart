@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../collaboration/presentation/viewmodels/collaboration_list_view_model.dart';
+import '../../../proposals/domain/proposal.dart' show EndReason;
 import '../../domain/offer_view.dart';
 import '../../domain/received_offer.dart';
 import '../../domain/received_offers_repository.dart';
@@ -175,8 +176,9 @@ class ReceivedOffersViewModel extends AsyncNotifier<ReceivedOffersState> {
     state = AsyncData(s.copyWith(tab: tab, clearNotice: true));
   }
 
-  Future<void> decline() => _answer((repo, offer) async {
-    await repo.decline(offer.id);
+  /// 이유 시트에서 [reason]을 고른 뒤에만 부른다(시트를 닫으면 거절하지 않는다).
+  Future<void> decline(EndReason reason) => _answer((repo, offer) async {
+    await repo.decline(offer.id, reason);
     return (ReceivedOffersState s) {
       final declined = offer.copyWith(
         view: OfferView.declined,

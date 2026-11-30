@@ -2,6 +2,7 @@ import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/offers/domain/offer_view.dart';
 import 'package:cora/features/offers/domain/received_offer.dart';
 import 'package:cora/features/offers/domain/received_offers_repository.dart';
+import 'package:cora/features/proposals/domain/proposal.dart' show EndReason;
 
 import '../store_browse/fake_store_browse_repository.dart';
 
@@ -67,6 +68,9 @@ class FakeReceivedOffersRepository implements ReceivedOffersRepository {
   /// [accepted]와 같은 순서로, 수락에 실려 온 판본 번호.
   final List<int> acceptedVersions = [];
   final List<String> declined = [];
+
+  /// [declined]와 같은 순서로, 거절에 실려 온 이유.
+  final List<EndReason> declinedReasons = [];
   final List<String> undone = [];
 
   /// [markSeen]이 받은 (오퍼, 판본). 실패한 호출도 남긴다.
@@ -108,9 +112,10 @@ class FakeReceivedOffersRepository implements ReceivedOffersRepository {
   }
 
   @override
-  Future<void> decline(String id) async {
+  Future<void> decline(String id, EndReason reason) async {
     _check();
     declined.add(id);
+    declinedReasons.add(reason);
     _replace(
       id,
       _find(id).copyWith(view: OfferView.declined, canUndoDecline: true),

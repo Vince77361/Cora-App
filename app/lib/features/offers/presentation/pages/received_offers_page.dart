@@ -20,6 +20,7 @@ import '../../../collaboration/presentation/viewmodels/collaboration_list_view_m
 import '../../../offer_terms/presentation/offer_terms_text.dart';
 import '../../../proposals/domain/offer_version.dart' show ProposalParty;
 import '../../../proposals/presentation/viewmodels/proposals_view_model.dart';
+import '../../../proposals/presentation/widgets/end_reason_sheet.dart';
 import '../../../store_browse/presentation/widgets/creator_bottom_nav.dart';
 import '../../../store_browse/presentation/widgets/photo_overlays.dart';
 import '../../domain/received_offer.dart';
@@ -39,6 +40,11 @@ class ReceivedOffersPage extends ConsumerWidget {
   static const accept = '수락하기';
   static const needsInstagram = '인스타그램을 연동하면 수락할 수 있어요';
   static const connectInstagram = '연동하기';
+  // [제안] 거절 이유 시트(설계 3.3, F7). 캔버스에 없는 시트라 제목·설명·넷째 선택지를 새로 썼다. 앞의 세
+  // 선택지는 협의 종료와 같은 `endReasonLabel`이다.
+  static const declineSheetTitle = '오퍼를 거절할까요?';
+  static const declineSheetDescription = '이유는 선택이에요. 광고주에게는 보이지 않아요.';
+  static const declineWithoutReason = '이유 없이 거절';
   static const declinedTitle = '거절했어요.';
   static const declinedBody = '가게에는 정중한 거절 알림만 가요. 다음 오퍼를 보여드릴게요.';
   static const undo = '되돌리기';
@@ -222,6 +228,19 @@ class _NewTab extends StatelessWidget {
   final ReceivedOffersState state;
   final ReceivedOffersViewModel vm;
 
+  /// `거절`: 먼저 이유 시트를 열고, 고른 이유로 거절한다. 시트 밖을 눌러 닫으면 거절하지 않는다(F7). 거절 뒤에
+  /// 묻지 않는 것은 30초 되돌리기 칸과 겹치지 않게 하려서다.
+  Future<void> _declineWithReason(BuildContext context) async {
+    final reason = await showEndReasonSheet(
+      context,
+      title: ReceivedOffersPage.declineSheetTitle,
+      description: ReceivedOffersPage.declineSheetDescription,
+      noReasonLabel: ReceivedOffersPage.declineWithoutReason,
+    );
+    if (reason == null || !context.mounted) return;
+    await vm.decline(reason);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -285,7 +304,7 @@ class _NewTab extends StatelessWidget {
       body = _OfferCard(
         offer: current,
         busy: state.busy,
-        onDecline: vm.decline,
+        onDecline: () => _declineWithReason(context),
         onAccept: vm.accept,
         onConnect: () async {
           await context.push(AppRoutes.creatorInstagram);
