@@ -59,6 +59,8 @@ function offer(over: Partial<RoomOffer> = {}): RoomOffer {
     closedAt: null,
     seenVersion: null,
     seenAt: null,
+    kind: 'STANDARD',
+    bidAmount: null,
     createdAt: T0,
     updatedAt: T0,
     deletedAt: null,
