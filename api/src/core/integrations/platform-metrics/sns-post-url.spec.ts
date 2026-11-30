@@ -1,4 +1,4 @@
-import { isAcceptedLink } from '../../../settlements/link-rules';
+import { isAcceptedLink } from '../../../money/settlements/link-rules';
 import { canReadByApi, SNS_PLATFORMS } from './sns-platform';
 import { parseSnsPostUrl } from './sns-post-url';
 

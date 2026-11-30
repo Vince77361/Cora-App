@@ -1,5 +1,8 @@
 import { DEV_ACCOUNTS } from '../../seed/lib/dev-accounts';
-import { assertBalanced, balances } from '../../src/ledger/ledger-postings';
+import {
+  assertBalanced,
+  balances,
+} from '../../src/money/ledger/ledger-postings';
 import { runMockSeed } from '../../seed/lib/mock-seed';
 import { PrismaMockSeedDb } from '../../seed/lib/mock-seed-db';
 import { FakeClock } from '../support/fake-clock';

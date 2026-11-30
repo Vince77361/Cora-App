@@ -4,10 +4,10 @@ import { CollaborationsModule } from '../collab/collaborations/collaborations.mo
 import { ConversationsModule } from '../collab/conversations/conversations.module';
 import { JobsModule } from '../core/jobs/jobs.module';
 import { KeepModule } from '../collab/keep/keep.module';
-import { LedgerModule } from '../ledger/ledger.module';
-import { PaymentsModule } from '../payments/payments.module';
+import { LedgerModule } from '../money/ledger/ledger.module';
+import { PaymentsModule } from '../money/payments/payments.module';
 import { SafetyModule } from '../collab/safety/safety.module';
-import { SettlementsModule } from '../settlements/settlements.module';
+import { SettlementsModule } from '../money/settlements/settlements.module';
 import { OpsRepository } from './ops.repository';
 import { OpsRunner } from './ops.runner';
 import { OpsService } from './ops.service';

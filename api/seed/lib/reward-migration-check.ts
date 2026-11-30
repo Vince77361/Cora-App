@@ -1,4 +1,4 @@
-import { settleReward } from '../../src/settlements/settlement-math';
+import { settleReward } from '../../src/money/settlements/settlement-math';
 import {
   maxCashBurden,
   readTerms,

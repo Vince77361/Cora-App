@@ -1,10 +1,10 @@
-import { LedgerRepository } from '../../src/ledger/ledger.repository';
-import { LedgerService } from '../../src/ledger/ledger.service';
+import { LedgerRepository } from '../../src/money/ledger/ledger.repository';
+import { LedgerService } from '../../src/money/ledger/ledger.service';
 import {
   postingsForFullRefund,
   postingsForPaymentApproved,
   postingsForSettlement,
-} from '../../src/ledger/ledger-postings';
+} from '../../src/money/ledger/ledger-postings';
 import { prisma } from './setup-db';
 
 const OWNER = '66666666-6666-4666-8666-666666666661';

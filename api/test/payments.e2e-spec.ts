@@ -12,7 +12,7 @@ import { Clock } from '../src/core/common/clock';
 import { FakePaymentAdapter } from '../src/core/integrations/payment/fake-payment.adapter';
 import { OperatorAlertPort } from '../src/core/integrations/operator-alert/operator-alert.port';
 import { PaymentPort } from '../src/core/integrations/payment/payment.port';
-import { assertBalanced } from '../src/ledger/ledger-postings';
+import { assertBalanced } from '../src/money/ledger/ledger-postings';
 import { PushPort } from '../src/core/integrations/push/push.port';
 import { JobHandlerRegistry } from '../src/core/jobs/job-handler-registry';
 import { JobScheduler } from '../src/core/jobs/job-scheduler';

@@ -14,14 +14,14 @@ import { FakePaymentAdapter } from '../src/core/integrations/payment/fake-paymen
 import { PaymentPort } from '../src/core/integrations/payment/payment.port';
 import { FakePayoutAdapter } from '../src/core/integrations/payout/fake-payout.adapter';
 import { PayoutPort } from '../src/core/integrations/payout/payout.port';
-import { assertBalanced } from '../src/ledger/ledger-postings';
-import { PayoutAccountsService } from '../src/payout-accounts/payout-accounts.service';
+import { assertBalanced } from '../src/money/ledger/ledger-postings';
+import { PayoutAccountsService } from '../src/money/payout-accounts/payout-accounts.service';
 import { NotificationsService } from '../src/core/notifications/notifications.service';
-import { DeliveriesService } from '../src/settlements/deliveries.service';
-import { RefundsService } from '../src/settlements/refunds.service';
-import { SettlementsRepository } from '../src/settlements/settlements.repository';
-import { SettlementsService } from '../src/settlements/settlements.service';
-import { ViewReportService } from '../src/settlements/view-report.service';
+import { DeliveriesService } from '../src/money/settlements/deliveries.service';
+import { RefundsService } from '../src/money/settlements/refunds.service';
+import { SettlementsRepository } from '../src/money/settlements/settlements.repository';
+import { SettlementsService } from '../src/money/settlements/settlements.service';
+import { ViewReportService } from '../src/money/settlements/view-report.service';
 import { OperatorAlertPort } from '../src/core/integrations/operator-alert/operator-alert.port';
 import {
   ViewCountPort,

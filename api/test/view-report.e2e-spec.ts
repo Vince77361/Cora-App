@@ -13,11 +13,11 @@ import { FakePayoutAdapter } from '../src/core/integrations/payout/fake-payout.a
 import { PayoutPort } from '../src/core/integrations/payout/payout.port';
 import { PushPort } from '../src/core/integrations/push/push.port';
 import { JobScheduler } from '../src/core/jobs/job-scheduler';
-import { assertBalanced } from '../src/ledger/ledger-postings';
+import { assertBalanced } from '../src/money/ledger/ledger-postings';
 import { OpsRunner } from '../src/ops/ops.runner';
-import { SettlementsService } from '../src/settlements/settlements.service';
-import { SettlementFinishService } from '../src/settlements/settlement-finish.service';
-import { ViewReportService } from '../src/settlements/view-report.service';
+import { SettlementsService } from '../src/money/settlements/settlements.service';
+import { SettlementFinishService } from '../src/money/settlements/settlement-finish.service';
+import { ViewReportService } from '../src/money/settlements/view-report.service';
 import { createOffer } from './helpers/create-offer';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';

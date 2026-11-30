@@ -16,8 +16,8 @@ import { OperatorAlertPort } from '../../core/integrations/operator-alert/operat
 import { JobScheduler } from '../../core/jobs/job-scheduler';
 import { NotificationsService } from '../../core/notifications/notifications.service';
 import { OffersService } from '../offers/offers.service';
-import { haltedNoticeKey, haltJobKeys } from '../../settlements/job-keys';
-import { SettlementsRepository } from '../../settlements/settlements.repository';
+import { haltedNoticeKey, haltJobKeys } from '../../money/settlements/job-keys';
+import { SettlementsRepository } from '../../money/settlements/settlements.repository';
 import { CreateReportDto, REPORT_DETAIL_MAX } from './dto/create-report.dto';
 import { ReportCreatedModel } from './dto/report-created.model';
 import { SafetyRepository } from './safety.repository';

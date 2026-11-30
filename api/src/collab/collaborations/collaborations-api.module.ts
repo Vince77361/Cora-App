@@ -4,12 +4,12 @@ import { IntegrationsModule } from '../../core/integrations/integrations.module'
 import { JobHandlerRegistry } from '../../core/jobs/job-handler-registry';
 import { JobsModule } from '../../core/jobs/jobs.module';
 import { KeepModule } from '../keep/keep.module';
-import { LedgerModule } from '../../ledger/ledger.module';
+import { LedgerModule } from '../../money/ledger/ledger.module';
 import { NotificationsModule } from '../../core/notifications/notifications.module';
 import { OffersModule } from '../offers/offers.module';
-import { PaymentsModule } from '../../payments/payments.module';
-import { PayoutAccountsModule } from '../../payout-accounts/payout-accounts.module';
-import { SettlementsModule } from '../../settlements/settlements.module';
+import { PaymentsModule } from '../../money/payments/payments.module';
+import { PayoutAccountsModule } from '../../money/payout-accounts/payout-accounts.module';
+import { SettlementsModule } from '../../money/settlements/settlements.module';
 import { StoresModule } from '../../accounts/stores/stores.module';
 import { DeliveryController } from './delivery.controller';
 import { CancelRequestsRepository } from './cancel-requests.repository';

@@ -20,21 +20,21 @@ import { KeepModule } from './collab/keep/keep.module';
 import { NotificationsModule } from './core/notifications/notifications.module';
 import { OffersModule } from './collab/offers/offers.module';
 import { OpsModule } from './ops/ops.module';
-import { PaymentsDevModule } from './payments/payments-dev.module';
-import { PaymentsModule } from './payments/payments.module';
-import { PayoutAccountsModule } from './payout-accounts/payout-accounts.module';
+import { PaymentsDevModule } from './money/payments/payments-dev.module';
+import { PaymentsModule } from './money/payments/payments.module';
+import { PayoutAccountsModule } from './money/payout-accounts/payout-accounts.module';
 import { PrinciplesModule } from './accounts/principles/principles.module';
 import { RecommendationsModule } from './matching/recommendations/recommendations.module';
 import { RetrospectivesModule } from './collab/retrospectives/retrospectives.module';
 import { PrismaModule } from './core/prisma/prisma.module';
 import { RealtimeModule } from './core/realtime/realtime.module';
 import { SafetyModule } from './collab/safety/safety.module';
-import { SettlementsModule } from './settlements/settlements.module';
+import { SettlementsModule } from './money/settlements/settlements.module';
 import { StoreInsightsModule } from './matching/store-insights/store-insights.module';
 import { StoresModule } from './accounts/stores/stores.module';
 import { UploadsModule } from './core/uploads/uploads.module';
 import { UsersModule } from './accounts/users/users.module';
-import { WalletModule } from './wallet/wallet.module';
+import { WalletModule } from './money/wallet/wallet.module';
 
 @Module({
   imports: [

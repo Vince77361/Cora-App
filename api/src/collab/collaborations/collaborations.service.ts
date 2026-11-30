@@ -9,15 +9,15 @@ import { AppError } from '../../core/common/errors/app-error';
 import { CreatorsService } from '../../accounts/creators/creators.service';
 import { JobRunContext, JobScheduler } from '../../core/jobs/job-scheduler';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
-import { postingsForFullRefund } from '../../ledger/ledger-postings';
-import { LedgerService } from '../../ledger/ledger.service';
+import { postingsForFullRefund } from '../../money/ledger/ledger-postings';
+import { LedgerService } from '../../money/ledger/ledger.service';
 import { NotificationsService } from '../../core/notifications/notifications.service';
 import { OffersService } from '../offers/offers.service';
-import { PaymentsService } from '../../payments/payments.service';
-import { PayoutAccountsService } from '../../payout-accounts/payout-accounts.service';
-import { DeliveriesService } from '../../settlements/deliveries.service';
-import { RefundsService } from '../../settlements/refunds.service';
-import { SettlementsRepository } from '../../settlements/settlements.repository';
+import { PaymentsService } from '../../money/payments/payments.service';
+import { PayoutAccountsService } from '../../money/payout-accounts/payout-accounts.service';
+import { DeliveriesService } from '../../money/settlements/deliveries.service';
+import { RefundsService } from '../../money/settlements/refunds.service';
+import { SettlementsRepository } from '../../money/settlements/settlements.repository';
 import { StoresService } from '../../accounts/stores/stores.service';
 import {
   hasViewPay,

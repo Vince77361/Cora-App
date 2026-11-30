@@ -19,9 +19,9 @@ import { CollaborationEndingsService } from '../collab/keep/collaboration-ending
 import {
   postingsForFullRefund,
   postingsForPaymentApproved,
-} from '../ledger/ledger-postings';
-import { LedgerService } from '../ledger/ledger.service';
-import { PaymentsService } from '../payments/payments.service';
+} from '../money/ledger/ledger-postings';
+import { LedgerService } from '../money/ledger/ledger.service';
+import { PaymentsService } from '../money/payments/payments.service';
 import { SafetyService } from '../collab/safety/safety.service';
 import {
   forcePayoutKey,
@@ -36,19 +36,19 @@ import {
   settleJobKey,
   snapshotJobKey,
   VIEW_COUNT_HALT_REASON,
-} from '../settlements/job-keys';
+} from '../money/settlements/job-keys';
 import {
   measurementDaysOf,
   measurementStageOf,
-} from '../settlements/measurement';
-import { PayoutsService } from '../settlements/payouts.service';
-import { RefundsService } from '../settlements/refunds.service';
-import { rewardOf } from '../settlements/settlement-reward';
-import { SettlementsRepository } from '../settlements/settlements.repository';
-import { DeliveriesService } from '../settlements/deliveries.service';
-import { settlesOnDeliveryConfirm } from '../settlements/delivery-rules';
-import { SettlementsService } from '../settlements/settlements.service';
-import { ViewReportService } from '../settlements/view-report.service';
+} from '../money/settlements/measurement';
+import { PayoutsService } from '../money/settlements/payouts.service';
+import { RefundsService } from '../money/settlements/refunds.service';
+import { rewardOf } from '../money/settlements/settlement-reward';
+import { SettlementsRepository } from '../money/settlements/settlements.repository';
+import { DeliveriesService } from '../money/settlements/deliveries.service';
+import { settlesOnDeliveryConfirm } from '../money/settlements/delivery-rules';
+import { SettlementsService } from '../money/settlements/settlements.service';
+import { ViewReportService } from '../money/settlements/view-report.service';
 import { hasViewPay } from '../accounts/stores/reward-terms';
 import {
   IssuedSetupCode,

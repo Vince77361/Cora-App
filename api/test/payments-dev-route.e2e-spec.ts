@@ -15,8 +15,8 @@ import {
   DevPaymentEnv,
   devPaymentRoutesEnabled,
   PaymentsDevModule,
-} from '../src/payments/payments-dev.module';
-import { PaymentsModule } from '../src/payments/payments.module';
+} from '../src/money/payments/payments-dev.module';
+import { PaymentsModule } from '../src/money/payments/payments.module';
 import { PrismaModule } from '../src/core/prisma/prisma.module';
 import { setupApp } from '../src/app.setup';
 import { httpOf } from './helpers/create-test-app';

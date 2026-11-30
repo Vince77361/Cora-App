@@ -3,15 +3,15 @@ import { CollaborationsRepository } from '../../src/collab/collaborations/collab
 import { Clock } from '../../src/core/common/clock';
 import { KeepRepository } from '../../src/collab/keep/keep.repository';
 import { CollaborationEndingsService } from '../../src/collab/keep/collaboration-endings.service';
-import { LedgerRepository } from '../../src/ledger/ledger.repository';
-import { LedgerService } from '../../src/ledger/ledger.service';
-import { postingsForPaymentApproved } from '../../src/ledger/ledger-postings';
-import { DeliveriesRepository } from '../../src/settlements/deliveries.repository';
-import { DeliveriesService } from '../../src/settlements/deliveries.service';
-import { PayoutsService } from '../../src/settlements/payouts.service';
-import { RefundsService } from '../../src/settlements/refunds.service';
-import { SettlementsRepository } from '../../src/settlements/settlements.repository';
-import { SettlementsService } from '../../src/settlements/settlements.service';
+import { LedgerRepository } from '../../src/money/ledger/ledger.repository';
+import { LedgerService } from '../../src/money/ledger/ledger.service';
+import { postingsForPaymentApproved } from '../../src/money/ledger/ledger-postings';
+import { DeliveriesRepository } from '../../src/money/settlements/deliveries.repository';
+import { DeliveriesService } from '../../src/money/settlements/deliveries.service';
+import { PayoutsService } from '../../src/money/settlements/payouts.service';
+import { RefundsService } from '../../src/money/settlements/refunds.service';
+import { SettlementsRepository } from '../../src/money/settlements/settlements.repository';
+import { SettlementsService } from '../../src/money/settlements/settlements.service';
 import { createOffer } from '../helpers/create-offer';
 import { prisma } from './setup-db';
 

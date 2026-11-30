@@ -8,15 +8,15 @@ import { StoragePort } from '../../src/core/integrations/storage/storage.port';
 import {
   postingsForPaymentApproved,
   postingsForSettlement,
-} from '../../src/ledger/ledger-postings';
-import { nextPayday } from '../../src/settlements/payday';
-import { deliveryConfirmDueAt } from '../../src/settlements/delivery-rules';
-import { SNAPSHOT_DAYS } from '../../src/settlements/job-keys';
+} from '../../src/money/ledger/ledger-postings';
+import { nextPayday } from '../../src/money/settlements/payday';
+import { deliveryConfirmDueAt } from '../../src/money/settlements/delivery-rules';
+import { SNAPSHOT_DAYS } from '../../src/money/settlements/job-keys';
 import {
   feeFor,
   multiplierTenthsOf,
   settleReward,
-} from '../../src/settlements/settlement-math';
+} from '../../src/money/settlements/settlement-math';
 import {
   buildTerms,
   copyOfTerms,

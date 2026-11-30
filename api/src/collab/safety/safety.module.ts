@@ -5,7 +5,7 @@ import { IntegrationsModule } from '../../core/integrations/integrations.module'
 import { JobsModule } from '../../core/jobs/jobs.module';
 import { NotificationsModule } from '../../core/notifications/notifications.module';
 import { OffersModule } from '../offers/offers.module';
-import { SettlementsModule } from '../../settlements/settlements.module';
+import { SettlementsModule } from '../../money/settlements/settlements.module';
 import { BlocksController } from './blocks.controller';
 import { ReportsController } from './reports.controller';
 import { SafetyRepository } from './safety.repository';

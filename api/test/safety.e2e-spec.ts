@@ -9,7 +9,7 @@ import { JobScheduler } from '../src/core/jobs/job-scheduler';
 import { OffersService } from '../src/collab/offers/offers.service';
 import { OpsRunner } from '../src/ops/ops.runner';
 import { RealtimePublisher } from '../src/core/realtime/realtime-publisher';
-import { settleJobKey } from '../src/settlements/job-keys';
+import { settleJobKey } from '../src/money/settlements/job-keys';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { createOffer } from './helpers/create-offer';
 import { flushMessages } from './helpers/flush-messages';

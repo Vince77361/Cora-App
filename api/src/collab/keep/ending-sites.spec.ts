@@ -49,12 +49,12 @@ describe('collaboration ending sites', () => {
     expect(found).toEqual([
       'collab/collaborations/collaborations.service.ts',
       'collab/offers/offers.service.ts',
+      'money/settlements/deadlines.service.ts',
+      'money/settlements/deliveries.service.ts',
+      'money/settlements/settlements.service.ts',
+      'money/settlements/submissions.service.ts',
+      'money/settlements/view-report.service.ts',
       'ops/ops.service.ts',
-      'settlements/deadlines.service.ts',
-      'settlements/deliveries.service.ts',
-      'settlements/settlements.service.ts',
-      'settlements/submissions.service.ts',
-      'settlements/view-report.service.ts',
     ]);
   });
 
@@ -93,8 +93,8 @@ describe('collaboration ending sites, per call', () => {
 // 그 단계를 부르는 호출이 사라지면 마무리가 조용히 빠지므로 호출 자체를 본다.
 describe('settlement hand-off after an ending', () => {
   const DELEGATES: Record<string, RegExp> = {
-    'settlements/settlements.service.ts': /finisher\.finish(Brand|Of)?\(/,
-    'settlements/view-report.service.ts': /finisher\.finishOf\(/,
+    'money/settlements/settlements.service.ts': /finisher\.finish(Brand|Of)?\(/,
+    'money/settlements/view-report.service.ts': /finisher\.finishOf\(/,
   };
 
   it('keeps the calls that hand a settlement over to the finish step', () => {

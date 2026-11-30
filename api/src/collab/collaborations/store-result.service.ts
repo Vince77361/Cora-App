@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AppError } from '../../core/common/errors/app-error';
 import { CreatorsService } from '../../accounts/creators/creators.service';
-import { SettlementsRepository } from '../../settlements/settlements.repository';
+import { SettlementsRepository } from '../../money/settlements/settlements.repository';
 import { hasViewPay, readTerms } from '../../accounts/stores/reward-terms';
 import { CollaborationsRepository } from './collaborations.repository';
 import { StoreResultModel } from './dto/store-result.model';

@@ -4,8 +4,8 @@ import {
   SettlementMethod,
   TransferStatus,
 } from '@prisma/client';
-import { measurementStageOf } from '../../settlements/measurement';
-import { settleReward } from '../../settlements/settlement-math';
+import { measurementStageOf } from '../../money/settlements/measurement';
+import { settleReward } from '../../money/settlements/settlement-math';
 import { RewardTerms } from '../../accounts/stores/reward-terms';
 import { COLLABORATION_DONE_STAGES } from './collaboration-stage';
 

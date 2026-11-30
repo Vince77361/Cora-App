@@ -1,4 +1,4 @@
-import { SettlementsRepository } from '../../src/settlements/settlements.repository';
+import { SettlementsRepository } from '../../src/money/settlements/settlements.repository';
 import { prisma } from './setup-db';
 
 const OWNER = '99999999-9999-4999-8999-999999999991';

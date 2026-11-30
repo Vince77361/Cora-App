@@ -5,7 +5,7 @@ import { setupApp } from './app.setup';
 import { loadEnv } from './core/config/env';
 import { assertNoFakesInProduction } from './core/integrations/assert-no-fakes';
 import { assertWorkerOnInProduction } from './core/jobs/assert-worker';
-import { deliveryStartupWarnings } from './settlements/delivery-startup';
+import { deliveryStartupWarnings } from './money/settlements/delivery-startup';
 import { RedisIoAdapter } from './core/realtime/redis-io.adapter';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;

@@ -5,7 +5,7 @@ import { Clock } from '../core/common/clock';
 import { AppError } from '../core/common/errors/app-error';
 import { parseOpsArgs } from '../ops/ops-args';
 import { OpsRunner } from '../ops/ops.runner';
-import { DELIVERY_DISPUTED_HALT_REASON } from '../settlements/job-keys';
+import { DELIVERY_DISPUTED_HALT_REASON } from '../money/settlements/job-keys';
 import {
   AdminReadRepository,
   AuditRecord,

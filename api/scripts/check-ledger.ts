@@ -1,6 +1,6 @@
 import { config } from 'dotenv';
-import { LedgerRepository } from '../src/ledger/ledger.repository';
-import { LedgerService } from '../src/ledger/ledger.service';
+import { LedgerRepository } from '../src/money/ledger/ledger.repository';
+import { LedgerService } from '../src/money/ledger/ledger.service';
 import { PrismaService } from '../src/core/prisma/prisma.service';
 import { assertCheckLedgerTarget } from '../seed/lib/check-ledger-target';
 import { readDevProjectRef } from '../seed/lib/dev-target';

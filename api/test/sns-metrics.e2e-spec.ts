@@ -5,7 +5,7 @@ import request from 'supertest';
 import { Clock } from '../src/core/common/clock';
 import { SecretBox } from '../src/core/common/crypto/secret-box';
 import { JobScheduler } from '../src/core/jobs/job-scheduler';
-import { SettlementsService } from '../src/settlements/settlements.service';
+import { SettlementsService } from '../src/money/settlements/settlements.service';
 import { SnsReadFailedError } from '../src/matching/sns-metrics/view-read-errors';
 import { SNS_SECRET_BOX } from '../src/matching/sns-metrics/sns-secret-box';
 import { createTestApp, httpOf } from './helpers/create-test-app';

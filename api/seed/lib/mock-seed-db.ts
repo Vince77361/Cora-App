@@ -9,11 +9,11 @@ import type {
   SourceLinkKind,
   UsageRights,
 } from '@prisma/client';
-import type { Posting } from '../../src/ledger/ledger-postings';
+import type { Posting } from '../../src/money/ledger/ledger-postings';
 import {
   settlePayoutKey,
   settleRefundKey,
-} from '../../src/settlements/job-keys';
+} from '../../src/money/settlements/job-keys';
 
 export interface MockCreatorProfileData {
   displayName: string;

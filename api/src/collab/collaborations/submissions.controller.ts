@@ -2,7 +2,7 @@ import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { CurrentUser } from '../../core/auth/current-user.decorator';
 import type { AuthUser } from '../../core/auth/current-user.decorator';
-import { SubmissionsService } from '../../settlements/submissions.service';
+import { SubmissionsService } from '../../money/settlements/submissions.service';
 import { CollaborationsService } from './collaborations.service';
 import { CollaborationModel } from './dto/collaboration.model';
 import { SubmitContentDto } from './dto/submit-content.dto';

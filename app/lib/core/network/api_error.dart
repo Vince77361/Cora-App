@@ -36,7 +36,7 @@ abstract final class ApiErrorCode {
   };
 }
 
-/// 서버가 `details.reason`에 담는 이유 표지(`api/src/payments/payments.service.ts`의 `PAYMENT_IN_PROGRESS_REASON`).
+/// 서버가 `details.reason`에 담는 이유 표지(`api/src/money/payments/payments.service.ts`의 `PAYMENT_IN_PROGRESS_REASON`).
 abstract final class ApiErrorReason {
   static const paymentInProgress = 'PAYMENT_IN_PROGRESS';
 }
