@@ -24,6 +24,7 @@ import '../../../proposals/presentation/viewmodels/proposals_view_model.dart';
 import '../../../proposals/presentation/widgets/end_reason_sheet.dart';
 import '../../../store_browse/presentation/widgets/creator_bottom_nav.dart';
 import '../../../store_browse/presentation/widgets/photo_overlays.dart';
+import '../../domain/offer_kind.dart';
 import '../../domain/received_offer.dart';
 import '../received_offers_text.dart';
 import '../viewmodels/received_offers_view_model.dart';
@@ -514,8 +515,11 @@ class _OfferCard extends ConsumerWidget {
             Positioned(
               left: 14,
               top: 14,
+              // 입찰은 도착한 때 대신 답할 기한을 말한다(설계 5.5).
               child: PhotoChip(
-                '${ReceivedOffersPage.badge} · ${arrivedAgo(offer.receivedAt, now)}',
+                offer.kind == OfferKind.bid
+                    ? bidBadge(offer.respondDueAt, now)
+                    : '${ReceivedOffersPage.badge} · ${arrivedAgo(offer.receivedAt, now)}',
               ),
             ),
             Positioned(

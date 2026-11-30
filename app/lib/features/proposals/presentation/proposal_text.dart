@@ -1,12 +1,19 @@
 import '../../../core/time/kst.dart';
 import '../../offer_terms/presentation/offer_terms_text.dart';
+import '../../offers/domain/offer_kind.dart';
 import '../domain/proposal.dart';
 
 // 제안함(F3)과 제안 상세의 문구를 만드는 순수 함수들.
 
 /// 줄 둘째 줄. 내 차례와 대기는 `판본 2 · 카드뉴스 1편`에 상대가 쓴 판본이면 `역제안 · `을, 대기에는 남은 기한과
 /// 상대가 봤으면 ` · 상대가 봤어요`를 붙이고, 끝난 제안은 어떻게 끝났는지를 말한다.
-String rowSubtitle(ProposalRow row) => _offerSubtitle(row);
+/// 빠른 입찰이면 맨 앞에 `빠른 입찰 · `을 붙인다(설계 5.5).
+String rowSubtitle(ProposalRow row) => row.kind == OfferKind.bid
+    ? '$bidRowPrefix${_offerSubtitle(row)}'
+    : _offerSubtitle(row);
+
+/// 설계 5.5 [제안]: 제안함 줄의 입찰 머리.
+const bidRowPrefix = '빠른 입찰 · ';
 
 /// 설계 2026-11-25 6장 [제안]: 보낸 쪽이 보는 읽음 표시.
 const seenMark = '상대가 봤어요';

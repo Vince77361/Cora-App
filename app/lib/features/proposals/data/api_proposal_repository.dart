@@ -3,6 +3,7 @@ import 'package:cora_api/api.dart' as api;
 import '../../../core/network/api_error.dart';
 import '../../offer_terms/data/offer_terms_from_wire.dart';
 import '../../offer_terms/domain/offer_terms.dart';
+import '../../offers/domain/offer_kind.dart';
 import '../../offers/domain/offer_view.dart';
 import '../domain/offer_version.dart';
 import '../domain/proposal.dart';
@@ -120,6 +121,7 @@ class ApiProposalRepository implements ProposalRepository {
     endedByMyBlock: m.endReason == api.OfferEndReason.BLOCKED,
     collaborationId: m.collaborationId,
     seenByCounterpart: m.seenByCounterpart,
+    kind: _kind(m.kind),
   );
 
   static ProposalDetail _detail(api.ProposalDetailModel m) => ProposalDetail(
@@ -151,7 +153,11 @@ class ApiProposalRepository implements ProposalRepository {
     endedByMyBlock: m.endReason == api.OfferEndReason.BLOCKED,
     collaborationId: m.collaborationId,
     seenAt: m.seenByCounterpart ? m.seenAt : null,
+    kind: _kind(m.kind),
   );
+
+  static OfferKind _kind(api.OfferKind k) =>
+      k == api.OfferKind.BID ? OfferKind.bid : OfferKind.standard;
 
   static OfferVersion _version(api.OfferVersionModel m) => OfferVersion(
     number: m.number,

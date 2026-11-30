@@ -1,5 +1,6 @@
 import '../../offer_terms/domain/offer_terms.dart';
 import '../../store_browse/domain/store_summary.dart';
+import 'offer_kind.dart';
 import 'offer_view.dart';
 
 /// 크리에이터가 받은 오퍼 하나. 조건은 보낸 때의 사본이라 가게의 기본 조건이 바뀌어도 그대로다.
@@ -11,6 +12,8 @@ class ReceivedOffer {
     required this.view,
     required this.receivedAt,
     required this.version,
+    required this.respondDueAt,
+    this.kind = OfferKind.standard,
     this.storeIntro,
     this.bestShootingTime,
     this.canUndoDecline = false,
@@ -28,6 +31,12 @@ class ReceivedOffer {
 
   /// 지금 보고 있는 판본의 번호. 수락은 이 번호와 함께 보내, 그사이 새 판본이 나왔으면 서버가 거절한다.
   final int version;
+
+  /// 빠른 입찰이면 [OfferKind.bid]다. 카드 표지가 `빠른 입찰 · …`로 바뀐다.
+  final OfferKind kind;
+
+  /// 답해야 하는 기한. 입찰 카드의 표지가 남은 날을 센다.
+  final DateTime respondDueAt;
 
   /// 방금 거절해 30초 안에 되돌릴 수 있다.
   final bool canUndoDecline;
@@ -49,6 +58,8 @@ class ReceivedOffer {
         view: view ?? this.view,
         receivedAt: receivedAt,
         version: version,
+        kind: kind,
+        respondDueAt: respondDueAt,
         canUndoDecline: canUndoDecline ?? this.canUndoDecline,
         needsInstagram: needsInstagram,
         myTurn: myTurn,

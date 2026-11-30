@@ -529,6 +529,20 @@ class _Loaded extends ConsumerWidget {
       ];
     }
     final instagramGate = !store && detail.needsInstagram;
+    final endButton = CoraSecondaryButton(
+      label: store
+          ? ProposalDetailPage.endLabel
+          : ProposalDetailPage.declineLabel,
+      tone: CoraSecondaryTone.subtle,
+      fitLabel: true,
+      onPressed: busy
+          ? null
+          : () => onEnd(
+              store
+                  ? ProposalDetailPage.endLabel
+                  : ProposalDetailPage.declineLabel,
+            ),
+    );
     return [
       if (instagramGate)
         Padding(
@@ -549,39 +563,28 @@ class _Loaded extends ConsumerWidget {
         onPressed: busy ? null : (instagramGate ? onConnect : onAccept),
         look: CoraPrimaryButtonLook.accent,
       ),
-      Row(
-        spacing: 8,
-        children: [
-          Expanded(
-            flex: 5,
-            child: CoraSecondaryButton(
-              label: store
-                  ? ProposalDetailPage.replyLabel
-                  : ProposalDetailPage.counterLabel,
-              tone: CoraSecondaryTone.subtle,
-              fitLabel: true,
-              onPressed: busy ? null : (store ? onReply : onCounter),
+      // 빠른 입찰은 새 판본을 받지 않아(설계 B3, 서버도 409) 판본을 내는 단추(크리에이터의 역제안, 광고주의
+      // `고쳐서 다시 보내기`)를 두지 않고 끝내기만 남긴다.
+      if (detail.isBid)
+        endButton
+      else
+        Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              flex: 5,
+              child: CoraSecondaryButton(
+                label: store
+                    ? ProposalDetailPage.replyLabel
+                    : ProposalDetailPage.counterLabel,
+                tone: CoraSecondaryTone.subtle,
+                fitLabel: true,
+                onPressed: busy ? null : (store ? onReply : onCounter),
+              ),
             ),
-          ),
-          Expanded(
-            flex: 3,
-            child: CoraSecondaryButton(
-              label: store
-                  ? ProposalDetailPage.endLabel
-                  : ProposalDetailPage.declineLabel,
-              tone: CoraSecondaryTone.subtle,
-              fitLabel: true,
-              onPressed: busy
-                  ? null
-                  : () => onEnd(
-                      store
-                          ? ProposalDetailPage.endLabel
-                          : ProposalDetailPage.declineLabel,
-                    ),
-            ),
-          ),
-        ],
-      ),
+            Expanded(flex: 3, child: endButton),
+          ],
+        ),
     ];
   }
 

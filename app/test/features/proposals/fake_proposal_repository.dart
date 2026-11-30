@@ -1,4 +1,5 @@
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
+import 'package:cora/features/offers/domain/offer_kind.dart';
 import 'package:cora/features/offers/domain/offer_view.dart';
 import 'package:cora/features/proposals/domain/offer_version.dart';
 import 'package:cora/features/proposals/domain/proposal.dart';
@@ -25,6 +26,7 @@ ProposalRow proposalRow({
   bool endedByMyBlock = false,
   String? collaborationId,
   bool seenByCounterpart = false,
+  OfferKind kind = OfferKind.standard,
 }) => ProposalRow(
   offerId: offerId,
   name: name,
@@ -39,6 +41,7 @@ ProposalRow proposalRow({
   endedByMyBlock: endedByMyBlock,
   collaborationId: collaborationId,
   seenByCounterpart: seenByCounterpart,
+  kind: kind,
 );
 
 ProposalDetail proposalDetail({
@@ -56,6 +59,7 @@ ProposalDetail proposalDetail({
   String? collaborationId,
   String counterpartName = '하루 한 컵',
   DateTime? seenAt,
+  OfferKind kind = OfferKind.standard,
 }) => ProposalDetail(
   offerId: offerId,
   myParty: myParty,
@@ -88,6 +92,7 @@ ProposalDetail proposalDetail({
   endedByMyBlock: endedByMyBlock,
   collaborationId: collaborationId,
   seenAt: seenAt,
+  kind: kind,
 );
 
 /// 손으로 쓴 가짜 제안함 저장소. 목록과 상세를 주고, 수락·끝내기·새 판본을 기록한다.

@@ -1,3 +1,4 @@
+import '../../../core/text/count_and_date_labels.dart';
 import '../../offer_terms/domain/offer_terms.dart';
 import '../../offer_terms/presentation/offer_terms_text.dart';
 import '../domain/received_offer.dart';
@@ -15,6 +16,11 @@ String arrivedAgo(DateTime receivedAt, DateTime now) {
   if (days == 1) return '어제 도착';
   return '$days일 전 도착';
 }
+
+/// 입찰 카드의 표지(설계 5.5): `빠른 입찰 · 2일 안에 답해 주세요`. 남은 날은 올림하고, 하루가 안 남았으면
+/// `오늘 안에`다. 보통 오퍼의 `소상공인 · {도착}` 자리에 놓인다. [제안]
+String bidBadge(DateTime respondDueAt, DateTime now) =>
+    '빠른 입찰 · ${dueDaysLabel(respondDueAt, now)} 안에 답해 주세요';
 
 /// 카드 제목 아래 보상 한 줄. 있는 요소를 ` + `로 잇는다: `식사권 2인 + 조회수 수당`,
 /// `식사권 2인 + 고정 현금 30,000원 + 조회수 수당`. 요소가 하나도 없으면 `없음`.

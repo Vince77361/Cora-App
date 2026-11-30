@@ -15,4 +15,14 @@ void main() {
     expect(afterDateLabel(DateTime(2026, 11, 16)), '11월 16일 이후');
     expect(afterDateLabel(DateTime(2027, 1, 5)), '1월 5일 이후');
   });
+
+  test('dueDaysLabel rounds the days left up and says today under a day', () {
+    final now = DateTime.utc(2026, 11, 11, 12);
+    String label(Duration left) => dueDaysLabel(now.add(left), now);
+    expect(label(const Duration(days: 2)), '2일');
+    expect(label(const Duration(days: 1, minutes: 1)), '2일');
+    expect(label(const Duration(days: 1)), '1일');
+    expect(label(const Duration(hours: 23, minutes: 59)), '오늘');
+    expect(label(const Duration(hours: -1)), '오늘');
+  });
 }

@@ -1,4 +1,5 @@
 import '../../offer_terms/domain/offer_terms.dart';
+import '../../offers/domain/offer_kind.dart';
 import '../../offers/domain/offer_view.dart';
 import 'offer_version.dart';
 
@@ -44,6 +45,7 @@ final class ProposalRow {
     this.endedByMyBlock = false,
     this.collaborationId,
     this.seenByCounterpart = false,
+    this.kind = OfferKind.standard,
   });
 
   final String offerId;
@@ -75,6 +77,9 @@ final class ProposalRow {
 
   /// 내가 쓴 최신 판본을 상대가 열어 봤다(보낸 쪽에게만 true). 새 판본을 내면 서버가 false로 돌린다.
   final bool seenByCounterpart;
+
+  /// 빠른 입찰이면 줄 설명 앞에 `빠른 입찰 · `이 붙는다.
+  final OfferKind kind;
 }
 
 /// 제안 상세에 보이는 상대.
@@ -107,6 +112,7 @@ class ProposalDetail {
     this.endedByMyBlock = false,
     this.collaborationId,
     this.seenAt,
+    this.kind = OfferKind.standard,
   });
 
   final String offerId;
@@ -142,6 +148,10 @@ class ProposalDetail {
   /// 남겨 두므로 화면이 언제 보일지 정한다.
   final DateTime? seenAt;
 
+  /// 빠른 입찰은 새 판본을 받지 않는다(설계 B3, 서버도 409). 화면은 판본을 내는 단추를 두지 않는다.
+  final OfferKind kind;
+
+  bool get isBid => kind == OfferKind.bid;
   bool get myTurn => group == ProposalGroup.myTurn;
   bool get waiting => group == ProposalGroup.waiting;
   bool get ended => group == ProposalGroup.ended;

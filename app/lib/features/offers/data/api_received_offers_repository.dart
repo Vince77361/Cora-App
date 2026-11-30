@@ -5,6 +5,7 @@ import '../../offer_terms/data/offer_terms_from_wire.dart';
 import '../../proposals/domain/proposal.dart' show EndReason;
 import '../../store_browse/data/api_store_browse_repository.dart'
     show summaryFromWire;
+import '../domain/offer_kind.dart';
 import '../domain/offer_view.dart';
 import '../domain/received_offer.dart';
 import '../domain/received_offers_repository.dart';
@@ -91,6 +92,8 @@ class ApiReceivedOffersRepository implements ReceivedOffersRepository {
     },
     receivedAt: m.receivedAt,
     version: m.version,
+    kind: m.kind == api.OfferKind.BID ? OfferKind.bid : OfferKind.standard,
+    respondDueAt: m.respondDueAt,
     canUndoDecline: m.canUndoDecline,
     needsInstagram: m.needsInstagram,
     myTurn: m.myTurn,

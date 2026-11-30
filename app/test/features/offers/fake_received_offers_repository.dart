@@ -1,4 +1,5 @@
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
+import 'package:cora/features/offers/domain/offer_kind.dart';
 import 'package:cora/features/offers/domain/offer_view.dart';
 import 'package:cora/features/offers/domain/received_offer.dart';
 import 'package:cora/features/offers/domain/received_offers_repository.dart';
@@ -19,6 +20,8 @@ ReceivedOffer receivedOffer({
   int version = 1,
   bool myTurn = true,
   OfferTerms? terms,
+  OfferKind kind = OfferKind.standard,
+  DateTime? respondDueAt,
 }) => ReceivedOffer(
   id: id,
   store: ramenStore(id: 's-$id', name: storeName),
@@ -31,6 +34,8 @@ ReceivedOffer receivedOffer({
   canUndoDecline: canUndoDecline,
   needsInstagram: needsInstagram,
   myTurn: myTurn,
+  kind: kind,
+  respondDueAt: respondDueAt ?? DateTime.utc(2026, 11, 13, 3),
 );
 
 /// 캔버스 A6의 조건: 릴스, 식사권 2인, 조회수 수당(1,000회당 2,000원, 1인 최대 60,000원).

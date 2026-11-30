@@ -21,3 +21,13 @@ String creatorInfoLine(String? contentFocus, int? followers) {
     if (followers != null) '팔로워 ${withCommas(followers)}',
   ].join(' · ');
 }
+
+/// 기한까지 남은 날을 `{n}일`로(남은 시간을 올림), 하루가 안 남았으면(이미 지났어도) `오늘`로 쓴다. 입찰 결과(B7)의
+/// `… 안에 답이 와요`와 받은 오퍼의 입찰 표지 `… 안에 답해 주세요`가 같은 셈을 쓰도록 `core`에 둔다(기능끼리 서로의
+/// 파일을 가져오지 않는다). 기한이 지났는데 만료 작업이 아직 돌지 않은 때도 `오늘`이다.
+String dueDaysLabel(DateTime due, DateTime now) {
+  final left = due.difference(now);
+  if (left < const Duration(days: 1)) return '오늘';
+  final days = (left.inMicroseconds / Duration.microsecondsPerDay).ceil();
+  return '$days일';
+}

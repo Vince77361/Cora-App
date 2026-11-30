@@ -102,12 +102,9 @@ String bidResultLine(BidResult r, DateTime now) {
   };
 }
 
-String _answerDue(DateTime due, DateTime now) {
-  final left = due.difference(now);
-  if (left < const Duration(days: 1)) return '오늘 안에 답이 와요'; // [제안]
-  final days = (left.inMicroseconds / Duration.microsecondsPerDay).ceil();
-  return '$days일 안에 답이 와요';
-}
+// 날 수 셈은 받은 오퍼의 입찰 표지와 같은 `dueDaysLabel`이다.
+String _answerDue(DateTime due, DateTime now) =>
+    '${dueDaysLabel(due, now)} 안에 답이 와요'; // [제안] `오늘 안에`
 
 /// B7 줄의 동작. 수락됐는데 협업이 없으면(서버가 보내지 않는 경우) 갈 곳이 없어 동작을 두지 않는다.
 BidResultAction bidResultAction(BidResult r) => switch (r.view) {
