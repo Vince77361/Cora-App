@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { AppError } from '../core/common/errors/app-error';
-import { securityLog } from '../core/common/logging/security-log';
+import { AppError } from '../../core/common/errors/app-error';
+import { securityLog } from '../../core/common/logging/security-log';
 import {
   AdminCommandsService,
   assertRoleCanRun,

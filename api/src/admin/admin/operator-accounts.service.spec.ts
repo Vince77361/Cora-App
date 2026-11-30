@@ -1,5 +1,5 @@
-import { FakeClock } from '../../test/support/fake-clock';
-import { FakeOperatorsRepository } from '../../test/support/fake-operators.repository';
+import { FakeClock } from '../../../test/support/fake-clock';
+import { FakeOperatorsRepository } from '../../../test/support/fake-operators.repository';
 import {
   newSetupCode,
   OperatorAccountError,

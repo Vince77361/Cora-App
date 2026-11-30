@@ -10,7 +10,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule } from '@nestjs/swagger';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
-import { isAllowed, parseAllowedIps } from './admin/admin-ip';
+import { isAllowed, parseAllowedIps } from './admin/admin/admin-ip';
 import { AppError } from './core/common/errors/app-error';
 import { AllExceptionsFilter } from './core/common/errors/all-exceptions.filter';
 import { securityLog } from './core/common/logging/security-log';

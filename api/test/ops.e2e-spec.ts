@@ -17,8 +17,8 @@ import { JobScheduler } from '../src/core/jobs/job-scheduler';
 import { assertBalanced } from '../src/money/ledger/ledger-postings';
 import { LedgerService } from '../src/money/ledger/ledger.service';
 import { PushPort } from '../src/core/integrations/push/push.port';
-import { parseOpsArgs } from '../src/ops/ops-args';
-import { OpsRunner } from '../src/ops/ops.runner';
+import { parseOpsArgs } from '../src/admin/ops/ops-args';
+import { OpsRunner } from '../src/admin/ops/ops.runner';
 import { VIEW_COUNT_HALT_REASON } from '../src/money/settlements/job-keys';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
@@ -27,7 +27,7 @@ import { FakeJobScheduler } from './support/fake-job-scheduler';
 import { FakePushPort } from './support/fake-push.port';
 import { USER_A } from './support/fake-token-verifier';
 import { createOffer } from './helpers/create-offer';
-import { sha256Hex } from '../src/admin/operator-credentials';
+import { sha256Hex } from '../src/admin/admin/operator-credentials';
 
 const auth = { Authorization: 'Bearer user-a' };
 // 한국 시간 낮 12시(화): 방해 금지 시간이 아니다.

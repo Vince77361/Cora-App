@@ -6,7 +6,7 @@ import {
   OperatorSession,
   Prisma,
 } from '@prisma/client';
-import { PrismaService } from '../core/prisma/prisma.service';
+import { PrismaService } from '../../core/prisma/prisma.service';
 
 // 연속 실패 몇 번에 몇 분 잠그는지(설계 3.2). DB가 한 문장으로 세므로 여기 상수와 SQL이 같은 값을 쓴다.
 export const OPERATOR_MAX_FAILURES = 5;

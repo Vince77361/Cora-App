@@ -5,7 +5,7 @@ import {
   PATH_METADATA,
 } from '@nestjs/common/constants';
 import { ApiExcludeController } from '@nestjs/swagger';
-import { IS_PUBLIC_KEY } from '../core/auth/public.decorator';
+import { IS_PUBLIC_KEY } from '../../core/auth/public.decorator';
 import { AdminHeaderGuard } from './admin-header.guard';
 import { AdminIpGuard } from './admin-ip.guard';
 import { AdminSessionGuard } from './admin-session.guard';

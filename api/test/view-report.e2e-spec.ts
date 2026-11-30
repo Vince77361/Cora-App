@@ -14,7 +14,7 @@ import { PayoutPort } from '../src/core/integrations/payout/payout.port';
 import { PushPort } from '../src/core/integrations/push/push.port';
 import { JobScheduler } from '../src/core/jobs/job-scheduler';
 import { assertBalanced } from '../src/money/ledger/ledger-postings';
-import { OpsRunner } from '../src/ops/ops.runner';
+import { OpsRunner } from '../src/admin/ops/ops.runner';
 import { SettlementsService } from '../src/money/settlements/settlements.service';
 import { SettlementFinishService } from '../src/money/settlements/settlement-finish.service';
 import { ViewReportService } from '../src/money/settlements/view-report.service';

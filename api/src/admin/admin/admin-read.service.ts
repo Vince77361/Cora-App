@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { CollaborationStage } from '@prisma/client';
-import { COLLABORATION_DONE_STAGES } from '../collab/collaborations/collaboration-stage';
-import { Clock } from '../core/common/clock';
-import { AppError } from '../core/common/errors/app-error';
+import { COLLABORATION_DONE_STAGES } from '../../collab/collaborations/collaboration-stage';
+import { Clock } from '../../core/common/clock';
+import { AppError } from '../../core/common/errors/app-error';
 import { parseOpsArgs } from '../ops/ops-args';
 import { OpsRunner } from '../ops/ops.runner';
-import { DELIVERY_DISPUTED_HALT_REASON } from '../money/settlements/job-keys';
+import { DELIVERY_DISPUTED_HALT_REASON } from '../../money/settlements/job-keys';
 import {
   AdminReadRepository,
   AuditRecord,

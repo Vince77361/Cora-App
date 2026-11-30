@@ -1,10 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { Operator } from '@prisma/client';
-import { FakeOperatorsRepository } from '../../test/support/fake-operators.repository';
-import { FakeClock } from '../../test/support/fake-clock';
-import { AppError } from '../core/common/errors/app-error';
-import { SecretBox } from '../core/common/crypto/secret-box';
+import { FakeOperatorsRepository } from '../../../test/support/fake-operators.repository';
+import { FakeClock } from '../../../test/support/fake-clock';
+import { AppError } from '../../core/common/errors/app-error';
+import { SecretBox } from '../../core/common/crypto/secret-box';
 import * as credentials from './operator-credentials';
 import { hashPassword, sha256Hex, totpAt } from './operator-credentials';
 import {

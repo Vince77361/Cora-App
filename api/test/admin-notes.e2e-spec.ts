@@ -7,8 +7,8 @@ import {
   PrismaClient,
 } from '@prisma/client';
 import request from 'supertest';
-import { newTotpSecret } from '../src/admin/operator-credentials';
-import { hashSessionToken } from '../src/admin/operators.repository';
+import { newTotpSecret } from '../src/admin/admin/operator-credentials';
+import { hashSessionToken } from '../src/admin/admin/operators.repository';
 import { SecretBox } from '../src/core/common/crypto/secret-box';
 import type { MessageNotifier } from '../src/collab/conversations/message-notifier';
 import { createTestApp, httpOf } from './helpers/create-test-app';

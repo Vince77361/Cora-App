@@ -1,6 +1,6 @@
 import { CollaborationStage } from '@prisma/client';
-import { AppError } from '../core/common/errors/app-error';
-import { FakeClock } from '../../test/support/fake-clock';
+import { AppError } from '../../core/common/errors/app-error';
+import { FakeClock } from '../../../test/support/fake-clock';
 import type {
   AdminReadRepository,
   CollaborationPageQuery,

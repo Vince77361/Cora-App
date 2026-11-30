@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import {
   hashSessionToken,
   OperatorsRepository,
-} from '../../src/admin/operators.repository';
+} from '../../src/admin/admin/operators.repository';
 import { prisma } from './setup-db';
 
 const NOW = new Date('2026-12-01T03:00:00Z');

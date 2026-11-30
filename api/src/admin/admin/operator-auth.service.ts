@@ -1,9 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Operator, OperatorRole } from '@prisma/client';
-import { Clock } from '../core/common/clock';
-import { SecretBox } from '../core/common/crypto/secret-box';
-import { AppError } from '../core/common/errors/app-error';
-import { securityLog } from '../core/common/logging/security-log';
+import { Clock } from '../../core/common/clock';
+import { SecretBox } from '../../core/common/crypto/secret-box';
+import { AppError } from '../../core/common/errors/app-error';
+import { securityLog } from '../../core/common/logging/security-log';
 import {
   hashPassword,
   newOpaqueToken,

@@ -7,7 +7,7 @@ import {
   PrismaClient,
 } from '@prisma/client';
 import request from 'supertest';
-import { hashSessionToken } from '../src/admin/operators.repository';
+import { hashSessionToken } from '../src/admin/admin/operators.repository';
 import { createOffer } from './helpers/create-offer';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
@@ -53,7 +53,7 @@ async function createAdminApp(env: Record<string, string>): Promise<AdminApp> {
       OpsRunner: abstract new (...args: never[]) => {
         run: (argv: string[]) => Promise<{ output: string[] }>;
       };
-    }>('../src/ops/ops.runner');
+    }>('../src/admin/ops/ops.runner');
     const app = await helper.createTestApp([]);
     return {
       app,

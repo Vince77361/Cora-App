@@ -11,7 +11,7 @@ import {
   SettlementStatus,
   TransferStatus,
 } from '@prisma/client';
-import { PrismaService } from '../core/prisma/prisma.service';
+import { PrismaService } from '../../core/prisma/prisma.service';
 
 // 관리자 웹 읽기 화면(설계 2026-11-25 관리자 웹 4장 W3~W6·W8)의 읽기 전용 질의. Prisma는 여기서만 쓴다.
 // 다른 모듈의 저장소를 부르지 않고 표를 직접 읽는다(OpsRepository가 show를 위해 여러 표를 읽는 것과 같은 방식).

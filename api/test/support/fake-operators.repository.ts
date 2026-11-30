@@ -8,7 +8,7 @@ import {
   OperatorCredentials,
   OperatorSessionWithOperator,
   OperatorsRepository,
-} from '../../src/admin/operators.repository';
+} from '../../src/admin/admin/operators.repository';
 
 // 운영자 계정 명령 시험은 id·운영자·끝난 시각만 넣는다. 로그인·세션 가드 시험은 나머지 칸도 채운다.
 export interface FakeOperatorSession {

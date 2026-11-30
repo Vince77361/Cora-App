@@ -12,7 +12,7 @@ import { CollaborationEndingsService } from '../src/collab/keep/collaboration-en
 import { KeepRepository } from '../src/collab/keep/keep.repository';
 import { OperatorAlertPort } from '../src/core/integrations/operator-alert/operator-alert.port';
 import { JobScheduler } from '../src/core/jobs/job-scheduler';
-import { OpsRunner } from '../src/ops/ops.runner';
+import { OpsRunner } from '../src/admin/ops/ops.runner';
 import { VIEW_COUNT_HALT_REASON } from '../src/money/settlements/job-keys';
 import { SettlementsService } from '../src/money/settlements/settlements.service';
 import { createTestApp, httpOf } from './helpers/create-test-app';

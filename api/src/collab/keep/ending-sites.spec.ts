@@ -47,6 +47,7 @@ describe('collaboration ending sites', () => {
       .map((path) => path.slice(SRC.length + 1))
       .sort();
     expect(found).toEqual([
+      'admin/ops/ops.service.ts',
       'collab/collaborations/collaborations.service.ts',
       'collab/offers/offers.service.ts',
       'money/settlements/deadlines.service.ts',
@@ -54,7 +55,6 @@ describe('collaboration ending sites', () => {
       'money/settlements/settlements.service.ts',
       'money/settlements/submissions.service.ts',
       'money/settlements/view-report.service.ts',
-      'ops/ops.service.ts',
     ]);
   });
 

@@ -325,7 +325,7 @@ export class Env {
   @IsIn(['on', 'off'])
   ADMIN_WEB_ENABLED: 'on' | 'off' = 'off';
 
-  // 관리자 웹에 들어올 수 있는 IP·CIDR(쉼표 구분). 해석은 admin/admin-ip.ts가 한다.
+  // 관리자 웹에 들어올 수 있는 IP·CIDR(쉼표 구분). 해석은 admin/admin/admin-ip.ts가 한다.
   // 운영에서 켰는데 비어 있으면 시작을 거부한다: 모두 허용은 *를 직접 적어 의식적으로 고르게 한다(설계 R6).
   // 공백뿐인 값이 "적었다"로 통과하지 않도록 앞뒤 공백을 뗀다.
   @Expose()

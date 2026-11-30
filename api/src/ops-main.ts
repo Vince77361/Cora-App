@@ -3,8 +3,8 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { loadEnv } from './core/config/env';
 import { assertNoFakesInProduction } from './core/integrations/assert-no-fakes';
-import { parseOpsArgs, usageLines } from './ops/ops-args';
-import { OpsRunner } from './ops/ops.runner';
+import { parseOpsArgs, usageLines } from './admin/ops/ops-args';
+import { OpsRunner } from './admin/ops/ops.runner';
 
 // 운영 명령(yarn ops)의 진입점. 서버와 같은 환경변수 검증을 거치고, HTTP로 열지 않는다.
 async function main(): Promise<number> {

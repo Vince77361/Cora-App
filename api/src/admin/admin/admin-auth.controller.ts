@@ -12,8 +12,8 @@ import {
 import { ApiExcludeController } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
-import { Public } from '../core/auth/public.decorator';
-import { RATE_LIMIT_IP } from '../core/common/rate-limit/rate-limit';
+import { Public } from '../../core/auth/public.decorator';
+import { RATE_LIMIT_IP } from '../../core/common/rate-limit/rate-limit';
 import { AdminHeaderGuard } from './admin-header.guard';
 import { AdminIpGuard } from './admin-ip.guard';
 import {

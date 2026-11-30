@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { AdminModule } from './admin/admin.module';
+import { AdminModule } from './admin/admin/admin.module';
 import { AppConfigModule } from './core/app-config/app-config.module';
 import { ApplicationsModule } from './collab/applications/applications.module';
 import { AuthModule } from './core/auth/auth.module';
@@ -19,7 +19,7 @@ import { JobsModule } from './core/jobs/jobs.module';
 import { KeepModule } from './collab/keep/keep.module';
 import { NotificationsModule } from './core/notifications/notifications.module';
 import { OffersModule } from './collab/offers/offers.module';
-import { OpsModule } from './ops/ops.module';
+import { OpsModule } from './admin/ops/ops.module';
 import { PaymentsDevModule } from './money/payments/payments-dev.module';
 import { PaymentsModule } from './money/payments/payments.module';
 import { PayoutAccountsModule } from './money/payout-accounts/payout-accounts.module';

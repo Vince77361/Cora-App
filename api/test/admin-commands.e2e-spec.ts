@@ -2,17 +2,17 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { INestApplication, Logger } from '@nestjs/common';
 import { CollaborationStage, OperatorRole, PrismaClient } from '@prisma/client';
 import request from 'supertest';
-import { DEDICATED_ROUTE_COMMANDS } from '../src/admin/admin-commands.service';
-import { ROLE_COMMANDS } from '../src/admin/admin-roles';
+import { DEDICATED_ROUTE_COMMANDS } from '../src/admin/admin/admin-commands.service';
+import { ROLE_COMMANDS } from '../src/admin/admin/admin-roles';
 import {
   hashPassword,
   newTotpSecret,
   totpAt,
-} from '../src/admin/operator-credentials';
-import { hashSessionToken } from '../src/admin/operators.repository';
+} from '../src/admin/admin/operator-credentials';
+import { hashSessionToken } from '../src/admin/admin/operators.repository';
 import { SecretBox } from '../src/core/common/crypto/secret-box';
 import type { FakePaymentAdapter } from '../src/core/integrations/payment/fake-payment.adapter';
-import { COMMAND_SPECS } from '../src/ops/commands/command-specs';
+import { COMMAND_SPECS } from '../src/admin/ops/commands/command-specs';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { createOffer } from './helpers/create-offer';
 import { truncateTestDb } from './helpers/truncate-test-db';

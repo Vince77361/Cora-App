@@ -1,9 +1,9 @@
 import { Prisma } from '@prisma/client';
-import { FakeClock } from '../../test/support/fake-clock';
-import { FakeOperatorsRepository } from '../../test/support/fake-operators.repository';
+import { FakeClock } from '../../../test/support/fake-clock';
+import { FakeOperatorsRepository } from '../../../test/support/fake-operators.repository';
 import { OperatorAccountsService } from '../admin/operator-accounts.service';
 import { sha256Hex } from '../admin/operator-credentials';
-import { securityLog } from '../core/common/logging/security-log';
+import { securityLog } from '../../core/common/logging/security-log';
 import { COMMAND_SPECS } from './commands/command-specs';
 import { ParsedOpsCommand, parseOpsArgs } from './ops-args';
 import {
@@ -14,7 +14,7 @@ import {
 import { OpsRunner } from './ops.runner';
 import { OpsService } from './ops.service';
 
-jest.mock('../core/common/logging/security-log', () => ({
+jest.mock('../../core/common/logging/security-log', () => ({
   securityLog: jest.fn(),
 }));
 

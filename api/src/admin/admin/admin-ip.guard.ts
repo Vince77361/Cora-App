@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { securityLog } from '../core/common/logging/security-log';
+import { securityLog } from '../../core/common/logging/security-log';
 import type { AllowedIps } from './admin-ip';
 import { isAllowed } from './admin-ip';
 
