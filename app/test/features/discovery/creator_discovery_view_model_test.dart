@@ -4,6 +4,8 @@ import 'package:cora/features/discovery/domain/discovery_card.dart';
 import 'package:cora/features/discovery/domain/discovery_repository.dart';
 import 'package:cora/features/discovery/domain/discovery_target.dart';
 import 'package:cora/features/discovery/domain/pass_reason.dart';
+import 'package:cora/features/discovery/presentation/creator_discovery_text.dart';
+import 'package:cora/features/discovery/presentation/discovery_text.dart';
 import 'package:cora/features/discovery/presentation/viewmodels/creator_discovery_view_model.dart';
 import 'package:cora/features/principles/domain/principles_repository.dart';
 import 'package:cora/features/store_browse/domain/store_browse_repository.dart';
@@ -24,6 +26,7 @@ const _s3 = DiscoveryTarget.store('s3');
   FakeDiscoveryRepository repo,
   FakeStoreBrowseRepository stores,
   CreatorDiscoveryViewModel vm,
+  ProviderSubscription<AsyncValue<CreatorDiscoveryState>> sub,
 })
 _setup(List<StoreCard> cards) {
   final repo = FakeDiscoveryRepository(campaignCards: cards);
@@ -50,6 +53,7 @@ _setup(List<StoreCard> cards) {
     repo: repo,
     stores: stores,
     vm: container.read(creatorDiscoveryViewModelProvider.notifier),
+    sub: sub,
   );
 }
 
@@ -58,6 +62,9 @@ CreatorDiscoveryState _state(ProviderContainer c) =>
 
 StorePair _pairOf(CreatorDiscoveryState state) =>
     state.deckItems.first as StorePair;
+
+StoreCard _card(ProviderContainer c, DiscoveryTarget target) =>
+    _state(c).loaded.firstWhere((card) => card.target == target);
 
 void main() {
   group('pair pass', () {
@@ -70,7 +77,8 @@ void main() {
       await s.container.read(creatorDiscoveryViewModelProvider.future);
       final pair = _pairOf(_state(s.container));
 
-      await s.vm.passPair(pair);
+      s.vm.passPair(pair);
+      await pumpEventQueue();
 
       // 서버에는 가게마다 넘김이 한 번씩 간다.
       expect(s.repo.decisions.map((d) => d.target), [_s1, _s2]);
@@ -86,28 +94,7 @@ void main() {
       expect(state.toast!.kind, CreatorToastKind.pass);
       expect(state.toast!.target, _s1);
       expect(state.toast!.pairTarget, _s2);
-      expect(state.lastPair, [_s1, _s2]);
       expect(state.canUndo, isTrue);
-    });
-
-    test('keeps the first pass when the second fails and leaves one store '
-        'card', () async {
-      final s = _setup([discoveryStore('s1'), discoveryStore('s2')]);
-      await s.container.read(creatorDiscoveryViewModelProvider.future);
-      s.repo.failDecideOn.add(_s2);
-      final pair = _pairOf(_state(s.container));
-
-      await expectLater(s.vm.passPair(pair), throwsA(isA<DiscoveryFailure>()));
-
-      expect(s.repo.decisions.map((d) => d.target), [_s1]);
-      final state = _state(s.container);
-      expect(state.done, {_s1});
-      // 남은 가게는 한 장 카드로 보인다.
-      final item = state.deckItems.single as SingleCard;
-      expect(item.card.store.id, 's2');
-      // 짝으로 넘긴 것이 아니므로 짝 되돌리기 기록과 알림은 없다.
-      expect(state.lastPair, isNull);
-      expect(state.toast, isNull);
     });
 
     test('undoes a pair pass with two server undos', () async {
@@ -117,7 +104,7 @@ void main() {
         discoveryStore('s3'),
       ]);
       await s.container.read(creatorDiscoveryViewModelProvider.future);
-      await s.vm.passPair(_pairOf(_state(s.container)));
+      s.vm.passPair(_pairOf(_state(s.container)));
 
       final result = await s.vm.undoLast();
 
@@ -127,7 +114,6 @@ void main() {
       final state = _state(s.container);
       expect(state.done, isEmpty);
       expect(state.deckItems.first, isA<StorePair>());
-      expect(state.lastPair, isNull);
       expect(state.toast, isNull);
       // 서버 호출은 되돌리기 뒤 다시 읽지 않는다(이 세션의 결정이라서).
       expect(s.repo.campaignFetchCalls, 1);
@@ -138,7 +124,8 @@ void main() {
       () async {
         final s = _setup([discoveryStore('s1'), discoveryStore('s2')]);
         await s.container.read(creatorDiscoveryViewModelProvider.future);
-        await s.vm.passPair(_pairOf(_state(s.container)));
+        s.vm.passPair(_pairOf(_state(s.container)));
+        await pumpEventQueue();
         // 서버에는 둘째 가게의 넘김만 남아 있다(첫째는 이미 사라졌다).
         s.repo.decisions.removeWhere((d) => d.target == _s1);
 
@@ -150,7 +137,6 @@ void main() {
         expect(state.done, {_s1});
         final item = state.deckItems.single as SingleCard;
         expect(item.card.store.id, 's2');
-        expect(state.lastPair, isNull);
       },
     );
 
@@ -163,8 +149,9 @@ void main() {
       ]);
       await s.container.read(creatorDiscoveryViewModelProvider.future);
       // 먼저 짝이 없는 셋째 가게를 넘기고, 그 뒤 짝을 넘긴다. 짝의 첫째 결정이 서버에서 빠져 있다고 하자.
-      await s.vm.decide(_state(s.container).remaining.last, SwipeOutcome.pass);
-      await s.vm.passPair(_pairOf(_state(s.container)));
+      s.vm.decide(_state(s.container).remaining.last, SwipeOutcome.pass);
+      s.vm.passPair(_pairOf(_state(s.container)));
+      await pumpEventQueue();
       s.repo.decisions.removeWhere((d) => d.target == _s1);
 
       await s.vm.undoLast();
@@ -180,10 +167,7 @@ void main() {
       () async {
         final s = _setup([discoveryStore('s1')]);
         await s.container.read(creatorDiscoveryViewModelProvider.future);
-        await s.vm.decide(
-          _state(s.container).remaining.first,
-          SwipeOutcome.pass,
-        );
+        s.vm.decide(_state(s.container).remaining.first, SwipeOutcome.pass);
 
         await s.vm.undoLast();
 
@@ -202,8 +186,9 @@ void main() {
       StoreCard card(DiscoveryTarget t) =>
           _state(s.container).remaining.firstWhere((c) => c.target == t);
 
-      await s.vm.decide(card(_s3), SwipeOutcome.pass);
-      await s.vm.decide(card(_s1), SwipeOutcome.like);
+      s.vm.decide(card(_s3), SwipeOutcome.pass);
+      s.vm.decide(card(_s1), SwipeOutcome.like);
+      await pumpEventQueue();
 
       // 지원은 서버의 결정 기록에 없어서, 되돌리면 그 전의 넘김(s3)이 엉뚱하게 돌아온다.
       expect(_state(s.container).canUndo, isFalse);
@@ -211,7 +196,7 @@ void main() {
       expect(s.repo.undoCalls, 0);
       expect(_state(s.container).done, {_s1, _s3});
 
-      await s.vm.decide(card(_s2), SwipeOutcome.pass);
+      s.vm.decide(card(_s2), SwipeOutcome.pass);
 
       expect(_state(s.container).canUndo, isTrue);
     });
@@ -219,7 +204,8 @@ void main() {
     test('saves the pass reason to both stores', () async {
       final s = _setup([discoveryStore('s1'), discoveryStore('s2')]);
       await s.container.read(creatorDiscoveryViewModelProvider.future);
-      await s.vm.passPair(_pairOf(_state(s.container)));
+      s.vm.passPair(_pairOf(_state(s.container)));
+      await pumpEventQueue();
       final toast = _state(s.container).toast!;
 
       await s.vm.savePassReason(toast, PassReason.region);
@@ -234,7 +220,8 @@ void main() {
     test('saves the pass reason to one target for a single pass', () async {
       final s = _setup([discoveryStore('s1')]);
       await s.container.read(creatorDiscoveryViewModelProvider.future);
-      await s.vm.decide(_state(s.container).remaining.first, SwipeOutcome.pass);
+      s.vm.decide(_state(s.container).remaining.first, SwipeOutcome.pass);
+      await pumpEventQueue();
 
       await s.vm.savePassReason(_state(s.container).toast!, PassReason.region);
 
@@ -248,13 +235,321 @@ void main() {
         discoveryStore('s3'),
       ]);
       await s.container.read(creatorDiscoveryViewModelProvider.future);
-      await s.vm.decide(_state(s.container).remaining.first, SwipeOutcome.pass);
+      s.vm.decide(_state(s.container).remaining.first, SwipeOutcome.pass);
 
       // s1이 끝나도 s2와 s3가 새 짝이 되지 않는다.
       final items = _state(s.container).deckItems;
       expect(items, hasLength(2));
       expect(items[0], isA<SingleCard>());
       expect(items[1], isA<SingleCard>());
+    });
+  });
+
+  group('deferred saves', () {
+    List<StoreCard> three() => [
+      discoveryStore('s1'),
+      discoveryStore('s2'),
+      discoveryStore('s3'),
+    ];
+
+    test('removes a passed store before the server answers', () async {
+      final s = _setup(three());
+      s.repo.holdDecides = true;
+      await s.container.read(creatorDiscoveryViewModelProvider.future);
+
+      s.vm.decide(_card(s.container, _s3), SwipeOutcome.pass);
+
+      var state = _state(s.container);
+      expect(state.done, {_s3});
+      expect(state.toast?.kind, CreatorToastKind.pass);
+      expect(state.toast?.target, _s3);
+      await pumpEventQueue();
+      expect(s.repo.heldDecides, hasLength(1));
+      expect(s.repo.decisions, isEmpty);
+
+      s.repo.heldDecides.single.complete();
+      await pumpEventQueue();
+      state = _state(s.container);
+      expect(s.repo.decisions.single.target, _s3);
+      expect(state.done, {_s3});
+      expect(state.toast?.kind, CreatorToastKind.pass);
+    });
+
+    test('shows the applied toast only after the apply call answers', () async {
+      final s = _setup(three());
+      s.stores.holdApplies = true;
+      await s.container.read(creatorDiscoveryViewModelProvider.future);
+
+      s.vm.decide(_card(s.container, _s3), SwipeOutcome.like);
+
+      var state = _state(s.container);
+      expect(state.done, {_s3});
+      expect(state.lastWasApply, isTrue);
+      expect(state.canUndo, isFalse);
+      expect(state.toast, isNull);
+      await pumpEventQueue();
+      expect(s.stores.heldApplies, hasLength(1));
+      expect(_state(s.container).toast, isNull);
+
+      s.stores.heldApplies.single.complete();
+      await pumpEventQueue();
+      state = _state(s.container);
+      expect(s.stores.applied, ['s3']);
+      expect(state.toast?.kind, CreatorToastKind.applied);
+      expect(state.done, {_s3});
+    });
+
+    test(
+      'shows the already-applied notice when the apply call conflicts',
+      () async {
+        final s = _setup(three());
+        s.stores.conflictOnChange = true;
+        await s.container.read(creatorDiscoveryViewModelProvider.future);
+
+        s.vm.decide(_card(s.container, _s3), SwipeOutcome.like);
+        await pumpEventQueue();
+
+        final state = _state(s.container);
+        expect(state.toast?.kind, CreatorToastKind.notice);
+        expect(state.toast?.message, CreatorDiscoveryTexts.alreadyAppliedToast);
+        // 이미 된 일이라 카드는 치운 채로 둔다.
+        expect(state.done, {_s3});
+        expect(state.lastWasApply, isTrue);
+      },
+    );
+
+    test('brings the card back and clears lastWasApply when the apply call '
+        'fails', () async {
+      final s = _setup(three());
+      s.stores
+        ..holdApplies = true
+        ..failApply = true;
+      await s.container.read(creatorDiscoveryViewModelProvider.future);
+
+      s.vm.decide(_card(s.container, _s3), SwipeOutcome.like);
+      expect(_state(s.container).lastWasApply, isTrue);
+      await pumpEventQueue();
+      s.stores.heldApplies.single.complete();
+      await pumpEventQueue();
+
+      final state = _state(s.container);
+      expect(state.done, isEmpty);
+      expect(state.lastWasApply, isFalse);
+      expect(state.toast?.kind, CreatorToastKind.notice);
+      expect(state.toast?.message, DiscoveryTexts.retryLater);
+      // 돌아온 카드는 덱에 새 항목으로 보인다(덱이 넘긴 항목을 `==`로 기억해 숨기지 않게).
+      final back = state.deckItems.last as SingleCard;
+      expect(back.card.store.id, 's3');
+      expect(back.round, 1);
+    });
+
+    test(
+      'keeps the first store of a pair when the second pass fails',
+      () async {
+        final s = _setup([...three(), discoveryStore('s4')]);
+        s.repo
+          ..holdDecides = true
+          ..failDecideOn.add(_s2);
+        await s.container.read(creatorDiscoveryViewModelProvider.future);
+
+        s.vm.passPair(_pairOf(_state(s.container)));
+
+        var state = _state(s.container);
+        expect(state.done, {_s1, _s2});
+        expect(state.toast?.kind, CreatorToastKind.pass);
+        expect(state.toast?.pairTarget, _s2);
+        await pumpEventQueue();
+        // 짝의 두 넘김은 차례로 간다. 첫째의 답이 오기 전에는 둘째를 보내지 않는다.
+        expect(s.repo.heldDecides, hasLength(1));
+        s.repo.heldDecides[0].complete();
+        await pumpEventQueue();
+        expect(s.repo.heldDecides, hasLength(2));
+        s.repo.heldDecides[1].complete();
+        await pumpEventQueue();
+
+        state = _state(s.container);
+        expect(s.repo.decisions.map((d) => d.target), [_s1]);
+        expect(state.done, {_s1});
+        final item = state.deckItems.first as SingleCard;
+        expect(item.card.store.id, 's2');
+        expect(state.toast?.message, DiscoveryTexts.retryLater);
+      },
+    );
+
+    test(
+      'brings both stores of a pair back when the first pass fails',
+      () async {
+        final s = _setup([...three(), discoveryStore('s4')]);
+        s.repo.failDecideOn.add(_s1);
+        await s.container.read(creatorDiscoveryViewModelProvider.future);
+        final pair = _pairOf(_state(s.container));
+
+        s.vm.passPair(pair);
+        await pumpEventQueue();
+
+        final state = _state(s.container);
+        // 첫째가 실패하면 둘째는 보내지 않는다(지금 규칙: 짝이 그대로 돌아온다).
+        expect(s.repo.calls, ['decide']);
+        expect(state.done, isEmpty);
+        final back = state.deckItems.first as StorePair;
+        expect([back.first.store.id, back.second.store.id], ['s1', 's2']);
+        expect(back, isNot(pair));
+        expect(state.toast?.message, DiscoveryTexts.retryLater);
+      },
+    );
+
+    test('undoes the saved first store after the second pass of a pair '
+        'failed', () async {
+      final s = _setup([...three(), discoveryStore('s4')]);
+      s.repo.failDecideOn.add(_s2);
+      await s.container.read(creatorDiscoveryViewModelProvider.future);
+      s.vm.passPair(_pairOf(_state(s.container)));
+      await pumpEventQueue();
+
+      final result = await s.vm.undoLast();
+
+      // 서버에는 첫째의 넘김만 있다. 그것 하나만 되돌리면 짝이 다시 모인다.
+      expect(result, UndoResult.undone);
+      expect(s.repo.undoCalls, 1);
+      final state = _state(s.container);
+      expect(state.done, isEmpty);
+      expect(state.deckItems.first, isA<StorePair>());
+    });
+
+    test('sends the undo only after the pending pass is saved', () async {
+      final s = _setup(three());
+      s.repo.holdDecides = true;
+      await s.container.read(creatorDiscoveryViewModelProvider.future);
+
+      s.vm.decide(_card(s.container, _s3), SwipeOutcome.pass);
+      final undo = s.vm.undoLast();
+      await pumpEventQueue();
+      expect(s.repo.calls, ['decide']);
+      expect(s.repo.undoCalls, 0);
+
+      s.repo.heldDecides.single.complete();
+      expect(await undo, UndoResult.undone);
+      expect(s.repo.calls, ['decide', 'undoLast']);
+      expect(_state(s.container).done, isEmpty);
+    });
+
+    test('keeps the two undos of a pair together in the queue', () async {
+      final s = _setup(three());
+      s.repo.holdDecides = true;
+      await s.container.read(creatorDiscoveryViewModelProvider.future);
+
+      s.vm.passPair(_pairOf(_state(s.container)));
+      final undo = s.vm.undoLast();
+      // 되돌리기를 누른 뒤 한 결정은 짝의 두 되돌리기 사이에 끼지 않는다.
+      s.vm.decide(_card(s.container, _s3), SwipeOutcome.pass);
+      await pumpEventQueue();
+      s.repo.heldDecides[0].complete();
+      await pumpEventQueue();
+      s.repo.heldDecides[1].complete();
+      expect(await undo, UndoResult.undone);
+      await pumpEventQueue();
+      s.repo.heldDecides[2].complete();
+      await pumpEventQueue();
+
+      expect(s.repo.calls, [
+        'decide',
+        'decide',
+        'undoLast',
+        'undoLast',
+        'decide',
+      ]);
+      expect(s.repo.decisions.map((d) => d.target), [_s3]);
+      expect(_state(s.container).done, {_s3});
+    });
+
+    /// s1은 저장되고, s2는 되돌리기를 누른 뒤 저장이 실패한다(s2는 이미 덱에 돌아와 있다).
+    Future<
+      (
+        ({
+          ProviderContainer container,
+          FakeDiscoveryRepository repo,
+          FakeStoreBrowseRepository stores,
+          CreatorDiscoveryViewModel vm,
+          ProviderSubscription<AsyncValue<CreatorDiscoveryState>> sub,
+        }),
+        Future<UndoResult>,
+      )
+    >
+    undoBehindFailedPass() async {
+      final s = _setup(three());
+      s.repo.holdDecides = true;
+      await s.container.read(creatorDiscoveryViewModelProvider.future);
+      s.vm.decide(_card(s.container, _s1), SwipeOutcome.pass);
+      await pumpEventQueue();
+      s.repo.heldDecides[0].complete();
+      await pumpEventQueue();
+      s.vm.decide(_card(s.container, _s2), SwipeOutcome.pass);
+      final undo = s.vm.undoLast();
+      await pumpEventQueue();
+      s.repo.heldDecides[1].completeError(const DiscoveryFailure());
+      return (s, undo);
+    }
+
+    test(
+      'does not call the server undo when the last pass failed to save',
+      () async {
+        final (s, undo) = await undoBehindFailedPass();
+
+        // 실패한 넘김은 서버에 없다. 서버를 부르면 그 앞의 s1 넘김이 지워진다.
+        expect(await undo, UndoResult.undone);
+        expect(s.repo.undoCalls, 0);
+        final state = _state(s.container);
+        expect(state.done, {_s1});
+        expect(state.toast?.message, DiscoveryTexts.retryLater);
+      },
+    );
+
+    test(
+      'sends the next undo to the server after a failed pass was undone',
+      () async {
+        final (s, undo) = await undoBehindFailedPass();
+        await undo;
+
+        expect(await s.vm.undoLast(), UndoResult.undone);
+
+        expect(s.repo.undoCalls, 1);
+        expect(_state(s.container).done, isEmpty);
+      },
+    );
+
+    test(
+      'finishes a pending save quietly after the screen is closed',
+      () async {
+        final s = _setup(three());
+        s.repo.holdDecides = true;
+        await s.container.read(creatorDiscoveryViewModelProvider.future);
+        s.vm.decide(_card(s.container, _s3), SwipeOutcome.pass);
+        await pumpEventQueue();
+
+        s.sub.close();
+        await pumpEventQueue();
+        s.repo.heldDecides.single.complete();
+        await pumpEventQueue();
+
+        // 화면을 떠나도 저장은 끝까지 가고 결과만 버린다.
+        expect(s.repo.decisions.single.target, _s3);
+      },
+    );
+
+    test('does not send a queued undo after the screen is closed', () async {
+      final s = _setup(three());
+      s.repo.holdDecides = true;
+      await s.container.read(creatorDiscoveryViewModelProvider.future);
+      s.vm.decide(_card(s.container, _s3), SwipeOutcome.pass);
+      final undo = s.vm.undoLast();
+      await pumpEventQueue();
+
+      s.sub.close();
+      await pumpEventQueue();
+      s.repo.heldDecides.single.complete();
+
+      expect(await undo, UndoResult.failed);
+      expect(s.repo.undoCalls, 0);
     });
   });
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/store_browse/domain/store_browse_repository.dart';
 import 'package:cora/features/store_browse/domain/store_detail.dart';
@@ -52,6 +54,11 @@ class FakeStoreBrowseRepository implements StoreBrowseRepository {
   bool failFetch = false;
   bool failApply = false;
 
+  /// true이면 [apply]가 [heldApplies]의 Completer가 끝날 때까지 답하지 않는다(지원 저장이 미뤄진 동안을
+  /// 보려고). 끝난 뒤에 [failApply]·[conflictOnChange]를 본다.
+  bool holdApplies = false;
+  final heldApplies = <Completer<void>>[];
+
   /// true이면 [apply]·[cancelApplication]이 서버에서 409를 받는다. 그사이 상태는 [conflictStatus]가 된다.
   bool conflictOnChange = false;
   MyApplicationStatus conflictStatus = MyApplicationStatus.offered;
@@ -85,6 +92,11 @@ class FakeStoreBrowseRepository implements StoreBrowseRepository {
 
   @override
   Future<void> apply(String storeId, {String? pitch}) async {
+    if (holdApplies) {
+      final held = Completer<void>();
+      heldApplies.add(held);
+      await held.future;
+    }
     if (conflictOnChange) {
       statuses[storeId] = conflictStatus;
       throw const StoreBrowseFailure(conflict: true);

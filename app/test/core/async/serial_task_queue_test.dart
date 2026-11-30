@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cora/core/async/serial_task_queue.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -79,6 +80,23 @@ void main() {
     final failing = queue.run<void>(() async => throw StateError('x'));
     expect(queue.idle, isFalse);
     await expectLater(failing, throwsStateError);
+    expect(queue.idle, isTrue);
+  });
+
+  test('reports an unexpected error of a task nobody waits for', () async {
+    final reported = <FlutterErrorDetails>[];
+    final previous = FlutterError.onError;
+    FlutterError.onError = reported.add;
+    addTearDown(() => FlutterError.onError = previous);
+    final queue = SerialTaskQueue();
+    var ran = false;
+
+    queue.enqueue(() async => throw StateError('boom'));
+    queue.enqueue(() async => ran = true);
+    await pumpEventQueue();
+
+    expect(reported.single.exception, isStateError);
+    expect(ran, isTrue);
     expect(queue.idle, isTrue);
   });
 }

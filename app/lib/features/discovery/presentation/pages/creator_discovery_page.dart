@@ -58,17 +58,13 @@ class _CreatorDiscoveryPageState extends ConsumerState<CreatorDiscoveryPage> {
       _vm.showNotice(CreatorDiscoveryTexts.pairPickHint);
       throw StateError('짝 카드는 넘김만 받아요.');
     }
-    try {
-      switch (item) {
-        case SingleCard():
-          await _vm.decide(item.card, outcome);
-        case StorePair():
-          await _vm.passPair(item);
-      }
-    } catch (_) {
-      // 저장하지 못한 결정이다. 안내를 띄우고 다시 던져 덱이 카드를 제자리로 돌려놓게 한다.
-      _vm.showNotice(DiscoveryTexts.retryLater);
-      rethrow;
+    // 저장은 뷰모델이 순서 큐로 미룬다. 기다리지 않고 바로 끝내 덱이 다음 카드를 받게 한다(설계 3.4).
+    // 저장 실패 안내와 카드 되돌림도 뷰모델이 한다.
+    switch (item) {
+      case SingleCard():
+        _vm.decide(item.card, outcome);
+      case StorePair():
+        _vm.passPair(item);
     }
   }
 

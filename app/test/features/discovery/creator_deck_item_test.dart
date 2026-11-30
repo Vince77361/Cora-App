@@ -87,4 +87,23 @@ void main() {
       const DiscoveryTarget.store('s3'),
     ]);
   });
+
+  test('treats a returned store with a new round as a different item', () {
+    final cards = <StoreCard>[
+      discoveryStore('s1'),
+      discoveryStore('s2'),
+      discoveryStore('s3'),
+    ];
+    const s1 = DiscoveryTarget.store('s1');
+    const s3 = DiscoveryTarget.store('s3');
+
+    final before = pairStores(cards, const {});
+    final after = pairStores(cards, const {}, {s1: 1, s3: 1});
+
+    // 덱은 넘긴 항목을 `==`로 기억한다. 돌아온 가게는 새 항목이어야 다시 보인다.
+    expect(after[0], isNot(before[0]));
+    expect(after[1], isNot(before[1]));
+    expect(after[0], pairStores(cards, const {}, {s1: 1})[0]);
+    expect((after[1] as SingleCard).round, 1);
+  });
 }

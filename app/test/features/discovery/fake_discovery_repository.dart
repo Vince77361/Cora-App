@@ -33,8 +33,13 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   /// 이 대상의 결정만 실패한다(짝의 둘째 가게만 실패하는 경우를 보려고).
   final failDecideOn = <DiscoveryTarget>{};
 
-  /// 설정하면 [decide]가 이 Completer가 끝날 때까지 기다린다(카드가 날아가는 중의 상태를 보려고).
-  Completer<void>? holdDecide;
+  /// true이면 [decide]가 [heldDecides]의 Completer가 끝날 때까지 답하지 않는다(저장이 미뤄진 동안을
+  /// 보려고). 오류로 끝내면 그 저장이 실패한다.
+  bool holdDecides = false;
+  final heldDecides = <Completer<void>>[];
+
+  /// 서버에 닿은 호출의 순서(`decide`, `undoLast`). 답을 기다리기 전에 남긴다.
+  final calls = <String>[];
   bool failSetReason = false;
   bool failUndo = false;
 
@@ -70,8 +75,12 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
     SwipeOutcome outcome, {
     String? note,
   }) async {
-    final hold = holdDecide;
-    if (hold != null) await hold.future;
+    calls.add('decide');
+    if (holdDecides) {
+      final held = Completer<void>();
+      heldDecides.add(held);
+      await held.future;
+    }
     if (failDecide || failDecideOn.contains(target)) {
       throw const DiscoveryFailure();
     }
@@ -98,6 +107,7 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
 
   @override
   Future<DiscoveryTarget?> undoLast() async {
+    calls.add('undoLast');
     undoCalls++;
     if (failUndo) throw const DiscoveryFailure();
     if (nothingToUndo || decisions.isEmpty) return null;

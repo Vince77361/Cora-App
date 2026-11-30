@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/async/serial_task_queue.dart';
@@ -160,21 +158,19 @@ class StoreDiscoverViewModel extends AsyncNotifier<StoreDiscoverState> {
 
     final repository = ref.read(storeDiscoverRepositoryProvider);
     // 실패 처리를 큐의 일 안에 둔다. 큐 밖에서 받으면 바로 뒤의 되돌리기가 실패 표시보다 먼저 돌 수 있다.
-    unawaited(
-      _queue.run(() async {
-        try {
-          await repository.decide(card.creatorId, outcome);
-        } catch (_) {
-          _onSaveFailed(decision);
-          return;
-        }
-        // 화면을 떠나도 저장은 끝까지 가고 결과만 버린다.
-        if (!ref.mounted) return;
-        // 저장(HOLD)이 늘거나 하트·넘김으로 바뀌면 머리 북마크의 저장 수가 따라가야 한다. 서버에 닿은
-        // 뒤에 다시 읽어야 바뀐 수가 보인다.
-        ref.invalidate(storeSavedPeopleProvider);
-      }),
-    );
+    _queue.enqueue(() async {
+      try {
+        await repository.decide(card.creatorId, outcome);
+      } catch (_) {
+        _onSaveFailed(decision);
+        return;
+      }
+      // 화면을 떠나도 저장은 끝까지 가고 결과만 버린다.
+      if (!ref.mounted) return;
+      // 저장(HOLD)이 늘거나 하트·넘김으로 바뀌면 머리 북마크의 저장 수가 따라가야 한다. 서버에 닿은
+      // 뒤에 다시 읽어야 바뀐 수가 보인다.
+      ref.invalidate(storeSavedPeopleProvider);
+    });
   }
 
   void _onSaveFailed(_Decision decision) {

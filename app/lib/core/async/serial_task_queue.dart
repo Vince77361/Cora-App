@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
 /// 넣은 순서대로 한 번에 하나씩 일을 실행하는 작은 순서 실행기.
 ///
 /// 둘러보기 덱은 카드를 바로 넘기고 서버 저장을 뒤로 미룬다. 저장과 되돌리기가 사용자가 한 순서대로
@@ -20,5 +24,22 @@ class SerialTaskQueue {
       onError: (Object _) => _waiting--,
     );
     return result;
+  }
+
+  /// 기다리지 않을 일을 넣는다. [run]의 Future는 큐가 안에서 듣고 있어서 버리면 그 오류가 조용히 사라진다.
+  /// 예상한 실패(저장 실패)는 일 안에서 받으므로, 여기까지 온 오류는 예상하지 못한 것이라 Flutter 오류로 알린다.
+  void enqueue(Future<void> Function() task) {
+    unawaited(
+      run(task).catchError((Object error, StackTrace stack) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: error,
+            stack: stack,
+            library: 'serial task queue',
+            context: ErrorDescription('while running a queued task'),
+          ),
+        );
+      }),
+    );
   }
 }

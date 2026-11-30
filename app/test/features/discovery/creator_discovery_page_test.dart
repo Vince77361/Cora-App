@@ -323,9 +323,15 @@ void main() {
 
       await _swipe(tester, '한그릇 라멘', const Offset(300, 0));
 
-      expect(tester.takeException(), isA<StoreBrowseFailure>());
+      // 저장은 미뤄져 덱은 실패를 모른다. 뷰모델이 카드를 돌려놓고 안내를 띄운다.
+      expect(tester.takeException(), isNull);
       expect(find.text('잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
       expect(find.text('한그릇 라멘'), findsOneWidget);
+
+      // 돌아온 카드는 다시 밀 수 있다(실패가 빨리 와도 덱이 그 카드를 숨기지 않는다).
+      stores.failApply = false;
+      await _swipe(tester, '한그릇 라멘', const Offset(300, 0));
+      expect(stores.applied, ['s1']);
     });
 
     testWidgets('swiping a store card up snaps back and saves nothing', (
@@ -488,6 +494,32 @@ void main() {
       expect(find.text('성수 베이커리'), findsOneWidget);
     });
 
+    testWidgets('moves on to the next card while the pair pass is still '
+        'pending', (tester) async {
+      final repo = fourStores()..holdDecides = true;
+      await _pump(tester, repo);
+
+      await _swipe(tester, '한그릇 라멘', const Offset(-300, 0));
+      expect(repo.decisions, isEmpty);
+      expect(find.byType(StorePairCard), findsNothing);
+      expect(find.text('연남 비스트로'), findsOneWidget);
+
+      // 앞의 저장을 기다리지 않고 다음 카드도 넘긴다.
+      await tester.tap(find.bySemanticsLabel('넘기기'));
+      await tester.pumpAndSettle();
+      expect(find.text('연남 비스트로'), findsNothing);
+
+      for (var index = 0; index < 3; index++) {
+        repo.heldDecides[index].complete();
+        await tester.pumpAndSettle();
+      }
+      expect(repo.decisions.map((d) => d.target), [
+        const DiscoveryTarget.store('s1'),
+        const DiscoveryTarget.store('s2'),
+        const DiscoveryTarget.store('s3'),
+      ]);
+    });
+
     testWidgets('saves the reason chosen from the pair toast to both stores', (
       tester,
     ) async {
@@ -517,7 +549,7 @@ void main() {
 
       await _swipe(tester, '한그릇 라멘', const Offset(-300, 0));
 
-      expect(tester.takeException(), isA<DiscoveryFailure>());
+      expect(tester.takeException(), isNull);
       expect(repo.decisions.map((d) => d.target), [
         const DiscoveryTarget.store('s1'),
       ]);
