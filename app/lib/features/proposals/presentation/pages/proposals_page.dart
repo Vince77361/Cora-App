@@ -9,6 +9,7 @@ import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shadows.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
+import '../../../../core/ui/canvas_text.dart';
 import '../../../../core/ui/cora_network_photo.dart';
 import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_pressable.dart';
@@ -36,6 +37,9 @@ class ProposalsPage extends ConsumerStatefulWidget {
   static const emptyActiveStoreDescription = '크리에이터에게 오퍼를 보내면 여기에 모여요.';
   static const emptyEnded = '아직 끝난 제안이 없어요';
   static const loadFailed = '제안함을 불러오지 못했어요.';
+
+  /// 광고주 머리 오른쪽의 빠른 입찰 진입(설계 5.1 Ruling B10). // [제안]
+  static const quickBid = '빠른 입찰';
 
   /// 안내를 보여 주는 시간.
   static const noticeFor = Duration(milliseconds: 2500);
@@ -161,6 +165,12 @@ class _ProposalsPageState extends ConsumerState<ProposalsPage> {
                   title: ProposalsPage.title,
                   onBack: _back,
                   extent: 64,
+                  // 입찰도 오퍼라서 오퍼를 모아 보는 이 탭 머리에 둔다(광고주만).
+                  trailing: _store
+                      ? _QuickBidButton(
+                          onTap: () => context.push(AppRoutes.storeBids),
+                        )
+                      : null,
                 ),
                 Expanded(child: body),
               ],
@@ -174,6 +184,44 @@ class _ProposalsPageState extends ConsumerState<ProposalsPage> {
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 머리 오른쪽 60 칸의 글자 단추 `빠른 입찰`(13/500). 캔버스에 없는 단추라 B4 머리 링크와 같은 모양으로 둔다.
+/// 큰 글자에서는 칸을 넘지 않게 줄여 맞춘다.
+class _QuickBidButton extends StatelessWidget {
+  const _QuickBidButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      button: true,
+      label: ProposalsPage.quickBid,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: CoraPressable(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Align(
+              alignment: Alignment.centerRight,
+              widthFactor: 1,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  ProposalsPage.quickBid,
+                  maxLines: 1,
+                  style: canvasText(13, FontWeight.w500, context.colors.text),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

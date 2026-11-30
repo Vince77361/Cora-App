@@ -109,6 +109,19 @@ abstract final class AppRoutes {
   /// [storeProposal]의 라우트 패턴.
   static const storeProposalPattern = '/store/proposals/:offerId';
 
+  /// 빠른 입찰(B4). 제안함 머리의 `빠른 입찰`이 연다. `?first=`는 맨 앞에 둘 크리에이터다(결과의 다시 입찰).
+  static const storeBids = '/store/bids';
+  static const bidFirstParam = 'first';
+
+  /// [creatorId]를 맨 앞에 둔 빠른 입찰.
+  static String storeBidsFirst(String creatorId) => Uri(
+    path: storeBids,
+    queryParameters: {bidFirstParam: creatorId},
+  ).toString();
+
+  /// 이번 주 입찰 예산. 빠른 입찰이 예산이 없을 때와 예산 막대를 눌렀을 때 연다. 저장하면 `true`를 돌려준다.
+  static const storeBidBudget = '/store/bids/budget';
+
   /// 아직 만들지 않은 가게 쪽 화면. [title]이 한글이어도 되도록 인코딩한다.
   static String storeComingSoon(String title) =>
       '/store/coming-soon/${Uri.encodeComponent(title)}';

@@ -13,6 +13,15 @@ import 'swipe_stamp.dart';
 export 'swipe_deck_controller.dart';
 export 'swipe_physics.dart' show SwipeOutcome;
 
+/// [SwipeDeck.onSwiped]가 이것을 던지면 카드를 조용히 제자리로 돌려놓는다. 예상한 거절(예: 빠른 입찰의
+/// 예산 부족 409)이라 Flutter 오류로 알리지 않는다. 안내는 던진 쪽이 한다.
+class SwipeCardReturned implements Exception {
+  const SwipeCardReturned();
+
+  @override
+  String toString() => 'SwipeCardReturned';
+}
+
 /// 카드를 끌어서 넘기는 덱(캔버스 01 발견, 08 크리에이터의 발견, 9A 둘러보기).
 ///
 /// 맨 위 카드만 움직인다. 오른쪽으로 밀면 하트, 왼쪽은 넘김, 위쪽은 저장이다(기준은
@@ -44,6 +53,7 @@ class SwipeDeck<T> extends StatefulWidget {
     this.onRejected,
     this.controller,
     this.prefetch,
+    this.stampLabels,
   });
 
   /// 맨 위 다음 몇 장을 미리 받는지. 더 받으면 넘기지 않을 카드의 데이터까지 쓴다(설계 F11).
@@ -74,6 +84,9 @@ class SwipeDeck<T> extends StatefulWidget {
   /// 곧 맨 위로 올라올 카드를 미리 준비한다(예: 사진을 이미지 캐시에 받아 두기). 맨 위 카드가 바뀔 때
   /// 프레임이 끝난 뒤 불리고, 같은 카드(`==`)에는 두 번 부르지 않는다. 실패 처리는 부르는 쪽 몫이다.
   final void Function(BuildContext context, T item)? prefetch;
+
+  /// 도장 글자를 바꾼다(빠른 입찰의 `입찰`·`넘김`). 없거나 표에 없는 방향은 [SwipeStamp.labelOf] 그대로다.
+  final Map<SwipeOutcome, String>? stampLabels;
 
   @override
   State<SwipeDeck<T>> createState() => _SwipeDeckState<T>();
@@ -210,16 +223,18 @@ class _SwipeDeckState<T> extends State<SwipeDeck<T>>
     try {
       await widget.onSwiped(item, outcome);
     } catch (error, stack) {
-      // 저장하지 못한 결정이다. 카드를 돌려놓아 다시 고르게 한다. 오류 안내는 onSwiped 쪽 몫이지만,
+      // 저장하지 못한 결정이다. [SwipeCardReturned]는 예상한 거절이라 오류로 알리지 않는다. 카드를 돌려놓아 다시 고르게 한다. 오류 안내는 onSwiped 쪽 몫이지만,
       // 예상하지 못한 오류가 조용히 묻히지 않게 Flutter 오류로도 알린다.
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: error,
-          stack: stack,
-          library: 'swipe deck',
-          context: ErrorDescription('while saving a swiped card'),
-        ),
-      );
+      if (error is! SwipeCardReturned) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: error,
+            stack: stack,
+            library: 'swipe deck',
+            context: ErrorDescription('while saving a swiped card'),
+          ),
+        );
+      }
       if (!mounted) return;
       await _springBack();
       if (!mounted) return;
@@ -329,6 +344,7 @@ class _SwipeDeckState<T> extends State<SwipeDeck<T>>
                 offset: _offset,
                 isTop: false,
                 width: _size.width,
+                stampLabels: widget.stampLabels,
                 child: widget.cardBuilder(context, behind),
               ),
             if (_hasLeaving || top != null)
@@ -337,6 +353,7 @@ class _SwipeDeckState<T> extends State<SwipeDeck<T>>
                 offset: _offset,
                 isTop: true,
                 width: _size.width,
+                stampLabels: widget.stampLabels,
                 onTap: widget.onTap == null ? null : _onTap,
                 onPanStart: _onPanStart,
                 onPanUpdate: _onPanUpdate,
@@ -360,6 +377,7 @@ class _DeckLayer extends StatelessWidget {
     required this.isTop,
     required this.width,
     required this.child,
+    this.stampLabels,
     this.onTap,
     this.onPanStart,
     this.onPanUpdate,
@@ -371,6 +389,7 @@ class _DeckLayer extends StatelessWidget {
   final bool isTop;
   final double width;
   final Widget child;
+  final Map<SwipeOutcome, String>? stampLabels;
   final VoidCallback? onTap;
   final GestureDragStartCallback? onPanStart;
   final GestureDragUpdateCallback? onPanUpdate;
@@ -432,7 +451,10 @@ class _DeckLayer extends StatelessWidget {
 
   Widget _positionedStamp(SwipeOutcome outcome, double opacity) {
     final stamp = IgnorePointer(
-      child: Opacity(opacity: opacity, child: SwipeStamp(outcome)),
+      child: Opacity(
+        opacity: opacity,
+        child: SwipeStamp(outcome, labels: stampLabels),
+      ),
     );
     return switch (outcome) {
       SwipeOutcome.like => Positioned(

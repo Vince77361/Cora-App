@@ -39,6 +39,8 @@ import 'features/discovery/data/api_discovery_repository.dart';
 import 'features/discovery/domain/discovery_repository.dart';
 import 'features/store_discover/data/api_store_discover_repository.dart';
 import 'features/store_discover/domain/store_discover_repository.dart';
+import 'features/bidding/data/api_bid_repository.dart';
+import 'features/bidding/domain/bid_repository.dart';
 import 'features/store_interests/data/api_store_interests_repository.dart';
 import 'features/store_interests/domain/store_interests_repository.dart';
 import 'features/interests/data/api_creator_interests_repository.dart';
@@ -167,6 +169,9 @@ Future<void> main() async {
         ),
         storeDiscoverRepositoryProvider.overrideWith(
           (ref) => ApiStoreDiscoverRepository(ref.watch(apiClientProvider)),
+        ),
+        bidRepositoryProvider.overrideWith(
+          (ref) => ApiBidRepository(ref.watch(apiClientProvider)),
         ),
         storeInterestsRepositoryProvider.overrideWith(
           (ref) => ApiStoreInterestsRepository(ref.watch(apiClientProvider)),

@@ -6,6 +6,8 @@ import '../../features/auth/domain/auth_session.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/phone_verify_page.dart';
 import '../../features/auth/presentation/viewmodels/auth_view_model.dart';
+import '../../features/bidding/presentation/pages/bid_budget_page.dart';
+import '../../features/bidding/presentation/pages/bid_deck_page.dart';
 import '../../features/blog_import/presentation/pages/blog_pick_page.dart';
 import '../../features/blog_import/presentation/pages/blog_verify_page.dart';
 import '../../features/chat/presentation/pages/chat_thread_page.dart';
@@ -327,6 +329,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           const ProposalsPage(party: ProposalParty.store),
           key: state.pageKey,
         ),
+      ),
+      // 빠른 입찰(B4)과 주간 예산. 제안함 위로 밀려 들어온다.
+      GoRoute(
+        path: AppRoutes.storeBids,
+        pageBuilder: (context, state) => CoraTransitions.push(
+          BidDeckPage(
+            first: state.uri.queryParameters[AppRoutes.bidFirstParam],
+          ),
+          key: state.pageKey,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.storeBidBudget,
+        pageBuilder: (context, state) =>
+            CoraTransitions.push(const BidBudgetPage(), key: state.pageKey),
       ),
       GoRoute(
         path: AppRoutes.storeProposalPattern,

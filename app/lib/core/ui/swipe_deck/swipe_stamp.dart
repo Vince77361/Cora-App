@@ -13,10 +13,14 @@ import 'swipe_physics.dart';
 ///
 /// 캔버스 M19G1Heart/Save: 테두리 5, 모서리 12, 글자 40·900. `하트`는 라임 테두리와 글자(바탕
 /// rgba(31,42,0,0.55))에 -14도, `넘김`은 흰색에 14도, `저장`은 흰색에 기울임 없이 너비 124다.
+///
+/// [labels]가 있으면 그 표의 글자를 쓴다(빠른 입찰의 `입찰`·`넘김`). 표에 없는 방향은 [labelOf] 그대로이고,
+/// 빈 글자면 도장을 그리지 않는다.
 class SwipeStamp extends StatelessWidget {
-  const SwipeStamp(this.outcome, {super.key});
+  const SwipeStamp(this.outcome, {super.key, this.labels});
 
   final SwipeOutcome outcome;
+  final Map<SwipeOutcome, String>? labels;
 
   static String labelOf(SwipeOutcome outcome) => switch (outcome) {
     SwipeOutcome.like => '하트',
@@ -26,6 +30,9 @@ class SwipeStamp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final label = labels?[outcome] ?? labelOf(outcome);
+    // 빈 글자는 그 방향의 도장을 쓰지 않는다는 뜻이다(빠른 입찰은 위로 밀기를 받지 않아 `저장` 도장이 없다).
+    if (label.isEmpty) return const SizedBox.shrink();
     final c = context.colors;
     final color = outcome == SwipeOutcome.like ? c.accent : c.onPhoto;
     final fill = outcome == SwipeOutcome.like
@@ -49,7 +56,7 @@ class SwipeStamp extends StatelessWidget {
           horizontal: outcome == SwipeOutcome.hold ? 0 : 14,
         ),
         child: Text(
-          labelOf(outcome),
+          label,
           textAlign: TextAlign.center,
           style: CoraTextStyles.display.copyWith(
             color: color,

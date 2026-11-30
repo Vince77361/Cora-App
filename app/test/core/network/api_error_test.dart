@@ -113,6 +113,44 @@ void main() {
       expect(stale.isPaymentInProgress, isFalse);
     });
 
+    test('reads the bid budget reasons and the remaining budget', () {
+      final exceeded = ApiError.from(
+        ApiException(
+          409,
+          _body(
+            'CONFLICT',
+            'x',
+            details: '{"reason":"BUDGET_EXCEEDED","remaining":20000}',
+          ),
+        ),
+      );
+      expect(exceeded.isBudgetExceeded, isTrue);
+      expect(exceeded.isBudgetMissing, isFalse);
+      expect(exceeded.remaining, 20000);
+
+      final missing = ApiError.from(
+        ApiException(
+          409,
+          _body('CONFLICT', 'x', details: '{"reason":"BUDGET_MISSING"}'),
+        ),
+      );
+      expect(missing.isBudgetMissing, isTrue);
+      expect(missing.remaining, isNull);
+
+      // 다른 이유에 실린 remaining은 믿지 않는다.
+      final other = ApiError.from(
+        ApiException(
+          409,
+          _body(
+            'CONFLICT',
+            'x',
+            details: '{"reason":"PAYMENT_IN_PROGRESS","remaining":5}',
+          ),
+        ),
+      );
+      expect(other.remaining, isNull);
+    });
+
     test('reads requestId from the error envelope', () {
       final error = ApiError.from(
         ApiException(
