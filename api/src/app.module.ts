@@ -12,6 +12,7 @@ import { CreatorsModule } from './accounts/creators/creators.module';
 import { DiscoveryModule } from './matching/discovery/discovery.module';
 import { loadEnv } from './core/config/env';
 import { HealthModule } from './core/health/health.module';
+import { BidsModule } from './collab/bids/bids.module';
 import { BlogImportModule } from './matching/blog-import/blog-import.module';
 import { InstagramModule } from './matching/instagram/instagram.module';
 import { IntegrationsModule } from './core/integrations/integrations.module';
@@ -60,6 +61,7 @@ import { WalletModule } from './money/wallet/wallet.module';
     InstagramModule,
     BlogImportModule,
     OffersModule,
+    BidsModule,
     PaymentsModule,
     PayoutAccountsModule,
     SettlementsModule,

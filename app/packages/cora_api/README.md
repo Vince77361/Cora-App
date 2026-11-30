@@ -63,6 +63,10 @@ Class | Method | HTTP request | Description
 *ApplicationsApi* | [**cancelMyApplication**](doc//ApplicationsApi.md#cancelmyapplication) | **DELETE** /stores/{id}/applications/mine | 
 *ApplicationsApi* | [**listMyStoreApplicants**](doc//ApplicationsApi.md#listmystoreapplicants) | **GET** /stores/me/applications | 
 *ApplicationsApi* | [**listRecommendedApplicants**](doc//ApplicationsApi.md#listrecommendedapplicants) | **GET** /stores/me/applications/recommended | 
+*BidsApi* | [**getBidBudget**](doc//BidsApi.md#getbidbudget) | **GET** /bids/budget | 이번 주(한국 시간 월요일 0시 시작) 입찰 예산과 쓴 금액.
+*BidsApi* | [**listBidCandidates**](doc//BidsApi.md#listbidcandidates) | **GET** /bids/candidates | 이번 주 입찰 후보(최대 20명). 가까운 지역 → 받고 싶은 분야 일치 → 대표 게시물을 최근에 올린 순.
+*BidsApi* | [**passBidCandidate**](doc//BidsApi.md#passbidcandidate) | **POST** /bids/passes | 이번 주 후보에서 크리에이터를 넘긴다. 다음 주에 다시 나온다. 이미 넘겼으면 그대로 204.
+*BidsApi* | [**setBidBudget**](doc//BidsApi.md#setbidbudget) | **PUT** /bids/budget | 이번 주 입찰 예산을 정하거나 바꾼다. 30,000~10,000,000원, 10,000원 단위(아니면 400). 이미 쓴 금액보다 적으면 409.
 *BlocksApi* | [**blockConversationMember**](doc//BlocksApi.md#blockconversationmember) | **POST** /conversations/{id}/block | 이 방의 상대를 차단한다. 두 사람 사이의 모든 방이 닫히고 계약 전 협업이 끝난다. 상대에게는 알리지 않는다.
 *BlogImportApi* | [**checkBlogVerification**](doc//BlogImportApi.md#checkblogverification) | **POST** /creators/me/blog/verification/check | 블로그 RSS의 소개글(채널 설명)에서 코드를 찾는다. 못 찾으면 200에 verified: false
 *BlogImportApi* | [**importBlogPhotos**](doc//BlogImportApi.md#importblogphotos) | **POST** /creators/me/blog/posts/import | 고른 사진만 서버로 복사하고 대표 게시물 초안을 돌려준다(저장은 PUT /creators/me/featured-posts). 받지 못한 사진은 failed
@@ -183,6 +187,8 @@ Class | Method | HTTP request | Description
  - [ApplicationStatus](doc//ApplicationStatus.md)
  - [ApplyDto](doc//ApplyDto.md)
  - [BankModel](doc//BankModel.md)
+ - [BidBudgetModel](doc//BidBudgetModel.md)
+ - [BidCandidateModel](doc//BidCandidateModel.md)
  - [BlogPhotoImportFailureModel](doc//BlogPhotoImportFailureModel.md)
  - [BlogPhotoImportModel](doc//BlogPhotoImportModel.md)
  - [BlogPhotoPickDto](doc//BlogPhotoPickDto.md)
@@ -240,6 +246,7 @@ Class | Method | HTTP request | Description
  - [DraftSceneModel](doc//DraftSceneModel.md)
  - [EndOfferDto](doc//EndOfferDto.md)
  - [EndedOfferModel](doc//EndedOfferModel.md)
+ - [ExpectedViewsModel](doc//ExpectedViewsModel.md)
  - [FeaturedPostDraftModel](doc//FeaturedPostDraftModel.md)
  - [FeaturedPostInputDto](doc//FeaturedPostInputDto.md)
  - [FeaturedPostKind](doc//FeaturedPostKind.md)
@@ -301,6 +308,7 @@ Class | Method | HTTP request | Description
  - [OfferVersionModel](doc//OfferVersionModel.md)
  - [OfferVersionSeriesModel](doc//OfferVersionSeriesModel.md)
  - [OfferView](doc//OfferView.md)
+ - [PassBidDto](doc//PassBidDto.md)
  - [PassReason](doc//PassReason.md)
  - [PassReasonDto](doc//PassReasonDto.md)
  - [PaymentCreatedModel](doc//PaymentCreatedModel.md)
@@ -347,6 +355,7 @@ Class | Method | HTTP request | Description
  - [SendOfferDto](doc//SendOfferDto.md)
  - [SendableMessageKind](doc//SendableMessageKind.md)
  - [SentOfferModel](doc//SentOfferModel.md)
+ - [SetBidBudgetDto](doc//SetBidBudgetDto.md)
  - [SetDefaultTermsDto](doc//SetDefaultTermsDto.md)
  - [SetMutedDto](doc//SetMutedDto.md)
  - [SettlementMethod](doc//SettlementMethod.md)

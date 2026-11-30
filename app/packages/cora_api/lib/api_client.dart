@@ -226,6 +226,10 @@ class ApiClient {
           return ApplyDto.fromJson(value);
         case 'BankModel':
           return BankModel.fromJson(value);
+        case 'BidBudgetModel':
+          return BidBudgetModel.fromJson(value);
+        case 'BidCandidateModel':
+          return BidCandidateModel.fromJson(value);
         case 'BlogPhotoImportFailureModel':
           return BlogPhotoImportFailureModel.fromJson(value);
         case 'BlogPhotoImportModel':
@@ -340,6 +344,8 @@ class ApiClient {
           return EndOfferDto.fromJson(value);
         case 'EndedOfferModel':
           return EndedOfferModel.fromJson(value);
+        case 'ExpectedViewsModel':
+          return ExpectedViewsModel.fromJson(value);
         case 'FeaturedPostDraftModel':
           return FeaturedPostDraftModel.fromJson(value);
         case 'FeaturedPostInputDto':
@@ -462,6 +468,8 @@ class ApiClient {
           return OfferVersionSeriesModel.fromJson(value);
         case 'OfferView':
           return OfferViewTypeTransformer().decode(value);
+        case 'PassBidDto':
+          return PassBidDto.fromJson(value);
         case 'PassReason':
           return PassReasonTypeTransformer().decode(value);
         case 'PassReasonDto':
@@ -554,6 +562,8 @@ class ApiClient {
           return SendableMessageKindTypeTransformer().decode(value);
         case 'SentOfferModel':
           return SentOfferModel.fromJson(value);
+        case 'SetBidBudgetDto':
+          return SetBidBudgetDto.fromJson(value);
         case 'SetDefaultTermsDto':
           return SetDefaultTermsDto.fromJson(value);
         case 'SetMutedDto':

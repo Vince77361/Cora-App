@@ -1,0 +1,35 @@
+//
+// AUTO-GENERATED FILE, DO NOT MODIFY!
+//
+// @dart=2.18
+
+// ignore_for_file: unused_element, unused_import
+// ignore_for_file: always_put_required_named_parameters_first
+// ignore_for_file: constant_identifier_names
+// ignore_for_file: lines_longer_than_80_chars
+
+import 'package:cora_api/api.dart';
+import 'package:test/test.dart';
+
+// tests for ExpectedViewsModel
+void main() {
+  // final instance = ExpectedViewsModel();
+
+  group('test ExpectedViewsModel', () {
+    // 팔로워 수로 어림한 값이면 true. 정산된 조회수의 평균으로 낸 값이면 false.
+    // bool estimated
+    test('to test the property `estimated`', () async {
+      // TODO
+    });
+
+    // int max
+    test('to test the property `max`', () async {
+      // TODO
+    });
+
+    // int min
+    test('to test the property `min`', () async {
+      // TODO
+    });
+  });
+}

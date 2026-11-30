@@ -186,6 +186,107 @@
         ],
         "type": "object"
       },
+      "BidBudgetModel": {
+        "properties": {
+          "amount": {
+            "description": "이번 주 예산(원). 아직 정하지 않았으면 null.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "remaining": {
+            "description": "남은 예산(원). 예산이 없으면 null.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "sentCount": {
+            "description": "이번 주에 보낸 입찰의 수(상태와 상관없이).",
+            "type": "integer"
+          },
+          "used": {
+            "description": "이번 주에 보낸 입찰 가운데 아직 돈이 나갈 수 있는 것의 금액 합(원). 수수료는 세지 않는다.",
+            "type": "integer"
+          },
+          "weekStart": {
+            "description": "이번 주가 시작하는 한국 날짜(월요일), YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "weekStart",
+          "amount",
+          "used",
+          "remaining",
+          "sentCount"
+        ],
+        "type": "object"
+      },
+      "BidCandidateModel": {
+        "properties": {
+          "contentFocus": {
+            "nullable": true,
+            "type": "string"
+          },
+          "coverKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeaturedPostKind"
+              }
+            ]
+          },
+          "coverUrl": {
+            "description": "대표 게시물 1번의 그림 주소.",
+            "type": "string"
+          },
+          "creatorId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "expectedViews": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ExpectedViewsModel"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "field": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IndustryCategory"
+              }
+            ],
+            "description": "협업 원칙의 받고 싶은 분야 첫째. 없으면 null이고 앱은 contentFocus로 대신한다.",
+            "nullable": true
+          },
+          "followers": {
+            "description": "연결한 인스타그램 계정의 팔로워 수. 모르면 null.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "otherSido": {
+            "description": "크리에이터가 전국이 아니고 시·도가 광고주와 다르면 그 시·도. 아니면 null.",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "creatorId",
+          "displayName",
+          "coverUrl",
+          "coverKind",
+          "field",
+          "contentFocus",
+          "followers",
+          "expectedViews",
+          "otherSido"
+        ],
+        "type": "object"
+      },
       "BlogPhotoImportFailureModel": {
         "properties": {
           "imageUrl": {
@@ -1998,6 +2099,26 @@
         ],
         "type": "object"
       },
+      "ExpectedViewsModel": {
+        "properties": {
+          "estimated": {
+            "description": "팔로워 수로 어림한 값이면 true. 정산된 조회수의 평균으로 낸 값이면 false.",
+            "type": "boolean"
+          },
+          "max": {
+            "type": "integer"
+          },
+          "min": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min",
+          "max",
+          "estimated"
+        ],
+        "type": "object"
+      },
       "FeaturedPostDraftModel": {
         "properties": {
           "caption": {
@@ -3604,6 +3725,19 @@
         ],
         "type": "string"
       },
+      "PassBidDto": {
+        "properties": {
+          "creatorId": {
+            "description": "넘길 크리에이터.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "creatorId"
+        ],
+        "type": "object"
+      },
       "PassReason": {
         "enum": [
           "MOOD",
@@ -5001,6 +5135,21 @@
           "bidAmount",
           "seenByCounterpart",
           "seenAt"
+        ],
+        "type": "object"
+      },
+      "SetBidBudgetDto": {
+        "properties": {
+          "amount": {
+            "description": "이번 주 예산(원).",
+            "maximum": 10000000,
+            "minimum": 30000,
+            "multipleOf": 10000,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount"
         ],
         "type": "object"
       },
@@ -6603,6 +6752,139 @@
         "summary": "",
         "tags": [
           "MyApplications"
+        ]
+      }
+    },
+    "/bids/budget": {
+      "get": {
+        "operationId": "getBidBudget",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BidBudgetModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "이번 주(한국 시간 월요일 0시 시작) 입찰 예산과 쓴 금액.",
+        "tags": [
+          "Bids"
+        ]
+      },
+      "put": {
+        "operationId": "setBidBudget",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBidBudgetDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BidBudgetModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "이번 주 입찰 예산을 정하거나 바꾼다. 30,000~10,000,000원, 10,000원 단위(아니면 400). 이미 쓴 금액보다 적으면 409.",
+        "tags": [
+          "Bids"
+        ]
+      }
+    },
+    "/bids/candidates": {
+      "get": {
+        "operationId": "listBidCandidates",
+        "parameters": [
+          {
+            "description": "맨 앞에 둘 크리에이터(입찰 결과의 다시 입찰). 후보가 아니면 무시한다.",
+            "in": "query",
+            "name": "first",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BidCandidateModel"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "이번 주 입찰 후보(최대 20명). 가까운 지역 → 받고 싶은 분야 일치 → 대표 게시물을 최근에 올린 순.",
+        "tags": [
+          "Bids"
+        ]
+      }
+    },
+    "/bids/passes": {
+      "post": {
+        "operationId": "passBidCandidate",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassBidDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "이번 주 후보에서 크리에이터를 넘긴다. 다음 주에 다시 나온다. 이미 넘겼으면 그대로 204.",
+        "tags": [
+          "Bids"
         ]
       }
     },

@@ -14,6 +14,9 @@ doc/ApplicationStatus.md
 doc/ApplicationsApi.md
 doc/ApplyDto.md
 doc/BankModel.md
+doc/BidBudgetModel.md
+doc/BidCandidateModel.md
+doc/BidsApi.md
 doc/BlocksApi.md
 doc/BlogImportApi.md
 doc/BlogPhotoImportFailureModel.md
@@ -80,6 +83,7 @@ doc/DisputeViewReportDto.md
 doc/DraftSceneModel.md
 doc/EndOfferDto.md
 doc/EndedOfferModel.md
+doc/ExpectedViewsModel.md
 doc/FeaturedPostDraftModel.md
 doc/FeaturedPostInputDto.md
 doc/FeaturedPostKind.md
@@ -148,6 +152,7 @@ doc/OfferVersionModel.md
 doc/OfferVersionSeriesModel.md
 doc/OfferView.md
 doc/OffersApi.md
+doc/PassBidDto.md
 doc/PassReason.md
 doc/PassReasonDto.md
 doc/PaymentCreatedModel.md
@@ -201,6 +206,7 @@ doc/SendMessageDto.md
 doc/SendOfferDto.md
 doc/SendableMessageKind.md
 doc/SentOfferModel.md
+doc/SetBidBudgetDto.md
 doc/SetDefaultTermsDto.md
 doc/SetMutedDto.md
 doc/SettlementMethod.md
@@ -264,6 +270,7 @@ doc/WalletNextPayoutModel.md
 lib/api.dart
 lib/api/app_config_api.dart
 lib/api/applications_api.dart
+lib/api/bids_api.dart
 lib/api/blocks_api.dart
 lib/api/blog_import_api.dart
 lib/api/card_details_api.dart
@@ -314,6 +321,8 @@ lib/model/application_model.dart
 lib/model/application_status.dart
 lib/model/apply_dto.dart
 lib/model/bank_model.dart
+lib/model/bid_budget_model.dart
+lib/model/bid_candidate_model.dart
 lib/model/blog_photo_import_failure_model.dart
 lib/model/blog_photo_import_model.dart
 lib/model/blog_photo_pick_dto.dart
@@ -371,6 +380,7 @@ lib/model/dispute_view_report_dto.dart
 lib/model/draft_scene_model.dart
 lib/model/end_offer_dto.dart
 lib/model/ended_offer_model.dart
+lib/model/expected_views_model.dart
 lib/model/featured_post_draft_model.dart
 lib/model/featured_post_input_dto.dart
 lib/model/featured_post_kind.dart
@@ -432,6 +442,7 @@ lib/model/offer_terms_model.dart
 lib/model/offer_version_model.dart
 lib/model/offer_version_series_model.dart
 lib/model/offer_view.dart
+lib/model/pass_bid_dto.dart
 lib/model/pass_reason.dart
 lib/model/pass_reason_dto.dart
 lib/model/payment_created_model.dart
@@ -478,6 +489,7 @@ lib/model/send_message_dto.dart
 lib/model/send_offer_dto.dart
 lib/model/sendable_message_kind.dart
 lib/model/sent_offer_model.dart
+lib/model/set_bid_budget_dto.dart
 lib/model/set_default_terms_dto.dart
 lib/model/set_muted_dto.dart
 lib/model/settlement_method.dart
@@ -544,6 +556,9 @@ test/application_status_test.dart
 test/applications_api_test.dart
 test/apply_dto_test.dart
 test/bank_model_test.dart
+test/bid_budget_model_test.dart
+test/bid_candidate_model_test.dart
+test/bids_api_test.dart
 test/blocks_api_test.dart
 test/blog_import_api_test.dart
 test/blog_photo_import_failure_model_test.dart
@@ -610,6 +625,7 @@ test/dispute_view_report_dto_test.dart
 test/draft_scene_model_test.dart
 test/end_offer_dto_test.dart
 test/ended_offer_model_test.dart
+test/expected_views_model_test.dart
 test/featured_post_draft_model_test.dart
 test/featured_post_input_dto_test.dart
 test/featured_post_kind_test.dart
@@ -678,6 +694,7 @@ test/offer_version_model_test.dart
 test/offer_version_series_model_test.dart
 test/offer_view_test.dart
 test/offers_api_test.dart
+test/pass_bid_dto_test.dart
 test/pass_reason_dto_test.dart
 test/pass_reason_test.dart
 test/payment_created_model_test.dart
@@ -731,6 +748,7 @@ test/send_message_dto_test.dart
 test/send_offer_dto_test.dart
 test/sendable_message_kind_test.dart
 test/sent_offer_model_test.dart
+test/set_bid_budget_dto_test.dart
 test/set_default_terms_dto_test.dart
 test/set_muted_dto_test.dart
 test/settlement_method_test.dart
