@@ -146,7 +146,7 @@ final List<PrincipleQuestion> principleQuestions = List.unmodifiable([
     hint: '광고주가 제안 전에 미리 알 수 있게 보여줘요.', // [제안]
     options: [
       PrincipleOption('솔직하게 말할래요', '장점과 단점 모두'),
-      PrincipleOption('좋은 점 위주로', '단점은 광고주에 따로 전달'), // [제안]
+      PrincipleOption('좋은 점 위주로', '단점은 광고주에게 따로 전달'), // [제안]
     ],
   ),
   const PrincipleQuestion(

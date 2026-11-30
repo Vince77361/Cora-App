@@ -129,7 +129,7 @@ void main() {
       '배송 일정을 정할 때 함께 보여요.',
     ]);
     // 단점 질문의 `좋은 점 위주로` 설명도 크리에이터가 상대를 부르는 이름(광고주)을 쓴다.
-    expect(qs[4].options.map((o) => o.sub), contains('단점은 광고주에 따로 전달'));
+    expect(qs[4].options.map((o) => o.sub), contains('단점은 광고주에게 따로 전달'));
     expect(qs.map((q) => q.multi), [
       true,
       true,
@@ -348,7 +348,7 @@ void main() {
     expect(find.text('나답게 일하는 기준이\n완성됐어요.'), findsOneWidget);
     expect(find.text('프로필과 받은 제안에 이 기준이 함께 보여요.'), findsOneWidget);
     expect(find.text('다시 고르기'), findsOneWidget);
-    expect(find.text('저장하고 캠페인 보기'), findsOneWidget);
+    expect(find.text('저장하고 가게 보기'), findsOneWidget);
     // 일곱 칸의 이름은 캔버스 요약 글자 그대로다(2번만 머리말과 달리 `피하는 업종`).
     for (final label in [
       '함께하고 싶은 분야',
@@ -374,7 +374,7 @@ void main() {
     final router = await _pump(tester, repo: repo);
     await _answerAll(tester);
 
-    await tester.tap(find.text('저장하고 캠페인 보기'));
+    await tester.tap(find.text('저장하고 가게 보기'));
     await tester.pumpAndSettle();
 
     expect(repo.saveCalls, 1);
@@ -399,16 +399,16 @@ void main() {
     final router = await _pump(tester, repo: repo);
     await _answerAll(tester);
 
-    await tester.tap(find.text('저장하고 캠페인 보기'));
+    await tester.tap(find.text('저장하고 가게 보기'));
     await tester.pumpAndSettle();
 
     expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
     expect(router.state.uri.path, AppRoutes.creatorPrinciples);
-    expect(find.text('저장하고 캠페인 보기'), findsOneWidget);
+    expect(find.text('저장하고 가게 보기'), findsOneWidget);
 
     // 다시 누르면 다시 저장한다.
     repo.failSave = false;
-    await tester.tap(find.text('저장하고 캠페인 보기'));
+    await tester.tap(find.text('저장하고 가게 보기'));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, AppRoutes.creator);
   });

@@ -36,7 +36,8 @@ class PrinciplesPage extends ConsumerWidget {
   static const next = '다음';
   static const lastNext = '다 골랐어요';
   static const restart = '다시 고르기';
-  static const save = '저장하고 캠페인 보기';
+  // [제안] 크리에이터가 보는 `캠페인`을 `가게`로 바꿨다(2026-11-30 설계 F14).
+  static const save = '저장하고 가게 보기';
 
   // 캔버스에 없는 문구(저장이 실패했을 때, 불러오지 못했을 때).
   static const saveFailed = '저장하지 못했어요. 다시 시도해 주세요.';

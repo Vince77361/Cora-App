@@ -18,7 +18,8 @@ class NotificationSettingsTexts {
     NotificationSwitch.offers: ('새 오퍼와 제안', '광고주가 오퍼를 보냈을 때'),
     NotificationSwitch.messages: ('대화 메시지', '진행 중인 협업의 새 메시지'),
     NotificationSwitch.settlement: ('정산', '지급 예정, 지급 완료'),
-    NotificationSwitch.recommendations: ('추천 소식', '새로 올라온 캠페인과 크리에이터'),
+    // [제안] `캠페인`을 `가게`로 바꿨다(2026-11-30 설계 F14).
+    NotificationSwitch.recommendations: ('추천 소식', '새로 올라온 가게와 크리에이터'),
   };
 
   static const quietOptions = <QuietHours, String>{
