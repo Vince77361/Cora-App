@@ -383,7 +383,7 @@ void main() {
     expect(find.text(_serverDown), findsNothing);
   });
 
-  testWidgets('does not show A1 or a home while /me is loading', (
+  testWidgets('shows neither A1 nor the login page while /me is loading', (
     tester,
   ) async {
     usePhone(tester);
@@ -392,7 +392,7 @@ void main() {
     for (var frame = 0; frame < 10; frame++) {
       await tester.pump(const Duration(milliseconds: 16));
       expect(find.byType(RoleSelectPage), findsNothing, reason: 'frame $frame');
-        expect(find.byType(LoginPage), findsNothing);
+      expect(find.byType(LoginPage), findsNothing);
     }
     expect(currentPath(tester), AppRoutes.splash);
 
