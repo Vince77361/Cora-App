@@ -1,0 +1,720 @@
+import { Logger } from '@nestjs/common';
+import { SecretBox } from '../../core/common/crypto/secret-box';
+import {
+  PlatformMetricsPort,
+  PostMetrics,
+  PostRef,
+  SnsConnection,
+  SnsMetricUnavailableError,
+  SnsPostNotOwnedError,
+  SnsRateLimitedError,
+  SnsTokenExpiredError,
+} from '../../core/integrations/platform-metrics';
+import { FakeClock } from '../../../test/support/fake-clock';
+import { FakeSnsConnectionsReader } from '../../../test/support/fake-sns-connections.reader';
+import { ActiveSnsConnection } from './sns-connections.reader';
+import { SnsMetricsService } from './sns-metrics.service';
+import { SnsReadFailedError } from './view-read-errors';
+
+const NOW = new Date('2026-11-23T03:00:00.000Z');
+const SUBMITTED_AT = new Date('2026-11-20T03:00:00.000Z');
+const TOKEN = 'ACCESS-TOKEN-SECRET-9f3a';
+const CREATOR = '11111111-1111-4111-8111-111111111111';
+
+const REF: PostRef = {
+  platform: 'TIKTOK',
+  postKey: '7300000000000000001',
+  url: 'https://www.tiktok.com/@h/video/7300000000000000001',
+};
+
+// 손으로 쓴 포트. 받은 연결(복호화된 토큰 포함)을 기록하고, 시험이 정한 대로 답하거나 던진다.
+class ScriptedMetricsPort extends PlatformMetricsPort {
+  ownership: boolean | (() => never) = true;
+  metrics: PostMetrics | (() => never) = {
+    views: 1234,
+    viewsMetricName: 'view_count',
+    likes: 50,
+    comments: 5,
+    observedAt: NOW,
+  };
+  readonly ownershipCalls: Array<{ connection: SnsConnection; ref: PostRef }> =
+    [];
+  readonly readCalls: Array<{
+    connection: SnsConnection;
+    ref: PostRef;
+    options?: { submittedAt: Date };
+  }> = [];
+
+  verifyOwnership(connection: SnsConnection, ref: PostRef): Promise<boolean> {
+    this.ownershipCalls.push({ connection: { ...connection }, ref });
+    try {
+      return Promise.resolve(
+        typeof this.ownership === 'function'
+          ? this.ownership()
+          : this.ownership,
+      );
+    } catch (e) {
+      return Promise.reject(e as Error);
+    }
+  }
+
+  readMetrics(
+    connection: SnsConnection,
+    ref: PostRef,
+    options?: { submittedAt: Date },
+  ): Promise<PostMetrics> {
+    this.readCalls.push({ connection: { ...connection }, ref, options });
+    try {
+      return Promise.resolve(
+        typeof this.metrics === 'function' ? this.metrics() : this.metrics,
+      );
+    } catch (e) {
+      return Promise.reject(e as Error);
+    }
+  }
+}
+
+const KEY = Buffer.alloc(32, 5).toString('base64');
+const OTHER_KEY = Buffer.alloc(32, 6).toString('base64');
+
+function setup(opts: { box?: SecretBox } = {}) {
+  const box = opts.box ?? new SecretBox(KEY);
+  const reader = new FakeSnsConnectionsReader();
+  const port = new ScriptedMetricsPort();
+  const clock = new FakeClock(NOW);
+  const service = new SnsMetricsService(reader, port, box, clock);
+  const connect = (patch: Partial<ActiveSnsConnection> = {}) => {
+    const row: ActiveSnsConnection = {
+      id: 'conn-1',
+      creatorId: CREATOR,
+      platform: 'TIKTOK',
+      externalAccountId: 'ext-1',
+      handle: 'creator_handle',
+      accessTokenEnc: new SecretBox(KEY).seal(TOKEN),
+      accessExpiresAt: null,
+      ...patch,
+    };
+    reader.add(row);
+    return row;
+  };
+  return { service, reader, port, clock, box, connect };
+}
+
+const collaboration = (
+  patch: Partial<{
+    platform: PostRef['platform'] | null;
+    postKey: string | null;
+    submittedUrl: string | null;
+    submittedAt: Date | null;
+  }> = {},
+) => ({
+  id: 'collab-1',
+  creatorId: CREATOR,
+  submittedAt: SUBMITTED_AT as Date | null,
+  platform: 'TIKTOK' as PostRef['platform'] | null,
+  postKey: REF.postKey as string | null,
+  submittedUrl: REF.url as string | null,
+  ...patch,
+});
+
+async function rejection(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    await promise;
+  } catch (e) {
+    return e;
+  }
+  throw new Error('expected a rejection');
+}
+
+// Logger의 모든 출력 메서드를 가로채 무엇이 찍혔는지 모은다.
+let logged: string[] = [];
+const LOGGER_METHODS = [
+  'log',
+  'error',
+  'warn',
+  'debug',
+  'verbose',
+  'fatal',
+] as const;
+const spies: jest.SpyInstance[] = [];
+
+beforeEach(() => {
+  logged = [];
+  for (const method of LOGGER_METHODS) {
+    spies.push(
+      jest
+        .spyOn(Logger.prototype, method)
+        .mockImplementation((...args: unknown[]) => {
+          logged.push(
+            args
+              .map((a) =>
+                typeof a === 'string' ? a : JSON.stringify(a, errorReplacer),
+              )
+              .join(' '),
+          );
+        }),
+    );
+  }
+});
+
+afterEach(() => {
+  for (const spy of spies.splice(0)) spy.mockRestore();
+});
+
+function errorReplacer(_key: string, value: unknown): unknown {
+  return value instanceof Error
+    ? { name: value.name, message: value.message, stack: value.stack }
+    : value;
+}
+
+// 던진 오류의 모든 면(메시지·스택·cause·직렬화)과 로그 출력 어디에도 비밀 문자열이 없어야 한다.
+function expectNoLeak(secret: string, error?: unknown) {
+  expect(logged.join('\n')).not.toContain(secret);
+  if (error instanceof Error) {
+    expect(error.message).not.toContain(secret);
+    expect(error.stack ?? '').not.toContain(secret);
+    expect(
+      JSON.stringify(error, Object.getOwnPropertyNames(error)),
+    ).not.toContain(secret);
+    expect(error.cause).toBeUndefined();
+  }
+}
+
+describe('SnsMetricsService.verifyOwned', () => {
+  it('returns no-connection when the creator has no active connection', async () => {
+    const { service, port } = setup();
+    await expect(service.verifyOwned(CREATOR, REF)).resolves.toBe(
+      'no-connection',
+    );
+    expect(port.ownershipCalls).toHaveLength(0);
+  });
+
+  it('looks the connection up by creator and the post platform', async () => {
+    const { service, reader } = setup();
+    await service.verifyOwned(CREATOR, REF);
+    expect(reader.lookups).toEqual([
+      { creatorId: CREATOR, platform: 'TIKTOK' },
+    ]);
+  });
+
+  it('returns owned when the port confirms ownership, passing the opened token only to the port', async () => {
+    const { service, port, connect } = setup();
+    connect();
+    await expect(service.verifyOwned(CREATOR, REF)).resolves.toBe('owned');
+    expect(port.ownershipCalls).toEqual([
+      {
+        connection: {
+          platform: 'TIKTOK',
+          externalAccountId: 'ext-1',
+          handle: 'creator_handle',
+          accessToken: TOKEN,
+        },
+        ref: REF,
+      },
+    ]);
+  });
+
+  it('returns not-owned when the port says the post is not on the account', async () => {
+    const { service, port, connect } = setup();
+    connect();
+    port.ownership = false;
+    await expect(service.verifyOwned(CREATOR, REF)).resolves.toBe('not-owned');
+  });
+
+  it('treats a post-not-owned error from the port as not-owned', async () => {
+    const { service, port, connect } = setup();
+    connect();
+    port.ownership = () => {
+      throw new SnsPostNotOwnedError();
+    };
+    await expect(service.verifyOwned(CREATOR, REF)).resolves.toBe('not-owned');
+  });
+
+  it('treats a connection whose token the platform rejects as no-connection', async () => {
+    const { service, port, connect } = setup();
+    connect();
+    port.ownership = () => {
+      throw new SnsTokenExpiredError();
+    };
+    await expect(service.verifyOwned(CREATOR, REF)).resolves.toBe(
+      'no-connection',
+    );
+  });
+
+  it('treats a connection whose access token already expired as no-connection without calling the platform', async () => {
+    const { service, port, connect } = setup();
+    connect({ accessExpiresAt: new Date(NOW.getTime() - 1) });
+    await expect(service.verifyOwned(CREATOR, REF)).resolves.toBe(
+      'no-connection',
+    );
+    expect(port.ownershipCalls).toHaveLength(0);
+  });
+
+  it('treats a token expiring exactly now as expired and one expiring a millisecond later as usable', async () => {
+    const a = setup();
+    a.connect({ accessExpiresAt: new Date(NOW.getTime()) });
+    await expect(a.service.verifyOwned(CREATOR, REF)).resolves.toBe(
+      'no-connection',
+    );
+    const b = setup();
+    b.connect({ accessExpiresAt: new Date(NOW.getTime() + 1) });
+    await expect(b.service.verifyOwned(CREATOR, REF)).resolves.toBe('owned');
+  });
+
+  it('treats an active connection without a stored token as no-connection', async () => {
+    const { service, port, connect } = setup();
+    connect({ accessTokenEnc: null });
+    await expect(service.verifyOwned(CREATOR, REF)).resolves.toBe(
+      'no-connection',
+    );
+    expect(port.ownershipCalls).toHaveLength(0);
+  });
+
+  it.each(['NAVER_BLOG', 'YOUTUBE', 'TISTORY'] as const)(
+    'throws when the platform %s cannot be read by API (callers route with viaSnsMetrics first)',
+    async (platform) => {
+      const { service, reader } = setup();
+      await expect(
+        service.verifyOwned(CREATOR, { ...REF, platform }),
+      ).rejects.toThrow(Error);
+      expect(reader.lookups).toHaveLength(0);
+    },
+  );
+
+  it('throws SnsReadFailedError UNKNOWN, not no-connection, when the stored token is tampered with', async () => {
+    const { service, port, connect } = setup();
+    const row = connect();
+    const parts = (row.accessTokenEnc as string).split(':');
+    parts[3] = Buffer.from('tampered-body').toString('base64');
+    row.accessTokenEnc = parts.join(':');
+    const error = await rejection(service.verifyOwned(CREATOR, REF));
+    expect(error).toBeInstanceOf(SnsReadFailedError);
+    expect(error).toMatchObject({ kind: 'UNKNOWN' });
+    expect(port.ownershipCalls).toHaveLength(0);
+    expectNoLeak(TOKEN, error);
+  });
+
+  it('throws SnsReadFailedError UNKNOWN when the token was sealed with another key', async () => {
+    const { service, connect } = setup();
+    connect({ accessTokenEnc: new SecretBox(OTHER_KEY).seal(TOKEN) });
+    const error = await rejection(service.verifyOwned(CREATOR, REF));
+    expect(error).toMatchObject({ kind: 'UNKNOWN' });
+    expectNoLeak(TOKEN, error);
+  });
+
+  it('throws SnsReadFailedError UNKNOWN when no token key is configured, without echoing the key setting message', async () => {
+    const sealed = new SecretBox(KEY).seal(TOKEN);
+    const { service, connect } = setup({ box: new SecretBox(undefined) });
+    connect({ accessTokenEnc: sealed });
+    const error = await rejection(service.verifyOwned(CREATOR, REF));
+    expect(error).toBeInstanceOf(SnsReadFailedError);
+    expect(error).toMatchObject({ kind: 'UNKNOWN' });
+    // SecretBox의 AppError 메시지를 그대로 전파하지 않는다: 종류 이름만 남는다.
+    expect((error as Error).message).toBe('UNKNOWN');
+    expect((error as Error).message).not.toContain('PAYOUT_ACCOUNT_KEY');
+    expectNoLeak(sealed, error);
+  });
+
+  it('rethrows a rate limit from the port as a retryable SnsReadFailedError', async () => {
+    const { service, port, connect } = setup();
+    connect();
+    port.ownership = () => {
+      throw new SnsRateLimitedError(30);
+    };
+    const error = await rejection(service.verifyOwned(CREATOR, REF));
+    expect(error).toMatchObject({ kind: 'RATE_LIMITED' });
+  });
+
+  it('wraps an unexpected port error without carrying its message, even when it embeds the token', async () => {
+    const { service, port, connect } = setup();
+    connect();
+    port.ownership = () => {
+      throw new Error(
+        `GET https://graph.example/me?access_token=${TOKEN} failed: ${TOKEN}`,
+      );
+    };
+    const error = await rejection(service.verifyOwned(CREATOR, REF));
+    expect(error).toBeInstanceOf(SnsReadFailedError);
+    expect(error).toMatchObject({ kind: 'UNKNOWN' });
+    expectNoLeak(TOKEN, error);
+  });
+
+  it('does not treat an unavailable-metric error during ownership as ownership', async () => {
+    const { service, port, connect } = setup();
+    connect();
+    port.ownership = () => {
+      throw new SnsMetricUnavailableError();
+    };
+    const error = await rejection(service.verifyOwned(CREATOR, REF));
+    expect(error).toMatchObject({ kind: 'UNKNOWN' });
+  });
+});
+
+describe('SnsMetricsService.readViews', () => {
+  it('returns the views and the supporting metrics for a readable post', async () => {
+    const { service, port, connect } = setup();
+    connect();
+    const outcome = await service.readViews(collaboration(), {
+      finalAttempt: false,
+    });
+    expect(outcome).toEqual({
+      kind: 'VIEWS',
+      views: 1234,
+      metrics: port.metrics,
+    });
+    expect(outcome).toMatchObject({
+      metrics: { likes: 50, comments: 5 },
+    });
+    expect(port.readCalls).toEqual([
+      {
+        connection: {
+          platform: 'TIKTOK',
+          externalAccountId: 'ext-1',
+          handle: 'creator_handle',
+          accessToken: TOKEN,
+        },
+        ref: REF,
+        options: { submittedAt: SUBMITTED_AT },
+      },
+    ]);
+  });
+
+  it('looks up the connection of the collaboration creator on the post platform', async () => {
+    const { service, reader, connect } = setup();
+    connect();
+    await service.readViews(collaboration(), { finalAttempt: false });
+    expect(reader.lookups).toEqual([
+      { creatorId: CREATOR, platform: 'TIKTOK' },
+    ]);
+  });
+
+  it('reads the post from the stored platform and key when there is no submitted url', async () => {
+    const { service, port, connect } = setup();
+    connect();
+    await service.readViews(collaboration({ submittedUrl: null }), {
+      finalAttempt: false,
+    });
+    expect(port.readCalls[0].ref).toEqual({
+      platform: 'TIKTOK',
+      postKey: REF.postKey,
+      url: '',
+    });
+  });
+
+  it('passes no submittedAt option when the collaboration has none', async () => {
+    const { service, port, connect } = setup();
+    connect();
+    await service.readViews(collaboration({ submittedAt: null }), {
+      finalAttempt: false,
+    });
+    expect(port.readCalls[0].options).toBeUndefined();
+  });
+
+  it('returns NO_VALUE when the platform has no primary views value yet', async () => {
+    const { service, port, connect } = setup();
+    connect();
+    port.metrics = {
+      views: null,
+      viewsMetricName: 'view_count',
+      observedAt: NOW,
+    };
+    await expect(
+      service.readViews(collaboration(), { finalAttempt: false }),
+    ).resolves.toEqual({ kind: 'UNREADABLE', reason: 'NO_VALUE' });
+  });
+
+  it('returns NO_VALUE when the collaboration has no resolvable post', async () => {
+    const { service, port, reader, connect } = setup();
+    connect();
+    await expect(
+      service.readViews(
+        collaboration({ platform: null, postKey: null, submittedUrl: null }),
+        { finalAttempt: false },
+      ),
+    ).resolves.toEqual({ kind: 'UNREADABLE', reason: 'NO_VALUE' });
+    expect(reader.lookups).toHaveLength(0);
+    expect(port.readCalls).toHaveLength(0);
+  });
+
+  it('returns NO_CONNECTION when the creator has no active connection', async () => {
+    const { service, port } = setup();
+    await expect(
+      service.readViews(collaboration(), { finalAttempt: false }),
+    ).resolves.toEqual({ kind: 'UNREADABLE', reason: 'NO_CONNECTION' });
+    expect(port.readCalls).toHaveLength(0);
+  });
+
+  it('returns NO_CONNECTION for an active connection without a stored token', async () => {
+    const { service, port, connect } = setup();
+    connect({ accessTokenEnc: null });
+    await expect(
+      service.readViews(collaboration(), { finalAttempt: false }),
+    ).resolves.toEqual({ kind: 'UNREADABLE', reason: 'NO_CONNECTION' });
+    expect(port.readCalls).toHaveLength(0);
+  });
+
+  it('returns TOKEN_EXPIRED without calling the platform when the access token is past its expiry', async () => {
+    const { service, port, connect } = setup();
+    connect({ accessExpiresAt: new Date(NOW.getTime()) });
+    await expect(
+      service.readViews(collaboration(), { finalAttempt: false }),
+    ).resolves.toEqual({ kind: 'UNREADABLE', reason: 'TOKEN_EXPIRED' });
+    expect(port.readCalls).toHaveLength(0);
+  });
+
+  it('throws when the post platform cannot be read by API', async () => {
+    const { service, reader } = setup();
+    await expect(
+      service.readViews(
+        collaboration({
+          platform: 'NAVER_BLOG',
+          postKey: 'abc/123',
+          submittedUrl: 'https://blog.naver.com/abc/123',
+        }),
+        { finalAttempt: false },
+      ),
+    ).rejects.toThrow(Error);
+    expect(reader.lookups).toHaveLength(0);
+  });
+
+  describe('error mapping', () => {
+    it.each([false, true])(
+      'maps an unavailable metric to UNAVAILABLE (finalAttempt=%s)',
+      async (finalAttempt) => {
+        const { service, port, connect } = setup();
+        connect();
+        port.metrics = () => {
+          throw new SnsMetricUnavailableError();
+        };
+        await expect(
+          service.readViews(collaboration(), { finalAttempt }),
+        ).resolves.toEqual({ kind: 'UNREADABLE', reason: 'UNAVAILABLE' });
+      },
+    );
+
+    it.each([false, true])(
+      'maps a token the platform rejected to TOKEN_EXPIRED (finalAttempt=%s)',
+      async (finalAttempt) => {
+        const { service, port, connect } = setup();
+        connect();
+        port.metrics = () => {
+          throw new SnsTokenExpiredError();
+        };
+        await expect(
+          service.readViews(collaboration(), { finalAttempt }),
+        ).resolves.toEqual({ kind: 'UNREADABLE', reason: 'TOKEN_EXPIRED' });
+      },
+    );
+
+    it.each([false, true])(
+      'maps a post that is no longer owned to NOT_OWNED (finalAttempt=%s)',
+      async (finalAttempt) => {
+        const { service, port, connect } = setup();
+        connect();
+        port.metrics = () => {
+          throw new SnsPostNotOwnedError();
+        };
+        await expect(
+          service.readViews(collaboration(), { finalAttempt }),
+        ).resolves.toEqual({ kind: 'UNREADABLE', reason: 'NOT_OWNED' });
+      },
+    );
+
+    it('rethrows a rate limit as a retryable SnsReadFailedError before the final attempt', async () => {
+      const { service, port, connect } = setup();
+      connect();
+      port.metrics = () => {
+        throw new SnsRateLimitedError(60);
+      };
+      const error = await rejection(
+        service.readViews(collaboration(), { finalAttempt: false }),
+      );
+      expect(error).toBeInstanceOf(SnsReadFailedError);
+      expect(error).toMatchObject({ kind: 'RATE_LIMITED' });
+    });
+
+    it('records a rate limit on the final attempt as an unreadable day', async () => {
+      const { service, port, connect } = setup();
+      connect();
+      port.metrics = () => {
+        throw new SnsRateLimitedError(60);
+      };
+      await expect(
+        service.readViews(collaboration(), { finalAttempt: true }),
+      ).resolves.toEqual({ kind: 'UNREADABLE', reason: 'RATE_LIMITED_FINAL' });
+    });
+
+    it('rethrows an unexpected error as a retryable SnsReadFailedError before the final attempt', async () => {
+      const { service, port, connect } = setup();
+      connect();
+      port.metrics = () => {
+        throw new Error('boom');
+      };
+      const error = await rejection(
+        service.readViews(collaboration(), { finalAttempt: false }),
+      );
+      expect(error).toBeInstanceOf(SnsReadFailedError);
+      expect(error).toMatchObject({ kind: 'UNKNOWN' });
+    });
+
+    it('records an unexpected error on the final attempt as NO_VALUE', async () => {
+      const { service, port, connect } = setup();
+      connect();
+      port.metrics = () => {
+        throw new Error('boom');
+      };
+      await expect(
+        service.readViews(collaboration(), { finalAttempt: true }),
+      ).resolves.toEqual({ kind: 'UNREADABLE', reason: 'NO_VALUE' });
+    });
+  });
+
+  describe('decryption failures', () => {
+    it('throws SnsReadFailedError UNKNOWN instead of NO_CONNECTION when the token cannot be opened and retries remain', async () => {
+      const { service, port, connect } = setup();
+      connect({ accessTokenEnc: new SecretBox(OTHER_KEY).seal(TOKEN) });
+      // 재시도가 남았으면 던져 큐가 다시 시도하게 한다(설정 오류가 재시도 실패 로그로 드러난다).
+      const error = await rejection(
+        service.readViews(collaboration(), { finalAttempt: false }),
+      );
+      expect(error).toBeInstanceOf(SnsReadFailedError);
+      expect(error).toMatchObject({ kind: 'UNKNOWN' });
+      expectNoLeak(TOKEN, error);
+      expect(port.readCalls).toHaveLength(0);
+    });
+
+    it('returns UNREADABLE NO_VALUE on the final attempt when the token cannot be opened, without leaking the token', async () => {
+      const sealed = new SecretBox(OTHER_KEY).seal(TOKEN);
+      const { service, port, connect } = setup();
+      connect({ accessTokenEnc: sealed });
+      // 마지막 시도에서 던지면 그날 스냅샷이 비어 정산이 막히므로 못 읽은 날로 돌려주고, 오류 로그로 드러낸다.
+      const outcome = await service.readViews(collaboration(), {
+        finalAttempt: true,
+      });
+      expect(outcome).toEqual({ kind: 'UNREADABLE', reason: 'NO_VALUE' });
+      expect(port.readCalls).toHaveLength(0);
+      expect(logged.some((line) => line.includes('kind=UNKNOWN'))).toBe(true);
+      for (const secret of [TOKEN, sealed, KEY, OTHER_KEY]) {
+        expectNoLeak(secret);
+        expect(JSON.stringify(outcome)).not.toContain(secret);
+      }
+    });
+
+    it('throws SnsReadFailedError UNKNOWN when no token key is configured and does not forward the key message', async () => {
+      const sealed = new SecretBox(KEY).seal(TOKEN);
+      const { service, connect } = setup({ box: new SecretBox('') });
+      connect({ accessTokenEnc: sealed });
+      const error = await rejection(
+        service.readViews(collaboration(), { finalAttempt: false }),
+      );
+      expect(error).toMatchObject({ kind: 'UNKNOWN' });
+      expect((error as Error).message).toBe('UNKNOWN');
+      expectNoLeak(sealed, error);
+    });
+  });
+
+  describe('token secrecy', () => {
+    const leakyErrors: Array<[string, () => never]> = [
+      [
+        'a generic error with the token in its message',
+        () => {
+          throw new Error(
+            `GET /v2/video/list?access_token=${TOKEN} 500 ${TOKEN}`,
+          );
+        },
+      ],
+      [
+        'a rate limit error with the token in its message',
+        () => {
+          throw new SnsRateLimitedError(10, `limited for ${TOKEN}`);
+        },
+      ],
+      [
+        'an unavailable error with the token in its message',
+        () => {
+          throw new SnsMetricUnavailableError(`no metric for ${TOKEN}`);
+        },
+      ],
+      [
+        'a token expired error with the token in its message',
+        () => {
+          throw new SnsTokenExpiredError(`expired ${TOKEN}`);
+        },
+      ],
+      [
+        'a not owned error with the token in its message',
+        () => {
+          throw new SnsPostNotOwnedError(`not yours ${TOKEN}`);
+        },
+      ],
+      [
+        'an error carrying the token in cause',
+        () => {
+          throw new Error('wrapped', { cause: new Error(TOKEN) });
+        },
+      ],
+    ];
+
+    it.each(leakyErrors)(
+      'keeps the token out of thrown errors and logs for %s',
+      async (_label, thrower) => {
+        for (const finalAttempt of [false, true]) {
+          const { service, port, connect } = setup();
+          connect();
+          port.metrics = thrower;
+          let thrown: unknown;
+          let returned: unknown;
+          try {
+            returned = await service.readViews(collaboration(), {
+              finalAttempt,
+            });
+          } catch (e) {
+            thrown = e;
+          }
+          expectNoLeak(TOKEN, thrown);
+          expect(JSON.stringify(returned ?? null)).not.toContain(TOKEN);
+          expect(JSON.stringify(thrown ?? null)).not.toContain(TOKEN);
+        }
+      },
+    );
+
+    it.each(leakyErrors)(
+      'keeps the token out of thrown errors and logs for %s during verifyOwned',
+      async (_label, thrower) => {
+        const { service, port, connect } = setup();
+        connect();
+        port.ownership = thrower;
+        let thrown: unknown;
+        try {
+          await service.verifyOwned(CREATOR, REF);
+        } catch (e) {
+          thrown = e;
+        }
+        expectNoLeak(TOKEN, thrown);
+      },
+    );
+
+    it('does not put the token in the returned metrics', async () => {
+      const { service, connect } = setup();
+      connect();
+      const outcome = await service.readViews(collaboration(), {
+        finalAttempt: false,
+      });
+      expect(JSON.stringify(outcome)).not.toContain(TOKEN);
+    });
+
+    it('logs only kinds, the platform and the collaboration id when a read is mapped to unreadable', async () => {
+      const { service, port, connect } = setup();
+      connect();
+      port.metrics = () => {
+        throw new SnsTokenExpiredError(`expired ${TOKEN}`);
+      };
+      await service.readViews(collaboration(), { finalAttempt: false });
+      const text = logged.join('\n');
+      expect(text).toContain('TOKEN_EXPIRED');
+      expect(text).toContain('TIKTOK');
+      expect(text).toContain('collab-1');
+      expect(text).not.toContain(TOKEN);
+    });
+  });
+});

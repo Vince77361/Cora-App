@@ -1,7 +1,7 @@
 import {
   SnsConnectionData,
   SnsConnectionsRepository,
-} from '../../src/sns-metrics/sns-connections.repository';
+} from '../../src/matching/sns-metrics/sns-connections.repository';
 import { prisma } from './setup-db';
 
 const A = '77777777-7777-4777-8777-777777777771';

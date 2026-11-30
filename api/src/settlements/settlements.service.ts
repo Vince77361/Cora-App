@@ -21,7 +21,7 @@ import { LedgerService } from '../ledger/ledger.service';
 import { Clock } from '../core/common/clock';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { hasViewPay } from '../accounts/stores/reward-terms';
-import { InstagramService } from '../instagram/instagram.service';
+import { InstagramService } from '../matching/instagram/instagram.service';
 import { OperatorAlertPort } from '../core/integrations/operator-alert/operator-alert.port';
 import {
   canReadByApi,
@@ -33,10 +33,10 @@ import {
 } from '../core/integrations/view-count/view-count.port';
 import { JobRunContext, JobScheduler } from '../core/jobs/job-scheduler';
 import { NotificationsService } from '../core/notifications/notifications.service';
-import { postRefOf } from '../sns-metrics/post-ref-of';
-import { buildSnapshotMetrics } from '../sns-metrics/snapshot-metrics';
-import { SnsMetricsService } from '../sns-metrics/sns-metrics.service';
-import { viaSnsMetrics } from '../sns-metrics/via-sns-metrics';
+import { postRefOf } from '../matching/sns-metrics/post-ref-of';
+import { buildSnapshotMetrics } from '../matching/sns-metrics/snapshot-metrics';
+import { SnsMetricsService } from '../matching/sns-metrics/sns-metrics.service';
+import { viaSnsMetrics } from '../matching/sns-metrics/via-sns-metrics';
 import {
   evidenceHaltJobKey,
   forcePayoutKey,

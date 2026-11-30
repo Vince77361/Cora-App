@@ -5,7 +5,7 @@ import { CollaborationsRepository } from '../collaborations/collaborations.repos
 import { Clock } from '../core/common/clock';
 import { AppError } from '../core/common/errors/app-error';
 import { CreatorsService } from '../accounts/creators/creators.service';
-import { InstagramService } from '../instagram/instagram.service';
+import { InstagramService } from '../matching/instagram/instagram.service';
 import { StoresService } from '../accounts/stores/stores.service';
 import { UsersService } from '../accounts/users/users.service';
 import { ProposalDetailModel } from './dto/proposal-detail.model';

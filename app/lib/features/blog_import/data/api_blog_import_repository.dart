@@ -106,7 +106,7 @@ class ApiBlogImportRepository implements BlogImportRepository {
     }
   }
 
-  // 서버 문구(`api/src/blog-import/blog-import.service.ts`). 둘 다 409 CONFLICT라 문구로 가른다(인스타 개인 계정과 같은 방식).
+  // 서버 문구(`api/src/matching/blog-import/blog-import.service.ts`). 둘 다 409 CONFLICT라 문구로 가른다(인스타 개인 계정과 같은 방식).
   static const _noBlogIdMessage = '먼저 프로필에서 네이버 블로그 아이디를 적어 주세요.';
   static const _blogNotFoundMessage = '블로그를 찾지 못했어요. 아이디를 확인해 주세요.';
 

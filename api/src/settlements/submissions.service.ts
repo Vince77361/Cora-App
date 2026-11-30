@@ -7,7 +7,7 @@ import { Clock } from '../core/common/clock';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { AppError } from '../core/common/errors/app-error';
 import { CreatorsService } from '../accounts/creators/creators.service';
-import { InstagramService } from '../instagram/instagram.service';
+import { InstagramService } from '../matching/instagram/instagram.service';
 import {
   parseSnsPostUrl,
   PostRef,
@@ -15,8 +15,8 @@ import {
 import { ViewCountPort } from '../core/integrations/view-count/view-count.port';
 import { JobScheduler } from '../core/jobs/job-scheduler';
 import { NotificationsService } from '../core/notifications/notifications.service';
-import { SnsMetricsService } from '../sns-metrics/sns-metrics.service';
-import { viaSnsMetrics } from '../sns-metrics/via-sns-metrics';
+import { SnsMetricsService } from '../matching/sns-metrics/sns-metrics.service';
+import { viaSnsMetrics } from '../matching/sns-metrics/via-sns-metrics';
 import { readTerms } from '../accounts/stores/reward-terms';
 import { UsersService } from '../accounts/users/users.service';
 import {

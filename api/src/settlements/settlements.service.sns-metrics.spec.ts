@@ -3,11 +3,11 @@ import { Clock } from '../core/common/clock';
 import { PostMetrics } from '../core/integrations/platform-metrics';
 import { ViewCountUnavailableError } from '../core/integrations/view-count/view-count.port';
 import { JobRunContext } from '../core/jobs/job-scheduler';
-import { SnsMetricsService } from '../sns-metrics/sns-metrics.service';
+import { SnsMetricsService } from '../matching/sns-metrics/sns-metrics.service';
 import {
   SnsReadFailedError,
   ViewReadOutcome,
-} from '../sns-metrics/view-read-errors';
+} from '../matching/sns-metrics/view-read-errors';
 import { NewSnapshot, SettlementsRepository } from './settlements.repository';
 import { SettlementsService } from './settlements.service';
 

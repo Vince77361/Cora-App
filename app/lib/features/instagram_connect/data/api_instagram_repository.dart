@@ -61,7 +61,7 @@ class ApiInstagramRepository implements InstagramRepository {
         : null;
     return InstagramFailure(
       message: message,
-      // 서버가 개인 계정을 이 문장으로 거절한다(`api/src/instagram/instagram.service.ts`). 같은 409 안에서 가르는 표지다.
+      // 서버가 개인 계정을 이 문장으로 거절한다(`api/src/matching/instagram/instagram.service.ts`). 같은 409 안에서 가르는 표지다.
       personalAccount:
           status == 409 &&
           (message?.startsWith(_personalAccountPrefix) ?? false),

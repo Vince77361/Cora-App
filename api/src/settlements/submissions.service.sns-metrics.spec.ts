@@ -3,7 +3,7 @@ import { CollaborationPatch } from '../collaborations/collaborations.repository'
 import { Clock } from '../core/common/clock';
 import { AppError } from '../core/common/errors/app-error';
 import { PostRef } from '../core/integrations/platform-metrics';
-import { OwnershipResult } from '../sns-metrics/sns-metrics.service';
+import { OwnershipResult } from '../matching/sns-metrics/sns-metrics.service';
 import { SubmissionsService } from './submissions.service';
 
 // 1단계에서는 isAcceptedLink가 틱톡·스레드 주소를 받지 않아(형식 선택지가 없다) 소유 확인 분기에 닿을 수 없다.

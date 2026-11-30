@@ -1,4 +1,4 @@
-import { BlogImportRepository } from '../../src/blog-import/blog-import.repository';
+import { BlogImportRepository } from '../../src/matching/blog-import/blog-import.repository';
 import { FeaturedPostsRepository } from '../../src/accounts/creators/featured-posts.repository';
 import { OpsRepository } from '../../src/ops/ops.repository';
 import type { PrismaService } from '../../src/core/prisma/prisma.service';

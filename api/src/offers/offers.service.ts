@@ -15,7 +15,7 @@ import {
 } from '../conversations/conversations.service';
 import { AppError } from '../core/common/errors/app-error';
 import { CreatorsService } from '../accounts/creators/creators.service';
-import { InstagramService } from '../instagram/instagram.service';
+import { InstagramService } from '../matching/instagram/instagram.service';
 import { JobScheduler, OfferJobPayload } from '../core/jobs/job-scheduler';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import {

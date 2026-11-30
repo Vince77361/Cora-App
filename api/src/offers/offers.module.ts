@@ -3,7 +3,7 @@ import { ApplicationsModule } from '../applications/applications.module';
 import { CollaborationsModule } from '../collaborations/collaborations.module';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { CreatorsModule } from '../accounts/creators/creators.module';
-import { InstagramModule } from '../instagram/instagram.module';
+import { InstagramModule } from '../matching/instagram/instagram.module';
 import { JobHandlerRegistry } from '../core/jobs/job-handler-registry';
 import { JobsModule } from '../core/jobs/jobs.module';
 import { KeepModule } from '../keep/keep.module';

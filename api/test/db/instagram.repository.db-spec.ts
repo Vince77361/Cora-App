@@ -1,4 +1,4 @@
-import { InstagramRepository } from '../../src/instagram/instagram.repository';
+import { InstagramRepository } from '../../src/matching/instagram/instagram.repository';
 import { prisma } from './setup-db';
 
 const A = '66666666-6666-4666-8666-666666666661';

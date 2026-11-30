@@ -5,7 +5,7 @@ import request from 'supertest';
 import { SecretBox } from '../src/core/common/crypto/secret-box';
 import { InstagramPort } from '../src/core/integrations/instagram/instagram.port';
 import { StoragePort } from '../src/core/integrations/storage/storage.port';
-import { InstagramService } from '../src/instagram/instagram.service';
+import { InstagramService } from '../src/matching/instagram/instagram.service';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
 import { FakeStoragePort } from './support/fake-storage.port';

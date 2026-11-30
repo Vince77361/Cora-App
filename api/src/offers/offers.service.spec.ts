@@ -7,7 +7,7 @@ import { CollaborationsRepository } from '../collaborations/collaborations.repos
 import { ConversationsService } from '../conversations/conversations.service';
 import type { SystemCode, SystemParams } from '../conversations/system-lines';
 import { CreatorsService } from '../accounts/creators/creators.service';
-import { InstagramService } from '../instagram/instagram.service';
+import { InstagramService } from '../matching/instagram/instagram.service';
 import type { CreatorSummaryModel } from '../accounts/creators/dto/creator-profile.model';
 import {
   NotifyInput,
