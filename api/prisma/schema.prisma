@@ -66,6 +66,8 @@ model User {
   ownedKeepEntries       KeepEntry[]     @relation("KeepOwner")
   counterpartKeepEntries KeepEntry[]     @relation("KeepCounterpart")
 
+  bidPasses BidPass[]
+
   @@map("users")
 }
 
@@ -138,6 +140,14 @@ enum OfferStatus {
   CANCELLED
 
   @@map("offer_status")
+}
+
+// 오퍼의 종류. BID(빠른 입찰)는 광고주가 주간 예산 안에서 정해진 금액으로 보내는 오퍼이고, 흐름은 보통 오퍼와 같다.
+enum OfferKind {
+  STANDARD
+  BID
+
+  @@map("offer_kind")
 }
 
 // 공통 모델 3장의 업종 분류. 앞 9개는 일반, 뒤 4개(ALCOHOL~DIET_SUPPLEMENT)는 크리에이터가 피할 수 있는 민감 업종이다.
@@ -225,6 +235,8 @@ model Store {
   applications   Application[]
   offers         Offer[]
   collaborations Collaboration[]
+  bidBudgets     BidBudget[]
+  bidPasses      BidPass[]
 
   @@map("stores")
 }
@@ -425,6 +437,9 @@ model Offer {
   // 받는 쪽이 본 최신 판본 번호와 그 시각. 판본 행은 고치지 않으므로 오퍼에 둔다. latestVersion과 같을 때만 "상대가 봤어요"다.
   seenVersion   Int?            @map("seen_version")
   seenAt        DateTime?       @map("seen_at") @db.Timestamptz(3)
+  kind          OfferKind       @default(STANDARD)
+  // 입찰 금액(원). BID일 때만 차고 STANDARD면 비어 있다. DB CHECK offers_bid_amount_check가 지키며 마이그레이션의 직접 SQL에 있다.
+  bidAmount     Int?            @map("bid_amount")
   createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt     DateTime?       @map("deleted_at") @db.Timestamptz(3)
@@ -440,7 +455,39 @@ model Offer {
   @@index([storeId, status])
   @@index([creatorId, status])
   @@index([expiresAt])
+  // 주간 예산의 사용액(이번 주에 보낸 입찰의 합)을 가게·종류·만든 시각으로 찾는다.
+  @@index([storeId, kind, createdAt])
   @@map("offers")
+}
+
+// 광고주의 주간 입찰 예산. 주 시작은 한국 시간 월요일 날짜이고, 가게·주마다 하나다.
+model BidBudget {
+  id        String   @id @default(uuid()) @db.Uuid
+  storeId   String   @map("store_id") @db.Uuid
+  weekStart DateTime @map("week_start") @db.Date
+  amount    Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  store Store @relation(fields: [storeId], references: [id])
+
+  @@unique([storeId, weekStart])
+  @@map("bid_budgets")
+}
+
+// 광고주가 입찰 후보에서 넘긴 크리에이터. 그 주에는 다시 후보로 보이지 않고, 다음 주에는 다시 보인다.
+model BidPass {
+  id        String   @id @default(uuid()) @db.Uuid
+  storeId   String   @map("store_id") @db.Uuid
+  creatorId String   @map("creator_id") @db.Uuid
+  weekStart DateTime @map("week_start") @db.Date
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  store   Store @relation(fields: [storeId], references: [id])
+  creator User  @relation(fields: [creatorId], references: [id])
+
+  @@unique([storeId, creatorId, weekStart])
+  @@map("bid_passes")
 }
 
 // 오퍼 조건의 한 판본. 만들기만 하고 고치거나 지우지 않는다(열은 공통 규칙대로 둔다).
