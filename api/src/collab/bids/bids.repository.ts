@@ -56,10 +56,12 @@ function isUniqueViolation(error: unknown): boolean {
 export class BidsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  // 입찰 저장(예산 잠금 → 쓴 금액 → 열린 오퍼 확인 → 오퍼·판본 → 방·시스템 줄)과 예산 바꾸기가 쓰는 트랜잭션.
+  // 원격 DB에서는 왕복이 많아 Prisma 기본 한도(대기 2초, 실행 5초)를 넘겨 500이 났다. 운영 명령·차단과 같은 한도를 둔다.
   transaction<T>(
     run: (tx: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> {
-    return this.prisma.$transaction(run);
+    return this.prisma.$transaction(run, { maxWait: 10_000, timeout: 30_000 });
   }
 
   // 그 주에 보낸 입찰 가운데 아직 돈이 나갈 수 있는 것의 금액 합(설계 3장 표). 판단은 committedSum이 한다.
