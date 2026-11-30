@@ -429,6 +429,48 @@ describe('PrismaMockSeedDb', () => {
       }),
     ).toBe(1);
   });
+
+  it('clears the chat that the app opened on a seed offer without a collaboration', async () => {
+    await run();
+    const store = await prisma.store.findFirstOrThrow();
+    // 시연 중 0001이 수락 전인 시드 오퍼의 대화를 열고 메시지를 하나 보낸 상태. 방은 협업 없이 오퍼만 가리킨다.
+    const offer = await prisma.offer.findFirstOrThrow({
+      where: { storeId: store.id, status: 'SENT' },
+    });
+    const room = await prisma.conversation.create({
+      data: { offerId: offer.id, status: 'OPEN', lastSeq: 1 },
+    });
+    await prisma.conversationMember.createMany({
+      data: [
+        { conversationId: room.id, userId: store.ownerId },
+        { conversationId: room.id, userId: offer.creatorId },
+      ],
+    });
+    await prisma.message.create({
+      data: {
+        conversationId: room.id,
+        seq: 1,
+        kind: 'TEXT',
+        text: '안녕하세요',
+        senderId: store.ownerId,
+      },
+    });
+
+    // 오퍼 대화방이 오퍼를 가리켜(RESTRICT) 오퍼를 지울 때 P2003으로 실패했다.
+    await expect(run()).resolves.toBeUndefined();
+
+    expect(await prisma.conversation.count({ where: { id: room.id } })).toBe(0);
+    expect(
+      await prisma.conversationMember.count({
+        where: { conversationId: room.id },
+      }),
+    ).toBe(0);
+    expect(
+      await prisma.message.count({ where: { conversationId: room.id } }),
+    ).toBe(0);
+    expect(await prisma.offer.count()).toBe(7);
+  });
+
   it('keeps collaborations and ledger lines that the seed did not make, even on mock creators', async () => {
     await run();
     const store = await prisma.store.findFirstOrThrow();

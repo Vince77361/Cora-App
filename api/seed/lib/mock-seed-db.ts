@@ -446,6 +446,16 @@ export class PrismaMockSeedDb implements MockSeedDb {
       this.prisma.collaboration.deleteMany({
         where: { id: { in: seedCollaborationIds } },
       }),
+      // 대화방은 협업 없이 오퍼만 가리킬 수도 있다(오퍼 대화, FK RESTRICT). 시연 중 앱에서 아직 수락 전인 시드 오퍼의
+      // 대화를 열면 이 방이 생겨, 위의 협업 대화만 지워서는 오퍼를 못 지워 시드가 P2003으로 실패한다.
+      // 지우는 오퍼(offerScope)의 방만 멤버, 메시지, 방 순서로 먼저 지운다. 남의 협업이 붙은 오퍼의 방은 범위 밖이라 남는다.
+      this.prisma.conversationMember.deleteMany({
+        where: { conversation: { offer: offerScope } },
+      }),
+      this.prisma.message.deleteMany({
+        where: { conversation: { offer: offerScope } },
+      }),
+      this.prisma.conversation.deleteMany({ where: { offer: offerScope } }),
       // 판본이 오퍼를 가리키므로 판본, 오퍼, 지원 순서로 지운다.
       this.prisma.offerVersion.deleteMany({ where: { offer: offerScope } }),
       this.prisma.offer.deleteMany({ where: offerScope }),
