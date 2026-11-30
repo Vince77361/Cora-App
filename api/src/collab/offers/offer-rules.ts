@@ -10,7 +10,7 @@ import {
 // 오퍼 상태 규칙은 모두 순수 함수다. 시각은 인자로 받는다(Clock은 서비스가 쥔다).
 // 결제 기한은 협업의 첫 상태를 정하는 collaboration-stage가 원본이다. 읽는 쪽이 이 파일에서 그대로 쓰도록 다시 내보낸다.
 export { PAYMENT_DUE_DAYS };
-// 지금 상태와 거절 되돌리기는 대화 모듈도 쓰는 공용 규칙(common/offer-turn)이 원본이다. 기존 import가 그대로 되게 다시 내보낸다.
+// 지금 상태와 거절 되돌리기는 대화 모듈도 쓰는 공용 규칙(core/common/offer-turn)이 원본이다. 기존 import가 그대로 되게 다시 내보낸다.
 export { canUndoDecline, storedStatusAt };
 export type { OfferTimes };
 export const DECLINE_UNDO_SECONDS = PROPOSAL_POLICY.declineUndoSeconds;

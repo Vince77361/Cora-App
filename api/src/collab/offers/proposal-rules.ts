@@ -19,7 +19,7 @@ import { deliveryDateFromColumn } from './delivery-date';
 import { OfferVersionModel } from './dto/offer-version.model';
 import { OfferTimes, storedStatusAt } from './offer-rules';
 
-// 차례 판정은 대화 모듈(오퍼 방 머리)도 쓰는 공용 규칙(common/offer-turn)이 원본이다. 기존 import가 그대로 되게 다시 내보낸다.
+// 차례 판정은 대화 모듈(오퍼 방 머리)도 쓰는 공용 규칙(core/common/offer-turn)이 원본이다. 기존 import가 그대로 되게 다시 내보낸다.
 export { PROPOSAL_GROUPS, proposalGroup };
 export type { ProposalGroup, ProposalOfferState };
 

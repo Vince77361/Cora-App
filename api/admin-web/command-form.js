@@ -9,7 +9,7 @@
 import { ApiError } from './api.js';
 import { h, setNotice } from './dom.js';
 
-// 납품 이의로 멈춘 협업의 멈춤 사유(서버 settlements/job-keys.ts DELIVERY_DISPUTED_HALT_REASON과 같은 값).
+// 납품 이의로 멈춘 협업의 멈춤 사유(서버 money/settlements/job-keys.ts DELIVERY_DISPUTED_HALT_REASON과 같은 값).
 export const DELIVERY_DISPUTED = 'DELIVERY_DISPUTED';
 
 // 납품 이의 처리 명령과 두 버튼(설계 4장 W5 [제안] 문구 그대로).
