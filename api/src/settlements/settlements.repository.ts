@@ -193,19 +193,25 @@ export class SettlementsRepository {
   }
 
   // 그 크리에이터가 받을(받은) 지급 전부. 정산 내역(지갑)이 읽는다.
+  // 소프트 삭제된 협업의 지급은 내역 줄이 없으니 합에도 넣지 않는다(Ruling 23). 행은 그대로 둔다.
   listPayoutsForCreator(creatorId: string): Promise<Payout[]> {
     return this.prisma.payout.findMany({
-      where: { deletedAt: null, collaboration: { creatorId } },
+      where: { deletedAt: null, collaboration: { creatorId, deletedAt: null } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
   }
 
+  // 소프트 삭제된 협업의 정산은 없는 것과 같다: 자동 확인 작업이 집어 장부를 옮기지 않게 한다(Ruling 23).
   findSettlement(
     collaborationId: string,
     tx?: Prisma.TransactionClient,
   ): Promise<Settlement | null> {
     return (tx ?? this.prisma).settlement.findFirst({
-      where: { collaborationId, deletedAt: null },
+      where: {
+        collaborationId,
+        deletedAt: null,
+        collaboration: { deletedAt: null },
+      },
     });
   }
 
@@ -433,9 +439,10 @@ export class SettlementsRepository {
     return row?.termsSnapshot ?? null;
   }
 
+  // 소프트 삭제된 협업의 지급은 없는 것과 같다: 송금 작업이 보내지 않는다(Ruling 23).
   async findPayoutWithCreator(id: string): Promise<PayoutWithCreator | null> {
     const row = await this.prisma.payout.findFirst({
-      where: { id, deletedAt: null },
+      where: { id, deletedAt: null, collaboration: { deletedAt: null } },
       include: {
         collaboration: {
           select: { creatorId: true, commissionerId: true, kind: true },
@@ -452,7 +459,7 @@ export class SettlementsRepository {
     };
   }
 
-  // 그 크리에이터의 대기 중 지급 가운데 지급일이 before보다 이른 것.
+  // 그 크리에이터의 대기 중 지급 가운데 지급일이 before보다 이른 것. 소프트 삭제된 협업의 지급은 다시 예약하지 않는다(Ruling 23).
   listOverduePendingPayouts(
     creatorId: string,
     before: Date,
@@ -462,7 +469,7 @@ export class SettlementsRepository {
         status: 'PENDING',
         scheduledFor: { lt: before },
         deletedAt: null,
-        collaboration: { creatorId },
+        collaboration: { creatorId, deletedAt: null },
       },
       orderBy: { scheduledFor: 'asc' },
     });
@@ -515,8 +522,11 @@ export class SettlementsRepository {
     });
   }
 
+  // 소프트 삭제된 협업의 환급은 없는 것과 같다: 환급 작업이 PG로 보내지 않는다(Ruling 23).
   findRefundById(id: string): Promise<Refund | null> {
-    return this.prisma.refund.findFirst({ where: { id, deletedAt: null } });
+    return this.prisma.refund.findFirst({
+      where: { id, deletedAt: null, collaboration: { deletedAt: null } },
+    });
   }
 
   // 대기 중인 환급, 그리고 운영자가 다시 보내는 실패한 환급만 DONE으로 바꾼다. 이미 DONE이면 0행이다.

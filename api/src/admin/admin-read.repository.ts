@@ -310,7 +310,12 @@ export class AdminReadRepository {
     where: { status: SettlementStatus; evidenceSource?: EvidenceSource },
     take: number,
   ): Promise<Counted<SettlementRecord>> {
-    const filter: Prisma.SettlementWhereInput = { ...where, deletedAt: null };
+    // 소프트 삭제된 협업의 행은 처리할 수 없으니 할 일에서 뺀다(Ruling 23). 행은 그대로 둔다. 아래 두 목록도 같다.
+    const filter: Prisma.SettlementWhereInput = {
+      ...where,
+      deletedAt: null,
+      collaboration: { deletedAt: null },
+    };
     const [count, rows] = await Promise.all([
       this.prisma.settlement.count({ where: filter }),
       this.prisma.settlement.findMany({
@@ -346,6 +351,7 @@ export class AdminReadRepository {
   ): Promise<Counted<TransferRecord>> {
     const where: Prisma.PayoutWhereInput = {
       deletedAt: null,
+      collaboration: { deletedAt: null },
       OR: [
         { status: 'FAILED' },
         { status: 'PENDING', scheduledFor: { lt: now } },
@@ -380,6 +386,7 @@ export class AdminReadRepository {
   async refundsToRetry(take: number): Promise<Counted<TransferRecord>> {
     const where: Prisma.RefundWhereInput = {
       deletedAt: null,
+      collaboration: { deletedAt: null },
       status: { in: ['PENDING', 'FAILED'] },
     };
     const [count, rows] = await Promise.all([

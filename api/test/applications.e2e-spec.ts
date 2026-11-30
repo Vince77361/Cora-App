@@ -978,6 +978,34 @@ describe('applications', () => {
       });
     });
 
+    // 크리에이터가 시작한 제안(F6)으로 오퍼 받음이 된 가게는 '보낸 제안'에만 보인다(2026-11-30 소유자 결정).
+    it('leaves out a store the creator sent a proposal to', async () => {
+      const appliedThenProposed = await seedStore({
+        name: '지원 뒤 제안한 가게',
+      });
+      const proposedOnly = await seedStore({ name: '바로 제안한 가게' });
+      const appliedOnly = await seedStore({ name: '지원만 한 가게' });
+      await apply(appliedThenProposed.id).expect(201);
+      await apply(appliedOnly.id).expect(201);
+      for (const store of [appliedThenProposed, proposedOnly]) {
+        await request(server)
+          .post(`/stores/${store.id}/proposals`)
+          .set(auth)
+          .send({ format: 'REELS', reward: { voucher: {} } })
+          .expect(201);
+      }
+      expect(
+        await prisma.application.count({ where: { status: 'OFFERED' } }),
+      ).toBe(2);
+
+      const rows = await mineOf();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        storeId: appliedOnly.id,
+        status: 'APPLIED',
+      });
+    });
+
     it('hides a store that is no longer published', async () => {
       const kept = await seedStore({ name: '공개된 가게' });
       const hidden = await seedStore({ name: '내린 가게' });

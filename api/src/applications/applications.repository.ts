@@ -60,10 +60,19 @@ export class ApplicationsRepository {
     return new Set(rows.map((r) => r.targetId));
   }
 
-  // 이 크리에이터의 살아 있는 지원. 최근 지원 순이고, 가게가 공개됐는지는 서비스가 가게 모듈에 묻는다.
+  // 이 크리에이터의 살아 있는 지원(03 '보낸 관심'). 최근 지원 순이고, 가게가 공개됐는지는 서비스가 가게 모듈에 묻는다.
+  // 크리에이터가 시작한 제안(F6)으로 오퍼 받음이 된 지원은 뺀다: 그 가게는 '보낸 제안'에만 보인다(2026-11-30 소유자 결정).
+  // 사장님이 보낸 오퍼로 오퍼 받음이 된 지원은 남는다.
   listLiveByCreator(creatorId: string): Promise<Application[]> {
     return this.prisma.application.findMany({
-      where: { creatorId, ...LIVE },
+      where: {
+        creatorId,
+        ...LIVE,
+        NOT: {
+          status: 'OFFERED',
+          offers: { some: { initiatedBy: 'CREATOR' } },
+        },
+      },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     });
   }

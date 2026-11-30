@@ -329,6 +329,88 @@ describe('admin web read API (e2e)', () => {
     expect(todo.deliveryDisputes).toEqual({ count: 0, items: [] });
   });
 
+  // 소프트 삭제된 협업(광고주 통합이 지운 옛 브랜드 협업)의 돈 행은 처리할 수 없으니 할 일에서 뺀다(Ruling 23). 행은 그대로 둔다.
+  it('leaves the money rows of a deleted collaboration out of the todo and keeps those of a live store collaboration', async () => {
+    const cookie = await sessionOf('VIEWER');
+    const live = await seedCollab({ stage: 'SETTLED' });
+    const liveDisputed = await seedCollab({ stage: 'HALTED' });
+    const liveCapture = await seedCollab({ stage: 'COUNTING' });
+    const gone = await seedCollab({ stage: 'SETTLED' });
+    const goneDisputed = await seedCollab({ stage: 'HALTED' });
+    const goneCapture = await seedCollab({ stage: 'COUNTING' });
+    const moneyRows = async (
+      paid: { id: string },
+      disputed: { id: string },
+      capture: { id: string },
+    ) => {
+      const payout = (status: 'PENDING' | 'FAILED', at: Date) =>
+        prisma.payout.create({
+          data: {
+            collaborationId: paid.id,
+            amount: 27000,
+            status,
+            idempotencyKey: randomUUID(),
+            scheduledFor: at,
+          },
+        });
+      const failed = await payout('FAILED', new Date(T0.getTime() + DAY));
+      const overdue = await payout('PENDING', new Date(T0.getTime() - HOUR));
+      const refund = await prisma.refund.create({
+        data: {
+          collaborationId: paid.id,
+          amount: 3000,
+          status: 'FAILED',
+          idempotencyKey: randomUUID(),
+        },
+      });
+      const disputedSettlement = await prisma.settlement.create({
+        data: {
+          collaborationId: disputed.id,
+          payoutAmount: 0,
+          refundAmount: 0,
+          status: 'DISPUTED',
+        },
+      });
+      const captureSettlement = await prisma.settlement.create({
+        data: {
+          collaborationId: capture.id,
+          payoutAmount: 0,
+          refundAmount: 0,
+          status: 'UNCONFIRMED',
+          evidenceSource: 'CAPTURE',
+          confirmDueAt: new Date(T0.getTime() + DAY),
+        },
+      });
+      return {
+        payouts: [failed.id, overdue.id].sort(),
+        refund: refund.id,
+        disputed: disputedSettlement.id,
+        capture: captureSettlement.id,
+      };
+    };
+    const kept = await moneyRows(live, liveDisputed, liveCapture);
+    await moneyRows(gone, goneDisputed, goneCapture);
+    await prisma.collaboration.updateMany({
+      where: { id: { in: [gone.id, goneDisputed.id, goneCapture.id] } },
+      data: { deletedAt: T0 },
+    });
+
+    const todo = (await get('/admin/api/todo', cookie).expect(200))
+      .body as Todo;
+    expect(todo.payoutsToRetry.count).toBe(2);
+    expect(ids(todo.payoutsToRetry)).toEqual(kept.payouts);
+    expect(todo.refundsToRetry.count).toBe(1);
+    expect(ids(todo.refundsToRetry)).toEqual([kept.refund]);
+    expect(todo.disputedSettlements.count).toBe(1);
+    expect(ids(todo.disputedSettlements)).toEqual([kept.disputed]);
+    expect(todo.unconfirmedCaptureSettlements.count).toBe(1);
+    expect(ids(todo.unconfirmedCaptureSettlements)).toEqual([kept.capture]);
+    // 행은 지우지 않는다.
+    expect(await prisma.payout.count()).toBe(4);
+    expect(await prisma.refund.count()).toBe(2);
+    expect(await prisma.settlement.count()).toBe(4);
+  });
+
   it('lists a delivery dispute in its own todo group and not in the halted group', async () => {
     const cookie = await sessionOf('VIEWER');
     const disputed = await seedCollab({

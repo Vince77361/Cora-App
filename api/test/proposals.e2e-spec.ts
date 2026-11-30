@@ -202,7 +202,7 @@ describe('proposals', () => {
   });
 
   // 사장님은 user-a, 오퍼를 받는 크리에이터는 user-b, 가게 페이지에서 먼저 제안하는 크리에이터는 user-c다.
-  it('tells who wrote the first version of each proposal', async () => {
+  it('tells which side started each proposal', async () => {
     const authB = { Authorization: 'Bearer user-b' };
     const authC = { Authorization: 'Bearer user-c' };
     const storeId = await seedMyStore();

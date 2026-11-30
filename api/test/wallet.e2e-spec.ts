@@ -296,6 +296,46 @@ describe('wallet', () => {
     expect(wallet.heldAmount).toBe(0);
   });
 
+  // 소프트 삭제된 협업(광고주 통합이 지운 옛 브랜드 협업)의 지급은 내역 줄이 없으니 합에도 넣지 않는다(Ruling 23).
+  it('leaves the payouts of a deleted collaboration out of the numbers', async () => {
+    const live = await seedCollaboration(USER_A, {
+      stage: 'SETTLED',
+      storeName: '한그릇 라멘',
+    });
+    await seedSettlement(live.id, 4320);
+    await seedPayout(live.id, 43200, 'PENDING', PAYDAY_1118);
+    const done = await seedCollaboration(USER_A, {
+      stage: 'SETTLED',
+      storeName: '모아 스튜디오',
+    });
+    await seedSettlement(done.id, 35000);
+    await seedPayout(done.id, 350000, 'DONE', PAYDAY_1104, PAYDAY_1104);
+    const gone = await seedCollaboration(USER_A, {
+      stage: 'SETTLED',
+      storeName: '지워진 협업',
+    });
+    await seedSettlement(gone.id, 9900);
+    await seedPayout(gone.id, 99000, 'PENDING', PAYDAY_1118);
+    // 더 이른 지급일이라도 다음 지급일을 당기지 않는다.
+    await seedPayout(gone.id, 11000, 'PENDING', PAYDAY_1104);
+    await seedPayout(gone.id, 22000, 'DONE', PAYDAY_1104, PAYDAY_1104);
+    await prisma.collaboration.update({
+      where: { id: gone.id },
+      data: { deletedAt: NOW },
+    });
+
+    const wallet = await walletOf(authA);
+
+    expect(wallet.nextPayout).toEqual({ date: '2026-11-18', amount: 43200 });
+    expect(wallet.receivedThisMonth).toBe(350000);
+    expect(
+      wallet.entries.map((e) => [e.collaborationId, e.kind, e.amount]),
+    ).toEqual([
+      [live.id, 'PAYOUT_SCHEDULED', 43200],
+      [done.id, 'PAYOUT_DONE', 350000],
+    ]);
+  });
+
   it("never shows another creator's rows", async () => {
     const theirs = await seedCollaboration(OTHER, {
       stage: 'COUNTING',

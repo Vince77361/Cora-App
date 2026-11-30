@@ -974,6 +974,30 @@ describe('payments', () => {
       expect(alert).toHaveBeenCalledTimes(1);
     });
 
+    // 소프트 삭제된 협업(광고주 통합이 지운 옛 협업)의 결제가 뒤늦게 승인되면 돈은 나갔으니 운영자에게 환불을 부탁한다(Ruling 23).
+    it('records a late approval and alerts the operator when the collaboration was deleted', async () => {
+      const s = await seed();
+      const paymentId = await startPayment(s.collaborationId);
+      await prisma.collaboration.update({
+        where: { id: s.collaborationId },
+        data: { deletedAt: clock.now() },
+      });
+
+      await webhook(paymentId, 'APPROVED').expect(200);
+      expect(await paymentStatus(paymentId)).toBe('APPROVED');
+      expect((await collaborationOf(s.collaborationId)).stage).toBe(
+        'AWAITING_PAYMENT',
+      );
+      expect(await ledgerOf(s.collaborationId)).toHaveLength(0);
+      expect(await prisma.notification.count()).toBe(0);
+      expect(alert).toHaveBeenCalledTimes(1);
+      expect(alert).toHaveBeenCalledWith({
+        subject:
+          '협업에 반영하지 못한 결제가 승인됐어요. 운영 명령으로 환불해 주세요.',
+        body: expect.stringContaining(paymentId) as string,
+      });
+    });
+
     // 계획의 "다시 시도" 흐름: 결제창을 닫고(결제가 완료되지 않았어요) 다시 결제하면 첫 결제는 취소로 바뀐다.
     // 그런데 첫 결제창에서 낸 돈의 승인이 뒤늦게 온다. 돈이 나갔으므로 보관이 시작돼야 한다.
     it('funds the collaboration when the approval arrives for a payment that a newer one replaced', async () => {

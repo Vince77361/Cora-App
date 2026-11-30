@@ -7,6 +7,7 @@ import {
 } from '@prisma/client';
 import request from 'supertest';
 import { scheduleSubmissionDeadlineJobs } from '../src/collaborations/collaboration-jobs';
+import { cancelRefundKey } from '../src/collaborations/collaborations.service';
 import { Clock } from '../src/common/clock';
 import { AppError } from '../src/common/errors/app-error';
 import { FakePaymentAdapter } from '../src/integrations/payment/fake-payment.adapter';
@@ -2375,6 +2376,147 @@ describe('settlements', () => {
       });
       const rows = await snapshotsOf(s.collaborationId);
       expect(rows.map((r) => [r.dayIndex, r.views])).toEqual([[0, null]]);
+    });
+  });
+
+  // 소프트 삭제된 협업(광고주 통합이 지운 옛 협업)의 돈 행은 작업이 집어 돈을 옮기거나 다시 예약하지 않는다(Ruling 23).
+  // 행과 장부는 그대로 둔다. 살아 있는 가게 협업의 같은 행은 전과 같이 움직인다.
+  describe('money rows of a deleted collaboration', () => {
+    const PAYDAY = new Date('2026-12-16T01:00:00.000Z');
+    const deleteCollaboration = (id: string) =>
+      prisma.collaboration.update({
+        where: { id },
+        data: { deletedAt: clock.now() },
+      });
+    const pendingPayout = (collaborationId: string, scheduledFor: Date) =>
+      prisma.payout.create({
+        data: {
+          collaborationId,
+          amount: 43200,
+          status: 'PENDING',
+          idempotencyKey: `payout:${randomUUID()}`,
+          scheduledFor,
+        },
+      });
+
+    it('reschedules only the live overdue payout when an account is registered', async () => {
+      const live = await seed({ stage: 'SETTLED' });
+      const gone = await seed({ stage: 'SETTLED' });
+      const livePayout = await pendingPayout(live.collaborationId, PAYDAY);
+      const gonePayout = await pendingPayout(gone.collaborationId, PAYDAY);
+      await deleteCollaboration(gone.collaborationId);
+
+      clock.set(new Date('2026-12-17T03:00:00.000Z'));
+      await registerAccount();
+
+      const payoutOf = (id: string) =>
+        prisma.payout.findUniqueOrThrow({ where: { id } });
+      expect((await payoutOf(livePayout.id)).scheduledFor).toEqual(
+        new Date('2026-12-23T01:00:00.000Z'),
+      );
+      expect((await payoutOf(gonePayout.id)).scheduledFor).toEqual(PAYDAY);
+      expect(jobKeys()).toContain(`payout:${livePayout.id}`);
+      expect(jobKeys()).not.toContain(`payout:${gonePayout.id}`);
+    });
+
+    it('does not send the payout of a deleted collaboration', async () => {
+      const live = await seed({ stage: 'SETTLED' });
+      const gone = await seed({ stage: 'SETTLED' });
+      // 크리에이터 계정은 seed가 만든다. 지급 행을 만들기 전에 등록해 재예약이 끼지 않게 한다.
+      await registerAccount();
+      const livePayout = await pendingPayout(live.collaborationId, T0);
+      const gonePayout = await pendingPayout(gone.collaborationId, T0);
+      await deleteCollaboration(gone.collaborationId);
+
+      await scheduler.registry.run('payout-send', { payoutId: gonePayout.id });
+      await scheduler.registry.run('payout-send', { payoutId: livePayout.id });
+
+      expect(payoutPort.sent).toHaveLength(1);
+      expect(payoutPort.sent[0].idempotencyKey).toBe(`payout:${livePayout.id}`);
+      expect(
+        (
+          await prisma.payout.findUniqueOrThrow({
+            where: { id: gonePayout.id },
+          })
+        ).status,
+      ).toBe('PENDING');
+    });
+
+    it('does not send the cancel refund of a deleted collaboration', async () => {
+      const live = await seed();
+      const gone = await seed();
+      const refundOf = (collaborationId: string) =>
+        prisma.refund.create({
+          data: {
+            collaborationId,
+            amount: 1000,
+            status: 'PENDING',
+            idempotencyKey: cancelRefundKey(collaborationId),
+          },
+        });
+      const liveRefund = await refundOf(live.collaborationId);
+      const goneRefund = await refundOf(gone.collaborationId);
+      await deleteCollaboration(gone.collaborationId);
+
+      await scheduler.registry.run('cancel-refund', {
+        collaborationId: gone.collaborationId,
+      });
+      await scheduler.registry.run('cancel-refund', {
+        collaborationId: live.collaborationId,
+      });
+
+      expect(pg.refunds).toHaveLength(1);
+      const statusOf = async (id: string) =>
+        (await prisma.refund.findUniqueOrThrow({ where: { id } })).status;
+      expect(await statusOf(liveRefund.id)).toBe('DONE');
+      expect(await statusOf(goneRefund.id)).toBe('PENDING');
+    });
+
+    it('does not auto confirm the settlement of a deleted collaboration', async () => {
+      const live = await seed();
+      const gone = await seed({ stage: 'COUNTING' });
+      await submit(live.collaborationId, `${REELS_URL}?views=4320`).expect(200);
+      clock.set(new Date(T0.getTime() + 7 * DAY));
+      await scheduler.runDue(clock.now());
+      expect((await settlementOf(live.collaborationId)).status).toBe(
+        'UNCONFIRMED',
+      );
+      await prisma.settlement.create({
+        data: {
+          collaborationId: gone.collaborationId,
+          finalViews: 4320,
+          payoutAmount: 43200,
+          refundAmount: 56800,
+          status: 'UNCONFIRMED',
+          evidenceSource: 'CONNECTED_ACCOUNT',
+          confirmDueAt: new Date(T0.getTime() + 9 * DAY),
+        },
+      });
+      await deleteCollaboration(gone.collaborationId);
+      const goneLedgerBefore = await ledgerOf(gone.collaborationId);
+
+      clock.set(new Date(T0.getTime() + 9 * DAY));
+      await scheduler.registry.run(
+        'settlement-auto-confirm',
+        { collaborationId: gone.collaborationId },
+        { finalAttempt: true },
+      );
+      await scheduler.registry.run(
+        'settlement-auto-confirm',
+        { collaborationId: live.collaborationId },
+        { finalAttempt: true },
+      );
+
+      expect((await settlementOf(gone.collaborationId)).status).toBe(
+        'UNCONFIRMED',
+      );
+      expect(await ledgerOf(gone.collaborationId)).toEqual(goneLedgerBefore);
+      expect((await settlementOf(live.collaborationId)).status).toBe(
+        'CONFIRMED',
+      );
+      expect((await collaborationOf(live.collaborationId)).stage).toBe(
+        'SETTLED',
+      );
     });
   });
 });

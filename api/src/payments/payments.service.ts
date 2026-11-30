@@ -431,8 +431,9 @@ export class PaymentsService {
     const collaboration = await this.collaborations.findById(
       payment.collaborationId,
     );
+    // 협업이 소프트 삭제됐다(광고주 통합이 지운 옛 협업). 돈은 PG에서 나갔으니 장부·단계는 건드리지 않고 늦은 승인으로 운영자에게 환불을 부탁한다(Ruling 23).
     if (!collaboration) {
-      this.logger.warn('결제의 협업을 찾을 수 없어요.');
+      await this.recordLateApproval(payment, pgTransactionId, this.clock.now());
       return;
     }
     const now = this.clock.now();
