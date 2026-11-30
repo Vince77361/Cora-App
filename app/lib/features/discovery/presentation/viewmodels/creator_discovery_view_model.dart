@@ -161,6 +161,10 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
   /// 두 번 부르는 근거가 된다.
   final _decisions = <_Decision>[];
 
+  /// 결정(넘김·짝 넘김·지원, D2에서 돌아와 끝난 가게)을 할 때마다 오른다. 되돌리기는 큐에서 늦게 끝나므로,
+  /// 누른 뒤에 새 결정이 있었으면 그 결정이 정한 `lastWasApply`와 알림을 덮지 않으려고 센다.
+  int _decisionCount = 0;
+
   @override
   Future<CreatorDiscoveryState> build() async {
     final listing = ref.read(discoveryRepositoryProvider).fetchCampaignCards();
@@ -304,6 +308,7 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
 
   /// 새 결정을 장부 끝에 적는다. 앞에서 실패한 결정은 새 결정이 뒤에 오면 더는 "마지막 결정"이 아니다.
   _Decision _record(_Decision decision) {
+    _decisionCount++;
     _decisions
       ..removeWhere((d) => d.failed)
       ..add(decision);
@@ -368,6 +373,7 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
     if (!ref.mounted || status == MyApplicationStatus.none) return;
     final latest = state.value ?? current;
     if (latest.done.contains(target)) return;
+    _decisionCount++;
     state = AsyncData(
       latest.copyWith(
         done: {...latest.done, target},
@@ -403,6 +409,7 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
     if (current.lastWasApply) return Future.value(UndoResult.nothing);
     // 누른 때의 마지막 결정이 이 되돌리기의 대상이다. 다음 되돌리기는 그 앞 결정을 본다.
     final decision = _decisions.isEmpty ? null : _decisions.removeLast();
+    final countAtPress = _decisionCount;
     return _queue.run(() async {
       // 앞의 저장을 기다리는 사이 화면을 떠났으면 서버에 보내지 않는다(되돌린 카드를 보여 줄 곳이 없다).
       if (!ref.mounted) return UndoResult.failed;
@@ -412,11 +419,16 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
       final pair = decision != null && decision.targets.length == 2
           ? decision.targets
           : null;
-      return _undoOnServer(pair);
+      return _undoOnServer(pair, () => _decisionCount != countAtPress);
     });
   }
 
-  Future<UndoResult> _undoOnServer(List<DiscoveryTarget>? pair) async {
+  /// [decidedSince]가 true이면 되돌리기를 누른 뒤에 새 결정이 있었다. 그때는 카드만 되살리고 그 결정이 정한
+  /// `lastWasApply`(뒤의 지원이 끈 되돌리기)와 알림은 건드리지 않는다.
+  Future<UndoResult> _undoOnServer(
+    List<DiscoveryTarget>? pair,
+    bool Function() decidedSince,
+  ) async {
     final current = state.value;
     if (current == null) return UndoResult.failed;
     final DiscoveryTarget? target;
@@ -442,20 +454,12 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
       }
       if (!ref.mounted) return UndoResult.undone;
       latest = state.value ?? current;
-      state = AsyncData(
-        latest
-            .putBack(restored)
-            .copyWith(clearToast: true, lastWasApply: false),
-      );
+      state = AsyncData(_afterUndo(latest.putBack(restored), decidedSince()));
       return UndoResult.undone;
     }
     if (latest.done.contains(target)) {
       // 이 세션에서 넘긴 카드면 그대로 다시 놓는다.
-      state = AsyncData(
-        latest
-            .putBack([target])
-            .copyWith(clearToast: true, lastWasApply: false),
-      );
+      state = AsyncData(_afterUndo(latest.putBack([target]), decidedSince()));
       return UndoResult.undone;
     }
     // 이 세션에서 결정하지 않은 카드(앱을 다시 켠 뒤의 되돌리기)면 오늘 목록을 새로 읽는다.
@@ -464,13 +468,17 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
           .read(discoveryRepositoryProvider)
           .fetchCampaignCards();
       if (!ref.mounted) return UndoResult.undone;
+      final reloaded = state.value ?? latest;
+      final since = decidedSince();
       state = AsyncData(
-        latest.copyWith(
-          total: list.total,
-          loaded: list.cards,
-          done: const {},
-          clearToast: true,
-          lastWasApply: false,
+        _afterUndo(
+          reloaded.copyWith(
+            total: list.total,
+            loaded: list.cards,
+            // 누른 뒤의 결정은 아직 큐에서 저장을 기다릴 수 있어 서버 목록에 남아 있다. 그 카드는 끝난 채로 둔다.
+            done: since ? reloaded.done : const {},
+          ),
+          since,
         ),
       );
     } catch (_) {
@@ -478,6 +486,14 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
     }
     return UndoResult.undone;
   }
+
+  /// 되돌린 뒤의 상태. 되돌리기를 누른 뒤 새 결정이 없었을 때만 알림을 닫고 되돌리기를 다시 켠다.
+  CreatorDiscoveryState _afterUndo(
+    CreatorDiscoveryState state,
+    bool decidedSince,
+  ) => decidedSince
+      ? state
+      : state.copyWith(clearToast: true, lastWasApply: false);
 
   /// 안내 문구를 띄운다(되돌릴 수 없음, 저장 실패).
   void showNotice(String message) {

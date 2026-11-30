@@ -462,6 +462,32 @@ void main() {
       expect(_state(s.container).done, {_s3});
     });
 
+    test(
+      'keeps undo off for an apply made while an earlier undo waited',
+      () async {
+        final s = _setup(three());
+        s.repo.holdDecides = true;
+        await s.container.read(creatorDiscoveryViewModelProvider.future);
+
+        s.vm.decide(_card(s.container, _s1), SwipeOutcome.pass);
+        final undo = s.vm.undoLast();
+        // 되돌리기가 큐에서 기다리는 사이 다음 카드에 지원한다.
+        s.vm.decide(_card(s.container, _s3), SwipeOutcome.like);
+        await pumpEventQueue();
+        s.repo.heldDecides.single.complete();
+        expect(await undo, UndoResult.undone);
+        await pumpEventQueue();
+
+        final state = _state(s.container);
+        expect(state.done, {_s3});
+        // 늦게 끝난 되돌리기가 지원이 끈 되돌리기를 다시 켜지 않는다.
+        expect(state.lastWasApply, isTrue);
+        expect(state.canUndo, isFalse);
+        expect(await s.vm.undoLast(), UndoResult.nothing);
+        expect(s.repo.undoCalls, 1);
+      },
+    );
+
     /// s1은 저장되고, s2는 되돌리기를 누른 뒤 저장이 실패한다(s2는 이미 덱에 돌아와 있다).
     Future<
       (
