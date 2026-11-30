@@ -3,7 +3,7 @@ import { CancelRequest, Collaboration, Refund } from '@prisma/client';
 import { FakeClock } from '../../test/support/fake-clock';
 import { FakeJobScheduler } from '../../test/support/fake-job-scheduler';
 import { AppError } from '../core/common/errors/app-error';
-import { CreatorsService } from '../creators/creators.service';
+import { CreatorsService } from '../accounts/creators/creators.service';
 import { JobHandlerRegistry } from '../core/jobs/job-handler-registry';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { Posting } from '../ledger/ledger-postings';
@@ -16,7 +16,7 @@ import { PayoutAccountsService } from '../payout-accounts/payout-accounts.servic
 import { DeliveriesService } from '../settlements/deliveries.service';
 import { RefundsService } from '../settlements/refunds.service';
 import { SettlementsRepository } from '../settlements/settlements.repository';
-import { StoresService } from '../stores/stores.service';
+import { StoresService } from '../accounts/stores/stores.service';
 import { CancelRequestsRepository } from './cancel-requests.repository';
 import { CollaborationsRepository } from './collaborations.repository';
 import { CollaborationsService } from './collaborations.service';

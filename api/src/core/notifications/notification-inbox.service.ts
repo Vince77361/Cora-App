@@ -3,7 +3,7 @@ import { UserRole } from '@prisma/client';
 import { AppError } from '../common/errors/app-error';
 import { Clock } from '../common/clock';
 import { StoragePort } from '../integrations/storage/storage.port';
-import { UsersService } from '../../users/users.service';
+import { UsersService } from '../../accounts/users/users.service';
 import {
   NotificationPageModel,
   NotificationModel,

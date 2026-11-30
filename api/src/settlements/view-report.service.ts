@@ -23,7 +23,7 @@ import { JobRunContext, JobScheduler } from '../core/jobs/job-scheduler';
 import { postingsForSettlement } from '../ledger/ledger-postings';
 import { LedgerService } from '../ledger/ledger.service';
 import { NotificationsService } from '../core/notifications/notifications.service';
-import { hasViewPay } from '../stores/reward-terms';
+import { hasViewPay } from '../accounts/stores/reward-terms';
 import { UploadsService } from '../core/uploads/uploads.service';
 import { DeliveriesService } from './deliveries.service';
 import { assertEscrowMatches } from './escrow-check';

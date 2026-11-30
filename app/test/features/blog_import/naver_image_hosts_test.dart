@@ -37,7 +37,7 @@ void main() {
   });
 
   test('keeps a caption only for a title with a non blank first line', () {
-    // 서버 firstLine(api/src/creators/featured-post-rules.ts)과 같은 규칙.
+    // 서버 firstLine(api/src/accounts/creators/featured-post-rules.ts)과 같은 규칙.
     expect(blogCaptionLine('  오늘의 산책  \n둘째 줄'), '오늘의 산책');
     expect(blogCaptionLine('   '), isNull);
     // 서버처럼 먼저 전체를 다듬으므로 빈 첫 줄은 건너뛴다.

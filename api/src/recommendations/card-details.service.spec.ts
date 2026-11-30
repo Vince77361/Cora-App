@@ -1,13 +1,13 @@
 import { Store } from '@prisma/client';
 import { FakeVisibility } from '../../test/support/fake-visibility';
 import { AppError } from '../core/common/errors/app-error';
-import { CreatorsService } from '../creators/creators.service';
-import { CreatorPublicSource } from '../creators/dto/creator-public-source';
-import { FeaturedPostModel } from '../creators/dto/featured-post.model';
-import { PrinciplesModel } from '../principles/dto/principles.model';
-import { PrinciplesService } from '../principles/principles.service';
-import { StoresService } from '../stores/stores.service';
-import { UsersService } from '../users/users.service';
+import { CreatorsService } from '../accounts/creators/creators.service';
+import { CreatorPublicSource } from '../accounts/creators/dto/creator-public-source';
+import { FeaturedPostModel } from '../accounts/creators/dto/featured-post.model';
+import { PrinciplesModel } from '../accounts/principles/dto/principles.model';
+import { PrinciplesService } from '../accounts/principles/principles.service';
+import { StoresService } from '../accounts/stores/stores.service';
+import { UsersService } from '../accounts/users/users.service';
 import { CardDetailsService } from './card-details.service';
 
 const OWNER = '00000000-0000-4000-8000-000000000001';

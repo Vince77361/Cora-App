@@ -9,7 +9,7 @@ import {
   Matches,
   ValidateNested,
 } from 'class-validator';
-import { RewardInputDto } from '../../stores/dto/reward-input.dto';
+import { RewardInputDto } from '../../accounts/stores/dto/reward-input.dto';
 
 // 조회수 단가와 상한을 비우면 가게의 모집 조건으로 채운다. 가게 정보는 내 가게를 서버가 찾는다.
 export class SendOfferDto {

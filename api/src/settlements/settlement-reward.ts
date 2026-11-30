@@ -1,6 +1,6 @@
 import { Collaboration, Prisma } from '@prisma/client';
 import { AppError } from '../core/common/errors/app-error';
-import { readTerms, RewardTerms } from '../stores/reward-terms';
+import { readTerms, RewardTerms } from '../accounts/stores/reward-terms';
 import { SettlementsRepository } from './settlements.repository';
 
 // 정산이 읽는 보상. 고정 현금, 1,000회당 단가, 상한 셋뿐이다(최대 현금 부담과 수수료는 reward-terms의 순수 함수가 만든다).

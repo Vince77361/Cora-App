@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { FeaturedPostModel } from '../../creators/dto/featured-post.model';
+import { FeaturedPostModel } from '../../accounts/creators/dto/featured-post.model';
 
 // 사장님이 크리에이터를 눌러 읽는 공개 프로필. 크리에이터가 공개한 것만 담는다.
 // 완료 협업 수·조회수·정산·좋아요 수 같은 성과 집계는 일부러 두지 않는다(설계 Ruling 8): 당사자만 보는 값이다.

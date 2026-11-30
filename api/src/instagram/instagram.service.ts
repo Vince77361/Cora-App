@@ -5,8 +5,8 @@ import { CollaborationsRepository } from '../collaborations/collaborations.repos
 import { Clock } from '../core/common/clock';
 import { SecretBox } from '../core/common/crypto/secret-box';
 import { AppError } from '../core/common/errors/app-error';
-import { CreatorsService } from '../creators/creators.service';
-import { FeaturedPostsService } from '../creators/featured-posts.service';
+import { CreatorsService } from '../accounts/creators/creators.service';
+import { FeaturedPostsService } from '../accounts/creators/featured-posts.service';
 import {
   InstagramMediaPart,
   InstagramPersonalAccountError,
@@ -14,8 +14,8 @@ import {
   InstagramPost,
 } from '../core/integrations/instagram/instagram.port';
 import { StoragePort } from '../core/integrations/storage/storage.port';
-import { UsersService } from '../users/users.service';
-import { FeaturedPostDraftModel } from '../creators/dto/featured-post-draft.model';
+import { UsersService } from '../accounts/users/users.service';
+import { FeaturedPostDraftModel } from '../accounts/creators/dto/featured-post-draft.model';
 import { InstagramConnectionModel } from './dto/instagram-connection.model';
 import { InstagramPostModel } from './dto/instagram-post.model';
 import { InstagramRepository } from './instagram.repository';

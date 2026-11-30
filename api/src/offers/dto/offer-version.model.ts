@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ContentFormat } from '@prisma/client';
-import { OfferTermsModel } from '../../stores/dto/offer-terms.model';
+import { OfferTermsModel } from '../../accounts/stores/dto/offer-terms.model';
 
 export const OFFER_PARTIES = ['STORE', 'CREATOR'] as const;
 export type OfferPartyValue = (typeof OFFER_PARTIES)[number];

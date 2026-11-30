@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { ApplicationsService } from '../applications/applications.service';
 import { AppError } from '../core/common/errors/app-error';
-import { CreatorsService } from '../creators/creators.service';
-import { FeaturedPostsService } from '../creators/featured-posts.service';
-import { StoresService } from '../stores/stores.service';
-import { UsersService } from '../users/users.service';
-import { VisibilityService } from '../visibility/visibility.service';
+import { CreatorsService } from '../accounts/creators/creators.service';
+import { FeaturedPostsService } from '../accounts/creators/featured-posts.service';
+import { StoresService } from '../accounts/stores/stores.service';
+import { UsersService } from '../accounts/users/users.service';
+import { VisibilityService } from '../accounts/visibility/visibility.service';
 import { DiscoveryRepository } from './discovery.repository';
 import {
   STORE_INTEREST_TABS,

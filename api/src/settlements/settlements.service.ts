@@ -20,7 +20,7 @@ import {
 import { LedgerService } from '../ledger/ledger.service';
 import { Clock } from '../core/common/clock';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
-import { hasViewPay } from '../stores/reward-terms';
+import { hasViewPay } from '../accounts/stores/reward-terms';
 import { InstagramService } from '../instagram/instagram.service';
 import { OperatorAlertPort } from '../core/integrations/operator-alert/operator-alert.port';
 import {

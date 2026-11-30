@@ -3,7 +3,7 @@ import {
   VisibilityCommissioner,
   VisibilityService,
   VisibilityViewer,
-} from '../../src/visibility/visibility.service';
+} from '../../src/accounts/visibility/visibility.service';
 
 // DB 없이 공통 필터를 흉내 낸다. 기본은 모든 것이 보인다.
 export class FakeVisibility extends VisibilityService {

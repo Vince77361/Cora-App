@@ -7,7 +7,7 @@ import {
   maxCashBurden,
   RewardTerms,
   settlementMethodOfReward,
-} from '../stores/reward-terms';
+} from '../accounts/stores/reward-terms';
 import { SUBMIT_DUE_DAYS, submitDueAtFor } from '../offers/delivery-date';
 
 // 협업 단계 규칙은 모두 순수 함수다. 시각은 인자로 받는다(Clock은 서비스가 쥔다).

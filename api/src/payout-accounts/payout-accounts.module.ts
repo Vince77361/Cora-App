@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { UsersModule } from '../users/users.module';
+import { UsersModule } from '../accounts/users/users.module';
 import { PayoutAccountsController } from './payout-accounts.controller';
 import { PayoutAccountsRepository } from './payout-accounts.repository';
 import { PayoutAccountsService } from './payout-accounts.service';

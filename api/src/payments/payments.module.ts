@@ -1,14 +1,14 @@
 import { Module, OnModuleInit } from '@nestjs/common';
 import { CollaborationsModule } from '../collaborations/collaborations.module';
-import { CreatorsModule } from '../creators/creators.module';
+import { CreatorsModule } from '../accounts/creators/creators.module';
 import { IntegrationsModule } from '../core/integrations/integrations.module';
 import { JobHandlerRegistry } from '../core/jobs/job-handler-registry';
 import { JobsModule } from '../core/jobs/jobs.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { NotificationsModule } from '../core/notifications/notifications.module';
 import { OffersModule } from '../offers/offers.module';
-import { StoresModule } from '../stores/stores.module';
-import { UsersModule } from '../users/users.module';
+import { StoresModule } from '../accounts/stores/stores.module';
+import { UsersModule } from '../accounts/users/users.module';
 import { PaymentRecheckHandler } from './jobs/payment-recheck.handler';
 import { PaymentsController } from './payments.controller';
 import { PaymentsRepository } from './payments.repository';

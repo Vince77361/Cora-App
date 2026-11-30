@@ -15,7 +15,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PROPOSAL_POLICY } from '../../core/common/collaboration-policy';
-import { RewardInputDto } from '../../stores/dto/reward-input.dto';
+import { RewardInputDto } from '../../accounts/stores/dto/reward-input.dto';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;

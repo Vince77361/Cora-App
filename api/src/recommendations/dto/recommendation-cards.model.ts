@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { FeeBand } from '@prisma/client';
-import { FeaturedPostModel } from '../../creators/dto/featured-post.model';
-import { StoreSummaryModel } from '../../stores/dto/store-public.model';
+import { FeaturedPostModel } from '../../accounts/creators/dto/featured-post.model';
+import { StoreSummaryModel } from '../../accounts/stores/dto/store-public.model';
 import type { MatchReason } from '../match-score';
 
 export const MATCH_REASONS = [

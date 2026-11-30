@@ -23,7 +23,7 @@ class BlogPostCandidate {
   bool get hasCaption => blogCaptionLine(title) != null;
 }
 
-/// 글 제목에서 서버가 만드는 한 줄 설명의 앞부분. 서버 `firstLine`(`api/src/creators/featured-post-rules.ts`)과
+/// 글 제목에서 서버가 만드는 한 줄 설명의 앞부분. 서버 `firstLine`(`api/src/accounts/creators/featured-post-rules.ts`)과
 /// 같은 규칙으로 앞뒤 공백을 떼고 첫 줄만 남기며, 비면 null이다(40자 자르기는 서버가 한다).
 String? blogCaptionLine(String title) {
   final line = title.trim().split(RegExp(r'\r?\n')).first.trim();

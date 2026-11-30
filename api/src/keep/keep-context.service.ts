@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { CollaborationKind, IndustryCategory } from '@prisma/client';
 import { AppError } from '../core/common/errors/app-error';
-import { CreatorsService } from '../creators/creators.service';
-import { StoresService } from '../stores/stores.service';
-import { VisibilityService } from '../visibility/visibility.service';
+import { CreatorsService } from '../accounts/creators/creators.service';
+import { StoresService } from '../accounts/stores/stores.service';
+import { VisibilityService } from '../accounts/visibility/visibility.service';
 import { NextStepInput } from './keep-rules';
 import { KeepRepository, partyKey } from './keep.repository';
 

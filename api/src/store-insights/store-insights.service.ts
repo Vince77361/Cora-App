@@ -4,8 +4,8 @@ import { AppError } from '../core/common/errors/app-error';
 import { startOfKstDayMonthsAgo } from '../core/common/kst';
 import { PaymentsService } from '../payments/payments.service';
 import { SettlementsRepository } from '../settlements/settlements.repository';
-import { readTerms } from '../stores/reward-terms';
-import { StoresService } from '../stores/stores.service';
+import { readTerms } from '../accounts/stores/reward-terms';
+import { StoresService } from '../accounts/stores/stores.service';
 import { TrialComparisonModel } from './dto/trial-comparison.model';
 import { compareTrial } from './trial-comparison';
 

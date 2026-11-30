@@ -219,7 +219,7 @@ MyStore _copy(
 MyStore withTrial(MyStore s, {TrialInfo? info, TrialBannerKind? banner}) =>
     _copy(s, replaceTrial: true, trialInfo: info, trialBanner: banner);
 
-/// 서버 `api/src/stores/naver-fill.ts`의 `removeFilledOnEdit`과 같은 규칙이다(그쪽을 바꾸면 여기도 맞출 것).
+/// 서버 `api/src/accounts/stores/naver-fill.ts`의 `removeFilledOnEdit`과 같은 규칙이다(그쪽을 바꾸면 여기도 맞출 것).
 /// 요청에 담긴 칸이 가리키는 표시를 뺀다. 시·도·구·군·동네는 `region` 한 표시를 나눠 쓴다.
 List<String> _withoutFilled(List<String> filled, StoreEdit edit) {
   final dropped = <String>{
@@ -400,7 +400,7 @@ class FakeStoreRepository implements StoreRepository {
         'address',
         'region',
       ],
-      // 서버(`api/src/stores/stores.service.ts`의 `createFromNaver`와 `saveNaverDraft`)처럼 등록 중 가게를
+      // 서버(`api/src/accounts/stores/stores.service.ts`의 `createFromNaver`와 `saveNaverDraft`)처럼 등록 중 가게를
       // 덮으면서 공식 검색이 주지 않는 사진·메뉴·영업시간·소개를 비운다.
       coverPhotoUrl: null,
       signatureMenu: null,

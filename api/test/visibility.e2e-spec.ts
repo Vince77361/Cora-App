@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { IndustryCategory, PrismaClient } from '@prisma/client';
 import request from 'supertest';
-import { VisibilityService } from '../src/visibility/visibility.service';
+import { VisibilityService } from '../src/accounts/visibility/visibility.service';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { createOffer } from './helpers/create-offer';
 import { truncateTestDb } from './helpers/truncate-test-db';

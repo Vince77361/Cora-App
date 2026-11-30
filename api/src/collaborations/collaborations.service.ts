@@ -6,7 +6,7 @@ import {
 } from '@prisma/client';
 import { Clock } from '../core/common/clock';
 import { AppError } from '../core/common/errors/app-error';
-import { CreatorsService } from '../creators/creators.service';
+import { CreatorsService } from '../accounts/creators/creators.service';
 import { JobRunContext, JobScheduler } from '../core/jobs/job-scheduler';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { postingsForFullRefund } from '../ledger/ledger-postings';
@@ -18,12 +18,12 @@ import { PayoutAccountsService } from '../payout-accounts/payout-accounts.servic
 import { DeliveriesService } from '../settlements/deliveries.service';
 import { RefundsService } from '../settlements/refunds.service';
 import { SettlementsRepository } from '../settlements/settlements.repository';
-import { StoresService } from '../stores/stores.service';
+import { StoresService } from '../accounts/stores/stores.service';
 import {
   hasViewPay,
   readDeliveryDueDate,
   readTerms,
-} from '../stores/reward-terms';
+} from '../accounts/stores/reward-terms';
 import { CancelRequestsRepository } from './cancel-requests.repository';
 import { submissionDeadlineJobKeys } from './collaboration-jobs';
 import { CollaborationsRepository } from './collaborations.repository';

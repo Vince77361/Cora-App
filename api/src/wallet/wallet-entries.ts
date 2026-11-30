@@ -1,6 +1,6 @@
 import { Collaboration, Payout, Settlement } from '@prisma/client';
 import { isMoneyHeld } from '../collaborations/collaboration-stage';
-import { readTerms } from '../stores/reward-terms';
+import { readTerms } from '../accounts/stores/reward-terms';
 import { WalletEntryModel } from './dto/wallet.model';
 
 // 정산 내역의 줄을 만드는 순수 함수. DB와 시각을 모른다(규칙의 원본은 계정·알림·설정 설계 4장).

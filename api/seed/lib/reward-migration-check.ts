@@ -1,5 +1,8 @@
 import { settleReward } from '../../src/settlements/settlement-math';
-import { maxCashBurden, readTerms } from '../../src/stores/reward-terms';
+import {
+  maxCashBurden,
+  readTerms,
+} from '../../src/accounts/stores/reward-terms';
 
 // 보상 이전(마이그레이션) 전후의 협업별 금액을 비교하는 순수 함수. DB를 모른다.
 // 이전 전 값은 옛 스키마에서 읽어 JSON으로 남기고(--before), 이전 후 값은 새 스키마에서 읽어(--after) 맞춰 본다.

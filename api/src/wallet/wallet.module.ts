@@ -3,8 +3,8 @@ import { CollaborationsModule } from '../collaborations/collaborations.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { PayoutAccountsModule } from '../payout-accounts/payout-accounts.module';
 import { SettlementsModule } from '../settlements/settlements.module';
-import { StoresModule } from '../stores/stores.module';
-import { UsersModule } from '../users/users.module';
+import { StoresModule } from '../accounts/stores/stores.module';
+import { UsersModule } from '../accounts/users/users.module';
 import { WalletController } from './wallet.controller';
 import { WalletService } from './wallet.service';
 

@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { OfferTermsModel } from '../../stores/dto/offer-terms.model';
-import { StoreSummaryModel } from '../../stores/dto/store-public.model';
+import { OfferTermsModel } from '../../accounts/stores/dto/offer-terms.model';
+import { StoreSummaryModel } from '../../accounts/stores/dto/store-public.model';
 import { OFFER_VIEWS } from '../offer-rules';
 import type { OfferView } from '../offer-rules';
 

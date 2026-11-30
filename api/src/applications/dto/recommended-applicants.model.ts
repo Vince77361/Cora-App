@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { CreatorSummaryModel } from '../../creators/dto/creator-profile.model';
+import { CreatorSummaryModel } from '../../accounts/creators/dto/creator-profile.model';
 
 export const RECOMMENDED_SOURCES = ['APPLICANTS', 'ALL'] as const;
 

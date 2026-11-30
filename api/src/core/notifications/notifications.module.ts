@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { IntegrationsModule } from '../integrations/integrations.module';
-import { UsersModule } from '../../users/users.module';
+import { UsersModule } from '../../accounts/users/users.module';
 import { NotificationInboxService } from './notification-inbox.service';
 import { NotificationSettingsController } from './notification-settings.controller';
 import { NotificationSettingsService } from './notification-settings.service';

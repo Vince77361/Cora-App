@@ -9,7 +9,7 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
-import { FeaturedPostsService } from '../../creators/featured-posts.service';
+import { FeaturedPostsService } from '../../accounts/creators/featured-posts.service';
 
 // 고른 사진 한 장. 서버는 이 값을 믿지 않고 자기가 읽은 RSS 목록에 그 글·그 사진이 있는지 다시 본다.
 export class BlogPhotoPickDto {

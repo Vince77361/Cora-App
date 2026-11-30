@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Clock } from '../../src/core/common/clock';
-import { FeaturedPostsRepository } from '../../src/creators/featured-posts.repository';
+import { FeaturedPostsRepository } from '../../src/accounts/creators/featured-posts.repository';
 import type { PrismaService } from '../../src/core/prisma/prisma.service';
 import { FakeClock } from '../support/fake-clock';
 import { prisma } from './setup-db';

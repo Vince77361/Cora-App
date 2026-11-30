@@ -1,4 +1,4 @@
-import { isValidSourceLinkUrl } from '../../../stores/source-link-rules';
+import { isValidSourceLinkUrl } from '../../../accounts/stores/source-link-rules';
 import { placeKeyOf } from './place-key';
 import {
   NaverLocalItem,

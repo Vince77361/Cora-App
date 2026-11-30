@@ -2,7 +2,7 @@ import {
   PlaceTakenError,
   StoreFields,
   StoresRepository,
-} from '../../src/stores/stores.repository';
+} from '../../src/accounts/stores/stores.repository';
 import { prisma } from './setup-db';
 
 const OWNER_A = '55555555-5555-4555-8555-555555555551';

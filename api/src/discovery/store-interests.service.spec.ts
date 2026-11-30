@@ -2,12 +2,12 @@ import { Store, SwipeDecision } from '@prisma/client';
 import { FakeVisibility } from '../../test/support/fake-visibility';
 import { ApplicationsService } from '../applications/applications.service';
 import { AppError } from '../core/common/errors/app-error';
-import { CreatorsService } from '../creators/creators.service';
-import type { CreatorSummaryModel } from '../creators/dto/creator-profile.model';
-import type { FeaturedPostModel } from '../creators/dto/featured-post.model';
-import { FeaturedPostsService } from '../creators/featured-posts.service';
-import { StoresService } from '../stores/stores.service';
-import { UsersService } from '../users/users.service';
+import { CreatorsService } from '../accounts/creators/creators.service';
+import type { CreatorSummaryModel } from '../accounts/creators/dto/creator-profile.model';
+import type { FeaturedPostModel } from '../accounts/creators/dto/featured-post.model';
+import { FeaturedPostsService } from '../accounts/creators/featured-posts.service';
+import { StoresService } from '../accounts/stores/stores.service';
+import { UsersService } from '../accounts/users/users.service';
 import { DiscoveryRepository } from './discovery.repository';
 import { StoreInterestsService } from './store-interests.service';
 

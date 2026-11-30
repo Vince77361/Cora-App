@@ -9,7 +9,7 @@ import {
   OfferVersion,
 } from '@prisma/client';
 import { proposalGroup } from '../core/common/offer-turn';
-import { maxCashBurden } from '../stores/reward-terms';
+import { maxCashBurden } from '../accounts/stores/reward-terms';
 
 // 방의 주인은 "협업 또는 오퍼"다(설계 2026-11-25 5.2). 오퍼 방은 제안 단계의 가게 오퍼 방이라 협업이 아직 없다.
 // 오퍼는 최신 판본 하나(번호 내림차순 첫 줄)와 가게의 주인을 함께 읽는다: 방 머리의 요약과 "내 차례"에 쓴다.

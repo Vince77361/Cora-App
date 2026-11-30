@@ -10,8 +10,8 @@ import {
   type ProposalGroup,
   type ProposalOfferState,
 } from '../core/common/offer-turn';
-import { OfferTermsModel } from '../stores/dto/offer-terms.model';
-import { RewardDefaults, termsModelOf } from '../stores/reward-terms';
+import { OfferTermsModel } from '../accounts/stores/dto/offer-terms.model';
+import { RewardDefaults, termsModelOf } from '../accounts/stores/reward-terms';
 import { deliveryDateFromColumn } from './delivery-date';
 import { OfferVersionModel } from './dto/offer-version.model';
 import { OfferTimes, storedStatusAt } from './offer-rules';

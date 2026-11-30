@@ -1,6 +1,6 @@
-import { CreatorCardSource } from '../creators/dto/creator-card-source';
-import { CreatorSummaryModel } from '../creators/dto/creator-profile.model';
-import { PrinciplesModel } from '../principles/dto/principles.model';
+import { CreatorCardSource } from '../accounts/creators/dto/creator-card-source';
+import { CreatorSummaryModel } from '../accounts/creators/dto/creator-profile.model';
+import { PrinciplesModel } from '../accounts/principles/dto/principles.model';
 import { principleTags } from './card-text';
 import { StoreCreatorCardModel } from './dto/recommendation-cards.model';
 

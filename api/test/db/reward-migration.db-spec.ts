@@ -1,6 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fromLegacyTerms, readTerms } from '../../src/stores/reward-terms';
+import {
+  fromLegacyTerms,
+  readTerms,
+} from '../../src/accounts/stores/reward-terms';
 import { createOffer } from '../helpers/create-offer';
 import { prisma } from './setup-db';
 

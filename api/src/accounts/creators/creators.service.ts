@@ -1,0 +1,311 @@
+import { Injectable } from '@nestjs/common';
+import { CreatorSeries } from '@prisma/client';
+import { PROPOSAL_POLICY } from '../../core/common/collaboration-policy';
+import { AppError } from '../../core/common/errors/app-error';
+import { StoragePort } from '../../core/integrations/storage/storage.port';
+import { UploadsService } from '../../core/uploads/uploads.service';
+import { UsersService } from '../users/users.service';
+import {
+  CreatorCardRow,
+  CreatorProfileRow,
+  CreatorsRepository,
+} from './creators.repository';
+import { blogUrlOf, normalizeBio, normalizeBlogId } from './creator-text-rules';
+import { CreatorCardSource } from './dto/creator-card-source';
+import { CreatorPublicSource } from './dto/creator-public-source';
+import { CreateCreatorSeriesDto } from './dto/create-creator-series.dto';
+import { CreatorSeriesModel } from './dto/creator-series.model';
+import {
+  CreatorProfileModel,
+  CreatorSummaryModel,
+} from './dto/creator-profile.model';
+import { UpsertCreatorProfileDto } from './dto/upsert-creator-profile.dto';
+import { FeaturedPostsService } from './featured-posts.service';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// 비어 있거나 공백뿐이면 null. DTO가 이미 다듬지만, 서비스를 직접 부르는 곳에서도 같은 규칙이 지켜지게 한다.
+function blankToNull(value: string | undefined): string | null {
+  const text = value?.trim();
+  return text ? text : null;
+}
+
+// 전국이면 시·도·구·군을 모두 비우고, 아니면 시·도가 있어야 한다. 구·군은 빈 값이면 null이다(DB CHECK와 같은 규칙).
+function resolveRegion(input: UpsertCreatorProfileDto): {
+  nationwide: boolean;
+  regionSido: string | null;
+  regionSigungu: string | null;
+} {
+  const sigungu = blankToNull(input.regionSigungu);
+  if (input.nationwide) {
+    if (input.regionSido || sigungu) {
+      throw new AppError(
+        'VALIDATION_FAILED',
+        '전국을 고르면 시·도를 함께 보낼 수 없어요.',
+      );
+    }
+    return { nationwide: true, regionSido: null, regionSigungu: null };
+  }
+  if (!input.regionSido) {
+    throw new AppError('VALIDATION_FAILED', '시·도를 골라 주세요.');
+  }
+  return {
+    nationwide: false,
+    regionSido: input.regionSido,
+    regionSigungu: sigungu,
+  };
+}
+
+function toSeriesModel(row: CreatorSeries): CreatorSeriesModel {
+  return { id: row.id, name: row.name, format: row.format, note: row.note };
+}
+
+@Injectable()
+export class CreatorsService {
+  constructor(
+    private readonly creators: CreatorsRepository,
+    private readonly users: UsersService,
+    private readonly uploads: UploadsService,
+    private readonly storage: StoragePort,
+    private readonly featured: FeaturedPostsService,
+  ) {}
+
+  async getMine(userId: string): Promise<CreatorProfileModel> {
+    await this.assertCreator(userId);
+    const row = await this.creators.findActiveByUserId(userId);
+    if (!row) {
+      throw new AppError('NOT_FOUND', '크리에이터 프로필이 아직 없어요.');
+    }
+    return this.toProfile(row);
+  }
+
+  async upsertMine(
+    userId: string,
+    input: UpsertCreatorProfileDto,
+  ): Promise<CreatorProfileModel> {
+    await this.assertCreator(userId);
+    // 저장하기 전에 모두 검사해, 하나라도 틀리면 아무것도 저장하지 않는다.
+    const region = resolveRegion(input);
+    const bio = normalizeBio(input.bio);
+    const naverBlogId = normalizeBlogId(input.naverBlogId);
+    // input.cardHeadline·cardPhotoPath는 받기만 하고 읽지 않는다: 카드 첫 장은 대표 게시물 1번이다(옛 열은 그대로 남는다).
+    const photoPath = blankToNull(input.photoPath);
+    if (photoPath) {
+      this.uploads.assertOwnedPath(userId, photoPath, 'CREATOR_PHOTO');
+    }
+    const handle = blankToNull(input.instagramHandle);
+    // 연결된 계정이 있으면 프로필의 인스타그램 아이디는 항상 그 계정이다. 직접 적은 값(없는 값 포함)은 무시한다.
+    // 정산이 읽는 조회수와 가게가 보는 아이디가 어긋나지 않게 하려는 것이다.
+    const connected = await this.creators.findConnectedHandle(userId);
+    // 블로그 아이디가 바뀌거나 지워지면 본인 확인도 푼다: 확인은 그 아이디의 블로그에 대한 것이다(설계 5-2.3).
+    // 지금 프로필이 없으면(처음 만들기, 지운 프로필 되살리기) 남아 있을 수 있는 옛 확인을 지운다.
+    const before = await this.creators.findActiveByUserId(userId);
+    const blogChanged = !before || before.naverBlogId !== naverBlogId;
+    const row = await this.creators.upsert(userId, {
+      displayName: input.displayName.trim(),
+      contentFocus: blankToNull(input.contentFocus),
+      instagramHandle:
+        connected ?? (handle?.startsWith('@') ? handle.slice(1) : handle),
+      photoPath,
+      ...region,
+      bio,
+      naverBlogId,
+      ...(blogChanged
+        ? { naverBlogVerifyCode: null, naverBlogVerifiedAt: null }
+        : {}),
+    });
+    return this.toProfile(row);
+  }
+
+  async listMySeries(userId: string): Promise<CreatorSeriesModel[]> {
+    await this.assertCreator(userId);
+    return (await this.creators.listSeries(userId)).map(toSeriesModel);
+  }
+
+  async createMySeries(
+    userId: string,
+    input: CreateCreatorSeriesDto,
+  ): Promise<CreatorSeriesModel> {
+    await this.assertCreator(userId);
+    const created = await this.creators.createSeries(
+      userId,
+      {
+        name: input.name.trim(),
+        format: input.format,
+        note: blankToNull(input.note),
+      },
+      PROPOSAL_POLICY.seriesMax,
+    );
+    if (!created) {
+      throw new AppError(
+        'CONFLICT',
+        `시리즈는 ${PROPOSAL_POLICY.seriesMax}개까지 만들 수 있어요.`,
+      );
+    }
+    return toSeriesModel(created);
+  }
+
+  // 제안(판본)이 시리즈를 사본으로 넣을 때 쓴다. 내 것이 아니거나 없으면 404.
+  // uuid 모양이 아닌 값은 DB에 보내지 않고 없는 시리즈로 본다(500이 되지 않게).
+  async requireMySeries(
+    userId: string,
+    seriesId: string,
+  ): Promise<CreatorSeriesModel> {
+    const row = UUID.test(seriesId)
+      ? await this.creators.findSeries(userId, seriesId)
+      : null;
+    if (!row) throw new AppError('NOT_FOUND', '시리즈를 찾을 수 없어요.');
+    return toSeriesModel(row);
+  }
+
+  // 인스타그램 연결 모듈이 연결 직후 부른다. 프로필이 아직 없으면 할 일이 없고, 나중에 만들 때 upsertMine이 연결된 아이디를 따른다.
+  async overwriteInstagramHandle(
+    userId: string,
+    handle: string,
+  ): Promise<void> {
+    await this.creators.updateInstagramHandle(userId, handle);
+  }
+
+  // 지원자·오퍼 목록이 붙이는 요약. 프로필이 없거나 지워졌으면 null.
+  async getSummary(userId: string): Promise<CreatorSummaryModel | null> {
+    const row = await this.creators.findActiveByUserId(userId);
+    return row ? this.toSummary(row) : null;
+  }
+
+  // getSummary를 여러 명에게 한 번의 읽기로(제안함처럼 줄마다 상대 프로필이 필요한 목록). 프로필이 없거나 지워진 사람은 맵에 없다.
+  async getSummaries(
+    userIds: string[],
+  ): Promise<Map<string, CreatorSummaryModel>> {
+    const rows = await this.creators.findActiveByUserIds(userIds);
+    return new Map(rows.map((row) => [row.userId, this.toSummary(row)]));
+  }
+
+  // 크리에이터 카드의 재료(사장님의 추천·둘러보기, 역할 고르기 전 미리 보기). 활동 중인 크리에이터 전부를 최근 가입 순으로 준다.
+  // 협업 원칙과 피하는 업종은 여기서 모른다: 읽는 쪽이 VisibilityService로 거른다.
+  async listCardSources(): Promise<CreatorCardSource[]> {
+    return this.toCardSources(await this.creators.listForCards());
+  }
+
+  // 저장된 목록의 크리에이터만 다시 읽는다. 탈퇴했거나 프로필이 지워졌으면 빠진다.
+  async findCardSources(ids: string[]): Promise<CreatorCardSource[]> {
+    return this.toCardSources(await this.creators.listForCards(ids));
+  }
+
+  // 사장님이 크리에이터 프로필을 열 때의 재료. 카드와 같은 읽기(활동 중인 크리에이터만, 대표 게시물은 카드와 같은 한도)에
+  // 소개·블로그·팔로워를 더한다. 프로필이 없거나 지워졌거나 탈퇴했으면 null이다. 누가 볼 수 있는지는 부르는 쪽이 가시성으로 정한다.
+  async getPublicProfile(userId: string): Promise<CreatorPublicSource | null> {
+    const [card] = await this.findCardSources([userId]);
+    const row = card ? await this.creators.findActiveByUserId(userId) : null;
+    if (!card || !row) return null;
+    return {
+      userId,
+      displayName: row.displayName,
+      photoUrl: row.photoPath ? this.storage.publicUrl(row.photoPath) : null,
+      instagramHandle: row.instagramHandle,
+      followers: row.instagram?.followers ?? null,
+      contentFocus: row.contentFocus,
+      nationwide: row.nationwide,
+      regionSido: row.regionSido,
+      regionSigungu: row.regionSigungu,
+      bio: row.bio,
+      blogUrl: blogUrlOf(row.naverBlogId),
+      posts: card.posts,
+    };
+  }
+
+  // 알림이 상대의 이름과 사진 경로를 사본으로 저장할 때 쓴다. 프로필이 없거나 지워졌으면 null.
+  async getActor(userId: string): Promise<{
+    userId: string;
+    name: string;
+    photoPath: string | null;
+  } | null> {
+    const row = await this.creators.findActiveByUserId(userId);
+    return row
+      ? { userId, name: row.displayName, photoPath: row.photoPath }
+      : null;
+  }
+
+  // 하트를 보낼 때 남기는 콘텐츠 사본(카드 첫 장의 한 줄과 사진 경로). 카드 첫 장은 대표 게시물 1번이다.
+  // 경로는 응답에 내리지 않는 값이라 이 서비스가 따로 꺼내 준다. 프로필이 없으면 null, 대표 게시물이 없으면 두 값 모두 null.
+  async getCardCopy(userId: string): Promise<{
+    headline: string | null;
+    photoPath: string | null;
+  } | null> {
+    const row = await this.creators.findActiveByUserId(userId);
+    if (!row) return null;
+    const first = await this.featured.getFirstPostCopy(userId);
+    return {
+      headline: first?.headline ?? null,
+      photoPath: first?.photoPath ?? null,
+    };
+  }
+
+  // 지원처럼 프로필이 있어야 하는 동작이 앞에서 부른다.
+  async requireProfile(userId: string): Promise<CreatorProfileModel> {
+    const row = await this.creators.findActiveByUserId(userId);
+    if (!row) {
+      throw new AppError('CONFLICT', '크리에이터 프로필을 먼저 만들어 주세요.');
+    }
+    return this.toProfile(row);
+  }
+
+  private async assertCreator(userId: string): Promise<void> {
+    if ((await this.users.getRole(userId)) !== 'CREATOR') {
+      throw new AppError('FORBIDDEN', '크리에이터 계정만 쓸 수 있어요.');
+    }
+  }
+
+  // 읽기 한 번으로 대표 게시물을 모두 붙인다. 한 줄과 사진은 1번 게시물에서, 게시물이 없으면 프로필 사진으로 대신한다.
+  private async toCardSources(
+    rows: CreatorCardRow[],
+  ): Promise<CreatorCardSource[]> {
+    const postsById = await this.featured.listForCreators(
+      rows.map((row) => row.userId),
+    );
+    return rows.map((row) => {
+      const posts = postsById.get(row.userId) ?? [];
+      return {
+        userId: row.userId,
+        displayName: row.displayName,
+        instagramHandle: row.instagramHandle,
+        headline: posts[0]?.caption ?? null,
+        photoUrl:
+          posts[0]?.photoUrl ??
+          (row.photoPath ? this.storage.publicUrl(row.photoPath) : null),
+        posts,
+        joinedAt: row.joinedAt,
+      };
+    });
+  }
+
+  private toSummary(row: CreatorProfileRow): CreatorSummaryModel {
+    return {
+      userId: row.userId,
+      displayName: row.displayName,
+      contentFocus: row.contentFocus,
+      photoUrl: row.photoPath ? this.storage.publicUrl(row.photoPath) : null,
+      regionSido: row.regionSido,
+      regionSigungu: row.regionSigungu,
+      nationwide: row.nationwide,
+      instagramConnected: row.instagram !== null,
+      followers: row.instagram?.followers ?? null,
+    };
+  }
+
+  // cardHeadline·cardPhotoUrl은 앱이 대표 게시물 화면으로 바뀌기 전까지 깨지지 않게 1번 게시물에서 채운다.
+  private async toProfile(
+    row: CreatorProfileRow,
+  ): Promise<CreatorProfileModel> {
+    const first = (await this.featured.listForCreators([row.userId])).get(
+      row.userId,
+    )?.[0];
+    return {
+      ...this.toSummary(row),
+      instagramHandle: row.instagramHandle,
+      bio: row.bio,
+      naverBlogId: row.naverBlogId,
+      cardHeadline: first?.caption ?? null,
+      cardPhotoUrl: first?.photoUrl ?? null,
+    };
+  }
+}

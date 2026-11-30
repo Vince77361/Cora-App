@@ -4,14 +4,14 @@ import { CollaborationsRepository } from '../collaborations/collaborations.repos
 import { Clock } from '../core/common/clock';
 import { AppError } from '../core/common/errors/app-error';
 import { regionTier } from '../core/common/regions';
-import { CreatorsService } from '../creators/creators.service';
+import { CreatorsService } from '../accounts/creators/creators.service';
 import {
   NotificationsService,
   NotifyInput,
 } from '../core/notifications/notifications.service';
-import { StoresService } from '../stores/stores.service';
-import { UsersService } from '../users/users.service';
-import { VisibilityService } from '../visibility/visibility.service';
+import { StoresService } from '../accounts/stores/stores.service';
+import { UsersService } from '../accounts/users/users.service';
+import { VisibilityService } from '../accounts/visibility/visibility.service';
 import { ApplicationsRepository } from './applications.repository';
 import { ApplicantModel } from './dto/applicant.model';
 import { ApplyDto } from './dto/apply.dto';

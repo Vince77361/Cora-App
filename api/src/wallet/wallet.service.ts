@@ -12,8 +12,8 @@ import {
 import { LedgerService } from '../ledger/ledger.service';
 import { PayoutAccountsService } from '../payout-accounts/payout-accounts.service';
 import { SettlementsService } from '../settlements/settlements.service';
-import { StoresService } from '../stores/stores.service';
-import { UsersService } from '../users/users.service';
+import { StoresService } from '../accounts/stores/stores.service';
+import { UsersService } from '../accounts/users/users.service';
 import { WalletModel } from './dto/wallet.model';
 import { buildWalletEntries } from './wallet-entries';
 

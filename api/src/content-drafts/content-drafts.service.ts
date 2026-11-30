@@ -6,8 +6,8 @@ import {
   ContentDraftPort,
   DraftScene,
 } from '../core/integrations/content-draft/content-draft.port';
-import { StoresService } from '../stores/stores.service';
-import { UsersService } from '../users/users.service';
+import { StoresService } from '../accounts/stores/stores.service';
+import { UsersService } from '../accounts/users/users.service';
 import {
   ContentDraftsRepository,
   DAILY_REGENERATION_LIMIT,

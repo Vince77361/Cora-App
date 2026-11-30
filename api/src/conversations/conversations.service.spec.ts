@@ -4,7 +4,7 @@ import { Collaboration, ConversationMember, Message } from '@prisma/client';
 import { FakeClock } from '../../test/support/fake-clock';
 import { FakeRealtimePublisher } from '../../test/support/fake-realtime-publisher';
 import { FakeStoragePort } from '../../test/support/fake-storage.port';
-import { CreatorsService } from '../creators/creators.service';
+import { CreatorsService } from '../accounts/creators/creators.service';
 import {
   ConversationsRepository,
   NewMessage,

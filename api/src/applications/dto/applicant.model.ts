@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { CreatorSummaryModel } from '../../creators/dto/creator-profile.model';
+import { CreatorSummaryModel } from '../../accounts/creators/dto/creator-profile.model';
 
 // 가게 사장님이 보는 지원자 한 줄. 아직 오퍼를 보내지 않은(APPLIED) 지원만 나온다.
 export class ApplicantModel {

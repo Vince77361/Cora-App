@@ -72,7 +72,7 @@ enum SourceLinkKind {
 }
 
 /// 네이버로 가게를 찾을 때 서버가 `NAVER_MAP` 링크에 붙이는 고정 요약.
-/// 서버 `api/src/stores/stores.service.ts`(`createFromNaver`)의 문구와 같은 값이다. 링크를 읽은 결과가
+/// 서버 `api/src/accounts/stores/stores.service.ts`(`createFromNaver`)의 문구와 같은 값이다. 링크를 읽은 결과가
 /// 아니라 "네이버로 찾았다"는 표시라서 "링크에서 자동으로 만들었어요" 판단에 세지 않는다.
 const naverFoundSummary = '네이버 지도에서 찾음';
 

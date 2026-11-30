@@ -22,8 +22,8 @@ import {
   copyOfTerms,
   maxCashBurden,
   settlementMethodOfReward,
-} from '../../src/stores/reward-terms';
-import type { OfferTermsModel } from '../../src/stores/dto/offer-terms.model';
+} from '../../src/accounts/stores/reward-terms';
+import type { OfferTermsModel } from '../../src/accounts/stores/dto/offer-terms.model';
 import {
   MockApplicationData,
   MockFeaturedPostData,

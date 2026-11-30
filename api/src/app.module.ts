@@ -8,7 +8,7 @@ import { CollaborationsApiModule } from './collaborations/collaborations-api.mod
 import { CommonModule } from './core/common/common.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { ContentDraftsModule } from './content-drafts/content-drafts.module';
-import { CreatorsModule } from './creators/creators.module';
+import { CreatorsModule } from './accounts/creators/creators.module';
 import { DiscoveryModule } from './discovery/discovery.module';
 import { loadEnv } from './core/config/env';
 import { HealthModule } from './core/health/health.module';
@@ -23,7 +23,7 @@ import { OpsModule } from './ops/ops.module';
 import { PaymentsDevModule } from './payments/payments-dev.module';
 import { PaymentsModule } from './payments/payments.module';
 import { PayoutAccountsModule } from './payout-accounts/payout-accounts.module';
-import { PrinciplesModule } from './principles/principles.module';
+import { PrinciplesModule } from './accounts/principles/principles.module';
 import { RecommendationsModule } from './recommendations/recommendations.module';
 import { RetrospectivesModule } from './retrospectives/retrospectives.module';
 import { PrismaModule } from './core/prisma/prisma.module';
@@ -31,9 +31,9 @@ import { RealtimeModule } from './core/realtime/realtime.module';
 import { SafetyModule } from './safety/safety.module';
 import { SettlementsModule } from './settlements/settlements.module';
 import { StoreInsightsModule } from './store-insights/store-insights.module';
-import { StoresModule } from './stores/stores.module';
+import { StoresModule } from './accounts/stores/stores.module';
 import { UploadsModule } from './core/uploads/uploads.module';
-import { UsersModule } from './users/users.module';
+import { UsersModule } from './accounts/users/users.module';
 import { WalletModule } from './wallet/wallet.module';
 
 @Module({

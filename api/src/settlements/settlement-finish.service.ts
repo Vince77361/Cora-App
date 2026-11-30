@@ -8,8 +8,8 @@ import {
 } from '../core/integrations/view-count/view-count.port';
 import { JobRunContext } from '../core/jobs/job-scheduler';
 import { NotificationsService } from '../core/notifications/notifications.service';
-import { StoresService } from '../stores/stores.service';
-import { hasViewPay, readTerms } from '../stores/reward-terms';
+import { StoresService } from '../accounts/stores/stores.service';
+import { hasViewPay, readTerms } from '../accounts/stores/reward-terms';
 import { settlePayoutKey, settleRefundKey } from './job-keys';
 import { PayoutsService } from './payouts.service';
 import { RefundsService } from './refunds.service';

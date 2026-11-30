@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 import { CollaborationsModule } from '../collaborations/collaborations.module';
-import { CreatorsModule } from '../creators/creators.module';
+import { CreatorsModule } from '../accounts/creators/creators.module';
 import { IntegrationsModule } from '../core/integrations/integrations.module';
-import { UsersModule } from '../users/users.module';
+import { UsersModule } from '../accounts/users/users.module';
 import { InstagramController } from './instagram.controller';
 import { InstagramRepository } from './instagram.repository';
 import { InstagramService } from './instagram.service';

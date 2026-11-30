@@ -1,5 +1,5 @@
 import { Module, OnModuleInit } from '@nestjs/common';
-import { CreatorsModule } from '../creators/creators.module';
+import { CreatorsModule } from '../accounts/creators/creators.module';
 import { IntegrationsModule } from '../core/integrations/integrations.module';
 import { JobHandlerRegistry } from '../core/jobs/job-handler-registry';
 import { JobsModule } from '../core/jobs/jobs.module';
@@ -10,7 +10,7 @@ import { OffersModule } from '../offers/offers.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { PayoutAccountsModule } from '../payout-accounts/payout-accounts.module';
 import { SettlementsModule } from '../settlements/settlements.module';
-import { StoresModule } from '../stores/stores.module';
+import { StoresModule } from '../accounts/stores/stores.module';
 import { DeliveryController } from './delivery.controller';
 import { CancelRequestsRepository } from './cancel-requests.repository';
 import { CollaborationsController } from './collaborations.controller';

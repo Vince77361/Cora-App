@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { AppError } from '../core/common/errors/app-error';
-import { CreatorsService } from '../creators/creators.service';
-import { PrinciplesService } from '../principles/principles.service';
-import { StoresService } from '../stores/stores.service';
-import { UsersService } from '../users/users.service';
-import { VisibilityService } from '../visibility/visibility.service';
+import { CreatorsService } from '../accounts/creators/creators.service';
+import { PrinciplesService } from '../accounts/principles/principles.service';
+import { StoresService } from '../accounts/stores/stores.service';
+import { UsersService } from '../accounts/users/users.service';
+import { VisibilityService } from '../accounts/visibility/visibility.service';
 import { CreatorPublicProfileModel } from './dto/card-details.model';
 import { principleTags } from './card-text';
 

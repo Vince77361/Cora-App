@@ -3,14 +3,14 @@ import { FakeClock } from '../../test/support/fake-clock';
 import { FakeVisibility } from '../../test/support/fake-visibility';
 import { ApplicationsService } from '../applications/applications.service';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
-import { CreatorsService } from '../creators/creators.service';
-import { CreatorCardSource } from '../creators/dto/creator-card-source';
-import { CreatorSummaryModel } from '../creators/dto/creator-profile.model';
-import { FeaturedPostModel } from '../creators/dto/featured-post.model';
-import { PrinciplesModel } from '../principles/dto/principles.model';
-import { PrinciplesService } from '../principles/principles.service';
-import { StoresService } from '../stores/stores.service';
-import { UsersService } from '../users/users.service';
+import { CreatorsService } from '../accounts/creators/creators.service';
+import { CreatorCardSource } from '../accounts/creators/dto/creator-card-source';
+import { CreatorSummaryModel } from '../accounts/creators/dto/creator-profile.model';
+import { FeaturedPostModel } from '../accounts/creators/dto/featured-post.model';
+import { PrinciplesModel } from '../accounts/principles/dto/principles.model';
+import { PrinciplesService } from '../accounts/principles/principles.service';
+import { StoresService } from '../accounts/stores/stores.service';
+import { UsersService } from '../accounts/users/users.service';
 import { DecisionRow } from './candidate-rules';
 import {
   RecommendationsRepository,

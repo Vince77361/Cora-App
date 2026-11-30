@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { IntegrationsModule } from '../integrations/integrations.module';
-import { UsersModule } from '../../users/users.module';
+import { UsersModule } from '../../accounts/users/users.module';
 import { UploadsController } from './uploads.controller';
 import { UploadRateLimiter } from './upload-rate-limiter';
 import { UploadsService } from './uploads.service';

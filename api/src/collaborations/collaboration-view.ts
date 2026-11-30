@@ -6,7 +6,7 @@ import {
 } from '@prisma/client';
 import { measurementStageOf } from '../settlements/measurement';
 import { settleReward } from '../settlements/settlement-math';
-import { RewardTerms } from '../stores/reward-terms';
+import { RewardTerms } from '../accounts/stores/reward-terms';
 import { COLLABORATION_DONE_STAGES } from './collaboration-stage';
 
 // 협업 조회 모델을 만드는 순수 함수들. 시각과 DB를 모른다(시각은 호출한 쪽이 인자로 준다).

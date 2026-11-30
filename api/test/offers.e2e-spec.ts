@@ -9,7 +9,7 @@ import { JobScheduler } from '../src/core/jobs/job-scheduler';
 import { NotificationsService } from '../src/core/notifications/notifications.service';
 import { ConversationsService } from '../src/conversations/conversations.service';
 import { OffersRepository } from '../src/offers/offers.repository';
-import { VisibilityService } from '../src/visibility/visibility.service';
+import { VisibilityService } from '../src/accounts/visibility/visibility.service';
 import {
   addVersion,
   createOffer,

@@ -1,6 +1,6 @@
 import { Module, OnModuleInit } from '@nestjs/common';
 import { CollaborationsModule } from '../collaborations/collaborations.module';
-import { CreatorsModule } from '../creators/creators.module';
+import { CreatorsModule } from '../accounts/creators/creators.module';
 import { InstagramModule } from '../instagram/instagram.module';
 import { IntegrationsModule } from '../core/integrations/integrations.module';
 import { JobHandlerRegistry } from '../core/jobs/job-handler-registry';
@@ -11,9 +11,9 @@ import { NotificationsModule } from '../core/notifications/notifications.module'
 import { PaymentsModule } from '../payments/payments.module';
 import { PayoutAccountsModule } from '../payout-accounts/payout-accounts.module';
 import { SnsMetricsModule } from '../sns-metrics/sns-metrics.module';
-import { StoresModule } from '../stores/stores.module';
+import { StoresModule } from '../accounts/stores/stores.module';
 import { UploadsModule } from '../core/uploads/uploads.module';
-import { UsersModule } from '../users/users.module';
+import { UsersModule } from '../accounts/users/users.module';
 import { DeliveryAutoConfirmHandler } from './jobs/delivery-auto-confirm.handler';
 import { EvidenceMissingHaltHandler } from './jobs/evidence-missing-halt.handler';
 import { PayoutSendHandler } from './jobs/payout-send.handler';

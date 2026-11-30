@@ -1,4 +1,4 @@
-import { StoresRepository } from '../../src/stores/stores.repository';
+import { StoresRepository } from '../../src/accounts/stores/stores.repository';
 import { createOffer as createOfferWithVersion } from '../helpers/create-offer';
 import { prisma } from './setup-db';
 

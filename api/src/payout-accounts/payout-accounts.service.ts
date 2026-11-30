@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PayoutAccount } from '@prisma/client';
 import { SecretBox } from '../core/common/crypto/secret-box';
 import { AppError } from '../core/common/errors/app-error';
-import { UsersService } from '../users/users.service';
+import { UsersService } from '../accounts/users/users.service';
 import { BANKS, Bank, findBank } from './banks';
 import { PayoutAccountModel } from './dto/payout-account.model';
 import { PayoutAccountsRepository } from './payout-accounts.repository';

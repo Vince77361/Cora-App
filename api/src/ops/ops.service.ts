@@ -49,7 +49,7 @@ import { DeliveriesService } from '../settlements/deliveries.service';
 import { settlesOnDeliveryConfirm } from '../settlements/delivery-rules';
 import { SettlementsService } from '../settlements/settlements.service';
 import { ViewReportService } from '../settlements/view-report.service';
-import { hasViewPay } from '../stores/reward-terms';
+import { hasViewPay } from '../accounts/stores/reward-terms';
 import {
   IssuedSetupCode,
   NewOperatorInput,

@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { Clock } from '../core/common/clock';
 import { AppError } from '../core/common/errors/app-error';
-import { FeaturedPostDraftModel } from '../creators/dto/featured-post-draft.model';
-import { FeaturedPostsService } from '../creators/featured-posts.service';
+import { FeaturedPostDraftModel } from '../accounts/creators/dto/featured-post-draft.model';
+import { FeaturedPostsService } from '../accounts/creators/featured-posts.service';
 import {
   BlogFeed,
   BlogFeedError,
@@ -12,7 +12,7 @@ import {
 } from '../core/integrations/blog-feed/blog-feed.port';
 import { sniffImage } from '../core/integrations/blog-feed/image-sniff';
 import { StoragePort } from '../core/integrations/storage/storage.port';
-import { UsersService } from '../users/users.service';
+import { UsersService } from '../accounts/users/users.service';
 import { BlogImportLimits } from './blog-import-limits';
 import {
   BlogImportRepository,

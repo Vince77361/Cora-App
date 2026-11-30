@@ -6,7 +6,7 @@ import { CollaborationsRepository } from '../collaborations/collaborations.repos
 import { Clock } from '../core/common/clock';
 import { AppError } from '../core/common/errors/app-error';
 import { securityLog } from '../core/common/logging/security-log';
-import { CreatorsService } from '../creators/creators.service';
+import { CreatorsService } from '../accounts/creators/creators.service';
 import { OperatorAlertPort } from '../core/integrations/operator-alert/operator-alert.port';
 import { PaymentPort } from '../core/integrations/payment/payment.port';
 import { JobScheduler } from '../core/jobs/job-scheduler';
@@ -25,9 +25,9 @@ import {
   maxCashBurden,
   readDeliveryDueDate,
   readTerms,
-} from '../stores/reward-terms';
-import { StoresService } from '../stores/stores.service';
-import { UsersService } from '../users/users.service';
+} from '../accounts/stores/reward-terms';
+import { StoresService } from '../accounts/stores/stores.service';
+import { UsersService } from '../accounts/users/users.service';
 import { PaymentCreatedModel } from './dto/payment-created.model';
 import { PaymentQuoteModel } from './dto/payment-quote.model';
 import { PaymentStatusModel } from './dto/payment-status.model';

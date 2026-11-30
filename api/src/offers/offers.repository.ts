@@ -8,7 +8,7 @@ import {
 } from '@prisma/client';
 import { blockPairLockKey } from '../core/common/block-pair';
 import { PrismaService } from '../core/prisma/prisma.service';
-import { OfferTermsModel } from '../stores/dto/offer-terms.model';
+import { OfferTermsModel } from '../accounts/stores/dto/offer-terms.model';
 import { DECLINE_UNDO_SECONDS } from './offer-rules';
 import { OfferVersionsRepository } from './offer-versions.repository';
 import { SeriesCopy, turnAfter } from './proposal-rules';

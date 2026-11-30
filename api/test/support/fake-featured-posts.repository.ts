@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { MAX_FEATURED_POSTS } from '../../src/creators/featured-post-rules';
+import { MAX_FEATURED_POSTS } from '../../src/accounts/creators/featured-post-rules';
 import {
   FeaturedPostPlanItem,
   FeaturedPostRow,
   FeaturedPostsRepository,
-} from '../../src/creators/featured-posts.repository';
+} from '../../src/accounts/creators/featured-posts.repository';
 
 // 서비스 규칙만 보려고 메모리에 저장하는 손 구현. 차례대로 1..n을 매기는 것까지 흉내 낸다.
 export class FakeFeaturedPostsRepository extends FeaturedPostsRepository {

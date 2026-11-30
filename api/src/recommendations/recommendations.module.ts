@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ApplicationsModule } from '../applications/applications.module';
 import { CollaborationsModule } from '../collaborations/collaborations.module';
-import { CreatorsModule } from '../creators/creators.module';
-import { PrinciplesModule } from '../principles/principles.module';
-import { StoresModule } from '../stores/stores.module';
-import { UsersModule } from '../users/users.module';
-import { VisibilityModule } from '../visibility/visibility.module';
+import { CreatorsModule } from '../accounts/creators/creators.module';
+import { PrinciplesModule } from '../accounts/principles/principles.module';
+import { StoresModule } from '../accounts/stores/stores.module';
+import { UsersModule } from '../accounts/users/users.module';
+import { VisibilityModule } from '../accounts/visibility/visibility.module';
 import { CardDetailsController } from './card-details.controller';
 import { CardDetailsService } from './card-details.service';
 import { RecommendationsController } from './recommendations.controller';

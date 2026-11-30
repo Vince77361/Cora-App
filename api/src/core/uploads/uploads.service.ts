@@ -6,7 +6,7 @@ import {
   PRIVATE_BUCKET,
   StoragePort,
 } from '../integrations/storage/storage.port';
-import { UsersService } from '../../users/users.service';
+import { UsersService } from '../../accounts/users/users.service';
 import { UploadRateLimiter } from './upload-rate-limiter';
 import { CreatePhotoUploadDto } from './dto/create-photo-upload.dto';
 import { PhotoUploadModel } from './dto/photo-upload.model';

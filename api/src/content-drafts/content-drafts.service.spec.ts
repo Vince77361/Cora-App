@@ -11,8 +11,8 @@ import {
   DraftContent,
 } from '../core/integrations/content-draft/content-draft.port';
 import { FakeContentDraftAdapter } from '../core/integrations/content-draft/fake-content-draft.adapter';
-import { StoresService } from '../stores/stores.service';
-import { UsersService } from '../users/users.service';
+import { StoresService } from '../accounts/stores/stores.service';
+import { UsersService } from '../accounts/users/users.service';
 import { FakeClock } from '../../test/support/fake-clock';
 import { ContentDraftsRepository } from './content-drafts.repository';
 import type { NewDraft } from './content-drafts.repository';

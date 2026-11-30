@@ -4,8 +4,8 @@ import {
   CollaborationStage,
   DeliveryStatus,
 } from '@prisma/client';
-import { OfferTermsModel } from '../../stores/dto/offer-terms.model';
-import { StoreSummaryModel } from '../../stores/dto/store-public.model';
+import { OfferTermsModel } from '../../accounts/stores/dto/offer-terms.model';
+import { StoreSummaryModel } from '../../accounts/stores/dto/store-public.model';
 import { CancelRequestModel } from './cancel-request.model';
 
 export const COLLABORATION_ROLES = ['COMMISSIONER', 'CREATOR'] as const;

@@ -14,7 +14,7 @@ import {
   RoomLine,
 } from '../conversations/conversations.service';
 import { AppError } from '../core/common/errors/app-error';
-import { CreatorsService } from '../creators/creators.service';
+import { CreatorsService } from '../accounts/creators/creators.service';
 import { InstagramService } from '../instagram/instagram.service';
 import { JobScheduler, OfferJobPayload } from '../core/jobs/job-scheduler';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
@@ -22,14 +22,14 @@ import {
   NotificationsService,
   NotifyInput,
 } from '../core/notifications/notifications.service';
-import { StoresService } from '../stores/stores.service';
+import { StoresService } from '../accounts/stores/stores.service';
 import {
   buildTerms,
   copyOfTerms,
   defaultsOfStore,
-} from '../stores/reward-terms';
-import { UsersService } from '../users/users.service';
-import { VisibilityService } from '../visibility/visibility.service';
+} from '../accounts/stores/reward-terms';
+import { UsersService } from '../accounts/users/users.service';
+import { VisibilityService } from '../accounts/visibility/visibility.service';
 import {
   DELIVERY_MIN_LEAD_DAYS,
   deliveryDateFromColumn,

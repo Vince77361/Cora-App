@@ -5,7 +5,7 @@ import {
   OfferVersion,
   Prisma,
 } from '@prisma/client';
-import { OfferTermsModel } from '../stores/dto/offer-terms.model';
+import { OfferTermsModel } from '../accounts/stores/dto/offer-terms.model';
 import { deliveryDateToColumn } from './delivery-date';
 
 export interface NewOfferVersion {

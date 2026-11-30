@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
-import { CreatorsModule } from '../creators/creators.module';
+import { CreatorsModule } from '../accounts/creators/creators.module';
 import { IntegrationsModule } from '../core/integrations/integrations.module';
-import { StoresModule } from '../stores/stores.module';
-import { VisibilityModule } from '../visibility/visibility.module';
+import { StoresModule } from '../accounts/stores/stores.module';
+import { VisibilityModule } from '../accounts/visibility/visibility.module';
 import { CollaborationEndingsService } from './collaboration-endings.service';
 import { KeepContextService } from './keep-context.service';
 import { KeepController } from './keep.controller';

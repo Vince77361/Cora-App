@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { CreatorSummaryModel } from '../../creators/dto/creator-profile.model';
-import { OfferTermsModel } from '../../stores/dto/offer-terms.model';
+import { CreatorSummaryModel } from '../../accounts/creators/dto/creator-profile.model';
+import { OfferTermsModel } from '../../accounts/stores/dto/offer-terms.model';
 import { OFFER_VIEWS } from '../offer-rules';
 import type { OfferView } from '../offer-rules';
 

@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { FeaturedPostsService } from '../../creators/featured-posts.service';
+import { FeaturedPostsService } from '../../accounts/creators/featured-posts.service';
 import {
   ArrayMaxSize,
   ArrayMinSize,

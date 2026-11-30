@@ -6,15 +6,15 @@ import { AppError } from '../core/common/errors/app-error';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { ConversationsService } from '../conversations/conversations.service';
 import type { SystemCode, SystemParams } from '../conversations/system-lines';
-import { CreatorsService } from '../creators/creators.service';
+import { CreatorsService } from '../accounts/creators/creators.service';
 import { InstagramService } from '../instagram/instagram.service';
-import type { CreatorSummaryModel } from '../creators/dto/creator-profile.model';
+import type { CreatorSummaryModel } from '../accounts/creators/dto/creator-profile.model';
 import {
   NotifyInput,
   NotificationsService,
 } from '../core/notifications/notifications.service';
-import { StoresService } from '../stores/stores.service';
-import { UsersService } from '../users/users.service';
+import { StoresService } from '../accounts/stores/stores.service';
+import { UsersService } from '../accounts/users/users.service';
 import { JobHandlerRegistry } from '../core/jobs/job-handler-registry';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { DeclineNoticeHandler } from './jobs/decline-notice.handler';

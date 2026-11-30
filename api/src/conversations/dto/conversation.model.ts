@@ -10,7 +10,7 @@ import {
   COLLABORATION_ROLES,
   CONTRACT_PROGRESS,
 } from '../../collaborations/dto/collaboration.model';
-import { OfferTermsModel } from '../../stores/dto/offer-terms.model';
+import { OfferTermsModel } from '../../accounts/stores/dto/offer-terms.model';
 
 export const CONVERSATION_SECTIONS = ['REQUEST', 'NORMAL'] as const;
 

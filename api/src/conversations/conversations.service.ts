@@ -9,15 +9,15 @@ import {
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { Clock } from '../core/common/clock';
 import { AppError } from '../core/common/errors/app-error';
-import { CreatorsService } from '../creators/creators.service';
+import { CreatorsService } from '../accounts/creators/creators.service';
 import { StoragePort } from '../core/integrations/storage/storage.port';
 import {
   ConversationUpdatedPayload,
   ConversationUpdateReason,
   RealtimePublisher,
 } from '../core/realtime/realtime-publisher';
-import { readTerms } from '../stores/reward-terms';
-import { StoresService } from '../stores/stores.service';
+import { readTerms } from '../accounts/stores/reward-terms';
+import { StoresService } from '../accounts/stores/stores.service';
 import {
   ConversationCounterpartModel,
   ConversationDetailModel,

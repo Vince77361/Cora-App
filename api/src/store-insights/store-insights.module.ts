@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { PaymentsModule } from '../payments/payments.module';
 import { SettlementsModule } from '../settlements/settlements.module';
-import { StoresModule } from '../stores/stores.module';
+import { StoresModule } from '../accounts/stores/stores.module';
 import { StoreInsightsController } from './store-insights.controller';
 import { StoreInsightsService } from './store-insights.service';
 

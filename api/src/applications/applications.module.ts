@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 import { CollaborationsModule } from '../collaborations/collaborations.module';
-import { CreatorsModule } from '../creators/creators.module';
+import { CreatorsModule } from '../accounts/creators/creators.module';
 import { NotificationsModule } from '../core/notifications/notifications.module';
-import { StoresModule } from '../stores/stores.module';
-import { UsersModule } from '../users/users.module';
-import { VisibilityModule } from '../visibility/visibility.module';
+import { StoresModule } from '../accounts/stores/stores.module';
+import { UsersModule } from '../accounts/users/users.module';
+import { VisibilityModule } from '../accounts/visibility/visibility.module';
 import {
   ApplicationsController,
   MyApplicationsController,

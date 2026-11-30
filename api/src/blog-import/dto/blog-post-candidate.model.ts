@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { FeaturedPostDraftModel } from '../../creators/dto/featured-post-draft.model';
+import { FeaturedPostDraftModel } from '../../accounts/creators/dto/featured-post-draft.model';
 
 // 블로그 RSS의 글 하나(고르기 화면의 한 묶음). 본문은 내려 주지 않는다(설계 5-2.5: 제목·발행일·글 주소·사진 주소만).
 export class BlogPostCandidateModel {

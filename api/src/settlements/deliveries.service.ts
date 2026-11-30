@@ -14,7 +14,7 @@ import { OperatorAlertPort } from '../core/integrations/operator-alert/operator-
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import { JobRunContext, JobScheduler } from '../core/jobs/job-scheduler';
 import { NotificationsService } from '../core/notifications/notifications.service';
-import { StoresService } from '../stores/stores.service';
+import { StoresService } from '../accounts/stores/stores.service';
 import { DeliveriesRepository } from './deliveries.repository';
 import {
   decideDeliveryConfirm,

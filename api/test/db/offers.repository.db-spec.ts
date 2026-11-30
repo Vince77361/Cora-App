@@ -1,6 +1,6 @@
 import { OfferVersionsRepository } from '../../src/offers/offer-versions.repository';
 import { OffersRepository } from '../../src/offers/offers.repository';
-import { termsModelOf } from '../../src/stores/reward-terms';
+import { termsModelOf } from '../../src/accounts/stores/reward-terms';
 import { createOffer } from '../helpers/create-offer';
 import { prisma } from './setup-db';
 

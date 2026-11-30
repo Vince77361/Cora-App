@@ -5,20 +5,20 @@ import { FakeClock } from '../../test/support/fake-clock';
 import { FakeVisibility } from '../../test/support/fake-visibility';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { AppError } from '../core/common/errors/app-error';
-import { CreatorsService } from '../creators/creators.service';
-import type { CreatorCardSource } from '../creators/dto/creator-card-source';
+import { CreatorsService } from '../accounts/creators/creators.service';
+import type { CreatorCardSource } from '../accounts/creators/dto/creator-card-source';
 import type {
   CreatorProfileModel,
   CreatorSummaryModel,
-} from '../creators/dto/creator-profile.model';
+} from '../accounts/creators/dto/creator-profile.model';
 import {
   NotifyInput,
   NotificationsService,
 } from '../core/notifications/notifications.service';
-import type { StoreCardSource } from '../stores/dto/store-card-source';
-import type { StoreSummaryModel } from '../stores/dto/store-public.model';
-import { StoresService } from '../stores/stores.service';
-import { UsersService } from '../users/users.service';
+import type { StoreCardSource } from '../accounts/stores/dto/store-card-source';
+import type { StoreSummaryModel } from '../accounts/stores/dto/store-public.model';
+import { StoresService } from '../accounts/stores/stores.service';
+import { UsersService } from '../accounts/users/users.service';
 import { ApplicationsRepository } from './applications.repository';
 import { ApplicationsService } from './applications.service';
 
