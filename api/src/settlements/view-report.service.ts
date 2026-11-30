@@ -9,10 +9,10 @@ import {
 import {
   CollaborationPatch,
   CollaborationsRepository,
-} from '../collaborations/collaborations.repository';
+} from '../collab/collaborations/collaborations.repository';
 import { VIEW_REPORT_POLICY } from '../core/common/collaboration-policy';
 import { Clock } from '../core/common/clock';
-import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
+import { CollaborationEndingsService } from '../collab/keep/collaboration-endings.service';
 import { AppError } from '../core/common/errors/app-error';
 import { OperatorAlertPort } from '../core/integrations/operator-alert/operator-alert.port';
 import {

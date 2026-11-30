@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { CancelRequestsRepository } from '../../src/collaborations/cancel-requests.repository';
+import { CancelRequestsRepository } from '../../src/collab/collaborations/cancel-requests.repository';
 import { OpsRepository } from '../../src/ops/ops.repository';
 import { SettlementsRepository } from '../../src/settlements/settlements.repository';
 import { createOffer } from '../helpers/create-offer';

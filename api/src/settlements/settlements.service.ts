@@ -10,7 +10,7 @@ import {
 import {
   CollaborationPatch,
   CollaborationsRepository,
-} from '../collaborations/collaborations.repository';
+} from '../collab/collaborations/collaborations.repository';
 import {
   Posting,
   postingsForForcedPayout,
@@ -19,7 +19,7 @@ import {
 } from '../ledger/ledger-postings';
 import { LedgerService } from '../ledger/ledger.service';
 import { Clock } from '../core/common/clock';
-import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
+import { CollaborationEndingsService } from '../collab/keep/collaboration-endings.service';
 import { hasViewPay } from '../accounts/stores/reward-terms';
 import { InstagramService } from '../matching/instagram/instagram.service';
 import { OperatorAlertPort } from '../core/integrations/operator-alert/operator-alert.port';

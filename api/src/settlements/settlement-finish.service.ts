@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Collaboration, Settlement } from '@prisma/client';
-import { CollaborationsRepository } from '../collaborations/collaborations.repository';
+import { CollaborationsRepository } from '../collab/collaborations/collaborations.repository';
 import { Clock } from '../core/common/clock';
 import {
   ViewCountPort,

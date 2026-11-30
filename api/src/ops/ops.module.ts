@@ -1,12 +1,12 @@
 import { Module } from '@nestjs/common';
 import { OperatorAccountsModule } from '../admin/operator-accounts.module';
-import { CollaborationsModule } from '../collaborations/collaborations.module';
-import { ConversationsModule } from '../conversations/conversations.module';
+import { CollaborationsModule } from '../collab/collaborations/collaborations.module';
+import { ConversationsModule } from '../collab/conversations/conversations.module';
 import { JobsModule } from '../core/jobs/jobs.module';
-import { KeepModule } from '../keep/keep.module';
+import { KeepModule } from '../collab/keep/keep.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { PaymentsModule } from '../payments/payments.module';
-import { SafetyModule } from '../safety/safety.module';
+import { SafetyModule } from '../collab/safety/safety.module';
 import { SettlementsModule } from '../settlements/settlements.module';
 import { OpsRepository } from './ops.repository';
 import { OpsRunner } from './ops.runner';

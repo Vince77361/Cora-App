@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Store, UserRole } from '@prisma/client';
-import { ApplicationsService } from '../../applications/applications.service';
-import { CollaborationsRepository } from '../../collaborations/collaborations.repository';
+import { ApplicationsService } from '../../collab/applications/applications.service';
+import { CollaborationsRepository } from '../../collab/collaborations/collaborations.repository';
 import { Clock } from '../../core/common/clock';
 import { AppError } from '../../core/common/errors/app-error';
 import { kstDateString, startOfKstDay } from '../../core/common/kst';

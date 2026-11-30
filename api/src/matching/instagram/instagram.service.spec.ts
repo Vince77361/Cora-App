@@ -4,7 +4,7 @@ import {
   InstagramConnection,
   SettlementMethod,
 } from '@prisma/client';
-import { CollaborationsRepository } from '../../collaborations/collaborations.repository';
+import { CollaborationsRepository } from '../../collab/collaborations/collaborations.repository';
 import { SecretBox } from '../../core/common/crypto/secret-box';
 import { AppError } from '../../core/common/errors/app-error';
 import { CreatorsService } from '../../accounts/creators/creators.service';

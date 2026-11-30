@@ -3,8 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { Collaboration, Payment } from '@prisma/client';
 import { FakeClock } from '../../test/support/fake-clock';
 import { FakeJobScheduler } from '../../test/support/fake-job-scheduler';
-import { PAYMENT_LOCK_MINUTES } from '../collaborations/collaboration-stage';
-import { CollaborationsRepository } from '../collaborations/collaborations.repository';
+import { PAYMENT_LOCK_MINUTES } from '../collab/collaborations/collaboration-stage';
+import { CollaborationsRepository } from '../collab/collaborations/collaborations.repository';
 import { AppError } from '../core/common/errors/app-error';
 import { CreatorsService } from '../accounts/creators/creators.service';
 import { FakePaymentAdapter } from '../core/integrations/payment/fake-payment.adapter';
@@ -16,7 +16,7 @@ import {
   NotificationsService,
   NotifyInput,
 } from '../core/notifications/notifications.service';
-import { OffersService } from '../offers/offers.service';
+import { OffersService } from '../collab/offers/offers.service';
 import { StoresService } from '../accounts/stores/stores.service';
 import { UsersService } from '../accounts/users/users.service';
 import { PaymentsController } from './payments.controller';

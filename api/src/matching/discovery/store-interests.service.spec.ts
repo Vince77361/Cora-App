@@ -1,6 +1,6 @@
 import { Store, SwipeDecision } from '@prisma/client';
 import { FakeVisibility } from '../../../test/support/fake-visibility';
-import { ApplicationsService } from '../../applications/applications.service';
+import { ApplicationsService } from '../../collab/applications/applications.service';
 import { AppError } from '../../core/common/errors/app-error';
 import { CreatorsService } from '../../accounts/creators/creators.service';
 import type { CreatorSummaryModel } from '../../accounts/creators/dto/creator-profile.model';

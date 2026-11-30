@@ -8,21 +8,21 @@ import {
 import {
   scheduleSubmissionDeadlineJobs,
   submissionDeadlineJobKeys,
-} from '../collaborations/collaboration-jobs';
-import { canTransition } from '../collaborations/collaboration-stage';
-import { CollaborationsRepository } from '../collaborations/collaborations.repository';
+} from '../collab/collaborations/collaboration-jobs';
+import { canTransition } from '../collab/collaborations/collaboration-stage';
+import { CollaborationsRepository } from '../collab/collaborations/collaborations.repository';
 import { Clock } from '../core/common/clock';
 import { hasUnsafeControlChars } from '../core/common/text-validation';
-import { ConversationsService } from '../conversations/conversations.service';
+import { ConversationsService } from '../collab/conversations/conversations.service';
 import { JobScheduler } from '../core/jobs/job-scheduler';
-import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
+import { CollaborationEndingsService } from '../collab/keep/collaboration-endings.service';
 import {
   postingsForFullRefund,
   postingsForPaymentApproved,
 } from '../ledger/ledger-postings';
 import { LedgerService } from '../ledger/ledger.service';
 import { PaymentsService } from '../payments/payments.service';
-import { SafetyService } from '../safety/safety.service';
+import { SafetyService } from '../collab/safety/safety.service';
 import {
   forcePayoutKey,
   forcePayoutRefundKey,

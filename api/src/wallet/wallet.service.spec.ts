@@ -1,5 +1,5 @@
 import { Collaboration, Payout, Settlement } from '@prisma/client';
-import { CollaborationsRepository } from '../collaborations/collaborations.repository';
+import { CollaborationsRepository } from '../collab/collaborations/collaborations.repository';
 import { Clock } from '../core/common/clock';
 import { AppError } from '../core/common/errors/app-error';
 import { LedgerService } from '../ledger/ledger.service';

@@ -10,7 +10,7 @@ import request from 'supertest';
 import { newTotpSecret } from '../src/admin/operator-credentials';
 import { hashSessionToken } from '../src/admin/operators.repository';
 import { SecretBox } from '../src/core/common/crypto/secret-box';
-import type { MessageNotifier } from '../src/conversations/message-notifier';
+import type { MessageNotifier } from '../src/collab/conversations/message-notifier';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { createOffer } from './helpers/create-offer';
 import { truncateTestDb } from './helpers/truncate-test-db';
@@ -61,7 +61,7 @@ async function createAdminApp(env: Record<string, string>): Promise<AdminApp> {
     }>('../src/core/integrations/push/push.port');
     const notifierModule = jest.requireActual<{
       MessageNotifier: new (...args: never[]) => unknown;
-    }>('../src/conversations/message-notifier');
+    }>('../src/collab/conversations/message-notifier');
     const app = await helper.createTestApp([], { fakeRealtime: true });
     return {
       app,

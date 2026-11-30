@@ -14,7 +14,7 @@ class ChatPage extends StatelessWidget {
 
   static const _white = Color(0xFFFFFFFF);
 
-  /// 대화 목록 줄의 단계 꼬리. 제안 단계 오퍼 방에 서버가 주는 값(`api/src/conversations/conversations.service.ts`의
+  /// 대화 목록 줄의 단계 꼬리. 제안 단계 오퍼 방에 서버가 주는 값(`api/src/collab/conversations/conversations.service.ts`의
   /// `PROPOSING_LABEL`)을 그대로 옮겼다. 실제 앱의 목록 줄은 이 값을 이름 옆에 붙인다.
   static const proposingLabel = '제안 중';
 

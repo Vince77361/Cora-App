@@ -1,10 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Collaboration, CollaborationKind } from '@prisma/client';
 import { CollaborationStage } from '@prisma/client';
-import { submissionDeadlineJobKeys } from '../collaborations/collaboration-jobs';
-import { CollaborationsRepository } from '../collaborations/collaborations.repository';
+import { submissionDeadlineJobKeys } from '../collab/collaborations/collaboration-jobs';
+import { CollaborationsRepository } from '../collab/collaborations/collaborations.repository';
 import { Clock } from '../core/common/clock';
-import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
+import { CollaborationEndingsService } from '../collab/keep/collaboration-endings.service';
 import { AppError } from '../core/common/errors/app-error';
 import { CreatorsService } from '../accounts/creators/creators.service';
 import { InstagramService } from '../matching/instagram/instagram.service';

@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { KeepDropReason, KeepKind, PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { Clock } from '../src/core/common/clock';
-import { KeepService } from '../src/keep/keep.service';
+import { KeepService } from '../src/collab/keep/keep.service';
 import { createOffer } from './helpers/create-offer';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import {

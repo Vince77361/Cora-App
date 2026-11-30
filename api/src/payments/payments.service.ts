@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Collaboration, Payment, PaymentMethod, Prisma } from '@prisma/client';
-import { scheduleSubmissionDeadlineJobs } from '../collaborations/collaboration-jobs';
-import { CollaborationsRepository } from '../collaborations/collaborations.repository';
+import { scheduleSubmissionDeadlineJobs } from '../collab/collaborations/collaboration-jobs';
+import { CollaborationsRepository } from '../collab/collaborations/collaborations.repository';
 import { Clock } from '../core/common/clock';
 import { AppError } from '../core/common/errors/app-error';
 import { securityLog } from '../core/common/logging/security-log';
@@ -17,8 +17,8 @@ import {
   deliveryLeadOk,
   PAYMENT_MIN_LEAD_HOURS,
   submitDueAtFor,
-} from '../offers/delivery-date';
-import { OffersService } from '../offers/offers.service';
+} from '../collab/offers/delivery-date';
+import { OffersService } from '../collab/offers/offers.service';
 import { paymentLedgerKey } from '../settlements/job-keys';
 import { feeFor } from '../settlements/settlement-math';
 import {

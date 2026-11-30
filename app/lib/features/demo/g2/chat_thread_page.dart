@@ -33,7 +33,7 @@ class ChatThreadPage extends StatefulWidget {
       '${DemoPaths.chatThread}?room=$offerRoomQuery';
 
   /// 오퍼 방 첫 안내 줄. 서버가 오퍼를 만들 때 남기는 `OFFER_SENT` 줄
-  /// (`api/src/conversations/system-lines.ts`의 `{이름}님이 제안을 보냈어요.`)을 그대로 옮겼다. 이름은 오퍼를 만든 쪽이다.
+  /// (`api/src/collab/conversations/system-lines.ts`의 `{이름}님이 제안을 보냈어요.`)을 그대로 옮겼다. 이름은 오퍼를 만든 쪽이다.
   static String offerSentLine(String name) => '$name님이 제안을 보냈어요.';
 
   /// 판본 2 안내 줄. 같은 파일의 `OFFER_VERSION` 줄(`{이름}님이 판본 {n}을/를 보냈어요.`)을 판본 2로 옮겼다. 조사는

@@ -6,8 +6,8 @@ import {
   PrismaClient,
 } from '@prisma/client';
 import request from 'supertest';
-import { scheduleSubmissionDeadlineJobs } from '../src/collaborations/collaboration-jobs';
-import { cancelRefundKey } from '../src/collaborations/collaborations.service';
+import { scheduleSubmissionDeadlineJobs } from '../src/collab/collaborations/collaboration-jobs';
+import { cancelRefundKey } from '../src/collab/collaborations/collaborations.service';
 import { Clock } from '../src/core/common/clock';
 import { AppError } from '../src/core/common/errors/app-error';
 import { FakePaymentAdapter } from '../src/core/integrations/payment/fake-payment.adapter';

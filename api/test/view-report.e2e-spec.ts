@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { CollaborationStage, PrismaClient } from '@prisma/client';
 import request from 'supertest';
-import { scheduleSubmissionDeadlineJobs } from '../src/collaborations/collaboration-jobs';
+import { scheduleSubmissionDeadlineJobs } from '../src/collab/collaborations/collaboration-jobs';
 import { Clock } from '../src/core/common/clock';
 import { FakePaymentAdapter } from '../src/core/integrations/payment/fake-payment.adapter';
 import { PaymentPort } from '../src/core/integrations/payment/payment.port';

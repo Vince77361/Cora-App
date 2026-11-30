@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ApplicationsService } from '../../applications/applications.service';
+import { ApplicationsService } from '../../collab/applications/applications.service';
 import { AppError } from '../../core/common/errors/app-error';
 import { CreatorsService } from '../../accounts/creators/creators.service';
 import { FeaturedPostsService } from '../../accounts/creators/featured-posts.service';

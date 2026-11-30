@@ -6,7 +6,10 @@ import {
   KeepKind,
 } from '@prisma/client';
 import { isEndStage } from '../../src/core/common/collaboration-end';
-import { keepEntriesFor, KeepEntryPlan } from '../../src/keep/keep-rules';
+import {
+  keepEntriesFor,
+  KeepEntryPlan,
+} from '../../src/collab/keep/keep-rules';
 
 // 끝난 협업마다 규칙(keepEntriesFor)이 내놓는 줄과 실제 keep_entries를 맞춰 보는 순수 함수. DB를 모른다.
 // 규칙을 다시 쓰지 않고 서비스가 쓰는 keepEntriesFor를 그대로 부른다.

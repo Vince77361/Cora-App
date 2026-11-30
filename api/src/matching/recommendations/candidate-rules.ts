@@ -1,5 +1,5 @@
 import type { OfferParty, SwipeDecisionKind } from '@prisma/client';
-import { OfferTimes, storedStatusAt } from '../../offers/offer-rules';
+import { OfferTimes, storedStatusAt } from '../../collab/offers/offer-rules';
 
 // 하루 추천과 둘러보기가 쓰는 고정 값과 순수 규칙. 설계 3장 "추천", "둘러보기".
 export const DAILY_CARD_COUNT = 10;

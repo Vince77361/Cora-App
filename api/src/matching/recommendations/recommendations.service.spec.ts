@@ -1,8 +1,8 @@
 import { Store, SwipeDecisionKind, SwipeTargetKind } from '@prisma/client';
 import { FakeClock } from '../../../test/support/fake-clock';
 import { FakeVisibility } from '../../../test/support/fake-visibility';
-import { ApplicationsService } from '../../applications/applications.service';
-import { CollaborationsRepository } from '../../collaborations/collaborations.repository';
+import { ApplicationsService } from '../../collab/applications/applications.service';
+import { CollaborationsRepository } from '../../collab/collaborations/collaborations.repository';
 import { CreatorsService } from '../../accounts/creators/creators.service';
 import { CreatorCardSource } from '../../accounts/creators/dto/creator-card-source';
 import { CreatorSummaryModel } from '../../accounts/creators/dto/creator-profile.model';

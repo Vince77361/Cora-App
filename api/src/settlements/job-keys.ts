@@ -1,7 +1,7 @@
 import {
   draftDueJobKey,
   submissionDeadlineJobKeys,
-} from '../collaborations/collaboration-jobs';
+} from '../collab/collaborations/collaboration-jobs';
 
 // 정산 쪽 작업의 중복 방지 키. 등록과 취소가 같은 키를 쓰므로 한 곳에 모은다.
 // 가게 오퍼의 측정 기간(일). 스냅숏 일수 = 측정 일수라 브랜드 계약(7 또는 14일)은 협업의 countingEndsAt에서 읽는다(measurement.ts).

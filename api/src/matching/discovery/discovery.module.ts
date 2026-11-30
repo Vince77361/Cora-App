@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { ApplicationsModule } from '../../applications/applications.module';
+import { ApplicationsModule } from '../../collab/applications/applications.module';
 import { CreatorsModule } from '../../accounts/creators/creators.module';
 import { StoresModule } from '../../accounts/stores/stores.module';
 import { UsersModule } from '../../accounts/users/users.module';

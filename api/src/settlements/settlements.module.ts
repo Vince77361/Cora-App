@@ -1,11 +1,11 @@
 import { Module, OnModuleInit } from '@nestjs/common';
-import { CollaborationsModule } from '../collaborations/collaborations.module';
+import { CollaborationsModule } from '../collab/collaborations/collaborations.module';
 import { CreatorsModule } from '../accounts/creators/creators.module';
 import { InstagramModule } from '../matching/instagram/instagram.module';
 import { IntegrationsModule } from '../core/integrations/integrations.module';
 import { JobHandlerRegistry } from '../core/jobs/job-handler-registry';
 import { JobsModule } from '../core/jobs/jobs.module';
-import { KeepModule } from '../keep/keep.module';
+import { KeepModule } from '../collab/keep/keep.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { NotificationsModule } from '../core/notifications/notifications.module';
 import { PaymentsModule } from '../payments/payments.module';

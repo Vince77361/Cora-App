@@ -7,11 +7,11 @@ import {
   Prisma,
   SettlementConfirmer,
 } from '@prisma/client';
-import { CollaborationsRepository } from '../collaborations/collaborations.repository';
+import { CollaborationsRepository } from '../collab/collaborations/collaborations.repository';
 import { Clock } from '../core/common/clock';
 import { AppError } from '../core/common/errors/app-error';
 import { OperatorAlertPort } from '../core/integrations/operator-alert/operator-alert.port';
-import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
+import { CollaborationEndingsService } from '../collab/keep/collaboration-endings.service';
 import { JobRunContext, JobScheduler } from '../core/jobs/job-scheduler';
 import { NotificationsService } from '../core/notifications/notifications.service';
 import { StoresService } from '../accounts/stores/stores.service';

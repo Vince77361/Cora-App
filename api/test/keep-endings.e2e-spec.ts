@@ -6,10 +6,10 @@ import {
   PrismaClient,
 } from '@prisma/client';
 import request from 'supertest';
-import { scheduleSubmissionDeadlineJobs } from '../src/collaborations/collaboration-jobs';
+import { scheduleSubmissionDeadlineJobs } from '../src/collab/collaborations/collaboration-jobs';
 import { Clock } from '../src/core/common/clock';
-import { CollaborationEndingsService } from '../src/keep/collaboration-endings.service';
-import { KeepRepository } from '../src/keep/keep.repository';
+import { CollaborationEndingsService } from '../src/collab/keep/collaboration-endings.service';
+import { KeepRepository } from '../src/collab/keep/keep.repository';
 import { OperatorAlertPort } from '../src/core/integrations/operator-alert/operator-alert.port';
 import { JobScheduler } from '../src/core/jobs/job-scheduler';
 import { OpsRunner } from '../src/ops/ops.runner';

@@ -6,8 +6,8 @@ import {
   PrismaClient,
 } from '@prisma/client';
 import request from 'supertest';
-import { scheduleSubmissionDeadlineJobs } from '../src/collaborations/collaboration-jobs';
-import { CollaborationsRepository } from '../src/collaborations/collaborations.repository';
+import { scheduleSubmissionDeadlineJobs } from '../src/collab/collaborations/collaboration-jobs';
+import { CollaborationsRepository } from '../src/collab/collaborations/collaborations.repository';
 import { Clock } from '../src/core/common/clock';
 import { FakePaymentAdapter } from '../src/core/integrations/payment/fake-payment.adapter';
 import { OperatorAlertPort } from '../src/core/integrations/operator-alert/operator-alert.port';

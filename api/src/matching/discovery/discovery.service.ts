@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ApplicationsService } from '../../applications/applications.service';
+import { ApplicationsService } from '../../collab/applications/applications.service';
 import { Clock } from '../../core/common/clock';
 import { AppError } from '../../core/common/errors/app-error';
 import { startOfKstDay } from '../../core/common/kst';

@@ -1,5 +1,5 @@
 import { Collaboration, Payout, Settlement } from '@prisma/client';
-import { isMoneyHeld } from '../collaborations/collaboration-stage';
+import { isMoneyHeld } from '../collab/collaborations/collaboration-stage';
 import { readTerms } from '../accounts/stores/reward-terms';
 import { WalletEntryModel } from './dto/wallet.model';
 

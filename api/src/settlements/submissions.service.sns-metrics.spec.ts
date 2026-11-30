@@ -1,5 +1,5 @@
 import { Collaboration } from '@prisma/client';
-import { CollaborationPatch } from '../collaborations/collaborations.repository';
+import { CollaborationPatch } from '../collab/collaborations/collaborations.repository';
 import { Clock } from '../core/common/clock';
 import { AppError } from '../core/common/errors/app-error';
 import { PostRef } from '../core/integrations/platform-metrics';

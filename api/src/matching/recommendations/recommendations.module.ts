@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { ApplicationsModule } from '../../applications/applications.module';
-import { CollaborationsModule } from '../../collaborations/collaborations.module';
+import { ApplicationsModule } from '../../collab/applications/applications.module';
+import { CollaborationsModule } from '../../collab/collaborations/collaborations.module';
 import { CreatorsModule } from '../../accounts/creators/creators.module';
 import { PrinciplesModule } from '../../accounts/principles/principles.module';
 import { StoresModule } from '../../accounts/stores/stores.module';

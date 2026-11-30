@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { PassReason, Store, SwipeDecision } from '@prisma/client';
 import { FakeClock } from '../../../test/support/fake-clock';
 import { FakeVisibility } from '../../../test/support/fake-visibility';
-import { ApplicationsService } from '../../applications/applications.service';
+import { ApplicationsService } from '../../collab/applications/applications.service';
 import { CreatorsService } from '../../accounts/creators/creators.service';
 import { StoresService } from '../../accounts/stores/stores.service';
 import { UsersService } from '../../accounts/users/users.service';

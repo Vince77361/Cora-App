@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
-import { isMoneyHeld } from '../../collaborations/collaboration-stage';
-import { CollaborationsRepository } from '../../collaborations/collaborations.repository';
+import { isMoneyHeld } from '../../collab/collaborations/collaboration-stage';
+import { CollaborationsRepository } from '../../collab/collaborations/collaborations.repository';
 import { Clock } from '../../core/common/clock';
 import { SecretBox } from '../../core/common/crypto/secret-box';
 import { AppError } from '../../core/common/errors/app-error';

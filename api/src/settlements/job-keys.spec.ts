@@ -1,7 +1,7 @@
 import {
   draftDueJobKey,
   submissionDeadlineJobKeys,
-} from '../collaborations/collaboration-jobs';
+} from '../collab/collaborations/collaboration-jobs';
 import {
   autoConfirmJobKey,
   brandHaltJobKey,

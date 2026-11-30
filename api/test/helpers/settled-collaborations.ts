@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import type { ContentFormat, PrismaClient } from '@prisma/client';
-import { CollaborationEndingsService } from '../../src/keep/collaboration-endings.service';
+import { CollaborationEndingsService } from '../../src/collab/keep/collaboration-endings.service';
 import { createOffer } from './create-offer';
 import { OTHER, USER_A } from '../support/fake-token-verifier';
 

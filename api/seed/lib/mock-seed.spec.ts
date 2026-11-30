@@ -1,6 +1,6 @@
 import { balances, assertBalanced } from '../../src/ledger/ledger-postings';
 import { SIDO_LIST } from '../../src/core/common/regions';
-import { endKind, proposalGroup } from '../../src/offers/proposal-rules';
+import { endKind, proposalGroup } from '../../src/collab/offers/proposal-rules';
 import { readTerms } from '../../src/accounts/stores/reward-terms';
 import { FakeClock } from '../../test/support/fake-clock';
 import { FakeStoragePort } from '../../test/support/fake-storage.port';

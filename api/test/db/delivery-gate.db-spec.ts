@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { CollaborationsRepository } from '../../src/collaborations/collaborations.repository';
+import { CollaborationsRepository } from '../../src/collab/collaborations/collaborations.repository';
 import { Clock } from '../../src/core/common/clock';
-import { KeepRepository } from '../../src/keep/keep.repository';
-import { CollaborationEndingsService } from '../../src/keep/collaboration-endings.service';
+import { KeepRepository } from '../../src/collab/keep/keep.repository';
+import { CollaborationEndingsService } from '../../src/collab/keep/collaboration-endings.service';
 import { LedgerRepository } from '../../src/ledger/ledger.repository';
 import { LedgerService } from '../../src/ledger/ledger.service';
 import { postingsForPaymentApproved } from '../../src/ledger/ledger-postings';

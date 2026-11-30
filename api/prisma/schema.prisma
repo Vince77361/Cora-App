@@ -487,7 +487,7 @@ enum CollaborationKind {
   @@map("collaboration_kind")
 }
 
-// 단계 규칙(허용 전이)은 src/collaborations/collaboration-stage.ts의 canTransition이 정한다.
+// 단계 규칙(허용 전이)은 src/collab/collaborations/collaboration-stage.ts의 canTransition이 정한다.
 enum CollaborationStage {
   AWAITING_PAYMENT
   FUNDED

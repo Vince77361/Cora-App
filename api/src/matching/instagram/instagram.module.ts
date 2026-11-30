@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { CollaborationsModule } from '../../collaborations/collaborations.module';
+import { CollaborationsModule } from '../../collab/collaborations/collaborations.module';
 import { CreatorsModule } from '../../accounts/creators/creators.module';
 import { IntegrationsModule } from '../../core/integrations/integrations.module';
 import { UsersModule } from '../../accounts/users/users.module';

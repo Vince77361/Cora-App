@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Collaboration } from '@prisma/client';
-import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
+import { CollaborationEndingsService } from '../collab/keep/collaboration-endings.service';
 import { JobRunContext } from '../core/jobs/job-scheduler';
-import { CollaborationsRepository } from '../collaborations/collaborations.repository';
+import { CollaborationsRepository } from '../collab/collaborations/collaborations.repository';
 import { postingsForFullRefund } from '../ledger/ledger-postings';
 import { LedgerService } from '../ledger/ledger.service';
 import { NotificationsService } from '../core/notifications/notifications.service';

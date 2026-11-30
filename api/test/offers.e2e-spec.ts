@@ -7,8 +7,8 @@ import { PushPort } from '../src/core/integrations/push/push.port';
 import { RealtimePublisher } from '../src/core/realtime/realtime-publisher';
 import { JobScheduler } from '../src/core/jobs/job-scheduler';
 import { NotificationsService } from '../src/core/notifications/notifications.service';
-import { ConversationsService } from '../src/conversations/conversations.service';
-import { OffersRepository } from '../src/offers/offers.repository';
+import { ConversationsService } from '../src/collab/conversations/conversations.service';
+import { OffersRepository } from '../src/collab/offers/offers.repository';
 import { VisibilityService } from '../src/accounts/visibility/visibility.service';
 import {
   addVersion,

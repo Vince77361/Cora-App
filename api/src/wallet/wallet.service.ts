@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Collaboration } from '@prisma/client';
-import { CollaborationsRepository } from '../collaborations/collaborations.repository';
-import { isMoneyHeld } from '../collaborations/collaboration-stage';
+import { CollaborationsRepository } from '../collab/collaborations/collaborations.repository';
+import { isMoneyHeld } from '../collab/collaborations/collaboration-stage';
 import { Clock } from '../core/common/clock';
 import { AppError } from '../core/common/errors/app-error';
 import {
