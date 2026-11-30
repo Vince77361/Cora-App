@@ -268,8 +268,7 @@ class _Content extends StatelessWidget {
     final c = context.colors;
     final co = state.collaboration;
     final chips = state.chips;
-    String label(RetroChip chip) =>
-        retroChipLabel(chip, storeOwner: state.storeOwner);
+    String label(RetroChip chip) => retroChipLabel(chip);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

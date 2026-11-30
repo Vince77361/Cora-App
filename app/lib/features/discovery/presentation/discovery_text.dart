@@ -5,7 +5,8 @@ import '../../../core/text/josa.dart';
 /// 문구를 쓴다.
 abstract final class DiscoveryTexts {
   // 01 머리
-  static const brandPill = '브랜드';
+  // [제안] 캔버스의 `브랜드`를 광고주 통합(2026-11-26)에 맞춰 `광고주`로 바꿨다(2026-11-30 설계 6장).
+  static const brandPill = '광고주';
   static const creatorPill = '크리에이터';
 
   // 알림 문구와 단추(캔버스 01). 넘김 알림은 단추 없이 문구만 띄운다(2026-11-30 설계 3.2).

@@ -33,7 +33,7 @@ void main() {
 
       expect(currentPath(tester), AppRoutes.creator);
       expect(find.byType(CreatorDiscoveryPage), findsOneWidget);
-      expect(find.text('내 원칙과 맞는 캠페인 1 / 1'), findsOneWidget);
+      expect(find.text('내 원칙과 맞는 가게 1 / 1'), findsOneWidget);
       expect(find.text('한그릇 라멘'), findsOneWidget);
       expect(find.text('식사권 + 조회수 수당'), findsOneWidget);
       // 옛 공개된 가게 목록은 더 이상 홈이 아니다.
@@ -84,7 +84,7 @@ void main() {
         tester,
         stores: FakeStoreBrowseRepository(stores: []),
       );
-      expect(find.text('아직 추천할 캠페인이 없어요.'), findsOneWidget);
+      expect(find.text('아직 추천할 가게가 없어요.'), findsOneWidget);
     });
 
     testWidgets('shows an error with retry when loading fails', (tester) async {

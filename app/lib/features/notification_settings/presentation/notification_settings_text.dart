@@ -14,7 +14,8 @@ class NotificationSettingsTexts {
   /// 스위치의 이름과 설명(설계 2장 표).
   static const switches = <NotificationSwitch, (String, String)>{
     NotificationSwitch.mutualInterest: ('서로 관심', '상대도 관심을 표시하면 알려줘요'),
-    NotificationSwitch.offers: ('새 오퍼와 제안', '가게나 브랜드가 오퍼를 보냈을 때'),
+    // [제안] 광고주 통합(2026-11-26)에 맞춰 상대를 `광고주`로 부른다(2026-11-30 설계 6장).
+    NotificationSwitch.offers: ('새 오퍼와 제안', '광고주가 오퍼를 보냈을 때'),
     NotificationSwitch.messages: ('대화 메시지', '진행 중인 협업의 새 메시지'),
     NotificationSwitch.settlement: ('정산', '지급 예정, 지급 완료'),
     NotificationSwitch.recommendations: ('추천 소식', '새로 올라온 캠페인과 크리에이터'),

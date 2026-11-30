@@ -48,11 +48,6 @@ class RetrospectiveState {
       ? RetroRole.creator
       : RetroRole.commissioner;
 
-  /// 사장님(가게 오퍼의 맡기는 쪽). `브랜드 이해` 대신 `가게 이해`를 쓴다.
-  bool get storeOwner =>
-      collaboration.role == CollaborationRole.commissioner &&
-      collaboration.isStoreOffer;
-
   /// 회고 상대의 종류. 사장님의 상대는 크리에이터, 크리에이터의 상대는 가게다.
   CounterpartKind get counterpart => switch (collaboration.role) {
     CollaborationRole.commissioner => CounterpartKind.creator,

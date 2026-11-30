@@ -64,12 +64,11 @@ void main() {
   testWidgets('shows the commissioner chips and the question by counterpart', (
     tester,
   ) async {
-    // 브랜드: 크리에이터를 돌아본다. `브랜드 이해`.
+    // 광고주(맡기는 쪽): 크리에이터를 돌아본다. 살아 있는 협업은 가게 오퍼뿐이라 `가게 이해`다.
     await pumpRetro(
       tester,
       collab: settledCollaboration(
         role: CollaborationRole.commissioner,
-        kind: CollaborationKind.other,
         name: '서윤의 작은 취향',
       ),
     );
@@ -77,7 +76,7 @@ void main() {
       '콘텐츠 완성도',
       '일정 준수',
       '소통',
-      '브랜드 이해',
+      '가게 이해',
       '일정',
       '수정 과정',
       '소통 속도',
@@ -89,18 +88,22 @@ void main() {
     expect(find.text('이 크리에이터와 다시 만날래요?'), findsOneWidget);
   });
 
-  testWidgets('a store owner sees 가게 이해 instead of 브랜드 이해', (tester) async {
-    await pumpRetro(
-      tester,
-      collab: settledCollaboration(
-        role: CollaborationRole.commissioner,
-        name: '서윤의 작은 취향',
-      ),
-    );
+  testWidgets(
+    'a commissioner of an old non-store collaboration still sees 가게 이해',
+    (tester) async {
+      await pumpRetro(
+        tester,
+        collab: settledCollaboration(
+          role: CollaborationRole.commissioner,
+          kind: CollaborationKind.other,
+          name: '서윤의 작은 취향',
+        ),
+      );
 
-    expect(find.text('가게 이해'), findsOneWidget);
-    expect(find.text('브랜드 이해'), findsNothing);
-  });
+      expect(find.text('가게 이해'), findsOneWidget);
+      expect(find.text('브랜드 이해'), findsNothing);
+    },
+  );
 
   testWidgets('shows the two canvas buttons and no separate save button', (
     tester,

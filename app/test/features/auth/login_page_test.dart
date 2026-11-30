@@ -47,7 +47,7 @@ void main() {
     expect(find.text('#민의옷장기록 · 릴스 0:30'), findsOneWidget);
     expect(find.text('팔로워 수보다 콘텐츠로 만나요.'), findsOneWidget);
     expect(find.text('cora'), findsOneWidget);
-    expect(find.text('브랜드와 크리에이터가\n콘텐츠로 만나는 곳'), findsOneWidget);
+    expect(find.text('광고주와 크리에이터가\n콘텐츠로 만나는 곳'), findsOneWidget);
     expect(find.text('휴대폰 번호로 시작하기'), findsOneWidget);
     expect(find.text('카카오로 계속하기'), findsOneWidget);
     expect(find.text('네이버로 계속하기'), findsOneWidget);

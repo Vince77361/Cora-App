@@ -164,17 +164,26 @@ void main() {
     final opened = await _pump(tester, _stores());
 
     expect(find.text('cora'), findsOneWidget);
-    expect(find.text('브랜드'), findsOneWidget);
+    expect(find.text('광고주'), findsOneWidget);
     expect(find.text('크리에이터'), findsOneWidget);
     // 종은 로고와 알약 사이(오른쪽 묶음의 맨 앞)에 있다.
     final bell = tester.getTopLeft(find.bySemanticsLabel('알림')).dx;
-    final pill = tester.getTopLeft(find.text('브랜드')).dx;
+    final pill = tester.getTopLeft(find.text('광고주')).dx;
     final logo = tester.getTopLeft(find.text('cora')).dx;
     expect(logo < bell && bell < pill, isTrue);
 
     await tester.tap(find.bySemanticsLabel('알림'));
     await tester.pumpAndSettle();
     expect(opened, ['/notifications']);
+  });
+
+  testWidgets('shows 광고주 and 크리에이터 in the 08 role pill', (tester) async {
+    await _pump(tester, _stores());
+
+    // 광고주 통합(2026-11-26)으로 브랜드가 없어져 맡기는 쪽 칸은 `광고주`다.
+    expect(find.text('광고주'), findsOneWidget);
+    expect(find.text('크리에이터'), findsOneWidget);
+    expect(find.text('브랜드'), findsNothing);
   });
 
   testWidgets('the card has the canvas accessibility label', (tester) async {
@@ -195,7 +204,7 @@ void main() {
           .first,
     );
     expect((cell('크리에이터').decoration as BoxDecoration).color, Colors.white);
-    expect((cell('브랜드').decoration as BoxDecoration).color, isNull);
+    expect((cell('광고주').decoration as BoxDecoration).color, isNull);
   });
 
   testWidgets('the bottom menu has the five creator items with discover on', (
@@ -346,7 +355,7 @@ void main() {
       expect(stores.applied, isEmpty);
       expect(find.text('저장했어요. 나만 볼 수 있어요.'), findsNothing);
       expect(find.text('한그릇 라멘'), findsOneWidget);
-      expect(find.text('내 원칙과 맞는 캠페인 1 / 1'), findsOneWidget);
+      expect(find.text('내 원칙과 맞는 가게 1 / 1'), findsOneWidget);
 
       // 보류 버튼도 같다.
       await tester.tap(find.bySemanticsLabel('저장'));
@@ -390,7 +399,7 @@ void main() {
       expect(find.text('성수 베이커리'), findsOneWidget);
       expect(find.text('마음에 드는 가게를 눌러 보세요'), findsOneWidget);
       // 짝 카드 위에는 캠페인 표지가 없다(맨 위 카드의 표지는 `1 / 3`일 것이다).
-      expect(find.text('내 원칙과 맞는 캠페인 1 / 3'), findsNothing);
+      expect(find.text('내 원칙과 맞는 가게 1 / 3'), findsNothing);
     });
 
     testWidgets('springs back a right swipe on a pair and shows the hint', (
@@ -756,7 +765,7 @@ void main() {
         principles: FakePrinciplesRepository(),
       );
 
-      expect(find.text('협업 원칙을 정하면 브랜드에게 보여요.'), findsOneWidget);
+      expect(find.text('협업 원칙을 정하면 나와 맞는 가게를 추천해 드려요.'), findsOneWidget);
       // 띠가 있어도 카드는 그대로 보인다.
       expect(find.text('한그릇 라멘'), findsOneWidget);
 
@@ -768,7 +777,7 @@ void main() {
     testWidgets('is hidden once principles are set', (tester) async {
       await _pump(tester, _stores());
 
-      expect(find.text('협업 원칙을 정하면 브랜드에게 보여요.'), findsNothing);
+      expect(find.text('협업 원칙을 정하면 나와 맞는 가게를 추천해 드려요.'), findsNothing);
     });
 
     testWidgets('does not block the cards when the principles cannot be read', (
@@ -781,7 +790,7 @@ void main() {
           ..failFetch = true,
       );
 
-      expect(find.text('협업 원칙을 정하면 브랜드에게 보여요.'), findsNothing);
+      expect(find.text('협업 원칙을 정하면 나와 맞는 가게를 추천해 드려요.'), findsNothing);
       expect(find.text('한그릇 라멘'), findsOneWidget);
     });
   });
@@ -794,8 +803,8 @@ void main() {
       final opened = await _pump(tester, repo);
 
       expect(find.byType(CoraStateView), findsOneWidget);
-      expect(find.text('오늘 맞는 캠페인을 모두 봤어요.'), findsOneWidget);
-      expect(find.text('협업 원칙을 다듬으면 더 잘 맞는 캠페인이 올라와요.'), findsOneWidget);
+      expect(find.text('오늘 맞는 가게를 모두 봤어요.'), findsOneWidget);
+      expect(find.text('협업 원칙을 다듬으면 더 잘 맞는 가게가 올라와요.'), findsOneWidget);
       expect(find.text('마지막 카드 되돌리기'), findsOneWidget);
 
       await tester.tap(find.text('협업 원칙 다듬기'));
@@ -809,14 +818,14 @@ void main() {
       );
       await _pump(tester, repo);
       await _swipe(tester, '한그릇 라멘', const Offset(-300, 0));
-      expect(find.text('오늘 맞는 캠페인을 모두 봤어요.'), findsOneWidget);
+      expect(find.text('오늘 맞는 가게를 모두 봤어요.'), findsOneWidget);
 
       await tester.tap(find.text('마지막 카드 되돌리기'));
       await tester.pumpAndSettle();
 
-      expect(find.text('오늘 맞는 캠페인을 모두 봤어요.'), findsNothing);
+      expect(find.text('오늘 맞는 가게를 모두 봤어요.'), findsNothing);
       expect(find.text('한그릇 라멘'), findsOneWidget);
-      expect(find.text('내 원칙과 맞는 캠페인 1 / 1'), findsOneWidget);
+      expect(find.text('내 원칙과 맞는 가게 1 / 1'), findsOneWidget);
     });
 
     testWidgets('undo says it is too late when nothing can be undone', (
@@ -878,14 +887,14 @@ void main() {
       ]),
     );
 
-    expect(find.text('아직 추천할 캠페인이 없어요.'), findsOneWidget);
+    expect(find.text('아직 추천할 가게가 없어요.'), findsOneWidget);
     expect(find.text('느린 결'), findsNothing);
   });
 
   testWidgets('shows the empty state when today has no card', (tester) async {
     await _pump(tester, FakeDiscoveryRepository());
 
-    expect(find.text('아직 추천할 캠페인이 없어요.'), findsOneWidget);
+    expect(find.text('아직 추천할 가게가 없어요.'), findsOneWidget);
   });
 
   testWidgets('offers a retry when today cannot be loaded', (tester) async {
@@ -983,6 +992,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('협업 원칙을 정하면 브랜드에게 보여요.'), findsOneWidget);
+    expect(find.text('협업 원칙을 정하면 나와 맞는 가게를 추천해 드려요.'), findsOneWidget);
   });
 }

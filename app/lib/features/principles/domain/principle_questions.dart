@@ -107,7 +107,8 @@ final List<PrincipleQuestion> principleQuestions = List.unmodifiable([
     kicker: '제안받지 않을 업종',
     summaryLabel: '피하는 업종',
     title: '피하고 싶은\n업종이 있나요?',
-    hint: '고른 업종의 브랜드에게는 내 프로필이 보이지 않아요.',
+    // [제안] 이 파일의 `브랜드`는 광고주 통합(2026-11-26)에 맞춰 `광고주`로 바꿨다(2026-11-30 설계 6장).
+    hint: '고른 업종의 광고주에게는 내 프로필이 보이지 않아요.',
     options: [
       PrincipleOption('도박·사행성', '베팅, 복권'),
       PrincipleOption('대출', '금융 상품'),
@@ -131,7 +132,7 @@ final List<PrincipleQuestion> principleQuestions = List.unmodifiable([
     multi: false,
     kicker: '말하는 방식',
     title: '정해진 대본을\n읽는 건 어때요?',
-    hint: '브랜드의 필수 정보는 어느 쪽이든 정확히 담아요.',
+    hint: '광고주의 필수 정보는 어느 쪽이든 정확히 담아요.', // [제안]
     options: [
       PrincipleOption('내 말투로 할래요', '솔직한 사용 후기'),
       PrincipleOption('대본도 괜찮아요', '정해진 문구 낭독'),
@@ -142,10 +143,10 @@ final List<PrincipleQuestion> principleQuestions = List.unmodifiable([
     multi: false,
     kicker: '후기 방식',
     title: '단점도 솔직하게\n말해도 될까요?',
-    hint: '브랜드가 제안 전에 미리 알 수 있게 보여줘요.',
+    hint: '광고주가 제안 전에 미리 알 수 있게 보여줘요.', // [제안]
     options: [
       PrincipleOption('솔직하게 말할래요', '장점과 단점 모두'),
-      PrincipleOption('좋은 점 위주로', '단점은 브랜드에 따로 전달'),
+      PrincipleOption('좋은 점 위주로', '단점은 광고주에 따로 전달'), // [제안]
     ],
   ),
   const PrincipleQuestion(

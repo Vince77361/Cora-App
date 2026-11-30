@@ -30,8 +30,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(topPath(tester), AppRoutes.keep);
-    // 크리에이터는 브랜드를 다시 만난다.
-    expect(find.text('다시 만나고 싶은 브랜드'), findsOneWidget);
+    // 크리에이터는 광고주를 다시 만난다.
+    expect(find.text('다시 만나고 싶은 광고주'), findsOneWidget);
   });
 
   testWidgets('goes back to where the menu was opened from', (tester) async {

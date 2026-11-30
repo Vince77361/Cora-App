@@ -57,30 +57,17 @@ RetrospectiveState _state(ProviderContainer c) =>
     c.read(retrospectiveViewModelProvider(retroCollabId)).requireValue;
 
 void main() {
-  test(
-    'works out the role, store owner and counterpart from the collaboration',
-    () async {
-      final (creatorToStore, _) = await _open();
-      expect(_state(creatorToStore).role, RetroRole.creator);
-      expect(_state(creatorToStore).counterpart, CounterpartKind.store);
-      expect(_state(creatorToStore).storeOwner, isFalse);
+  test('works out the role and counterpart from the collaboration', () async {
+    final (creatorToStore, _) = await _open();
+    expect(_state(creatorToStore).role, RetroRole.creator);
+    expect(_state(creatorToStore).counterpart, CounterpartKind.store);
 
-      final (owner, _) = await _open(
-        collab: settledCollaboration(role: CollaborationRole.commissioner),
-      );
-      expect(_state(owner).role, RetroRole.commissioner);
-      expect(_state(owner).storeOwner, isTrue);
-      expect(_state(owner).counterpart, CounterpartKind.creator);
-
-      final (brand, _) = await _open(
-        collab: settledCollaboration(
-          role: CollaborationRole.commissioner,
-          kind: CollaborationKind.other,
-        ),
-      );
-      expect(_state(brand).storeOwner, isFalse);
-    },
-  );
+    final (owner, _) = await _open(
+      collab: settledCollaboration(role: CollaborationRole.commissioner),
+    );
+    expect(_state(owner).role, RetroRole.commissioner);
+    expect(_state(owner).counterpart, CounterpartKind.creator);
+  });
 
   test('ignores a chip that belongs to the other role', () async {
     final (c, _) = await _open();

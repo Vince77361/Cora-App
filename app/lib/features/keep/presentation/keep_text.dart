@@ -6,9 +6,10 @@ import '../domain/keep_entry.dart';
 
 // 보관함(D5)과 회고(15)가 함께 쓰는 문구를 만드는 순수 함수들. 화면 문구는 캔버스 그대로다(NKeepList, Retro).
 
-/// 보관함 제목(`다시 만나고 싶은 …`). 크리에이터는 브랜드를, 사장님은 크리에이터를 다시 만난다.
+/// 보관함 제목(`다시 만나고 싶은 …`). 크리에이터는 광고주를, 광고주는 크리에이터를 다시 만난다.
 String keepTitle(UserRole role) => switch (role) {
-  UserRole.creator => '다시 만나고 싶은 브랜드',
+  // [제안] 캔버스의 `브랜드`를 광고주 통합(2026-11-26)에 맞춰 `광고주`로 바꿨다(2026-11-30 설계 6장).
+  UserRole.creator => '다시 만나고 싶은 광고주',
   UserRole.store => '다시 만나고 싶은 크리에이터',
 };
 
@@ -29,26 +30,27 @@ String statusLine(KeepEntry entry) {
   };
 }
 
-/// 회고 항목의 글자. 사장님은 `브랜드 이해` 대신 `가게 이해`를 쓴다(`storeOwner`).
-String retroChipLabel(RetroChip chip, {required bool storeOwner}) =>
-    switch (chip) {
-      RetroChip.freedom => '촬영 방식의 자유',
-      RetroChip.fastFeedback => '빠른 피드백',
-      RetroChip.accurateInfo => '정확한 제품 정보',
-      RetroChip.paymentPromise => '정산 약속',
-      RetroChip.delivery => '배송 기간',
-      RetroChip.trialPeriod => '제품 사용 기간',
-      RetroChip.revisionCount => '수정 횟수',
-      RetroChip.creatorResponseSpeed => '소통 속도',
-      RetroChip.quality => '콘텐츠 완성도',
-      RetroChip.onSchedule => '일정 준수',
-      RetroChip.communication => '소통',
-      RetroChip.understanding => storeOwner ? '가게 이해' : '브랜드 이해',
-      RetroChip.schedule => '일정',
-      RetroChip.revisionProcess => '수정 과정',
-      RetroChip.commissionerResponseSpeed => '소통 속도',
-      RetroChip.terms => '조건',
-    };
+/// 회고 항목의 글자.
+String retroChipLabel(RetroChip chip) => switch (chip) {
+  RetroChip.freedom => '촬영 방식의 자유',
+  RetroChip.fastFeedback => '빠른 피드백',
+  RetroChip.accurateInfo => '정확한 제품 정보',
+  RetroChip.paymentPromise => '정산 약속',
+  RetroChip.delivery => '배송 기간',
+  RetroChip.trialPeriod => '제품 사용 기간',
+  RetroChip.revisionCount => '수정 횟수',
+  RetroChip.creatorResponseSpeed => '소통 속도',
+  RetroChip.quality => '콘텐츠 완성도',
+  RetroChip.onSchedule => '일정 준수',
+  RetroChip.communication => '소통',
+  // [제안] 살아 있는 협업은 가게 오퍼뿐이라(광고주 통합 M7) 맡기는 쪽은 늘 가게다. 캔버스의 `브랜드 이해`
+  // 갈래를 접고 `가게 이해` 하나로 쓴다(2026-11-30 설계 6장).
+  RetroChip.understanding => '가게 이해',
+  RetroChip.schedule => '일정',
+  RetroChip.revisionProcess => '수정 과정',
+  RetroChip.commissionerResponseSpeed => '소통 속도',
+  RetroChip.terms => '조건',
+};
 
 /// 회고 맨 아래 질문. 상대가 가게면 `이 가게와`, 크리에이터면 `이 크리에이터와`다.
 String wantAgainQuestion(CounterpartKind counterpart) => switch (counterpart) {

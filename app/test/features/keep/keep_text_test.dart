@@ -8,7 +8,7 @@ import 'fake_keep_repository.dart';
 
 void main() {
   test('titles the keep list by role', () {
-    expect(keepTitle(UserRole.creator), '다시 만나고 싶은 브랜드');
+    expect(keepTitle(UserRole.creator), '다시 만나고 싶은 광고주');
     expect(keepTitle(UserRole.store), '다시 만나고 싶은 크리에이터');
   });
 
@@ -33,19 +33,12 @@ void main() {
     expect(line(reason: KeepDropReason.haltedRefund), '진행 중 중단');
   });
 
-  test('labels the retro chips and swaps brand understanding for stores', () {
-    expect(retroChipLabel(RetroChip.freedom, storeOwner: false), '촬영 방식의 자유');
-    expect(
-      retroChipLabel(RetroChip.paymentPromise, storeOwner: false),
-      '정산 약속',
-    );
-    expect(retroChipLabel(RetroChip.quality, storeOwner: false), '콘텐츠 완성도');
-    expect(
-      retroChipLabel(RetroChip.understanding, storeOwner: false),
-      '브랜드 이해',
-    );
-    expect(retroChipLabel(RetroChip.understanding, storeOwner: true), '가게 이해');
-    expect(retroChipLabel(RetroChip.terms, storeOwner: true), '조건');
+  test('labels the retro chips and always calls the counterpart a store', () {
+    expect(retroChipLabel(RetroChip.freedom), '촬영 방식의 자유');
+    expect(retroChipLabel(RetroChip.paymentPromise), '정산 약속');
+    expect(retroChipLabel(RetroChip.quality), '콘텐츠 완성도');
+    expect(retroChipLabel(RetroChip.understanding), '가게 이해');
+    expect(retroChipLabel(RetroChip.terms), '조건');
     // 여덟 개씩 두 역할이 겹치지 않고 열여섯 개 모두 이름이 있다.
     final all = [
       ...chipsFor(RetroRole.creator).good,
@@ -55,7 +48,7 @@ void main() {
     ];
     expect(all.toSet(), RetroChip.values.toSet());
     for (final chip in all) {
-      expect(retroChipLabel(chip, storeOwner: false), isNotEmpty);
+      expect(retroChipLabel(chip), isNotEmpty);
     }
   });
 
@@ -77,17 +70,11 @@ void main() {
       ]);
       final commissioner = chipsFor(RetroRole.commissioner);
       expect(
-        [
-          for (final c in commissioner.good)
-            retroChipLabel(c, storeOwner: false),
-        ],
-        ['콘텐츠 완성도', '일정 준수', '소통', '브랜드 이해'],
+        [for (final c in commissioner.good) retroChipLabel(c)],
+        ['콘텐츠 완성도', '일정 준수', '소통', '가게 이해'],
       );
       expect(
-        [
-          for (final c in commissioner.change)
-            retroChipLabel(c, storeOwner: false),
-        ],
+        [for (final c in commissioner.change) retroChipLabel(c)],
         ['일정', '수정 과정', '소통 속도', '조건'],
       );
     },

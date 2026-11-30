@@ -121,13 +121,15 @@ void main() {
     ]);
     expect(qs.map((q) => q.hint), [
       '여러 개 골라도 돼요.',
-      '고른 업종의 브랜드에게는 내 프로필이 보이지 않아요.',
+      '고른 업종의 광고주에게는 내 프로필이 보이지 않아요.',
       '손이나 소품 중심으로만 찍고 싶다면 알려주세요.',
-      '브랜드의 필수 정보는 어느 쪽이든 정확히 담아요.',
-      '브랜드가 제안 전에 미리 알 수 있게 보여줘요.',
+      '광고주의 필수 정보는 어느 쪽이든 정확히 담아요.',
+      '광고주가 제안 전에 미리 알 수 있게 보여줘요.',
       '협의로 바뀔 수 있어요.',
       '배송 일정을 정할 때 함께 보여요.',
     ]);
+    // 단점 질문의 `좋은 점 위주로` 설명도 크리에이터가 상대를 부르는 이름(광고주)을 쓴다.
+    expect(qs[4].options.map((o) => o.sub), contains('단점은 광고주에 따로 전달'));
     expect(qs.map((q) => q.multi), [
       true,
       true,
@@ -264,7 +266,7 @@ void main() {
     await _next(tester);
 
     expect(find.text('2 / 7 단계'), findsOneWidget);
-    expect(find.text('고른 업종의 브랜드에게는 내 프로필이 보이지 않아요.'), findsOneWidget);
+    expect(find.text('고른 업종의 광고주에게는 내 프로필이 보이지 않아요.'), findsOneWidget);
     expect(_nextButton(tester).onPressed, isNotNull);
 
     await _next(tester);

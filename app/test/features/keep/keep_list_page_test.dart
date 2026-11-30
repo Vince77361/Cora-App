@@ -45,7 +45,7 @@ void main() {
     await pumpKeep(tester);
 
     expect(find.text('보관함'), findsOneWidget);
-    expect(find.text('다시 만나고 싶은 브랜드'), findsOneWidget);
+    expect(find.text('다시 만나고 싶은 광고주'), findsOneWidget);
     expect(find.text('일정이나 예산 때문에 무산된 상대도 여기에 남아요.'), findsOneWidget);
     expect(find.text('전체'), findsOneWidget);
     expect(find.text('완료한 협업'), findsOneWidget);
@@ -58,7 +58,7 @@ void main() {
     await pumpKeep(tester, role: UserRole.store);
 
     expect(find.text('다시 만나고 싶은 크리에이터'), findsOneWidget);
-    expect(find.text('다시 만나고 싶은 브랜드'), findsNothing);
+    expect(find.text('다시 만나고 싶은 광고주'), findsNothing);
   });
 
   testWidgets('shows each entry the way the canvas does', (tester) async {
@@ -435,7 +435,7 @@ void main() {
   ) async {
     await pumpKeep(tester, roleLoading: true);
 
-    expect(find.text('다시 만나고 싶은 브랜드'), findsNothing);
+    expect(find.text('다시 만나고 싶은 광고주'), findsNothing);
     expect(find.text('다시 만나고 싶은 크리에이터'), findsNothing);
     expect(find.text('보관함'), findsOneWidget);
     expect(find.text('모아 스튜디오'), findsOneWidget);

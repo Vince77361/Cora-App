@@ -13,7 +13,6 @@ import 'package:cora/features/creator_profile/presentation/pages/creator_profile
 import 'package:cora/features/onboarding/data/api_me_repository.dart';
 import 'package:cora/features/onboarding/domain/me_repository_provider.dart';
 import 'package:cora/features/onboarding/domain/user_role.dart';
-import 'package:cora/features/onboarding/presentation/pages/role_home_placeholder_page.dart';
 import 'package:cora/features/onboarding/presentation/pages/role_select_page.dart';
 import 'package:cora/features/store_onboarding/presentation/pages/store_naver_search_page.dart';
 import 'package:flutter/material.dart';
@@ -393,8 +392,7 @@ void main() {
     for (var frame = 0; frame < 10; frame++) {
       await tester.pump(const Duration(milliseconds: 16));
       expect(find.byType(RoleSelectPage), findsNothing, reason: 'frame $frame');
-      expect(find.byType(RoleHomePlaceholderPage), findsNothing);
-      expect(find.byType(LoginPage), findsNothing);
+        expect(find.byType(LoginPage), findsNothing);
     }
     expect(currentPath(tester), AppRoutes.splash);
 

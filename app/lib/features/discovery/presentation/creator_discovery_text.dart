@@ -4,17 +4,14 @@ import '../domain/discovery_card.dart';
 /// 계획·설계의 문구를 쓴다.
 abstract final class CreatorDiscoveryTexts {
   // 08 카드. 캔버스는 `내 원칙과 맞는 캠페인 {pos}`이고 pos는 `1 / 4`(슬래시 양옆 공백)이다.
+  // [제안] 08 덱은 가게 카드만 내므로(광고주 통합 M12) `캠페인`을 `가게`로 바꿨다(2026-11-30 설계 F14).
   static String badge(int position, int total) =>
-      '내 원칙과 맞는 캠페인 $position / $total';
+      '내 원칙과 맞는 가게 $position / $total';
 
   // 알림 문구(캔버스 08). 01과 `넘겼어요`·`하트를 보냈어요`의 상대 이름이 다르다. 넘김 알림은 단추 없이
   // 문구만 띄운다(2026-11-30 설계 3.2).
   // [제안] 캔버스의 `브랜드에는`을 광고주 통합(2026-11-26)에 맞춰 `광고주에게는`으로 바꿨다.
   static const passToast = '넘겼어요. 광고주에게는 알리지 않아요.';
-
-  /// 캔버스 밖: 08의 시안이 없어 01(`M19G1Heart`)의 문구에 상대 이름만 브랜드로 바꾼다. 08에서는 더 쓰지
-  /// 않고 받은 제안(10)만 쓴다.
-  static const likeToast = '하트를 보냈어요. 브랜드도 고르면 알려드려요.';
 
   /// 카드의 접근성 이름(캔버스 `aria-label`).
   static String cardLabel(String name) => '$name 오퍼 상세 보기';
@@ -42,16 +39,19 @@ abstract final class CreatorDiscoveryTexts {
   static const appliedToast = '지원했어요. 광고주가 고르면 오퍼가 도착해요.';
 
   // 다 봤을 때(캔버스 08 + F8 모양)
-  static const allSeenTitle = '오늘 맞는 캠페인을 모두 봤어요.';
-  static const allSeenBody = '협업 원칙을 다듬으면 더 잘 맞는 캠페인이 올라와요.';
+  // [제안] `캠페인`을 `가게`로 바꿨다(2026-11-30 설계 F14).
+  static const allSeenTitle = '오늘 맞는 가게를 모두 봤어요.';
+  static const allSeenBody = '협업 원칙을 다듬으면 더 잘 맞는 가게가 올라와요.';
   static const allSeenAction = '협업 원칙 다듬기';
 
   // 원칙이 없을 때 화면 위 띠(계획의 문구, 캔버스에 없다)
-  static const principlesBanner = '협업 원칙을 정하면 브랜드에게 보여요.';
+  // [제안] 광고주 통합 M11로 원칙이 없어도 광고주에게 보이므로 원칙이 하는 일(추천)을 말한다(2026-11-30 설계 6장).
+  static const principlesBanner = '협업 원칙을 정하면 나와 맞는 가게를 추천해 드려요.';
   static const principlesBannerAction = '정하기';
 
   // 캔버스와 계획에 없는 문구: 불러오기 실패 안내와 빈 목록.
   static const loadFailedTitle = '추천을 불러오지 못했어요';
-  static const emptyTitle = '아직 추천할 캠페인이 없어요.';
-  static const emptyBody = '협업 원칙을 다듬으면 더 잘 맞는 캠페인이 올라와요.';
+  // [제안] `캠페인`을 `가게`로 바꿨다(2026-11-30 설계 F14).
+  static const emptyTitle = '아직 추천할 가게가 없어요.';
+  static const emptyBody = '협업 원칙을 다듬으면 더 잘 맞는 가게가 올라와요.';
 }

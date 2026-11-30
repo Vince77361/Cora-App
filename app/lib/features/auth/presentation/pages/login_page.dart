@@ -96,8 +96,10 @@ class LoginPage extends ConsumerWidget {
                             child: const CoraLogo.hero(),
                           ),
                           const SizedBox(height: 12),
+                          // [제안] 캔버스의 `브랜드와`를 광고주 통합(2026-11-26)에 맞춰 `광고주와`로
+                          // 바꿨다(2026-11-30 설계 6장).
                           Text(
-                            '브랜드와 크리에이터가\n콘텐츠로 만나는 곳',
+                            '광고주와 크리에이터가\n콘텐츠로 만나는 곳',
                             style: CoraTextStyles.title.copyWith(color: c.text),
                           ),
                         ],

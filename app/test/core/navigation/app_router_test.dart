@@ -18,7 +18,6 @@ import 'package:cora/features/discovery/presentation/pages/creator_discovery_pag
 import 'package:cora/features/onboarding/data/api_me_repository.dart';
 import 'package:cora/features/onboarding/domain/me_repository_provider.dart';
 import 'package:cora/features/onboarding/domain/user_role.dart';
-import 'package:cora/features/onboarding/presentation/pages/role_home_placeholder_page.dart';
 import 'package:cora/features/onboarding/presentation/pages/role_select_page.dart';
 import 'package:cora/core/network/api_client_provider.dart';
 import 'package:cora_api/api.dart' hide UserRole;
@@ -429,7 +428,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(LoginPage), findsOneWidget);
-    expect(find.byType(RoleHomePlaceholderPage), findsNothing);
   });
 
   testWidgets('a cold start with a stored session never shows /login', (

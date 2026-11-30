@@ -91,7 +91,7 @@ void main() {
       expect(find.text('cora'), findsOneWidget);
       expect(find.text('둘러보는 중'), findsOneWidget);
       expect(find.text('역할 고르기'), findsOneWidget);
-      expect(find.text('브랜드'), findsNothing);
+      expect(find.text('광고주'), findsNothing);
     },
   );
 
