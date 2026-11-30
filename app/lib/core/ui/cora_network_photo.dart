@@ -24,6 +24,14 @@ class CoraNetworkPhoto extends StatelessWidget {
   /// 불러오기 전·실패했을 때의 바탕. 기본은 `surface`(NStorePage 대표 사진은 따뜻한 베이지).
   final Color? background;
 
+  /// [url]의 사진을 이미지 캐시에 미리 받아 둔다(덱의 다음 카드). [build]의 `Image.network`와 같은
+  /// 제공자(`NetworkImage(url)`)를 써야 같은 캐시 항목을 찾는다. 주소가 없으면 건너뛰고, 실패는 조용히
+  /// 넘긴다(사진이 늦게 뜰 뿐이고, 실제로 그릴 때 다시 받는다).
+  static void precache(BuildContext context, String? url) {
+    if (url == null || url.isEmpty) return;
+    precacheImage(NetworkImage(url), context, onError: (_, _) {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;

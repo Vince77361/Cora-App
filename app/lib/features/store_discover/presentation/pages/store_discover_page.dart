@@ -7,6 +7,7 @@ import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shadows.dart';
 import '../../../../core/theme/cora_swipe_tokens.dart';
 import '../../../../core/ui/cora_bottom_nav.dart';
+import '../../../../core/ui/cora_network_photo.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../../core/ui/swipe_deck/swipe_deck.dart';
 import '../../../discovery/domain/discovery_toast.dart';
@@ -278,6 +279,14 @@ class _DeckSection extends StatelessWidget {
                 controller: controller,
                 items: state.deckItems,
                 onSwiped: onSwiped,
+                // 카드가 맨 위에 올라올 때 처음 보이는 사진(첫 대표 게시물)만 받는다. 나머지 게시물은 탭해야
+                // 보이므로 미리 받으면 보지 않을 사진의 데이터를 쓴다.
+                prefetch: (context, item) => CoraNetworkPhoto.precache(
+                  context,
+                  item.card.posts.isNotEmpty
+                      ? item.card.posts.first.photoUrl
+                      : item.card.photoUrl,
+                ),
                 cardBuilder: (context, item) => FeaturedPostCard(
                   card: item.card,
                   // 뷰어가 부르는 이 길은 덱을 거치지 않아, 날아가는 카드를 막는 검사를 여기서 한다.

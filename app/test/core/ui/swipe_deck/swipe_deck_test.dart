@@ -16,6 +16,7 @@ Future<void> _pumpDeck(
   bool Function(SwipeOutcome)? accepts,
   SwipeDeckController? controller,
   bool disableAnimations = false,
+  void Function(BuildContext, String)? prefetch,
 }) {
   return tester.pumpWidget(
     MaterialApp(
@@ -33,6 +34,7 @@ Future<void> _pumpDeck(
                 onTap: onTap,
                 accepts: accepts,
                 onRejected: onRejected,
+                prefetch: prefetch,
                 cardBuilder: (context, item) => Center(child: Text(item)),
                 onSwiped: onSwiped,
                 empty: const Center(child: Text('empty')),
@@ -533,6 +535,104 @@ void main() {
     // B는 뒤에서 맨 위로 올라왔지만 상태를 새로 만들지 않았다(사진이 깜빡이지 않는다).
     expect(created, unorderedEquals(['A', 'B']));
     expect(find.text('B'), findsOneWidget);
+  });
+
+  group('prefetch', () {
+    testWidgets('prefetches the two cards after the top card on first build', (
+      tester,
+    ) async {
+      final prefetched = <String>[];
+      await _pumpDeck(
+        tester,
+        items: const ['A', 'B', 'C', 'D'],
+        onSwiped: (item, outcome) async {},
+        prefetch: (context, item) => prefetched.add(item),
+      );
+
+      expect(SwipeDeck.prefetchAhead, 2);
+      expect(prefetched, ['B', 'C']);
+    });
+
+    testWidgets(
+      'prefetches the next card again only when the top card changes',
+      (tester) async {
+        final prefetched = <String>[];
+        void record(BuildContext context, String item) => prefetched.add(item);
+        await _pumpDeck(
+          tester,
+          items: const ['A', 'B', 'C', 'D', 'E'],
+          onSwiped: (item, outcome) async {},
+          prefetch: record,
+        );
+        expect(prefetched, ['B', 'C']);
+
+        // 부모가 같은 목록을 새 객체로 다시 그려도 맨 위가 그대로면 더 받지 않는다.
+        await _pumpDeck(
+          tester,
+          items: ['A', 'B', 'C', 'D', 'E'],
+          onSwiped: (item, outcome) async {},
+          prefetch: record,
+        );
+        await tester.pump();
+        expect(prefetched, ['B', 'C']);
+
+        // 날아가는 동안은 아직 A가 맨 위다.
+        await tester.drag(find.text('A'), const Offset(200, 0));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(prefetched, ['B', 'C']);
+
+        await tester.pumpAndSettle();
+        expect(prefetched, ['B', 'C', 'D']);
+      },
+    );
+
+    testWidgets('never prefetches the same card twice', (tester) async {
+      final prefetched = <String>[];
+      void record(BuildContext context, String item) => prefetched.add(item);
+      await _pumpDeck(
+        tester,
+        items: const ['A', 'B', 'C', 'D', 'E'],
+        onSwiped: (item, outcome) async {},
+        prefetch: record,
+      );
+      await tester.drag(find.text('A'), const Offset(200, 0));
+      await tester.pumpAndSettle();
+      await tester.drag(find.text('B'), const Offset(200, 0));
+      await tester.pumpAndSettle();
+      expect(prefetched, ['B', 'C', 'D', 'E']);
+
+      // 되돌리기: 부모가 B를 지웠다가 맨 앞에 다시 넣는다. B 뒤의 C·D는 이미 받았다.
+      await _pumpDeck(
+        tester,
+        items: const ['C', 'D', 'E'],
+        onSwiped: (item, outcome) async {},
+        prefetch: record,
+      );
+      await _pumpDeck(
+        tester,
+        items: const ['B', 'C', 'D', 'E'],
+        onSwiped: (item, outcome) async {},
+        prefetch: record,
+      );
+      await tester.pump();
+      expect(find.text('B'), findsOneWidget);
+      expect(prefetched, ['B', 'C', 'D', 'E']);
+    });
+
+    testWidgets('does nothing when prefetch is null', (tester) async {
+      final calls = <_Swipe>[];
+      await _pumpDeck(
+        tester,
+        items: const ['A', 'B', 'C'],
+        onSwiped: (item, outcome) async => calls.add((item, outcome)),
+      );
+      await tester.drag(find.text('A'), const Offset(200, 0));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(calls, [('A', SwipeOutcome.like)]);
+      expect(find.text('B'), findsOneWidget);
+    });
   });
 }
 

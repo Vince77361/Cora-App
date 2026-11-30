@@ -29,6 +29,9 @@ export 'swipe_physics.dart' show SwipeOutcome;
 /// 이 덱은 자기가 넘긴 카드를 기억해 [items]에서 숨긴다. 부모가 넘긴 카드를 목록에서 지워도,
 /// 그대로 두고 새 목록 객체로 다시 그려도 카드가 되살아나지 않는다. 지웠던 카드를 다시
 /// 목록에 넣으면(되돌리기) 그 카드가 다시 보인다.
+///
+/// [prefetch]가 있으면 맨 위 다음 [prefetchAhead]장에 한 번씩 부른다(사진 미리 받기). 뒤 카드는 이미
+/// 그려지므로 넘길 때 실제로 기다리는 것은 그다음 장의 사진이기 때문이다(설계 3.4, F11).
 class SwipeDeck<T> extends StatefulWidget {
   const SwipeDeck({
     super.key,
@@ -40,7 +43,11 @@ class SwipeDeck<T> extends StatefulWidget {
     this.accepts,
     this.onRejected,
     this.controller,
+    this.prefetch,
   });
+
+  /// 맨 위 다음 몇 장을 미리 받는지. 더 받으면 넘기지 않을 카드의 데이터까지 쓴다(설계 F11).
+  static const prefetchAhead = 2;
 
   /// 위에서부터 보여 줄 카드. 같은 카드는 `==`로 알아본다.
   final List<T> items;
@@ -64,6 +71,10 @@ class SwipeDeck<T> extends StatefulWidget {
 
   final SwipeDeckController? controller;
 
+  /// 곧 맨 위로 올라올 카드를 미리 준비한다(예: 사진을 이미지 캐시에 받아 두기). 맨 위 카드가 바뀔 때
+  /// 프레임이 끝난 뒤 불리고, 같은 카드(`==`)에는 두 번 부르지 않는다. 실패 처리는 부르는 쪽 몫이다.
+  final void Function(BuildContext context, T item)? prefetch;
+
   @override
   State<SwipeDeck<T>> createState() => _SwipeDeckState<T>();
 }
@@ -86,6 +97,9 @@ class _SwipeDeckState<T> extends State<SwipeDeck<T>>
   /// 맨 위로 그려서 다음 카드가 날아간 자리에서 나타나지 않게 한다.
   T? _leaving;
   bool _hasLeaving = false;
+
+  /// [SwipeDeck.prefetch]를 이미 부른 카드. 덱이 다시 그려질 때마다 같은 사진을 또 받지 않게 한다.
+  final _prefetched = <T>{};
 
   bool _dragging = false;
   bool _busy = false;
@@ -269,8 +283,31 @@ class _SwipeDeckState<T> extends State<SwipeDeck<T>>
     widget.onTap?.call();
   }
 
+  /// 맨 위 다음 [SwipeDeck.prefetchAhead]장 중 아직 부르지 않은 카드에 [SwipeDeck.prefetch]를 부른다.
+  /// 맨 위가 그대로면 그 장들은 이미 불렀으므로 할 일이 없고, 맨 위가 바뀌면 새로 들어온 장만 부른다.
+  /// 그리는 도중에 부르면 사진 요청이 그리기를 늦추므로 프레임 뒤로 미룬다.
+  void _schedulePrefetch() {
+    final prefetch = widget.prefetch;
+    if (prefetch == null) return;
+    final remaining = _remaining;
+    // 날아가는 카드가 아직 맨 위이므로 그 뒤는 남은 목록 전체다.
+    final afterTop = _hasLeaving ? remaining : remaining.skip(1);
+    final next = [
+      for (final item in afterTop.take(SwipeDeck.prefetchAhead))
+        if (_prefetched.add(item)) item,
+    ];
+    if (next.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      for (final item in next) {
+        prefetch(context, item);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    _schedulePrefetch();
     return LayoutBuilder(
       builder: (context, constraints) {
         _size = constraints.biggest;

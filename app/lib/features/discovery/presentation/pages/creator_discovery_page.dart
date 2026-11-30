@@ -6,6 +6,7 @@ import '../../../../core/navigation/app_routes.dart';
 import '../../../../core/theme/cora_shadows.dart';
 import '../../../../core/theme/cora_swipe_tokens.dart';
 import '../../../../core/ui/cora_bottom_nav.dart';
+import '../../../../core/ui/cora_network_photo.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../../core/ui/swipe_deck/swipe_deck.dart';
 import '../../../store_browse/presentation/widgets/creator_bottom_nav.dart';
@@ -301,6 +302,16 @@ class _DeckSection extends StatelessWidget {
                   null => true,
                 },
                 onRejected: onRejected,
+                // 카드에 보이는 사진을 미리 받는다. 짝 카드는 두 가게의 사진이 함께 보인다.
+                prefetch: (context, item) {
+                  switch (item) {
+                    case SingleCard(:final card):
+                      CoraNetworkPhoto.precache(context, card.photoUrl);
+                    case StorePair(:final first, :final second):
+                      CoraNetworkPhoto.precache(context, first.photoUrl);
+                      CoraNetworkPhoto.precache(context, second.photoUrl);
+                  }
+                },
                 cardBuilder: (context, item) => switch (item) {
                   SingleCard(:final card) => DiscoverySwipeCard(
                     card: card,
