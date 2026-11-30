@@ -121,10 +121,13 @@ class CreatorDiscoveryState {
 
 /// 이 세션에서 한 결정 하나(되돌리기 장부의 한 줄). 짝 넘김이면 [targets]가 둘(위, 아래 순서)이다.
 class _Decision {
-  _Decision(this.targets, {this.apply = false});
+  _Decision(this.targets, this.order, {this.apply = false});
 
   /// 서버에 저장된(또는 저장할) 가게. 짝의 둘째만 실패하면 첫째 하나로 줄어든다.
   List<DiscoveryTarget> targets;
+
+  /// 결정한 차례. 서버 되돌리기가 실패해 장부에 다시 넣을 때 제자리(누른 뒤의 결정들 앞)를 찾는다.
+  final int order;
 
   /// 가게 지원이다. 지원은 서버의 결정 기록에 없어서 저장되면 장부에서 지운다.
   final bool apply;
@@ -195,7 +198,7 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
         lastWasApply: apply,
       ),
     );
-    final decision = _record(_Decision([target], apply: apply));
+    final decision = _record([target], apply: apply);
 
     if (apply) {
       final stores = ref.read(storeBrowseRepositoryProvider);
@@ -260,7 +263,7 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
         lastWasApply: false,
       ),
     );
-    final decision = _record(_Decision(targets));
+    final decision = _record(targets);
     final repository = ref.read(discoveryRepositoryProvider);
     _queue.enqueue(() async {
       for (var index = 0; index < targets.length; index++) {
@@ -277,8 +280,8 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
   }
 
   /// 새 결정을 장부 끝에 적는다. 앞에서 실패한 결정은 새 결정이 뒤에 오면 더는 "마지막 결정"이 아니다.
-  _Decision _record(_Decision decision) {
-    _decisionCount++;
+  _Decision _record(List<DiscoveryTarget> targets, {bool apply = false}) {
+    final decision = _Decision(targets, ++_decisionCount, apply: apply);
     _decisions
       ..removeWhere((d) => d.failed)
       ..add(decision);
@@ -373,26 +376,29 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
       if (!ref.mounted) return UndoResult.failed;
       // 실패한 결정은 서버에 없다. 서버를 부르면 그 앞 결정이 지워진다.
       if (decision != null && decision.failed) return UndoResult.undone;
-      // 짝의 둘째만 실패했으면 장부가 첫째 하나로 줄어 있다(큐에서 저장이 끝난 뒤라 지금 읽는다).
-      final pair = decision != null && decision.targets.length == 2
-          ? decision.targets
-          : null;
-      return _undoOnServer(pair, () => _decisionCount != countAtPress);
+      return _undoOnServer(decision, () => _decisionCount != countAtPress);
     });
   }
 
-  /// [decidedSince]가 true이면 되돌리기를 누른 뒤에 새 결정이 있었다. 그때는 카드만 되살리고 그 결정이 정한
-  /// `lastWasApply`(뒤의 지원이 끈 되돌리기)와 알림은 건드리지 않는다.
+  /// [decision]은 누른 때의 마지막 결정이다(장부가 비었으면 null). [decidedSince]가 true이면 되돌리기를
+  /// 누른 뒤에 새 결정이 있었다. 그때는 카드만 되살리고 그 결정이 정한 `lastWasApply`(뒤의 지원이 끈
+  /// 되돌리기)와 알림은 건드리지 않는다.
   Future<UndoResult> _undoOnServer(
-    List<DiscoveryTarget>? pair,
+    _Decision? decision,
     bool Function() decidedSince,
   ) async {
     final current = state.value;
     if (current == null) return UndoResult.failed;
+    // 짝의 둘째만 실패했으면 장부가 첫째 하나로 줄어 있다(큐에서 저장이 끝난 뒤라 지금 읽는다).
+    final pair = decision != null && decision.targets.length == 2
+        ? decision.targets
+        : null;
     final DiscoveryTarget? target;
     try {
       target = await ref.read(discoveryRepositoryProvider).undoLast();
     } catch (_) {
+      // 서버에는 그 결정이 그대로 있다. 장부에서도 지우지 않아야 다음 되돌리기가 같은 결정을 노린다.
+      if (decision != null) _returnToLedger(decision);
       return UndoResult.failed;
     }
     if (!ref.mounted) return UndoResult.undone;
@@ -408,7 +414,14 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
           restored = {target, second};
         }
       } catch (_) {
-        // 첫 가게는 이미 서버에서 되돌렸다. 그 가게만 되살린다.
+        // 첫 가게는 이미 서버에서 되돌렸다. 그 가게만 되살리고, 서버에 남은 다른 가게는 한 장 결정으로
+        // 장부에 다시 넣어 다음 되돌리기가 그 가게를 되살리게 한다(짝이 다시 모인다).
+        _returnToLedger(
+          _Decision([
+            for (final t in pair)
+              if (t != target) t,
+          ], decision!.order),
+        );
       }
       if (!ref.mounted) return UndoResult.undone;
       latest = state.value ?? current;
@@ -443,6 +456,14 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
       return UndoResult.failed;
     }
     return UndoResult.undone;
+  }
+
+  /// 서버가 되돌리지 못한 [decision]을 장부의 제자리, 곧 되돌리기를 누른 뒤에 한 결정들 앞에 다시 넣는다.
+  void _returnToLedger(_Decision decision) {
+    final index = _decisions.indexWhere((d) => d.order > decision.order);
+    _decisions.insert(index < 0 ? _decisions.length : index, decision);
+    // 저장에 실패한 결정은 마지막일 때만 남는다(F9). 다시 넣은 결정보다 앞선 실패는 더는 마지막이 아니다.
+    _decisions.removeWhere((d) => d.failed && d.order < decision.order);
   }
 
   /// 되돌린 뒤의 상태. 되돌리기를 누른 뒤 새 결정이 없었을 때만 알림을 닫고 되돌리기를 다시 켠다.

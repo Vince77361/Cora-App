@@ -220,6 +220,72 @@ void main() {
     expect(o.remaining, ['c1', 'c2', 'c3']);
   });
 
+  test('keeps the ledger entry when the server undo fails', () async {
+    final repo = _three();
+    final o = await _open(repo);
+
+    // c1의 저장은 되돌리기를 누른 뒤 실패하고, c2는 저장된다. 되돌리기는 c2를 노린다.
+    o.vm.decide(o.state.remaining.first, SwipeOutcome.pass);
+    o.vm.decide(o.state.remaining.first, SwipeOutcome.pass);
+    repo.failUndo = true;
+    final undo = o.vm.undoLast();
+    await pumpEventQueue();
+    repo.heldDecides[0].completeError(const StoreDiscoverFailure());
+    await pumpEventQueue();
+    repo.heldDecides[1].complete();
+
+    // 서버 되돌리기가 네트워크에서 실패했다. 서버에는 c2가 그대로 있고 덱도 그대로다.
+    expect(await undo, UndoResult.failed);
+    expect(o.remaining, ['c1', 'c3']);
+    expect(repo.decisions.map((d) => d.creatorId), ['c2']);
+
+    // 다음 되돌리기는 여전히 c2를 노려 서버로 간다(실패한 c1을 꺼내 아무 일도 안 하지 않는다).
+    repo.failUndo = false;
+    expect(await o.vm.undoLast(), UndoResult.undone);
+    expect(repo.undoCalls, 2);
+    expect(repo.decisions, isEmpty);
+    expect(o.remaining, ['c2', 'c1', 'c3']);
+  });
+
+  test('keeps the toast of a decision made while an undo waited', () async {
+    final repo = _three();
+    final o = await _open(repo);
+
+    o.vm.decide(o.state.remaining.first, SwipeOutcome.pass);
+    final undo = o.vm.undoLast();
+    // 되돌리기가 큐에서 c1 저장을 기다리는 사이 다음 카드를 저장한다.
+    o.vm.decide(o.state.remaining.first, SwipeOutcome.hold);
+    final holdToast = o.state.toast!;
+    expect(holdToast.kind, DiscoveryToastKind.hold);
+    await pumpEventQueue();
+    repo.heldDecides.single.complete();
+
+    expect(await undo, UndoResult.undone);
+    expect(o.remaining, ['c1', 'c3']);
+    // 늦게 끝난 되돌리기가 그 사이 결정의 알림을 닫지 않는다.
+    expect(o.state.toast?.serial, holdToast.serial);
+    await pumpEventQueue();
+    repo.heldDecides[1].complete();
+    await pumpEventQueue();
+    expect(repo.decisions.map((d) => d.creatorId), ['c2']);
+  });
+
+  test(
+    'clears the toast when nothing was decided while the undo waited',
+    () async {
+      final repo = _three();
+      final o = await _open(repo);
+
+      o.vm.decide(o.state.remaining.first, SwipeOutcome.pass);
+      final undo = o.vm.undoLast();
+      await pumpEventQueue();
+      repo.heldDecides.single.complete();
+
+      expect(await undo, UndoResult.undone);
+      expect(o.state.toast, isNull);
+    },
+  );
+
   test(
     'refreshes the saved count after the save succeeds, not before',
     () async {

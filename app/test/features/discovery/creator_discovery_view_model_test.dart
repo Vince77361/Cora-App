@@ -160,6 +160,36 @@ void main() {
     });
 
     test(
+      'keeps the other store of a pair in the ledger when its undo fails',
+      () async {
+        final s = _setup([
+          for (final id in ['s1', 's2', 's3', 's4']) discoveryStore(id),
+        ]);
+        await s.container.read(creatorDiscoveryViewModelProvider.future);
+        s.vm.passPair(_pairOf(_state(s.container)));
+        s.vm.passPair(_pairOf(_state(s.container)));
+        await pumpEventQueue();
+        // 뒤 짝(s3, s4)의 첫 서버 되돌리기는 s4를 돌려받고, 둘째(s3)는 네트워크에서 실패한다.
+        s.repo.failUndoOnCalls.add(2);
+
+        expect(await s.vm.undoLast(), UndoResult.undone);
+        expect(_state(s.container).done, {_s1, _s2, _s3});
+
+        // 서버에 남은 s3은 장부에도 남아 다음 되돌리기가 되살린다.
+        expect(await s.vm.undoLast(), UndoResult.undone);
+        expect(_state(s.container).done, {_s1, _s2});
+
+        // 앞 짝은 여전히 한 줄이라 두 가게가 함께 돌아온다.
+        expect(await s.vm.undoLast(), UndoResult.undone);
+        expect(s.repo.undoCalls, 5);
+        expect(s.repo.decisions, isEmpty);
+        final state = _state(s.container);
+        expect(state.done, isEmpty);
+        expect(state.deckItems.first, isA<StorePair>());
+      },
+    );
+
+    test(
       'a plain pass of a single card still undoes with one server undo',
       () async {
         final s = _setup([discoveryStore('s1')]);
@@ -510,6 +540,34 @@ void main() {
         expect(_state(s.container).done, isEmpty);
       },
     );
+
+    test('keeps the ledger entry when the server undo fails', () async {
+      final s = _setup(three());
+      s.repo.holdDecides = true;
+      await s.container.read(creatorDiscoveryViewModelProvider.future);
+
+      // s1의 저장은 되돌리기를 누른 뒤 실패하고, s3은 저장된다. 되돌리기는 s3을 노린다.
+      s.vm.decide(_card(s.container, _s1), SwipeOutcome.pass);
+      s.vm.decide(_card(s.container, _s3), SwipeOutcome.pass);
+      s.repo.failUndo = true;
+      final undo = s.vm.undoLast();
+      await pumpEventQueue();
+      s.repo.heldDecides[0].completeError(const DiscoveryFailure());
+      await pumpEventQueue();
+      s.repo.heldDecides[1].complete();
+
+      // 서버 되돌리기가 네트워크에서 실패했다. 서버에는 s3이 그대로 있고 덱도 그대로다.
+      expect(await undo, UndoResult.failed);
+      expect(_state(s.container).done, {_s3});
+      expect(s.repo.decisions.map((d) => d.target), [_s3]);
+
+      // 다음 되돌리기는 여전히 s3을 노려 서버로 간다(실패한 s1을 꺼내 아무 일도 안 하지 않는다).
+      s.repo.failUndo = false;
+      expect(await s.vm.undoLast(), UndoResult.undone);
+      expect(s.repo.undoCalls, 2);
+      expect(s.repo.decisions, isEmpty);
+      expect(_state(s.container).done, isEmpty);
+    });
 
     test(
       'finishes a pending save quietly after the screen is closed',

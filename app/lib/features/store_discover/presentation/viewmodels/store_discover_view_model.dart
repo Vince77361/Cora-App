@@ -96,9 +96,12 @@ class StoreDiscoverState {
 
 /// 이 세션에서 한 결정 하나. 저장이 실패하면 [failed]가 켜진다.
 class _Decision {
-  _Decision(this.creatorId);
+  _Decision(this.creatorId, this.order);
 
   final String creatorId;
+
+  /// 결정한 차례. 서버 되돌리기가 실패해 장부에 다시 넣을 때 제자리(누른 뒤의 결정들 앞)를 찾는다.
+  final int order;
   bool failed = false;
 }
 
@@ -112,6 +115,10 @@ class StoreDiscoverViewModel extends AsyncNotifier<StoreDiscoverState> {
   /// (그 결정은 서버에 없어서, 되돌리기가 그것을 건너뛰고 서버를 부르면 그 앞 결정이 지워진다. F9).
   /// 되돌리기 한 번이 그 실패한 결정을 가져가면 다음 되돌리기는 평소대로 서버로 간다.
   final _decisions = <_Decision>[];
+
+  /// 결정할 때마다 오른다. 되돌리기는 큐에서 늦게 끝나므로, 누른 뒤에 새 결정이 있었으면 그 결정의 알림을
+  /// 닫지 않으려고 센다(08의 `decidedSince`와 같다).
+  int _decisionCount = 0;
 
   @override
   Future<StoreDiscoverState> build() async {
@@ -140,7 +147,7 @@ class StoreDiscoverViewModel extends AsyncNotifier<StoreDiscoverState> {
 
     // 앞에서 실패한 결정은 새 결정이 뒤에 오면 더는 "마지막 결정"이 아니다.
     _decisions.removeWhere((d) => d.failed);
-    final decision = _Decision(card.creatorId);
+    final decision = _Decision(card.creatorId, ++_decisionCount);
     _decisions.add(decision);
 
     final repository = ref.read(storeDiscoverRepositoryProvider);
@@ -189,22 +196,30 @@ class StoreDiscoverViewModel extends AsyncNotifier<StoreDiscoverState> {
     if (state.value == null) return Future.value(UndoResult.failed);
     // 누른 때의 마지막 결정이 이 되돌리기의 대상이다. 다음 되돌리기는 그 앞 결정을 본다.
     final target = _decisions.isEmpty ? null : _decisions.removeLast();
+    final countAtPress = _decisionCount;
     return _queue.run(() async {
       // 앞의 저장을 기다리는 사이 화면을 떠났으면 서버에 보내지 않는다(되돌린 카드를 보여 줄 곳이 없다).
       if (!ref.mounted) return UndoResult.failed;
       // 실패한 결정은 서버에 없다. 서버를 부르면 그 앞 결정이 지워진다.
       if (target != null && target.failed) return UndoResult.undone;
-      return _undoOnServer();
+      return _undoOnServer(target, () => _decisionCount != countAtPress);
     });
   }
 
-  Future<UndoResult> _undoOnServer() async {
+  /// [decidedSince]가 true이면 되돌리기를 누른 뒤에 새 결정이 있었다. 그때는 카드만 되살리고 그 결정의
+  /// 알림은 닫지 않는다.
+  Future<UndoResult> _undoOnServer(
+    _Decision? target,
+    bool Function() decidedSince,
+  ) async {
     final current = state.value;
     if (current == null) return UndoResult.failed;
     final String? creatorId;
     try {
       creatorId = await ref.read(storeDiscoverRepositoryProvider).undoLast();
     } catch (_) {
+      // 서버에는 그 결정이 그대로 있다. 장부에서도 지우지 않아야 다음 되돌리기가 같은 결정을 노린다.
+      if (target != null) _returnToLedger(target);
       return UndoResult.failed;
     }
     if (!ref.mounted) return UndoResult.undone;
@@ -213,7 +228,10 @@ class StoreDiscoverViewModel extends AsyncNotifier<StoreDiscoverState> {
     ref.invalidate(storeSavedPeopleProvider);
     final latest = state.value ?? current;
     if (latest.done.contains(creatorId)) {
-      state = AsyncData(latest.putBack(creatorId).copyWith(clearToast: true));
+      final restored = latest.putBack(creatorId);
+      state = AsyncData(
+        decidedSince() ? restored : restored.copyWith(clearToast: true),
+      );
       return UndoResult.undone;
     }
     // 이 세션에서 결정하지 않은 카드(앱을 다시 켠 뒤의 되돌리기)면 오늘 목록을 새로 읽는다.
@@ -229,6 +247,14 @@ class StoreDiscoverViewModel extends AsyncNotifier<StoreDiscoverState> {
       return UndoResult.failed;
     }
     return UndoResult.undone;
+  }
+
+  /// 서버가 되돌리지 못한 [decision]을 장부의 제자리, 곧 되돌리기를 누른 뒤에 한 결정들 앞에 다시 넣는다.
+  void _returnToLedger(_Decision decision) {
+    final index = _decisions.indexWhere((d) => d.order > decision.order);
+    _decisions.insert(index < 0 ? _decisions.length : index, decision);
+    // 저장에 실패한 결정은 마지막일 때만 남는다(F9). 다시 넣은 결정보다 앞선 실패는 더는 마지막이 아니다.
+    _decisions.removeWhere((d) => d.failed && d.order < decision.order);
   }
 
   /// 안내 문구를 띄운다(되돌릴 수 없음, 저장 실패).

@@ -41,6 +41,9 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   final calls = <String>[];
   bool failUndo = false;
 
+  /// 이 차례(1부터)의 [undoLast] 호출만 실패한다(짝의 둘째 되돌리기만 실패하는 경우를 보려고).
+  final failUndoOnCalls = <int>{};
+
   /// 이 대상에 관심을 보내면 서로 관심이 된다(협업 id는 `collab-<대상>`).
   final matchOn = <String>{};
 
@@ -100,7 +103,9 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   Future<DiscoveryTarget?> undoLast() async {
     calls.add('undoLast');
     undoCalls++;
-    if (failUndo) throw const DiscoveryFailure();
+    if (failUndo || failUndoOnCalls.contains(undoCalls)) {
+      throw const DiscoveryFailure();
+    }
     if (nothingToUndo || decisions.isEmpty) return null;
     return decisions.removeLast().target;
   }
