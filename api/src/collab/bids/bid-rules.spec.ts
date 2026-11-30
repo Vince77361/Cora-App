@@ -69,6 +69,10 @@ describe('expectedViews', () => {
     });
   });
 
+  it('returns null when the creator has zero followers and no history', () => {
+    expect(expectedViews({ settledViews: [], followers: 0 })).toBeNull();
+  });
+
   it('returns null with neither history nor followers', () => {
     expect(expectedViews({ settledViews: [], followers: null })).toBeNull();
   });

@@ -60,7 +60,8 @@ export function expectedViews(input: {
       estimated: false,
     };
   }
-  if (followers !== null) {
+  // 팔로워 0명은 0~0 범위가 아니라 기록 없음으로 본다(조율 결정): 0회 예상은 정보가 아니다.
+  if (followers !== null && followers > 0) {
     return {
       min: Math.floor(followers * 0.4),
       max: Math.ceil(followers * 0.6),
