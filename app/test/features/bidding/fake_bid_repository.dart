@@ -130,6 +130,9 @@ class FakeBidRepository implements BidRepository {
   bool failResults = false;
   int fetchResultsCalls = 0;
 
+  /// 설정하면 [setBudget]이 이 Future가 끝날 때까지 기다린다(저장 중에 화면을 떠나는 경우를 보려고).
+  Completer<void>? setBudgetGate;
+
   /// 설정하면 [place]가 이 Future가 끝날 때까지 기다린다(서버 응답을 기다리는 동안을 보려고).
   Completer<void>? placeGate;
 
@@ -144,6 +147,7 @@ class FakeBidRepository implements BidRepository {
 
   @override
   Future<BidBudget> setBudget(int amount) async {
+    if (setBudgetGate != null) await setBudgetGate!.future;
     if (setBudgetError != null) throw BidFailure(message: setBudgetError);
     budgetSets.add(amount);
     budget = BidBudget(

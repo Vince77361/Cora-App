@@ -19,7 +19,8 @@ class BidBudgetViewModel extends AsyncNotifier<BidBudget> {
   /// 이번 주 예산을 [amount]원으로 정한다. 실패하면 [BidFailure]를 그대로 던지고 지금 값은 둔다(화면이 문구를 보인다).
   Future<BidBudget> save(int amount) async {
     final saved = await _repo.setBudget(amount);
-    state = AsyncData(saved);
+    // 저장을 기다리는 동안 화면을 떠나 버려졌으면 서버 저장은 끝난 일이라 state만 건드리지 않는다.
+    if (ref.mounted) state = AsyncData(saved);
     return saved;
   }
 }
