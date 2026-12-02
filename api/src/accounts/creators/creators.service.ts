@@ -207,6 +207,7 @@ export class CreatorsService {
       nationwide: row.nationwide,
       regionSido: row.regionSido,
       regionSigungu: row.regionSigungu,
+      customTags: row.customTags,
       bio: row.bio,
       blogUrl: blogUrlOf(row.naverBlogId),
       posts: card.posts,
@@ -272,6 +273,7 @@ export class CreatorsService {
         photoUrl:
           posts[0]?.photoUrl ??
           (row.photoPath ? this.storage.publicUrl(row.photoPath) : null),
+        customTags: row.customTags,
         posts,
         joinedAt: row.joinedAt,
       };

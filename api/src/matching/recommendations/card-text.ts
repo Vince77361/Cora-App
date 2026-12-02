@@ -5,23 +5,6 @@ import { INDUSTRY_LABELS } from '../../core/common/industry';
 
 const HEADLINE_MAX = 40;
 
-// 크리에이터 카드의 꼬리표. 얼굴 → 대본 → 솔직후기 → 분야의 첫 이름 순서다.
-// 계정·설정 계획(E6 프로필 수정)이 순서와 분야 표시를 캔버스대로 바꾸고 자유 꼬리표를 앞에 붙인다.
-export function principleTags(p: {
-  faceOk: boolean;
-  scriptOk: boolean;
-  honestReview: boolean;
-  fields: IndustryCategory[];
-}): string[] {
-  const tags: string[] = [];
-  if (!p.faceOk) tags.push('얼굴출연없음');
-  if (!p.scriptOk) tags.push('대본낭독없음');
-  if (p.honestReview) tags.push('솔직후기');
-  const field = p.fields[0];
-  if (field !== undefined) tags.push(INDUSTRY_LABELS[field]);
-  return tags;
-}
-
 // 가게 소개의 첫 문장을 40자까지. 소개가 없으면 모집 한 줄, 그것도 없으면 업종 이름을 쓴다.
 export function storeHeadline(store: {
   intro: string | null;

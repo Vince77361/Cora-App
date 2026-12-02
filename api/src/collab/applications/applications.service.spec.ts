@@ -335,6 +335,7 @@ class FakeCreatorsService extends CreatorsService {
         instagramHandle: null,
         headline: card.headline,
         photoUrl: null,
+        customTags: [],
         posts: Array.from({ length: card.posts }, (_, i) => ({
           id: `${userId}-${i}`,
           position: i + 1,

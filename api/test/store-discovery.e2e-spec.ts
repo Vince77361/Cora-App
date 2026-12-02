@@ -91,6 +91,7 @@ describe('store discovery (전체 둘러보기)', () => {
       blocked?: IndustryCategory[];
       principles?: boolean;
       post?: boolean;
+      customTags?: string[];
     } = {},
   ): Promise<string> {
     const userId = randomUUID();
@@ -109,6 +110,7 @@ describe('store discovery (전체 둘러보기)', () => {
         contentFocus: '맛집 릴스',
         regionSido: o.sido ?? SEOUL,
         regionSigungu: o.sigungu ?? '성동구',
+        customTags: o.customTags ?? [],
       },
     });
     if (o.post !== false) {
@@ -172,6 +174,22 @@ describe('store discovery (전체 둘러보기)', () => {
       .get('/recommendations/store-creators')
       .set(authB)
       .expect(403);
+  });
+
+  it('shows custom tags before principle tags on store cards', async () => {
+    await makeStore();
+    await seedCreator('꼬리표 있는 사람', {
+      customTags: ['데일리룩', '브이로그'],
+    });
+
+    const list = await deck();
+
+    expect(list.cards[0].tags).toEqual([
+      '데일리룩',
+      '브이로그',
+      '얼굴출연없음',
+      '솔직후기',
+    ]);
   });
 
   it('lists applicants first, then the same district, then the same province, with the card fields', async () => {

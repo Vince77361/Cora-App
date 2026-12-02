@@ -76,6 +76,9 @@ class FakeCreatorsRepository extends CreatorsRepository {
       // 옛 카드 열은 저장 요청이 건드리지 않는다.
       cardHeadline: before?.cardHeadline ?? null,
       cardPhotoPath: before?.cardPhotoPath ?? null,
+      // 꼬리표와 작업 재개일은 프로필 저장 요청이 건드리지 않는다.
+      customTags: before?.customTags ?? [],
+      availableFrom: before?.availableFrom ?? null,
       // 본인 확인 열은 저장 요청이 지우라고 할 때(data에 null로 올 때)만 바뀐다.
       naverBlogVerifyCode: before?.naverBlogVerifyCode ?? null,
       naverBlogVerifiedAt: before?.naverBlogVerifiedAt ?? null,

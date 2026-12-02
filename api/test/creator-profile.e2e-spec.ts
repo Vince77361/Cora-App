@@ -87,6 +87,7 @@ describe('creator public profile (사장님이 보는 프로필)', () => {
       bio?: string | null;
       naverBlogId?: string | null;
       followers?: number;
+      customTags?: string[];
     } = {},
   ): Promise<string> {
     const userId = randomUUID();
@@ -102,6 +103,7 @@ describe('creator public profile (사장님이 보는 프로필)', () => {
         regionSigungu: o.nationwide ? null : '성동구',
         bio: o.bio === undefined ? '성수동 맛집을 찍어요.' : o.bio,
         naverBlogId: o.naverBlogId === undefined ? 'moca_blog' : o.naverBlogId,
+        customTags: o.customTags ?? [],
       },
     });
     for (let position = 1; position <= (o.posts ?? 2); position += 1) {
@@ -182,6 +184,19 @@ describe('creator public profile (사장님이 보는 프로필)', () => {
     const body = res.body as Profile;
     expect(body.photoUrl).toBeNull();
     expect(body.posts.map((p) => p.position)).toEqual([1, 2]);
+  });
+
+  it('shows the same tags on the public creator profile', async () => {
+    await makeStore();
+    const creator = await seedCreator({ customTags: ['데일리룩'] });
+
+    const res = await open(creator).expect(200);
+
+    expect((res.body as Profile).tags).toEqual([
+      '데일리룩',
+      '얼굴출연없음',
+      '솔직후기',
+    ]);
   });
 
   it('has no performance fields in the response', async () => {

@@ -5,8 +5,8 @@ import { PrinciplesService } from '../../accounts/principles/principles.service'
 import { StoresService } from '../../accounts/stores/stores.service';
 import { UsersService } from '../../accounts/users/users.service';
 import { VisibilityService } from '../../accounts/visibility/visibility.service';
+import { creatorTags } from '../../core/common/creator-tags';
 import { CreatorPublicProfileModel } from './dto/card-details.model';
-import { principleTags } from './card-text';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -44,7 +44,7 @@ export class CardDetailsService {
       ? await this.creators.getPublicProfile(creatorId)
       : null;
     if (!source) throw this.notFound('크리에이터');
-    // 꼬리표는 카드와 같은 함수(principleTags)로 만든다. 사장님에게는 협업 원칙이 없어도 프로필이 열리고 꼬리표만 빈다.
+    // 꼬리표는 카드와 같은 함수(creatorTags)로 만든다. 크리에이터에게 협업 원칙이 없어도 프로필이 열리고 원칙 꼬리표만 빈다.
     const principles = await this.principles.find(creatorId);
     return {
       creatorId: source.userId,
@@ -56,7 +56,7 @@ export class CardDetailsService {
       nationwide: source.nationwide,
       regionSido: source.regionSido,
       regionSigungu: source.regionSigungu,
-      tags: principles ? principleTags(principles) : [],
+      tags: creatorTags(source.customTags, principles),
       bio: source.bio,
       blogUrl: source.blogUrl,
       posts: source.posts,

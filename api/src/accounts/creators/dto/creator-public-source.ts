@@ -12,6 +12,8 @@ export interface CreatorPublicSource {
   nationwide: boolean;
   regionSido: string | null;
   regionSigungu: string | null;
+  // 크리에이터가 직접 단 꼬리표(최대 3개). 공개 프로필의 꼬리표에서 원칙 꼬리표 앞에 나온다.
+  customTags: string[];
   bio: string | null;
   // 서버가 블로그 아이디로 만든 주소(https://m.blog.naver.com/{아이디}). 아이디가 없으면 null.
   blogUrl: string | null;

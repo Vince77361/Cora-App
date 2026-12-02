@@ -40,6 +40,7 @@ function source(over: Partial<CreatorPublicSource> = {}): CreatorPublicSource {
     nationwide: false,
     regionSido: '서울특별시',
     regionSigungu: '성동구',
+    customTags: [],
     bio: '성수동 맛집을 찍어요.',
     blogUrl: 'https://m.blog.naver.com/moca_blog',
     posts: [post(1), post(2), post(3)],
@@ -114,11 +115,35 @@ describe('CardDetailsService.getCreatorProfile', () => {
       nationwide: false,
       regionSido: '서울특별시',
       regionSigungu: '성동구',
-      tags: ['얼굴출연없음', '솔직후기', '맛집·카페'],
+      tags: ['맛집', '얼굴출연없음', '솔직후기'],
       bio: '성수동 맛집을 찍어요.',
       blogUrl: 'https://m.blog.naver.com/moca_blog',
       posts: [post(1), post(2), post(3)],
     });
+  });
+
+  it('puts custom tags before principle tags on the profile', async () => {
+    const w = world();
+    w.profiles.set(CREATOR, source({ customTags: ['데일리룩'] }));
+
+    const profile = await w.service.getCreatorProfile(OWNER, CREATOR);
+
+    expect(profile.tags).toEqual([
+      '데일리룩',
+      '맛집',
+      '얼굴출연없음',
+      '솔직후기',
+    ]);
+  });
+
+  it('shows only custom tags when the creator has no principles', async () => {
+    const w = world();
+    w.profiles.set(CREATOR, source({ customTags: ['데일리룩'] }));
+    w.principles.clear();
+
+    const profile = await w.service.getCreatorProfile(OWNER, CREATOR);
+
+    expect(profile.tags).toEqual(['데일리룩']);
   });
 
   it('has no performance fields in the response', async () => {

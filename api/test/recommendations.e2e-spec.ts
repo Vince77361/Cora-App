@@ -88,6 +88,7 @@ describe('recommendations', () => {
       principles?: Partial<typeof PRINCIPLES> | null;
       deleted?: boolean;
       handle?: string;
+      customTags?: string[];
     } = {},
   ): Promise<string> {
     const userId = randomUUID();
@@ -105,6 +106,7 @@ describe('recommendations', () => {
         userId,
         displayName: name,
         instagramHandle: o.handle ?? `${name}_ig`,
+        customTags: o.customTags ?? [],
         ...REGION,
       },
     });
@@ -559,6 +561,19 @@ describe('recommendations', () => {
       expect(body.total).toBe(2);
       // 최근 가입 순.
       expect(body.cards.map((c) => c.creatorId)).toEqual([newer, older]);
+    });
+
+    it('shows custom tags before principle tags on preview cards', async () => {
+      await seedCreator('tagged', {
+        customTags: ['데일리룩'],
+        principles: { faceOk: false },
+      });
+      expect((await preview()).cards[0].tags).toEqual([
+        '데일리룩',
+        '액세서리',
+        '얼굴출연없음',
+        '솔직후기',
+      ]);
     });
 
     it('leaves creators with any blocked industry out of the preview', async () => {

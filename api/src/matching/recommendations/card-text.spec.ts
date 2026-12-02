@@ -1,34 +1,4 @@
-import { principleTags, storeHeadline, storeRewardLine } from './card-text';
-
-describe('principleTags', () => {
-  const base = {
-    faceOk: true,
-    scriptOk: true,
-    honestReview: false,
-    fields: ['ACCESSORY' as const, 'BEAUTY' as const],
-  };
-
-  it('shows only the first field name when nothing else stands out', () => {
-    expect(principleTags(base)).toEqual(['액세서리·주얼리']);
-  });
-
-  it('puts face, script and honest review before the field in that order', () => {
-    expect(
-      principleTags({
-        ...base,
-        faceOk: false,
-        scriptOk: false,
-        honestReview: true,
-      }),
-    ).toEqual(['얼굴출연없음', '대본낭독없음', '솔직후기', '액세서리·주얼리']);
-  });
-
-  it('leaves out the field when the list is empty', () => {
-    expect(principleTags({ ...base, fields: [], faceOk: false })).toEqual([
-      '얼굴출연없음',
-    ]);
-  });
-});
+import { storeHeadline, storeRewardLine } from './card-text';
 
 describe('storeHeadline', () => {
   const store = {

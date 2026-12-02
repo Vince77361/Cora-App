@@ -3,6 +3,7 @@ import { Store, UserRole } from '@prisma/client';
 import { ApplicationsService } from '../../collab/applications/applications.service';
 import { CollaborationsRepository } from '../../collab/collaborations/collaborations.repository';
 import { Clock } from '../../core/common/clock';
+import { creatorTags } from '../../core/common/creator-tags';
 import { AppError } from '../../core/common/errors/app-error';
 import { kstDateString, startOfKstDay } from '../../core/common/kst';
 import { regionTier } from '../../core/common/regions';
@@ -15,7 +16,7 @@ import { StoresService } from '../../accounts/stores/stores.service';
 import { UsersService } from '../../accounts/users/users.service';
 import { VisibilityService } from '../../accounts/visibility/visibility.service';
 import { toStoreCreatorCard } from './card-models';
-import { principleTags, storeHeadline, storeRewardLine } from './card-text';
+import { storeHeadline, storeRewardLine } from './card-text';
 import {
   DAILY_CARD_COUNT,
   decidedTargetIds,
@@ -360,6 +361,6 @@ function toPreviewCard(
     headline: source.headline,
     photoUrl: source.photoUrl,
     feeBand: p.feeBand,
-    tags: principleTags(p),
+    tags: creatorTags(source.customTags, p),
   };
 }

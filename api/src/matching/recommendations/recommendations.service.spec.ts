@@ -122,6 +122,7 @@ function creator(
     nationwide?: boolean;
     posts?: boolean;
     principles?: boolean;
+    customTags?: string[];
   } = {},
 ): string {
   seq += 1;
@@ -133,6 +134,7 @@ function creator(
     instagramHandle: null,
     headline: posts[0]?.caption ?? null,
     photoUrl: posts[0]?.photoUrl ?? null,
+    customTags: over.customTags ?? [],
     posts,
     joinedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, seq)),
   });
@@ -297,6 +299,20 @@ describe('RecommendationsService.listStoreCreators', () => {
     });
     expect(card.posts).toHaveLength(1);
     expect(card.tags).toEqual(['얼굴출연없음', '솔직후기']);
+  });
+
+  it('puts custom tags before principle tags on each card', async () => {
+    const world = buildWorld();
+    creator(world, { customTags: ['데일리룩', '브이로그'] });
+
+    const [card] = (await world.service.listStoreCreators(OWNER)).cards;
+
+    expect(card.tags).toEqual([
+      '데일리룩',
+      '브이로그',
+      '얼굴출연없음',
+      '솔직후기',
+    ]);
   });
 
   it('hides creators who avoid the store industry', async () => {
