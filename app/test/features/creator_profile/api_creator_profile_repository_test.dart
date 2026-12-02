@@ -74,6 +74,10 @@ Map<String, Object?> _profile({
   'instagramHandle': null,
   'cardHeadline': headline,
   'cardPhotoUrl': cardPhotoUrl,
+  'customTags': <String>[],
+  'principleTags': <String>[],
+  'availableFrom': null,
+  'feeBand': null,
 };
 
 ApiCreatorProfileRepository _repo(FakeHttpClient fake) =>
