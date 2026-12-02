@@ -49,17 +49,38 @@ describe('bidWeek', () => {
 describe('expectedViews', () => {
   it('ranges expected views 25 percent around the settled average', () => {
     expect(
-      expectedViews({ settledViews: [9000, 10200], followers: 2100 }),
+      expectedViews({ settledViews: [9000, 10200, 9600], followers: 2100 }),
     ).toEqual({ min: 7200, max: 12000, estimated: false });
   });
 
   it('floors the minimum and ceils the maximum of a fractional average', () => {
     // 평균 3.5 → 2.625 ~ 4.375
-    expect(expectedViews({ settledViews: [3, 4], followers: null })).toEqual({
+    expect(
+      expectedViews({ settledViews: [3, 4, 3, 4], followers: null }),
+    ).toEqual({
       min: 2,
       max: 5,
       estimated: false,
     });
+  });
+
+  it('falls back to the follower estimate with two settlements and uses the average at three', () => {
+    const followers = { min: 840, max: 1260, estimated: true };
+    expect(expectedViews({ settledViews: [4000], followers: 2100 })).toEqual(
+      followers,
+    );
+    expect(
+      expectedViews({ settledViews: [4000, 8000], followers: 2100 }),
+    ).toEqual(followers);
+    expect(
+      expectedViews({ settledViews: [4000, 8000, 6000], followers: 2100 }),
+    ).toEqual({ min: 4500, max: 7500, estimated: false });
+  });
+
+  it('returns null with fewer than three settlements and no followers', () => {
+    expect(
+      expectedViews({ settledViews: [4000, 8000], followers: null }),
+    ).toBeNull();
   });
 
   it('estimates from followers when nothing was settled', () => {

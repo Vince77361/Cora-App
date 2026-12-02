@@ -44,14 +44,18 @@ export function bidWeek(now: Date): {
   };
 }
 
-// 정산된 조회수가 있으면 그 평균의 ±25%를, 없으면 팔로워의 0.4~0.6배를 추정으로 보여 준다(설계 4장).
+// 정산된 조회수가 3건 이상이면 그 평균의 ±25%를, 아니면 팔로워의 0.4~0.6배를 추정으로 보여 준다(설계 4장, B9).
 // 범위가 좁아 보이지 않게 아래는 내리고 위는 올린다.
+// 정산이 1~2건이면 범위의 가운데 값이 다른 광고주와 한 협업의 조회수를 거의 그대로 드러낸다. 공통 모델 14장이
+// 성과 숫자를 싣지 않는 이유(크리에이터 동의 규칙이 먼저)와 같아서, 평균이 협업 하나에 기대지 않을 3건부터만 쓴다.
+export const MIN_SETTLED_FOR_AVERAGE = 3;
+
 export function expectedViews(input: {
   settledViews: number[];
   followers: number | null;
 }): { min: number; max: number; estimated: boolean } | null {
   const { settledViews, followers } = input;
-  if (settledViews.length > 0) {
+  if (settledViews.length >= MIN_SETTLED_FOR_AVERAGE) {
     const average =
       settledViews.reduce((sum, v) => sum + v, 0) / settledViews.length;
     return {

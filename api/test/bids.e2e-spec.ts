@@ -515,10 +515,10 @@ describe('bids', () => {
     expect(list).not.toContain(ids[0]);
   });
 
-  it('fills expected views from settled views, else followers', async () => {
+  it('fills expected views from three or more settled views, else followers', async () => {
     const other = await seedOtherStore();
     const settled = await creator({ name: '정산 있음', followers: 100000 });
-    for (const finalViews of [4000, 8000, null]) {
+    for (const finalViews of [4000, 8000, 6000, null]) {
       await seedSettledViews(prisma, {
         storeId: other.id,
         ownerId: other.ownerId,
