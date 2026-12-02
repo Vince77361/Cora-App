@@ -12,6 +12,10 @@ abstract final class AppRoutes {
   /// 휴대폰 인증(E2). E1 위에 쌓이므로 뒤로 가면 E1이다.
   static const loginVerify = '/login/verify';
 
+  /// 설정의 휴대폰 번호 바꾸기(E2를 바꾸기 모드로 연다). 두 역할이 함께 쓰는 로그인 필요 경로라 역할 홈 밖에 있고,
+  /// 설정 위에 `push`로 열린다. 번호를 바꾸면 `true`를 돌려준다.
+  static const settingsPhone = '/settings/phone';
+
   /// 역할 선택(A1). 역할이 있어도 홈의 "역할 다시 고르기"로 다시 열 수 있다.
   static const role = '/role';
 

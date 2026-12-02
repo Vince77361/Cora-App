@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/domain/auth_session.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/phone_verify_page.dart';
+import '../../features/auth/presentation/viewmodels/phone_verify_view_model.dart';
 import '../../features/auth/presentation/viewmodels/auth_view_model.dart';
 import '../../features/bidding/presentation/pages/bid_budget_page.dart';
 import '../../features/bidding/presentation/pages/bid_deck_page.dart';
@@ -129,6 +130,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
         ],
+      ),
+      // 설정의 휴대폰 번호 바꾸기. 같은 E2 화면을 바꾸기 모드로 연다. 로그인한 사용자만 들어온다
+      // (로그아웃 상태면 리다이렉트가 로그인으로 보낸다).
+      GoRoute(
+        path: AppRoutes.settingsPhone,
+        pageBuilder: (context, state) => CoraTransitions.push(
+          const PhoneVerifyPage(mode: PhoneVerifyMode.changePhone),
+          key: state.pageKey,
+        ),
       ),
       GoRoute(
         path: AppRoutes.role,

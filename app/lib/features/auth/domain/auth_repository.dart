@@ -37,6 +37,21 @@ abstract class AuthRepository {
 
   Future<void> signInWithNaver();
 
+  /// 지금 로그인한 사용자의 휴대폰 번호(하이픈 없는 11자리 숫자). 로그인 수단이 휴대폰이 아니라
+  /// 번호가 없거나 로그아웃 상태면 null.
+  String? get currentPhone;
+
+  /// 새 번호 [phoneDigits]로 인증번호 문자를 보낸다. 지금 쓰는 번호와 같으면 던진다
+  /// (`AuthFailure.unknown('same_phone')`).
+  Future<void> requestPhoneChange(String phoneDigits);
+
+  /// 문자로 받은 인증번호를 확인하고 번호를 [phoneDigits]로 바꾼다. 틀리면
+  /// [AuthFailure.invalidCode]. 바뀐 뒤에도 로그인 상태는 그대로다.
+  Future<void> confirmPhoneChange({
+    required String phoneDigits,
+    required String code,
+  });
+
   /// 로그아웃. 이미 로그아웃 상태여도 던지지 않는다.
   Future<void> signOut();
 }

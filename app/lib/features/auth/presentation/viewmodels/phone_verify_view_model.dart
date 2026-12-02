@@ -9,13 +9,22 @@ import '../../domain/auth_repository_provider.dart';
 import '../auth_messages.dart';
 
 /// E2를 떠나면(뒤로 가기) 입력과 타이머를 함께 버리도록 autoDispose로 둔다.
-final phoneVerifyViewModelProvider =
-    AsyncNotifierProvider.autoDispose<PhoneVerifyViewModel, PhoneVerifyState>(
+final phoneVerifyViewModelProvider = AsyncNotifierProvider.autoDispose
+    .family<PhoneVerifyViewModel, PhoneVerifyState, PhoneVerifyMode>(
       PhoneVerifyViewModel.new,
     );
 
+/// E2를 무엇에 쓰는지. 화면과 문구는 같고 인증 뒤의 일이 다르다.
+enum PhoneVerifyMode {
+  /// 로그인. 성공하면 세션이 바뀌고 라우터가 화면을 옮긴다.
+  signIn,
+
+  /// 설정에서 휴대폰 번호 바꾸기. 성공하면 화면을 닫고 `true`를 돌려준다.
+  changePhone,
+}
+
 /// 캔버스에 없는 안내. 남은 시간 줄 자리에 잠깐 보인다.
-enum PhoneVerifyNotice { wrongCode, tryLater }
+enum PhoneVerifyNotice { wrongCode, tryLater, samePhone }
 
 /// E2 화면의 상태. 불변이다.
 @immutable
@@ -82,8 +91,13 @@ class PhoneVerifyState {
 ///
 /// 번호 11자리가 차면 자동으로 인증번호를 요청하고 3분 타이머를 시작한다. 인증번호 6자리가
 /// 차면 `확인`으로 로그인한다. 성공하면 세션이 바뀌고 라우터가 화면을 옮기므로 여기서
-/// 이동하지 않는다.
+/// 이동하지 않는다. 번호 바꾸기 모드는 로그인 대신 `requestPhoneChange`·`confirmPhoneChange`를
+/// 부르고, 성공은 [submit]이 `true`로 알려 화면이 닫는다.
 class PhoneVerifyViewModel extends AsyncNotifier<PhoneVerifyState> {
+  PhoneVerifyViewModel(this.mode);
+
+  final PhoneVerifyMode mode;
+
   /// 인증번호 유효 시간.
   static const codeLifetime = Duration(minutes: 3);
 
@@ -168,12 +182,16 @@ class PhoneVerifyViewModel extends AsyncNotifier<PhoneVerifyState> {
     _clearNotice();
     _emit(_current.copyWith(busy: true, clearNotice: true));
     try {
-      await ref.read(authRepositoryProvider).requestPhoneCode(phone);
-    } catch (_) {
+      final auth = ref.read(authRepositoryProvider);
+      await switch (mode) {
+        PhoneVerifyMode.signIn => auth.requestPhoneCode(phone),
+        PhoneVerifyMode.changePhone => auth.requestPhoneChange(phone),
+      };
+    } catch (error) {
       // 실패의 종류는 저장소가 디버그 로그로 남긴다. 번호나 인증번호는 어디에도 남기지 않는다.
       if (!ref.mounted) return;
       _emit(_current.copyWith(busy: false));
-      _showNotice(PhoneVerifyNotice.tryLater);
+      _showNotice(_failureNotice(error));
       return;
     }
     if (!ref.mounted) return;
@@ -190,20 +208,32 @@ class PhoneVerifyViewModel extends AsyncNotifier<PhoneVerifyState> {
     _startTicker();
   }
 
-  /// `확인`. 인증번호 6자리가 찼을 때만 한다.
-  Future<void> submit() async {
+  /// `확인`. 인증번호 6자리가 찼을 때만 한다. 성공하면 true.
+  ///
+  /// 로그인 모드의 성공은 세션이 바뀌고 라우터가 화면을 옮기므로 true를 받아도 화면이 할 일이
+  /// 없다. 번호 바꾸기 모드는 true를 받은 화면이 스스로 닫는다.
+  Future<bool> submit() async {
     final s = _current;
-    if (s.busy || !s.sent || !s.codeComplete) return;
+    if (s.busy || !s.sent || !s.codeComplete) return false;
     _clearNotice();
     _emit(s.copyWith(busy: true, clearNotice: true));
     try {
-      await ref
-          .read(authRepositoryProvider)
-          .verifyPhoneCode(phoneDigits: s.phone, code: s.code);
+      final auth = ref.read(authRepositoryProvider);
+      await switch (mode) {
+        PhoneVerifyMode.signIn => auth.verifyPhoneCode(
+          phoneDigits: s.phone,
+          code: s.code,
+        ),
+        PhoneVerifyMode.changePhone => auth.confirmPhoneChange(
+          phoneDigits: s.phone,
+          code: s.code,
+        ),
+      };
       // 성공하면 라우터가 이 화면을 치워 이 ViewModel이 먼저 사라질 수 있다.
       if (ref.mounted) _emit(_current.copyWith(busy: false));
+      return true;
     } catch (error) {
-      if (!ref.mounted) return;
+      if (!ref.mounted) return false;
       if (error is AuthFailure && error.kind == AuthFailureKind.invalidCode) {
         // 틀린 인증번호는 다시 쓸 수 없으므로 칸을 비운다.
         _emit(_current.copyWith(busy: false, code: ''));
@@ -211,10 +241,19 @@ class PhoneVerifyViewModel extends AsyncNotifier<PhoneVerifyState> {
       } else {
         // 네트워크 등은 입력을 그대로 두어 `확인`을 다시 누르면 된다.
         _emit(_current.copyWith(busy: false));
-        _showNotice(PhoneVerifyNotice.tryLater);
+        _showNotice(_failureNotice(error));
       }
+      return false;
     }
   }
+
+  // 번호 바꾸기에서 지금 쓰는 번호를 넣은 것만 따로 알리고, 나머지는 기존 안내다.
+  PhoneVerifyNotice _failureNotice(Object error) =>
+      mode == PhoneVerifyMode.changePhone &&
+          error is AuthFailure &&
+          error.code == 'same_phone'
+      ? PhoneVerifyNotice.samePhone
+      : PhoneVerifyNotice.tryLater;
 
   void _startTicker() {
     _ticker?.cancel();

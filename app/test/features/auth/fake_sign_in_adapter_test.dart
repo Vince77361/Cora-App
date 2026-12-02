@@ -1,6 +1,7 @@
 import 'package:cora/features/auth/data/fake_sign_in_adapter.dart';
 import 'package:cora/features/auth/domain/auth_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show User;
 
 void main() {
   late List<({String email, String password})> signIns;
@@ -135,5 +136,140 @@ void main() {
       );
     }
     expect(signIns, hasLength(3));
+  });
+
+  User userWithEmail(String? email, {String id = 'user-1'}) => User(
+    id: id,
+    appMetadata: const {},
+    userMetadata: const {},
+    aud: 'authenticated',
+    createdAt: '2026-12-02T00:00:00Z',
+    email: email,
+  );
+
+  Matcher failure(String code) => throwsA(
+    isA<AuthFailure>()
+        .having((e) => e.kind, 'kind', AuthFailureKind.unknown)
+        .having((e) => e.code, 'code', code),
+  );
+
+  group('phone change', () {
+    test('fake adapter reads the phone from the dev account email', () {
+      final user = userWithEmail('phone-01000000003@example.com');
+
+      expect(adapter.phoneOf(user), '01000000003');
+    });
+
+    test('kakao and naver dev accounts have no phone', () {
+      expect(adapter.phoneOf(userWithEmail('kakao@example.com')), isNull);
+      expect(adapter.phoneOf(userWithEmail('naver@example.com')), isNull);
+      expect(adapter.phoneOf(userWithEmail(null)), isNull);
+    });
+
+    test('fake adapter changes the phone only after 000000', () async {
+      final user = userWithEmail('phone-01000000003@example.com');
+
+      await adapter.requestPhoneChange(user, '01000000013');
+      await expectLater(
+        adapter.confirmPhoneChange(
+          user,
+          phoneDigits: '01000000013',
+          code: '123456',
+        ),
+        invalidCode(),
+      );
+      expect(adapter.phoneOf(user), '01000000003');
+
+      await adapter.confirmPhoneChange(
+        user,
+        phoneDigits: '01000000013',
+        code: FakeSignInAdapter.devCode,
+      );
+
+      expect(adapter.phoneOf(user), '01000000013');
+      // 개발 계정 이메일은 바꾸지 않아서 시드 계정과 섞이지 않는다.
+      expect(user.email, 'phone-01000000003@example.com');
+      expect(signIns, isEmpty);
+    });
+
+    test('the changed phone also works for a kakao dev account', () async {
+      final user = userWithEmail('kakao@example.com');
+
+      await adapter.confirmPhoneChange(
+        user,
+        phoneDigits: '01000000021',
+        code: FakeSignInAdapter.devCode,
+      );
+
+      expect(adapter.phoneOf(user), '01000000021');
+    });
+
+    test('a changed phone belongs to that user only', () async {
+      final a = userWithEmail('phone-01000000001@example.com', id: 'a');
+      final b = userWithEmail('phone-01000000002@example.com', id: 'b');
+
+      await adapter.confirmPhoneChange(
+        a,
+        phoneDigits: '01000000011',
+        code: FakeSignInAdapter.devCode,
+      );
+
+      expect(adapter.phoneOf(a), '01000000011');
+      expect(adapter.phoneOf(b), '01000000002');
+    });
+
+    test('fake adapter rejects numbers outside 010-0000-XXXX', () async {
+      final user = userWithEmail('phone-01000000003@example.com');
+
+      for (final phone in ['', '01012342841', '0100000000', '0100001abcd']) {
+        await expectLater(
+          adapter.requestPhoneChange(user, phone),
+          failure('invalid_phone'),
+          reason: phone,
+        );
+        await expectLater(
+          adapter.confirmPhoneChange(
+            user,
+            phoneDigits: phone,
+            code: FakeSignInAdapter.devCode,
+          ),
+          failure('invalid_phone'),
+          reason: phone,
+        );
+      }
+      expect(adapter.phoneOf(user), '01000000003');
+    });
+
+    test('fake adapter rejects the current number', () async {
+      final user = userWithEmail('phone-01000000003@example.com');
+
+      await expectLater(
+        adapter.requestPhoneChange(user, '01000000003'),
+        failure('same_phone'),
+      );
+      await expectLater(
+        adapter.confirmPhoneChange(
+          user,
+          phoneDigits: '01000000003',
+          code: FakeSignInAdapter.devCode,
+        ),
+        failure('same_phone'),
+      );
+    });
+
+    test('after a change the old number is allowed again', () async {
+      final user = userWithEmail('phone-01000000003@example.com');
+      await adapter.confirmPhoneChange(
+        user,
+        phoneDigits: '01000000013',
+        code: FakeSignInAdapter.devCode,
+      );
+
+      await adapter.requestPhoneChange(user, '01000000003');
+      await expectLater(
+        adapter.requestPhoneChange(user, '01000000013'),
+        failure('same_phone'),
+      );
+    });
   });
 }

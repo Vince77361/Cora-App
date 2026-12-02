@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/phone/phone_format.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
@@ -19,8 +20,12 @@ import '../viewmodels/phone_verify_view_model.dart';
 /// 뒤의 모습만 그려 두어서 이 흐름은 그 모습에서 해석했다.
 ///
 /// 로그인에 성공하면 세션이 바뀌고 라우터가 화면을 옮기므로 이 화면은 이동하지 않는다.
+/// 설정에서 번호를 바꿀 때([PhoneVerifyMode.changePhone])는 같은 화면으로 새 번호를 인증하고,
+/// 성공하면 `true`를 돌려주며 닫힌다.
 class PhoneVerifyPage extends ConsumerWidget {
-  const PhoneVerifyPage({super.key});
+  const PhoneVerifyPage({super.key, this.mode = PhoneVerifyMode.signIn});
+
+  final PhoneVerifyMode mode;
 
   @visibleForTesting
   static const backKey = ValueKey<String>('PhoneVerifyPage.back');
@@ -37,10 +42,9 @@ class PhoneVerifyPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final s =
-        ref.watch(phoneVerifyViewModelProvider).value ??
-        const PhoneVerifyState();
-    final vm = ref.read(phoneVerifyViewModelProvider.notifier);
+    final provider = phoneVerifyViewModelProvider(mode);
+    final s = ref.watch(provider).value ?? const PhoneVerifyState();
+    final vm = ref.read(provider.notifier);
     final bottom = math.max(32.0, MediaQuery.viewPaddingOf(context).bottom);
     final ready = s.sent && s.codeComplete && !s.busy;
 
@@ -70,7 +74,7 @@ class PhoneVerifyPage extends ConsumerWidget {
                           const SizedBox(height: 8),
                           // 보내기 전에는 비워 두고 자리만 지킨다(빈 글자도 한 줄 높이를 가진다).
                           Text(
-                            s.sent ? '${_masked(s.phone)}로 보냈어요.' : '',
+                            s.sent ? '${maskPhone(s.phone)}로 보냈어요.' : '',
                             style: CoraTextStyles.bodySmall.copyWith(
                               color: c.textSecondary,
                             ),
@@ -105,7 +109,7 @@ class PhoneVerifyPage extends ConsumerWidget {
                   CoraPrimaryButton(
                     look: CoraPrimaryButtonLook.accent,
                     label: s.sent && s.codeComplete ? '확인' : '6자리를 모두 넣어주세요',
-                    onPressed: ready ? vm.submit : null,
+                    onPressed: ready ? () => _submit(context, vm) : null,
                   ),
                 ],
               ),
@@ -116,9 +120,13 @@ class PhoneVerifyPage extends ConsumerWidget {
     );
   }
 
-  /// `01012342841` → `010-****-2841`. 가운데 네 자리를 가린다.
-  static String _masked(String digits) =>
-      '${digits.substring(0, 3)}-****-${digits.substring(7)}';
+  Future<void> _submit(BuildContext context, PhoneVerifyViewModel vm) async {
+    final ok = await vm.submit();
+    // 로그인은 라우터가 화면을 옮긴다. 번호 바꾸기만 스스로 닫으며 성공을 알린다.
+    if (ok && mode == PhoneVerifyMode.changePhone && context.mounted) {
+      context.pop(true);
+    }
+  }
 }
 
 /// 머리글. 높이 64, 3칸 격자(60 / 1fr / 60): 뒤로, 제목, 빈칸.
@@ -247,7 +255,7 @@ class _PhoneField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final formatted = _format(state.phone);
+    final formatted = _inputFormat(state.phone);
     return Semantics(
       container: true,
       button: state.sent,
@@ -286,12 +294,14 @@ class _PhoneField extends StatelessWidget {
     );
   }
 
-  /// `01012342841` → `010-1234-2841`. 입력하는 만큼만 하이픈을 붙인다.
-  static String _format(String digits) {
+  /// `01012342841` → `010-1234-2841`. 입력하는 만큼만 하이픈을 붙인다. 다 찬 번호는
+  /// [formatPhone]과 같다.
+  static String _inputFormat(String digits) {
     if (digits.length <= 3) return digits;
     if (digits.length <= 7) {
       return '${digits.substring(0, 3)}-${digits.substring(3)}';
     }
+    if (digits.length == 11) return formatPhone(digits);
     return '${digits.substring(0, 3)}-${digits.substring(3, 7)}-${digits.substring(7)}';
   }
 }
@@ -350,6 +360,7 @@ class _TimerRow extends StatelessWidget {
     final text = switch (notice) {
       PhoneVerifyNotice.wrongCode => AuthMessages.wrongCode,
       PhoneVerifyNotice.tryLater => AuthMessages.tryLater,
+      PhoneVerifyNotice.samePhone => AuthMessages.samePhone,
       null => state.sent ? '남은 시간 ${_format(state.remaining)}' : '',
     };
     final canResend = state.phoneComplete && !state.busy;

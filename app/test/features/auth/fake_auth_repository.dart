@@ -6,7 +6,7 @@ import 'package:cora/features/auth/domain/auth_session.dart';
 /// 손으로 쓴 가짜 인증 저장소. 세션을 직접 바꾸고 로그인의 성공과 실패를 정한다.
 class FakeAuthRepository implements AuthRepository {
   /// [session]을 주면 이미 로그인된 상태로 시작한다(저장된 세션으로 다시 켠 앱).
-  FakeAuthRepository({this._session});
+  FakeAuthRepository({this._session, this.currentPhone});
 
   static const signedInSession = AuthSession(
     userId: 'user-1',
@@ -51,6 +51,19 @@ class FakeAuthRepository implements AuthRepository {
   int refreshCalls = 0;
 
   Future<void>? _refreshing;
+
+  /// 지금 사용자의 휴대폰 번호. 번호 바꾸기가 끝나면 새 번호로 바뀐다.
+  @override
+  String? currentPhone;
+
+  /// null이 아니면 다음 번호 바꾸기 요청·확인이 이 오류를 던진다.
+  Object? phoneChangeError;
+
+  /// 번호 바꾸기를 요청한 새 번호(요청 순서대로).
+  final phoneChangeRequests = <String>[];
+
+  /// 번호 바꾸기 확인을 시도한 (새 번호, 인증번호).
+  final phoneChangeAttempts = <(String, String)>[];
 
   /// 인증번호를 요청한 번호(요청 순서대로).
   final phoneCodeRequests = <String>[];
@@ -130,6 +143,31 @@ class FakeAuthRepository implements AuthRepository {
   Future<void> signInWithNaver() async {
     naverCalls++;
     await _complete();
+  }
+
+  @override
+  Future<void> requestPhoneChange(String phoneDigits) async {
+    phoneChangeRequests.add(phoneDigits);
+    final error = phoneChangeError;
+    if (error != null) throw error;
+    if (phoneDigits == currentPhone) {
+      throw const AuthFailure.unknown('same_phone');
+    }
+  }
+
+  @override
+  Future<void> confirmPhoneChange({
+    required String phoneDigits,
+    required String code,
+  }) async {
+    phoneChangeAttempts.add((phoneDigits, code));
+    final error = phoneChangeError;
+    if (error != null) throw error;
+    if (phoneDigits == currentPhone) {
+      throw const AuthFailure.unknown('same_phone');
+    }
+    if (code != acceptedCode) throw const AuthFailure.invalidCode();
+    currentPhone = phoneDigits;
   }
 
   Future<void> _complete({String? codeToCheck}) async {

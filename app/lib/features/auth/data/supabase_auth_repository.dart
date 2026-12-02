@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show AuthException, GoTrueClient, Session;
+    show AuthException, GoTrueClient, Session, User;
 
 import '../../../core/time/clock.dart';
 import '../domain/auth_repository.dart';
@@ -94,6 +94,35 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> signInWithNaver() => _guard(_adapter.signInWithNaver);
+
+  @override
+  String? get currentPhone {
+    final user = _auth.currentUser;
+    return user == null ? null : _adapter.phoneOf(user);
+  }
+
+  @override
+  Future<void> requestPhoneChange(String phoneDigits) =>
+      _guard(() => _adapter.requestPhoneChange(_signedInUser(), phoneDigits));
+
+  @override
+  Future<void> confirmPhoneChange({
+    required String phoneDigits,
+    required String code,
+  }) => _guard(
+    () => _adapter.confirmPhoneChange(
+      _signedInUser(),
+      phoneDigits: phoneDigits,
+      code: code,
+    ),
+  );
+
+  // 번호 바꾸기는 로그인한 사용자만 한다. 세션이 그 사이 끝났다면 실패로 돌려보낸다.
+  User _signedInUser() {
+    final user = _auth.currentUser;
+    if (user == null) throw const AuthFailure.unknown('not_signed_in');
+    return user;
+  }
 
   @override
   Future<void> signOut() async {
