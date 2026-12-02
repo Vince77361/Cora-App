@@ -30,6 +30,7 @@ import { RetrospectivesModule } from './collab/retrospectives/retrospectives.mod
 import { PrismaModule } from './core/prisma/prisma.module';
 import { RealtimeModule } from './core/realtime/realtime.module';
 import { SafetyModule } from './collab/safety/safety.module';
+import { SettingsModule } from './accounts/settings/settings.module';
 import { SettlementsModule } from './money/settlements/settlements.module';
 import { StoreInsightsModule } from './matching/store-insights/store-insights.module';
 import { StoresModule } from './accounts/stores/stores.module';
@@ -56,6 +57,7 @@ import { WalletModule } from './money/wallet/wallet.module';
     RecommendationsModule,
     DiscoveryModule,
     StoresModule,
+    SettingsModule,
     ContentDraftsModule,
     ApplicationsModule,
     InstagramModule,

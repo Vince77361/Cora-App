@@ -214,6 +214,10 @@ doc/SentOfferModel.md
 doc/SetBidBudgetDto.md
 doc/SetDefaultTermsDto.md
 doc/SetMutedDto.md
+doc/SettingsApi.md
+doc/SettingsCardModel.md
+doc/SettingsPayoutAccountModel.md
+doc/SettingsSummaryModel.md
 doc/SettlementMethod.md
 doc/SourceLinkInputDto.md
 doc/SourceLinkKind.md
@@ -299,6 +303,7 @@ lib/api/proposals_api.dart
 lib/api/recommendations_api.dart
 lib/api/reports_api.dart
 lib/api/retrospectives_api.dart
+lib/api/settings_api.dart
 lib/api/store_insights_api.dart
 lib/api/store_result_api.dart
 lib/api/stores_api.dart
@@ -502,6 +507,9 @@ lib/model/sent_offer_model.dart
 lib/model/set_bid_budget_dto.dart
 lib/model/set_default_terms_dto.dart
 lib/model/set_muted_dto.dart
+lib/model/settings_card_model.dart
+lib/model/settings_payout_account_model.dart
+lib/model/settings_summary_model.dart
 lib/model/settlement_method.dart
 lib/model/source_link_input_dto.dart
 lib/model/source_link_kind.dart
@@ -766,6 +774,10 @@ test/sent_offer_model_test.dart
 test/set_bid_budget_dto_test.dart
 test/set_default_terms_dto_test.dart
 test/set_muted_dto_test.dart
+test/settings_api_test.dart
+test/settings_card_model_test.dart
+test/settings_payout_account_model_test.dart
+test/settings_summary_model_test.dart
 test/settlement_method_test.dart
 test/source_link_input_dto_test.dart
 test/source_link_kind_test.dart

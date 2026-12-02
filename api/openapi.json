@@ -5393,6 +5393,106 @@
         ],
         "type": "object"
       },
+      "SettingsCardModel": {
+        "properties": {
+          "name": {
+            "description": "크리에이터는 활동명, 광고주는 가게 이름.",
+            "type": "string"
+          },
+          "photoUrl": {
+            "description": "크리에이터는 프로필 사진, 광고주는 가게 대표 사진.",
+            "nullable": true,
+            "type": "string"
+          },
+          "subtitle": {
+            "description": "크리에이터는 `크리에이터 · @아이디`(연결이 없으면 `크리에이터`), 광고주는 `광고주`.",
+            "example": "크리에이터 · @moca_reels",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "subtitle",
+          "photoUrl"
+        ],
+        "type": "object"
+      },
+      "SettingsPayoutAccountModel": {
+        "properties": {
+          "accountLast4": {
+            "example": "5612",
+            "type": "string"
+          },
+          "bankName": {
+            "description": "은행의 짧은 이름.",
+            "example": "국민",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bankName",
+          "accountLast4"
+        ],
+        "type": "object"
+      },
+      "SettingsSummaryModel": {
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/SettingsCardModel"
+          },
+          "instagramHandle": {
+            "description": "연결된 인스타그램 아이디(@ 없이). 광고주와 미연결은 null.",
+            "nullable": true,
+            "type": "string"
+          },
+          "keepCount": {
+            "description": "보관함에 있는 상대 수.",
+            "type": "integer"
+          },
+          "keepLabel": {
+            "description": "보관함 줄의 이름. 크리에이터는 광고주를, 광고주는 크리에이터를 가리킨다.",
+            "example": "다시 만나고 싶은 광고주",
+            "type": "string"
+          },
+          "notificationsOn": {
+            "description": "켜진 알림 스위치 수(끌 수 없는 필수 알림은 세지 않는다).",
+            "type": "integer"
+          },
+          "payoutAccount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SettingsPayoutAccountModel"
+              }
+            ],
+            "description": "지급 계좌. 광고주와 미등록은 null.",
+            "nullable": true,
+            "type": "object"
+          },
+          "role": {
+            "enum": [
+              "STORE",
+              "CREATOR"
+            ],
+            "type": "string"
+          },
+          "roleLabel": {
+            "description": "`크리에이터` 또는 `광고주`.",
+            "example": "크리에이터",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "roleLabel",
+          "card",
+          "instagramHandle",
+          "notificationsOn",
+          "payoutAccount",
+          "keepCount",
+          "keepLabel"
+        ],
+        "type": "object"
+      },
       "SettlementMethod": {
         "enum": [
           "PER_VIEW",
@@ -9242,6 +9342,33 @@
         "summary": "",
         "tags": [
           "Users"
+        ]
+      }
+    },
+    "/me/settings": {
+      "get": {
+        "operationId": "getSettingsSummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsSummaryModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "계정·설정 첫 화면 요약. 카드, 인스타그램, 켜진 알림 수, 지급 계좌(크리에이터), 보관함 수. 역할을 안 골랐으면 409.",
+        "tags": [
+          "Settings"
         ]
       }
     },

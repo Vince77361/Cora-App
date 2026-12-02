@@ -578,6 +578,12 @@ class ApiClient {
           return SetDefaultTermsDto.fromJson(value);
         case 'SetMutedDto':
           return SetMutedDto.fromJson(value);
+        case 'SettingsCardModel':
+          return SettingsCardModel.fromJson(value);
+        case 'SettingsPayoutAccountModel':
+          return SettingsPayoutAccountModel.fromJson(value);
+        case 'SettingsSummaryModel':
+          return SettingsSummaryModel.fromJson(value);
         case 'SettlementMethod':
           return SettlementMethodTypeTransformer().decode(value);
         case 'SourceLinkInputDto':

@@ -6,18 +6,7 @@ import {
   NotificationSettingsRow,
   NotificationsRepository,
 } from './notifications.repository';
-import { DEFAULT_SETTINGS } from './notifications.service';
-
-// 다섯 스위치 가운데 켜진 수.
-export function enabledCount(settings: NotificationSettingsRow): number {
-  return [
-    settings.mutualInterest,
-    settings.offers,
-    settings.messages,
-    settings.settlement,
-    settings.recommendations,
-  ].filter(Boolean).length;
-}
+import { DEFAULT_SETTINGS, enabledCount } from './notifications.service';
 
 function toModel(settings: NotificationSettingsRow): NotificationSettingsModel {
   return {

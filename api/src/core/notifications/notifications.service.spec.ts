@@ -317,4 +317,18 @@ describe('NotificationsService', () => {
       expect(push.sent[0].body).toBe('하루 한 컵님이 협업을 그만뒀어요.');
     });
   });
+
+  it('counts enabled switches with defaults when no settings row exists', async () => {
+    expect(await service.enabledSwitchCount(CREATOR)).toBe(4);
+    expect(repo.settings.has(CREATOR)).toBe(false);
+  });
+
+  it('counts the switches that are on in a saved settings row', async () => {
+    repo.settings.set(CREATOR, {
+      ...ALL_OFF,
+      offers: true,
+      recommendations: true,
+    });
+    expect(await service.enabledSwitchCount(CREATOR)).toBe(2);
+  });
 });

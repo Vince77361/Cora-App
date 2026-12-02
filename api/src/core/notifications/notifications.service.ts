@@ -51,6 +51,18 @@ export const DEFAULT_SETTINGS: NotificationSettingsRow = {
   quietHours: 'NIGHT',
 };
 
+// 다섯 스위치 가운데 켜진 수. 설정 화면의 요약과 알림 설정 응답이 같은 수를 쓰도록 여기 둔다
+// (설정 서비스가 이 파일을 import하므로, 반대로 import하면 순환이 생긴다).
+export function enabledCount(settings: NotificationSettingsRow): number {
+  return [
+    settings.mutualInterest,
+    settings.offers,
+    settings.messages,
+    settings.settlement,
+    settings.recommendations,
+  ].filter(Boolean).length;
+}
+
 // 끌 수 없는 ESSENTIAL을 뺀 스위치가 설정의 어느 칸인지.
 const SWITCH_FIELD: Record<
   Exclude<NotificationSwitch, 'ESSENTIAL'>,
@@ -139,6 +151,13 @@ export class NotificationsService {
         `푸시를 보내지 못했어요: kind=${input.kind} ${error instanceof Error ? error.name : 'unknown'}`,
       );
     }
+  }
+
+  // 계정·설정 요약이 "알림 n개 켜짐"을 보일 때 쓴다. 행이 없으면 처음 값으로 세고 행을 만들지 않는다.
+  async enabledSwitchCount(userId: string): Promise<number> {
+    return enabledCount(
+      (await this.notifications.findSettings(userId)) ?? DEFAULT_SETTINGS,
+    );
   }
 
   private switchIsOn(
