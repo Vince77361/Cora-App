@@ -74,6 +74,10 @@ describe('creators', () => {
       followers: null,
       cardHeadline: null,
       cardPhotoUrl: null,
+      customTags: [],
+      principleTags: [],
+      availableFrom: null,
+      feeBand: null,
     });
     // 전체 교체라서 빠진 선택 항목은 null이 된다.
     const updated = await put({
@@ -95,6 +99,10 @@ describe('creators', () => {
       followers: null,
       cardHeadline: null,
       cardPhotoUrl: null,
+      customTags: [],
+      principleTags: [],
+      availableFrom: null,
+      feeBand: null,
     });
     const got = await request(server).get('/creators/me').set(auth).expect(200);
     expect(got.body).toEqual(updated.body);

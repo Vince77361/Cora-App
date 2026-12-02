@@ -158,6 +158,7 @@ doc/OffersApi.md
 doc/PassBidDto.md
 doc/PassReason.md
 doc/PassReasonDto.md
+doc/PatchCreatorProfileDto.md
 doc/PaymentCreatedModel.md
 doc/PaymentMethod.md
 doc/PaymentQuoteModel.md
@@ -452,6 +453,7 @@ lib/model/offer_view.dart
 lib/model/pass_bid_dto.dart
 lib/model/pass_reason.dart
 lib/model/pass_reason_dto.dart
+lib/model/patch_creator_profile_dto.dart
 lib/model/payment_created_model.dart
 lib/model/payment_method.dart
 lib/model/payment_quote_model.dart
@@ -708,6 +710,7 @@ test/offers_api_test.dart
 test/pass_bid_dto_test.dart
 test/pass_reason_dto_test.dart
 test/pass_reason_test.dart
+test/patch_creator_profile_dto_test.dart
 test/payment_created_model_test.dart
 test/payment_method_test.dart
 test/payment_quote_model_test.dart

@@ -201,6 +201,7 @@ part 'model/offer_view.dart';
 part 'model/pass_bid_dto.dart';
 part 'model/pass_reason.dart';
 part 'model/pass_reason_dto.dart';
+part 'model/patch_creator_profile_dto.dart';
 part 'model/payment_created_model.dart';
 part 'model/payment_method.dart';
 part 'model/payment_quote_model.dart';

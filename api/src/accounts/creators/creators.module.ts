@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { IntegrationsModule } from '../../core/integrations/integrations.module';
 import { UploadsModule } from '../../core/uploads/uploads.module';
+import { PrinciplesModule } from '../principles/principles.module';
 import { UsersModule } from '../users/users.module';
 import { CreatorsController } from './creators.controller';
 import { CreatorsRepository } from './creators.repository';
@@ -9,7 +10,7 @@ import { FeaturedPostsRepository } from './featured-posts.repository';
 import { FeaturedPostsService } from './featured-posts.service';
 
 @Module({
-  imports: [IntegrationsModule, UploadsModule, UsersModule],
+  imports: [IntegrationsModule, PrinciplesModule, UploadsModule, UsersModule],
   controllers: [CreatorsController],
   providers: [
     CreatorsService,

@@ -1,4 +1,12 @@
-import { Body, Controller, Get, HttpCode, Post, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Patch,
+  Post,
+  Put,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
@@ -14,6 +22,7 @@ import { FeaturedPostsService } from './featured-posts.service';
 import { CreateCreatorSeriesDto } from './dto/create-creator-series.dto';
 import { CreatorSeriesModel } from './dto/creator-series.model';
 import { CreatorProfileModel } from './dto/creator-profile.model';
+import { PatchCreatorProfileDto } from './dto/patch-creator-profile.dto';
 import { UpsertCreatorProfileDto } from './dto/upsert-creator-profile.dto';
 
 @ApiBearerAuth()
@@ -40,6 +49,17 @@ export class CreatorsController {
     @Body() dto: UpsertCreatorProfileDto,
   ): Promise<CreatorProfileModel> {
     return this.creators.upsertMine(user.userId, dto);
+  }
+
+  // 설정의 프로필 고치기가 쓴다. 보낸 칸만 바뀐다(전체 교체는 PUT).
+  @Patch('me')
+  @ApiOperation({ operationId: 'patchMyCreatorProfile' })
+  @ApiOkResponse({ type: CreatorProfileModel })
+  patchMine(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: PatchCreatorProfileDto,
+  ): Promise<CreatorProfileModel> {
+    return this.creators.patchMine(user.userId, dto);
   }
 
   @Get('me/series')

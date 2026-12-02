@@ -16,6 +16,12 @@ void main() {
   // final instance = CreatorProfileModel();
 
   group('test CreatorProfileModel', () {
+    // 작업을 다시 받을 수 있는 날(YYYY-MM-DD). 없으면 null.
+    // DateTime availableFrom
+    test('to test the property `availableFrom`', () async {
+      // TODO
+    });
+
     // String bio
     test('to test the property `bio`', () async {
       // TODO
@@ -38,8 +44,19 @@ void main() {
       // TODO
     });
 
+    // 내가 단 자유 꼬리표(최대 3개). 앞의 #은 없다.
+    // List<String> customTags (default value: const [])
+    test('to test the property `customTags`', () async {
+      // TODO
+    });
+
     // String displayName
     test('to test the property `displayName`', () async {
+      // TODO
+    });
+
+    // FeeBand feeBand
+    test('to test the property `feeBand`', () async {
       // TODO
     });
 
@@ -74,6 +91,12 @@ void main() {
 
     // String photoUrl
     test('to test the property `photoUrl`', () async {
+      // TODO
+    });
+
+    // 협업 원칙에서 저절로 생기는 꼬리표. 원칙이 없으면 빈 목록.
+    // List<String> principleTags (default value: const [])
+    test('to test the property `principleTags`', () async {
       // TODO
     });
 

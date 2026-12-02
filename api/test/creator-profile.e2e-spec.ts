@@ -4,7 +4,7 @@ import { IndustryCategory, PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
-import { USER_A } from './support/fake-token-verifier';
+import { OTHER, USER_A } from './support/fake-token-verifier';
 
 // user-a는 사장님이다. 크리에이터는 DB에 바로 만든다.
 const authA = { Authorization: 'Bearer user-a' };
@@ -346,5 +346,285 @@ describe('creator public profile (사장님이 보는 프로필)', () => {
     expect(codeOf(noRole)).toBe('FORBIDDEN');
     expect(messageOf(noRole)).toBe('광고주 계정만 볼 수 있어요.');
     expect(codeOf(creatorRole)).toBe('FORBIDDEN');
+  });
+});
+
+describe('PATCH /creators/me (프로필 부분 수정)', () => {
+  let app: INestApplication;
+  let prisma: PrismaClient;
+  let server: ReturnType<typeof httpOf>;
+
+  const PHOTO = `creators/${USER_A}/33333333-3333-4333-8333-333333333333.jpg`;
+  const PRINCIPLES = {
+    fields: ['FOOD_CAFE'],
+    blockedIndustries: [],
+    faceOk: false,
+    scriptOk: true,
+    honestReview: true,
+    feeBand: 'W200K',
+    trialDays: 'D7',
+  };
+
+  const patch = (body: Record<string, unknown>, auth = authA) =>
+    request(server).patch('/creators/me').set(auth).send(body);
+  const getMine = () => request(server).get('/creators/me').set(authA);
+  const codeOf = (res: request.Response) =>
+    (res.body as { error: { code: string } }).error.code;
+  const messageOf = (res: request.Response) =>
+    (res.body as { error: { message: string } }).error.message;
+  const putPrinciples = () =>
+    request(server)
+      .put('/creators/me/principles')
+      .set(authA)
+      .send(PRINCIPLES)
+      .expect(200);
+
+  // user-a를 크리에이터로 만들고 프로필을 저장해 둔다(협업 원칙은 따로).
+  async function seedProfile(): Promise<void> {
+    await request(server)
+      .patch('/me/role')
+      .set(authA)
+      .send({ role: 'CREATOR' })
+      .expect(200);
+    await request(server)
+      .put('/creators/me')
+      .set(authA)
+      .send({
+        displayName: '민지',
+        contentFocus: '카페 릴스',
+        regionSido: SEOUL,
+        regionSigungu: '마포구',
+        photoPath: PHOTO,
+        bio: '카페를 찍어요.',
+      })
+      .expect(200);
+  }
+
+  beforeAll(async () => {
+    prisma = new PrismaClient();
+    app = await createTestApp();
+    server = httpOf(app);
+  });
+  beforeEach(async () => {
+    await truncateTestDb(prisma);
+  });
+  afterAll(async () => {
+    await app.close();
+    await prisma.$disconnect();
+  });
+
+  it('patches only the fields that were sent', async () => {
+    await seedProfile();
+
+    const res = await patch({ bio: '새 소개예요.' }).expect(200);
+
+    expect(res.body).toMatchObject({
+      displayName: '민지',
+      bio: '새 소개예요.',
+      contentFocus: '카페 릴스',
+      regionSido: SEOUL,
+      regionSigungu: '마포구',
+      photoUrl: `https://fake-storage.test/public/${PHOTO}`,
+    });
+  });
+
+  it('trims the display name and rejects an empty or too long one', async () => {
+    await seedProfile();
+
+    const ok = await patch({ displayName: '  하나  ' }).expect(200);
+    expect((ok.body as { displayName: string }).displayName).toBe('하나');
+    await patch({ displayName: '   ' }).expect(400);
+    await patch({ displayName: '가'.repeat(21) }).expect(400);
+  });
+
+  it('saves custom tags, bio and an available-from date', async () => {
+    await seedProfile();
+
+    const res = await patch({
+      customTags: ['#데일리룩'],
+      bio: '데일리룩을 찍어요.',
+      availableFrom: '2026-11-16',
+    }).expect(200);
+
+    expect(res.body).toMatchObject({
+      customTags: ['데일리룩'],
+      bio: '데일리룩을 찍어요.',
+      availableFrom: '2026-11-16',
+    });
+    const again = await getMine().expect(200);
+    expect(again.body).toMatchObject({
+      customTags: ['데일리룩'],
+      availableFrom: '2026-11-16',
+    });
+  });
+
+  it('rejects bad custom tags', async () => {
+    await seedProfile();
+
+    const res = await patch({ customTags: ['a b'] }).expect(400);
+    expect(codeOf(res)).toBe('VALIDATION_FAILED');
+    await patch({ customTags: ['a', 'b', 'c', 'd'] }).expect(400);
+    await patch({ customTags: [1] }).expect(400);
+    await patch({ customTags: '데일리룩' }).expect(400);
+  });
+
+  it('clears the bio and the available-from date with null', async () => {
+    await seedProfile();
+    await patch({ availableFrom: '2026-11-16' }).expect(200);
+
+    const res = await patch({ bio: null, availableFrom: null }).expect(200);
+
+    expect(res.body).toMatchObject({ bio: null, availableFrom: null });
+  });
+
+  it('rejects an available-from date in the past', async () => {
+    await seedProfile();
+
+    const res = await patch({ availableFrom: '2026-11-10' }).expect(400);
+
+    expect(codeOf(res)).toBe('VALIDATION_FAILED');
+    expect(messageOf(res)).toBe('오늘 이후 날짜를 골라 주세요.');
+    await patch({ availableFrom: '2026-02-30' }).expect(400);
+    await patch({ availableFrom: 'tomorrow' }).expect(400);
+  });
+
+  it('accepts today as the available-from date', async () => {
+    await seedProfile();
+
+    // FakeClock은 2026-11-11T03:00Z(한국 12:00)다.
+    const res = await patch({ availableFrom: '2026-11-11' }).expect(200);
+
+    expect((res.body as { availableFrom: string }).availableFrom).toBe(
+      '2026-11-11',
+    );
+  });
+
+  it('saves the fee band through the principles', async () => {
+    await seedProfile();
+    await putPrinciples();
+
+    const res = await patch({ feeBand: 'W300K' }).expect(200);
+
+    expect((res.body as { feeBand: string }).feeBand).toBe('W300K');
+    const principles = await request(server)
+      .get('/creators/me/principles')
+      .set(authA)
+      .expect(200);
+    expect((principles.body as { feeBand: string }).feeBand).toBe('W300K');
+  });
+
+  it('rejects an unknown fee band', async () => {
+    await seedProfile();
+    await putPrinciples();
+
+    await patch({ feeBand: 'W1M' }).expect(400);
+  });
+
+  it('refuses the fee band before principles exist and saves nothing', async () => {
+    await seedProfile();
+
+    const res = await patch({
+      feeBand: 'W300K',
+      bio: '바뀌면 안 돼요.',
+    }).expect(409);
+
+    expect(codeOf(res)).toBe('CONFLICT');
+    expect(messageOf(res)).toBe('협업 원칙을 먼저 정해 주세요.');
+    const mine = await getMine().expect(200);
+    expect((mine.body as { bio: string }).bio).toBe('카페를 찍어요.');
+  });
+
+  it('returns the tags, the fee band and an empty principle list in the profile', async () => {
+    await seedProfile();
+
+    const before = await getMine().expect(200);
+    expect(before.body).toMatchObject({
+      customTags: [],
+      principleTags: [],
+      availableFrom: null,
+      feeBand: null,
+    });
+
+    await putPrinciples();
+    await patch({ customTags: ['데일리룩'] }).expect(200);
+    const after = await getMine().expect(200);
+    expect(after.body).toMatchObject({
+      customTags: ['데일리룩'],
+      principleTags: ['맛집', '얼굴출연없음', '솔직후기'],
+      feeBand: 'W200K',
+    });
+  });
+
+  it('keeps contentFocus unchanged', async () => {
+    await seedProfile();
+
+    const res = await patch({ displayName: '하나' }).expect(200);
+    expect((res.body as { contentFocus: string }).contentFocus).toBe(
+      '카페 릴스',
+    );
+    // 보낼 수 있는 칸이 아니다(알 수 없는 칸은 거절된다).
+    await patch({ contentFocus: '바뀌면 안 돼요' }).expect(400);
+    const mine = await getMine().expect(200);
+    expect((mine.body as { contentFocus: string }).contentFocus).toBe(
+      '카페 릴스',
+    );
+  });
+
+  it('keeps custom tags and the available-from date when the full profile is saved again', async () => {
+    await seedProfile();
+    await patch({
+      customTags: ['데일리룩'],
+      availableFrom: '2026-11-16',
+    }).expect(200);
+
+    const res = await request(server)
+      .put('/creators/me')
+      .set(authA)
+      .send({ displayName: '민지2', regionSido: SEOUL })
+      .expect(200);
+
+    expect(res.body).toMatchObject({
+      displayName: '민지2',
+      customTags: ['데일리룩'],
+      availableFrom: '2026-11-16',
+    });
+  });
+
+  it('changes the photo and rejects a photo path that belongs to someone else', async () => {
+    await seedProfile();
+    const mine = `creators/${USER_A}/44444444-4444-4444-8444-444444444444.jpg`;
+
+    const ok = await patch({ photoPath: mine }).expect(200);
+    expect((ok.body as { photoUrl: string }).photoUrl).toBe(
+      `https://fake-storage.test/public/${mine}`,
+    );
+    const res = await patch({ photoPath: PHOTO.replace(USER_A, OTHER) }).expect(
+      403,
+    );
+    expect(codeOf(res)).toBe('FORBIDDEN');
+  });
+
+  it('requires the CREATOR role and an existing profile', async () => {
+    await request(server)
+      .patch('/me/role')
+      .set(authA)
+      .send({ role: 'STORE' })
+      .expect(200);
+
+    const store = await patch({ bio: '소개' }).expect(403);
+    expect(codeOf(store)).toBe('FORBIDDEN');
+    await request(server).patch('/creators/me').send({}).expect(401);
+  });
+
+  it('returns the existing error when there is no profile yet', async () => {
+    await request(server)
+      .patch('/me/role')
+      .set(authA)
+      .send({ role: 'CREATOR' })
+      .expect(200);
+
+    const res = await patch({ bio: '소개' }).expect(409);
+
+    expect(messageOf(res)).toBe('크리에이터 프로필을 먼저 만들어 주세요.');
   });
 });

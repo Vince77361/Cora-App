@@ -13,6 +13,7 @@ Method | HTTP request | Description
 [**getMyCreatorProfile**](CreatorsApi.md#getmycreatorprofile) | **GET** /creators/me | 
 [**getMyFeaturedPosts**](CreatorsApi.md#getmyfeaturedposts) | **GET** /creators/me/featured-posts | 
 [**listMyCreatorSeries**](CreatorsApi.md#listmycreatorseries) | **GET** /creators/me/series | 
+[**patchMyCreatorProfile**](CreatorsApi.md#patchmycreatorprofile) | **PATCH** /creators/me | 
 [**replaceMyFeaturedPosts**](CreatorsApi.md#replacemyfeaturedposts) | **PUT** /creators/me/featured-posts | 
 [**upsertMyCreatorProfile**](CreatorsApi.md#upsertmycreatorprofile) | **PUT** /creators/me | 
 
@@ -189,6 +190,53 @@ This endpoint does not need any parameter.
 ### HTTP request headers
 
  - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **patchMyCreatorProfile**
+> CreatorProfileModel patchMyCreatorProfile(patchCreatorProfileDto)
+
+
+
+### Example
+```dart
+import 'package:cora_api/api.dart';
+// TODO Configure HTTP Bearer authorization: bearer
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearer').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearer').setAccessToken(yourTokenGeneratorFunction);
+
+final api_instance = CreatorsApi();
+final patchCreatorProfileDto = PatchCreatorProfileDto(); // PatchCreatorProfileDto | 
+
+try {
+    final result = api_instance.patchMyCreatorProfile(patchCreatorProfileDto);
+    print(result);
+} catch (e) {
+    print('Exception when calling CreatorsApi->patchMyCreatorProfile: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **patchCreatorProfileDto** | [**PatchCreatorProfileDto**](PatchCreatorProfileDto.md)|  | 
+
+### Return type
+
+[**CreatorProfileModel**](CreatorProfileModel.md)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
  - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)

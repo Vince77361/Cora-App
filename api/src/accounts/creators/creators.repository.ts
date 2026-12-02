@@ -18,6 +18,15 @@ export interface CreatorProfileData {
   naverBlogVerifiedAt?: null;
 }
 
+// 보낸 칸만 고친다(키가 없으면 그대로, null이면 지운다). 프로필 전체 저장(upsert)이 건드리지 않는 꼬리표·작업 재개일도 여기서만 쓴다.
+export interface CreatorProfilePatch {
+  displayName?: string;
+  bio?: string | null;
+  customTags?: string[];
+  availableFrom?: Date | null;
+  photoPath?: string;
+}
+
 export interface CreatorSeriesData {
   name: string;
   format: ContentFormat;
@@ -141,6 +150,18 @@ export class CreatorsRepository {
     return (
       (await this.findActiveByUserId(userId)) ?? { ...saved, instagram: null }
     );
+  }
+
+  // 지워지지 않은 프로필의 보낸 칸만 고친다. 그 사이 지워졌으면 null.
+  async patch(
+    userId: string,
+    data: CreatorProfilePatch,
+  ): Promise<CreatorProfileRow | null> {
+    const { count } = await this.prisma.creatorProfile.updateMany({
+      where: { userId, deletedAt: null },
+      data,
+    });
+    return count === 0 ? null : this.findActiveByUserId(userId);
   }
 
   // 만든 순서.

@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { CreatorSeries, UserRole } from '@prisma/client';
+import { CreatorSeries, FeeBand, UserRole } from '@prisma/client';
 import { AppError } from '../../core/common/errors/app-error';
 import { UploadRateLimiter } from '../../core/uploads/upload-rate-limiter';
 import { UploadsService } from '../../core/uploads/uploads.service';
+import { PrinciplesService } from '../principles/principles.service';
 import { UsersService } from '../users/users.service';
 import { FakeClock } from '../../../test/support/fake-clock';
 import { FakeFeaturedPostsRepository } from '../../../test/support/fake-featured-posts.repository';
@@ -12,6 +13,7 @@ import { CreatorsRepository } from './creators.repository';
 import type {
   CreatorCardRow,
   CreatorProfileData,
+  CreatorProfilePatch,
   CreatorSeriesData,
   CreatorProfileRow,
 } from './creators.repository';
@@ -92,6 +94,16 @@ class FakeCreatorsRepository extends CreatorsRepository {
     return this.findActiveByUserId(userId) as Promise<CreatorProfileRow>;
   }
 
+  patch(
+    userId: string,
+    data: CreatorProfilePatch,
+  ): Promise<CreatorProfileRow | null> {
+    const before = this.rows.get(userId);
+    if (!before || before.deletedAt) return Promise.resolve(null);
+    this.rows.set(userId, { ...before, ...data });
+    return this.findActiveByUserId(userId);
+  }
+
   findConnectedHandle(userId: string): Promise<string | null> {
     return Promise.resolve(this.connections.get(userId)?.handle ?? null);
   }
@@ -150,6 +162,25 @@ class FakeUsersService extends UsersService {
   }
 }
 
+// 협업 원칙은 서비스 규칙에 필요한 만큼만(읽기와 희망 보상대 바꾸기) 메모리에 둔다.
+class FakePrinciplesService extends PrinciplesService {
+  stored: Awaited<ReturnType<PrinciplesService['find']>> = null;
+
+  constructor() {
+    super(null as never, null as never);
+  }
+
+  find() {
+    return Promise.resolve(this.stored);
+  }
+
+  updateFeeBand(_creatorId: string, band: FeeBand) {
+    if (!this.stored) return Promise.reject(new Error('no principles'));
+    this.stored = { ...this.stored, feeBand: band };
+    return Promise.resolve(this.stored);
+  }
+}
+
 async function codeOf(promise: Promise<unknown>): Promise<string | undefined> {
   try {
     await promise;
@@ -165,6 +196,8 @@ describe('CreatorsService', () => {
   let featuredRepo: FakeFeaturedPostsRepository;
   let featured: FeaturedPostsService;
   let storage: FakeStoragePort;
+  let principles: FakePrinciplesService;
+  let clock: FakeClock;
   let service: CreatorsService;
   const input: UpsertCreatorProfileDto = {
     displayName: '민지',
@@ -188,7 +221,17 @@ describe('CreatorsService', () => {
       storage,
       new FakeClock(),
     );
-    service = new CreatorsService(repo, users, uploads, storage, featured);
+    principles = new FakePrinciplesService();
+    clock = new FakeClock();
+    service = new CreatorsService(
+      repo,
+      users,
+      uploads,
+      storage,
+      featured,
+      principles,
+      clock,
+    );
   });
 
   it('returns null for a missing profile and for a soft-deleted one', async () => {
@@ -242,6 +285,10 @@ describe('CreatorsService', () => {
       followers: null,
       cardHeadline: null,
       cardPhotoUrl: null,
+      customTags: [],
+      principleTags: [],
+      availableFrom: null,
+      feeBand: null,
     });
   });
 
@@ -697,6 +744,111 @@ describe('CreatorsService', () => {
     it('only lets a creator account use series', async () => {
       users.role = 'STORE';
       expect(await codeOf(service.listMySeries(USER))).toBe('FORBIDDEN');
+    });
+  });
+
+  describe('patchMine', () => {
+    const stored = {
+      fields: ['FOOD_CAFE' as const],
+      blockedIndustries: [],
+      faceOk: true,
+      scriptOk: true,
+      honestReview: false,
+      feeBand: 'W200K' as const,
+      trialDays: 'D7' as const,
+    };
+
+    it('changes only the sent fields and builds the profile tags from the principles', async () => {
+      await service.upsertMine(USER, { ...input, bio: '카페를 찍어요.' });
+      principles.stored = stored;
+
+      const patched = await service.patchMine(USER, {
+        customTags: ['#데일리룩', ' 데일리룩 '],
+      });
+
+      expect(patched).toMatchObject({
+        displayName: '민지',
+        bio: '카페를 찍어요.',
+        customTags: ['데일리룩'],
+        principleTags: ['맛집'],
+        feeBand: 'W200K',
+      });
+    });
+
+    it('turns null into a cleared bio and a cleared date but leaves an unsent field alone', async () => {
+      await service.upsertMine(USER, { ...input, bio: '카페를 찍어요.' });
+      await service.patchMine(USER, { availableFrom: '2026-11-20' });
+
+      const cleared = await service.patchMine(USER, { bio: null });
+      expect(cleared).toMatchObject({ bio: null, availableFrom: '2026-11-20' });
+      const both = await service.patchMine(USER, { availableFrom: null });
+      expect(both.availableFrom).toBeNull();
+    });
+
+    it('reads the available-from date against the Korean calendar day', async () => {
+      await service.upsertMine(USER, input);
+      // UTC로는 11월 10일 16시지만 한국은 11월 11일 01시다: 11일은 오늘이다.
+      clock.set(new Date('2026-11-10T16:00:00.000Z'));
+
+      expect(
+        (await service.patchMine(USER, { availableFrom: '2026-11-11' }))
+          .availableFrom,
+      ).toBe('2026-11-11');
+      expect(
+        await codeOf(service.patchMine(USER, { availableFrom: '2026-11-10' })),
+      ).toBe('VALIDATION_FAILED');
+    });
+
+    it('saves nothing when the fee band is sent without principles', async () => {
+      await service.upsertMine(USER, { ...input, bio: '그대로' });
+
+      expect(
+        await codeOf(
+          service.patchMine(USER, { bio: '바뀜', feeBand: 'W300K' }),
+        ),
+      ).toBe('CONFLICT');
+      expect(repo.rows.get(USER)?.bio).toBe('그대로');
+    });
+
+    it('saves nothing when one field is invalid', async () => {
+      await service.upsertMine(USER, { ...input, bio: '그대로' });
+
+      expect(
+        await codeOf(
+          service.patchMine(USER, { bio: '바뀜', customTags: ['a b'] }),
+        ),
+      ).toBe('VALIDATION_FAILED');
+      expect(repo.rows.get(USER)?.bio).toBe('그대로');
+    });
+
+    it('writes the fee band through the principles', async () => {
+      await service.upsertMine(USER, input);
+      principles.stored = stored;
+
+      const patched = await service.patchMine(USER, { feeBand: 'W500K_PLUS' });
+
+      expect(patched.feeBand).toBe('W500K_PLUS');
+      expect(principles.stored?.feeBand).toBe('W500K_PLUS');
+    });
+
+    it('rejects a photo path of another user', async () => {
+      await service.upsertMine(USER, input);
+
+      expect(
+        await codeOf(
+          service.patchMine(USER, { photoPath: PHOTO.replace(USER, OTHER) }),
+        ),
+      ).toBe('FORBIDDEN');
+    });
+
+    it('refuses a store account and a creator without a profile', async () => {
+      expect(await codeOf(service.patchMine(USER, { bio: '소개' }))).toBe(
+        'CONFLICT',
+      );
+      users.role = 'STORE';
+      expect(await codeOf(service.patchMine(USER, { bio: '소개' }))).toBe(
+        'FORBIDDEN',
+      );
     });
   });
 });

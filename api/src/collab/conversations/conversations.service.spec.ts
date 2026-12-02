@@ -128,6 +128,8 @@ class FakeCreators extends CreatorsService {
       null as never,
       null as never,
       null as never,
+      null as never,
+      null as never,
     );
   }
 

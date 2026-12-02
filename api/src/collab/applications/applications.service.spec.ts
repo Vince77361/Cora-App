@@ -264,6 +264,8 @@ class FakeCreatorsService extends CreatorsService {
       null as never,
       null as never,
       null as never,
+      null as never,
+      null as never,
     );
   }
 
@@ -288,6 +290,10 @@ class FakeCreatorsService extends CreatorsService {
       followers: null,
       cardHeadline: null,
       cardPhotoUrl: null,
+      customTags: [],
+      principleTags: [],
+      availableFrom: null,
+      feeBand: null,
     });
   }
 

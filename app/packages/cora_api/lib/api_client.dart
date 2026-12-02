@@ -480,6 +480,8 @@ class ApiClient {
           return PassReasonTypeTransformer().decode(value);
         case 'PassReasonDto':
           return PassReasonDto.fromJson(value);
+        case 'PatchCreatorProfileDto':
+          return PatchCreatorProfileDto.fromJson(value);
         case 'PaymentCreatedModel':
           return PaymentCreatedModel.fromJson(value);
         case 'PaymentMethod':

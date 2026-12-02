@@ -1,12 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { CreatorSeries } from '@prisma/client';
+import { Clock } from '../../core/common/clock';
 import { PROPOSAL_POLICY } from '../../core/common/collaboration-policy';
+import { normalizeTags, principleTags } from '../../core/common/creator-tags';
 import { AppError } from '../../core/common/errors/app-error';
+import { kstDateString, kstMidnightOfDay } from '../../core/common/kst';
 import { StoragePort } from '../../core/integrations/storage/storage.port';
 import { UploadsService } from '../../core/uploads/uploads.service';
+import { PrinciplesService } from '../principles/principles.service';
 import { UsersService } from '../users/users.service';
 import {
   CreatorCardRow,
+  CreatorProfilePatch,
   CreatorProfileRow,
   CreatorsRepository,
 } from './creators.repository';
@@ -19,6 +24,7 @@ import {
   CreatorProfileModel,
   CreatorSummaryModel,
 } from './dto/creator-profile.model';
+import { PatchCreatorProfileDto } from './dto/patch-creator-profile.dto';
 import { UpsertCreatorProfileDto } from './dto/upsert-creator-profile.dto';
 import { FeaturedPostsService } from './featured-posts.service';
 
@@ -56,6 +62,22 @@ function resolveRegion(input: UpsertCreatorProfileDto): {
   };
 }
 
+// 작업 재개일: 한국 시간 오늘(포함) 이후의 실제 달력 날짜만 받는다. 'YYYY-MM-DD'끼리는 글자 순서가 날짜 순서다.
+function resolveAvailableFrom(day: string, now: Date): Date {
+  const tooEarly = new AppError(
+    'VALIDATION_FAILED',
+    '오늘 이후 날짜를 골라 주세요.',
+  );
+  try {
+    kstMidnightOfDay(day);
+  } catch {
+    throw tooEarly;
+  }
+  if (day < kstDateString(now)) throw tooEarly;
+  // 열이 날짜(@db.Date)라 UTC 0시로 보내면 같은 달력 날짜가 저장된다.
+  return new Date(`${day}T00:00:00.000Z`);
+}
+
 function toSeriesModel(row: CreatorSeries): CreatorSeriesModel {
   return { id: row.id, name: row.name, format: row.format, note: row.note };
 }
@@ -68,6 +90,8 @@ export class CreatorsService {
     private readonly uploads: UploadsService,
     private readonly storage: StoragePort,
     private readonly featured: FeaturedPostsService,
+    private readonly principles: PrinciplesService,
+    private readonly clock: Clock,
   ) {}
 
   async getMine(userId: string): Promise<CreatorProfileModel> {
@@ -115,6 +139,51 @@ export class CreatorsService {
         : {}),
     });
     return this.toProfile(row);
+  }
+
+  // 보낸 칸만 고친다. 저장하기 전에 모두 검사해, 하나라도 틀리면 아무것도 저장하지 않는다.
+  // 희망 보상대는 협업 원칙의 값이라 원칙 서비스로 바꾸고, 원칙이 없으면 프로필 칸도 쓰기 전에 거절한다.
+  async patchMine(
+    userId: string,
+    input: PatchCreatorProfileDto,
+  ): Promise<CreatorProfileModel> {
+    await this.assertCreator(userId);
+    if (!(await this.creators.findActiveByUserId(userId))) {
+      throw new AppError('CONFLICT', '크리에이터 프로필을 먼저 만들어 주세요.');
+    }
+    const data: CreatorProfilePatch = {};
+    if (input.displayName !== undefined) {
+      data.displayName = input.displayName.trim();
+    }
+    if (input.bio !== undefined) data.bio = normalizeBio(input.bio);
+    if (input.customTags !== undefined) {
+      data.customTags = normalizeTags(input.customTags);
+    }
+    if (input.availableFrom !== undefined) {
+      data.availableFrom =
+        input.availableFrom === null
+          ? null
+          : resolveAvailableFrom(input.availableFrom, this.clock.now());
+    }
+    if (input.photoPath !== undefined) {
+      this.uploads.assertOwnedPath(userId, input.photoPath, 'CREATOR_PHOTO');
+      data.photoPath = input.photoPath;
+    }
+    if (input.feeBand !== undefined && !(await this.principles.find(userId))) {
+      throw new AppError('CONFLICT', '협업 원칙을 먼저 정해 주세요.');
+    }
+    const patched =
+      Object.keys(data).length > 0
+        ? await this.creators.patch(userId, data)
+        : await this.creators.findActiveByUserId(userId);
+    // 검사 뒤 쓰기 전에 프로필이 지워진 드문 경우다.
+    if (!patched) {
+      throw new AppError('CONFLICT', '크리에이터 프로필을 먼저 만들어 주세요.');
+    }
+    if (input.feeBand !== undefined) {
+      await this.principles.updateFeeBand(userId, input.feeBand);
+    }
+    return this.toProfile(patched);
   }
 
   async listMySeries(userId: string): Promise<CreatorSeriesModel[]> {
@@ -301,6 +370,7 @@ export class CreatorsService {
     const first = (await this.featured.listForCreators([row.userId])).get(
       row.userId,
     )?.[0];
+    const principles = await this.principles.find(row.userId);
     return {
       ...this.toSummary(row),
       instagramHandle: row.instagramHandle,
@@ -308,6 +378,10 @@ export class CreatorsService {
       naverBlogId: row.naverBlogId,
       cardHeadline: first?.caption ?? null,
       cardPhotoUrl: first?.photoUrl ?? null,
+      customTags: row.customTags,
+      principleTags: principles ? principleTags(principles) : [],
+      availableFrom: row.availableFrom?.toISOString().slice(0, 10) ?? null,
+      feeBand: principles?.feeBand ?? null,
     };
   }
 }

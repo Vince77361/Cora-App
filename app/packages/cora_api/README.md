@@ -92,6 +92,7 @@ Class | Method | HTTP request | Description
 *CreatorsApi* | [**getMyCreatorProfile**](doc//CreatorsApi.md#getmycreatorprofile) | **GET** /creators/me | 
 *CreatorsApi* | [**getMyFeaturedPosts**](doc//CreatorsApi.md#getmyfeaturedposts) | **GET** /creators/me/featured-posts | 
 *CreatorsApi* | [**listMyCreatorSeries**](doc//CreatorsApi.md#listmycreatorseries) | **GET** /creators/me/series | 
+*CreatorsApi* | [**patchMyCreatorProfile**](doc//CreatorsApi.md#patchmycreatorprofile) | **PATCH** /creators/me | 
 *CreatorsApi* | [**replaceMyFeaturedPosts**](doc//CreatorsApi.md#replacemyfeaturedposts) | **PUT** /creators/me/featured-posts | 
 *CreatorsApi* | [**upsertMyCreatorProfile**](doc//CreatorsApi.md#upsertmycreatorprofile) | **PUT** /creators/me | 
 *DeliveryApi* | [**confirmDelivery**](doc//DeliveryApi.md#confirmdelivery) | **POST** /collaborations/{id}/delivery/confirm | 맡긴 쪽(가게 오퍼의 사장님)이 올라온 콘텐츠를 확인한다(\"납품 확인\"). 제공 혜택만 오퍼는 이때 끝나고, 돈이 있는 오퍼는 측정·정산 일정대로 지급된다. 남의 협업은 404, 크리에이터는 403, 브랜드 계약이거나 확인할 수 없는 상태면 409.
@@ -316,6 +317,7 @@ Class | Method | HTTP request | Description
  - [PassBidDto](doc//PassBidDto.md)
  - [PassReason](doc//PassReason.md)
  - [PassReasonDto](doc//PassReasonDto.md)
+ - [PatchCreatorProfileDto](doc//PatchCreatorProfileDto.md)
  - [PaymentCreatedModel](doc//PaymentCreatedModel.md)
  - [PaymentMethod](doc//PaymentMethod.md)
  - [PaymentQuoteModel](doc//PaymentQuoteModel.md)

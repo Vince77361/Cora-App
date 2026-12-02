@@ -46,6 +46,13 @@ void main() {
 
     //
     //
+    //Future<CreatorProfileModel> patchMyCreatorProfile(PatchCreatorProfileDto patchCreatorProfileDto) async
+    test('test patchMyCreatorProfile', () async {
+      // TODO
+    });
+
+    //
+    //
     //Future<List<MyFeaturedPostModel>> replaceMyFeaturedPosts(ReplaceFeaturedPostsDto replaceFeaturedPostsDto) async
     test('test replaceMyFeaturedPosts', () async {
       // TODO

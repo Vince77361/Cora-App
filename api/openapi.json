@@ -1775,6 +1775,12 @@
       },
       "CreatorProfileModel": {
         "properties": {
+          "availableFrom": {
+            "description": "작업을 다시 받을 수 있는 날(YYYY-MM-DD). 없으면 null.",
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          },
           "bio": {
             "maxLength": 100,
             "nullable": true,
@@ -1795,8 +1801,23 @@
             "nullable": true,
             "type": "string"
           },
+          "customTags": {
+            "description": "내가 단 자유 꼬리표(최대 3개). 앞의 #은 없다.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "displayName": {
             "type": "string"
+          },
+          "feeBand": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeeBand"
+              }
+            ],
+            "nullable": true
           },
           "followers": {
             "description": "연결한 계정의 팔로워 수. 연결이 없거나 읽지 못했으면 null.",
@@ -1823,6 +1844,13 @@
           "photoUrl": {
             "nullable": true,
             "type": "string"
+          },
+          "principleTags": {
+            "description": "협업 원칙에서 저절로 생기는 꼬리표. 원칙이 없으면 빈 목록.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "regionSido": {
             "description": "전국(nationwide)이면 null.",
@@ -1852,7 +1880,11 @@
           "bio",
           "naverBlogId",
           "cardHeadline",
-          "cardPhotoUrl"
+          "cardPhotoUrl",
+          "customTags",
+          "principleTags",
+          "availableFrom",
+          "feeBand"
         ],
         "type": "object"
       },
@@ -3885,6 +3917,45 @@
           "targetId",
           "reason"
         ],
+        "type": "object"
+      },
+      "PatchCreatorProfileDto": {
+        "properties": {
+          "availableFrom": {
+            "description": "작업을 다시 받을 수 있는 날(YYYY-MM-DD, 한국 시간 오늘 포함 이후). null이면 지워요.",
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          },
+          "bio": {
+            "description": "빈 값이나 null이면 소개를 지워요.",
+            "maxLength": 100,
+            "nullable": true,
+            "type": "string"
+          },
+          "customTags": {
+            "description": "자유 꼬리표. 앞의 #은 떼고, 한글·영문·숫자·_ 12자까지 3개까지 저장해요. 보낸 목록으로 바꿔요.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "displayName": {
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
+          },
+          "feeBand": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeeBand"
+              }
+            ]
+          },
+          "photoPath": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "PaymentCreatedModel": {
@@ -8112,6 +8183,41 @@
       "get": {
         "operationId": "getMyCreatorProfile",
         "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatorProfileModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "Creators"
+        ]
+      },
+      "patch": {
+        "operationId": "patchMyCreatorProfile",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchCreatorProfileDto"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
