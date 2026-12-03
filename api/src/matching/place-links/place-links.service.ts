@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { PlaceLinkSource, StorePlaceLink } from '@prisma/client';
+import type { PlaceLinkSource, Prisma, StorePlaceLink } from '@prisma/client';
 import { UsersService } from '../../accounts/users/users.service';
 import { Clock } from '../../core/common/clock';
 import { AppError } from '../../core/common/errors/app-error';
@@ -30,6 +30,9 @@ const SAME_NAME_PREFIX = 2;
 const ALREADY_ANSWERED = '이미 답한 확인이에요.';
 const LINKED_ELSEWHERE = '다른 가게에 이미 연결된 곳이에요.';
 const CANNOT_UNLINK = '이 연결은 여기서 뗄 수 없어요.';
+const LINK_NOT_FOUND = '연결을 찾을 수 없어요.';
+const CANNOT_REVOKE = '연결됨·대기 상태인 연결만 해제할 수 있어요.';
+const STORE_NOT_FOUND = '가게를 찾을 수 없어요.';
 
 type LinkKey = { source: PlaceLinkSource; externalId: string };
 
@@ -301,6 +304,62 @@ export class PlaceLinksService {
   // 탈퇴한 가게의 연결과 대기를 모두 해제한다(P13).
   revokeAllForStore(storeId: string): Promise<void> {
     return this.links.revokeAllForStore(storeId);
+  }
+
+  // 운영자가 잘못 붙은 줄을 해제한다(7.4). 연결됨·대기만 해제하고, 거절·해제된 줄이나 없는 id는 거절한다.
+  // tx는 운영 명령이 감사 기록과 같은 트랜잭션으로 묶으려고 넘긴다. 거절은 AppError이고 운영 명령이 운영자 문구로 바꾼다.
+  async revokeByOperator(
+    linkId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<void> {
+    if (!(await this.links.findById(linkId, tx))) {
+      throw new AppError('NOT_FOUND', LINK_NOT_FOUND);
+    }
+    if (!(await this.links.revokeActive(linkId, tx))) {
+      throw new AppError('CONFLICT', CANNOT_REVOKE);
+    }
+  }
+
+  // 운영자가 가게에 장소를 직접 연결한다(7.4). 사람이 하는 경로라 거절·해제된 줄도 되살린다(P15).
+  // 점수는 없고, 확인한 사람은 비운다: 운영자는 users 표의 사람이 아니라 감사 기록(ops_audit_logs)에 이름이 남는다.
+  // 받은 줄의 근거(signals)와 글 주소는 지우지 않고 그대로 둔다.
+  async linkByOperator(
+    storeId: string,
+    source: PlaceLinkSource,
+    externalId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<void> {
+    if (!(await this.links.storeExists(storeId, tx))) {
+      throw new AppError('NOT_FOUND', STORE_NOT_FOUND);
+    }
+    if (await this.links.findLinkedElsewhere(source, externalId, storeId, tx)) {
+      throw new AppError('CONFLICT', LINKED_ELSEWHERE);
+    }
+    const existing = await this.links.findByKey(
+      storeId,
+      source,
+      externalId,
+      tx,
+    );
+    const saved = await this.links.upsert(
+      {
+        storeId,
+        source,
+        externalId,
+        method: 'OPERATOR',
+        status: 'LINKED',
+        score: null,
+        signals: existing ? rowOf(existing).signals : null,
+        evidenceUrl: existing?.evidenceUrl ?? null,
+        confirmedBy: null,
+        confirmedAt: this.clock.now(),
+      },
+      tx,
+    );
+    // 위에서 본 뒤에 다른 가게가 먼저 연결한 경쟁이다.
+    if (saved === 'LINKED_ELSEWHERE') {
+      throw new AppError('CONFLICT', LINKED_ELSEWHERE);
+    }
   }
 
   // 사람이 답한 줄을 고친다. 점수·근거·글 주소는 그대로 두고 상태와 확인한 사람만 바꾼다(upsert는 받은 값으로 덮어쓰므로 모두 다시 넘긴다).

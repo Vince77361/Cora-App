@@ -284,4 +284,72 @@ describe('parseOpsArgs', () => {
     expect(halt).toBeDefined();
     expect(halt).not.toContain('서버 전용');
   });
+
+  describe('place link commands', () => {
+    it('parses place-link-revoke and place-link-link with their flags', () => {
+      expect(
+        parseOpsArgs(['place-link-revoke', '--link', ID, ...who]),
+      ).toMatchObject({
+        ok: true,
+        command: {
+          spec: { name: 'place-link-revoke', cliOnly: true },
+          values: { link: ID },
+        },
+      });
+      expect(
+        parseOpsArgs([
+          'place-link-link',
+          '--store',
+          ID,
+          '--source',
+          'NAVER_PLACE',
+          '--external',
+          'Ab12',
+          ...who,
+        ]),
+      ).toMatchObject({
+        ok: true,
+        command: {
+          spec: { name: 'place-link-link', cliOnly: true },
+          values: { store: ID, source: 'NAVER_PLACE', external: 'Ab12' },
+        },
+      });
+    });
+
+    it('requires --operator and --reason for both place link commands', () => {
+      const revoke = ['place-link-revoke', '--link', ID];
+      const link = [
+        'place-link-link',
+        '--store',
+        ID,
+        '--source',
+        'POST_URL',
+        '--external',
+        'https://blog.naver.com/a/1',
+      ];
+      for (const base of [revoke, link]) {
+        expect(parseOpsArgs([...base, '--reason', '확인']).ok).toBe(false);
+        expect(parseOpsArgs([...base, '--operator', '김운영']).ok).toBe(false);
+        expect(parseOpsArgs([...base, ...who]).ok).toBe(true);
+      }
+    });
+
+    it('refuses an unknown source and a malformed id', () => {
+      const bad = parseOpsArgs([
+        'place-link-link',
+        '--store',
+        ID,
+        '--source',
+        'naver_place',
+        '--external',
+        '1',
+        ...who,
+      ]);
+      expect(bad.ok).toBe(false);
+      if (!bad.ok) expect(bad.error).toContain('NAVER_PLACE');
+      expect(
+        parseOpsArgs(['place-link-revoke', '--link', 'abc', ...who]).ok,
+      ).toBe(false);
+    });
+  });
 });

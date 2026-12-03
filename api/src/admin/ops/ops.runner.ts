@@ -41,6 +41,8 @@ export class OpsRunner {
           v.report,
           v.conversation,
           v.user,
+          v.link,
+          v.store,
         ].find((id): id is string => typeof id === 'string');
         const log = (result: 'ALLOWED' | 'DENIED' | 'FAILED') =>
           securityLog('OPS_COMMAND', { target, result, reason: name });
@@ -162,6 +164,15 @@ export class OpsRunner {
         return this.service.postNote(
           v.conversation as string,
           v.text as string,
+          actor,
+        );
+      case 'place-link-revoke':
+        return this.service.revokePlaceLink(v.link as string, actor);
+      case 'place-link-link':
+        return this.service.linkPlace(
+          v.store as string,
+          v.source as string,
+          v.external as string,
           actor,
         );
       default:

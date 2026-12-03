@@ -7,6 +7,7 @@ import { KeepModule } from '../../collab/keep/keep.module';
 import { LedgerModule } from '../../money/ledger/ledger.module';
 import { PaymentsModule } from '../../money/payments/payments.module';
 import { SafetyModule } from '../../collab/safety/safety.module';
+import { PlaceLinksModule } from '../../matching/place-links/place-links.module';
 import { SettlementsModule } from '../../money/settlements/settlements.module';
 import { OpsRepository } from './ops.repository';
 import { OpsRunner } from './ops.runner';
@@ -25,6 +26,8 @@ import { OpsService } from './ops.service';
     JobsModule,
     LedgerModule,
     PaymentsModule,
+    // 가게-장소 연결을 고치는 명령(place-link-*). 연결 모듈은 OpsModule을 모르므로 순환이 없다.
+    PlaceLinksModule,
     SafetyModule,
     SettlementsModule,
   ],

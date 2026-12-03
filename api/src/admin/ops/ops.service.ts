@@ -3,6 +3,7 @@ import {
   Collaboration,
   CollaborationStage,
   Message,
+  PlaceLinkSource,
   Prisma,
 } from '@prisma/client';
 import {
@@ -49,6 +50,8 @@ import { DeliveriesService } from '../../money/settlements/deliveries.service';
 import { settlesOnDeliveryConfirm } from '../../money/settlements/delivery-rules';
 import { SettlementsService } from '../../money/settlements/settlements.service';
 import { ViewReportService } from '../../money/settlements/view-report.service';
+import { AppError } from '../../core/common/errors/app-error';
+import { PlaceLinksService } from '../../matching/place-links/place-links.service';
 import { hasViewPay } from '../../accounts/stores/reward-terms';
 import {
   IssuedSetupCode,
@@ -68,6 +71,8 @@ const SHOW_CONVERSATION_DEFAULT = 50;
 const SHOW_CONVERSATION_MAX = 200;
 // 운영팀 메시지의 글자 수(코드 포인트, 앞뒤 공백을 지운 뒤). 관리자 웹 설계 6.2.
 const NOTE_MAX = 500;
+// place-link-link의 외부 ID(장소 ID 또는 게시글 주소)의 최대 글자 수. 게시글 주소가 길 수 있어 넉넉히 잡는다.
+const EXTERNAL_ID_MAX = 2000;
 
 // 운영자가 멈춘 협업의 사유. 조회수를 읽지 못해 멈춘 것(VIEW_COUNT_UNAVAILABLE)과 구별한다.
 export const OPERATOR_HALT_REASON = 'OPERATOR_HALT';
@@ -115,6 +120,7 @@ export class OpsService {
     private readonly deliveries: DeliveriesService,
     private readonly accounts: OperatorAccountsService,
     private readonly conversations: ConversationsService,
+    private readonly placeLinks: PlaceLinksService,
   ) {}
 
   // 돈을 보관 중인 협업을 멈춘다. 등록된 정산·집계·제출 기한 작업을 취소한다.
@@ -1005,6 +1011,103 @@ export class OpsService {
       ],
       warnings: [],
     };
+  }
+
+  // 잘못 붙은 가게-장소 연결을 해제한다(설계 7.4). 돈이 걸리지 않아 협업을 잠그지 않는다.
+  // 연결 줄의 변경과 감사 기록을 한 트랜잭션에 묶어, 기록이 실패하면 해제도 되돌린다.
+  // 감사 기록에는 연결 id만 남긴다(장소 ID·글 주소는 연결 줄에 있다).
+  async revokePlaceLink(linkId: string, actor: OpsActor): Promise<OpsResult> {
+    this.assertActor(actor);
+    this.assertUuid(linkId, '연결');
+    await this.repository.transaction(async (tx) => {
+      await this.placeLinkRefusal(() =>
+        this.placeLinks.revokeByOperator(linkId, tx),
+      );
+      await this.writePlaceLinkAudit(
+        'place-link-revoke',
+        { linkId },
+        actor,
+        tx,
+      );
+    });
+    return {
+      lines: [`가게-장소 연결을 해제했어요. (연결: ${linkId})`],
+      warnings: [],
+    };
+  }
+
+  // 가게에 장소를 운영자가 직접 연결한다(설계 7.4). 거절·해제된 줄도 되살리고, 다른 가게에 이미 연결된 장소는 거절한다.
+  // 감사 기록에는 가게 id와 출처만 남긴다: 외부 ID가 게시글 주소일 수 있어 로그·기록에 옮기지 않는다.
+  async linkPlace(
+    storeId: string,
+    source: string,
+    externalId: string,
+    actor: OpsActor,
+  ): Promise<OpsResult> {
+    this.assertActor(actor);
+    this.assertUuid(storeId, '가게');
+    const sources = Object.values(PlaceLinkSource);
+    if (!sources.includes(source as PlaceLinkSource)) {
+      throw new OpsError(
+        `--source는 ${sources.join(' 또는 ')} 중 하나여야 해요.`,
+      );
+    }
+    const external = (externalId ?? '').trim();
+    if (external === '' || external.length > EXTERNAL_ID_MAX) {
+      throw new OpsError(
+        `--external은 1자 이상 ${EXTERNAL_ID_MAX}자 이하여야 해요.`,
+      );
+    }
+    await this.repository.transaction(async (tx) => {
+      await this.placeLinkRefusal(() =>
+        this.placeLinks.linkByOperator(
+          storeId,
+          source as PlaceLinkSource,
+          external,
+          tx,
+        ),
+      );
+      await this.writePlaceLinkAudit(
+        'place-link-link',
+        { storeId, source },
+        actor,
+        tx,
+      );
+    });
+    return {
+      lines: [`가게에 장소를 연결했어요. (가게: ${storeId}, 출처: ${source})`],
+      warnings: [],
+    };
+  }
+
+  // 연결 모듈의 거절(AppError)을 운영자가 읽는 문구(OpsError)로 바꾼다. 문구는 그대로 쓴다.
+  private async placeLinkRefusal(run: () => Promise<void>): Promise<void> {
+    try {
+      await run();
+    } catch (error) {
+      if (error instanceof AppError) throw new OpsError(error.message);
+      throw error;
+    }
+  }
+
+  private writePlaceLinkAudit(
+    command: string,
+    detail: Prisma.InputJsonObject,
+    actor: OpsActor,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    return this.repository.writeAudit(
+      {
+        command,
+        collaborationId: null,
+        operator: actor.operator.trim(),
+        operatorId: actor.operatorId ?? null,
+        reason: actor.reason.trim(),
+        detail,
+        createdAt: this.clock.now(),
+      },
+      tx,
+    );
   }
 
   // 신고를 확인하려고 대화방의 최근 메시지를 출력한다. 대화는 두 사람만 읽는 것이라, 읽은 사실을 같은 트랜잭션에서 감사 기록에 남기고

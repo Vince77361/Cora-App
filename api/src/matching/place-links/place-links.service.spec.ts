@@ -183,6 +183,23 @@ class FakePlaceLinksRepository extends PlaceLinksRepository {
     );
   }
 
+  findById(id: string) {
+    return Promise.resolve(this.rows.find((r) => r.id === id) ?? null);
+  }
+
+  storeExists(storeId: string) {
+    return Promise.resolve(this.storeNames.has(storeId));
+  }
+
+  revokeActive(id: string): Promise<boolean> {
+    const row = this.rows.find((r) => r.id === id);
+    if (!row || (row.status !== 'LINKED' && row.status !== 'PENDING')) {
+      return Promise.resolve(false);
+    }
+    row.status = 'REVOKED';
+    return Promise.resolve(true);
+  }
+
   revokeOwnerMapLinks(storeId: string): Promise<void> {
     for (const r of this.rows) {
       if (
@@ -799,5 +816,97 @@ describe('PlaceLinksService', () => {
     expect(pending.status).toBe('REVOKED');
     expect(rejected.status).toBe('REJECTED');
     expect(other.status).toBe('LINKED');
+  });
+
+  describe('operator commands', () => {
+    it('revokes a linked or pending row by id', async () => {
+      const linked = repo.seed({ externalId: 'o1', status: 'LINKED' });
+      const pending = repo.seed({ externalId: 'o2', status: 'PENDING' });
+      await service.revokeByOperator(linked.id);
+      await service.revokeByOperator(pending.id);
+      expect(linked.status).toBe('REVOKED');
+      expect(pending.status).toBe('REVOKED');
+    });
+
+    it('refuses to revoke a missing row or one that is already rejected or revoked', async () => {
+      const rejected = repo.seed({ externalId: 'o3', status: 'REJECTED' });
+      const revoked = repo.seed({ externalId: 'o4', status: 'REVOKED' });
+      await expectAppError(
+        service.revokeByOperator(randomUUID()),
+        'NOT_FOUND',
+        '연결을 찾을 수 없어요.',
+      );
+      await expectAppError(
+        service.revokeByOperator(rejected.id),
+        'CONFLICT',
+        '연결됨·대기 상태인 연결만 해제할 수 있어요.',
+      );
+      await expectAppError(
+        service.revokeByOperator(revoked.id),
+        'CONFLICT',
+        '연결됨·대기 상태인 연결만 해제할 수 있어요.',
+      );
+      expect(rejected.status).toBe('REJECTED');
+    });
+
+    it('links a place to a store as an operator without a confirming user', async () => {
+      await service.linkByOperator(STORE, 'KAKAO_PLACE', 'k-1');
+      expect(repo.rows).toHaveLength(1);
+      expect(repo.rows[0]).toMatchObject({
+        storeId: STORE,
+        source: 'KAKAO_PLACE',
+        externalId: 'k-1',
+        method: 'OPERATOR',
+        status: 'LINKED',
+        score: null,
+        confirmedBy: null,
+      });
+      expect(repo.rows[0].confirmedAt).toEqual(NOW);
+    });
+
+    it('revives a rejected or revoked row when an operator links it again', async () => {
+      const rejected = repo.seed({
+        externalId: 'o5',
+        status: 'REJECTED',
+        method: 'CONFIRM_CARD',
+        score: 60,
+        confirmedBy: OWNER,
+      });
+      const revoked = repo.seed({
+        externalId: 'o6',
+        status: 'REVOKED',
+        method: 'SCORE_AUTO',
+      });
+      await service.linkByOperator(STORE, 'NAVER_PLACE', 'o5');
+      await service.linkByOperator(STORE, 'NAVER_PLACE', 'o6');
+      expect(repo.rows).toHaveLength(2);
+      expect(rejected).toMatchObject({
+        status: 'LINKED',
+        method: 'OPERATOR',
+        score: null,
+        confirmedBy: null,
+      });
+      expect(revoked).toMatchObject({ status: 'LINKED', method: 'OPERATOR' });
+      expect(revoked.confirmedAt).toEqual(NOW);
+    });
+
+    it('refuses to link a place already linked to another store', async () => {
+      repo.seed({ storeId: OTHER_STORE, externalId: 'o7' });
+      await expectAppError(
+        service.linkByOperator(STORE, 'NAVER_PLACE', 'o7'),
+        'CONFLICT',
+        '다른 가게에 이미 연결된 곳이에요.',
+      );
+      expect(repo.rows.filter((r) => r.storeId === STORE)).toHaveLength(0);
+    });
+
+    it('refuses to link a place to a store that does not exist', async () => {
+      await expectAppError(
+        service.linkByOperator(randomUUID(), 'NAVER_PLACE', 'o8'),
+        'NOT_FOUND',
+        '가게를 찾을 수 없어요.',
+      );
+      expect(repo.rows).toHaveLength(0);
+    });
   });
 });

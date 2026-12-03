@@ -9,6 +9,9 @@ import {
 import { PrismaService } from '../../core/prisma/prisma.service';
 import type { PlaceSignals } from './place-score';
 
+// 운영 명령은 감사 기록과 같은 트랜잭션에서 쓰려고 트랜잭션 클라이언트를 넘긴다. 없으면 일반 클라이언트다.
+type Db = PrismaService | Prisma.TransactionClient;
+
 export interface PlaceLinkRow {
   storeId: string;
   source: PlaceLinkSource;
@@ -52,12 +55,17 @@ function isLinkedElsewhere(error: unknown): boolean {
 export class PlaceLinksRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  private db(tx?: Prisma.TransactionClient): Db {
+    return tx ?? this.prisma;
+  }
+
   findByKey(
     storeId: string,
     source: PlaceLinkSource,
     externalId: string,
+    tx?: Prisma.TransactionClient,
   ): Promise<StorePlaceLink | null> {
-    return this.prisma.storePlaceLink.findUnique({
+    return this.db(tx).storePlaceLink.findUnique({
       where: {
         storeId_source_externalId: { storeId, source, externalId },
       },
@@ -69,8 +77,9 @@ export class PlaceLinksRepository {
     source: PlaceLinkSource,
     externalId: string,
     storeId: string,
+    tx?: Prisma.TransactionClient,
   ): Promise<boolean> {
-    const row = await this.prisma.storePlaceLink.findFirst({
+    const row = await this.db(tx).storePlaceLink.findFirst({
       where: {
         source,
         externalId,
@@ -86,6 +95,7 @@ export class PlaceLinksRepository {
   // 부분 유니크가 막아 줄은 바뀌지 않고 'LINKED_ELSEWHERE'를 돌려준다. 다른 위반은 그대로 던진다.
   async upsert(
     row: PlaceLinkRow,
+    tx?: Prisma.TransactionClient,
   ): Promise<StorePlaceLink | 'LINKED_ELSEWHERE'> {
     const { storeId, source, externalId, signals, ...fields } = row;
     const data = {
@@ -94,7 +104,7 @@ export class PlaceLinksRepository {
         signals === null ? Prisma.DbNull : (signals as Prisma.InputJsonObject),
     };
     try {
-      return await this.prisma.storePlaceLink.upsert({
+      return await this.db(tx).storePlaceLink.upsert({
         where: {
           storeId_source_externalId: { storeId, source, externalId },
         },
@@ -105,6 +115,37 @@ export class PlaceLinksRepository {
       if (isLinkedElsewhere(error)) return 'LINKED_ELSEWHERE';
       throw error;
     }
+  }
+
+  findById(
+    id: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<StorePlaceLink | null> {
+    return this.db(tx).storePlaceLink.findUnique({ where: { id } });
+  }
+
+  // 지워진(deleted_at) 가게는 없는 것으로 본다. 운영자가 id를 잘못 넣어도 외래 키 오류가 아니라 문구로 거절하려는 것이다.
+  async storeExists(
+    storeId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const row = await this.db(tx).store.findFirst({
+      where: { id: storeId, deletedAt: null },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
+  // 연결됨·대기인 줄만 REVOKED로 바꾼다. 조건을 UPDATE에 넣어 읽은 뒤 바뀐 줄을 덮지 않는다. 바뀐 줄이 있으면 true다.
+  async revokeActive(
+    id: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const result = await this.db(tx).storePlaceLink.updateMany({
+      where: { id, status: { in: ['LINKED', 'PENDING'] } },
+      data: { status: 'REVOKED' },
+    });
+    return result.count > 0;
   }
 
   // 다른 광고주의 줄은 없는 것처럼 null이다.

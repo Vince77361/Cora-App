@@ -99,6 +99,7 @@ function setup() {
     // 설정 코드를 고정해 출력·저장 값을 그대로 비교한다.
     new OperatorAccountsService(operators, clock, () => SETUP_CODE),
     trap as never,
+    trap as never,
   );
   return { repository, operators, runner: new OpsRunner(service) };
 }

@@ -1,4 +1,9 @@
+import { Prisma } from '@prisma/client';
+import { FakeClock } from '../../../test/support/fake-clock';
+import { AppError } from '../../core/common/errors/app-error';
+import { PlaceLinksService } from '../../matching/place-links/place-links.service';
 import { OpsError } from './ops-error';
+import { NewAuditRow, OpsRepository } from './ops.repository';
 import { OpsService } from './ops.service';
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -10,6 +15,7 @@ function untouchable(): never {
 }
 const trap = new Proxy({}, { get: untouchable });
 const service = new OpsService(
+  trap as never,
   trap as never,
   trap as never,
   trap as never,
@@ -209,6 +215,7 @@ describe('OpsService forced endings on a collaboration that is not a store offer
       trap as never,
       trap as never,
       trap as never,
+      trap as never,
     );
     return { ops, moneyMoves };
   }
@@ -227,4 +234,177 @@ describe('OpsService forced endings on a collaboration that is not a store offer
     );
     expect(moneyMoves).toEqual([]);
   });
+});
+
+// 연결 줄 규칙은 PlaceLinksService 시험이 본다. 여기서는 운영 명령이 입력을 거르고, 서비스를 같은 트랜잭션에서 부르고,
+// 감사 기록 한 줄을 남기고, 서비스의 거절을 운영자 문구(OpsError)로 바꾸는 것만 본다.
+describe('OpsService place link commands', () => {
+  const LINK = '33333333-3333-4333-8333-333333333333';
+  const STORE = '44444444-4444-4444-8444-444444444444';
+  const TX = { marker: 'tx' } as unknown as Prisma.TransactionClient;
+
+  class FakeOpsRepository extends OpsRepository {
+    readonly audits: NewAuditRow[] = [];
+
+    constructor() {
+      super(null as never);
+    }
+
+    transaction<T>(
+      run: (tx: Prisma.TransactionClient) => Promise<T>,
+    ): Promise<T> {
+      return run(TX);
+    }
+
+    writeAudit(row: NewAuditRow): Promise<void> {
+      this.audits.push(row);
+      return Promise.resolve();
+    }
+  }
+
+  class FakePlaceLinks {
+    readonly calls: unknown[][] = [];
+    failure: AppError | null = null;
+
+    private run(...args: unknown[]): Promise<void> {
+      this.calls.push(args);
+      return this.failure ? Promise.reject(this.failure) : Promise.resolve();
+    }
+
+    revokeByOperator(linkId: string, tx: unknown) {
+      return this.run('revoke', linkId, tx);
+    }
+
+    linkByOperator(
+      storeId: string,
+      source: string,
+      externalId: string,
+      tx: unknown,
+    ) {
+      return this.run('link', storeId, source, externalId, tx);
+    }
+  }
+
+  function setup() {
+    const repository = new FakeOpsRepository();
+    const placeLinks = new FakePlaceLinks();
+    const ops = new OpsService(
+      repository,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      new FakeClock(new Date('2026-12-03T03:00:00.000Z')),
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      placeLinks as unknown as PlaceLinksService,
+    );
+    return { ops, repository, placeLinks };
+  }
+
+  it('revokes a place link and writes an audit row', async () => {
+    const { ops, repository, placeLinks } = setup();
+    const result = await ops.revokePlaceLink(LINK, actor);
+    expect(placeLinks.calls).toEqual([['revoke', LINK, TX]]);
+    expect(repository.audits).toEqual([
+      {
+        command: 'place-link-revoke',
+        collaborationId: null,
+        operator: '김운영',
+        operatorId: null,
+        reason: '확인 후 처리',
+        detail: { linkId: LINK },
+        createdAt: new Date('2026-12-03T03:00:00.000Z'),
+      },
+    ]);
+    expect(result.warnings).toEqual([]);
+    expect(result.lines.join(' ')).toContain(LINK);
+  });
+
+  it('links a place for a store and writes an audit row without the external id', async () => {
+    const { ops, repository, placeLinks } = setup();
+    await ops.linkPlace(
+      STORE,
+      'POST_URL',
+      ' https://blog.naver.com/a/1 ',
+      actor,
+    );
+    // 외부 ID는 앞뒤 공백만 지우고 넘긴다(대소문자는 그대로).
+    expect(placeLinks.calls).toEqual([
+      ['link', STORE, 'POST_URL', 'https://blog.naver.com/a/1', TX],
+    ]);
+    expect(repository.audits).toHaveLength(1);
+    expect(repository.audits[0]).toMatchObject({
+      command: 'place-link-link',
+      collaborationId: null,
+      detail: { storeId: STORE, source: 'POST_URL' },
+    });
+    // 글 주소는 감사 기록에 옮겨 적지 않는다.
+    expect(JSON.stringify(repository.audits[0].detail)).not.toContain('blog');
+  });
+
+  it('refuses to link a place already linked to another store and writes no audit row', async () => {
+    const { ops, repository, placeLinks } = setup();
+    placeLinks.failure = new AppError(
+      'CONFLICT',
+      '다른 가게에 이미 연결된 곳이에요.',
+    );
+    await expect(
+      ops.linkPlace(STORE, 'NAVER_PLACE', '1001', actor),
+    ).rejects.toThrow(new OpsError('다른 가게에 이미 연결된 곳이에요.'));
+    await expect(
+      ops.linkPlace(STORE, 'NAVER_PLACE', '1001', actor),
+    ).rejects.toBeInstanceOf(OpsError);
+    expect(repository.audits).toEqual([]);
+  });
+
+  it('turns a refusal of the link service into an operator message for revoke too', async () => {
+    const { ops, repository, placeLinks } = setup();
+    placeLinks.failure = new AppError('NOT_FOUND', '연결을 찾을 수 없어요.');
+    await expect(ops.revokePlaceLink(LINK, actor)).rejects.toBeInstanceOf(
+      OpsError,
+    );
+    expect(repository.audits).toEqual([]);
+  });
+
+  it('refuses both commands without operator and reason or with bad input before touching anything', async () => {
+    const noWho = { operator: '', reason: '확인' };
+    await expect(ops0().revokePlaceLink(LINK, noWho)).rejects.toBeInstanceOf(
+      OpsError,
+    );
+    await expect(
+      ops0().linkPlace(STORE, 'NAVER_PLACE', '1', {
+        operator: '김운영',
+        reason: ' ',
+      }),
+    ).rejects.toBeInstanceOf(OpsError);
+    await expect(ops0().revokePlaceLink('abc', actor)).rejects.toThrow(
+      /id 형식/,
+    );
+    await expect(
+      ops0().linkPlace('abc', 'NAVER_PLACE', '1', actor),
+    ).rejects.toThrow(/id 형식/);
+    await expect(ops0().linkPlace(STORE, 'NAVER', '1', actor)).rejects.toThrow(
+      /NAVER_PLACE/,
+    );
+    await expect(
+      ops0().linkPlace(STORE, 'NAVER_PLACE', '   ', actor),
+    ).rejects.toThrow(/--external/);
+    await expect(
+      ops0().linkPlace(STORE, 'NAVER_PLACE', 'a'.repeat(2001), actor),
+    ).rejects.toThrow(/--external/);
+  });
+
+  // 입력 검사만 보는 시험이라 모든 의존성이 함정이다.
+  function ops0(): OpsService {
+    return service;
+  }
 });

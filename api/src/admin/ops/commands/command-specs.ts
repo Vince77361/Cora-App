@@ -191,4 +191,37 @@ export const COMMAND_SPECS: CommandSpec[] = [
       { name: 'text', kind: 'text', help: '보낼 글(1~500자)' },
     ],
   },
+  {
+    name: 'place-link-revoke',
+    summary:
+      '잘못 붙은 가게-장소 연결(연결됨·대기)을 해제한다(REVOKED). 해제한 연결은 사장님에게 카드로 보이지 않고, 기계가 다시 붙이지 않는다(다시 붙이려면 place-link-link). 감사 기록에는 연결 id만 남는다.',
+    cliOnly: true,
+    flags: [{ name: 'link', kind: 'uuid', help: '연결 id' }],
+  },
+  {
+    name: 'place-link-link',
+    summary:
+      '가게에 장소를 운영자가 직접 연결한다(OPERATOR·LINKED). 거절·해제된 연결도 되살린다. 그 장소가 다른 가게에 이미 연결돼 있으면 거절한다(먼저 place-link-revoke). 감사 기록에는 가게 id와 출처만 남는다(외부 ID·글 주소는 남기지 않는다).',
+    cliOnly: true,
+    flags: [
+      { name: 'store', kind: 'uuid', help: '가게 id' },
+      {
+        name: 'source',
+        kind: 'text',
+        help: 'NAVER_PLACE, KAKAO_PLACE, GOOGLE_PLACE, INSTAGRAM_LOCATION 또는 POST_URL',
+        choices: [
+          'NAVER_PLACE',
+          'KAKAO_PLACE',
+          'GOOGLE_PLACE',
+          'INSTAGRAM_LOCATION',
+          'POST_URL',
+        ],
+      },
+      {
+        name: 'external',
+        kind: 'text',
+        help: '외부 장소 ID 또는 게시글 주소',
+      },
+    ],
+  },
 ];

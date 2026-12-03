@@ -2070,6 +2070,199 @@ describe('ops commands', () => {
     });
   });
 
+  describe('place-link commands', () => {
+    async function seedStore(): Promise<string> {
+      const ownerId = randomUUID();
+      await prisma.user.create({ data: { id: ownerId, role: 'STORE' } });
+      const store = await prisma.store.create({
+        data: {
+          ownerId,
+          status: 'PUBLISHED',
+          onboardingStep: 'DONE',
+          name: '하루 한 컵',
+          ...REGION,
+          publishedAt: T0,
+        },
+      });
+      return store.id;
+    }
+    const linkOf = (
+      storeId: string,
+      source: 'NAVER_PLACE',
+      externalId: string,
+    ) =>
+      prisma.storePlaceLink.findUnique({
+        where: {
+          storeId_source_externalId: { storeId, source, externalId },
+        },
+      });
+
+    it('revokes a linked row and writes one audit row with the link id only', async () => {
+      const storeId = await seedStore();
+      const link = await prisma.storePlaceLink.create({
+        data: {
+          storeId,
+          source: 'NAVER_PLACE',
+          externalId: '5001',
+          method: 'SCORE_AUTO',
+          status: 'LINKED',
+          score: 90,
+        },
+      });
+
+      const r = await withWho('place-link-revoke', '--link', link.id);
+
+      expect(r.exitCode).toBe(0);
+      expect((await linkOf(storeId, 'NAVER_PLACE', '5001'))?.status).toBe(
+        'REVOKED',
+      );
+      const rows = await audits();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        command: 'place-link-revoke',
+        collaborationId: null,
+        operator: '김운영',
+        detail: { linkId: link.id },
+      });
+    });
+
+    it('refuses to revoke a rejected row or an unknown id and writes no audit row', async () => {
+      const storeId = await seedStore();
+      const rejected = await prisma.storePlaceLink.create({
+        data: {
+          storeId,
+          source: 'NAVER_PLACE',
+          externalId: '5002',
+          method: 'CONFIRM_CARD',
+          status: 'REJECTED',
+        },
+      });
+
+      const wrongState = await withWho(
+        'place-link-revoke',
+        '--link',
+        rejected.id,
+      );
+      const missing = await withWho(
+        'place-link-revoke',
+        '--link',
+        randomUUID(),
+      );
+
+      expect(wrongState.exitCode).toBe(1);
+      expect(missing.exitCode).toBe(1);
+      expect(text(missing)).toContain('연결을 찾을 수 없어요.');
+      expect((await linkOf(storeId, 'NAVER_PLACE', '5002'))?.status).toBe(
+        'REJECTED',
+      );
+      expect(await audits()).toHaveLength(0);
+    });
+
+    it('links a place as an operator, revives a rejected row and audits without the external id', async () => {
+      const storeId = await seedStore();
+      await prisma.storePlaceLink.create({
+        data: {
+          storeId,
+          source: 'NAVER_PLACE',
+          externalId: '5003',
+          method: 'CONFIRM_CARD',
+          status: 'REJECTED',
+          score: 60,
+        },
+      });
+
+      const fresh = await withWho(
+        'place-link-link',
+        '--store',
+        storeId,
+        '--source',
+        'NAVER_PLACE',
+        '--external',
+        '5004',
+      );
+      const revived = await withWho(
+        'place-link-link',
+        '--store',
+        storeId,
+        '--source',
+        'NAVER_PLACE',
+        '--external',
+        '5003',
+      );
+
+      expect(fresh.exitCode).toBe(0);
+      expect(revived.exitCode).toBe(0);
+      expect(await linkOf(storeId, 'NAVER_PLACE', '5004')).toMatchObject({
+        method: 'OPERATOR',
+        status: 'LINKED',
+        score: null,
+        confirmedBy: null,
+      });
+      expect(await linkOf(storeId, 'NAVER_PLACE', '5003')).toMatchObject({
+        method: 'OPERATOR',
+        status: 'LINKED',
+        score: null,
+      });
+      expect(await prisma.storePlaceLink.count({ where: { storeId } })).toBe(2);
+      const rows = await audits();
+      expect(rows.map((a) => a.command)).toEqual([
+        'place-link-link',
+        'place-link-link',
+      ]);
+      expect(rows[0].detail).toEqual({ storeId, source: 'NAVER_PLACE' });
+    });
+
+    it('refuses to link a place already linked to another store or to a missing store', async () => {
+      const storeId = await seedStore();
+      const otherId = await seedStore();
+      await prisma.storePlaceLink.create({
+        data: {
+          storeId: otherId,
+          source: 'NAVER_PLACE',
+          externalId: '5005',
+          method: 'SCORE_AUTO',
+          status: 'LINKED',
+        },
+      });
+
+      const taken = await withWho(
+        'place-link-link',
+        '--store',
+        storeId,
+        '--source',
+        'NAVER_PLACE',
+        '--external',
+        '5005',
+      );
+      const noStore = await withWho(
+        'place-link-link',
+        '--store',
+        randomUUID(),
+        '--source',
+        'NAVER_PLACE',
+        '--external',
+        '5006',
+      );
+      const noWho = await ops(
+        'place-link-link',
+        '--store',
+        storeId,
+        '--source',
+        'NAVER_PLACE',
+        '--external',
+        '5007',
+      );
+
+      expect(taken.exitCode).toBe(1);
+      expect(text(taken)).toContain('다른 가게에 이미 연결된 곳이에요.');
+      expect(noStore.exitCode).toBe(1);
+      expect(text(noStore)).toContain('가게를 찾을 수 없어요.');
+      expect(noWho.exitCode).toBe(1);
+      expect(await prisma.storePlaceLink.count({ where: { storeId } })).toBe(0);
+      expect(await audits()).toHaveLength(0);
+    });
+  });
+
   describe('clear-creator-text', () => {
     async function seedCreatorText(): Promise<string> {
       const userId = randomUUID();
