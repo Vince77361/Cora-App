@@ -85,7 +85,7 @@
 ### 4.3 ID가 없는 글: 체험단 후기 글, 지도 카드 없는 블로그 글
 
 - 글 본문에서 뽑을 수 있는 것만 쓴다: 제목·본문의 가게 이름 후보, 도로명 주소 꼴의 문자열, 전화번호 꼴의 문자열. 뽑는 규칙은 9.2에 있다.
-- 장소 ID가 없으므로 연결 표의 외부 ID는 **글의 정규화한 주소**다. `source = POST_URL`. 같은 글을 다시 가져와도 같은 줄을 찾는다.
+- 장소 ID가 없으므로 연결 표의 외부 ID는 **글의 정규화한 주소**다. `source = POST_URL`. 같은 글을 다시 가져와도 같은 줄을 찾는다. 정규화는 `place-links/post-url-key.ts`의 `canonicalReviewPostUrl(url): string | null`이 한다(네이버 블로그는 `https://blog.naver.com/{id}/{logNo}`, 티스토리는 `https://{host}/{경로}`, 질의·`#`은 버리고, 그 밖이면 null이라 판정하지 않는다). `evidence_url`에는 사장님이 넣은 원래 주소를 둔다.
 - **사장님이 A2에 직접 넣은 체험단 후기 글**도 판정한다(Ruling P3). 결과가 `AUTO`면 `LINKED`, `CONFIRM`이면 그 자리에서 확인 카드를 띄운다. 사장님이 A2를 쓰는 중이라 바로 답할 수 있다. `NONE`이면 연결하지 않는다. 이 경우에도 링크 자체는 지금처럼 `StoreSourceLink`로 남는다. 그 글에 지도 카드가 있으면 4.2를 먼저 적용한다.
 
 ### 4.4 인스타그램 게시물: 위치 태그와 언급
@@ -283,7 +283,7 @@ type PlaceLinkCardModel = {
 
 ### 7.4 운영자
 
-운영자는 잘못 붙은 줄을 `REVOKED`로 바꿀 수 있다. `OPERATOR` 방법으로 새로 연결할 수도 있다. 첫 출시는 운영 명령 CLI 한 개다: `ops place-link revoke <id>`, `ops place-link link <storeId> <source> <externalId>`. `ops_audit_logs`에 남긴다. 관리자 웹 화면은 만들지 않는다.
+운영자는 잘못 붙은 줄을 `REVOKED`로 바꿀 수 있다. `OPERATOR` 방법으로 새로 연결할 수도 있다. 첫 출시는 운영 명령 CLI 한 개다: `place-link-revoke --link <id>`, `place-link-link --store <storeId> --source <source> --external <externalId>`(둘 다 `--operator`·`--reason` 필수). `source`가 `POST_URL`이면 `canonicalReviewPostUrl`로 맞춘 키를 쓴다. `ops_audit_logs`에 남긴다. 관리자 웹 화면은 만들지 않는다.
 
 ## 8. 연결 표 스키마
 
@@ -351,7 +351,8 @@ ALTER TABLE "stores" ADD COLUMN "place_phone" TEXT;
 
 - 판정·저장·API는 `api/src/matching/place-links/`에 둔다: `place-normalize.ts`, `place-score.ts`(순수), `place-links.repository.ts`, `place-links.service.ts`, `place-links.controller.ts`, `dto/`. 묶음 배치 규칙(`.superpowers/sdd/api-src-domain-grouping/owner-decisions.md`)의 matching에 맞다. blog-import, instagram과 같은 성격이다.
 - `PlaceLinksService`가 내보내는 것:
-  - `matchPost(storeId: string, refs: PlaceRef[], postUrl: string): Promise<{ result: 'AUTO' | 'CONFIRM' | 'NONE'; linkId: string | null }>` — 게시글 가져오기 계획과 A2 후기 글이 부른다. `linkId`는 AUTO면 `LINKED` 줄, CONFIRM이면 `PENDING` 줄, NONE이면 null이다.
+  - `matchPost({ anchor, refs, postUrl }: { anchor: PlaceAnchor; refs: PlaceRef[]; postUrl: string }): Promise<{ result: 'AUTO' | 'CONFIRM' | 'NONE'; linkId: string | null }>` — 게시글 가져오기 계획과 A2 후기 글이 부른다. `anchor`는 가게의 판정 기준(이름·도로명·좌표·전화·인스타 아이디)이다. `linkId`는 AUTO면 `LINKED` 줄, CONFIRM이면 `PENDING` 줄, NONE이면 null이다.
+  - `cardOf(storeId: string, linkId: string): Promise<PlaceLinkCardModel | null>` — 가게의 줄 하나를 확인 카드로 만든다. A2 응답이 대기 카드를 실을 때 쓴다.
   - `setOwnerMapLink(storeId: string, userId: string, naverPlaceId: string | null): Promise<void>` — 가게 서비스가 A2 저장 뒤 부른다(4.1).
 - 가게 쪽(`accounts/stores`)은 `PlaceLinksService`만 부른다. 이 모듈의 내부 파일은 import하지 않는다.
 
@@ -391,6 +392,8 @@ export abstract class PostPlaceRefPort {
   abstract extract(post: PostToRead): Promise<PlaceRef[]>;
   // 네이버 지도 링크(단축 주소 포함)에서 플레이스 ID를 뽑는다. 꼴이 다르면 null.
   abstract naverPlaceIdOf(mapLink: string): Promise<string | null>;
+  // 네이버 지도 링크가 가리키는 장소의 이름·주소·좌표·전화. 모르면 null. A2가 빈 가게 위치 칸을 채울 때 쓴다(P18).
+  abstract placeOf(mapLink: string): Promise<PlaceRef | null>;
 }
 ```
 
