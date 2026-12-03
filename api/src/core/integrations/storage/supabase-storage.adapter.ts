@@ -264,7 +264,10 @@ export class SupabaseStorageAdapter extends StoragePort {
     return { sizeBytes: size, contentType: contentType ?? '' };
   }
 
-  async remove(bucket: TransferBucket, paths: string[]): Promise<void> {
+  async remove(
+    bucket: TransferBucket | typeof PHOTOS_BUCKET,
+    paths: string[],
+  ): Promise<void> {
     if (paths.length === 0) return;
     // Storage는 없는 경로를 오류로 치지 않고 지운 것만 돌려준다.
     const { error } = await this.bucketApi(bucket).remove(paths);

@@ -64,6 +64,7 @@ doc/ConversationSummaryModel.md
 doc/ConversationsApi.md
 doc/CoraSideModel.md
 doc/CreateCreatorSeriesDto.md
+doc/CreateFeaturedPostReportDto.md
 doc/CreateFeaturedVideoUploadDto.md
 doc/CreateFromNaverDto.md
 doc/CreatePaymentDto.md
@@ -92,6 +93,9 @@ doc/FeaturedPostDraftModel.md
 doc/FeaturedPostInputDto.md
 doc/FeaturedPostKind.md
 doc/FeaturedPostModel.md
+doc/FeaturedPostReportCreatedModel.md
+doc/FeaturedPostReportReason.md
+doc/FeaturedPostReportsApi.md
 doc/FeaturedPostSource.md
 doc/FeaturedVideoUploadModel.md
 doc/FeeBand.md
@@ -300,6 +304,7 @@ lib/api/conversations_api.dart
 lib/api/creators_api.dart
 lib/api/delivery_api.dart
 lib/api/discovery_api.dart
+lib/api/featured_post_reports_api.dart
 lib/api/feed_api.dart
 lib/api/health_api.dart
 lib/api/instagram_api.dart
@@ -387,6 +392,7 @@ lib/model/conversation_status.dart
 lib/model/conversation_summary_model.dart
 lib/model/cora_side_model.dart
 lib/model/create_creator_series_dto.dart
+lib/model/create_featured_post_report_dto.dart
 lib/model/create_featured_video_upload_dto.dart
 lib/model/create_from_naver_dto.dart
 lib/model/create_payment_dto.dart
@@ -412,6 +418,8 @@ lib/model/featured_post_draft_model.dart
 lib/model/featured_post_input_dto.dart
 lib/model/featured_post_kind.dart
 lib/model/featured_post_model.dart
+lib/model/featured_post_report_created_model.dart
+lib/model/featured_post_report_reason.dart
 lib/model/featured_post_source.dart
 lib/model/featured_video_upload_model.dart
 lib/model/fee_band.dart
@@ -646,6 +654,7 @@ test/conversation_summary_model_test.dart
 test/conversations_api_test.dart
 test/cora_side_model_test.dart
 test/create_creator_series_dto_test.dart
+test/create_featured_post_report_dto_test.dart
 test/create_featured_video_upload_dto_test.dart
 test/create_from_naver_dto_test.dart
 test/create_payment_dto_test.dart
@@ -674,6 +683,9 @@ test/featured_post_draft_model_test.dart
 test/featured_post_input_dto_test.dart
 test/featured_post_kind_test.dart
 test/featured_post_model_test.dart
+test/featured_post_report_created_model_test.dart
+test/featured_post_report_reason_test.dart
+test/featured_post_reports_api_test.dart
 test/featured_post_source_test.dart
 test/featured_video_upload_model_test.dart
 test/fee_band_test.dart

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { AppError } from '../../core/common/errors/app-error';
 import { Clock } from '../../core/common/clock';
 import {
@@ -29,6 +30,8 @@ import {
   FeaturedPostsRepository,
 } from './featured-posts.repository';
 
+const HELD_MESSAGE = '확인 중인 콘텐츠는 다시 올릴 수 없어요.';
+
 function blankToNull(value: string | null | undefined): string | null {
   const text = value?.trim();
   return text ? text : null;
@@ -37,6 +40,12 @@ function blankToNull(value: string | null | undefined): string | null {
 // 저장소가 돌려주는 형식에는 `; charset=…` 같은 꼬리가 붙을 수 있어 앞부분만 본다.
 function baseType(contentType: string): string {
   return contentType.split(';')[0].trim().toLowerCase();
+}
+
+// 운영자가 지운 게시물의 파일: 사진·첫 화면 그림(photos)과 영상(portfolio).
+export interface OperatorDeletedFiles {
+  photos: string[];
+  videos: string[];
 }
 
 @Injectable()
@@ -142,8 +151,12 @@ export class FeaturedPostsService {
 
     const saved = await this.posts.replace(userId, plan, this.clock.now());
     // 확인한 뒤 잠금 안에서 그 행이 없어졌다면 다른 기기가 먼저 바꾼 것이다.
-    if (!saved) {
+    if (saved === 'MISSING') {
       throw new AppError('NOT_FOUND', '대표 게시물을 찾을 수 없어요.');
+    }
+    // 신고로 숨겨진 게시물과 같은 파일을 새 게시물로 다시 올려 숨김을 피하는 길을 막는다(저장소가 잠금 안에서 본다).
+    if (saved === 'HELD') {
+      throw new AppError('CONFLICT', HELD_MESSAGE);
     }
     await this.removeDroppedVideos(liveRows, saved);
     return saved.map((row) => this.toMyModel(row));
@@ -184,6 +197,114 @@ export class FeaturedPostsService {
           photoPath: first.thumbnailPath ?? first.mediaPath,
         }
       : null;
+  }
+
+  // 광고주가 신고할 수 있는 게시물(살아 있고 숨겨지지 않았고 남에게 보이는 자리). 올린 사람이 누구인지만 돌려준다.
+  // 가시성(차단·피하는 업종)은 부르는 쪽이 이 크리에이터 id로 따로 거른다.
+  findReportable(
+    postId: string,
+  ): Promise<{ id: string; creatorId: string } | null> {
+    return this.posts.findReportable(postId);
+  }
+
+  // 신고 트랜잭션 안에서 게시물 행을 잠근다(같은 게시물의 신고가 한 줄로 선다). 그 사이 지워졌으면 null.
+  lockForReport(
+    postId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<{ id: string; creatorId: string } | null> {
+    return this.posts.lockLive(postId, tx);
+  }
+
+  // 열린 신고가 한도에 닿았을 때 숨긴다. 이미 숨겨졌거나 지워졌으면 false라, 같은 신고 묶음의 두 번째는 숨김 알림을 보내지 않는다.
+  hideForReports(
+    postId: string,
+    now: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    return this.posts.hideIfVisible(postId, now, tx);
+  }
+
+  // 운영 명령 resolve-content-reports가 대상이 있는지만 본다(지워진 게시물도 열린 신고는 닫을 수 있다).
+  async findForOperator(
+    postId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<{ creatorId: string; hidden: boolean; deleted: boolean } | null> {
+    const row = await this.posts.findAny(postId, tx);
+    return row
+      ? {
+          creatorId: row.creatorId,
+          hidden: row.hiddenAt !== null,
+          deleted: row.deletedAt !== null,
+        }
+      : null;
+  }
+
+  // 운영 명령 unhide-content: 숨김을 푼다. 지운 게시물도 푼다(본인이 지운 뒤 같은 파일을 다시 올릴 수 있게).
+  async unhideByOperator(
+    postId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<
+    | { result: 'MISSING' }
+    | { result: 'NOT_HIDDEN' }
+    | { result: 'UNHIDDEN'; creatorId: string }
+  > {
+    const row = await this.posts.findAny(postId, tx);
+    if (!row) return { result: 'MISSING' };
+    if (!(await this.posts.unhide(postId, tx))) return { result: 'NOT_HIDDEN' };
+    return { result: 'UNHIDDEN', creatorId: row.creatorId };
+  }
+
+  // 운영 명령 delete-content: 지우고 남은 게시물의 순서를 1..n으로 당긴다. 지울 파일 목록을 돌려주고,
+  // 파일은 트랜잭션이 커밋된 뒤에 removeFiles로 지운다(롤백되면 파일이 먼저 사라지지 않게). 이미 지워졌으면 ALREADY.
+  async deleteByOperator(
+    postId: string,
+    now: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<
+    | { result: 'MISSING' }
+    | { result: 'ALREADY' }
+    | { result: 'DELETED'; creatorId: string; files: OperatorDeletedFiles }
+  > {
+    const row = await this.posts.findAny(postId, tx);
+    if (!row) return { result: 'MISSING' };
+    const done = await this.posts.softDelete(postId, now, tx);
+    if (!done) return { result: 'ALREADY' };
+    // 남은 게시물이 같은 파일을 쓰고 있으면 지우지 않는다.
+    const used = new Set(
+      done.remaining.flatMap((r) => [
+        r.mediaPath,
+        r.thumbnailPath,
+        r.videoPath,
+      ]),
+    );
+    const photos = [row.mediaPath, row.thumbnailPath].filter(
+      (path): path is string => !!path && !used.has(path),
+    );
+    const videos = [row.videoPath].filter(
+      (path): path is string => !!path && !used.has(path),
+    );
+    return {
+      result: 'DELETED',
+      creatorId: row.creatorId,
+      files: { photos: [...new Set(photos)], videos },
+    };
+  }
+
+  // 지운 게시물의 파일을 지운다. 커밋 뒤의 일이라 실패해도 던지지 않고 false를 돌려준다(경고 로그에는 게시물 id만 남긴다).
+  async removeFiles(
+    postId: string,
+    files: OperatorDeletedFiles,
+  ): Promise<boolean> {
+    try {
+      await this.storage.remove(PHOTOS_BUCKET, files.photos);
+      await this.storage.remove(PORTFOLIO_BUCKET, files.videos);
+      return true;
+    } catch {
+      this.logger.warn(
+        `지운 대표 게시물의 파일을 지우지 못했어요. (게시물 ${postId})`,
+      );
+      return false;
+    }
   }
 
   // 목록에서 빠진 게시물의 영상 파일은 커밋 뒤에 지운다(저장이 롤백되면 파일이 먼저 사라지지 않게).

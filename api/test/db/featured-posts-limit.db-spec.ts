@@ -75,7 +75,9 @@ describe('featured posts limit of three', () => {
       live.slice(0, 3).map((r) => ({ keepId: r.id })),
       new FakeClock(new Date('2026-11-25T00:00:00Z')).now(),
     );
-    expect(saved?.map((r) => r.position)).toEqual([1, 2, 3]);
+    expect(Array.isArray(saved) && saved.map((r) => r.position)).toEqual([
+      1, 2, 3,
+    ]);
     // 빠진 4번째는 지워진 표시만 붙고 행은 남는다.
     expect(await prisma.featuredPost.count()).toBe(4);
   });

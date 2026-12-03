@@ -76,6 +76,9 @@ export abstract class StoragePort {
     path: string,
   ): Promise<{ sizeBytes: number; contentType: string } | null>;
 
-  // 파일을 지운다. 없는 경로는 무시한다(정리 작업을 다시 돌려도 안전하게).
-  abstract remove(bucket: TransferBucket, paths: string[]): Promise<void>;
+  // 파일을 지운다. 없는 경로는 무시한다(정리 작업을 다시 돌려도 안전하게). 운영자가 지운 대표 게시물의 사진도 지우려고 photos도 받는다.
+  abstract remove(
+    bucket: TransferBucket | typeof PHOTOS_BUCKET,
+    paths: string[],
+  ): Promise<void>;
 }

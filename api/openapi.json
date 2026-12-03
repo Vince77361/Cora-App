@@ -1674,6 +1674,27 @@
         ],
         "type": "object"
       },
+      "CreateFeaturedPostReportDto": {
+        "properties": {
+          "note": {
+            "description": "자세한 내용(선택, 200자까지). 운영자 알림에는 넣지 않는다.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeaturedPostReportReason"
+              }
+            ],
+            "description": "COPYRIGHT 다른 사람의 콘텐츠예요, INAPPROPRIATE_CONTENT 부적절한 콘텐츠예요, SPAM 광고·스팸이에요, OTHER 기타."
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
       "CreateFeaturedVideoUploadDto": {
         "properties": {
           "contentType": {
@@ -2506,6 +2527,28 @@
           "underReview"
         ],
         "type": "object"
+      },
+      "FeaturedPostReportCreatedModel": {
+        "properties": {
+          "reportId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reportId"
+        ],
+        "type": "object"
+      },
+      "FeaturedPostReportReason": {
+        "description": "COPYRIGHT 다른 사람의 콘텐츠예요, INAPPROPRIATE_CONTENT 부적절한 콘텐츠예요, SPAM 광고·스팸이에요, OTHER 기타.",
+        "enum": [
+          "COPYRIGHT",
+          "INAPPROPRIATE_CONTENT",
+          "SPAM",
+          "OTHER"
+        ],
+        "type": "string"
       },
       "FeaturedPostSource": {
         "enum": [
@@ -9182,6 +9225,63 @@
         "summary": "가게 카드를 넘긴다(가게 카드의 하트는 지원 API로 보낸다).",
         "tags": [
           "Discovery"
+        ]
+      }
+    },
+    "/featured-posts/{id}/reports": {
+      "post": {
+        "operationId": "reportFeaturedPost",
+        "parameters": [
+          {
+            "description": "대표 게시물 id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFeaturedPostReportDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeaturedPostReportCreatedModel"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": "광고주 계정이 아니다."
+          },
+          "404": {
+            "description": "없거나 지워졌거나 숨겨진 게시물, 또는 올린 크리에이터가 나에게 보이지 않는다(형식이 틀려도 같다)."
+          },
+          "409": {
+            "description": "이미 신고한 콘텐츠예요."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "광고주가 릴스·카드의 대표 게시물을 신고한다. 서로 다른 세 광고주가 신고하면 그 게시물은 숨겨지고 운영자에게 알림이 간다.",
+        "tags": [
+          "FeaturedPostReports"
         ]
       }
     },

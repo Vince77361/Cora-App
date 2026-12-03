@@ -366,6 +366,103 @@ describe('featured posts', () => {
         { bucket: 'portfolio', paths: [drop.videoPath] },
       ]);
     });
+
+    describe('re-adding the media of a hidden post', () => {
+      const HIDDEN_AT = new Date('2026-12-04T00:00:00.000Z');
+      const messageOf = (res: request.Response) =>
+        (res.body as { error: { message: string } }).error.message;
+      const hide = (id: string) =>
+        prisma.featuredPost.update({
+          where: { id },
+          data: { hiddenAt: HIDDEN_AT },
+        });
+      const hiddenAtOf = async (id: string) =>
+        (await prisma.featuredPost.findUniqueOrThrow({ where: { id } }))
+          .hiddenAt;
+
+      it('refuses the same photo as a new post while the old post is still in the list', async () => {
+        const hiddenItem = await gallery('가져다 쓴 사진');
+        const saved = await put([hiddenItem, await gallery('둘째')]).expect(
+          200,
+        );
+        const [first, second] = saved.body as { id: string }[];
+        await hide(first.id);
+
+        const res = await put([
+          { id: second.id },
+          { ...hiddenItem, caption: '다시' },
+        ]).expect(409);
+
+        expect(codeOf(res)).toBe('CONFLICT');
+        expect(messageOf(res)).toBe('확인 중인 콘텐츠는 다시 올릴 수 없어요.');
+        // 아무것도 바뀌지 않았다: 숨긴 게시물은 그대로 살아 있고 숨김도 그대로다.
+        expect(await hiddenAtOf(first.id)).toEqual(HIDDEN_AT);
+        expect(
+          await prisma.featuredPost.count({ where: { deletedAt: null } }),
+        ).toBe(2);
+      });
+
+      it('refuses the same photo or video as a new post after the hidden post was dropped', async () => {
+        const photo = await gallery('사진');
+        const clip = await video('영상');
+        const saved = await put([photo, clip]).expect(200);
+        const [first, second] = saved.body as { id: string }[];
+        await hide(first.id);
+        await hide(second.id);
+        // 숨긴 게시물을 목록에서 빼도 지운 행의 숨김은 남는다.
+        await put([]).expect(200);
+        expect(await hiddenAtOf(first.id)).toEqual(HIDDEN_AT);
+
+        // 빠진 영상 파일은 저장소에서 지워지지만, 지우기는 커밋 뒤의 비필수 작업이라 실패해 파일이 남은 경우를 흉내 낸다.
+        storage.markUploaded(clip.videoPath, 5_000_000, 'video/mp4');
+
+        await put([{ ...photo, caption: '사진 다시' }]).expect(409);
+        await put([{ ...clip, caption: '영상 다시' }]).expect(409);
+        // 영상은 첫 화면 그림이 달라도 같은 영상 파일이면 같은 콘텐츠다.
+        const newPoster = await uploadPath();
+        await put([
+          { ...clip, mediaPath: newPoster, thumbnailPath: newPoster },
+        ]).expect(409);
+
+        expect(
+          await prisma.featuredPost.count({ where: { deletedAt: null } }),
+        ).toBe(0);
+        // 다른 파일은 새로 올릴 수 있다.
+        await put([await gallery('새 사진')]).expect(200);
+      });
+
+      it('keeps the hidden time when the owner keeps and reorders the post', async () => {
+        const saved = await put([
+          await gallery('하나'),
+          await gallery('둘'),
+        ]).expect(200);
+        const [first, second] = saved.body as { id: string }[];
+        await hide(first.id);
+
+        await put([{ id: second.id }, { id: first.id }]).expect(200);
+        await put([{ id: first.id }]).expect(200);
+
+        expect(await hiddenAtOf(first.id)).toEqual(HIDDEN_AT);
+      });
+
+      it('lets the owner re-add the media once the operator has lifted the hiding', async () => {
+        const photo = await gallery('사진');
+        const saved = await put([photo]).expect(200);
+        const [first] = saved.body as { id: string }[];
+        await hide(first.id);
+        await put([]).expect(200);
+        await put([photo]).expect(409);
+
+        await prisma.featuredPost.update({
+          where: { id: first.id },
+          data: { hiddenAt: null },
+        });
+        const again = await put([photo]).expect(200);
+
+        const [post] = again.body as { underReview: boolean }[];
+        expect(post.underReview).toBe(false);
+      });
+    });
   });
 
   it('hides a post with hidden_at from the public profile and cards but shows it to its owner as under review', async () => {

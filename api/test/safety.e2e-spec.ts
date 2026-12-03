@@ -10,6 +10,7 @@ import { OffersService } from '../src/collab/offers/offers.service';
 import { OpsRunner } from '../src/admin/ops/ops.runner';
 import { RealtimePublisher } from '../src/core/realtime/realtime-publisher';
 import { settleJobKey } from '../src/money/settlements/job-keys';
+import { seedBidCreator } from './helpers/bids';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { createOffer } from './helpers/create-offer';
 import { flushMessages } from './helpers/flush-messages';
@@ -18,7 +19,7 @@ import { FakeClock } from './support/fake-clock';
 import { FakeJobScheduler } from './support/fake-job-scheduler';
 import { FakePushPort } from './support/fake-push.port';
 import { FakeRealtimePublisher } from './support/fake-realtime-publisher';
-import { OTHER, USER_A } from './support/fake-token-verifier';
+import { OTHER, STRANGER, USER_A } from './support/fake-token-verifier';
 
 const authA = { Authorization: 'Bearer user-a' };
 const authB = { Authorization: 'Bearer user-b' };
@@ -1332,6 +1333,276 @@ describe('safety (block and report)', () => {
         .set(authB)
         .expect(200);
       expect(read.body as unknown[]).toHaveLength(1);
+    });
+  });
+  // 광고주가 대표 게시물을 신고한다. 서로 다른 세 광고주가 열린 신고를 하면 그 게시물이 숨겨진다(hidden_at).
+  describe('featured post reports', () => {
+    const authC = { Authorization: 'Bearer user-c' };
+    const STORES = [
+      ['user-a', USER_A],
+      ['user-b', OTHER],
+      ['user-c', STRANGER],
+    ] as const;
+
+    const reportPost = (
+      postId: string,
+      body: Record<string, unknown> = {},
+      headers: Record<string, string> = authA,
+    ) =>
+      request(server)
+        .post(`/featured-posts/${postId}/reports`)
+        .set(headers)
+        .send({ reason: 'COPYRIGHT', ...body });
+    const subjects = () =>
+      (alert.mock.calls as [{ subject: string }][]).map(([a]) => a.subject);
+    const hiddenAtOf = async (postId: string) =>
+      (await prisma.featuredPost.findUniqueOrThrow({ where: { id: postId } }))
+        .hiddenAt;
+
+    // 광고주(공개된 가게 하나)를 DB에 바로 만든다.
+    async function seedStoreOwner(
+      ownerId: string,
+      industry: 'FOOD_CAFE' | 'BEAUTY' = 'FOOD_CAFE',
+    ) {
+      await prisma.user.upsert({
+        where: { id: ownerId },
+        update: { role: 'STORE' },
+        create: { id: ownerId, role: 'STORE' },
+      });
+      await prisma.store.create({
+        data: {
+          ownerId,
+          status: 'PUBLISHED',
+          onboardingStep: 'DONE',
+          name: `가게 ${ownerId.slice(0, 4)}`,
+          industry,
+          ...REGION,
+          defaultFormat: 'REELS',
+          publishedAt: T0,
+        },
+      });
+    }
+    // user-a, user-b, user-c를 모두 광고주로 만든다(서로 다른 신고자 셋).
+    async function seedThreeStores() {
+      for (const [, id] of STORES) await seedStoreOwner(id);
+    }
+    // 대표 게시물 하나를 가진 크리에이터(토큰이 없는 새 사용자). 게시물 id를 돌려준다.
+    async function seedPost(
+      over: Parameters<typeof seedBidCreator>[1] = { name: '민지' },
+    ) {
+      const creatorId = await seedBidCreator(prisma, over);
+      const post = await prisma.featuredPost.findFirstOrThrow({
+        where: { creatorId, position: 1 },
+      });
+      return { creatorId, postId: post.id };
+    }
+    // 다른 광고주 n명이 이미 한 열린 신고(또는 처리 완료한 신고)를 DB에 바로 넣는다.
+    async function seedReports(
+      postId: string,
+      count: number,
+      resolved = false,
+    ) {
+      for (let i = 0; i < count; i += 1) {
+        const reporterId = randomUUID();
+        await prisma.user.create({ data: { id: reporterId, role: 'STORE' } });
+        await prisma.report.create({
+          data: {
+            reporterId,
+            targetKind: 'FEATURED_POST',
+            targetId: postId,
+            reason: 'SPAM',
+            resolvedAt: resolved ? T0 : null,
+            resolvedBy: resolved ? '김운영' : null,
+          },
+        });
+      }
+    }
+
+    it('accepts one report per store and rejects a repeat', async () => {
+      await seedThreeStores();
+      const { postId } = await seedPost();
+
+      const first = await reportPost(postId, {
+        reason: 'INAPPROPRIATE_CONTENT',
+        note: '내 사진을 가져다 썼어요.',
+      }).expect(201);
+      const repeat = await reportPost(postId, { reason: 'SPAM' }).expect(409);
+
+      expect((first.body as { reportId: string }).reportId).toMatch(
+        /^[0-9a-f-]{36}$/,
+      );
+      expect(codeOf(repeat)).toBe('CONFLICT');
+      expect(messageOf(repeat)).toBe('이미 신고한 콘텐츠예요.');
+      const rows = await prisma.report.findMany();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        id: (first.body as { reportId: string }).reportId,
+        reporterId: USER_A,
+        targetKind: 'FEATURED_POST',
+        targetId: postId,
+        reason: 'INAPPROPRIATE_CONTENT',
+        detail: '내 사진을 가져다 썼어요.',
+        resolvedAt: null,
+      });
+    });
+
+    it('does not hide after two distinct reporters', async () => {
+      await seedThreeStores();
+      const { postId } = await seedPost();
+
+      await reportPost(postId, {}, authA).expect(201);
+      await reportPost(postId, {}, authB).expect(201);
+
+      expect(await hiddenAtOf(postId)).toBeNull();
+      expect(subjects()).toEqual([
+        `[Cora] 신고 접수 · 대표 게시물 ${postId.slice(0, 8)}`,
+        `[Cora] 신고 접수 · 대표 게시물 ${postId.slice(0, 8)}`,
+      ]);
+    });
+
+    it('does not count resolved reports toward hiding', async () => {
+      await seedThreeStores();
+      const { postId } = await seedPost();
+      await seedReports(postId, 2, true);
+
+      await reportPost(postId, {}, authA).expect(201);
+
+      expect(await hiddenAtOf(postId)).toBeNull();
+    });
+
+    it('hides after the third distinct reporter and alerts twice', async () => {
+      await seedThreeStores();
+      const { postId } = await seedPost();
+      const tag = postId.slice(0, 8);
+
+      await reportPost(postId, {}, authA).expect(201);
+      await reportPost(postId, {}, authB).expect(201);
+      expect(await hiddenAtOf(postId)).toBeNull();
+      alert.mockClear();
+      await reportPost(
+        postId,
+        { reason: 'COPYRIGHT', note: '비밀 메모 문장' },
+        authC,
+      ).expect(201);
+
+      expect(await hiddenAtOf(postId)).toEqual(T0);
+      expect(subjects()).toEqual([
+        `[Cora] 신고 접수 · 대표 게시물 ${tag}`,
+        `[Cora] 대표 게시물 숨김 · ${tag}`,
+      ]);
+      const body = alertOf(1).body;
+      expect(body).toContain(postId);
+      expect(body).toContain('열린 신고 수: 3');
+      expect(body).toContain('unhide-content --post');
+      expect(body).toContain('delete-content --post');
+      // 신고 글은 알림에 넣지 않는다.
+      expect(alertOf(0).body).toContain('다른 사람의 콘텐츠');
+      expect(JSON.stringify(alert.mock.calls)).not.toContain('비밀 메모 문장');
+    });
+
+    it('hides once and alerts once when two third-and-later reports race', async () => {
+      for (const existing of [1, 2]) {
+        await truncateTestDb(prisma);
+        alert.mockClear();
+        await seedThreeStores();
+        const { postId } = await seedPost();
+        await seedReports(postId, existing);
+
+        const [a, c] = await Promise.all([
+          reportPost(postId, {}, authA),
+          reportPost(postId, {}, authC),
+        ]);
+
+        expect([a.status, c.status]).toEqual([201, 201]);
+        expect(await hiddenAtOf(postId)).toEqual(T0);
+        expect(subjects().filter((s) => s.includes('숨김'))).toHaveLength(1);
+        expect(subjects().filter((s) => s.includes('신고 접수'))).toHaveLength(
+          2,
+        );
+      }
+    });
+
+    it('returns 404 when reporting a post of a creator who avoids my industry', async () => {
+      await seedThreeStores();
+      const { postId } = await seedPost({
+        name: '민지',
+        principles: { fields: [], blockedIndustries: ['FOOD_CAFE'] },
+      });
+
+      const res = await reportPost(postId).expect(404);
+
+      expect(codeOf(res)).toBe('NOT_FOUND');
+      expect(await prisma.report.count()).toBe(0);
+    });
+
+    it('returns 404 for a hidden, deleted, unknown or malformed post', async () => {
+      await seedThreeStores();
+      const hidden = await seedPost({
+        name: '숨김',
+        posts: [{ hidden: true }],
+      });
+      const deleted = await seedPost({
+        name: '삭제',
+        posts: [{ deleted: true }, {}],
+      });
+      const gone = await prisma.featuredPost.findFirstOrThrow({
+        where: { creatorId: deleted.creatorId, deletedAt: { not: null } },
+      });
+
+      for (const id of [hidden.postId, gone.id, randomUUID(), 'not-a-uuid']) {
+        expect(codeOf(await reportPost(id).expect(404))).toBe('NOT_FOUND');
+      }
+      expect(await prisma.report.count()).toBe(0);
+    });
+
+    it('refuses a creator reporter and rejects bad bodies', async () => {
+      await seedThreeStores();
+      const { postId } = await seedPost();
+      await prisma.user.update({
+        where: { id: STRANGER },
+        data: { role: 'CREATOR' },
+      });
+
+      expect(codeOf(await reportPost(postId, {}, authC).expect(403))).toBe(
+        'FORBIDDEN',
+      );
+      await reportPost(postId, { reason: 'ABUSE' }).expect(400);
+      await reportPost(postId, { note: '가'.repeat(201) }).expect(400);
+      await request(server)
+        .post(`/featured-posts/${postId}/reports`)
+        .send({ reason: 'SPAM' })
+        .expect(401);
+      expect(await prisma.report.count()).toBe(0);
+    });
+
+    it('shows the hidden post to its owner as under review', async () => {
+      await prisma.user.create({ data: { id: OTHER, role: 'CREATOR' } });
+      await seedBidCreator(prisma, {
+        userId: OTHER,
+        name: '민지',
+        posts: [{}, {}],
+      });
+      await seedStoreOwner(USER_A);
+      const first = await prisma.featuredPost.findFirstOrThrow({
+        where: { creatorId: OTHER, position: 1 },
+      });
+      await seedReports(first.id, 2);
+
+      await reportPost(first.id, {}, authA).expect(201);
+
+      const mine = await request(server)
+        .get('/creators/me/featured-posts')
+        .set(authB)
+        .expect(200);
+      expect(
+        (mine.body as { id: string; underReview: boolean }[]).map((p) => [
+          p.id === first.id,
+          p.underReview,
+        ]),
+      ).toEqual([
+        [true, true],
+        [false, false],
+      ]);
     });
   });
 });

@@ -173,19 +173,21 @@ describe('FeaturedPostsRepository.replace', () => {
         [{ draft: draft('a') }, { draft: draft('b') }],
         now.now(),
       )
-      .then((rows) => rows ?? []);
+      .then((rows) => (Array.isArray(rows) ? rows : []));
     const swapped = await repo().replace(
       CREATOR,
       [{ keepId: b.id }, { keepId: a.id }],
       now.now(),
     );
-    expect(swapped?.map((r) => [r.id, r.position])).toEqual([
+    expect(
+      Array.isArray(swapped) && swapped.map((r) => [r.id, r.position]),
+    ).toEqual([
       [b.id, 1],
       [a.id, 2],
     ]);
   });
 
-  it('returns null and changes nothing when a kept id is not live', async () => {
+  it('returns MISSING and changes nothing when a kept id is not live', async () => {
     await repo().replace(CREATOR, [{ draft: draft('a') }], now.now());
     const before = await prisma.featuredPost.findMany();
     const result = await repo().replace(
@@ -193,7 +195,7 @@ describe('FeaturedPostsRepository.replace', () => {
       [{ keepId: '99999999-9999-4999-8999-999999999999' }],
       now.now(),
     );
-    expect(result).toBeNull();
+    expect(result).toBe('MISSING');
     expect(await prisma.featuredPost.findMany()).toEqual(before);
   });
 
@@ -239,5 +241,121 @@ describe('FeaturedPostsRepository.replace', () => {
     );
     const prefixes = new Set(live.map((r) => r.caption?.[0]));
     expect(prefixes.size).toBe(1);
+  });
+
+  it('returns HELD when a new draft reuses the instagram id of a hidden post, even a deleted one', async () => {
+    const insta = (name: string) => ({
+      ...draft(name),
+      source: 'INSTAGRAM' as const,
+      instagramMediaId: 'fake-post-9',
+    });
+    const first = await repo().replace(
+      CREATOR,
+      [{ draft: insta('원본') }],
+      now.now(),
+    );
+    const [saved] = Array.isArray(first) ? first : [];
+    await prisma.featuredPost.update({
+      where: { id: saved.id },
+      data: { hiddenAt: now.now() },
+    });
+    // 지우고(목록에서 뺌) 같은 인스타 게시물을 다시 올리려는 시도.
+    expect(await repo().replace(CREATOR, [], now.now())).toEqual([]);
+    expect(
+      await repo().replace(CREATOR, [{ draft: insta('다시') }], now.now()),
+    ).toBe('HELD');
+    expect(
+      await prisma.featuredPost.count({
+        where: { creatorId: CREATOR, deletedAt: null },
+      }),
+    ).toBe(0);
+    // 숨김이 풀리면 다시 올릴 수 있고, 다른 크리에이터는 처음부터 영향이 없다.
+    await prisma.featuredPost.update({
+      where: { id: saved.id },
+      data: { hiddenAt: null },
+    });
+    expect(
+      await repo().replace(CREATOR, [{ draft: insta('다시') }], now.now()),
+    ).toHaveLength(1);
+    expect(
+      await repo().replace(CREATOR_2, [{ draft: insta('남') }], now.now()),
+    ).toHaveLength(1);
+  });
+});
+
+describe('FeaturedPostsRepository operator and report helpers', () => {
+  const repo = () =>
+    new FeaturedPostsRepository(prisma as unknown as PrismaService);
+  const NOW = new Date('2026-12-04T00:00:00Z');
+
+  async function three() {
+    await prisma.featuredPost.createMany({
+      data: [1, 2, 3].map((position) =>
+        post({
+          position,
+          mediaPath: `featured-posts/${CREATOR}/${position}.jpg`,
+        }),
+      ),
+    });
+    return prisma.featuredPost.findMany({
+      where: { creatorId: CREATOR },
+      orderBy: { position: 'asc' },
+    });
+  }
+
+  it('closes the position gap to 1..n when the first of three posts is deleted', async () => {
+    const [a, b, c] = await three();
+
+    const done = await prisma.$transaction((tx) =>
+      repo().softDelete(a.id, NOW, tx),
+    );
+
+    expect(done?.remaining.map((r) => [r.id, r.position])).toEqual([
+      [b.id, 1],
+      [c.id, 2],
+    ]);
+    expect(
+      await prisma.featuredPost.findUniqueOrThrow({ where: { id: a.id } }),
+    ).toMatchObject({ deletedAt: NOW });
+    // 이미 지운 게시물은 다시 지우지 않는다.
+    expect(
+      await prisma.$transaction((tx) => repo().softDelete(a.id, NOW, tx)),
+    ).toBeNull();
+  });
+
+  it('hides a live post only once and unhides it only when it was hidden', async () => {
+    const [a] = await three();
+    const hide = () =>
+      prisma.$transaction((tx) => repo().hideIfVisible(a.id, NOW, tx));
+
+    expect(await hide()).toBe(true);
+    expect(await hide()).toBe(false);
+    expect(await prisma.$transaction((tx) => repo().unhide(a.id, tx))).toBe(
+      true,
+    );
+    expect(await prisma.$transaction((tx) => repo().unhide(a.id, tx))).toBe(
+      false,
+    );
+  });
+
+  it('finds only live, visible posts within the first three for reporting', async () => {
+    const [a, b] = await three();
+    await prisma.featuredPost.update({
+      where: { id: b.id },
+      data: { hiddenAt: NOW },
+    });
+    await prisma.featuredPost.create({
+      data: post({ position: 4, mediaPath: `featured-posts/${CREATOR}/4.jpg` }),
+    });
+    const fourth = await prisma.featuredPost.findFirstOrThrow({
+      where: { position: 4 },
+    });
+
+    expect(await repo().findReportable(a.id)).toEqual({
+      id: a.id,
+      creatorId: CREATOR,
+    });
+    expect(await repo().findReportable(b.id)).toBeNull();
+    expect(await repo().findReportable(fourth.id)).toBeNull();
   });
 });

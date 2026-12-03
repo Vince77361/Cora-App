@@ -138,4 +138,30 @@ export class SafetyRepository {
     if (count !== 1) return { result: 'ALREADY' };
     return { result: 'RESOLVED', report };
   }
+
+  // 그 대상의 열린(처리하지 않은) 신고 수. 신고자마다 한 행뿐(유일 제약)이라 서로 다른 신고자 수와 같다.
+  countOpenForTarget(
+    targetKind: ReportTargetKind,
+    targetId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    return tx.report.count({
+      where: { targetKind, targetId, resolvedAt: null, deletedAt: null },
+    });
+  }
+
+  // 그 대상의 열린 신고를 모두 처리 완료로 표시하고 처리한 수를 돌려준다(운영 명령). 이미 처리한 신고는 그대로다.
+  async resolveOpenForTarget(
+    targetKind: ReportTargetKind,
+    targetId: string,
+    operator: string,
+    now: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    const { count } = await tx.report.updateMany({
+      where: { targetKind, targetId, resolvedAt: null, deletedAt: null },
+      data: { resolvedAt: now, resolvedBy: operator, updatedAt: now },
+    });
+    return count;
+  }
 }

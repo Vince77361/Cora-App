@@ -114,7 +114,10 @@ export class FakeStoragePort extends StoragePort {
     return Promise.resolve(found ? { ...found } : null);
   }
 
-  remove(bucket: TransferBucket, paths: string[]): Promise<void> {
+  remove(
+    bucket: TransferBucket | typeof PHOTOS_BUCKET,
+    paths: string[],
+  ): Promise<void> {
     this.removed.push({ bucket, paths: [...paths] });
     for (const path of paths) this.stats.delete(path);
     return Promise.resolve();

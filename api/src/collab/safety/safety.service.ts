@@ -8,6 +8,10 @@ import {
 } from '@prisma/client';
 import { isMoneyHeld } from '../collaborations/collaboration-stage';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
+import { FeaturedPostsService } from '../../accounts/creators/featured-posts.service';
+import { StoresService } from '../../accounts/stores/stores.service';
+import { UsersService } from '../../accounts/users/users.service';
+import { VisibilityService } from '../../accounts/visibility/visibility.service';
 import { Clock } from '../../core/common/clock';
 import { AppError } from '../../core/common/errors/app-error';
 import { ConversationDetailModel } from '../conversations/dto/conversation.model';
@@ -18,7 +22,9 @@ import { NotificationsService } from '../../core/notifications/notifications.ser
 import { OffersService } from '../offers/offers.service';
 import { haltedNoticeKey, haltJobKeys } from '../../money/settlements/job-keys';
 import { SettlementsRepository } from '../../money/settlements/settlements.repository';
+import { CreateFeaturedPostReportDto } from './dto/create-featured-post-report.dto';
 import { CreateReportDto, REPORT_DETAIL_MAX } from './dto/create-report.dto';
+import { FeaturedPostReportCreatedModel } from './dto/featured-post-report-created.model';
 import { ReportCreatedModel } from './dto/report-created.model';
 import { SafetyRepository } from './safety.repository';
 
@@ -29,6 +35,11 @@ export const REPORTED_HALT_REASON = 'REPORTED';
 
 const MONEY_HELD_MESSAGE = '진행 중인 협업이 있어요. 문의하기로 알려 주세요.';
 const ALREADY_REPORTED_MESSAGE = '이미 신고했어요.';
+const CONTENT_ALREADY_REPORTED_MESSAGE = '이미 신고한 콘텐츠예요.';
+
+// 서로 다른 신고자가 이만큼 열린 신고를 하면 대표 게시물을 숨긴다(2026-12-04 개정).
+export const FEATURED_POST_HIDE_THRESHOLD = 3;
+const FEATURED_POST_NOTE_MAX = 200;
 
 const REASON_LABEL: Record<ReportReason, string> = {
   SPAM: '광고·스팸',
@@ -66,6 +77,10 @@ export class SafetyService {
     private readonly jobs: JobScheduler,
     private readonly operatorAlert: OperatorAlertPort,
     private readonly clock: Clock,
+    private readonly users: UsersService,
+    private readonly stores: StoresService,
+    private readonly featuredPosts: FeaturedPostsService,
+    private readonly visibility: VisibilityService,
   ) {}
 
   // 상대를 차단한다. 두 사람 사이의 협업 가운데 돈이 보관 중인 것이나 결제가 진행 중인 것이 하나라도 있으면 409다.
@@ -207,9 +222,128 @@ export class SafetyService {
     return { id: outcome.report.id };
   }
 
+  // 광고주가 대표 게시물을 신고한다. 한 사람이 한 게시물에 한 번(유일 제약), 서로 다른 세 명의 열린 신고가 쌓이면 숨긴다.
+  // 지워졌거나 이미 숨겨졌거나 올린 크리에이터가 이 광고주에게 보이지 않으면(차단·피하는 업종) 없는 것과 같게 404다.
+  // 신고 행과 숨김은 한 트랜잭션이다: 게시물 행을 먼저 잠가 같은 게시물의 신고가 한 줄로 서고, 숨김은 조건부 갱신이라
+  // 세 번째 이후 신고가 겹쳐도 숨김과 숨김 알림은 한 번뿐이다. 알림은 커밋 뒤에 보낸다.
+  async reportFeaturedPost(
+    userId: string,
+    postId: string,
+    input: CreateFeaturedPostReportDto,
+  ): Promise<FeaturedPostReportCreatedModel> {
+    if ((await this.users.getRole(userId)) !== 'STORE') {
+      throw new AppError('FORBIDDEN', '광고주 계정만 쓸 수 있어요.');
+    }
+    const store = await this.stores.requireMyStore(userId);
+    const note = this.cleanNote(input.note);
+    if (!UUID.test(postId)) throw notFound();
+    const post = await this.featuredPosts.findReportable(postId);
+    if (
+      !post ||
+      !(await this.visibility.creatorVisibleTo(post.creatorId, {
+        userId,
+        kind: 'STORE',
+        industry: store.industry,
+      }))
+    ) {
+      throw notFound();
+    }
+    if (await this.repository.findReport(userId, 'FEATURED_POST', postId)) {
+      throw new AppError('CONFLICT', CONTENT_ALREADY_REPORTED_MESSAGE);
+    }
+    const now = this.clock.now();
+    const outcome = await this.repository.transaction(async (tx) => {
+      // 그 사이 지워졌으면 없는 것과 같다. 그 사이 다른 신고로 숨겨졌더라도 이 신고는 저장한다(막 누른 사람에게 오류를 주지 않는다).
+      if (!(await this.featuredPosts.lockForReport(postId, tx))) {
+        throw notFound();
+      }
+      const report = await this.repository.createReport(
+        {
+          reporterId: userId,
+          targetKind: 'FEATURED_POST',
+          targetId: postId,
+          reason: input.reason,
+          detail: note,
+          now,
+        },
+        tx,
+      );
+      if (!report) {
+        throw new AppError('CONFLICT', CONTENT_ALREADY_REPORTED_MESSAGE);
+      }
+      const openReports = await this.repository.countOpenForTarget(
+        'FEATURED_POST',
+        postId,
+        tx,
+      );
+      const hidden =
+        openReports >= FEATURED_POST_HIDE_THRESHOLD &&
+        (await this.featuredPosts.hideForReports(postId, now, tx));
+      return { reportId: report.id, openReports, hidden };
+    });
+    this.alertFeaturedPostReport(postId, input.reason, outcome);
+    return { reportId: outcome.reportId };
+  }
+
   // 운영 명령 resolve-report: 처리 완료로 표시한다. 감사 기록과 같은 트랜잭션이라 tx를 받는다.
   resolveReport(id: string, operator: string, tx: Prisma.TransactionClient) {
     return this.repository.resolveReport(id, operator, this.clock.now(), tx);
+  }
+
+  // 운영 명령 unhide-content·delete-content·resolve-content-reports: 대표 게시물의 열린 신고를 모두 처리 완료로 표시하고 그 수를 돌려준다.
+  resolveFeaturedPostReports(
+    postId: string,
+    operator: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    return this.repository.resolveOpenForTarget(
+      'FEATURED_POST',
+      postId,
+      operator,
+      this.clock.now(),
+      tx,
+    );
+  }
+
+  // 대표 게시물 신고가 커밋된 뒤의 운영자 알림. 언제나 접수 알림, 이 신고로 숨겼으면 숨김 알림을 한 번 더 보낸다.
+  // 신고 글(note)은 알림에 넣지 않는다. 알림이 실패해도 저장된 신고는 되돌리지 않는다.
+  private alertFeaturedPostReport(
+    postId: string,
+    reason: ReportReason,
+    outcome: { openReports: number; hidden: boolean },
+  ): void {
+    const tag = postId.slice(0, 8);
+    const body = [
+      `대상: FEATURED_POST ${postId}`,
+      `사유: ${REASON_LABEL[reason]}`,
+      `열린 신고 수: ${outcome.openReports}`,
+      outcome.hidden
+        ? '서로 다른 세 명이 신고해서 이 게시물을 숨겼어요(본인에게만 "확인 중"으로 보여요).'
+        : '',
+      '운영 명령 예시(--operator, --reason은 필수):',
+      `  yarn ops unhide-content --post ${postId} --operator <이름> --reason <사유>`,
+      `  yarn ops delete-content --post ${postId} --operator <이름> --reason <사유>`,
+      `  yarn ops resolve-content-reports --post ${postId} --operator <이름> --reason <사유>`,
+    ]
+      .filter((line) => line !== '')
+      .join('\n');
+    this.sendAlert(`[Cora] 신고 접수 · 대표 게시물 ${tag}`, body);
+    if (outcome.hidden) {
+      this.sendAlert(`[Cora] 대표 게시물 숨김 · ${tag}`, body);
+    }
+  }
+
+  // 운영자 알림은 기다리지 않는다(느려도 신고 응답이 늦어지지 않게). 부르는 것은 이 요청 안에서 시작되고 실패는 로그로만 남긴다.
+  private sendAlert(subject: string, body: string): void {
+    void (async () => {
+      try {
+        await this.operatorAlert.alert({ subject, body });
+      } catch (error) {
+        this.logger.error(
+          `운영자 알림을 보내지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
+        );
+      }
+    })();
   }
 
   // 신고가 커밋된 뒤의 일: 멈춘 협업의 작업 취소, 양쪽 알림과 화면 갱신, 운영자 메일.
@@ -328,6 +462,15 @@ export class SafetyService {
   private async requireRoom(userId: string, id: string) {
     if (!UUID.test(id)) throw notFound();
     return this.conversations.participantView(userId, id);
+  }
+
+  private cleanNote(note: string | undefined): string | null {
+    const trimmed = note?.trim() ?? '';
+    if (trimmed === '') return null;
+    if (Array.from(trimmed).length > FEATURED_POST_NOTE_MAX) {
+      throw new AppError('VALIDATION_FAILED', '200자까지 적을 수 있어요.');
+    }
+    return trimmed;
   }
 
   private cleanDetail(detail: string | undefined): string | null {

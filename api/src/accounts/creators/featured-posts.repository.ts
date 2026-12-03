@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { FeaturedPost } from '@prisma/client';
+import { FeaturedPost, Prisma } from '@prisma/client';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { MAX_FEATURED_POSTS } from './featured-post-rules';
 import type { FeaturedPostDraft } from './featured-post-rules';
@@ -12,6 +12,21 @@ export type FeaturedPostPlanItem =
 
 // 인터랙티브 트랜잭션의 제한 시간. 기본 5초는 원격 DB에서 행을 하나씩 옮기는 저장에 빠듯해서 늘린다.
 const REPLACE_TIMEOUT_MS = 15000;
+
+// 같은 콘텐츠인지 알아보는 열쇠: 사진·첫 화면 그림·영상 파일 경로와 인스타그램 게시물 ID.
+function identityKeys(post: {
+  mediaPath: string;
+  thumbnailPath: string | null;
+  videoPath: string | null;
+  instagramMediaId: string | null;
+}): string[] {
+  return [
+    `path:${post.mediaPath}`,
+    ...(post.thumbnailPath ? [`path:${post.thumbnailPath}`] : []),
+    ...(post.videoPath ? [`path:${post.videoPath}`] : []),
+    ...(post.instagramMediaId ? [`ig:${post.instagramMediaId}`] : []),
+  ];
+}
 
 // 순서를 옮기는 동안만 쓰는 임시 번호. 부분 유니크 인덱스는 문장 안에서 한 행씩 검사해서 두 게시물의 자리를 맞바꾸려면 비는 번호가 필요하다.
 const TEMP_POSITION_OFFSET = 1000;
@@ -57,12 +72,13 @@ export class FeaturedPostsRepository {
   }
 
   // 한 트랜잭션으로 목록 전체를 바꾼다. 두 기기에서 동시에 와도 한 사람의 저장은 차례로 일어나도록 사용자 행을 잠근다.
-  // 계획에 든 keepId가 그 사이에 없어졌으면 아무것도 바꾸지 않고 null을 돌려준다(서비스가 404로 바꾼다).
+  // 계획에 든 keepId가 그 사이에 없어졌으면 아무것도 바꾸지 않고 'MISSING'을 돌려준다(서비스가 404로 바꾼다).
+  // 새 게시물이 신고로 숨겨진 게시물(지운 것 포함)과 같은 파일·인스타 게시물이면 'HELD'다(서비스가 409로 바꾼다).
   replace(
     creatorId: string,
     plan: FeaturedPostPlanItem[],
     now: Date,
-  ): Promise<FeaturedPostRow[] | null> {
+  ): Promise<FeaturedPostRow[] | 'MISSING' | 'HELD'> {
     return this.prisma.$transaction(
       async (tx) => {
         await tx.$queryRaw`
@@ -74,7 +90,22 @@ export class FeaturedPostsRepository {
         const keepIds = plan.flatMap((item) =>
           'keepId' in item ? [item.keepId] : [],
         );
-        if (keepIds.some((id) => !liveIds.has(id))) return null;
+        if (keepIds.some((id) => !liveIds.has(id))) return 'MISSING';
+        // 숨김을 피하려고 숨겨진 게시물을 목록에서 빼고 같은 파일로 새 게시물을 올리는 길을 막는다. 새 행은 hidden_at이 비어
+        // 다시 남에게 보이게 되므로, 숨겨진 채 남아 있는 행(지운 행 포함)의 파일·인스타 게시물 ID를 다시 쓰면 거절한다.
+        // 운영 명령 unhide-content가 hidden_at을 비우면 그 행은 여기서 빠지므로 다시 올릴 수 있다.
+        const held = await tx.featuredPost.findMany({
+          where: { creatorId, hiddenAt: { not: null } },
+        });
+        if (held.length > 0) {
+          const heldKeys = new Set(held.flatMap(identityKeys));
+          const reused = plan.some(
+            (item) =>
+              'draft' in item &&
+              identityKeys(item.draft).some((key) => heldKeys.has(key)),
+          );
+          if (reused) return 'HELD';
+        }
 
         // 빠지는 행을 먼저 지워서 그 자리의 순서 번호와 인스타 게시물 ID를 비운다.
         const keep = new Set(keepIds);
@@ -112,5 +143,109 @@ export class FeaturedPostsRepository {
       },
       { timeout: REPLACE_TIMEOUT_MS },
     );
+  }
+
+  // 신고할 수 있는 게시물: 살아 있고, 숨겨지지 않았고, 남에게 보이는 한도(1~3번) 안인 것. 없으면 null.
+  async findReportable(
+    postId: string,
+  ): Promise<{ id: string; creatorId: string } | null> {
+    return this.prisma.featuredPost.findFirst({
+      where: {
+        id: postId,
+        deletedAt: null,
+        hiddenAt: null,
+        position: { lte: MAX_FEATURED_POSTS },
+      },
+      select: { id: true, creatorId: true },
+    });
+  }
+
+  // 신고 트랜잭션의 첫 잠금: 같은 게시물의 신고가 한 줄로 서게 한다. 동시에 들어온 두 번째 신고가 첫 신고의 커밋을 본 뒤에
+  // 열린 신고를 세므로, 세 번째 신고가 서로를 놓쳐 숨김이 빠지거나 둘 다 숨기려 하지 않는다. 지워졌으면 null이다.
+  async lockLive(
+    postId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<{ id: string; creatorId: string } | null> {
+    const rows = await tx.$queryRaw<{ id: string; creator_id: string }[]>`
+      SELECT id, creator_id FROM featured_posts
+      WHERE id = ${postId}::uuid AND deleted_at IS NULL
+      FOR NO KEY UPDATE`;
+    return rows.length === 1
+      ? { id: rows[0].id, creatorId: rows[0].creator_id }
+      : null;
+  }
+
+  // 아직 숨겨지지 않은 살아 있는 게시물만 숨긴다(조건부 갱신). 동시에 숨기려 한 쪽 중 하나만 true를 받는다.
+  async hideIfVisible(
+    postId: string,
+    now: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await tx.featuredPost.updateMany({
+      where: { id: postId, deletedAt: null, hiddenAt: null },
+      data: { hiddenAt: now },
+    });
+    return count === 1;
+  }
+
+  // 운영 명령용: 지워진 행까지 포함해 id로 찾는다(지운 뒤에도 남은 신고를 닫고 숨김을 풀 수 있어야 한다).
+  findAny(
+    postId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<FeaturedPostRow | null> {
+    return tx.featuredPost.findUnique({ where: { id: postId } });
+  }
+
+  // 숨김을 푼다. 숨겨져 있던 행만 바뀐다(조건부 갱신).
+  async unhide(postId: string, tx: Prisma.TransactionClient): Promise<boolean> {
+    const { count } = await tx.featuredPost.updateMany({
+      where: { id: postId, hiddenAt: { not: null } },
+      data: { hiddenAt: null },
+    });
+    return count === 1;
+  }
+
+  // 운영자가 게시물을 지우고 그 크리에이터의 남은 살아 있는 게시물을 1..n으로 다시 매긴다.
+  // 크리에이터 본인의 저장(replace)과 한 줄로 서도록 같은 사용자 행 잠금을 먼저 잡는다. 지운 행은 부분 유니크 인덱스에서
+  // 빠지므로 먼저 지우고, 남은 행은 임시 번호로 비킨 뒤 새 번호를 준다(문장 안에서 한 행씩 검사해 position - 1로는 겹친다).
+  // 이미 지워졌으면 null이다.
+  async softDelete(
+    postId: string,
+    now: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<{
+    deleted: FeaturedPostRow;
+    remaining: FeaturedPostRow[];
+  } | null> {
+    const target = await tx.featuredPost.findUnique({ where: { id: postId } });
+    if (!target || target.deletedAt) return null;
+    await tx.$queryRaw`
+      SELECT id FROM users WHERE id = ${target.creatorId}::uuid FOR NO KEY UPDATE`;
+    const { count } = await tx.featuredPost.updateMany({
+      where: { id: postId, deletedAt: null },
+      data: { deletedAt: now },
+    });
+    if (count !== 1) return null;
+    const rest = await tx.featuredPost.findMany({
+      where: { creatorId: target.creatorId, deletedAt: null },
+      orderBy: { position: 'asc' },
+    });
+    if (rest.length > 0) {
+      await tx.featuredPost.updateMany({
+        where: { id: { in: rest.map((row) => row.id) } },
+        data: { position: { increment: TEMP_POSITION_OFFSET } },
+      });
+      for (const [index, row] of rest.entries()) {
+        await tx.featuredPost.update({
+          where: { id: row.id },
+          data: { position: index + 1 },
+        });
+      }
+    }
+    const remaining = await tx.featuredPost.findMany({
+      where: { creatorId: target.creatorId, deletedAt: null },
+      orderBy: { position: 'asc' },
+    });
+    return { deleted: target, remaining };
   }
 }

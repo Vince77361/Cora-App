@@ -46,12 +46,37 @@ export class FakeFeaturedPostsRepository extends FeaturedPostsRepository {
     creatorId: string,
     plan: FeaturedPostPlanItem[],
     now: Date,
-  ): Promise<FeaturedPostRow[] | null> {
+  ): Promise<FeaturedPostRow[] | 'MISSING' | 'HELD'> {
     const live = await this.listLive(creatorId);
     const keep = new Set(
       plan.flatMap((p) => ('keepId' in p ? [p.keepId] : [])),
     );
-    if ([...keep].some((id) => !live.some((r) => r.id === id))) return null;
+    if ([...keep].some((id) => !live.some((r) => r.id === id))) {
+      return 'MISSING';
+    }
+    // 숨겨진 행(지운 행 포함)과 같은 파일·인스타 게시물을 새 게시물로 다시 올리면 거절한다.
+    const held = this.rows.filter(
+      (r) => r.creatorId === creatorId && r.hiddenAt,
+    );
+    const keys = (r: {
+      mediaPath: string;
+      thumbnailPath: string | null;
+      videoPath: string | null;
+      instagramMediaId: string | null;
+    }) => [
+      r.mediaPath,
+      r.thumbnailPath,
+      r.videoPath,
+      r.instagramMediaId && `ig:${r.instagramMediaId}`,
+    ];
+    const heldKeys = new Set(held.flatMap(keys).filter(Boolean));
+    if (
+      plan.some(
+        (p) => 'draft' in p && keys(p.draft).some((k) => k && heldKeys.has(k)),
+      )
+    ) {
+      return 'HELD';
+    }
     for (const row of live) if (!keep.has(row.id)) row.deletedAt = now;
     plan.forEach((item, index) => {
       if ('keepId' in item) {
