@@ -25,6 +25,7 @@ import '../../features/discovery/presentation/pages/creator_discovery_page.dart'
 import '../../features/keep/presentation/pages/keep_list_page.dart';
 import '../../features/keep/presentation/pages/profile_menu_page.dart';
 import '../../features/retrospective/presentation/pages/retrospective_page.dart';
+import '../../features/help/presentation/pages/help_page.dart';
 import '../../features/interests/presentation/pages/interests_page.dart';
 import '../../features/interests/presentation/viewmodels/interests_view_model.dart'
     show InterestTab;
@@ -139,6 +140,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           const PhoneVerifyPage(mode: PhoneVerifyMode.changePhone),
           key: state.pageKey,
         ),
+      ),
+      // 고객센터(E8). 역할과 상관없이 로그인한 사용자가 연다. 설정 위에 밀려 들어온다.
+      GoRoute(
+        path: AppRoutes.help,
+        pageBuilder: (context, state) =>
+            CoraTransitions.push(const HelpPage(), key: state.pageKey),
       ),
       GoRoute(
         path: AppRoutes.role,

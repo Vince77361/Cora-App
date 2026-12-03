@@ -16,6 +16,9 @@ abstract final class AppRoutes {
   /// 설정 위에 `push`로 열린다. 번호를 바꾸면 `true`를 돌려준다.
   static const settingsPhone = '/settings/phone';
 
+  /// 고객센터(E8). 두 역할이 함께 쓰는 로그인 필요 경로다. 설정(E4)이 `push`로 연다.
+  static const help = '/help';
+
   /// 역할 선택(A1). 역할이 있어도 홈의 "역할 다시 고르기"로 다시 열 수 있다.
   static const role = '/role';
 
