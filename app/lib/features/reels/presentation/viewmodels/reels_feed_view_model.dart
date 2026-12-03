@@ -137,7 +137,10 @@ class ReelsFeedViewModel extends AsyncNotifier<ReelsFeedState> {
   }
 
   /// [incoming]을 [generation]의 칸으로 이름 붙여 걸러 낸다: 신고해 뺀 게시물, 같은 세대에 이미 있는 칸([existing]의
-  /// 같은 키), [avoidTail]이면 목록 끝(아직 지나지 않은 칸)과 같은 게시물을 버린다.
+  /// 같은 키)을 버린다. [avoidTail]이면(한 바퀴 뒤 처음부터 다시 받을 때) 아직 지나지 않은 칸과 겹치지 않게 한다:
+  /// 알려진 게시물이 [_unreachedTail]개를 넘으면 목록 끝 칸들과 같은 게시물을 버린다. 그 이하의 작은 피드는 끝
+  /// 칸들이 게시물 전부라 그렇게 하면 응답이 통째로 버려져 다시 막히므로, 바로 앞 칸과 같은 게시물만 막는다(게시물이
+  /// 하나뿐이면 그대로 되풀이한다).
   List<ReelItem> _accept(
     List<ReelItem> existing,
     List<ReelItem> incoming, {
@@ -145,7 +148,9 @@ class ReelsFeedViewModel extends AsyncNotifier<ReelsFeedState> {
     bool avoidTail = false,
   }) {
     final seen = {for (final item in existing) item.key};
-    final tail = avoidTail
+    final known = {for (final item in existing) item.postId};
+    final small = avoidTail && known.length <= _unreachedTail;
+    final tail = avoidTail && !small
         ? {
             for (final item in existing.skip(
               math.max(0, existing.length - _unreachedTail),
@@ -153,6 +158,7 @@ class ReelsFeedViewModel extends AsyncNotifier<ReelsFeedState> {
               item.postId,
           }
         : const <String>{};
+    String? previous = existing.isEmpty ? null : existing.last.postId;
     final fresh = <ReelItem>[];
     for (final item in incoming) {
       final tagged = item.withEntryKey('$generation:${item.postId}');
@@ -161,7 +167,9 @@ class ReelsFeedViewModel extends AsyncNotifier<ReelsFeedState> {
           !seen.add(tagged.key)) {
         continue;
       }
+      if (small && known.length > 1 && item.postId == previous) continue;
       fresh.add(tagged);
+      previous = item.postId;
     }
     return fresh;
   }

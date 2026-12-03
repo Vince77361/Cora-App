@@ -272,6 +272,43 @@ void main() {
     expect(reels.viewed.where((id) => id == 'p1'), hasLength(2));
   });
 
+  testWidgets('keeps cycling a feed of three reels', (tester) async {
+    final reels = FakeReelsRepository([
+      ReelsPage(items: [for (var i = 1; i <= 3; i++) videoReel(i)]),
+    ]);
+    await _pump(tester, reels: reels);
+    await _openReels(tester);
+
+    // 세 칸을 지나 처음 칸이 다시 나온다.
+    for (var i = 0; i < 3; i++) {
+      await tester.drag(find.byType(PageView), const Offset(0, -500));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('크리에이터 1'), findsOneWidget);
+    // 처음 받기, 열 때 남은 칸이 적어 한 번, 세 번째 칸에 닿아 한 번 더: 넘길 때마다가 아니라 남은 칸이 3개 이하일 때만 묻는다.
+    expect(reels.cursors.length, lessThanOrEqualTo(4));
+  });
+
+  testWidgets('keeps cycling a feed of one reel without a request loop', (
+    tester,
+  ) async {
+    final reels = FakeReelsRepository([
+      ReelsPage(items: [videoReel(1)]),
+    ]);
+    await _pump(tester, reels: reels);
+    await _openReels(tester);
+
+    // 칸이 늘어 남은 칸이 4개가 되면 멈춘다(끝없이 묻지 않는다).
+    expect(reels.cursors.length, lessThanOrEqualTo(6));
+    final before = reels.cursors.length;
+    await tester.pump(const Duration(seconds: 3));
+    expect(reels.cursors.length, before);
+
+    await tester.drag(find.byType(PageView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(find.text('크리에이터 1'), findsOneWidget);
+  });
+
   testWidgets('reports a post once and shows the duplicate message', (
     tester,
   ) async {

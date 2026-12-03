@@ -70,15 +70,15 @@ void main() {
 
     await container.read(reelsFeedViewModelProvider.notifier).loadMore();
 
-    // 커서가 없으니 다시 처음부터 받고, 이미 있는 칸은 버린다.
+    // 커서가 없으니 다시 처음부터 받는다. 두 칸짜리 작은 피드는 한 바퀴 뒤 이어 붙는다.
     expect(repo.cursors, [null, null]);
-    expect(_ids(container), ['p1', 'p2', 'p3']);
+    expect(_ids(container), ['p1', 'p2', 'p1', 'p2', 'p3']);
   });
 
   test('keeps the same list object when a page brings nothing new', () async {
     final repo = FakeReelsRepository([
-      _page([1, 2], next: null),
-      _page([1, 2], next: null),
+      _page([1, 2], next: 'c1'),
+      _page([2], next: 'c1'),
     ]);
     final container = _container(repo);
     await container.read(reelsFeedViewModelProvider.future);
@@ -158,9 +158,9 @@ void main() {
     await notifier.loadMore();
     expect(_ids(container), ['p1', 'p2', 'p3', 'p4']);
 
-    // 순환이 끝나 커서 없이 다시 받는다: 끝 네 칸이 p1~p4라 모두 버려지고 새 칸이 없다.
+    // 순환이 끝나 커서 없이 다시 받는다: 게시물이 넷뿐인 작은 피드라 바로 앞 칸(p4)만 피하고 이어 붙는다.
     await notifier.loadMore();
-    expect(_ids(container), ['p1', 'p2', 'p3', 'p4']);
+    expect(_ids(container), ['p1', 'p2', 'p3', 'p4', 'p1', 'p2', 'p3']);
   });
 
   test(
@@ -184,7 +184,7 @@ void main() {
       expect(repo.viewed, ['p2']);
       // 본 기록이 서버에 닿은 뒤 커서 없이 한 번 더 받는다(서버가 순환을 올린다).
       expect(repo.cursors, [null, null]);
-      expect(_ids(container), ['p1', 'p2', 'p3']);
+      expect(_ids(container), ['p1', 'p2', 'p1', 'p2', 'p3']);
     },
   );
 
@@ -202,6 +202,80 @@ void main() {
 
     expect(repo.cursors, [null]);
   });
+
+  test('keeps cycling a feed of three reels', () async {
+    // 서버는 커서 없는 요청마다 같은 세 칸을 준다.
+    final repo = FakeReelsRepository([
+      _page([1, 2, 3], next: null),
+    ]);
+    final container = _container(repo);
+    await container.read(reelsFeedViewModelProvider.future);
+    final notifier = container.read(reelsFeedViewModelProvider.notifier);
+
+    await notifier.loadMore();
+    expect(_ids(container), ['p1', 'p2', 'p3', 'p1', 'p2', 'p3']);
+
+    // 또 한 바퀴: 끝 칸 p3 다음에 p1이 이어져 같은 칸이 연달아 나오지 않는다.
+    await notifier.loadMore();
+    final ids = _ids(container);
+    expect(ids, hasLength(9));
+    for (var i = 1; i < ids.length; i++) {
+      expect(ids[i], isNot(ids[i - 1]));
+    }
+    final keys = container
+        .read(reelsFeedViewModelProvider)
+        .requireValue
+        .items
+        .map((e) => e.key);
+    expect(keys.toSet(), hasLength(9));
+    // 요청은 이어 받을 때마다 한 번이다.
+    expect(repo.cursors, [null, null, null]);
+  });
+
+  test('keeps cycling a feed of one reel', () async {
+    final repo = FakeReelsRepository([
+      _page([1], next: null),
+    ]);
+    final container = _container(repo);
+    await container.read(reelsFeedViewModelProvider.future);
+    final notifier = container.read(reelsFeedViewModelProvider.notifier);
+
+    await notifier.loadMore();
+    // 게시물이 하나뿐이면 같은 칸이 그대로 되풀이된다(새 등장 키로).
+    expect(_ids(container), ['p1', 'p1']);
+    await notifier.loadMore();
+    expect(_ids(container), ['p1', 'p1', 'p1']);
+    final keys = container
+        .read(reelsFeedViewModelProvider)
+        .requireValue
+        .items
+        .map((e) => e.key);
+    expect(keys.toList(), ['0:p1', '1:p1', '2:p1']);
+  });
+
+  test(
+    'sends one request per trigger when the server returns nothing new',
+    () async {
+      // 신고해 뺀 게시물만 돌려주는 서버: 받아도 붙일 것이 없다.
+      final repo = FakeReelsRepository([
+        _page([1, 2, 3, 4, 5], next: null),
+        _page([2], next: null),
+      ]);
+      final container = _container(repo);
+      await container.read(reelsFeedViewModelProvider.future);
+      final notifier = container.read(reelsFeedViewModelProvider.notifier);
+      notifier.remove('p2');
+      var emitted = 0;
+      container.listen(reelsFeedViewModelProvider, (_, _) => emitted++);
+
+      await notifier.loadMore();
+      await notifier.loadMore();
+
+      expect(repo.cursors, [null, null, null]);
+      expect(emitted, 0);
+      expect(_ids(container), ['p1', 'p3', 'p4', 'p5']);
+    },
+  );
 
   test('ignores a second loadMore while one is running', () async {
     final gate = Completer<void>();
@@ -277,7 +351,8 @@ void main() {
       expect(_ids(container), ['p1', 'p3']);
 
       await container.read(reelsFeedViewModelProvider.notifier).loadMore();
-      expect(_ids(container), ['p1', 'p3', 'p4']);
+      // 신고한 p2는 한 바퀴가 다시 시작돼도 돌아오지 않는다.
+      expect(_ids(container), ['p1', 'p3', 'p1', 'p3', 'p4']);
     },
   );
 }
