@@ -49,6 +49,9 @@ Future<void> pumpCreatorApp(
   bool nationwide = false,
   Duration undoWindow = const Duration(seconds: 30),
   bool profileFails = false,
+
+  /// 주면 이 가짜 프로필 저장소를 쓴다(기본은 서윤의 최소 프로필). [mySido]·[nationwide]·[profileFails]는 무시된다.
+  FakeCreatorProfileRepository? profileRepo,
   bool smallPhoneLargeText = false,
   FakeClock? clock,
   List<Override> overrides = const [],
@@ -66,13 +69,14 @@ Future<void> pumpCreatorApp(
     env: env,
     overrides: [
       creatorProfileRepositoryProvider.overrideWithValue(
-        FakeCreatorProfileRepository(
-          profile: CreatorProfile(
-            displayName: '서윤',
-            nationwide: nationwide,
-            regionSido: nationwide ? null : mySido,
-          ),
-        )..failFetch = profileFails,
+        profileRepo ??
+            (FakeCreatorProfileRepository(
+              profile: CreatorProfile(
+                displayName: '서윤',
+                nationwide: nationwide,
+                regionSido: nationwide ? null : mySido,
+              ),
+            )..failFetch = profileFails),
       ),
       storeBrowseRepositoryProvider.overrideWithValue(browse),
       discoveryRepositoryProvider.overrideWithValue(

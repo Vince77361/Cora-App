@@ -25,6 +25,7 @@ class CoraFieldBox extends StatefulWidget {
     this.minLines,
     this.maxLines = 1,
     this.hint,
+    this.valueStyle,
   });
 
   final String label;
@@ -46,11 +47,18 @@ class CoraFieldBox extends StatefulWidget {
   /// 비어 있을 때 보조 색으로 보이는 예시 글(예: `예: 느린 결, 일상의 주얼리`).
   final String? hint;
 
+  /// 값 글자 모양. 비우면 16/400이다. E6 `소개`는 15에 줄 높이 1.55라 이것으로 바꾼다. 색은 늘 `text`다.
+  final TextStyle? valueStyle;
+
   @override
   State<CoraFieldBox> createState() => _CoraFieldBoxState();
 }
 
 class _CoraFieldBoxState extends State<CoraFieldBox> {
+  static final _defaultValueStyle = CoraTextStyles.bodyLarge.copyWith(
+    fontWeight: FontWeight.w400,
+  );
+
   final _focus = FocusNode();
 
   @override
@@ -96,8 +104,7 @@ class _CoraFieldBoxState extends State<CoraFieldBox> {
                   minLines: widget.minLines,
                   maxLines: widget.maxLines,
                   autofillHints: widget.autofillHints,
-                  style: CoraTextStyles.bodyLarge.copyWith(
-                    fontWeight: FontWeight.w400,
+                  style: (widget.valueStyle ?? _defaultValueStyle).copyWith(
                     color: c.text,
                   ),
                   cursorColor: c.text,
@@ -109,10 +116,8 @@ class _CoraFieldBoxState extends State<CoraFieldBox> {
                   ],
                   decoration: InputDecoration(
                     hintText: widget.hint,
-                    hintStyle: CoraTextStyles.bodyLarge.copyWith(
-                      fontWeight: FontWeight.w400,
-                      color: c.textSecondary,
-                    ),
+                    hintStyle: (widget.valueStyle ?? _defaultValueStyle)
+                        .copyWith(color: c.textSecondary),
                     isCollapsed: true,
                     isDense: true,
                     contentPadding: EdgeInsets.zero,

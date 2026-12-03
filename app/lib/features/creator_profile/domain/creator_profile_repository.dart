@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../principles/domain/principles.dart' show FeeBand;
 import 'creator_profile.dart';
 
 /// 내 크리에이터 프로필을 서버와 주고받는 포트.
@@ -25,6 +26,55 @@ abstract class CreatorProfileRepository {
     String? bio,
     String? naverBlogId,
   });
+
+  /// 바뀐 칸만 보내 고친다(`PATCH /creators/me`). 보내지 않은 칸은 서버의 지금 값이 그대로 남는다. 실패하면
+  /// [CreatorProfileFailure].
+  Future<CreatorProfile> patch(CreatorProfilePatch patch);
+}
+
+/// 부분 수정에서 "보내지 않음"과 "null로 지움"을 가르는 껍데기. 칸 자체가 null이면 보내지 않고,
+/// `PatchField(null)`이면 값을 지우라고 보낸다.
+class PatchField<T> {
+  const PatchField(this.value);
+
+  final T value;
+}
+
+/// 프로필 수정(E6)이 서버에 보낼 바뀐 칸. null인 칸은 보내지 않는다.
+///
+/// 생성된 `PatchCreatorProfileDto.toJson()`은 안 쓴 칸에도 명시적 null을 넣어 소개와 가능한 시작일을 지워 버리므로
+/// 앱은 이 객체로 바뀐 키만 가진 본문을 직접 만든다.
+class CreatorProfilePatch {
+  const CreatorProfilePatch({
+    this.displayName,
+    this.bio,
+    this.customTags,
+    this.availableFrom,
+    this.photoPath,
+    this.feeBand,
+  });
+
+  final String? displayName;
+
+  /// 지우려면 `PatchField(null)`.
+  final PatchField<String?>? bio;
+  final List<String>? customTags;
+
+  /// 지우려면 `PatchField(null)`. 날짜만 쓴다.
+  final PatchField<DateTime?>? availableFrom;
+
+  /// [PhotoUploader]가 돌려준 저장 위치.
+  final String? photoPath;
+  final FeeBand? feeBand;
+
+  /// 보낼 칸이 하나도 없다.
+  bool get isEmpty =>
+      displayName == null &&
+      bio == null &&
+      customTags == null &&
+      availableFrom == null &&
+      photoPath == null &&
+      feeBand == null;
 }
 
 /// 프로필을 서버와 주고받지 못했다.

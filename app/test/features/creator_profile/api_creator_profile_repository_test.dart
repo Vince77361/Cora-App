@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:cora/features/creator_profile/data/api_creator_profile_repository.dart';
 import 'package:cora/features/creator_profile/domain/creator_profile_repository.dart';
+import 'package:cora/features/principles/domain/principles.dart';
 import 'package:cora_api/api.dart' as api;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -47,6 +48,8 @@ class _ProfileServer extends FakeHttpClient {
     return super.send(request);
   }
 
+  List<http.BaseRequest> get patches =>
+      requests.where((r) => r.method == 'PATCH').toList();
   List<http.BaseRequest> get puts =>
       requests.where((r) => r.method == 'PUT').toList();
   List<http.BaseRequest> get gets =>
@@ -59,6 +62,10 @@ Map<String, Object?> _profile({
   bool nationwide = false,
   String? bio,
   String? naverBlogId,
+  List<String> customTags = const [],
+  List<String> principleTags = const [],
+  String? availableFrom,
+  String? feeBand,
 }) => {
   'userId': 'u1',
   'displayName': '서윤',
@@ -74,10 +81,10 @@ Map<String, Object?> _profile({
   'instagramHandle': null,
   'cardHeadline': headline,
   'cardPhotoUrl': cardPhotoUrl,
-  'customTags': <String>[],
-  'principleTags': <String>[],
-  'availableFrom': null,
-  'feeBand': null,
+  'customTags': customTags,
+  'principleTags': principleTags,
+  'availableFrom': availableFrom,
+  'feeBand': feeBand,
 };
 
 ApiCreatorProfileRepository _repo(FakeHttpClient fake) =>
@@ -208,5 +215,131 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('fetch maps the tags, the available date and the fee band', () async {
+    final server = _ProfileServer(
+      stored: _profile(
+        customTags: ['데일리룩', '액세서리'],
+        principleTags: ['얼굴출연없음'],
+        availableFrom: '2026-11-16',
+        feeBand: 'W500K_PLUS',
+      ),
+    );
+
+    final profile = await _repo(server).fetchMine();
+
+    expect(profile!.customTags, ['데일리룩', '액세서리']);
+    expect(profile.principleTags, ['얼굴출연없음']);
+    expect(profile.availableFrom, DateTime(2026, 11, 16));
+    expect(profile.feeBand, FeeBand.w500kPlus);
+  });
+
+  group('patch', () {
+    test(
+      'sends only the given keys, so an untouched bio is not sent',
+      () async {
+        final server = _ProfileServer(stored: _profile(bio: '그대로'));
+
+        await _repo(
+          server,
+        ).patch(const CreatorProfilePatch(displayName: '새 이름'));
+
+        final request = server.patches.single as http.Request;
+        expect(request.url.path, '/creators/me');
+        expect(_body(request), {'displayName': '새 이름'});
+        // 생성된 DTO의 toJson이라면 안 쓴 bio와 availableFrom이 null로 가서 지워진다.
+        expect(_body(request).containsKey('bio'), isFalse);
+        expect(_body(request).containsKey('availableFrom'), isFalse);
+      },
+    );
+
+    test('sends an explicit null only when the value is cleared', () async {
+      final server = _ProfileServer(stored: _profile());
+
+      await _repo(server).patch(
+        const CreatorProfilePatch(
+          bio: PatchField(null),
+          availableFrom: PatchField(null),
+        ),
+      );
+
+      expect(_body(server.patches.single), {
+        'bio': null,
+        'availableFrom': null,
+      });
+    });
+
+    test('sends the values in the shape the server expects', () async {
+      final server = _ProfileServer(stored: _profile());
+
+      await _repo(server).patch(
+        CreatorProfilePatch(
+          bio: const PatchField('새 소개'),
+          customTags: const ['데일리룩'],
+          availableFrom: PatchField(DateTime(2026, 11, 6)),
+          photoPath: 'creators/u1/p.jpg',
+          feeBand: FeeBand.w500kPlus,
+        ),
+      );
+
+      expect(_body(server.patches.single), {
+        'bio': '새 소개',
+        'customTags': ['데일리룩'],
+        'availableFrom': '2026-11-06',
+        'photoPath': 'creators/u1/p.jpg',
+        'feeBand': 'W500K_PLUS',
+      });
+    });
+
+    test('returns the saved profile', () async {
+      final server = _ProfileServer(
+        stored: _profile(customTags: ['데일리룩'], feeBand: 'W300K'),
+      );
+
+      final saved = await _repo(
+        server,
+      ).patch(const CreatorProfilePatch(customTags: ['데일리룩']));
+
+      expect(saved.customTags, ['데일리룩']);
+      expect(saved.feeBand, FeeBand.w300k);
+    });
+
+    test('a 400 keeps the server message in the failure', () async {
+      final server = _ProfileServer(stored: _profile())
+        ..putRejection = {
+          'error': {
+            'code': 'VALIDATION_FAILED',
+            'message': '꼬리표는 3개까지 달 수 있어요.',
+            'details': null,
+          },
+        };
+
+      await expectLater(
+        _repo(server).patch(const CreatorProfilePatch(customTags: ['a'])),
+        throwsA(
+          isA<CreatorProfileFailure>().having(
+            (e) => e.message,
+            'message',
+            '꼬리표는 3개까지 달 수 있어요.',
+          ),
+        ),
+      );
+    });
+
+    test('a server error raises a failure without a message', () async {
+      final server = _ProfileServer(stored: _profile())..respond = (r) => 500;
+
+      await expectLater(
+        _repo(server).patch(const CreatorProfilePatch(displayName: 'a')),
+        throwsA(
+          isA<CreatorProfileFailure>().having(
+            (e) => e.message,
+            'message',
+            isNull,
+          ),
+        ),
+      );
+    });
   });
 }

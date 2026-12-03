@@ -172,6 +172,10 @@ abstract final class AppRoutes {
   static const creatorProfileEdit = '$creatorProfileSetup?$editParam=1';
   static const editParam = 'edit';
 
+  /// 프로필 수정(E6). 설정(E4)의 프로필 줄이 `push`로 열고, 저장하면 `true`를 돌려주며 닫힌다. 처음 만들 때의
+  /// [creatorProfileSetup]과 다른 화면이다.
+  static const creatorProfileEditor = '/creator/profile/edit';
+
   /// 협업 원칙(09). 프로필 설정을 마치면 이어지고, 프로필에서 다시 열 수도 있다.
   static const creatorPrinciples = '/creator/principles';
   static const creatorOffers = '/creator/offers';

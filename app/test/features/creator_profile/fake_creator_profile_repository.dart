@@ -22,6 +22,20 @@ class FakeCreatorProfileRepository implements CreatorProfileRepository {
   /// 설정하면 [save]가 이 Completer가 끝날 때까지 기다린다(저장 중 상태 확인용).
   Completer<void>? holdSave;
 
+  /// true이면 [patch]가 [CreatorProfileFailure]를 던진다.
+  bool failPatch = false;
+
+  /// 설정하면 [patch]가 서버의 400 문구를 담은 [CreatorProfileFailure]를 던진다.
+  String? failPatchMessage;
+
+  /// 설정하면 [patch]가 이 Completer가 끝날 때까지 기다린다(저장 중 상태 확인용).
+  Completer<void>? holdPatch;
+
+  int patchCalls = 0;
+
+  /// [patch]에 넘어온 값들(부른 차례대로).
+  final patches = <CreatorProfilePatch>[];
+
   int fetchCalls = 0;
   int saveCalls = 0;
 
@@ -81,6 +95,44 @@ class FakeCreatorProfileRepository implements CreatorProfileRepository {
       photoUrl: photoPath == null ? null : 'https://photos.test/$photoPath',
       bio: bio,
       naverBlogId: naverBlogId,
+    );
+    profile = saved;
+    return saved;
+  }
+
+  @override
+  Future<CreatorProfile> patch(CreatorProfilePatch patch) async {
+    patchCalls++;
+    patches.add(patch);
+    final hold = holdPatch;
+    if (hold != null) await hold.future;
+    if (failPatch) throw const CreatorProfileFailure();
+    if (failPatchMessage != null) {
+      throw CreatorProfileFailure(message: failPatchMessage);
+    }
+    final old = profile!;
+    final photoPath = patch.photoPath;
+    // 서버처럼 보낸 칸만 바꾼다. 보내지 않은 칸은 그대로다.
+    final saved = CreatorProfile(
+      displayName: patch.displayName ?? old.displayName,
+      nationwide: old.nationwide,
+      regionSido: old.regionSido,
+      regionSigungu: old.regionSigungu,
+      contentFocus: old.contentFocus,
+      instagramHandle: old.instagramHandle,
+      photoUrl: photoPath == null
+          ? old.photoUrl
+          : 'https://photos.test/$photoPath',
+      cardHeadline: old.cardHeadline,
+      cardPhotoUrl: old.cardPhotoUrl,
+      bio: patch.bio == null ? old.bio : patch.bio!.value,
+      naverBlogId: old.naverBlogId,
+      customTags: patch.customTags ?? old.customTags,
+      principleTags: old.principleTags,
+      availableFrom: patch.availableFrom == null
+          ? old.availableFrom
+          : patch.availableFrom!.value,
+      feeBand: patch.feeBand ?? old.feeBand,
     );
     profile = saved;
     return saved;

@@ -20,6 +20,7 @@ import '../../features/collaboration/presentation/pages/store_collaboration_page
 import '../../features/collaboration/presentation/pages/submit_link_page.dart';
 import '../../features/collaboration/presentation/pages/voucher_page.dart';
 import '../../features/creator_profile/presentation/pages/creator_profile_setup_page.dart';
+import '../../features/creator_profile/presentation/pages/edit_profile_page.dart';
 import '../../features/dev/presentation/pages/motion_gallery_page.dart';
 import '../../features/discovery/presentation/pages/creator_discovery_page.dart';
 import '../../features/keep/presentation/pages/keep_list_page.dart';
@@ -463,6 +464,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 )
               : _entryPage(state, const CreatorProfileSetupPage());
         },
+      ),
+      // 프로필 수정(E6). 앱 안에서 `push`로만 열린다.
+      GoRoute(
+        path: AppRoutes.creatorProfileEditor,
+        pageBuilder: (context, state) =>
+            CoraTransitions.push(const EditProfilePage(), key: state.pageKey),
       ),
       // 협업 원칙(09). 프로필 설정이 끝나면 제자리에서 이어지고, 앱 안에서 `push`로 열면 밀려 들어온다.
       GoRoute(
