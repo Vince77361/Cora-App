@@ -358,6 +358,18 @@ describe('toCandidate', () => {
     expect(candidate?.longitude).toBeCloseTo(127.0557, 6);
   });
 
+  it('keeps only digits of the telephone and drops an unusable one', () => {
+    expect(toCandidate(item({ telephone: '02-1234-5678' }))?.telephone).toBe(
+      '0212345678',
+    );
+    expect(toCandidate(item({ telephone: '+82 2-1234-5678' }))?.telephone).toBe(
+      '0212345678',
+    );
+    expect(toCandidate(item({ telephone: '' }))?.telephone).toBeNull();
+    expect(toCandidate(item({ telephone: '1588' }))?.telephone).toBeNull();
+    expect(toCandidate(item({ telephone: '전화 없음' }))?.telephone).toBeNull();
+  });
+
   it('falls back to the jibun address when there is no road address', () => {
     const candidate = toCandidate(item({ roadAddress: '' }));
     expect(candidate?.address).toBe('서울특별시 성동구 성수동2가 273-1');

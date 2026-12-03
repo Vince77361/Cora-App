@@ -24,6 +24,8 @@ const SAMPLES: readonly Sample[] = [
     regionSigungu: '성동구',
     latitude: 37.5446,
     longitude: 127.0557,
+    // 게시글 견본(fake-post-place-ref)의 한그릇 라멘 성수점 전화와 같다. 손으로 전화 신호를 볼 수 있다.
+    telephone: '0212345678',
   },
   {
     name: '한그릇 라멘 합정점',
@@ -35,6 +37,7 @@ const SAMPLES: readonly Sample[] = [
     regionSigungu: '마포구',
     latitude: 37.5496,
     longitude: 127.0495,
+    telephone: null,
   },
   {
     name: '한그릇 분식',
@@ -46,6 +49,7 @@ const SAMPLES: readonly Sample[] = [
     regionSigungu: '성동구',
     latitude: 37.5421,
     longitude: 127.0562,
+    telephone: null,
   },
   {
     name: '하루 카페',
@@ -57,6 +61,7 @@ const SAMPLES: readonly Sample[] = [
     regionSigungu: '성동구',
     latitude: 37.5471,
     longitude: 127.0437,
+    telephone: null,
   },
   {
     // 민감 업종(ALCOHOL) 견본: 업종 확인 화면을 손으로 볼 수 있게 한다.
@@ -69,6 +74,7 @@ const SAMPLES: readonly Sample[] = [
     regionSigungu: '성동구',
     latitude: 37.5434,
     longitude: 127.0545,
+    telephone: null,
   },
 ];
 

@@ -30,6 +30,11 @@ describe('FakePlaceSearchAdapter', () => {
     expect(new Set(result.map((c) => c.placeKey)).size).toBe(2);
   });
 
+  it('gives only the Seongsu branch a telephone sample', async () => {
+    const result = await adapter.search('한그릇');
+    expect(result.map((c) => c.telephone)).toEqual(['0212345678', null, null]);
+  });
+
   it('matches by part of the sample name', async () => {
     const result = await adapter.search('한그릇');
     expect(result.map((c) => c.name)).toEqual([

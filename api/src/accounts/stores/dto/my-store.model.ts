@@ -5,6 +5,7 @@ import {
   StoreOnboardingStep,
   StoreStatus,
 } from '@prisma/client';
+import { PlaceLinkCardModel } from '../../../matching/place-links/place-links.service';
 import { TRIAL_BANNERS } from '../trial-banner';
 import type { TrialBanner } from '../trial-banner';
 import { OfferTermsModel } from './offer-terms.model';
@@ -147,4 +148,8 @@ export class AnalyzeStoreLinksResultModel {
   // true면 링크에서 정보를 읽지 못해 빈 가게로 만들었다. 앱이 "직접 입력할 수 있어요" 안내를 보여 준다.
   @ApiProperty()
   analysisFailed!: boolean;
+
+  // A2 후기 글이 우리 가게와 일부만 맞을 때(CONFIRM)만 값이 있다. 앱이 "이 가게가 맞나요?" 카드를 그 자리에서 띄운다(설계 4.3).
+  @ApiProperty({ type: PlaceLinkCardModel, nullable: true })
+  placeLinkCard!: PlaceLinkCardModel | null;
 }

@@ -21,6 +21,11 @@ void main() {
       // TODO
     });
 
+    // PlaceLinkCardModel placeLinkCard
+    test('to test the property `placeLinkCard`', () async {
+      // TODO
+    });
+
     // MyStoreModel store
     test('to test the property `store`', () async {
       // TODO

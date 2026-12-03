@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CreatorsModule } from '../creators/creators.module';
+import { PlaceLinksModule } from '../../matching/place-links/place-links.module';
 import { IntegrationsModule } from '../../core/integrations/integrations.module';
 import { UploadsModule } from '../../core/uploads/uploads.module';
 import { UsersModule } from '../users/users.module';
@@ -15,6 +16,7 @@ import { StoresService } from './stores.service';
     UsersModule,
     CreatorsModule,
     VisibilityModule,
+    PlaceLinksModule,
   ],
   controllers: [StoresController],
   providers: [StoresService, StoresRepository],

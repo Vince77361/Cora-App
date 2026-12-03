@@ -58,13 +58,23 @@
           "analysisFailed": {
             "type": "boolean"
           },
+          "placeLinkCard": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlaceLinkCardModel"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
           "store": {
             "$ref": "#/components/schemas/MyStoreModel"
           }
         },
         "required": [
           "store",
-          "analysisFailed"
+          "analysisFailed",
+          "placeLinkCard"
         ],
         "type": "object"
       },

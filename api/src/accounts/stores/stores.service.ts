@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
-import { Store, StoreOnboardingStep } from '@prisma/client';
+import { Injectable, Logger } from '@nestjs/common';
+import { SourceLinkKind, Store, StoreOnboardingStep } from '@prisma/client';
 import { Clock } from '../../core/common/clock';
+import { phoneDigits } from '../../core/common/phone-digits';
 import { STORE_PAGE_POLICY } from '../../core/common/collaboration-policy';
 import { RATE_LIMITED_MESSAGE } from '../../core/common/errors/all-exceptions.filter';
 import { AppError } from '../../core/common/errors/app-error';
@@ -12,6 +13,10 @@ import {
   PlaceCandidate,
   PlaceSearchError,
 } from '../../core/integrations/place-search/place-search.port';
+import {
+  PostPlaceRefError,
+  PostPlaceRefPort,
+} from '../../core/integrations/post-place-ref/post-place-ref.port';
 import { StoragePort } from '../../core/integrations/storage/storage.port';
 import {
   SourceLinkInput,
@@ -20,6 +25,11 @@ import {
   StoreLinkResult,
 } from '../../core/integrations/store-link/store-link.port';
 import { UploadsService } from '../../core/uploads/uploads.service';
+import {
+  PlaceAnchor,
+  PlaceLinkCardModel,
+  PlaceLinksService,
+} from '../../matching/place-links/place-links.service';
 import { UsersService } from '../users/users.service';
 import { VisibilityService } from '../visibility/visibility.service';
 import { AdvanceStep } from './dto/advance-onboarding.dto';
@@ -88,6 +98,20 @@ function limitList(
     .slice(0, count);
 }
 
+// 후기 글 주소의 호스트로 읽는 방법을 고른다(주소 검사가 이미 이 호스트들만 통과시킨다).
+function reviewPostPlatformOf(url: string): 'NAVER_BLOG' | 'TISTORY' | null {
+  let host: string;
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return null;
+  }
+  if (host === 'blog.naver.com' || host === 'm.blog.naver.com') {
+    return 'NAVER_BLOG';
+  }
+  return host.endsWith('.tistory.com') ? 'TISTORY' : null;
+}
+
 @Injectable()
 export class StoresService {
   constructor(
@@ -99,6 +123,8 @@ export class StoresService {
     private readonly places: PlaceSearchPort,
     private readonly creators: CreatorsService,
     private readonly visibility: VisibilityService,
+    private readonly placeLinks: PlaceLinksService,
+    private readonly postRefs: PostPlaceRefPort,
     private readonly clock: Clock,
   ) {
     // 찾기와 만들기(다시 찾는다)는 각각 분당 10회로 따로 센다. 찾기를 한도까지 써도 고른 뒤 만들기는 막히지 않게 하려는 것이다.
@@ -120,6 +146,7 @@ export class StoresService {
     );
   }
 
+  private readonly logger = new Logger(StoresService.name);
   private readonly searchLimit: SlidingWindowLimit;
   private readonly createLimit: SlidingWindowLimit;
   private readonly branchLimit: SlidingWindowLimit;
@@ -158,9 +185,11 @@ export class StoresService {
       this.clock.now(),
     );
     if (!saved) throw this.alreadyPublished();
+    const store = await this.ensureSlug(saved);
     return {
-      store: this.toMyStore(await this.ensureSlug(saved)),
+      store: this.toMyStore(store),
       analysisFailed: result === null,
+      placeLinkCard: await this.linkPlaces(userId, store),
     };
   }
 
@@ -257,6 +286,8 @@ export class StoresService {
         longitude: chosen.longitude,
         naverPlaceKey: chosen.placeKey,
         naverFilledFields: filledFieldsFor(chosen),
+        // 게시글 판정의 전화 신호. 후보에 전화가 없으면 null이다.
+        placePhone: phoneDigits(chosen.telephone),
       },
       {
         kind: 'NAVER_MAP',
@@ -306,6 +337,7 @@ export class StoresService {
       longitude: null,
       naverPlaceKey: null,
       naverFilledFields: [],
+      placePhone: null,
     });
     if (!saved) throw this.alreadyPublished();
     return this.toMyStore(await this.ensureSlug(saved));
@@ -367,9 +399,10 @@ export class StoresService {
     }
     if (input.address !== undefined) {
       data.address = blankToNull(input.address);
-      // 주소를 고치면 좌표는 낡은 값이라 믿지 않고 비운다.
+      // 주소를 고치면 좌표와 전화번호는 낡은 값이라 믿지 않고 비운다(옛 값으로 다른 가게 글이 자동 연결되지 않게).
       data.latitude = null;
       data.longitude = null;
+      data.placePhone = null;
     }
     const filled = removeFilledOnEdit(store.naverFilledFields, data);
     if (filled.length !== store.naverFilledFields.length) {
@@ -697,6 +730,61 @@ export class StoresService {
     }
   }
 
+  // A2 저장 뒤 가게 연결을 잇는다(설계 4.1, 4.3). 연결은 덤이라 어떤 실패도 분석 결과를 막지 않는다.
+  // 지도 링크와 후기 글은 서로 막지 않도록 따로 감싼다. 로그에는 분류와 가게 id만 남긴다(주소·글 주소 금지).
+  private async linkPlaces(
+    userId: string,
+    store: StoreWithLinks,
+  ): Promise<PlaceLinkCardModel | null> {
+    const urlOf = (kind: SourceLinkKind): string | null =>
+      store.sourceLinks.find((link) => link.kind === kind)?.url ?? null;
+
+    try {
+      const mapUrl = urlOf('NAVER_MAP');
+      // 링크를 빼면 예전 OWNER_LINK 줄을 해제한다. 꼴이 다른 링크(검색 주소 등)는 ID가 없어 같은 결과다.
+      const placeId =
+        mapUrl === null ? null : await this.postRefs.naverPlaceIdOf(mapUrl);
+      await this.placeLinks.setOwnerMapLink(store.id, userId, placeId);
+    } catch (error) {
+      this.skipPlaceLink('map_link', store.id, error);
+    }
+
+    const postUrl = urlOf('REVIEW_POST');
+    if (postUrl === null || !store.name) return null;
+    try {
+      const platform = reviewPostPlatformOf(postUrl);
+      if (platform === null) return null;
+      const refs = await this.postRefs.extract({ platform, url: postUrl });
+      const anchor: PlaceAnchor = {
+        storeId: store.id,
+        name: store.name,
+        roadAddress: store.address,
+        latitude: store.latitude,
+        longitude: store.longitude,
+        phone: store.placePhone,
+        instagramHandle: instagramHandleOf(urlOf('INSTAGRAM') ?? ''),
+      };
+      const matched = await this.placeLinks.matchPost({
+        anchor,
+        refs,
+        postUrl,
+      });
+      // 바로 답할 수 있게 CONFIRM일 때만 카드를 싣는다(AUTO는 이미 연결됐다).
+      return matched.result === 'CONFIRM' && matched.linkId !== null
+        ? await this.placeLinks.cardOf(store.id, matched.linkId)
+        : null;
+    } catch (error) {
+      this.skipPlaceLink('review_post', store.id, error);
+      return null;
+    }
+  }
+
+  private skipPlaceLink(step: string, storeId: string, error: unknown): void {
+    const kind =
+      error instanceof PostPlaceRefError ? error.kind : 'unexpected_error';
+    this.logger.warn('place_link_skipped', { step, kind, storeId });
+  }
+
   private alreadyPublished(): AppError {
     return new AppError('CONFLICT', '이미 공개한 가게는 다시 만들 수 없어요.');
   }
@@ -743,6 +831,7 @@ export class StoresService {
       longitude: null,
       naverPlaceKey: null,
       naverFilledFields: [],
+      placePhone: null,
     };
   }
 

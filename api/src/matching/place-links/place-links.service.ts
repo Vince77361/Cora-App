@@ -12,6 +12,10 @@ import type { PlaceLinkRow } from './place-links.repository';
 import { scorePlace } from './place-score';
 import type { PlaceAnchor, PlaceDecision } from './place-score';
 
+// 가게 모듈이 이 두 타입을 쓴다. 다른 모듈의 내부 파일을 import하지 않도록 서비스 파일에서 다시 내보낸다.
+export { PlaceLinkCardModel };
+export type { PlaceAnchor };
+
 export type PlaceMatchResult = {
   result: 'AUTO' | 'CONFIRM' | 'NONE';
   linkId: string | null;

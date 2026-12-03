@@ -187,6 +187,12 @@ describe('stores naver', () => {
       });
       expect(row.naverPlaceKey).toBe(first.placeKey);
       expect(row.latitude).toBeCloseTo(37.5446, 4);
+      // 전화(숫자만)는 DB에만 있고 응답 어디에도 없다.
+      expect(row.placePhone).toBe('0212345678');
+      expect(store).not.toHaveProperty('placePhone');
+      expect(JSON.stringify(res.body)).not.toContain('0212345678');
+      const mine = await request(server).get('/stores/me').set(auth);
+      expect(JSON.stringify(mine.body)).not.toContain('0212345678');
     });
 
     it('answers 404 for a placeKey that is not in the search results', async () => {
@@ -310,6 +316,7 @@ describe('stores naver', () => {
       });
       expect(row.latitude).toBeNull();
       expect(row.longitude).toBeNull();
+      expect(row.placePhone).toBeNull();
       await request(server)
         .patch('/stores/me')
         .set(auth)
@@ -336,6 +343,7 @@ describe('stores naver', () => {
       expect(row.address).toBeNull();
       expect(row.latitude).toBeNull();
       expect(row.longitude).toBeNull();
+      expect(row.placePhone).toBeNull();
     });
 
     it('clears naver data when the store is re-created from links', async () => {
@@ -360,6 +368,7 @@ describe('stores naver', () => {
       });
       expect(row.naverPlaceKey).toBeNull();
       expect(row.latitude).toBeNull();
+      expect(row.placePhone).toBeNull();
     });
   });
 

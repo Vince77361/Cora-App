@@ -78,6 +78,8 @@ export interface StoreFields {
   longitude: number | null;
   naverPlaceKey: string | null;
   naverFilledFields: string[];
+  // 네이버 후보의 전화번호(숫자만). 좌표와 같은 대우라 주소가 바뀌면 함께 비운다. 앱에는 내지 않는다.
+  placePhone: string | null;
 }
 
 // 고칠 때 쓰는 항목: 모양 항목 일부와 모집 한 줄, 예약 필수. 분석이 덮어쓰는 StoreFields에는 이 둘이 없다(다시 분석해도 지워지지 않는다).
@@ -247,11 +249,13 @@ export class StoresRepository {
     now: Date,
   ): Promise<StoreWithLinks | null> {
     return this.prisma.$transaction(async (tx) => {
-      const store = await tx.store.upsert({
-        where: { ownerId },
-        create: { ownerId },
-        update: {},
+      // upsert는 먼저 찾고 넣는 두 단계라 처음 만들 때 두 요청이 겹치면 유일 제약에 걸려 500이 된다.
+      // ON CONFLICT DO NOTHING으로 한 문장에 처리해 겹쳐도 가게는 하나이고 둘 다 이어 간다.
+      await tx.store.createMany({
+        data: [{ ownerId }],
+        skipDuplicates: true,
       });
+      const store = await tx.store.findUniqueOrThrow({ where: { ownerId } });
       const { count } = await tx.store.updateMany({
         where: { id: store.id, status: 'DRAFT' },
         data: { ...fields, onboardingStep: 'PAGE', deletedAt: null },
@@ -336,11 +340,13 @@ export class StoresRepository {
     fields: StoreFields,
   ): Promise<StoreWithLinks | null> {
     return this.prisma.$transaction(async (tx) => {
-      const store = await tx.store.upsert({
-        where: { ownerId },
-        create: { ownerId },
-        update: {},
+      // upsert는 먼저 찾고 넣는 두 단계라 처음 만들 때 두 요청이 겹치면 유일 제약에 걸려 500이 된다.
+      // ON CONFLICT DO NOTHING으로 한 문장에 처리해 겹쳐도 가게는 하나이고 둘 다 이어 간다.
+      await tx.store.createMany({
+        data: [{ ownerId }],
+        skipDuplicates: true,
       });
+      const store = await tx.store.findUniqueOrThrow({ where: { ownerId } });
       const { count } = await tx.store.updateMany({
         where: { id: store.id, status: 'DRAFT' },
         data: { ...fields, onboardingStep: 'PAGE', deletedAt: null },

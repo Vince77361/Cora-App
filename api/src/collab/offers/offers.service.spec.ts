@@ -369,6 +369,8 @@ class FakeStores extends StoresService {
       null as never,
       null as never,
       null as never,
+      null as never,
+      null as never,
     );
     this.store = store;
   }

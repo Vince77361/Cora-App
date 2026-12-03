@@ -14,10 +14,13 @@ class AnalyzeStoreLinksResultModel {
   /// Returns a new [AnalyzeStoreLinksResultModel] instance.
   AnalyzeStoreLinksResultModel({
     required this.analysisFailed,
+    required this.placeLinkCard,
     required this.store,
   });
 
   bool analysisFailed;
+
+  PlaceLinkCardModel? placeLinkCard;
 
   MyStoreModel store;
 
@@ -26,20 +29,28 @@ class AnalyzeStoreLinksResultModel {
       identical(this, other) ||
       other is AnalyzeStoreLinksResultModel &&
           other.analysisFailed == analysisFailed &&
+          other.placeLinkCard == placeLinkCard &&
           other.store == store;
 
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
-      (analysisFailed.hashCode) + (store.hashCode);
+      (analysisFailed.hashCode) +
+      (placeLinkCard == null ? 0 : placeLinkCard!.hashCode) +
+      (store.hashCode);
 
   @override
   String toString() =>
-      'AnalyzeStoreLinksResultModel[analysisFailed=$analysisFailed, store=$store]';
+      'AnalyzeStoreLinksResultModel[analysisFailed=$analysisFailed, placeLinkCard=$placeLinkCard, store=$store]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
     json[r'analysisFailed'] = this.analysisFailed;
+    if (this.placeLinkCard != null) {
+      json[r'placeLinkCard'] = this.placeLinkCard;
+    } else {
+      json[r'placeLinkCard'] = null;
+    }
     json[r'store'] = this.store;
     return json;
   }
@@ -59,6 +70,8 @@ class AnalyzeStoreLinksResultModel {
             'Required key "AnalyzeStoreLinksResultModel[analysisFailed]" is missing from JSON.');
         assert(json[r'analysisFailed'] != null,
             'Required key "AnalyzeStoreLinksResultModel[analysisFailed]" has a null value in JSON.');
+        assert(json.containsKey(r'placeLinkCard'),
+            'Required key "AnalyzeStoreLinksResultModel[placeLinkCard]" is missing from JSON.');
         assert(json.containsKey(r'store'),
             'Required key "AnalyzeStoreLinksResultModel[store]" is missing from JSON.');
         assert(json[r'store'] != null,
@@ -68,6 +81,7 @@ class AnalyzeStoreLinksResultModel {
 
       return AnalyzeStoreLinksResultModel(
         analysisFailed: mapValueOfType<bool>(json, r'analysisFailed')!,
+        placeLinkCard: PlaceLinkCardModel.fromJson(json[r'placeLinkCard']),
         store: MyStoreModel.fromJson(json[r'store'])!,
       );
     }
@@ -126,6 +140,7 @@ class AnalyzeStoreLinksResultModel {
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
     'analysisFailed',
+    'placeLinkCard',
     'store',
   };
 }

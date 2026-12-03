@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Logger } from '@nestjs/common';
 import {
   ApplicationStatus,
   Store,
@@ -20,7 +21,19 @@ import {
   StoreLinkPort,
   StoreLinkResult,
 } from '../../core/integrations/store-link/store-link.port';
+import {
+  PlaceRef,
+  PostPlaceRefError,
+  PostPlaceRefPort,
+  PostToRead,
+} from '../../core/integrations/post-place-ref/post-place-ref.port';
 import { UploadsService } from '../../core/uploads/uploads.service';
+import {
+  PlaceAnchor,
+  PlaceLinkCardModel,
+  PlaceLinksService,
+  PlaceMatchResult,
+} from '../../matching/place-links/place-links.service';
 import { UsersService } from '../users/users.service';
 import { FakeClock } from '../../../test/support/fake-clock';
 import { FakeVisibility } from '../../../test/support/fake-visibility';
@@ -396,6 +409,74 @@ class FakePlaceSearchPort extends PlaceSearchPort {
   }
 }
 
+// 손으로 쓴 게시글 장소 읽기. 부른 인자를 기록하고, 정해 둔 값이나 오류를 돌려준다.
+class FakePostPlaceRefPort extends PostPlaceRefPort {
+  extracted: PostToRead[] = [];
+  mapLinks: string[] = [];
+  refs: PlaceRef[] = [];
+  placeId: string | null = '1';
+  extractFails: Error | null = null;
+  placeIdFails: Error | null = null;
+
+  extract(post: PostToRead): Promise<PlaceRef[]> {
+    this.extracted.push(post);
+    return this.extractFails
+      ? Promise.reject(this.extractFails)
+      : Promise.resolve(this.refs);
+  }
+
+  naverPlaceIdOf(mapLink: string): Promise<string | null> {
+    this.mapLinks.push(mapLink);
+    return this.placeIdFails
+      ? Promise.reject(this.placeIdFails)
+      : Promise.resolve(this.placeId);
+  }
+}
+
+// 손으로 쓴 가게 연결. 판정은 Task 4 시험이 보므로 여기서는 부른 인자와 돌려줄 값만 다룬다.
+class FakePlaceLinksService extends PlaceLinksService {
+  ownerCalls: {
+    storeId: string;
+    userId: string;
+    naverPlaceId: string | null;
+  }[] = [];
+  matchCalls: { anchor: PlaceAnchor; refs: PlaceRef[]; postUrl: string }[] = [];
+  matchResult: PlaceMatchResult = { result: 'NONE', linkId: null };
+  card: PlaceLinkCardModel | null = null;
+  ownerFails: Error | null = null;
+  matchFails: Error | null = null;
+
+  constructor() {
+    super(null as never, null as never, null as never);
+  }
+
+  setOwnerMapLink(
+    storeId: string,
+    userId: string,
+    naverPlaceId: string | null,
+  ): Promise<void> {
+    this.ownerCalls.push({ storeId, userId, naverPlaceId });
+    return this.ownerFails
+      ? Promise.reject(this.ownerFails)
+      : Promise.resolve();
+  }
+
+  matchPost(input: {
+    anchor: PlaceAnchor;
+    refs: PlaceRef[];
+    postUrl: string;
+  }): Promise<PlaceMatchResult> {
+    this.matchCalls.push(input);
+    return this.matchFails
+      ? Promise.reject(this.matchFails)
+      : Promise.resolve(this.matchResult);
+  }
+
+  cardOf(): Promise<PlaceLinkCardModel | null> {
+    return Promise.resolve(this.card);
+  }
+}
+
 function place(n: number, over: Partial<PlaceCandidate> = {}): PlaceCandidate {
   return {
     placeKey: String(n).repeat(32).slice(0, 32),
@@ -409,6 +490,7 @@ function place(n: number, over: Partial<PlaceCandidate> = {}): PlaceCandidate {
     branchLabel: n === 1 ? '성수점' : null,
     latitude: 37.5446,
     longitude: 127.0557,
+    telephone: null,
     mapLink: `https://map.naver.com/p/search/place-${n}`,
     ...over,
   };
@@ -484,6 +566,8 @@ describe('StoresService', () => {
   let storage: FakeStoragePort;
   let clock: FakeClock;
   let visibility: FakeVisibility;
+  let postRefs: FakePostPlaceRefPort;
+  let placeLinks: FakePlaceLinksService;
   let service: StoresService;
 
   beforeEach(() => {
@@ -495,6 +579,8 @@ describe('StoresService', () => {
     storage = new FakeStoragePort();
     clock = new FakeClock();
     visibility = new FakeVisibility();
+    postRefs = new FakePostPlaceRefPort();
+    placeLinks = new FakePlaceLinksService();
     service = new StoresService(
       repo,
       users,
@@ -504,6 +590,8 @@ describe('StoresService', () => {
       places,
       creators,
       visibility,
+      placeLinks,
+      postRefs,
       clock,
     );
   });
@@ -630,6 +718,162 @@ describe('StoresService', () => {
       repo.stores.push(published);
       expect(await codeOf(service.analyze(OWNER, LINKS))).toBe('CONFLICT');
       expect(published.name).toBe('공개 가게');
+    });
+
+    describe('place links', () => {
+      const MAP = 'https://map.naver.com/p/entry/place/1';
+      const POST = 'https://blog.naver.com/someone/223000000001';
+      const CARD: PlaceLinkCardModel = {
+        id: '44444444-4444-4444-8444-444444444444',
+        status: 'PENDING',
+        refName: '한그릇라멘 성수',
+        refAddress: null,
+        postUrl: POST,
+        storeName: '한그릇 라멘',
+      };
+      const withPost = (url = POST): SourceLinkInput[] => [
+        ...LINKS,
+        { kind: 'REVIEW_POST', url },
+      ];
+
+      it('links the naver place id from the A2 map link as an owner link', async () => {
+        postRefs.placeId = '1000000001';
+        const { store, placeLinkCard } = await service.analyze(OWNER, LINKS);
+        expect(postRefs.mapLinks).toEqual([MAP]);
+        expect(placeLinks.ownerCalls).toEqual([
+          { storeId: store.id, userId: OWNER, naverPlaceId: '1000000001' },
+        ]);
+        expect(placeLinkCard).toBeNull();
+      });
+
+      it('revokes the owner link when the A2 map link is removed', async () => {
+        const { store } = await service.analyze(OWNER, [LINKS[1]]);
+        expect(postRefs.mapLinks).toEqual([]);
+        expect(placeLinks.ownerCalls).toEqual([
+          { storeId: store.id, userId: OWNER, naverPlaceId: null },
+        ]);
+      });
+
+      it('revokes the old owner link when the new map link has no place id', async () => {
+        postRefs.placeId = null;
+        const { store } = await service.analyze(OWNER, LINKS);
+        expect(placeLinks.ownerCalls).toEqual([
+          { storeId: store.id, userId: OWNER, naverPlaceId: null },
+        ]);
+      });
+
+      it('returns a confirm card when the A2 review post only partly matches', async () => {
+        placeLinks.matchResult = { result: 'CONFIRM', linkId: CARD.id };
+        placeLinks.card = CARD;
+        const { placeLinkCard } = await service.analyze(OWNER, withPost());
+        expect(placeLinkCard).toEqual(CARD);
+        expect(postRefs.extracted).toEqual([
+          { platform: 'NAVER_BLOG', url: POST },
+        ]);
+      });
+
+      it('sends the saved store as the anchor with the instagram handle of the same save', async () => {
+        const { store } = await service.analyze(OWNER, withPost());
+        expect(placeLinks.matchCalls).toHaveLength(1);
+        const [call] = placeLinks.matchCalls;
+        expect(call.postUrl).toBe(POST);
+        expect(call.anchor).toEqual({
+          storeId: store.id,
+          name: '한그릇 라멘',
+          roadAddress: null,
+          latitude: null,
+          longitude: null,
+          phone: null,
+          instagramHandle: 'hangeureut',
+        });
+      });
+
+      it('picks the platform from the host of the review post', async () => {
+        await service.analyze(OWNER, withPost('https://m.blog.naver.com/a/1'));
+        await service.analyze(OWNER, withPost('https://mine.tistory.com/12'));
+        expect(postRefs.extracted.map((post) => post.platform)).toEqual([
+          'NAVER_BLOG',
+          'TISTORY',
+        ]);
+      });
+
+      it('returns no card when the review post does not need a confirmation', async () => {
+        placeLinks.matchResult = { result: 'AUTO', linkId: CARD.id };
+        placeLinks.card = CARD;
+        expect((await service.analyze(OWNER, withPost())).placeLinkCard).toBe(
+          null,
+        );
+      });
+
+      it('does not read the review post when the store has no name', async () => {
+        link.failWith = new StoreLinkAnalysisError();
+        const { placeLinkCard } = await service.analyze(OWNER, withPost());
+        expect(placeLinkCard).toBeNull();
+        expect(postRefs.extracted).toEqual([]);
+        expect(placeLinks.matchCalls).toEqual([]);
+      });
+
+      it('keeps the analysis result when reading the review post fails', async () => {
+        postRefs.extractFails = new PostPlaceRefError('unavailable');
+        const warn = jest
+          .spyOn(Logger.prototype, 'warn')
+          .mockImplementation(() => undefined);
+        const { store, placeLinkCard, analysisFailed } = await service.analyze(
+          OWNER,
+          withPost(),
+        );
+        expect(analysisFailed).toBe(false);
+        expect(placeLinkCard).toBeNull();
+        expect(store.name).toBe('한그릇 라멘');
+        expect(store.sourceLinks.map((l) => l.kind)).toEqual([
+          'NAVER_MAP',
+          'INSTAGRAM',
+          'REVIEW_POST',
+        ]);
+        // 분류와 가게 id만 남기고 글 주소는 남기지 않는다.
+        expect(warn).toHaveBeenCalledWith('place_link_skipped', {
+          step: 'review_post',
+          kind: 'unavailable',
+          storeId: store.id,
+        });
+        expect(JSON.stringify(warn.mock.calls)).not.toContain('blog.naver');
+        warn.mockRestore();
+      });
+
+      it('keeps the analysis result and still reads the post when the map link cannot be resolved', async () => {
+        postRefs.placeIdFails = new PostPlaceRefError('not_found');
+        const warn = jest
+          .spyOn(Logger.prototype, 'warn')
+          .mockImplementation(() => undefined);
+        placeLinks.matchResult = { result: 'CONFIRM', linkId: CARD.id };
+        placeLinks.card = CARD;
+        const { store, placeLinkCard } = await service.analyze(
+          OWNER,
+          withPost(),
+        );
+        expect(store.name).toBe('한그릇 라멘');
+        expect(placeLinks.ownerCalls).toEqual([]);
+        expect(placeLinkCard).toEqual(CARD);
+        expect(warn).toHaveBeenCalledWith('place_link_skipped', {
+          step: 'map_link',
+          kind: 'not_found',
+          storeId: store.id,
+        });
+        warn.mockRestore();
+      });
+
+      it('keeps the analysis result on an unexpected linking error', async () => {
+        placeLinks.matchFails = new Error('db down');
+        placeLinks.ownerFails = new Error('db down');
+        const warn = jest
+          .spyOn(Logger.prototype, 'warn')
+          .mockImplementation(() => undefined);
+        const result = await service.analyze(OWNER, withPost());
+        expect(result.analysisFailed).toBe(false);
+        expect(result.placeLinkCard).toBeNull();
+        expect(warn).toHaveBeenCalledTimes(2);
+        warn.mockRestore();
+      });
     });
 
     it('requires the STORE role', async () => {
@@ -926,6 +1170,23 @@ describe('StoresService', () => {
       });
     });
 
+    it('stores the place phone from a naver candidate and never returns it in the API', async () => {
+      places.results = [place(1, { telephone: '0212345678' })];
+      const store = await service.createFromNaver(OWNER, input());
+      expect(repo.stores[0].placePhone).toBe('0212345678');
+      // 전화는 판정에만 쓰고 응답에는 내지 않는다.
+      expect(store).not.toHaveProperty('placePhone');
+      expect(JSON.stringify(store)).not.toContain('0212345678');
+      expect(JSON.stringify(await service.getMine(OWNER))).not.toContain(
+        '0212345678',
+      );
+    });
+
+    it('keeps no place phone when the naver candidate has none', async () => {
+      await service.createFromNaver(OWNER, input());
+      expect(repo.stores[0].placePhone).toBeNull();
+    });
+
     it('defaults the industry to FOOD_CAFE without marking it filled when the guess is null', async () => {
       places.results = [place(1, { industry: null, category: null })];
       const store = await service.createFromNaver(OWNER, input());
@@ -1086,6 +1347,7 @@ describe('StoresService', () => {
 
   describe('clearing naver data', () => {
     it('clears naver data when the store is re-created from links or manually', async () => {
+      places.results = [place(1, { telephone: '0212345678' })];
       await service.createFromNaver(OWNER, {
         name: '한그릇 라멘',
         placeKey: place(1).placeKey,
@@ -1095,6 +1357,7 @@ describe('StoresService', () => {
         address: null,
         latitude: null,
         longitude: null,
+        placePhone: null,
         naverPlaceKey: null,
         naverFilledFields: [],
       });
@@ -1108,6 +1371,7 @@ describe('StoresService', () => {
       expect(repo.stores[0]).toMatchObject({
         latitude: null,
         longitude: null,
+        placePhone: null,
         naverPlaceKey: null,
       });
     });
@@ -1115,6 +1379,7 @@ describe('StoresService', () => {
 
   describe('editing a naver store', () => {
     beforeEach(async () => {
+      places.results = [place(1, { telephone: '0212345678' }), place(2)];
       await service.createFromNaver(OWNER, {
         name: '한그릇 라멘',
         placeKey: place(1).placeKey,
@@ -1155,14 +1420,36 @@ describe('StoresService', () => {
       expect(repo.stores[0].naverPlaceKey).toBe(place(1).placeKey);
     });
 
+    it('clears coordinates and place phone when the owner edits the address', async () => {
+      expect(repo.stores[0]).toMatchObject({
+        latitude: 37.5446,
+        longitude: 127.0557,
+        placePhone: '0212345678',
+      });
+      await service.update(OWNER, { address: '서울 마포구 양화로 1' });
+      expect(repo.stores[0]).toMatchObject({
+        latitude: null,
+        longitude: null,
+        placePhone: null,
+      });
+    });
+
     it('clears the address with a blank value', async () => {
       const store = await service.update(OWNER, { address: '   ' });
       expect(store.address).toBeNull();
+      expect(repo.stores[0]).toMatchObject({
+        latitude: null,
+        longitude: null,
+        placePhone: null,
+      });
     });
 
     it('keeps the coordinates when the address is not edited', async () => {
       await service.update(OWNER, { name: '새 이름' });
-      expect(repo.stores[0]).toMatchObject({ latitude: 37.5446 });
+      expect(repo.stores[0]).toMatchObject({
+        latitude: 37.5446,
+        placePhone: '0212345678',
+      });
     });
   });
   describe('trial info', () => {

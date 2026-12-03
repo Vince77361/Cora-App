@@ -16,6 +16,7 @@ function candidate(over: Partial<PlaceCandidate> = {}): PlaceCandidate {
     branchLabel: '성수점',
     latitude: 37.5446,
     longitude: 127.0557,
+    telephone: null,
     mapLink: 'https://map.naver.com/p/search/x',
     ...over,
   };

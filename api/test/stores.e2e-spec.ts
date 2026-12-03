@@ -287,6 +287,67 @@ describe('stores', () => {
     );
   });
 
+  describe('place links on analyze', () => {
+    const REVIEW = (name: string) => ({
+      kind: 'REVIEW_POST',
+      url: `https://blog.naver.com/someone/${name}`,
+    });
+    const linksOf = (storeId: string) =>
+      prisma.storePlaceLink.findMany({ where: { storeId } });
+
+    it('links the naver place id from the A2 map link as an owner link', async () => {
+      const store = storeOf(await analyze().expect(200));
+      expect(await linksOf(store.id)).toEqual([
+        expect.objectContaining({
+          source: 'NAVER_PLACE',
+          externalId: '1',
+          method: 'OWNER_LINK',
+          status: 'LINKED',
+          confirmedBy: USER_A,
+        }),
+      ]);
+    });
+
+    it('revokes the owner link when the A2 map link is removed', async () => {
+      const store = storeOf(await analyze().expect(200));
+      await analyze([LINKS[1]]).expect(200);
+      expect(await linksOf(store.id)).toEqual([
+        expect.objectContaining({ externalId: '1', status: 'REVOKED' }),
+      ]);
+    });
+
+    it('keeps the saved links and the map connection when the review post cannot be read', async () => {
+      // 가짜 링크 분석은 주소에 fail이 있으면 분석 실패로 보므로 가게 이름이 비어, 글 읽기는 건너뛴다.
+      // 글 읽기 오류(PostPlaceRefError) 자체는 서비스 시험이 본다.
+      const res = await analyze([...LINKS, REVIEW('place-fail-1')]).expect(200);
+      const body = res.body as {
+        store: StoreBody;
+        analysisFailed: boolean;
+        placeLinkCard: unknown;
+      };
+      expect(body.analysisFailed).toBe(true);
+      expect(body.placeLinkCard).toBeNull();
+      expect(body.store.sourceLinks.map((l) => l.kind)).toContain(
+        'REVIEW_POST',
+      );
+      expect(await linksOf(body.store.id)).toEqual([
+        expect.objectContaining({ externalId: '1', status: 'LINKED' }),
+      ]);
+    });
+
+    it('creates no card for a review post when the saved store has no location evidence', async () => {
+      // A2 저장은 주소·좌표를 비우므로 이름만으로는 확인 카드까지 가지 않는다(설계 6.3).
+      const res = await analyze([...LINKS, REVIEW('place-confirm-1')]).expect(
+        200,
+      );
+      const body = res.body as { store: StoreBody; placeLinkCard: unknown };
+      expect(body.placeLinkCard).toBeNull();
+      expect(
+        (await linksOf(body.store.id)).filter((l) => l.status === 'PENDING'),
+      ).toEqual([]);
+    });
+  });
+
   it('saves tags and customer phrases from the analysis', async () => {
     const store = storeOf(await analyze().expect(200));
     expect(store.tags).toEqual(['진한국물', '바좌석', '조용한오후']);

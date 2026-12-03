@@ -45,6 +45,7 @@ function fieldsWith(over: Partial<StoreFields> = {}): StoreFields {
     longitude: 127.05,
     naverPlaceKey: KEY,
     naverFilledFields: ['name', 'category', 'industry', 'address', 'region'],
+    placePhone: null,
     ...over,
   };
 }

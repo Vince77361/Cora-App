@@ -1,4 +1,5 @@
 import type { IndustryCategory } from '@prisma/client';
+import { phoneDigits } from '../../common/phone-digits';
 import { SIDO_LIST } from '../../common/regions';
 import { placeKeyOf } from './place-key';
 import type { PlaceCandidate } from './place-search.port';
@@ -267,6 +268,8 @@ export function toCandidate(
     branchLabel: branchLabelOf(name),
     latitude,
     longitude,
+    // 정규화 규칙은 phoneDigits 한 곳에만 둔다(게시글 판정과 같은 비교가 되어야 한다).
+    telephone: phoneDigits(str(item.telephone)),
     mapLink: mapLinkOf(name, region.neighborhood),
   };
 }

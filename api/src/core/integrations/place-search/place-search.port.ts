@@ -14,6 +14,8 @@ export type PlaceCandidate = {
   branchLabel: string | null;
   latitude: number | null;
   longitude: number | null;
+  // 숫자만 남긴 전화번호(core/common/phone-digits). 비어 있거나 쓸 수 없으면 null. 가게 연결 판정의 전화 신호로만 쓰고 앱에는 내지 않는다.
+  telephone: string | null;
   mapLink: string;
 };
 

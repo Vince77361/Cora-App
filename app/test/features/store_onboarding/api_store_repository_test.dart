@@ -174,6 +174,7 @@ void main() {
         ..body = jsonEncode({
           'store': jsonDecode(_storeJson()),
           'analysisFailed': true,
+          'placeLinkCard': null,
         });
 
       final result = await _stores(fake).analyze(const [
@@ -199,6 +200,7 @@ void main() {
         ..body = jsonEncode({
           'store': jsonDecode(_storeJson()),
           'analysisFailed': false,
+          'placeLinkCard': null,
         });
 
       await _stores(fake).analyze(const [
