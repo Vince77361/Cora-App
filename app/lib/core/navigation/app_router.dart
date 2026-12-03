@@ -16,6 +16,7 @@ import '../../features/chat/presentation/pages/chat_thread_page.dart';
 import '../../features/chat/presentation/pages/conversation_list_page.dart';
 import '../../features/collaboration/presentation/pages/collaboration_page.dart';
 import '../../features/creator_public_profile/presentation/pages/creator_public_profile_page.dart';
+import '../../features/creator_public_profile/presentation/pages/creator_reels_page.dart';
 import '../../features/collaboration/presentation/pages/store_collaboration_page.dart';
 import '../../features/collaboration/presentation/pages/submit_link_page.dart';
 import '../../features/collaboration/presentation/pages/voucher_page.dart';
@@ -331,6 +332,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.storeCreatorPattern,
         pageBuilder: (context, state) => CoraTransitions.push(
           CreatorPublicProfilePage(creatorId: state.pathParameters['id']!),
+          key: state.pageKey,
+        ),
+      ),
+      // 크리에이터의 대표 게시물 크게 보기(B5). 프로필 위에 제자리에서 나타난다. `?index=`가 처음 칸이다.
+      GoRoute(
+        path: AppRoutes.storeCreatorReelsPattern,
+        pageBuilder: (context, state) => CoraTransitions.fade(
+          CreatorReelsPage(
+            creatorId: state.pathParameters['id']!,
+            initialIndex:
+                int.tryParse(
+                  state.uri.queryParameters[AppRoutes.reelIndexParam] ?? '',
+                ) ??
+                0,
+          ),
           key: state.pageKey,
         ),
       ),

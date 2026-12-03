@@ -41,4 +41,13 @@ class CreatorPublicProfileViewModel
   }
 
   void reload() => ref.invalidateSelf();
+
+  /// 신고한 대표 게시물을 화면에서 바로 뺀다(프로필과 크게 보기가 함께 이 값을 본다).
+  void removePost(String postId) {
+    final profile = state.value?.profile;
+    if (profile == null) return;
+    state = AsyncData(
+      CreatorPublicProfileState.found(profile.withoutPost(postId)),
+    );
+  }
 }

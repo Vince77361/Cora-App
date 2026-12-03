@@ -5,18 +5,22 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/browser/in_app_browser.dart';
 import '../../../../core/browser/openable_link.dart';
 import '../../../../core/navigation/app_routes.dart';
+import '../../../../core/navigation/cora_hero_tag.dart';
 import '../../../../core/text/count_and_date_labels.dart';
 import '../../../../core/theme/cora_colors.dart';
+import '../../../../core/theme/cora_featured_post_tokens.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_network_photo.dart';
 import '../../../../core/ui/cora_page_header.dart';
+import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_secondary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
-import '../../../offers/presentation/pages/send_offer_page.dart';
 import '../../domain/creator_public_profile.dart';
 import '../creator_public_profile_text.dart';
+import '../profile_actions.dart';
+import '../widgets/profile_post_video.dart';
 import '../viewmodels/creator_public_profile_view_model.dart';
 
 /// 사장님이 보는 크리에이터 프로필(B5, `/store/creators/:id`). 크리에이터가 공개한 정보만 보이고 협업 성과 숫자는
@@ -54,14 +58,10 @@ class _CreatorPublicProfilePageState
     setState(() => _blogFailed = !opened);
   }
 
-  void _propose(CreatorPublicProfile profile) => context.push(
-    AppRoutes.storeOfferNew(profile.creatorId),
-    extra: SendOfferArgs.forCreator(
-      userId: profile.creatorId,
-      displayName: profile.displayName,
-      contentFocus: profile.contentFocus,
-      photoUrl: profile.photoUrl,
-    ),
+  /// 그 게시물부터 크게 본다.
+  void _openPost(CreatorPublicProfile profile, int index) => context.push(
+    AppRoutes.storeCreatorReels(profile.creatorId, index),
+    extra: AppRoutes.stacked,
   );
 
   @override
@@ -79,7 +79,8 @@ class _CreatorPublicProfilePageState
         blog: allowedBlogUrl(profile.blogUrl),
         blogFailed: _blogFailed,
         onOpenBlog: _openBlog,
-        onPropose: () => _propose(profile),
+        onPropose: () => openOfferFor(context, profile),
+        onOpenPost: (i) => _openPost(profile, i),
       );
     } else if (state != null) {
       // 볼 수 없는 크리에이터. 다시 시도해도 같아서 단추 없이 안내만 한다.
@@ -127,6 +128,7 @@ class _Loaded extends StatelessWidget {
     required this.blogFailed,
     required this.onOpenBlog,
     required this.onPropose,
+    required this.onOpenPost,
   });
 
   final CreatorPublicProfile profile;
@@ -136,6 +138,7 @@ class _Loaded extends StatelessWidget {
   final bool blogFailed;
   final ValueChanged<Uri> onOpenBlog;
   final VoidCallback onPropose;
+  final ValueChanged<int> onOpenPost;
 
   @override
   Widget build(BuildContext context) {
@@ -169,12 +172,16 @@ class _Loaded extends StatelessWidget {
                         profile.displayName,
                       ),
                       child: ExcludeSemantics(
-                        child: ClipOval(
-                          child: SizedBox.square(
-                            dimension: 72,
-                            child: CoraNetworkPhoto(
-                              url: profile.photoUrl,
-                              background: c.creatorPhotoPlaceholder,
+                        // 릴스 칸의 크리에이터 사진이 이 사진으로 이어진다(같은 태그).
+                        child: Hero(
+                          tag: CoraHeroTag.of('creator', profile.creatorId),
+                          child: ClipOval(
+                            child: SizedBox.square(
+                              dimension: 72,
+                              child: CoraNetworkPhoto(
+                                url: profile.photoUrl,
+                                background: c.creatorPhotoPlaceholder,
+                              ),
                             ),
                           ),
                         ),
@@ -246,7 +253,11 @@ class _Loaded extends StatelessWidget {
                   for (final (i, post) in profile.posts.indexed)
                     Padding(
                       padding: EdgeInsets.only(top: i == 0 ? 0 : 20),
-                      child: _PostTile(number: i + 1, post: post),
+                      child: _PostTile(
+                        number: i + 1,
+                        post: post,
+                        onOpen: () => onOpenPost(i),
+                      ),
                     ),
                 ],
                 if (blog != null) ...[
@@ -334,12 +345,18 @@ class _TagPill extends StatelessWidget {
   }
 }
 
-/// 대표 게시물 한 장: 사진(4:5)과 아래 한 줄. 스크린 리더에는 `{n}번 게시물, {한 줄}` 하나로 읽힌다.
+/// 대표 게시물 한 장: 사진(4:5)과 아래 한 줄. 영상이면 사진 자리에서 소리 없이 반복 재생하고(보일 때만) 오른쪽 아래에
+/// 길이가 보인다. 누르면 그 게시물부터 크게 본다. 스크린 리더에는 `{n}번 게시물, {한 줄}` 하나로 읽힌다.
 class _PostTile extends StatelessWidget {
-  const _PostTile({required this.number, required this.post});
+  const _PostTile({
+    required this.number,
+    required this.post,
+    required this.onOpen,
+  });
 
   final int number;
   final ProfilePost post;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -347,9 +364,13 @@ class _PostTile extends StatelessWidget {
     final caption = (post.caption ?? '').trim();
     return Semantics(
       container: true,
-      image: true,
+      button: true,
+      excludeSemantics: true,
       label: CreatorPublicProfileText.postLabel(number, post.caption),
-      child: ExcludeSemantics(
+      hint: CreatorPublicProfileText.postHint,
+      onTap: onOpen,
+      child: CoraPressable(
+        onTap: onOpen,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 8,
@@ -358,9 +379,29 @@ class _PostTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(CoraRadius.lg),
               child: AspectRatio(
                 aspectRatio: 4 / 5,
-                child: CoraNetworkPhoto(
-                  url: post.photoUrl,
-                  background: c.photoPlaceholder,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (post.isVideo)
+                      ProfilePostVideo(
+                        videoUrl: post.videoUrl!,
+                        posterUrl: post.photoUrl,
+                        background: c.photoPlaceholder,
+                      )
+                    else
+                      CoraNetworkPhoto(
+                        url: post.photoUrl,
+                        background: c.photoPlaceholder,
+                      ),
+                    if (post.isVideo && post.durationSec != null)
+                      Positioned(
+                        right: 10,
+                        bottom: 10,
+                        child: _DurationBadge(
+                          label: durationLabel(post.durationSec!),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -374,4 +415,26 @@ class _PostTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 영상 게시물 사진 위의 길이 표시(캔버스 밖).
+class _DurationBadge extends StatelessWidget {
+  const _DurationBadge({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: CoraFeaturedPostTokens.photoScrimEnd,
+      borderRadius: BorderRadius.circular(CoraRadius.pill),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      child: Text(
+        label,
+        style: CoraTextStyles.caption.copyWith(color: context.colors.onPhoto),
+      ),
+    ),
+  );
 }

@@ -70,6 +70,34 @@ void main() {
     expect(profile.posts.map((p) => p.caption), ['게시물 1', '게시물 2']);
   });
 
+  test('maps the video post fields and the post id', () async {
+    final video = {
+      ..._post(1),
+      'kind': 'VIDEO',
+      'mediaUrl': 'https://x/v1.mp4',
+      'videoUrl': 'https://x/v1.mp4',
+      'durationSec': 42,
+    };
+    final fake = FakeHttpClient()
+      ..body = jsonEncode({
+        ..._body(),
+        'posts': [video, _post(2)],
+      });
+
+    final profile = await _repo(fake).fetch('c1');
+
+    final first = profile.posts.first;
+    expect(first.id, 'p1');
+    expect(first.isVideo, isTrue);
+    expect(first.videoUrl, 'https://x/v1.mp4');
+    expect(first.durationSec, 42);
+    final second = profile.posts.last;
+    expect(second.id, 'p2');
+    expect(second.isVideo, isFalse);
+    expect(second.videoUrl, isNull);
+    expect(second.durationSec, isNull);
+  });
+
   test('a nationwide creator has no region', () async {
     final fake = FakeHttpClient()..body = jsonEncode(_body(nationwide: true));
 

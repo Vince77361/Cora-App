@@ -14,6 +14,7 @@ abstract final class CreatorPublicProfileText {
   static const blogHint = '새 창이 앱 안에서 열림';
   static const notFound = '볼 수 없는 크리에이터예요.';
   static const loadFailed = '크리에이터 프로필을 불러오지 못했어요';
+  static const postHint = '크게 보기';
 
   /// 지역 줄. 전국이면 `활동 지역 · 전국`, 아니면 `활동 지역 · {시·도} {구·군}`(구·군이 없으면 시·도만).
   static String region({

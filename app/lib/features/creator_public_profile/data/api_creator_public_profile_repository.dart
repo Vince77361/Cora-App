@@ -44,7 +44,13 @@ class ApiCreatorPublicProfileRepository
         blogUrl: m.blogUrl,
         posts: [
           for (final p in m.posts)
-            ProfilePost(photoUrl: p.photoUrl, caption: p.caption),
+            ProfilePost(
+              id: p.id,
+              photoUrl: p.photoUrl,
+              caption: p.caption,
+              videoUrl: p.videoUrl,
+              durationSec: p.durationSec,
+            ),
         ],
       );
 }

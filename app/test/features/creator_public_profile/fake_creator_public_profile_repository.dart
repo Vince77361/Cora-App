@@ -31,9 +31,21 @@ CreatorPublicProfile publicProfile({
   posts:
       posts ??
       const [
-        ProfilePost(photoUrl: 'https://x/p1.jpg', caption: '성수동 카페 릴스'),
-        ProfilePost(photoUrl: 'https://x/p2.jpg', caption: '을지로 노포 탐방'),
-        ProfilePost(photoUrl: 'https://x/p3.jpg', caption: '한강 피크닉'),
+        ProfilePost(
+          id: 'post1',
+          photoUrl: 'https://x/p1.jpg',
+          caption: '성수동 카페 릴스',
+        ),
+        ProfilePost(
+          id: 'post2',
+          photoUrl: 'https://x/p2.jpg',
+          caption: '을지로 노포 탐방',
+        ),
+        ProfilePost(
+          id: 'post3',
+          photoUrl: 'https://x/p3.jpg',
+          caption: '한강 피크닉',
+        ),
       ],
 );
 

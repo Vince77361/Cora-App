@@ -62,6 +62,16 @@ abstract final class AppRoutes {
   /// [storeCreator]의 라우트 패턴.
   static const storeCreatorPattern = '/store/creators/:id';
 
+  /// 크리에이터 [creatorId]의 대표 게시물 크게 보기(B5). [index]번째 게시물부터 세로로 넘겨 본다.
+  static String storeCreatorReels(String creatorId, int index) => Uri(
+    path: '${storeCreator(creatorId)}/reels',
+    queryParameters: {reelIndexParam: '$index'},
+  ).toString();
+
+  /// [storeCreatorReels]의 라우트 패턴과 처음 칸 번호의 쿼리 이름.
+  static const storeCreatorReelsPattern = '/store/creators/:id/reels';
+  static const reelIndexParam = 'index';
+
   /// 협업 [collaborationId]의 결제(A8). 제안함과 제안 상세에서 열고, 홈 위에 밀려 들어온다.
   static String storePay(String collaborationId) =>
       '/store/collaborations/${Uri.encodeComponent(collaborationId)}/pay';

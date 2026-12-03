@@ -66,4 +66,19 @@ void main() {
     expect(repo.requested, ['c1', 'c1']);
     expect(state.profile?.creatorId, 'c1');
   });
+
+  test('removePost drops one post and keeps the others in order', () async {
+    final repo = FakeCreatorPublicProfileRepository([publicProfile()]);
+    final container = _container(repo);
+    final provider = creatorPublicProfileViewModelProvider('c1');
+    final sub = container.listen(provider, (_, _) {});
+    addTearDown(sub.close);
+    await container.read(provider.future);
+
+    container.read(provider.notifier).removePost('post2');
+
+    final posts = container.read(provider).requireValue.profile!.posts;
+    expect(posts.map((p) => p.id), ['post1', 'post3']);
+    expect(repo.requested, ['c1']);
+  });
 }
