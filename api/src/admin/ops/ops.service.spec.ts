@@ -32,6 +32,7 @@ const service = new OpsService(
   trap as never,
   trap as never,
   trap as never,
+  trap as never,
 );
 
 describe('OpsService input checks', () => {
@@ -81,6 +82,23 @@ describe('OpsService input checks', () => {
     await expect(service.resolveDispute(ID, 1.5, actor)).rejects.toThrow(
       /정수/,
     );
+  });
+
+  it('refuses the featured post content commands without operator and reason or with a bad id before touching anything', async () => {
+    const commands = [
+      (a: typeof actor, id = ID) => service.unhideContent(id, a),
+      (a: typeof actor, id = ID) => service.deleteContent(id, a),
+      (a: typeof actor, id = ID) => service.resolveContentReports(id, a),
+    ];
+    for (const run of commands) {
+      await expect(
+        run({ operator: '', reason: '확인' }),
+      ).rejects.toBeInstanceOf(OpsError);
+      await expect(
+        run({ operator: '김운영', reason: ' ' }),
+      ).rejects.toBeInstanceOf(OpsError);
+      await expect(run(actor, 'abc')).rejects.toThrow(/id 형식/);
+    }
   });
 
   it('refuses resolve-delivery without operator and reason or with an unknown decision before touching anything', async () => {
@@ -216,6 +234,7 @@ describe('OpsService forced endings on a collaboration that is not a store offer
       trap as never,
       trap as never,
       trap as never,
+      trap as never,
     );
     return { ops, moneyMoves };
   }
@@ -306,6 +325,7 @@ describe('OpsService place link commands', () => {
       trap as never,
       trap as never,
       placeLinks as unknown as PlaceLinksService,
+      trap as never,
     );
     return { ops, repository, placeLinks };
   }

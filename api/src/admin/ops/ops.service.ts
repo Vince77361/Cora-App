@@ -12,6 +12,7 @@ import {
 } from '../../collab/collaborations/collaboration-jobs';
 import { canTransition } from '../../collab/collaborations/collaboration-stage';
 import { CollaborationsRepository } from '../../collab/collaborations/collaborations.repository';
+import { FeaturedPostsService } from '../../accounts/creators/featured-posts.service';
 import { Clock } from '../../core/common/clock';
 import { hasUnsafeControlChars } from '../../core/common/text-validation';
 import { ConversationsService } from '../../collab/conversations/conversations.service';
@@ -122,6 +123,7 @@ export class OpsService {
     private readonly accounts: OperatorAccountsService,
     private readonly conversations: ConversationsService,
     private readonly placeLinks: PlaceLinksService,
+    private readonly featuredPosts: FeaturedPostsService,
   ) {}
 
   // 돈을 보관 중인 협업을 멈춘다. 등록된 정산·집계·제출 기한 작업을 취소한다.
@@ -969,6 +971,157 @@ export class OpsService {
       ],
       warnings: [],
     };
+  }
+
+  // 신고로 숨겨진 대표 게시물의 숨김을 풀고 그 게시물의 열린 신고를 모두 처리 완료로 표시한다(다음 신고 한 건에 바로 다시 숨지 않게).
+  // 크리에이터가 이미 지운 게시물도 푼다: 숨김이 남은 지운 행이 같은 파일의 재업로드를 막기 때문이다. 돈이 걸리지 않아 협업을 잠그지 않는다.
+  async unhideContent(postId: string, actor: OpsActor): Promise<OpsResult> {
+    this.assertActor(actor);
+    this.assertUuid(postId, '대표 게시물');
+    const done = await this.repository.transaction(async (tx) => {
+      const unhidden = await this.featuredPosts.unhideByOperator(postId, tx);
+      if (unhidden.result === 'MISSING') {
+        throw new OpsError('대표 게시물을 찾을 수 없어요.');
+      }
+      if (unhidden.result === 'NOT_HIDDEN') {
+        throw new OpsError(
+          '숨겨진 게시물이 아니에요. 열린 신고만 닫으려면 resolve-content-reports를 쓰세요.',
+        );
+      }
+      const resolvedReports = await this.safety.resolveFeaturedPostReports(
+        postId,
+        actor.operator.trim(),
+        tx,
+      );
+      await this.writeContentAudit(
+        'unhide-content',
+        { postId, creatorId: unhidden.creatorId, resolvedReports },
+        actor,
+        tx,
+      );
+      return resolvedReports;
+    });
+    return {
+      lines: [
+        `대표 게시물의 숨김을 풀고 열린 신고 ${done}건을 처리 완료로 표시했어요. (게시물: ${postId})`,
+      ],
+      warnings: [],
+    };
+  }
+
+  // 대표 게시물을 지우고 남은 게시물의 순서를 1..n으로 당기며 열린 신고를 처리 완료로 표시한다. 게시물·신고·감사 기록은 한 트랜잭션이다.
+  // 파일(사진·첫 화면 그림·영상)은 커밋 뒤에 지운다: 실패해도 게시물은 이미 지워졌으니 경고(종료 코드 1, 돈 안내 문구가 붙는다) 대신 결과 줄로 알린다.
+  async deleteContent(postId: string, actor: OpsActor): Promise<OpsResult> {
+    this.assertActor(actor);
+    this.assertUuid(postId, '대표 게시물');
+    const done = await this.repository.transaction(async (tx) => {
+      const deleted = await this.featuredPosts.deleteByOperator(
+        postId,
+        this.clock.now(),
+        tx,
+      );
+      if (deleted.result === 'MISSING') {
+        throw new OpsError('대표 게시물을 찾을 수 없어요.');
+      }
+      if (deleted.result === 'ALREADY') {
+        throw new OpsError(
+          '이미 지운 게시물이에요. 열린 신고만 닫으려면 resolve-content-reports를 쓰세요.',
+        );
+      }
+      const resolvedReports = await this.safety.resolveFeaturedPostReports(
+        postId,
+        actor.operator.trim(),
+        tx,
+      );
+      const removedFiles =
+        deleted.files.photos.length + deleted.files.videos.length;
+      await this.writeContentAudit(
+        'delete-content',
+        {
+          postId,
+          creatorId: deleted.creatorId,
+          resolvedReports,
+          removedFiles,
+        },
+        actor,
+        tx,
+      );
+      return { files: deleted.files, resolvedReports, removedFiles };
+    });
+    const removed = await this.featuredPosts.removeFiles(postId, done.files);
+    return {
+      lines: [
+        `대표 게시물을 지우고 열린 신고 ${done.resolvedReports}건을 처리 완료로 표시했어요. (게시물: ${postId})`,
+        removed
+          ? `파일 ${done.removedFiles}개를 지웠어요.`
+          : '파일을 지우지 못했어요. 게시물은 이미 지워졌어요(파일은 나중에 저장소에서 직접 정리하세요).',
+      ],
+      warnings: [],
+    };
+  }
+
+  // 대표 게시물의 열린 신고만 처리 완료로 표시한다. 게시물은 숨기지도 지우지도 숨김을 풀지도 않는다(지워진 게시물의 신고도 닫을 수 있다).
+  async resolveContentReports(
+    postId: string,
+    actor: OpsActor,
+  ): Promise<OpsResult> {
+    this.assertActor(actor);
+    this.assertUuid(postId, '대표 게시물');
+    const done = await this.repository.transaction(async (tx) => {
+      const post = await this.featuredPosts.findForOperator(postId, tx);
+      if (!post) throw new OpsError('대표 게시물을 찾을 수 없어요.');
+      const resolvedReports = await this.safety.resolveFeaturedPostReports(
+        postId,
+        actor.operator.trim(),
+        tx,
+      );
+      if (resolvedReports === 0) {
+        throw new OpsError('열린 신고가 없어요.');
+      }
+      await this.writeContentAudit(
+        'resolve-content-reports',
+        { postId, creatorId: post.creatorId, resolvedReports },
+        actor,
+        tx,
+      );
+      return { resolvedReports, hidden: post.hidden && !post.deleted };
+    });
+    return {
+      lines: [
+        `열린 신고 ${done.resolvedReports}건을 처리 완료로 표시했어요. 게시물은 그대로예요. (게시물: ${postId})`,
+        ...(done.hidden
+          ? ['이 게시물은 아직 숨겨져 있어요. 풀려면 unhide-content를 쓰세요.']
+          : []),
+      ],
+      warnings: [],
+    };
+  }
+
+  // 대표 게시물 명령의 감사 기록. detail에는 대상 게시물·크리에이터·처리한 신고 수만 남긴다(신고 글·캡션은 남기지 않는다).
+  private writeContentAudit(
+    command: 'unhide-content' | 'delete-content' | 'resolve-content-reports',
+    detail: {
+      postId: string;
+      creatorId: string;
+      resolvedReports: number;
+      removedFiles?: number;
+    },
+    actor: OpsActor,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    const { postId, ...rest } = detail;
+    return this.repository.writeAudit(
+      {
+        command,
+        collaborationId: null,
+        operator: actor.operator.trim(),
+        operatorId: actor.operatorId ?? null,
+        reason: actor.reason.trim(),
+        detail: { targetKind: 'FEATURED_POST', targetId: postId, ...rest },
+        createdAt: this.clock.now(),
+      },
+      tx,
+    );
   }
 
   // 크리에이터가 프로필에 쓴 소개나 블로그 아이디를 지운다(신고로 확인한 연락처, 남의 블로그). 돈이 걸리지 않아 협업을 잠그지 않는다.

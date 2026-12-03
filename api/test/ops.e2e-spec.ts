@@ -17,6 +17,7 @@ import { JobScheduler } from '../src/core/jobs/job-scheduler';
 import { assertBalanced } from '../src/money/ledger/ledger-postings';
 import { LedgerService } from '../src/money/ledger/ledger.service';
 import { PushPort } from '../src/core/integrations/push/push.port';
+import { StoragePort } from '../src/core/integrations/storage/storage.port';
 import { parseOpsArgs } from '../src/admin/ops/ops-args';
 import { OpsRunner } from '../src/admin/ops/ops.runner';
 import { VIEW_COUNT_HALT_REASON } from '../src/money/settlements/job-keys';
@@ -25,6 +26,7 @@ import { truncateTestDb } from './helpers/truncate-test-db';
 import { FakeClock } from './support/fake-clock';
 import { FakeJobScheduler } from './support/fake-job-scheduler';
 import { FakePushPort } from './support/fake-push.port';
+import { FakeStoragePort } from './support/fake-storage.port';
 import { USER_A } from './support/fake-token-verifier';
 import { createOffer } from './helpers/create-offer';
 import { sha256Hex } from '../src/admin/admin/operator-credentials';
@@ -2528,6 +2530,241 @@ describe('ops commands', () => {
       expect(
         (await withWho('operator-disable', '--login', 'nobody')).exitCode,
       ).toBe(1);
+    });
+  });
+  // 신고로 숨겨진 대표 게시물을 다루는 명령(unhide-content, delete-content, resolve-content-reports).
+  describe('featured post content commands', () => {
+    let storage: FakeStoragePort;
+    const creatorId = '55555555-5555-4555-8555-555555555551';
+    const files = (position: number) => ({
+      mediaPath: `featured-posts/${creatorId}/${position}.jpg`,
+      thumbnailPath: `featured-posts/${creatorId}/${position}-poster.jpg`,
+      videoPath: `featured-videos/${creatorId}/${position}.mp4`,
+    });
+
+    beforeAll(() => {
+      storage = app.get<FakeStoragePort>(StoragePort);
+    });
+    beforeEach(() => {
+      storage.removed.length = 0;
+    });
+
+    // 크리에이터와 대표 게시물 셋(1번은 영상). hiddenFirst면 1번이 숨겨져 있다.
+    async function seedPosts(hiddenFirst: boolean) {
+      await prisma.user.create({ data: { id: creatorId, role: 'CREATOR' } });
+      const ids: string[] = [];
+      for (const position of [1, 2, 3]) {
+        const row = await prisma.featuredPost.create({
+          data: {
+            creatorId,
+            position,
+            source: 'GALLERY',
+            kind: position === 1 ? 'VIDEO' : 'PHOTO',
+            ...(position === 1
+              ? files(1)
+              : { mediaPath: files(position).mediaPath }),
+            durationSec: position === 1 ? 12 : null,
+            caption: `게시물 ${position}`,
+            hiddenAt: hiddenFirst && position === 1 ? T0 : null,
+          },
+        });
+        ids.push(row.id);
+      }
+      return ids;
+    }
+    // 서로 다른 광고주의 신고. resolved면 이미 처리 완료한 신고다.
+    async function seedReports(postId: string, open: number, resolved = 0) {
+      for (let i = 0; i < open + resolved; i += 1) {
+        const reporterId = randomUUID();
+        await prisma.user.create({ data: { id: reporterId, role: 'STORE' } });
+        await prisma.report.create({
+          data: {
+            reporterId,
+            targetKind: 'FEATURED_POST',
+            targetId: postId,
+            reason: 'COPYRIGHT',
+            detail: '내 사진이에요',
+            ...(i >= open
+              ? {
+                  resolvedAt: new Date('2026-11-30T00:00:00Z'),
+                  resolvedBy: '이전',
+                }
+              : {}),
+          },
+        });
+      }
+    }
+    const reportsOf = (postId: string) =>
+      prisma.report.findMany({
+        where: { targetId: postId },
+        orderBy: { createdAt: 'asc' },
+      });
+    const postOf = (id: string) =>
+      prisma.featuredPost.findUniqueOrThrow({ where: { id } });
+
+    it('unhides a post and resolves its open reports with an audit row', async () => {
+      const [first] = await seedPosts(true);
+      await seedReports(first, 3, 1);
+
+      const r = await withWho('unhide-content', '--post', first);
+
+      expect(r.exitCode).toBe(0);
+      expect(text(r)).toContain('숨김을 풀');
+      expect((await postOf(first)).hiddenAt).toBeNull();
+      const reports = await reportsOf(first);
+      expect(reports.filter((x) => x.resolvedBy === '김운영')).toHaveLength(3);
+      expect(
+        reports
+          .filter((x) => x.resolvedBy === '김운영')
+          .every((x) => +x.resolvedAt! === +T0),
+      ).toBe(true);
+      // 먼저 처리한 신고는 그대로다.
+      expect(reports.filter((x) => x.resolvedBy === '이전')).toHaveLength(1);
+      expect(await audits()).toEqual([
+        expect.objectContaining({
+          command: 'unhide-content',
+          collaborationId: null,
+          operator: '김운영',
+          reason: '운영 확인 후 처리',
+          detail: {
+            targetKind: 'FEATURED_POST',
+            targetId: first,
+            creatorId,
+            resolvedReports: 3,
+          },
+        }),
+      ]);
+      // 숨겨져 있지 않은 게시물은 다시 풀 수 없다: 기록도 늘지 않는다.
+      expect((await withWho('unhide-content', '--post', first)).exitCode).toBe(
+        1,
+      );
+      expect(await audits()).toHaveLength(1);
+    });
+
+    it('deletes a post, closes the position gap and removes its files with an audit row', async () => {
+      const [first, second, third] = await seedPosts(true);
+      await seedReports(first, 3);
+
+      const r = await withWho('delete-content', '--post', first);
+
+      expect(r.exitCode).toBe(0);
+      expect(text(r)).toContain('지웠어요');
+      expect(+(await postOf(first)).deletedAt!).toBe(+T0);
+      const live = await prisma.featuredPost.findMany({
+        where: { creatorId, deletedAt: null },
+        orderBy: { position: 'asc' },
+      });
+      expect(live.map((x) => [x.id, x.position])).toEqual([
+        [second, 1],
+        [third, 2],
+      ]);
+      // 사진·첫 화면 그림은 photos, 영상은 portfolio에서 지운다.
+      expect(storage.removed).toEqual([
+        {
+          bucket: 'photos',
+          paths: [files(1).mediaPath, files(1).thumbnailPath],
+        },
+        { bucket: 'portfolio', paths: [files(1).videoPath] },
+      ]);
+      expect(
+        (await reportsOf(first)).every((x) => x.resolvedBy === '김운영'),
+      ).toBe(true);
+      expect(await audits()).toEqual([
+        expect.objectContaining({
+          command: 'delete-content',
+          collaborationId: null,
+          operator: '김운영',
+          detail: {
+            targetKind: 'FEATURED_POST',
+            targetId: first,
+            creatorId,
+            resolvedReports: 3,
+            removedFiles: 3,
+          },
+        }),
+      ]);
+      // 이미 지운 게시물은 거절된다.
+      expect((await withWho('delete-content', '--post', first)).exitCode).toBe(
+        1,
+      );
+      expect(await audits()).toHaveLength(1);
+    });
+
+    it('still deletes the post when removing its files fails', async () => {
+      const [first] = await seedPosts(false);
+      jest
+        .spyOn(storage, 'remove')
+        .mockRejectedValue(new Error('storage down'));
+
+      const r = await withWho('delete-content', '--post', first);
+
+      expect(r.exitCode).toBe(0);
+      expect(text(r)).toContain('파일을 지우지 못했어요');
+      expect((await postOf(first)).deletedAt).not.toBeNull();
+      expect(await audits()).toHaveLength(1);
+    });
+
+    it('resolves open reports without hiding', async () => {
+      const [first, second] = await seedPosts(true);
+      await seedReports(first, 2);
+      await seedReports(second, 2);
+
+      const r = await withWho('resolve-content-reports', '--post', second);
+
+      expect(r.exitCode).toBe(0);
+      expect(
+        (await reportsOf(second)).every((x) => x.resolvedBy === '김운영'),
+      ).toBe(true);
+      // 그 게시물은 숨겨지지도 지워지지도 않고, 다른 게시물의 신고와 숨김은 그대로다.
+      expect(await postOf(second)).toMatchObject({
+        hiddenAt: null,
+        deletedAt: null,
+      });
+      expect((await reportsOf(first)).every((x) => x.resolvedAt === null)).toBe(
+        true,
+      );
+      expect((await postOf(first)).hiddenAt).not.toBeNull();
+      expect(await audits()).toEqual([
+        expect.objectContaining({
+          command: 'resolve-content-reports',
+          detail: {
+            targetKind: 'FEATURED_POST',
+            targetId: second,
+            creatorId,
+            resolvedReports: 2,
+          },
+        }),
+      ]);
+      // 열린 신고가 없으면 거절된다.
+      expect(
+        (await withWho('resolve-content-reports', '--post', second)).exitCode,
+      ).toBe(1);
+      // 숨겨진 게시물의 신고만 닫아도 숨김은 풀리지 않는다.
+      expect(
+        (await withWho('resolve-content-reports', '--post', first)).exitCode,
+      ).toBe(0);
+      expect((await postOf(first)).hiddenAt).not.toBeNull();
+    });
+
+    it('refuses unknown posts and missing operator or reason before touching anything', async () => {
+      const [first] = await seedPosts(true);
+      await seedReports(first, 1);
+      for (const name of [
+        'unhide-content',
+        'delete-content',
+        'resolve-content-reports',
+      ]) {
+        expect((await withWho(name, '--post', randomUUID())).exitCode).toBe(1);
+        expect(
+          (await ops(name, '--post', first, '--operator', 'x')).exitCode,
+        ).toBe(1);
+        expect((await ops(name, '--post', 'not-a-uuid', ...WHO)).exitCode).toBe(
+          1,
+        );
+      }
+      expect((await postOf(first)).hiddenAt).not.toBeNull();
+      expect((await reportsOf(first))[0].resolvedAt).toBeNull();
+      expect(await audits()).toHaveLength(0);
     });
   });
 });

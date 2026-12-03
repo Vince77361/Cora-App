@@ -11,6 +11,10 @@ const OPERATOR_COMMANDS = [
   'halt',
   'resume',
   'resolve-report',
+  // 신고로 숨겨진 대표 게시물을 다루는 명령. resolve-report와 같은 역할이다(돈을 움직이지 않는다).
+  'unhide-content',
+  'delete-content',
+  'resolve-content-reports',
   // (나) 묶음 Ruling 17. 돈을 움직이지 않는다.
   'clear-creator-text',
   'show-conversation',

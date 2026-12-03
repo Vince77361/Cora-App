@@ -12,6 +12,9 @@ const OPERATOR_ONLY = [
   'halt',
   'resume',
   'resolve-report',
+  'unhide-content',
+  'delete-content',
+  'resolve-content-reports',
   'clear-creator-text',
   'show-conversation',
   'post-note',
@@ -45,6 +48,19 @@ describe('admin roles', () => {
     expect(canRun('VIEWER', 'halt')).toBe(false);
     expect(canRun('OPERATOR', 'halt')).toBe(true);
     expect(canRun('OPERATOR', 'clear-creator-text')).toBe(true);
+    for (const name of [
+      'unhide-content',
+      'delete-content',
+      'resolve-content-reports',
+    ]) {
+      // resolve-report와 같은 역할: 운영자·관리자는 실행하고 보기 역할은 못 한다.
+      expect(canRun('VIEWER', name)).toBe(false);
+      expect(canRun('OPERATOR', name)).toBe(
+        canRun('OPERATOR', 'resolve-report'),
+      );
+      expect(canRun('ADMIN', name)).toBe(true);
+      expect(needsStepUp(name)).toBe(false);
+    }
     expect(canRun('OPERATOR', 'force-payout')).toBe(false);
     expect(canRun('OPERATOR', 'resolve-delivery')).toBe(false);
     expect(canRun('ADMIN', 'resolve-delivery')).toBe(true);

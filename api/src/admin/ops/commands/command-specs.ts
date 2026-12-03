@@ -114,6 +114,24 @@ export const COMMAND_SPECS: CommandSpec[] = [
     flags: [{ name: 'report', kind: 'uuid', help: '신고 id' }],
   },
   {
+    name: 'unhide-content',
+    summary:
+      '신고로 숨겨진 대표 게시물의 숨김을 풀고 그 게시물의 열린 신고를 모두 처리 완료로 표시한다(다음 신고 한 건에 바로 다시 숨지 않게). 크리에이터가 지운 뒤여도 풀어서 같은 파일을 다시 올릴 수 있게 한다. 감사 기록(ops_audit_logs)에 대상 게시물과 처리한 신고 수가 남는다.',
+    flags: [{ name: 'post', kind: 'uuid', help: '대표 게시물 id' }],
+  },
+  {
+    name: 'delete-content',
+    summary:
+      '대표 게시물을 지우고 그 크리에이터의 남은 게시물 순서를 1번부터 다시 매기며, 사진·첫 화면 그림·영상 파일을 지우고(실패해도 게시물은 지워진 채) 열린 신고를 모두 처리 완료로 표시한다. 감사 기록(ops_audit_logs)에 대상 게시물과 처리한 신고 수가 남는다.',
+    flags: [{ name: 'post', kind: 'uuid', help: '대표 게시물 id' }],
+  },
+  {
+    name: 'resolve-content-reports',
+    summary:
+      '대표 게시물의 열린 신고만 처리 완료로 표시한다(게시물을 숨기거나 지우거나 숨김을 풀지 않는다). 감사 기록(ops_audit_logs)에 대상 게시물과 처리한 신고 수가 남는다.',
+    flags: [{ name: 'post', kind: 'uuid', help: '대표 게시물 id' }],
+  },
+  {
     name: 'show-conversation',
     summary:
       '신고를 확인하려고 대화방의 최근 메시지를 출력한다(기본 50개, 최대 200개). 대화를 읽은 사실이 감사 기록(ops_audit_logs)에 남는다.',

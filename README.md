@@ -80,8 +80,12 @@ yarn ops halt --collaboration <협업 id> --operator 김운영 --reason "신고 
 | `confirm-evidence --collaboration <id>` | 크리에이터가 낸 조회수 캡처로 만든 계산(캡처 출처의 `UNCONFIRMED` 정산)을 운영자가 확인 완료로 확정하고, 캡처 행에 확인 표시를 한다. 장부·지급·환급은 사장님 확인과 같은 길이다. 캡처 자료는 사장님의 "자료 확인했어요"나 48시간으로는 확정되지 않고 이 명령만 확정한다. 납품 확인이 확인 대기·이의 상태면 거절돼요(먼저 `resolve-delivery`로 풀어요). |
 | `resolve-delivery --collaboration <id> --decision confirm\|reject` | 사장님이 납품에 이의해 멈춘 협업(확인 행 `DISPUTED`, `HALTED`)을 끝낸다. `confirm`은 확인 행을 `CONFIRMED`(`OPERATOR`)로 바꾸고 협업을 풀며 크리에이터에게 "납품이 확인됐어요."를 보낸다(제공 혜택만은 바로 `SETTLED`, 돈이 있으면 `COUNTING`으로 돌아가 집계·정산 작업을 다시 올린다). `reject`는 보관액과 수수료를 사장님에게 전액 환급하고 `REFUNDED`로 끝내며(제공 혜택만은 돈 없이 `REFUNDED`) 알림은 보내지 않는다. 확인 행은 `DISPUTED`로 남아 보관함 사유가 `HALTED_REFUND`가 된다 |
 | `resolve-dispute --collaboration <id> [--views <n>]` | 조회 자료에 이의가 걸려 멈춘 협업(`DISPUTED` 정산, `HALTED`)을 처리한다. `--views`가 있으면 그 조회수로 다시 계산해, 없으면 계산 그대로 확정하고 협업을 `SETTLED`로 끝낸다. 이의 행에 결과(`VIEWS_CORRECTED`·`UPHELD_AS_IS`)를 남긴다. 납품 확인이 확인 대기·이의 상태면 거절돼요(먼저 `resolve-delivery`로 풀어요). |
+| `unhide-content --post <id>` | 신고로 숨겨진 대표 게시물의 숨김(`hidden_at`)을 풀고 그 게시물의 열린 신고를 모두 처리 완료로 표시한다(다음 신고 한 건에 바로 다시 숨지 않게). 크리에이터가 이미 지운 게시물도 풀 수 있다(숨김이 남은 지운 행은 같은 파일을 새 게시물로 다시 올리는 것을 막는다). 숨겨져 있지 않으면 거절 |
+| `delete-content --post <id>` | 대표 게시물을 지우고 그 크리에이터의 남은 게시물 순서를 1번부터 다시 매기며, 사진·첫 화면 그림(`photos`)과 영상(`portfolio`) 파일을 커밋 뒤에 지우고(실패해도 게시물은 지워진 채, 결과 줄에 알린다) 열린 신고를 모두 처리 완료로 표시한다. 이미 지웠으면 거절 |
+| `resolve-content-reports --post <id>` | 대표 게시물의 열린 신고만 처리 완료로 표시한다(숨기지도 지우지도 숨김을 풀지도 않는다). 열린 신고가 없으면 거절 |
 | `show --collaboration <id>` | 단계, 장부 계정별 잔액, 결제·지급·환급 상태, 납품 확인 상태·정산 상태·자료 출처·캡처·이의 사유를 보여 준다(읽기 전용, 감사 기록 없음, 계좌번호는 출력하지 않음) |
 
+- 대표 게시물은 서로 다른 광고주 3명이 열린 신고를 하면 자동으로 숨겨지고(`POST /featured-posts/:id/reports`) 운영자 알림에 위 세 명령 예시가 담긴다. 대표 게시물 명령 셋은 감사 기록(`ops_audit_logs`)의 `detail`에 대상 게시물·크리에이터·처리한 신고 수만 남긴다(신고 글은 남기지 않는다). 관리자 웹에서는 `resolve-report`와 같은 역할(운영자·관리자)이 실행한다.
 - 커밋된 뒤의 단계(작업 취소·등록, PG 호출)가 실패하면 "경고"로 알리고 종료 코드 1을 돌려준다. 돈의 상태는 이미 커밋됐으니 `show`로 확인하고 `retry-*` 명령으로 이어 간다.
 - `yarn ops`는 작업을 올리기만 하고 실행하지 않는다(작업 큐의 작업자는 서버 프로세스에서만 돈다). 서버와 같은 환경변수 검증을 거치고, 운영에서 가짜 연동이 켜져 있으면 실행을 거부한다.
 - 모든 협업의 장부를 한꺼번에 검산하려면 `yarn check:ledger`(읽기 전용)를 쓴다. 개발 DB(`NODE_ENV=development`, `seed/dev-project.json`의 프로젝트)나 테스트 실행기를 거친 테스트 스키마(`node scripts/with-test-db.js yarn check:ledger`)에서만 실행되고, 그 밖에는 거부한다.

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { OperatorAccountsModule } from '../admin/operator-accounts.module';
+import { CreatorsModule } from '../../accounts/creators/creators.module';
 import { CollaborationsModule } from '../../collab/collaborations/collaborations.module';
 import { ConversationsModule } from '../../collab/conversations/conversations.module';
 import { JobsModule } from '../../core/jobs/jobs.module';
@@ -23,6 +24,8 @@ import { OpsService } from './ops.service';
     OperatorAccountsModule,
     // 운영팀 메시지(post-note)의 안내 줄과 그 전달. 대화 모듈은 OpsModule을 모르므로 순환이 없다.
     ConversationsModule,
+    // 숨긴·지운 대표 게시물을 고치는 명령(unhide-content 등). 크리에이터 모듈은 OpsModule을 모르므로 순환이 없다.
+    CreatorsModule,
     JobsModule,
     LedgerModule,
     PaymentsModule,
