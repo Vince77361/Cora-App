@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
+import 'package:cora/features/place_links/domain/place_link_card.dart';
 import 'package:cora/features/store_onboarding/data/api_content_draft_repository.dart';
 import 'package:cora/features/store_onboarding/data/api_store_repository.dart';
 import 'package:cora/features/store_onboarding/domain/content_draft.dart';
@@ -185,6 +186,7 @@ void main() {
       ]);
 
       expect(result.analysisFailed, isTrue);
+      expect(result.placeLinkCard, isNull);
       final request = fake.requests.single;
       expect(request.method, 'POST');
       expect(request.url.path, '/stores/me/analyze');
@@ -193,6 +195,36 @@ void main() {
           {'kind': 'CATCHTABLE', 'url': 'https://app.catchtable.co.kr/x'},
         ],
       });
+    });
+
+    test('analyze maps the confirm card the server returns', () async {
+      final fake = FakeHttpClient()
+        ..body = jsonEncode({
+          'store': jsonDecode(_storeJson()),
+          'analysisFailed': false,
+          'placeLinkCard': {
+            'id': 'link-1',
+            'status': 'PENDING',
+            'refName': '하루카페',
+            'refAddress': null,
+            'postUrl': 'https://blog.naver.com/coratest/place-confirm1',
+            'storeName': '한그릇 라멘',
+          },
+        });
+
+      final result = await _stores(fake).analyze(const [
+        SourceLink(
+          kind: SourceLinkKind.reviewPost,
+          url: 'https://blog.naver.com/coratest/place-confirm1',
+        ),
+      ]);
+
+      final card = result.placeLinkCard!;
+      expect(card.id, 'link-1');
+      expect(card.status, PlaceLinkStatus.pending);
+      expect(card.refName, '하루카페');
+      expect(card.refAddress, isNull);
+      expect(card.storeName, '한그릇 라멘');
     });
 
     test('analyze sends a review post link as REVIEW_POST', () async {

@@ -14,6 +14,7 @@ import 'package:cora/features/instagram_connect/domain/instagram_repository.dart
 import 'package:cora/features/interests/domain/creator_interests_repository.dart';
 import 'package:cora/features/notification_settings/domain/notification_settings_repository.dart';
 import 'package:cora/features/notifications/domain/notification_repository.dart';
+import 'package:cora/features/place_links/domain/place_link_repository.dart';
 import 'package:cora/features/principles/domain/principles_repository.dart';
 import 'package:cora/features/onboarding/domain/me_repository_provider.dart';
 import 'package:cora/features/proposals/domain/proposal_repository.dart';
@@ -43,6 +44,7 @@ import '../features/interests/fake_creator_interests_repository.dart';
 import '../features/notification_settings/fake_notification_settings_repository.dart';
 import '../features/notifications/fake_notification_repository.dart';
 import '../features/onboarding/fake_me_repository.dart';
+import '../features/place_links/fake_place_link_repository.dart';
 import '../features/principles/fake_principles_repository.dart';
 import '../features/proposals/fake_proposal_repository.dart';
 import '../features/server_config/fake_server_config_repository.dart';
@@ -171,6 +173,11 @@ Widget coraAppWith(
       if (!_overrides(overrides, contentDraftRepositoryProvider))
         contentDraftRepositoryProvider.overrideWithValue(
           FakeContentDraftRepository(),
+        ),
+      // A2 제출 뒤 확인 시트가 답을 보내는 저장소. 기본은 대기 줄이 없는 계정이다.
+      if (!_overrides(overrides, placeLinkRepositoryProvider))
+        placeLinkRepositoryProvider.overrideWithValue(
+          FakePlaceLinkRepository(),
         ),
       ...overrides,
     ],

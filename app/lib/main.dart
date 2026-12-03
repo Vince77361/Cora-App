@@ -65,6 +65,8 @@ import 'features/offers/data/api_received_offers_repository.dart';
 import 'features/offers/domain/received_offers_repository.dart';
 import 'features/payment/data/api_payment_repository.dart';
 import 'features/payment/domain/payment_repository.dart';
+import 'features/place_links/data/api_place_link_repository.dart';
+import 'features/place_links/domain/place_link_repository.dart';
 import 'features/server_config/data/api_server_config_repository.dart';
 import 'features/settings/data/api_settings_repository.dart';
 import 'features/settings/domain/settings_repository.dart';
@@ -155,6 +157,9 @@ Future<void> main() async {
         ),
         contentDraftRepositoryProvider.overrideWith(
           (ref) => ApiContentDraftRepository(ref.watch(apiClientProvider)),
+        ),
+        placeLinkRepositoryProvider.overrideWith(
+          (ref) => ApiPlaceLinkRepository(ref.watch(apiClientProvider)),
         ),
         creatorProfileRepositoryProvider.overrideWith(
           (ref) => ApiCreatorProfileRepository(ref.watch(apiClientProvider)),

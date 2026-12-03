@@ -1,4 +1,5 @@
 import '../../offer_terms/domain/offer_terms.dart';
+import '../../place_links/domain/place_link_card.dart';
 import 'my_store.dart';
 import 'naver_place.dart';
 import 'source_link.dart';
@@ -9,10 +10,10 @@ abstract class StoreRepository {
   Future<MyStore?> fetchMine();
 
   /// [links]를 분석해 등록 중인 가게를 만든다(이미 있으면 덮어쓴다). 읽지 못해도 빈 가게로 이어
-  /// 가며 `analysisFailed`가 true다.
-  Future<({MyStore store, bool analysisFailed})> analyze(
-    List<SourceLink> links,
-  );
+  /// 가며 `analysisFailed`가 true다. 체험단 후기 글이 가리키는 곳이 내 가게인지 사장님에게 물어야 하면
+  /// `placeLinkCard`에 확인 카드가 담긴다(없으면 null).
+  Future<({MyStore store, bool analysisFailed, PlaceLinkCard? placeLinkCard})>
+  analyze(List<SourceLink> links);
 
   /// 링크 없이 [store]로 등록 중인 가게를 만든다(이미 있으면 덮어쓴다. 링크는 남는다). 이미 공개한
   /// 가게면 [StoreFailure.isConflict].

@@ -36,11 +36,12 @@ void main() {
         url: 'https://naver.me/abc',
       );
 
-      final failed = await container
+      final result = await container
           .read(myStoreViewModelProvider.notifier)
           .analyze([link]);
 
-      expect(failed, isFalse);
+      expect(result.analysisFailed, isFalse);
+      expect(result.placeLinkCard, isNull);
       expect(container.read(myStoreViewModelProvider).value?.name, '한그릇 라멘');
       expect(stores.analyzed.single.single, link);
     },
@@ -53,7 +54,7 @@ void main() {
       final container = storeContainer(stores: stores);
       await container.read(myStoreViewModelProvider.future);
 
-      final failed = await container
+      final result = await container
           .read(myStoreViewModelProvider.notifier)
           .analyze([
             const SourceLink(
@@ -62,7 +63,7 @@ void main() {
             ),
           ]);
 
-      expect(failed, isTrue);
+      expect(result.analysisFailed, isTrue);
       final store = container.read(myStoreViewModelProvider).value!;
       expect(store.hasName, isFalse);
       expect(store.wasAutoFilled, isFalse);

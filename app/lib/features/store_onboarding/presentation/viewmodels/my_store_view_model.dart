@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/domain/current_user_provider.dart';
 import '../../../offer_terms/domain/offer_terms.dart';
+import '../../../place_links/domain/place_link_card.dart';
 import '../../domain/my_store.dart';
 import '../../domain/source_link.dart';
 import '../../domain/store_repository.dart';
@@ -31,11 +32,17 @@ class MyStoreViewModel extends AsyncNotifier<MyStore?> {
 
   StoreRepository get _repo => ref.read(storeRepositoryProvider);
 
-  /// 링크를 분석해 가게를 만든다. 읽지 못했으면 true를 돌려준다(빈 가게로 이어 간다).
-  Future<bool> analyze(List<SourceLink> links) async {
+  /// 링크를 분석해 가게를 만든다. 읽지 못했으면 `analysisFailed`가 true다(빈 가게로 이어 간다).
+  /// 후기 글이 가리키는 곳이 내 가게인지 물어야 하면 `placeLinkCard`가 확인 카드다.
+  Future<({bool analysisFailed, PlaceLinkCard? placeLinkCard})> analyze(
+    List<SourceLink> links,
+  ) async {
     final result = await _repo.analyze(links);
     if (ref.mounted) state = AsyncData(result.store);
-    return result.analysisFailed;
+    return (
+      analysisFailed: result.analysisFailed,
+      placeLinkCard: result.placeLinkCard,
+    );
   }
 
   /// 링크 없이 직접 입력한 값으로 등록 중인 가게를 만든다.

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
+import 'package:cora/features/place_links/domain/place_link_card.dart';
 import 'package:cora/features/store_onboarding/domain/my_store.dart';
 import 'package:cora/features/store_onboarding/domain/naver_place.dart';
 import 'package:cora/features/store_onboarding/domain/source_link.dart';
@@ -248,6 +249,9 @@ class FakeStoreRepository implements StoreRepository {
   /// true이면 [analyze]가 링크를 읽지 못한 빈 가게를 돌려준다.
   bool analysisFails = false;
 
+  /// [analyze]가 함께 돌려줄 확인 카드(체험단 후기 글이 가게 후보를 가리킬 때). 기본은 없다.
+  PlaceLinkCard? placeLinkCard;
+
   /// true이면 해당 호출이 [StoreFailure]를 던진다.
   bool failFetch = false;
 
@@ -304,9 +308,8 @@ class FakeStoreRepository implements StoreRepository {
   }
 
   @override
-  Future<({MyStore store, bool analysisFailed})> analyze(
-    List<SourceLink> links,
-  ) async {
+  Future<({MyStore store, bool analysisFailed, PlaceLinkCard? placeLinkCard})>
+  analyze(List<SourceLink> links) async {
     analyzed.add(links);
     final hold = holdAnalyze;
     if (hold != null) await hold.future;
@@ -324,7 +327,11 @@ class FakeStoreRepository implements StoreRepository {
             ],
           );
     store = made;
-    return (store: made, analysisFailed: analysisFails);
+    return (
+      store: made,
+      analysisFailed: analysisFails,
+      placeLinkCard: analysisFails ? null : placeLinkCard,
+    );
   }
 
   @override

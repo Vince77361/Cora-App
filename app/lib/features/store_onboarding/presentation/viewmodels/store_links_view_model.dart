@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../place_links/domain/place_link_card.dart';
 import '../../domain/source_link.dart';
 import '../../domain/store_repository.dart';
 import 'my_store_view_model.dart';
@@ -31,6 +32,7 @@ class StoreLinksState {
     required this.analyzed,
     this.analyzing = false,
     this.errorMessage,
+    this.placeLinkCard,
   });
 
   /// 입력란에 적힌 글자. 종류마다 하나.
@@ -42,6 +44,10 @@ class StoreLinksState {
 
   /// 서버에 닿지 못했을 때 보여 줄 문구.
   final String? errorMessage;
+
+  /// 방금 분석이 돌려준 확인 카드(후기 글이 가리키는 곳이 내 가게인지 묻는 카드). 없으면 null. 화면이
+  /// 분석 직후 A3으로 가기 전에 한 번 읽는다.
+  final PlaceLinkCard? placeLinkCard;
 
   String textOf(SourceLinkKind kind) => inputs[kind] ?? '';
 
@@ -78,11 +84,15 @@ class StoreLinksState {
     List<SourceLink>? analyzed,
     bool? analyzing,
     String? Function()? errorMessage,
+    PlaceLinkCard? Function()? placeLinkCard,
   }) => StoreLinksState(
     inputs: inputs ?? this.inputs,
     analyzed: analyzed ?? this.analyzed,
     analyzing: analyzing ?? this.analyzing,
     errorMessage: errorMessage == null ? this.errorMessage : errorMessage(),
+    placeLinkCard: placeLinkCard == null
+        ? this.placeLinkCard
+        : placeLinkCard(),
   );
 }
 
@@ -134,7 +144,7 @@ class StoreLinksViewModel extends AsyncNotifier<StoreLinksState> {
       current.copyWith(analyzing: true, errorMessage: () => null),
     );
     try {
-      final failed = await ref.read(myStoreViewModelProvider.notifier).analyze([
+      final result = await ref.read(myStoreViewModelProvider.notifier).analyze([
         for (final kind in current.filled)
           SourceLink(
             kind: kind,
@@ -145,6 +155,8 @@ class StoreLinksViewModel extends AsyncNotifier<StoreLinksState> {
       state = AsyncData(
         current.copyWith(
           analyzing: false,
+          // 제출할 때마다 새로 정한다. 지난 제출의 카드가 남아 다시 뜨지 않게.
+          placeLinkCard: () => result.placeLinkCard,
           // 방금 분석한 링크와 요약으로 바꿔, 뒤로 돌아왔을 때 ✓ 요약이 보이게 한다.
           analyzed: [
             for (final link
@@ -154,7 +166,7 @@ class StoreLinksViewModel extends AsyncNotifier<StoreLinksState> {
           ],
         ),
       );
-      return failed
+      return result.analysisFailed
           ? StoreLinksOutcome.analysisFailed
           : StoreLinksOutcome.analyzed;
     } on StoreFailure catch (error) {

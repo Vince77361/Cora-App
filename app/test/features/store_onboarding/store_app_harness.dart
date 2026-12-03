@@ -2,6 +2,7 @@ import 'package:cora/core/media/photo_picker.dart';
 import 'package:cora/core/network/photo_uploader.dart';
 import 'package:cora/core/share/share_launcher.dart';
 import 'package:cora/features/onboarding/domain/user_role.dart';
+import 'package:cora/features/place_links/domain/place_link_repository.dart';
 import 'package:cora/features/server_config/domain/server_config_repository.dart';
 import 'package:cora/features/store_onboarding/domain/content_draft_repository_provider.dart';
 import 'package:cora/features/store_onboarding/domain/store_repository_provider.dart';
@@ -13,6 +14,7 @@ import '../../support/pump_cora_app.dart';
 import '../auth/fake_auth_repository.dart';
 import '../server_config/fake_server_config_repository.dart';
 import '../onboarding/fake_me_repository.dart';
+import '../place_links/fake_place_link_repository.dart';
 import 'fake_content_draft_repository.dart';
 import 'fake_store_repository.dart';
 
@@ -26,6 +28,7 @@ Future<void> pumpStoreApp(
   FakePhotoPicker? picker,
   FakePhotoUploader? uploader,
   FakeShareLauncher? share,
+  FakePlaceLinkRepository? placeLinks,
 }) async {
   usePhone(tester);
   await pumpCoraApp(
@@ -44,6 +47,8 @@ Future<void> pumpStoreApp(
       photoPickerProvider.overrideWithValue(picker ?? FakePhotoPicker()),
       photoUploaderProvider.overrideWithValue(uploader ?? FakePhotoUploader()),
       shareLauncherProvider.overrideWithValue(share ?? FakeShareLauncher()),
+      if (placeLinks != null)
+        placeLinkRepositoryProvider.overrideWithValue(placeLinks),
     ],
   );
 }
@@ -57,6 +62,7 @@ Future<void> pumpStoreLinksApp(
   FakePhotoPicker? picker,
   FakePhotoUploader? uploader,
   FakeShareLauncher? share,
+  FakePlaceLinkRepository? placeLinks,
 }) async {
   await pumpStoreApp(
     tester,
@@ -66,6 +72,7 @@ Future<void> pumpStoreLinksApp(
     picker: picker,
     uploader: uploader,
     share: share,
+    placeLinks: placeLinks,
   );
   await tester.tapOnText(find.textRange.ofSubstring('링크로 시작하기'));
   await tester.pumpAndSettle();

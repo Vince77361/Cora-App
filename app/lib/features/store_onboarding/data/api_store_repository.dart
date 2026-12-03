@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import '../../../core/network/api_error.dart';
 import '../../offer_terms/data/offer_terms_from_wire.dart';
 import '../../offer_terms/domain/offer_terms.dart';
+import '../../place_links/data/place_link_card_from_wire.dart';
+import '../../place_links/domain/place_link_card.dart';
 import '../../trial_compare/domain/trial_info.dart';
 import '../domain/my_store.dart';
 import '../domain/naver_place.dart';
@@ -33,9 +35,8 @@ class ApiStoreRepository implements StoreRepository {
   }
 
   @override
-  Future<({MyStore store, bool analysisFailed})> analyze(
-    List<SourceLink> links,
-  ) => _guard(() async {
+  Future<({MyStore store, bool analysisFailed, PlaceLinkCard? placeLinkCard})>
+  analyze(List<SourceLink> links) => _guard(() async {
     final result = await _stores.analyzeMyStoreLinks(
       api.AnalyzeLinksDto(
         links: [
@@ -51,6 +52,9 @@ class ApiStoreRepository implements StoreRepository {
     return (
       store: _toStore(result.store),
       analysisFailed: result.analysisFailed,
+      placeLinkCard: result.placeLinkCard == null
+          ? null
+          : placeLinkCardFromWire(result.placeLinkCard!),
     );
   });
 

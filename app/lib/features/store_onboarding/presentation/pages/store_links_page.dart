@@ -10,6 +10,8 @@ import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_step_header.dart';
+import '../../../place_links/domain/place_link_card.dart';
+import '../../../place_links/presentation/widgets/place_link_confirm_sheet.dart';
 import '../../domain/source_link.dart';
 import '../viewmodels/store_links_view_model.dart';
 import '../widgets/inline_action_text.dart';
@@ -114,6 +116,13 @@ class _LinksFormState extends ConsumerState<_LinksForm> {
     if (!mounted) return;
     switch (outcome) {
       case StoreLinksOutcome.analyzed:
+        // 후기 글이 가리키는 곳이 내 가게인지 물어야 하면 A3으로 가기 전에 한 번 묻는다. 답하든 닫든
+        // 흐름은 그대로 이어 간다(닫으면 게시글 목록 화면에서 다시 묻는다).
+        final card = ref.read(storeLinksViewModelProvider).value?.placeLinkCard;
+        if (card != null && card.status == PlaceLinkStatus.pending) {
+          await showPlaceLinkConfirmSheet(context, card);
+          if (!mounted) return;
+        }
         context.push(AppRoutes.storeOnboardingPage, extra: AppRoutes.stacked);
       case StoreLinksOutcome.analysisFailed:
         _enterManually(afterFailure: true);
