@@ -2,6 +2,213 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ] **Step N**`) syntax for tracking.
 
+> **상태: 2026-12-04 개정.** 이 계획은 11/11에 쓰였다. 그 뒤 11/19 회의 개정(대표 게시물), 11/23 탐색·프로필(대표 게시물 3개·광고주용 B5), 광고주 통합(11/26), `api/src` 도메인 묶기(11/30), 입찰(11/30 계획으로 끝남), 계정·설정(12/2), SNS 조회수 1단계, 게시글 가게 맞추기(12/2)가 먼저 끝났다. 12/3 소유자 결정으로 이 계획에서는 **입찰을 뺀 부분만** 실행한다(`.superpowers/sdd/coordinator/owner-decisions.md` "2026-12-03 범위와 마감"). **실행하는 작업은 아래 "2026-12-04 개정 작업"의 Task P1~P8이다.** 그 아래 옛 Task 1~14는 기록으로 남기며 실행하지 않는다.
+
+## 개정 기록 (2026-12-04)
+
+| # | 곳 | 옛 계획 | 고친 것 | 근거 |
+|---|---|---|---|---|
+| R1 | 범위 | 포트폴리오·릴스·인스타 가져오기·입찰 | 입찰(옛 Task 7·8·12·13, Review Focus 1, Global Constraints의 입찰 줄, 수동 확인 7~10, 동시성 손 확인)을 뺀다 | `plans/2026-11-30-bidding.md`로 끝남. 12/3 소유자 범위 |
+| R2 | 콘텐츠 원본 | 새 표 `portfolio_items`(30개, 분야, 좋아요 수) | **새 표를 만들지 않는다.** 대표 게시물 `featured_posts`(최대 3개, 크리에이터가 정한 순서)가 릴스·B5·신고의 원본이다. 영상 칸만 더한다(R5) | 11/19 개정 설계 7장 "7번은 `portfolio_items` 대신 `featured_posts`를 쓰도록 고쳐 실행한다", 7.5 표 "릴스(B1)·B5: 이 게시물이 원본이 된다", 11/25 설계 3장(한도 3) |
+| R3 | 좋아요 | `item_likes`, 좋아요 순 정렬, B2의 `받은 좋아요`, B1의 하트, B5의 `totalLikes` | **이번에는 만들지 않는다(소유자 확인 중, 추천안).** 릴스 오른쪽 버튼은 소리·더보기(신고)만, 피드 순서에서 "최근 좋아요"를 뺀다. 소유자가 다르게 정하면 작업 하나를 더한다 | 11/19 설계 1장 "좋아요·좋아요 순 정렬을 남길지는 7번을 실행할 때 정한다", 11/25 Ruling 8(B5에 성과 숫자 없음), 광고주의 "하트"는 이미 크리에이터 관심(`putDecision`)의 이름이라 콘텐츠 좋아요와 겹친다 |
+| R4 | B2 포트폴리오 화면 | 새 화면 `/creator/profile`(숫자 세 칸, 좋아요 순 격자) | **새 화면을 만들지 않는다.** 크리에이터 `프로필` 탭은 지금처럼 `ProfileMenuPage`(`/profile`)이고, 콘텐츠 관리는 대표 게시물 화면(`/creator/featured-posts`)이 맡는다. 그 화면에 영상 표지와 `확인 중인 콘텐츠예요.`만 더한다 | 11/19 설계 7.1(B2·B3·B6이 대표 게시물 화면으로 바뀜), R3(숫자 칸의 좋아요 없음) |
+| R5 | B6 콘텐츠 올리기 | 사진첩 영상·사진, 분야 1~3, 30개 | 대표 게시물의 **사진첩 영상 올리기**를 더한다(11/19 7.3이 7번으로 미룬 것). 영상 60초·100MB, 앱이 긴 변 1280 H.264 MP4로 다시 인코딩하고 0초 프레임으로 첫 화면 그림을 만든다. 분야 칩·안내 줄은 없다(11/19 7.3). 최근 미디어 줄은 만들지 않고 시스템 사진 고르기를 쓴다(새 패키지 `photo_manager`를 들이지 않음) | 11/19 7.3, 옛 Global Constraints 영상 한도 |
+| R6 | 인스타 영상 | 첫 화면 그림만 복사(`instagram.service.ts:197`) | 영상 게시물은 **영상 파일도** 새 공개 버킷 `portfolio`에 복사한다(릴스 재생용). 첫 화면 그림은 지금처럼 `photos` | 릴스(B1)는 영상을 틀어야 한다 |
+| R7 | 저장소 | `StoragePort`에 `bucket` 인자, `sizeOf`·`remove` 새로 | 이미 있는 `stat`·`remove`·`createUploadUrl(path, bucket)`·`createResumableUpload`의 버킷 타입을 `portfolio`까지 넓히고, `upload`·`publicUrl`에 버킷 인자를 더한다. 100MB 영상은 초안 영상처럼 **이어 올리기(TUS)**로 올린다 | 조사(`survey.md` 1·8번). 초안 업로드가 같은 길을 이미 쓴다 |
+| R8 | 서버 경로 | `api/src/portfolio`, `feed`, `reports`, `instagram`, `jobs`, `ops` | 대표 게시물 `api/src/accounts/creators/`, 새 `api/src/matching/feed/`, 신고 `api/src/collab/safety/`(표 `reports`가 이미 있음), 인스타 `api/src/matching/instagram/`, 작업 `api/src/core/jobs/`, 운영 명령 `api/src/admin/ops/`(`command-specs.ts` + `ops.service.ts` + `ops.runner.ts`의 `dispatch` `case`가 한 벌), 업로드 `api/src/core/uploads/` | 11/30 묶음 정리, CLAUDE.md |
+| R9 | 역할 | `STORE`·`BRAND` | `STORE`(화면 이름 `광고주`)만. 브랜드 릴스 전환·`관심 보내기`·캠페인 시트·`/brand/*`는 없다 | 광고주 통합 M1·M12 |
+| R10 | B5 공개 프로필 | 새로 만듦(숫자 세 칸, 좋아요, 꼬리표·희망 제작비 문장) | 이미 있다(`GET /creators/:id/profile` `card-details.controller.ts`, 앱 `/store/creators/:id`). 더하는 것: 대표 게시물 **영상 재생**(소리 없이 반복), 게시물을 누르면 그 게시물부터 크게 넘겨 보기(`ReelsPager`), 더보기의 `신고하기`, 신고로 숨긴 게시물 빼기. 성과 숫자는 계속 없다 | 11/25 Ruling 7·8, 조사 3번 |
+| R11 | 신고 | 새 `reports` 표 또는 5번 표에 `PORTFOLIO_ITEM` | 기존 표에 대상 `FEATURED_POST`, 사유 `COPYRIGHT`·`INAPPROPRIATE_CONTENT`를 더한다. 숨김은 `featured_posts.hidden_at`. 기존 응답의 `hidden`(4번째 이상, 한도 3의 잔재)과 섞이지 않게 새 칸 이름은 `underReview` | 조사 6번, 공통 모델 19장 |
+| R12 | 운영 명령 | `unhide-content`, `delete-content`, `resolve-reports --item` | `unhide-content --post`, `delete-content --post`, `resolve-content-reports --post`. 관리자 웹 역할 표(`admin-roles.ts`, deny-by-default)에 기존 `resolve-report`와 같은 역할로 더한다 | 조사 6번, 11/25 탐색·프로필 계획 "겹치는 파일" |
+| R13 | 추천에서 빼는 상대 | `VisibilityService.recommendationExclusions` 새로 | 그대로 새로 만든다(지금 없음). 내용은 "나와 끝나지 않은 협업이 있는 크리에이터". 입찰 후보의 같은 조건(`collab/bids/bids.repository.ts`)과 같은 정의를 쓰고 릴스에만 적용한다(입찰은 바꾸지 않음) | 조사 7번, 공통 모델 5장 |
+| R14 | 릴스 자리 | 사장님 `찾기` 탭 = 릴스, 홈 바로가기 `릴스로 찾기` | 광고주 `찾기`(`/store/discover`, 카드 덱) 위에 `CoraSegmentedTabs` `카드` / `릴스`(캔버스 B1 머리). 홈은 바꾸지 않는다 | 공통 모델 14장 2026-11-19 개정("찾기 = 전체 둘러보기(카드) / 릴스 / 리스트"), 캔버스 NReels |
+| R15 | 릴스 주 버튼 | `오퍼 보내기` | `제안하기` → `/store/offers/new/:creatorId`(B5와 같은 글자·같은 곳) | B5 `creator_public_profile_page.dart`, 11/19 "보낸 제안" |
+| R16 | 피드 순서 | 업종 맞는 것 → 최근 좋아요 순, 새 콘텐츠 5장마다 1장 | 업종 맞는 것(크리에이터 협업 원칙의 받고 싶은 분야에 내 업종이 있음) → 나머지, 각 묶음 안에서 최근 올린 순, 같으면 `id` 순. 새 콘텐츠(7일 미만) 5장마다 1장은 그대로 | R3 |
+| R17 | 팔로워 갱신 | 3번 `instagram`에 하루 한 번 | 그대로 한다. SNS 조회수 1단계(`matching/sns-metrics`, 표 `sns_connections`)는 `instagram_connections.followers`를 읽지도 쓰지도 않아 겹치지 않는다. `JobScheduler`에 반복 작업이 없으므로 `repeatDaily`를 더한다 | 조사 2번 |
+| R18 | 견본 파일 | `api/seed/instagram/` mp4 4개, jpg 8개, 서버 `/dev/fake-instagram/media/:file` | 가짜 인스타의 영상 게시물이 `fetchMedia(…, 'MEDIA')`에서 돌려줄 **작은 mp4 3개**만 `api/seed/instagram/`에 둔다(각 300KB 이하). 새 도구를 설치하지 않고 macOS 내장 AVFoundation(Swift 스크립트) 또는 `avconvert`로 만든다. 그림은 지금 가짜 구현 그대로. 서버 개발 라우트는 만들지 않는다(앱의 `/dev/fake-instagram`이 이미 있음) | 조사 2번, 이 맥에 ffmpeg 없음 |
+| R19 | 마이그레이션·DB 시험 | `yarn prisma migrate dev`, `yarn test:db` 바로 | `migrate dev` 금지. SQL은 손으로 쓰고 `prisma validate`·`prisma generate`·타입 검사로 확인한다(그림자 DB가 없어 `migrate diff --from-migrations`는 쓰지 않는다). 개발 DB `migrate deploy`와 개발 DB 행 지우기는 조율 세션을 거쳐 **소유자 답**을 받은 뒤. `test:db`·`test:e2e`는 조율 세션에 `cora_test`를 배정받은 뒤. 모든 명령 앞에 `export PATH=$HOME/.nvm/versions/node/v26.13.1/bin:$PATH` | 조율 세션 지시(12/4), 앞 계획들 |
+| R20 | 모션 갤러리 승인 | Task 11 Step 5 "승인 전에는 다음 작업으로 넘어가지 않는다" | 갤러리에 릴스 견본을 넣고 시뮬레이터에서 확인한 뒤 **소유자 확인 목록**에 올리고 다음으로 간다. 소유자가 다른 값을 원하면 후속으로 반영 | 12/3 소유자 결정 "기능 먼저", 최종 디자인은 전문 디자이너 |
+| R21 | 화면 문구 | — | 캔버스 밖 새 문구는 진행 기록에 `[제안]`으로 모은다. 시안 없는 화면은 기존 모양과 토큰으로 바로 만든다 | 메모리 "Function over design for new screens" |
+| R22 | 빼는 것 | — | 크리에이터 B2 숫자 칸, B5의 꼬리표·희망 제작비 문장(이미 있는 꼬리표 그대로), `bio` API(이미 `PATCH /creators/me`), 발견 카드 첫 장 바꾸기(대표 게시물 1번이 이미 첫 장), `swipe_decisions` 사본(이미 있음), B3 화면(대표 게시물 인스타 고르기가 이미 있음) | 조사 1·3·4·10번, 11/19·11/25 |
+
+## 2026-12-04 개정 Global Constraints (옛 Global Constraints를 대신한다)
+
+- 대표 게시물: 최대 `3`개(`MAX_FEATURED_POSTS`), 한 줄 `40`자. 영상 `60`초 이하·`104857600`바이트(100MB) 이하·`video/mp4`, 첫 화면 그림 JPEG(기존 사진 한도 5MB, `FEATURED_POST` 목적), 사진은 지금 규칙 그대로.
+- 앱의 올리기 전 처리: 영상은 긴 변을 `1280` 이하로 줄여 H.264/AAC MP4로 다시 인코딩하고, 0초 프레임으로 첫 화면 그림(JPEG 품질 `80`)을 만든다. 원본이 60초를 넘으면 인코딩 전에 막는다. 인스타에서 가져온 파일은 서버가 원본 그대로 복사한다.
+- 저장소: 영상은 새 공개 버킷 `portfolio`, 경로 `featured-videos/<userId>/<uuid>.mp4`, 버킷 한도 `104857600`, 허용 형식 `video/mp4`. 주소는 항상 `StoragePort.publicUrl`로 만든다.
+- 릴스 피드: 한 번에 `10`개, "새 콘텐츠"는 올린 지 `7`일 미만, 새 콘텐츠는 `5`장마다 `1`장, 다음 `2`개 미리 불러오기, 동시에 살아 있는 플레이어 최대 `4`개, 한 칸에 `1`초 이상 머물면 본 것으로 기록, 다 보면 순환 번호를 올려 처음부터.
+- 신고: 한 사람이 한 대상에 한 번, 서로 다른 `3`명이 신고하면 숨김(`hidden_at`). 신고 사유 문구: `다른 사람의 콘텐츠예요`(COPYRIGHT), `부적절한 콘텐츠예요`(INAPPROPRIATE_CONTENT), `광고·스팸이에요`(SPAM), `기타`(OTHER).
+- 숨긴 게시물은 본인 말고는 어디에도 나오지 않는다: 광고주 카드 덱, 추천, B5, 릴스, 입찰 후보의 카드 그림, 지원자 줄의 1번 사진. 본인 대표 게시물 화면에는 흐리게 `확인 중인 콘텐츠예요.`
+- 인스타그램 팔로워 수: 매일 한국 시간 `04:00`, `refreshedAt`이 `20`시간보다 오래된 연결만.
+- 크리에이터를 광고주에게 보여 주는 모든 조회(릴스, B5, 신고)는 `VisibilityService`를 거친다. 공통 모델 5장의 "추천에서 빼는 상대"는 릴스에 적용한다.
+- 역할: 광고주(`STORE`)만 릴스를 보고 신고한다. 크리에이터는 대표 게시물을 올린다.
+- 앞 계획의 규칙 그대로: controller → service → repository, Prisma는 repository에서만, 다른 모듈 내부 파일 import 금지, JSON camelCase·DB snake_case, 새 표는 RLS만 켜고 정책 없음, 마이그레이션 SQL에 `public.` 금지, `Clock` 주입, 손으로 쓴 `Fake*`, freezed·build_runner 금지, 색·모양은 `core/theme` 토큰만, 한국어 주석은 "왜", 영어 테스트 이름, 테스트 전화번호 `010-0000-XXXX`, 서버 포트 `3100`, 시뮬레이터 iPhone 15 Pro `A45ED678`만.
+- 커밋은 `main`에 작업마다, 커밋마다 테스트 통과. push는 하지 않는다.
+
+## 2026-12-04 개정 작업
+
+순서: P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8. 서버(P1~P5)가 먼저이고, 앱 작업 앞에 `./scripts/gen-api.sh`로 생성 클라이언트를 맞춘다(서버 작업마다 끝에 `yarn openapi:export && ./scripts/gen-api.sh`).
+
+### Task P1: 스키마·마이그레이션·영상 버킷
+
+**Files:**
+- Modify: `api/prisma/schema.prisma`, `api/scripts/setup-supabase.ts`, `api/src/core/integrations/storage/storage.port.ts`(버킷 상수 `PORTFOLIO_BUCKET = 'portfolio'`만)
+- Create: `api/prisma/migrations/20261204090000_featured_post_video_reels_reports/migration.sql`(손으로 씀)
+- Test: `api/test/db/featured-post-reels-schema.db-spec.ts`
+
+**Interfaces:**
+- `featured_posts`에 열 셋: `video_path TEXT NULL`(영상 파일, 버킷 `portfolio`. `media_path`·`thumbnail_path`는 지금처럼 첫 화면 그림을 가리킨다), `duration_sec INT NULL`(영상만, 1~60), `hidden_at TIMESTAMPTZ(3) NULL`(신고 세 명 숨김). CHECK `(video_path IS NULL OR kind = 'VIDEO')`, `(duration_sec IS NULL OR duration_sec BETWEEN 1 AND 60)`.
+- enum `ReportTargetKind`에 `FEATURED_POST`, `ReportReason`에 `COPYRIGHT`, `INAPPROPRIATE_CONTENT` 추가(`ALTER TYPE … ADD VALUE`, 같은 마이그레이션에서 새 값을 쓰지 않는다).
+- 새 표 `feed_views`(`id`, `viewer_id` → users, `post_id` → featured_posts, `cycle INT`, `viewed_at`), 유일 `(viewer_id, post_id, cycle)`. 새 표 `feed_states`(`viewer_id` unique → users, `cycle INT DEFAULT 0`, `updated_at`). 둘 다 RLS만 켠다.
+- 버킷 SQL(`setup-supabase.ts`): `portfolio`, `public = true`, `file_size_limit = 104857600`, `allowed_mime_types = {video/mp4}`. README에 "운영 Supabase 프로젝트의 전역 업로드 한도를 100MB 이상으로" 한 줄.
+
+- [ ] **Step 1: 실패하는 DB 시험**: `rejects a video path on a photo post`, `rejects a duration over 60 seconds`, `keeps one feed view per viewer, post and cycle`, `accepts the featured post report target and the new reasons`. 기존 `rls.db-spec.ts`가 새 표 둘에서도 통과.
+- [ ] **Step 2: 스키마·SQL** — 손으로 쓴 SQL을 `npx prisma validate`·`npx prisma generate`·`npx tsc --noEmit`으로 확인한다.
+- [ ] **Step 3: `cora_test` 배정 뒤 `yarn test:db`, `yarn check:rls`** (배정 전이면 P2로 넘어가고 나중에 몰아서 돌린다).
+- [ ] **Step 4: 개발 DB** — `migrate deploy`와 `yarn setup:supabase`(버킷 만들기)는 조율 세션을 거친 소유자 답 뒤에 조율 세션이 정한 방식으로 한다. 답을 기다리는 동안 DB가 필요 없는 작업을 한다.
+- [ ] **Step 5: Commit** — `feat: 대표 게시물 영상·신고 숨김 칸과 릴스 본 기록 표 추가`
+
+### Task P2: 서버 — 대표 게시물 영상(사진첩 올리기, 인스타 영상 복사)
+
+**Files:**
+- Modify: `api/src/core/integrations/storage/{storage.port.ts,supabase-storage.adapter.ts}`, `api/test/support/`의 가짜 저장소, `api/src/core/uploads/{uploads.controller.ts,uploads.service.ts,photo-rules.ts 또는 새 video-rules.ts,dto/*}`, `api/src/accounts/creators/{featured-post-rules.ts,featured-posts.service.ts,featured-posts.repository.ts,dto/*}`, `api/src/matching/instagram/{instagram.service.ts,…}`, `api/src/core/integrations/instagram/fake-instagram.adapter.ts`
+- Create: `api/seed/instagram/sample-{1,2,3}.mp4`(R18)
+- Test: 해당 `*.spec.ts`, `api/test/uploads.e2e-spec.ts`(추가), `api/test/featured-posts.e2e-spec.ts`(추가 — 이름은 지금 있는 대표 게시물 e2e 파일을 따른다), 인스타 가져오기 e2e(추가)
+
+**Interfaces:**
+- `StoragePort`: `stat`·`remove`·`createResumableUpload`·`createUploadUrl`의 버킷 타입에 `typeof PORTFOLIO_BUCKET`을 더하고, `upload(path, bytes, contentType, bucket = PHOTOS_BUCKET)`, `publicUrl(path, bucket = PHOTOS_BUCKET)`로 넓힌다. 기존 호출은 그대로 동작한다.
+- `POST /uploads/featured-video` 본문 `{ contentType: 'video/mp4'; sizeBytes: 1..104857600 }` → 201. 응답 모양은 초안 영상 이어 올리기 응답과 같게 하고 `path`(`featured-videos/<userId>/<uuid>.mp4`)를 담는다. `CREATOR`만(아니면 403). `operationId: createFeaturedVideoUpload`.
+- 대표 게시물 저장(`PUT /creators/me/featured-posts`)의 게시물 입력에 `videoPath?`, `durationSec?`를 더한다. 규칙(`featured-post-rules.ts`): `GALLERY` + `VIDEO`를 허용한다 — `videoPath`(내 경로, 아니면 403)·`thumbnailPath`(첫 화면 그림, `FEATURED_POST` 사진 경로)·`durationSec 1~60`이 모두 있어야 한다(없으면 400). 서버는 `stat`으로 영상 파일이 있고(없으면 400 `파일을 찾을 수 없어요.`), 100MB 이하이고(넘으면 400 `영상이 너무 커요. 100MB 이하로 골라 주세요.`), `video/mp4`인지 본다. 60초 초과는 400 `60초가 넘는 영상은 올릴 수 없어요.` 사진 게시물에 `videoPath`가 오면 400.
+- 목록에서 빠진(지워진) 사진첩 영상 게시물의 영상 파일은 커밋 뒤 `remove`한다(실패해도 저장은 성공, 경고 로그에 id만).
+- 인스타 가져오기: `VIDEO` 게시물은 첫 화면 그림(지금처럼)과 함께 영상 파일(`fetchMedia(…, 'MEDIA')`)을 `portfolio` 버킷에 복사하고 초안에 `videoPath`·`durationSec`를 담는다. 가짜 구현의 영상 게시물은 `fetchMedia('MEDIA')`에서 `api/seed/instagram/sample-*.mp4`를 돌려준다. 60초·100MB 검사는 지금 그대로.
+- `FeaturedPostModel`에 `videoUrl: string | null`(`portfolio` 공개 주소), `durationSec: number | null`, `underReview: boolean`(`hidden_at`이 있음)을 더한다. 남에게 보이는 읽기(카드·B5·지원자 줄·입찰 후보 그림 등 대표 게시물을 읽는 모든 곳)는 `hidden_at IS NULL`을 더해 거른다(P4가 신고로 채운다. 이 작업은 거르기만 넣는다).
+
+- [ ] **Step 1: 실패하는 시험**: `issues a resumable featured video upload under the caller id`, `rejects a 100MB + 1 byte video`, `rejects a featured video upload for a store`, `saves a gallery video post with its poster and duration`, `rejects a gallery video without a poster or with 61 seconds`, `rejects a video path under another creator id`(403), `returns 400 when the uploaded video file is missing`, `copies the instagram video file into the portfolio bucket`, `removes the video file of a dropped gallery video post`, `hides a post with hidden_at from the public profile and cards but shows it to its owner as under review`.
+- [ ] **Step 2~4: 구현 → `yarn lint && npx tsc --noEmit && yarn test`, 배정 뒤 해당 e2e**
+- [ ] **Step 5: gen-api, Commit** — 커밋 두 개: `feat: 대표 게시물 영상 이어 올리기 주소와 portfolio 버킷 추가`, `feat: 사진첩 영상 대표 게시물과 인스타 영상 복사 추가`
+
+### Task P3: 서버 — 릴스 피드와 본 기록
+
+**Files:**
+- Create: `api/src/matching/feed/{feed.module.ts,feed.controller.ts,feed.service.ts,feed.repository.ts,reels-order.ts,dto/*}`
+- Modify: `api/src/accounts/visibility/{visibility.service.ts,visibility.repository.ts}`(`recommendationExclusions`), `api/src/app.module.ts`
+- Test: `api/src/matching/feed/reels-order.spec.ts`, `api/test/feed.e2e-spec.ts`, visibility 시험(추가)
+
+**Interfaces:**
+- `VisibilityService.recommendationExclusions(viewer: { userId; kind: 'STORE' }): Promise<Set<string>>` — 이 광고주와 끝나지 않은 협업(입찰 후보가 빼는 것과 같은 정의 — `collab/bids/bids.repository.ts`를 읽고 같은 조건을 visibility 쪽 repository에 둔다)이 있는 크리에이터 id.
+- `reels-order.ts`(순수 함수): `type FeedCandidate = { id: string; fields: IndustryCategory[]; createdAt: Date }`, `orderReels(items, viewerIndustry, now): string[]` — R16. `encodeCursor({ cycle; anchor: Date; offset })`, `decodeCursor(s)`(base64url JSON, 틀리면 `AppError('VALIDATION_FAILED')`).
+- `ReelItemModel { postId; kind: 'VIDEO' | 'PHOTO'; videoUrl: string | null; posterUrl; durationSec: number | null; caption: string | null; creator: { creatorId; displayName; photoUrl: string | null; followers: number | null } }`. `kind`가 `VIDEO`여도 `videoPath`가 없는 옛 인스타 행은 `PHOTO`(첫 화면 그림 한 장)로 내려 준다. `followers`는 연결된 인스타 계정의 값만.
+- `GET /feed/reels?cursor=` → 200 `{ items: ReelItemModel[]; nextCursor: string | null }`. `STORE`만(크리에이터 403), 가게 조건은 광고주 카드 덱(`/store/discover`의 카드 조회)과 같게. 후보: 지우지도 숨기지도 않은 `position <= 3` 대표 게시물 가운데 올린 사람이 `filterCreators`를 통과하고 `recommendationExclusions`에 없는 것. `fields`는 크리에이터 협업 원칙의 받고 싶은 분야(없으면 빈 배열). 커서·순환·`anchor` 규칙은 옛 Task 4 그대로(좋아요 부분만 뺀다): 커서가 없으면 지금 시각과 `feed_states.cycle`, 이 순환에서 안 본 후보가 없고 후보가 있으면 `cycle + 1`(조건부 갱신) 뒤 전부 다시, 안 본 것은 `viewedAt <= anchor`인 그 순환 기록 기준, `offset`부터 10개, 그 사이 숨김·삭제·안 보이게 된 것은 뺀다, 끝이면 `nextCursor = null`. `operationId: listReels`.
+- `POST /feed/reels/views` 본문 `{ postId }` → 204. 지금 순환 번호로 넣고 이미 있으면 무시. 안 보이는 게시물이면 404. `operationId: recordReelView`.
+
+- [ ] **Step 1: 실패하는 시험** — `reels-order.spec.ts`(now = 2026-12-04T01:00:00Z): `puts posts in my industry first, each group newest first`, `inserts one post newer than 7 days after every five`, `treats a post exactly 7 days old as not fresh`, `round-trips a cursor and rejects a garbled one`. e2e: `returns ten reels and a cursor, then the next ten without repeats`, `skips posts I have already viewed in this cycle`, `starts a new cycle once everything has been viewed`, `keeps the order stable across pages when a new post arrives in between`, `leaves out a creator I have an unfinished collaboration with`, `leaves out a creator who avoids my industry and a hidden post`, `serves an instagram video without a video file as a photo`, `refuses a creator`.
+- [ ] **Step 2~4: 구현 → 통과**
+- [ ] **Step 5: gen-api, Commit** — 커밋 두 개: `feat: 릴스 피드 순서 계산 추가`, `feat: 릴스 피드와 본 기록 API 추가`
+
+### Task P4: 서버 — 대표 게시물 신고와 운영 명령
+
+**Files:**
+- Modify: `api/src/collab/safety/{reports.controller.ts,safety.service.ts,safety.repository.ts,dto/*}`, `api/src/accounts/creators/`(대표 게시물 숨김·삭제를 하는 export 메서드), `api/src/admin/ops/{commands/command-specs.ts,ops.service.ts,ops.runner.ts}`, `api/src/admin/admin/admin-roles.ts`(있는 곳), `README.md`
+- Test: `api/test/reports.e2e-spec.ts`(추가 — 이름은 지금 신고 e2e 파일을 따른다), `api/src/admin/ops/ops.service.spec.ts`(추가)
+
+**Interfaces:**
+- `POST /featured-posts/:id/reports` 본문 `{ reason: 'COPYRIGHT' | 'INAPPROPRIATE_CONTENT' | 'SPAM' | 'OTHER'; note?: string(200자) }` → 201 `{ reportId }`. `STORE`만(403), 지워졌거나 숨겨졌거나 올린 사람이 `creatorVisibleTo`를 통과하지 못하면 404, 같은 사람의 두 번째 신고는 409 `이미 신고한 콘텐츠예요.` `operationId: reportFeaturedPost`.
+- 한 트랜잭션: 신고 행 → 그 게시물의 열린(`resolved_at IS NULL`) 신고자 수 → 3 이상이고 `hidden_at`이 비었으면 조건부로 `hidden_at = now`. 커밋 뒤 `OperatorAlertPort.alert`: 언제나 `[Cora] 신고 접수 · 대표 게시물 {id 앞 8자리}`, 숨겼으면 한 번 더 `[Cora] 대표 게시물 숨김 · {id 앞 8자리}`. 본문에 대상 id, 사유, 열린 신고 수, 운영 명령 예시. 신고 글(`note`)은 알림·로그에 넣지 않는다.
+- 운영 명령(모두 `--operator`, `--reason` 필수, `ops_audit_logs` 한 줄, `detail`에 대상): `unhide-content --post <id>`(`hidden_at` 비우고 그 게시물의 열린 신고를 모두 처리 완료로), `delete-content --post <id>`(지우고 남은 게시물의 순서를 1..n으로 당기고, 파일(사진·첫 화면 그림·영상) 지우고, 열린 신고 처리 완료), `resolve-content-reports --post <id>`(숨기지 않은 채 열린 신고만 처리 완료). 세 명령 모두 `spec` + `ops.service.ts` 메서드 + `ops.runner.ts` `dispatch` `case` 한 벌이고, 관리자 웹 역할 표에 `resolve-report`와 같은 역할로 더한다.
+
+- [ ] **Step 1: 실패하는 시험**: `accepts one report per store and rejects a repeat`(201, 409), `does not hide after two distinct reporters`, `hides after the third distinct reporter and alerts twice`, `returns 404 when reporting a post of a creator who avoids my industry`, `refuses a creator reporter`, `shows the hidden post to its owner as under review`, `unhides a post and resolves its open reports with an audit row`, `deletes a post, closes the position gap and removes its files with an audit row`, `resolves open reports without hiding`.
+- [ ] **Step 2~4: 구현 → 통과**
+- [ ] **Step 5: gen-api, README에 명령 셋, Commit** — 커밋 두 개: `feat: 대표 게시물 신고와 세 명 신고 시 숨김 추가`, `feat: 대표 게시물 숨김 해제·삭제·신고 처리 운영 명령 추가`
+
+### Task P5: 서버 — 인스타그램 팔로워 수 하루 한 번 갱신
+
+**Files:**
+- Modify: `api/src/core/jobs/{job-names.ts,job-scheduler.ts,…BullMQ 구현}`, 가짜 작업 스케줄러(`api/test/support/`), `api/src/matching/instagram/{instagram.service.ts,instagram.repository.ts,…}`, 서버 시작 시 등록 위치
+- Create: 팔로워 갱신 처리기(작업 처리기들이 있는 자리를 따른다)
+- Test: 처리기 단위 시험, 스케줄러 시험(추가)
+
+**Interfaces:**
+- `JobName`에 `'instagram-followers-refresh'`. `JobScheduler.repeatDaily(name, { hourKst: number; jobKey: string }): Promise<void>`(BullMQ 반복 작업, 같은 `jobKey`로 두 번 불러도 하나. 가짜는 기록하고 시험이 직접 실행).
+- 서버 시작 때 `repeatDaily('instagram-followers-refresh', { hourKst: 4, jobKey: 'followers-daily' })`.
+- 처리기: 지우지 않은 연결 가운데 `refreshedAt`이 20시간보다 오래된 것마다 `fetchFollowers(open(tokenEnc))` → `followers`, `refreshedAt` 갱신. 토큰이 없거나 한 계정이 실패해도 나머지를 계속하고 실패한 것은 값을 그대로 둔다(경고 로그에 연결 id만).
+
+- [ ] **Step 1: 실패하는 시험**: `registers the daily followers job once`, `refreshes followers older than 20 hours and skips fresh ones`, `keeps the old value when one account fails and continues`.
+- [ ] **Step 2~4: 구현 → 통과**
+- [ ] **Step 5: Commit** — `feat: 인스타그램 팔로워 수 하루 한 번 갱신 추가`
+
+### Task P6: 앱 — 사진첩 영상 올리기(B6)와 대표 게시물 화면
+
+**Files:**
+- Create: `app/lib/core/media/{media_picker.dart,media_preparer.dart,video_uploader.dart}`(포트·예외)와 그 구현(`core/media/data/*` 또는 지금 `core/media` 관례)
+- Modify: `app/pubspec.yaml`(영상 인코딩·첫 화면 그림 패키지), `app/lib/features/featured_posts/**`(작성 화면·대표 게시물 화면·저장소·뷰모델), 초안 이어 올리기 구현(`features/production/data/supabase_resumable_draft_uploader.dart`)의 공용 부분을 `core/`로 옮겨 함께 쓴다, `app/lib/main.dart`(구현 주입)
+- Test: `app/test/core/media/`, `app/test/features/featured_posts/`(추가)
+
+**Interfaces:**
+- `enum MediaKind { video, photo }`, `class PickedMedia { path; kind; sizeBytes; Duration? duration }`, `abstract class MediaPicker { Future<PickedMedia?> pickFromGallery({required bool allowVideo}); }` — `image_picker`로 사진 또는 영상을 고른다.
+- `class PreparedVideo { filePath; sizeBytes; durationSec; Uint8List posterJpeg }`, `abstract class MediaPreparer { Future<PreparedVideo> prepareVideo(PickedMedia m); }` — Global Constraints의 다시 인코딩과 첫 화면 그림. 원본 길이가 60초를 넘으면 인코딩 전에 `MediaTooLongException`, 결과가 100MB를 넘으면 `MediaTooLargeException`. 패키지는 실행자가 고른다: 플랫폼 내장 인코더(iOS AVFoundation, Android MediaCodec)를 쓰는 것만, ffmpeg 계열은 쓰지 않는다. iOS 시뮬레이터 빌드가 되는지 확인하고 고른 이유를 보고서에 쓴다. 맞는 패키지가 없으면 추측해서 만들지 말고 멈추고 보고한다.
+- `abstract class FeaturedVideoUploader { Future<String> upload({ required String filePath, required int sizeBytes, void Function(double)? onProgress }); }` — `createFeaturedVideoUpload`로 받은 이어 올리기 주소에 파일을 스트림으로 보내고 `path`를 돌려준다.
+- 대표 게시물 작성(사진첩에서 올리기) 흐름: 고르기(사진 또는 영상) → 영상이면 준비(`영상을 준비하고 있어요`) → 첫 화면 그림을 `PhotoUploader`(`FEATURED_POST`)로 → 영상 올리기(`올리는 중이에요 {n}%`) → 대표 게시물 목록에 넣고 지금처럼 `저장하기`로 서버에 보낸다. 올리는 중에 화면을 나가면 묻지 않고 취소한다.
+- 화면 문구: 미리 보기 위 표지 `릴스 0:30` / `사진`(`durationLabel(30)` → `0:30`), 오류 `60초가 넘는 영상은 올릴 수 없어요.`, `영상이 너무 커요. 100MB 이하로 골라 주세요.`, `올리지 못했어요. 다시 시도해 주세요.` 대표 게시물 화면: 영상 게시물에 길이 표지, 신고로 숨은 게시물은 흐리게 `확인 중인 콘텐츠예요.`(`underReview`). 지금 `사진첩에서 올리기` 단추 글자는 그대로 둔다.
+
+- [ ] **Step 1: 실패하는 시험**: `labels durations the way the canvas does`(30 → `0:30`, `릴스 0:30`, `사진`), `compose view model uploads the poster, then the video, then adds the post`(가짜 업로더 순서 [poster, video]), `shows the preparing and progress states`(`올리는 중이에요 40%`), `blocks a video longer than 60 seconds before encoding`, `shows the size message for an oversized video`, `dims a post under review`, `cancels the upload when leaving the page`, `does not overflow at 1.3x text scale`.
+- [ ] **Step 2~4: 구현 → `flutter analyze && flutter test` 통과** — 시뮬레이터에서 한 번: 사진첩의 영상(시뮬레이터 사진첩에 견본 영상을 넣어)을 골라 올린 뒤 저장된 파일이 MP4이고 긴 변이 1280 이하인지 확인한다(개발 DB 쓰기는 조율 세션에 알림).
+- [ ] **Step 5: Commit** — 커밋 두 개: `feat: 미디어 고르기·영상 준비·영상 올리기 포트 추가`, `feat: 대표 게시물에 사진첩 영상 올리기 추가`
+
+### Task P7: 앱 — 릴스 피드(B1), B5 영상·크게 보기, 신고
+
+**Files:**
+- Create: `app/lib/features/reels/domain/{reel_item.dart,reels_repository.dart,reel_player.dart}`, `data/{api_reels_repository.dart,video_player_reel_player.dart}`, `presentation/viewmodels/reels_feed_view_model.dart`, `presentation/pages/reels_feed_view.dart`, `presentation/widgets/{reels_pager.dart,reel_overlay.dart}`, `app/lib/features/reports/{domain/featured_post_report_repository.dart,data/api_featured_post_report_repository.dart,presentation/report_sheet.dart}`(지금 신고 feature가 있으면 그 안에)
+- Modify: `app/lib/features/store_discover/presentation/pages/store_discover_page.dart`(머리에 `CoraSegmentedTabs` `카드` / `릴스`), `app/lib/features/creator_public_profile/**`(영상 재생, 게시물 누르면 `ReelsPager`, 더보기 `신고하기`), `app/lib/core/navigation/*`, `app/lib/main.dart`, `app/lib/features/dev/presentation/pages/motion_gallery_page.dart`
+- Test: `app/test/features/reels/`, `app/test/features/creator_public_profile/`(추가), `app/test/features/reports/`
+
+**Interfaces:**
+- `abstract class ReelPlayer { Future<void> initialize(); Future<void> play(); Future<void> pause(); Future<void> setMuted(bool muted); bool get isReady; void dispose(); }`(반복 재생은 구현이 켠다), `abstract class ReelPlayerFactory { ReelPlayer create(String url); }`, `reelPlayerFactoryProvider`(기본값 `UnimplementedError`, `main.dart`가 `video_player` 구현을 주입).
+- `ReelsPager({ required List<ReelItem> items, int initialIndex = 0, required ValueChanged<ReelItem> onViewed, VoidCallback? onNearEnd, required Widget Function(BuildContext, ReelItem) overlayBuilder })` — 옛 Task 11의 동작 그대로: 세로 `PageView`, 지금 칸·다음 두 칸·바로 앞 한 칸만 플레이어(최대 4), 지금 칸만 재생, 다음 두 칸은 `initialize`까지, 소리 켜기/끄기는 피드 전체에 하나이고 처음엔 꺼짐, 칸을 누르면 멈춤/재생, 사진은 한 장 그림, 1초 머물면 `onViewed`(칸마다 한 번), 남은 칸이 3개면 `onNearEnd`.
+- `ReelsFeedViewModel` — 커서로 이어 받고, `nextCursor`가 null이면 커서 없이 다시 받는다. 이미 목록에 있는 `postId`는 버린다. `onViewed` → `recordReelView`(실패는 조용히 무시).
+- `abstract class FeaturedPostReportRepository { Future<void> report(String postId, ReportReason reason, {String? note}); }`, `showReportSheet(BuildContext, {required String postId})`.
+- 화면 문구: 머리 `카드` / `릴스`. 칸 위 글: 이름(누르면 B5, 사진은 `Hero('creator:<id>')`), 한 줄(caption), `릴스 0:30, 팔로워 2,100명`(사진이면 `사진`, 팔로워가 없으면 앞부분만). 오른쪽 세로 버튼: 소리 켜기/끄기, 더보기(`신고하기`). 아래 주 버튼 `제안하기` → `/store/offers/new/:creatorId`. 빈 상태 `아직 볼 수 있는 릴스가 없어요.` / `크리에이터가 대표 게시물을 올리면 여기에 보여요.`[제안]. 불러오기 실패는 `CoraErrorView`. 신고 시트: 제목 `어떤 문제가 있나요?`, 네 사유, 입력란 `자세히 (선택)`, 버튼 `신고하기`, 성공 `신고를 접수했어요.`, 409 `이미 신고한 콘텐츠예요.` 신고한 칸은 피드에서 바로 뺀다.
+- B5: 영상 게시물은 소리 없이 반복 재생(화면에 보일 때만), 게시물을 누르면 그 게시물부터 `ReelsPager`로 크게(같은 오버레이에서 `제안하기`는 B5의 단추와 같음), 더보기 `신고하기`.
+
+- [ ] **Step 1: 실패하는 시험**: `plays only the current reel muted and prepares the next two`(가짜 플레이어: play 1, initialize 3), `never keeps more than four players and disposes passed ones`(10칸 넘긴 뒤 ≤ 4), `records a view after one second on a reel, once`, `loads the next page near the end and drops duplicates`, `restarts without a cursor at the end of the list`, `keeps one mute switch for the whole feed`, `switches between cards and reels on the find tab`, `opens the public profile from the creator name`, `opens the offer page from the reel`, `reports a post once and shows the duplicate message`, `opens the pager from a public profile post`, `does not overflow at 1.3x text scale`.
+- [ ] **Step 2~4: 구현 → 통과**
+- [ ] **Step 5: 모션 갤러리 견본** — 견본 릴스 6칸(영상 3·사진 3, `api/seed/instagram`의 견본을 앱 자산이 아닌 개발 서버 주소로)을 갤러리에 넣는다. 제안 값: 넘김이 끝나는 시간 `280ms`, `Curves.easeOutCubic`, 화면 높이의 `20%` 또는 빠른 손짓이면 다음 칸. 시뮬레이터에서 확인하고 소유자 확인 목록에 올린다(R20).
+- [ ] **Step 6: Commit** — 커밋 세 개: `feat: 릴스 넘기기 위젯과 플레이어 포트 추가`, `feat: 광고주 찾기에 릴스 피드 추가`, `feat: 공개 프로필 영상과 대표 게시물 신고 추가`
+
+### Task P8: 전체 확인
+
+**Files:** 없음(고칠 것이 나오면 해당 작업의 파일을 고치고 `fix:` 커밋)
+
+- [ ] **Step 1: 자동 확인**(한 번에 하나씩, `cora_test` 배정 뒤) — `cd api && yarn lint && npx tsc --noEmit && yarn test && yarn test:e2e && yarn test:db` · `cd app && flutter analyze && flutter test` · `yarn openapi:export && ./scripts/gen-api.sh && git status --short`(변경 없음).
+- [ ] **Step 2: 시뮬레이터 확인**(iPhone 15 Pro `A45ED678`, 서버 3100, 계정은 `010-0000-XXXX`) — 크리에이터 B(서울 성동구, 원칙에서 `주류`를 피함), 광고주 A(업종 `패션`), 광고주 D(업종 `주류`):
+  1. B: 프로필 → 대표 게시물 → `사진첩에서 올리기`로 영상 하나 → `릴스 0:30` 표지, 저장.
+  2. B: `인스타에서 고르기`로 영상 게시물 하나 → 저장 → 영상 파일이 복사됨(대표 게시물 응답의 `videoUrl`).
+  3. A: `찾기` → `릴스` → B의 영상이 소리 없이 반복 재생 → 소리 켜기 → 다음 칸도 소리 켜짐 → 이름 → B5 → 영상 재생 → 게시물 눌러 크게 → `제안하기`가 오퍼 보내기로 간다.
+  4. D: `릴스`에 B가 없다.
+  5. 서로 다른 광고주 세 계정으로 B의 게시물 하나를 신고 → 서버 로그에 운영자 알림 4건 → A의 릴스·B5에서 빠지고 B의 대표 게시물 화면에 `확인 중인 콘텐츠예요.` → `yarn ops unhide-content --post <id> --operator dev --reason 확인` → 다시 보인다.
+  6. 다크 모드, 글자 1.3배에서 릴스·B5·작성 화면을 훑는다. 작은 시각 차이는 후속 목록으로.
+- [ ] **Step 3: 만든 개발 DB 행을 final-report에 적는다**(지우지 않는다).
+
+## 완료 기준 (2026-12-04 개정)
+
+- P1~P8이 모두 커밋되고 작업마다 검토 통과.
+- 전체 시험(lint·tsc, unit, e2e, test:db, flutter analyze·test) 통과, gen-api 뒤 변경 없음.
+- P8 Step 2의 시뮬레이터 확인.
+- 운영 환경 모드에서 가짜 인스타그램이 선택되면 서버가 시작을 거부함(지금 규칙 그대로).
+
+## 소유자 확인 목록 (2026-12-04)
+
+| # | 무엇 | 추천 | 없으면 |
+|---|---|---|---|
+| O1 | 콘텐츠 좋아요(R3) | 이번에는 만들지 않는다 | 추천대로 진행 |
+| O2 | 개발 DB `migrate deploy`(P1)와 `portfolio` 버킷 만들기(`yarn setup:supabase`) | 적용 | **답을 기다린다.** DB가 필요 없는 작업을 먼저 한다 |
+| O3 | 영상 인코딩 패키지 추가(P6, 플랫폼 내장 인코더를 쓰는 작은 패키지) | 추가 | 추천대로 진행하고 알린다 |
+| O4 | 운영 Supabase 전역 업로드 한도 100MB 이상 | 출시 준비 때 확인 | 출시 준비 계획으로 넘김 |
+| O5 | 릴스 넘김 수치(R20) | 280ms·easeOutCubic·20% | 그대로 두고 후속 |
+
+---
+
+> **아래는 11/11 원본이다. 실행하지 않는다. 위 "개정 기록"과 "2026-12-04 개정 작업"이 대신한다.**
+
 **Goal:** 크리에이터가 콘텐츠를 직접 올리거나 인스타그램에서 가져와 포트폴리오를 만들고, ~~사장님과 브랜드가~~ 광고주가 그 콘텐츠를 릴스처럼 넘겨 보며 좋아요를 누르고 프로필(B5)에서 오퍼~~나 관심~~을 보내고 (2026-11-26, 광고주 통합 M1·M12), 사장님이 주간 예산 안에서 여러 크리에이터에게 빠르게 입찰하고 결과를 보는 데까지를 만든다.
 
 **Architecture:** 서버에 `portfolio`(콘텐츠, 좋아요, 공개 프로필), `feed`(릴스 순서와 본 기록), `reports`(콘텐츠 신고), `bids`(예산, 후보, 결과) 모듈을 더하고, 3번의 `instagram` 모듈에 게시물 가져오기와 팔로워 갱신을, 2번의 `offers`에 입찰 종류와 거절 사유를 더한다. 입찰은 새 개념이 아니라 `kind = BID`인 오퍼다. 피드 순서, 주 시작일, 예상 조회수는 `Clock`을 받는 순수 함수가 계산한다. 영상 파일은 공개 버킷에 원본으로 두고, 크기 줄이기와 첫 화면 그림은 앱이 올리기 전에 만든다. 앱은 feature 다섯 개를 더하고 4번의 임시 크리에이터 상세를 B5로 바꾼다.
