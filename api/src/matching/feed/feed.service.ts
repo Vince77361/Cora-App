@@ -49,6 +49,7 @@ export class FeedService {
   ): Promise<ReelsPageModel> {
     const { store, viewer } = await this.requireViewer(userId);
     const cursor = cursorText ? decodeCursor(cursorText) : null;
+    // 커서의 cycle이 지금 순환과 달라도 일부러 받아 준다: 그 광고주 본인의 기록만 읽으므로 최악이어도 이미 본 것이 다시 나올 뿐이다.
     const anchor = cursor?.anchor ?? this.clock.now();
     let cycle = cursor?.cycle ?? (await this.repository.currentCycle(userId));
     const offset = cursor?.offset ?? 0;

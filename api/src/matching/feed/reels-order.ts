@@ -69,6 +69,20 @@ export function encodeCursor(cursor: ReelsCursor): string {
   ).toString('base64url');
 }
 
+// cycle은 DB int32 열이라 그 범위를 넘는 값이 쿼리까지 가면 500이 된다. 그래서 cycle·offset은 0..2147483647,
+// anchor는 2000~2100년 사이의 날짜로 막는다(NaN 포함).
+const INT32_MAX = 2_147_483_647;
+const ANCHOR_MIN_MS = Date.UTC(2000, 0, 1);
+const ANCHOR_MAX_MS = Date.UTC(2100, 0, 1);
+
+function isInt32(value: unknown): value is number {
+  return (
+    Number.isSafeInteger(value) &&
+    (value as number) >= 0 &&
+    (value as number) <= INT32_MAX
+  );
+}
+
 // 앱이 만든 값이 아니면(손으로 고친 값 포함) 400이다.
 export function decodeCursor(text: string): ReelsCursor {
   const fail = () =>
@@ -83,14 +97,12 @@ export function decodeCursor(text: string): ReelsCursor {
   const { cycle, anchor, offset } = parsed as Record<string, unknown>;
   const at = typeof anchor === 'string' ? new Date(anchor) : null;
   if (
-    !Number.isInteger(cycle) ||
-    (cycle as number) < 0 ||
-    !Number.isInteger(offset) ||
-    (offset as number) < 0 ||
+    !isInt32(cycle) ||
+    !isInt32(offset) ||
     at === null ||
-    Number.isNaN(at.getTime())
+    !(at.getTime() >= ANCHOR_MIN_MS && at.getTime() < ANCHOR_MAX_MS)
   ) {
     throw fail();
   }
-  return { cycle: cycle as number, anchor: at, offset: offset as number };
+  return { cycle, anchor: at, offset };
 }

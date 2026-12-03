@@ -110,4 +110,43 @@ describe('reels cursor', () => {
       expect(() => decodeCursor(bad)).toThrow(AppError);
     }
   });
+
+  it('rejects cycle and offset outside the int32 range', () => {
+    const make = (cycle: unknown, offset: unknown, anchor: unknown) =>
+      Buffer.from(JSON.stringify({ cycle, offset, anchor })).toString(
+        'base64url',
+      );
+    const ok = '2026-12-04T00:00:00Z';
+
+    expect(decodeCursor(make(2147483647, 2147483647, ok)).cycle).toBe(
+      2147483647,
+    );
+    for (const bad of [
+      make(2147483648, 0, ok),
+      make(10000000000, 0, ok),
+      make(0, 2147483648, ok),
+      make(0, 1e21, ok),
+      make(0, 0, null),
+      make(0, 0, 5),
+    ]) {
+      expect(() => decodeCursor(bad)).toThrow(AppError);
+    }
+  });
+
+  it('rejects an anchor outside the years 2000 to 2100', () => {
+    const make = (anchor: string) =>
+      Buffer.from(JSON.stringify({ cycle: 0, offset: 0, anchor })).toString(
+        'base64url',
+      );
+
+    expect(decodeCursor(make('2000-01-01T00:00:00Z')).offset).toBe(0);
+    for (const bad of [
+      '1999-12-31T23:59:59Z',
+      '2100-01-01T00:00:00Z',
+      '+275760-09-13T00:00:00Z',
+      'nope',
+    ]) {
+      expect(() => decodeCursor(make(bad))).toThrow(AppError);
+    }
+  });
 });

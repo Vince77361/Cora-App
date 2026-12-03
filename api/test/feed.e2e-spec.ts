@@ -139,6 +139,20 @@ describe('reels feed', () => {
     );
   });
 
+  it('answers 400, not 500, to a forged cursor with a huge cycle', async () => {
+    await makeStore();
+    await seedCreator(10);
+    const forged = Buffer.from(
+      JSON.stringify({
+        cycle: 10_000_000_000,
+        anchor: NOW.toISOString(),
+        offset: 0,
+      }),
+    ).toString('base64url');
+
+    expect(codeOf(await reels(forged).expect(400))).toBe('VALIDATION_FAILED');
+  });
+
   it('returns ten reels and a cursor, then the next ten without repeats', async () => {
     await makeStore();
     for (let i = 0; i < 25; i += 1) await seedCreator(10 + i);
