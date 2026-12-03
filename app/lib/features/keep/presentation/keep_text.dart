@@ -114,6 +114,7 @@ abstract final class KeepTexts {
   static const profileTitle = '프로필';
   static const profileKeepRow = '보관함';
   static const profileFeaturedRow = '대표 게시물';
+  static const profileSettingsRow = '설정';
   static const profileRoleRow = '역할 다시 고르기';
   static const profileSignOutRow = '로그아웃';
 }

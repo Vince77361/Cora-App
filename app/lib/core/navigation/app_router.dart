@@ -32,6 +32,7 @@ import '../../features/interests/presentation/viewmodels/interests_view_model.da
     show InterestTab;
 import '../../features/discovery/presentation/pages/preview_discovery_page.dart';
 import '../../features/notification_settings/presentation/pages/notification_settings_page.dart';
+import '../../features/settings/presentation/pages/settings_page.dart';
 import '../../features/notifications/presentation/notification_routes.dart';
 import '../../features/notifications/presentation/pages/notifications_page.dart';
 import '../../features/onboarding/domain/me.dart';
@@ -133,6 +134,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
+      // 설정(E4). 역할과 상관없이 로그인한 사용자가 연다. 역할 홈 위로 밀려 들어온다.
+      GoRoute(
+        path: AppRoutes.settings,
+        pageBuilder: (context, state) =>
+            CoraTransitions.push(const SettingsPage(), key: state.pageKey),
+      ),
       // 설정의 휴대폰 번호 바꾸기. 같은 E2 화면을 바꾸기 모드로 연다. 로그인한 사용자만 들어온다
       // (로그아웃 상태면 리다이렉트가 로그인으로 보낸다).
       GoRoute(
@@ -161,8 +168,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           key: state.pageKey,
         ),
       ),
-      // 하단 메뉴의 `프로필`(크리에이터)은 계정·설정 계획이 만든다. 그때까지 보관함과 역할 다시 고르기,
-      // 로그아웃이 있는 메뉴다. 보관함(D5)은 사장님의 `내 가게`도 연다. 두 역할이 함께 쓰는 경로라 역할 홈 밖에 있다.
+      // 하단 메뉴의 `프로필`(크리에이터)이 여는 메뉴. 보관함, 설정(E4), 역할 다시 고르기, 로그아웃이 있다. 보관함(D5)은 사장님의 `내 가게`도 연다. 두 역할이 함께 쓰는 경로라 역할 홈 밖에 있다.
       GoRoute(
         path: AppRoutes.profile,
         pageBuilder: (context, state) =>
@@ -438,7 +444,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) =>
             CoraTransitions.push(const NotificationsPage(), key: state.pageKey),
       ),
-      // 알림 설정(E5). 알림함의 설정 아이콘이 연다(E4 설정은 새 계획이 만든다).
+      // 알림 설정(E5). 알림함의 설정 아이콘과 설정(E4)의 `알림` 줄이 연다.
       GoRoute(
         path: NotificationRoutes.settings,
         pageBuilder: (context, state) => CoraTransitions.push(
@@ -571,7 +577,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           key: state.pageKey,
         ),
       ),
-      // 정산(E7). 알림함의 정산 줄이 연다(E4 설정의 "정산 계좌와 내역"은 새 계획이 만든다).
+      // 정산(E7). 알림함의 정산 줄과 설정(E4)의 `정산 계좌와 내역` 줄이 연다.
       GoRoute(
         path: NotificationRoutes.wallet,
         pageBuilder: (context, state) =>

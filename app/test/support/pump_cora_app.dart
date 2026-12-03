@@ -18,6 +18,7 @@ import 'package:cora/features/principles/domain/principles_repository.dart';
 import 'package:cora/features/onboarding/domain/me_repository_provider.dart';
 import 'package:cora/features/proposals/domain/proposal_repository.dart';
 import 'package:cora/features/server_config/domain/server_config_repository.dart';
+import 'package:cora/features/settings/domain/settings_repository.dart';
 import 'package:cora/features/store_discover/domain/store_discover_repository.dart';
 import 'package:cora/features/store_interests/domain/store_interests_repository.dart';
 import 'package:cora/features/store_home/domain/store_home_repository.dart';
@@ -45,6 +46,7 @@ import '../features/onboarding/fake_me_repository.dart';
 import '../features/principles/fake_principles_repository.dart';
 import '../features/proposals/fake_proposal_repository.dart';
 import '../features/server_config/fake_server_config_repository.dart';
+import '../features/settings/fake_settings_repository.dart';
 import '../features/store_discover/fake_store_discover_repository.dart';
 import '../features/store_home/fake_store_home_repository.dart';
 import '../features/store_interests/fake_store_interests_repository.dart';
@@ -163,6 +165,9 @@ Widget coraAppWith(
         instagramRepositoryProvider.overrideWithValue(
           FakeInstagramRepository(),
         ),
+      // 설정(E4)이 읽는 요약. 기본은 인스타그램과 정산 계좌가 있는 크리에이터다.
+      if (!_overrides(overrides, settingsRepositoryProvider))
+        settingsRepositoryProvider.overrideWithValue(FakeSettingsRepository()),
       if (!_overrides(overrides, contentDraftRepositoryProvider))
         contentDraftRepositoryProvider.overrideWithValue(
           FakeContentDraftRepository(),

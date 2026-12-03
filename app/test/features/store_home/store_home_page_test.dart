@@ -507,14 +507,14 @@ void main() {
       expect(find.text('모아 스튜디오'), findsOneWidget);
     });
 
-    testWidgets('settings is a placeholder', (tester) async {
+    testWidgets('settings opens the settings screen', (tester) async {
       await pumpStoreHome(tester);
       await tester.tap(find.bySemanticsLabel('내 가게'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('설정'));
       await tester.pumpAndSettle();
-      expect(topPath(tester), AppRoutes.storeComingSoon('설정'));
+      expect(topPath(tester), AppRoutes.settings);
     });
 
     testWidgets('signing out leaves for the login screen', (tester) async {

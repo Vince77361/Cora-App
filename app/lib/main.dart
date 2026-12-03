@@ -66,6 +66,8 @@ import 'features/offers/domain/received_offers_repository.dart';
 import 'features/payment/data/api_payment_repository.dart';
 import 'features/payment/domain/payment_repository.dart';
 import 'features/server_config/data/api_server_config_repository.dart';
+import 'features/settings/data/api_settings_repository.dart';
+import 'features/settings/domain/settings_repository.dart';
 import 'features/trial_compare/data/api_trial_compare_repository.dart';
 import 'features/trial_compare/domain/trial_compare_repository.dart';
 import 'features/server_config/domain/server_config_repository.dart';
@@ -236,6 +238,9 @@ Future<void> main() async {
         ),
         walletRepositoryProvider.overrideWith(
           (ref) => ApiWalletRepository(ref.watch(apiClientProvider)),
+        ),
+        settingsRepositoryProvider.overrideWith(
+          (ref) => ApiSettingsRepository(ref.watch(apiClientProvider)),
         ),
         receivedOffersRepositoryProvider.overrideWith(
           (ref) => ApiReceivedOffersRepository(ref.watch(apiClientProvider)),

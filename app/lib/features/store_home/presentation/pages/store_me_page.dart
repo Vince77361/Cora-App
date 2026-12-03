@@ -12,7 +12,7 @@ import '../../../auth/presentation/viewmodels/auth_view_model.dart';
 import '../../../store_onboarding/presentation/viewmodels/my_store_view_model.dart';
 
 /// 내 가게(`/store/me`). 사장님 홈 머리의 가게 사진을 누르면 열린다. 캔버스에 없는 화면이라
-/// 가게 사진·이름 머리와 줄 다섯 개를 기존 토큰으로 최소로 만들었다.
+/// 가게 사진·이름 머리와 줄 다섯 개를 기존 토큰으로 최소로 만들었다. `설정`은 설정(E4)을 연다.
 class StoreMePage extends ConsumerWidget {
   const StoreMePage({super.key});
 
@@ -27,10 +27,6 @@ class StoreMePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final store = ref.watch(myStoreViewModelProvider).value;
-    void comingSoon(String title) => context.push(
-      AppRoutes.storeComingSoon(title),
-      extra: AppRoutes.stacked,
-    );
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -107,7 +103,10 @@ class StoreMePage extends ConsumerWidget {
                       label: archive,
                       onTap: () => context.push(AppRoutes.keep),
                     ),
-                    _Row(label: settings, onTap: () => comingSoon(settings)),
+                    _Row(
+                      label: settings,
+                      onTap: () => context.push(AppRoutes.settings),
+                    ),
                     _Row(
                       label: signOut,
                       onTap: () =>
