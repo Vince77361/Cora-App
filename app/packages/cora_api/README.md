@@ -138,6 +138,10 @@ Class | Method | HTTP request | Description
 *PayoutAccountsApi* | [**getPayoutAccount**](doc//PayoutAccountsApi.md#getpayoutaccount) | **GET** /payout-account | 
 *PayoutAccountsApi* | [**listBanks**](doc//PayoutAccountsApi.md#listbanks) | **GET** /payout-account/banks | 
 *PayoutAccountsApi* | [**upsertPayoutAccount**](doc//PayoutAccountsApi.md#upsertpayoutaccount) | **PUT** /payout-account | 
+*PlaceLinksApi* | [**confirmMyPlaceLink**](doc//PlaceLinksApi.md#confirmmyplacelink) | **POST** /stores/me/place-links/{id}/confirm | \"맞아요\". 같은 답을 다시 보내면 200, 반대 답이면 409, 그 사이 다른 가게가 연결했으면 409.
+*PlaceLinksApi* | [**listMyPendingPlaceLinks**](doc//PlaceLinksApi.md#listmypendingplacelinks) | **GET** /stores/me/place-links/pending | \"이 가게가 맞나요?\" 확인을 기다리는 카드(최신순 최대 20개).
+*PlaceLinksApi* | [**rejectMyPlaceLink**](doc//PlaceLinksApi.md#rejectmyplacelink) | **POST** /stores/me/place-links/{id}/reject | \"아니에요\". 같은 답을 다시 보내면 200, 반대 답이면 409.
+*PlaceLinksApi* | [**unlinkMyPlaceLink**](doc//PlaceLinksApi.md#unlinkmyplacelink) | **POST** /stores/me/place-links/{id}/unlink | 잘못 붙은 글을 뗀다. 점수 자동·확인 카드로 붙은 줄만 받고, 지도 링크·운영자 줄은 409다.
 *PrinciplesApi* | [**getMyPrinciples**](doc//PrinciplesApi.md#getmyprinciples) | **GET** /creators/me/principles | 
 *PrinciplesApi* | [**upsertMyPrinciples**](doc//PrinciplesApi.md#upsertmyprinciples) | **PUT** /creators/me/principles | 
 *ProposalsApi* | [**getProposal**](doc//ProposalsApi.md#getproposal) | **GET** /offers/{id} | 
@@ -326,9 +330,12 @@ Class | Method | HTTP request | Description
  - [PaymentStatusModel](doc//PaymentStatusModel.md)
  - [PayoutAccountModel](doc//PayoutAccountModel.md)
  - [PayoutStatus](doc//PayoutStatus.md)
+ - [PendingPlaceLinksModel](doc//PendingPlaceLinksModel.md)
  - [PerViewInputDto](doc//PerViewInputDto.md)
  - [PhotoUploadModel](doc//PhotoUploadModel.md)
  - [PlaceBidDto](doc//PlaceBidDto.md)
+ - [PlaceLinkCardModel](doc//PlaceLinkCardModel.md)
+ - [PlaceLinkCardStatus](doc//PlaceLinkCardStatus.md)
  - [PreviewCardModel](doc//PreviewCardModel.md)
  - [PreviewCardsModel](doc//PreviewCardsModel.md)
  - [PrinciplesModel](doc//PrinciplesModel.md)

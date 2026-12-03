@@ -112,6 +112,20 @@ export class PlaceLinksRepository {
     return this.prisma.storePlaceLink.findFirst({ where: { id, storeId } });
   }
 
+  // 확인 카드를 만들 때 쓴다. 가게 이름은 줄에 없어서 함께 읽는다. 다른 광고주의 줄은 null이다.
+  async findOwnedWithStoreName(
+    id: string,
+    storeId: string,
+  ): Promise<{ link: StorePlaceLink; storeName: string | null } | null> {
+    const row = await this.prisma.storePlaceLink.findFirst({
+      where: { id, storeId },
+      include: { store: { select: { name: true } } },
+    });
+    if (!row) return null;
+    const { store, ...link } = row;
+    return { link, storeName: store.name };
+  }
+
   listPending(storeId: string, limit: number): Promise<StorePlaceLink[]> {
     return this.prisma.storePlaceLink.findMany({
       where: { storeId, status: 'PENDING' },

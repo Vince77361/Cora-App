@@ -496,12 +496,18 @@ class ApiClient {
           return PayoutAccountModel.fromJson(value);
         case 'PayoutStatus':
           return PayoutStatusTypeTransformer().decode(value);
+        case 'PendingPlaceLinksModel':
+          return PendingPlaceLinksModel.fromJson(value);
         case 'PerViewInputDto':
           return PerViewInputDto.fromJson(value);
         case 'PhotoUploadModel':
           return PhotoUploadModel.fromJson(value);
         case 'PlaceBidDto':
           return PlaceBidDto.fromJson(value);
+        case 'PlaceLinkCardModel':
+          return PlaceLinkCardModel.fromJson(value);
+        case 'PlaceLinkCardStatus':
+          return PlaceLinkCardStatusTypeTransformer().decode(value);
         case 'PreviewCardModel':
           return PreviewCardModel.fromJson(value);
         case 'PreviewCardsModel':

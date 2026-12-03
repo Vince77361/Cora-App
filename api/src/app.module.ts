@@ -32,6 +32,7 @@ import { RealtimeModule } from './core/realtime/realtime.module';
 import { SafetyModule } from './collab/safety/safety.module';
 import { SettingsModule } from './accounts/settings/settings.module';
 import { SettlementsModule } from './money/settlements/settlements.module';
+import { PlaceLinksModule } from './matching/place-links/place-links.module';
 import { StoreInsightsModule } from './matching/store-insights/store-insights.module';
 import { StoresModule } from './accounts/stores/stores.module';
 import { UploadsModule } from './core/uploads/uploads.module';
@@ -73,6 +74,7 @@ import { WalletModule } from './money/wallet/wallet.module';
     ConversationsModule,
     SafetyModule,
     StoreInsightsModule,
+    PlaceLinksModule,
     WalletModule,
     OpsModule,
     PaymentsDevModule.register(process.env),

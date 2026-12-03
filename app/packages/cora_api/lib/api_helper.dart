@@ -202,6 +202,9 @@ String parameterToString(dynamic value) {
   if (value is PayoutStatus) {
     return PayoutStatusTypeTransformer().encode(value).toString();
   }
+  if (value is PlaceLinkCardStatus) {
+    return PlaceLinkCardStatusTypeTransformer().encode(value).toString();
+  }
   if (value is ProductTrialDays) {
     return ProductTrialDaysTypeTransformer().encode(value).toString();
   }
