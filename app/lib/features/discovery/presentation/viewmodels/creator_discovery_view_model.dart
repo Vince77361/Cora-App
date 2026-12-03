@@ -173,6 +173,15 @@ class CreatorDiscoveryViewModel extends AsyncNotifier<CreatorDiscoveryState> {
     }
   }
 
+  /// 협업 원칙(09)에서 원칙을 저장하고 돌아왔을 때 `협업 원칙을 정하면…` 띠를 다시 맞춘다. 덱과 되돌리기 장부는 건드리지
+  /// 않는다(09는 이 화면 위에 밀려 열려서 돌아오면 이 화면이 그대로 남아 있다).
+  Future<void> refreshPrinciples() async {
+    final missing = await _principlesMissing();
+    final current = state.value;
+    if (!ref.mounted || current == null) return;
+    state = AsyncData(current.copyWith(principlesMissing: missing));
+  }
+
   CreatorToast _toast(CreatorToastKind kind, {String? message}) =>
       CreatorToast(kind: kind, serial: ++_serial, message: message);
 

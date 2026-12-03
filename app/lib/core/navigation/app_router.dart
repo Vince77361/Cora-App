@@ -474,8 +474,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // 협업 원칙(09). 프로필 설정이 끝나면 제자리에서 이어지고, 앱 안에서 `push`로 열면 밀려 들어온다.
       GoRoute(
         path: AppRoutes.creatorPrinciples,
-        pageBuilder: (context, state) =>
-            _entryPage(state, const PrinciplesPage()),
+        pageBuilder: (context, state) => _entryPage(
+          state,
+          PrinciplesPage(stacked: state.extra == AppRoutes.stacked),
+        ),
       ),
       GoRoute(
         path: '/creator/stores/:id',

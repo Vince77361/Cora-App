@@ -113,8 +113,14 @@ class _CreatorDiscoveryPageState extends ConsumerState<CreatorDiscoveryPage> {
     }
   }
 
-  void _openPrinciples() =>
-      context.push(AppRoutes.creatorPrinciples, extra: AppRoutes.stacked);
+  // 09는 이 화면 위에 밀려 열리고, 저장하면 `true`를 돌려준다. 그때만 띠를 다시 맞춘다.
+  Future<void> _openPrinciples() async {
+    final saved = await context.push<bool>(
+      AppRoutes.creatorPrinciples,
+      extra: AppRoutes.stacked,
+    );
+    if (saved == true && mounted) await _vm.refreshPrinciples();
+  }
 
   Widget _toast(CreatorToast toast) {
     void dismiss() => _vm.dismissToast(toast.serial);

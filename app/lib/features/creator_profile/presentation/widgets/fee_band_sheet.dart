@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/navigation/cora_transitions.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_text_styles.dart';
+import '../../../../core/ui/cora_icon_painters.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../principles/domain/principles.dart';
 import '../edit_profile_text.dart';
@@ -102,7 +103,7 @@ class _BandRow extends StatelessWidget {
                 if (selected)
                   CustomPaint(
                     size: const Size.square(18),
-                    painter: _CheckPainter(c.text),
+                    painter: CoraCheckPainter(c.text),
                   ),
               ],
             ),
@@ -111,32 +112,4 @@ class _BandRow extends StatelessWidget {
       ),
     );
   }
-}
-
-/// 체크 표시(viewBox 24, 두께 2.4, 둥근 끝). 활동 지역 시트의 것과 같다.
-class _CheckPainter extends CustomPainter {
-  const _CheckPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final k = size.width / 24;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4 * k
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    canvas.drawPath(
-      Path()
-        ..moveTo(5 * k, 12 * k)
-        ..relativeLineTo(5 * k, 5 * k)
-        ..relativeLineTo(9 * k, -10 * k),
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_CheckPainter old) => old.color != color;
 }

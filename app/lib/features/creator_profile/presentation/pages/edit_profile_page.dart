@@ -13,6 +13,7 @@ import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/time/clock.dart';
 import '../../../../core/time/kst.dart';
 import '../../../../core/ui/cora_field_box.dart';
+import '../../../../core/ui/cora_icon_painters.dart';
 import '../../../../core/ui/cora_network_photo.dart';
 import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_pressable.dart';
@@ -377,7 +378,7 @@ class _Avatar extends StatelessWidget {
                       child: Center(
                         child: CustomPaint(
                           size: const Size.square(18),
-                          painter: _CameraPainter(c.text),
+                          painter: CoraCameraPainter(c.text),
                         ),
                       ),
                     ),
@@ -548,36 +549,4 @@ class _ValueBox extends StatelessWidget {
       ),
     );
   }
-}
-
-/// 캔버스의 카메라 아이콘: viewBox 24, 두께 2, `M4 8h3l2-3h6l2 3h3v11H4z`와 중심 (12,13) 반지름 3.5 원.
-class _CameraPainter extends CustomPainter {
-  const _CameraPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final k = size.width / 24;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2 * k
-      ..strokeJoin = StrokeJoin.round;
-    final body = Path()
-      ..moveTo(4 * k, 8 * k)
-      ..relativeLineTo(3 * k, 0)
-      ..relativeLineTo(2 * k, -3 * k)
-      ..relativeLineTo(6 * k, 0)
-      ..relativeLineTo(2 * k, 3 * k)
-      ..relativeLineTo(3 * k, 0)
-      ..lineTo(23 * k, 19 * k)
-      ..lineTo(4 * k, 19 * k)
-      ..close();
-    canvas.drawPath(body, paint);
-    canvas.drawCircle(Offset(12 * k, 13 * k), 3.5 * k, paint);
-  }
-
-  @override
-  bool shouldRepaint(_CameraPainter old) => old.color != color;
 }

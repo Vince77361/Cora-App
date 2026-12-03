@@ -17,13 +17,19 @@ import '../../support/load_app_fonts.dart';
 import '../../support/pump_cora_app.dart';
 import 'fake_principles_repository.dart';
 
-/// 09를 `/creator/principles`에 올리고, `/creator`는 갔는지만 보이는 빈 화면으로 둔다.
+/// [stacked] 시험에서 앱 안에서 `push`로 연 09가 닫힐 때의 값. async 함수가 Future를 돌려주면 그 끝까지 기다리게 되므로
+/// 값을 돌려주지 않고 여기에 둔다.
+Future<Object?>? _closed;
+
+/// 09를 `/creator/principles`에 올리고, `/creator`는 갔는지만 보이는 빈 화면으로 둔다. [stacked]이면 `/creator`
+/// 위에 `extra: stacked`로 밀어 올린다(협업 원칙을 부른 화면 위에 열린 모양).
 Future<GoRouter> _pump(
   WidgetTester tester, {
   FakePrinciplesRepository? repo,
   ThemeData? theme,
   TextScaler? textScaler,
   bool canvasSize = true,
+  bool stacked = false,
 }) async {
   if (canvasSize) {
     useCanvasPhone(tester);
@@ -31,11 +37,12 @@ Future<GoRouter> _pump(
     usePhone(tester);
   }
   final router = GoRouter(
-    initialLocation: AppRoutes.creatorPrinciples,
+    initialLocation: stacked ? AppRoutes.creator : AppRoutes.creatorPrinciples,
     routes: [
       GoRoute(
         path: AppRoutes.creatorPrinciples,
-        builder: (context, state) => const PrinciplesPage(),
+        builder: (context, state) =>
+            PrinciplesPage(stacked: state.extra == AppRoutes.stacked),
       ),
       GoRoute(
         path: AppRoutes.creator,
@@ -62,6 +69,13 @@ Future<GoRouter> _pump(
     ),
   );
   await tester.pumpAndSettle();
+  if (stacked) {
+    _closed = router.push<Object?>(
+      AppRoutes.creatorPrinciples,
+      extra: AppRoutes.stacked,
+    );
+    await tester.pumpAndSettle();
+  }
   return router;
 }
 
@@ -459,6 +473,84 @@ void main() {
 
     expect(router.state.uri.path, AppRoutes.creator);
     expect(repo.saveCalls, 0);
+  });
+
+  group('opened on top of another screen', () {
+    testWidgets('saving goes back to the opener and says it saved', (
+      tester,
+    ) async {
+      final repo = FakePrinciplesRepository();
+      final router = await _pump(tester, repo: repo, stacked: true);
+      expect(router.state.uri.path, AppRoutes.creatorPrinciples);
+      await _answerAll(tester);
+
+      await tester.tap(find.text('저장하고 가게 보기'));
+      await tester.pumpAndSettle();
+
+      expect(repo.saveCalls, 1);
+      expect(router.state.uri.path, AppRoutes.creator);
+      expect(find.text('home'), findsOneWidget);
+      expect(await _closed, isTrue);
+    });
+
+    testWidgets('later goes back to the opener without saving', (tester) async {
+      final repo = FakePrinciplesRepository();
+      final router = await _pump(tester, repo: repo, stacked: true);
+      await _tapOption(tester, '맛집·카페');
+
+      await tester.tap(find.byKey(PrinciplesPage.laterKey));
+      await tester.pumpAndSettle();
+
+      expect(router.state.uri.path, AppRoutes.creator);
+      expect(repo.saveCalls, 0);
+      expect(await _closed, isNot(true));
+    });
+
+    testWidgets('the back arrow on the first question is enabled and leaves', (
+      tester,
+    ) async {
+      final router = await _pump(tester, stacked: true);
+      final back = tester.widget<Opacity>(
+        find.descendant(
+          of: find.bySemanticsLabel('이전 질문'),
+          matching: find.byType(Opacity),
+        ),
+      );
+      expect(back.opacity, 1);
+
+      await tester.tap(find.bySemanticsLabel('이전 질문'));
+      await tester.pumpAndSettle();
+
+      expect(router.state.uri.path, AppRoutes.creator);
+      expect(await _closed, isNot(true));
+    });
+
+    testWidgets('the back arrow still steps back after the first question', (
+      tester,
+    ) async {
+      final router = await _pump(tester, stacked: true);
+      await _tapOption(tester, '맛집·카페');
+      await _next(tester);
+      expect(find.text('2 / 7 단계'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('이전 질문'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 / 7 단계'), findsOneWidget);
+      expect(router.state.uri.path, AppRoutes.creatorPrinciples);
+    });
+
+    testWidgets('a failed save stays on the page', (tester) async {
+      final repo = FakePrinciplesRepository()..failSave = true;
+      final router = await _pump(tester, repo: repo, stacked: true);
+      await _answerAll(tester);
+
+      await tester.tap(find.text('저장하고 가게 보기'));
+      await tester.pumpAndSettle();
+
+      expect(router.state.uri.path, AppRoutes.creatorPrinciples);
+      expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    });
   });
 
   testWidgets('loads saved principles for editing', (tester) async {

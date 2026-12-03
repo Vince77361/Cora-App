@@ -774,6 +774,43 @@ void main() {
       expect(opened, ['/creator/principles']);
     });
 
+    testWidgets(
+      'keeps the deck and the banner when 09 is left without saving',
+      (tester) async {
+        await _pump(tester, _stores(), principles: FakePrinciplesRepository());
+        await tester.tap(find.text('정하기'));
+        await tester.pumpAndSettle();
+
+        // 09가 `나중에`나 뒤로 가기로 값 없이 닫힌다.
+        GoRouter.of(
+          tester.element(find.text('opened /creator/principles')),
+        ).pop();
+        await tester.pumpAndSettle();
+
+        expect(find.text('협업 원칙을 정하면 나와 맞는 가게를 추천해 드려요.'), findsOneWidget);
+        expect(find.text('한그릇 라멘'), findsOneWidget);
+      },
+    );
+
+    testWidgets('hides the banner after 09 saved the principles', (
+      tester,
+    ) async {
+      final principles = FakePrinciplesRepository();
+      await _pump(tester, _stores(), principles: principles);
+      await tester.tap(find.text('정하기'));
+      await tester.pumpAndSettle();
+
+      // 09에서 원칙을 저장하고 돌아온다(저장하면 `true`를 돌려준다).
+      principles.principles = defaultPrinciples;
+      GoRouter.of(
+        tester.element(find.text('opened /creator/principles')),
+      ).pop(true);
+      await tester.pumpAndSettle();
+
+      expect(find.text('협업 원칙을 정하면 나와 맞는 가게를 추천해 드려요.'), findsNothing);
+      expect(find.text('한그릇 라멘'), findsOneWidget);
+    });
+
     testWidgets('is hidden once principles are set', (tester) async {
       await _pump(tester, _stores());
 

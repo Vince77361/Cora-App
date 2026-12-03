@@ -12,6 +12,7 @@ import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shadows.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
+import '../../../../core/ui/cora_icon_painters.dart';
 import '../../../../core/ui/cora_network_photo.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
@@ -758,7 +759,7 @@ class _SidoRow extends StatelessWidget {
                 if (selected)
                   CustomPaint(
                     size: const Size.square(18),
-                    painter: _CheckPainter(c.text),
+                    painter: CoraCheckPainter(c.text),
                   ),
               ],
             ),
@@ -830,7 +831,7 @@ class _PhotoPicker extends StatelessWidget {
                         child: Center(
                           child: CustomPaint(
                             size: const Size.square(18),
-                            painter: _CameraPainter(c.text),
+                            painter: CoraCameraPainter(c.text),
                           ),
                         ),
                       ),
@@ -870,38 +871,6 @@ class _PhotoPicker extends StatelessWidget {
       ],
     );
   }
-}
-
-/// 캔버스의 카메라 아이콘: viewBox 24, 두께 2, `M4 8h3l2-3h6l2 3h3v11H4z`와 중심 (12,13) 반지름 3.5 원.
-class _CameraPainter extends CustomPainter {
-  const _CameraPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final k = size.width / 24;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2 * k
-      ..strokeJoin = StrokeJoin.round;
-    final body = Path()
-      ..moveTo(4 * k, 8 * k)
-      ..relativeLineTo(3 * k, 0)
-      ..relativeLineTo(2 * k, -3 * k)
-      ..relativeLineTo(6 * k, 0)
-      ..relativeLineTo(2 * k, 3 * k)
-      ..relativeLineTo(3 * k, 0)
-      ..lineTo(23 * k, 19 * k)
-      ..lineTo(4 * k, 19 * k)
-      ..close();
-    canvas.drawPath(body, paint);
-    canvas.drawCircle(Offset(12 * k, 13 * k), 3.5 * k, paint);
-  }
-
-  @override
-  bool shouldRepaint(_CameraPainter old) => old.color != color;
 }
 
 class _ChevronRightPainter extends CustomPainter {
@@ -956,32 +925,4 @@ class _ChevronDownPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ChevronDownPainter old) => old.color != color;
-}
-
-/// 캔버스의 체크 아이콘 경로 `M5 12l5 5 9-10`(viewBox 24).
-class _CheckPainter extends CustomPainter {
-  const _CheckPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final k = size.width / 24;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4 * k
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    canvas.drawPath(
-      Path()
-        ..moveTo(5 * k, 12 * k)
-        ..relativeLineTo(5 * k, 5 * k)
-        ..relativeLineTo(9 * k, -10 * k),
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_CheckPainter old) => old.color != color;
 }

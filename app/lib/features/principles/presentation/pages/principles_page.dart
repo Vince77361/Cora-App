@@ -23,8 +23,14 @@ import '../viewmodels/principles_view_model.dart';
 /// `Principles`·`DarkPrinciples`를 그대로 따른다.
 ///
 /// `나중에`는 저장하지 않고 크리에이터 홈으로 간다. 저장해도 홈으로 간다.
+///
+/// 앱 안의 다른 화면(발견의 띠, 프로필 수정)이 `push`로 열면 [stacked]이다. 그때는 `나중에`와 저장이 홈이 아니라 연
+/// 화면으로 돌아가고(저장하면 `true`, 아니면 값 없음을 돌려준다), 첫 질문의 뒤로 가기도 켜져 연 화면으로 나간다.
 class PrinciplesPage extends ConsumerWidget {
-  const PrinciplesPage({super.key});
+  const PrinciplesPage({super.key, this.stacked = false});
+
+  /// 다른 화면 위에 밀려 들어와 열렸다. 프로필 설정을 마치고 이어지는 처음 길(false)과 다르다.
+  final bool stacked;
 
   static const title = '나의 협업 원칙';
   static const later = '나중에';
@@ -56,11 +62,27 @@ class PrinciplesPage extends ConsumerWidget {
   static String stepLabel(int step) =>
       '$step / ${PrinciplesState.questionCount} 단계';
 
-  void _leave(BuildContext context) => context.go(AppRoutes.creator);
+  // 밀려 들어온 화면은 연 화면으로 돌아간다. 처음 길(프로필 설정 뒤)은 쌓인 화면이 없어 홈으로 간다.
+  void _leave(BuildContext context, {bool saved = false}) {
+    if (stacked && context.canPop()) {
+      context.pop(saved);
+    } else {
+      context.go(AppRoutes.creator);
+    }
+  }
 
   Future<void> _save(BuildContext context, WidgetRef ref) async {
     final saved = await ref.read(principlesViewModelProvider.notifier).save();
-    if (saved && context.mounted) _leave(context);
+    if (saved && context.mounted) _leave(context, saved: true);
+  }
+
+  // 첫 질문에서는 이전이 없다. 밀려 들어왔을 때만 뒤로 가기가 연 화면으로 나간다.
+  void _back(BuildContext context, PrinciplesViewModel vm, int? step) {
+    if (stacked && (step ?? 0) == 0) {
+      _leave(context);
+    } else {
+      vm.back();
+    }
   }
 
   @override
@@ -76,8 +98,8 @@ class PrinciplesPage extends ConsumerWidget {
         child: Column(
           children: [
             _Header(
-              backDimmed: (state?.step ?? 0) == 0,
-              onBack: vm.back,
+              backDimmed: !stacked && (state?.step ?? 0) == 0,
+              onBack: () => _back(context, vm, state?.step),
               onLater: () => _leave(context),
             ),
             const SizedBox(height: 12),

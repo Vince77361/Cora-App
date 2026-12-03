@@ -10,6 +10,7 @@ import 'package:cora/core/ui/cora_primary_button.dart';
 import 'package:cora/features/creator_profile/domain/creator_profile.dart';
 import 'package:cora/features/creator_profile/presentation/pages/edit_profile_page.dart';
 import 'package:cora/features/principles/domain/principles.dart';
+import 'package:cora/features/principles/presentation/pages/principles_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -305,7 +306,8 @@ void main() {
         principleTags: const ['패션', '솔직후기'],
         feeBand: FeeBand.w500kPlus,
       );
-      routerOf(tester).pop();
+      // 원칙 화면의 `나중에`가 E6으로 돌아온다(홈으로 가지 않는다).
+      await tester.tap(find.byKey(PrinciplesPage.laterKey));
       await tester.pumpAndSettle();
 
       expect(topPath(tester), AppRoutes.creatorProfileEditor);
@@ -321,6 +323,18 @@ void main() {
       expect(patch.feeBand, isNull);
     },
   );
+
+  testWidgets('comes back from principles with the back arrow', (tester) async {
+    await _open(tester);
+
+    await tester.tap(find.text('#얼굴출연없음'));
+    await tester.pumpAndSettle();
+    expect(topPath(tester), AppRoutes.creatorPrinciples);
+    await tester.tap(find.bySemanticsLabel('이전 질문'));
+    await tester.pumpAndSettle();
+
+    expect(topPath(tester), AppRoutes.creatorProfileEditor);
+  });
 
   testWidgets('opens principles when the fee is tapped without principles', (
     tester,
