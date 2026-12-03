@@ -54,6 +54,17 @@ abstract final class CoraMotion {
   /// 카드 넘기기: 맨 위 카드 뒤에 보이는 다음 카드의 크기. 앞 카드가 나가면 1이 된다.
   static const swipeBehindScale = 0.96;
 
+  /// 릴스 넘기기: 손을 뗀 뒤 다음 칸(또는 제자리)에 닿는 시간과 곡선. 모션 갤러리의 릴스 견본에서 소유자가 확인한다
+  /// (포트폴리오·릴스 계획 Task 7 Step 5, R20: 값은 작성자의 제안이다).
+  static const reelSettleDuration = Duration(milliseconds: 280);
+  static const Curve reelSettleCurve = Curves.easeOutCubic;
+
+  /// 릴스 넘기기: 이만큼(화면 높이 비율) 끌고 놓으면 다음 칸으로 간다. 모자라면 제자리로 돌아간다.
+  static const reelAdvanceFraction = 0.2;
+
+  /// 릴스 넘기기: 놓을 때 이 속도(논리 픽셀/초)를 넘으면 끈 거리와 상관없이 그 방향의 칸으로 간다.
+  static const reelFlingVelocity = 700.0;
+
   /// 기기에서 '동작 줄이기'를 켰는지.
   static bool reduceMotion(BuildContext context) =>
       MediaQuery.maybeDisableAnimationsOf(context) ?? false;

@@ -81,6 +81,8 @@ import 'features/proposals/data/api_proposal_repository.dart';
 import 'features/proposals/domain/counter_proposal_repository.dart';
 import 'features/proposals/domain/proposal_repository.dart';
 import 'features/store_browse/data/api_store_browse_repository.dart';
+import 'features/reels/data/video_player_reel_player.dart';
+import 'features/reels/domain/reel_player.dart';
 import 'features/retrospective/data/api_retrospective_repository.dart';
 import 'features/retrospective/domain/retrospective_repository.dart';
 import 'features/store_browse/domain/store_browse_repository.dart';
@@ -280,6 +282,9 @@ Future<void> main() async {
             uploads: api.UploadsApi(ref.watch(apiClientProvider)),
             httpClient: ref.watch(httpClientProvider),
           ),
+        ),
+        reelPlayerFactoryProvider.overrideWithValue(
+          const VideoPlayerReelPlayerFactory(),
         ),
       ],
       child: const CoraApp(),
