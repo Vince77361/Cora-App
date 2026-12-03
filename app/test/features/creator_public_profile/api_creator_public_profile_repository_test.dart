@@ -22,6 +22,10 @@ Map<String, Object?> _post(int position) => {
   'instagramMediaId': null,
   'position': position,
   'hidden': false,
+  // 영상 게시물 칸(P2): 사진 게시물은 영상 주소·길이가 null이고 신고로 숨겨지지 않았다.
+  'videoUrl': null,
+  'durationSec': null,
+  'underReview': false,
 };
 
 Map<String, Object?> _body({bool nationwide = false}) => {

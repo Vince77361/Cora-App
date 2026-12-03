@@ -149,6 +149,9 @@ void main() {
             'instagramMediaId': null,
             'sourceUrl': 'https://blog.naver.com/min_daily/102',
             'photoUrl': 'https://photos.test/featured-posts/user-1/a.png',
+            // 초안 모델은 영상 칸을 늘 담는다(블로그는 사진이라 null).
+            'videoPath': null,
+            'durationSec': null,
           },
         ],
         'failed': [

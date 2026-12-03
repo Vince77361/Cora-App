@@ -33,6 +33,9 @@ Map<String, Object?> _model(
   'hidden': hidden,
   // 본인 목록 응답(MyFeaturedPostModel)은 글 주소 칸을 늘 담는다(블로그가 아니면 null).
   'sourceUrl': null,
+  'videoUrl': null,
+  'durationSec': null,
+  'underReview': false,
 };
 
 Map<String, dynamic> _body(http.BaseRequest request) =>
@@ -209,6 +212,8 @@ void main() {
           'thumbnailPath': 'featured-posts/u/t.jpg',
           'sourceUrl': null,
           'photoUrl': 'https://x/t.jpg',
+          'videoPath': 'featured-videos/u/v.mp4',
+          'durationSec': 30,
         },
       ]);
 

@@ -27,6 +27,9 @@ Map<String, Object?> _post(int position) => {
   'caption': '한 줄 $position',
   'instagramMediaId': null,
   'hidden': false,
+  'videoUrl': null,
+  'durationSec': null,
+  'underReview': false,
 };
 
 void main() {

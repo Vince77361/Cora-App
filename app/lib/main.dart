@@ -6,6 +6,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'core/config/app_config.dart';
 import 'core/config/app_config_provider.dart';
+import 'core/media/media_preparer.dart';
+import 'core/media/native_media_preparer.dart';
+import 'core/media/video_uploader.dart';
 import 'core/network/api_client_provider.dart';
 import 'core/network/photo_uploader.dart';
 import 'core/network/timeout_http_client.dart';
@@ -264,6 +267,16 @@ Future<void> main() async {
         }),
         photoUploaderProvider.overrideWith(
           (ref) => ApiPhotoUploader(
+            uploads: api.UploadsApi(ref.watch(apiClientProvider)),
+            httpClient: ref.watch(httpClientProvider),
+          ),
+        ),
+        // 대표 게시물 사진첩 영상: 기기 내장 인코더로 줄이고, 서버가 준 이어 올리기 주소로 올린다.
+        mediaPreparerProvider.overrideWithValue(
+          NativeMediaPreparer(LightCompressorToolkit()),
+        ),
+        featuredVideoUploaderProvider.overrideWith(
+          (ref) => ApiFeaturedVideoUploader(
             uploads: api.UploadsApi(ref.watch(apiClientProvider)),
             httpClient: ref.watch(httpClientProvider),
           ),
