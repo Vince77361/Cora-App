@@ -317,3 +317,57 @@ describe('StoresRepository.saveNaverDraft', () => {
     expect(manual?.naverFilledFields).toEqual([]);
   });
 });
+
+describe('StoresRepository.fillEmptyLocation', () => {
+  const fill = {
+    address: '서울특별시 성동구 성수이로 100 (성수동2가)',
+    coordinates: { latitude: 37.5446, longitude: 127.0557 },
+    placePhone: '0212345678',
+  };
+
+  it('fills address, coordinates and phone when all are empty', async () => {
+    const store = await prisma.store.create({ data: { ownerId: OWNER_A } });
+    const filled = await repo.fillEmptyLocation(store.id, fill);
+    expect(filled).toMatchObject({
+      address: fill.address,
+      latitude: 37.5446,
+      longitude: 127.0557,
+      placePhone: '0212345678',
+      // 네이버 검색으로 채운 값이 아니므로 키와 표시는 비어 있다.
+      naverPlaceKey: null,
+      naverFilledFields: [],
+    });
+  });
+
+  it('never overwrites a column that already has a value', async () => {
+    const store = await prisma.store.create({
+      data: {
+        ownerId: OWNER_A,
+        address: '사장님 주소',
+        latitude: 37.1,
+        longitude: 127.1,
+        placePhone: '0298765432',
+      },
+    });
+    const filled = await repo.fillEmptyLocation(store.id, fill);
+    expect(filled).toMatchObject({
+      address: '사장님 주소',
+      latitude: 37.1,
+      longitude: 127.1,
+      placePhone: '0298765432',
+    });
+  });
+
+  it('fills each column on its own and keeps a half-filled coordinate pair as it is', async () => {
+    const store = await prisma.store.create({
+      data: { ownerId: OWNER_A, address: '사장님 주소', latitude: 37.1 },
+    });
+    const filled = await repo.fillEmptyLocation(store.id, fill);
+    expect(filled).toMatchObject({
+      address: '사장님 주소',
+      latitude: 37.1,
+      longitude: null,
+      placePhone: '0212345678',
+    });
+  });
+});

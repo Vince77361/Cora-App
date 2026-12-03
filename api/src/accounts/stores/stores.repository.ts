@@ -403,6 +403,42 @@ export class StoresRepository {
     });
   }
 
+  // 비어 있는 칸만 채운다(Ruling P18). 칸마다 "그 칸이 null일 때만"을 갱신 문장 안에 두어, 읽은 뒤 사장님이 값을 넣어도 덮어쓰지 않는다.
+  // 좌표는 위도·경도가 한 쌍이라 둘 다 비어 있을 때만 함께 채운다(반쪽 좌표는 틀린 위치다).
+  fillEmptyLocation(
+    storeId: string,
+    fill: {
+      address?: string;
+      coordinates?: { latitude: number; longitude: number };
+      placePhone?: string;
+    },
+  ): Promise<StoreWithLinks> {
+    return this.prisma.$transaction(async (tx) => {
+      if (fill.address !== undefined) {
+        await tx.store.updateMany({
+          where: { id: storeId, address: null },
+          data: { address: fill.address },
+        });
+      }
+      if (fill.coordinates !== undefined) {
+        await tx.store.updateMany({
+          where: { id: storeId, latitude: null, longitude: null },
+          data: fill.coordinates,
+        });
+      }
+      if (fill.placePhone !== undefined) {
+        await tx.store.updateMany({
+          where: { id: storeId, placePhone: null },
+          data: { placePhone: fill.placePhone },
+        });
+      }
+      return tx.store.findUniqueOrThrow({
+        where: { id: storeId },
+        include: WITH_LINKS,
+      });
+    });
+  }
+
   setOnboardingStep(
     storeId: string,
     step: StoreOnboardingStep,

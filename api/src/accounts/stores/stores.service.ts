@@ -185,11 +185,12 @@ export class StoresService {
       this.clock.now(),
     );
     if (!saved) throw this.alreadyPublished();
-    const store = await this.ensureSlug(saved);
+    // 지도 링크 장소로 빈 위치 칸이 채워질 수 있어 연결 뒤의 가게를 응답에 쓴다.
+    const linked = await this.linkPlaces(userId, await this.ensureSlug(saved));
     return {
-      store: this.toMyStore(store),
+      store: this.toMyStore(linked.store),
       analysisFailed: result === null,
-      placeLinkCard: await this.linkPlaces(userId, store),
+      placeLinkCard: linked.card,
     };
   }
 
@@ -297,6 +298,12 @@ export class StoresService {
       this.clock.now(),
     );
     if (!saved) throw this.alreadyPublished();
+    // 링크를 검색 주소 하나로 통째로 바꿨으니 A2에서 잇던 예전 지도 링크 연결은 해제한다(없는 링크로 계속 붙지 않게).
+    try {
+      await this.placeLinks.setOwnerMapLink(saved.id, userId, null);
+    } catch (error) {
+      this.skipPlaceLink('map_link', saved.id, error);
+    }
     return this.toMyStore(await this.ensureSlug(saved));
   }
 
@@ -731,24 +738,76 @@ export class StoresService {
   }
 
   // A2 저장 뒤 가게 연결을 잇는다(설계 4.1, 4.3). 연결은 덤이라 어떤 실패도 분석 결과를 막지 않는다.
-  // 지도 링크와 후기 글은 서로 막지 않도록 따로 감싼다. 로그에는 분류와 가게 id만 남긴다(주소·글 주소 금지).
+  // 지도 링크, 지도 링크 장소로 위치 채우기, 후기 글은 서로 막지 않도록 따로 감싼다. 로그에는 분류와 가게 id만 남긴다(주소·글 주소 금지).
   private async linkPlaces(
     userId: string,
-    store: StoreWithLinks,
-  ): Promise<PlaceLinkCardModel | null> {
+    saved: StoreWithLinks,
+  ): Promise<{ store: StoreWithLinks; card: PlaceLinkCardModel | null }> {
     const urlOf = (kind: SourceLinkKind): string | null =>
-      store.sourceLinks.find((link) => link.kind === kind)?.url ?? null;
+      saved.sourceLinks.find((link) => link.kind === kind)?.url ?? null;
+    const mapUrl = urlOf('NAVER_MAP');
 
     try {
-      const mapUrl = urlOf('NAVER_MAP');
       // 링크를 빼면 예전 OWNER_LINK 줄을 해제한다. 꼴이 다른 링크(검색 주소 등)는 ID가 없어 같은 결과다.
       const placeId =
         mapUrl === null ? null : await this.postRefs.naverPlaceIdOf(mapUrl);
-      await this.placeLinks.setOwnerMapLink(store.id, userId, placeId);
+      await this.placeLinks.setOwnerMapLink(saved.id, userId, placeId);
     } catch (error) {
-      this.skipPlaceLink('map_link', store.id, error);
+      this.skipPlaceLink('map_link', saved.id, error);
     }
 
+    // 후기 글 판정의 앵커가 채운 값으로 만들어지도록 먼저 채운다.
+    const store =
+      mapUrl === null ? saved : await this.fillLocationFromMap(saved, mapUrl);
+    return { store, card: await this.matchReviewPost(store, urlOf) };
+  }
+
+  // 지도 링크가 가리키는 장소의 주소·좌표·전화로 가게의 빈 칸만 채운다(Ruling P18). 사장님이 넣은 값은 덮지 않는다.
+  // 네이버 검색으로 채운 값이 아니므로 naverFilledFields·naverPlaceKey는 건드리지 않는다.
+  private async fillLocationFromMap(
+    store: StoreWithLinks,
+    mapUrl: string,
+  ): Promise<StoreWithLinks> {
+    const needAddress = store.address === null;
+    const needCoordinates = store.latitude === null && store.longitude === null;
+    const needPhone = store.placePhone === null;
+    if (!needAddress && !needCoordinates && !needPhone) return store;
+    try {
+      const place = await this.postRefs.placeOf(mapUrl);
+      if (!place) return store;
+      const address = needAddress
+        ? (blankToNull(place.roadAddress)?.slice(0, 100).trimEnd() ?? null)
+        : null;
+      const hasCoordinates =
+        needCoordinates &&
+        place.latitude !== null &&
+        place.longitude !== null &&
+        Number.isFinite(place.latitude) &&
+        Number.isFinite(place.longitude);
+      const phone = needPhone ? phoneDigits(place.phone) : null;
+      if (address === null && !hasCoordinates && phone === null) return store;
+      return await this.stores.fillEmptyLocation(store.id, {
+        ...(address !== null ? { address } : {}),
+        ...(hasCoordinates
+          ? {
+              coordinates: {
+                latitude: place.latitude as number,
+                longitude: place.longitude as number,
+              },
+            }
+          : {}),
+        ...(phone !== null ? { placePhone: phone } : {}),
+      });
+    } catch (error) {
+      this.skipPlaceLink('map_place', store.id, error);
+      return store;
+    }
+  }
+
+  private async matchReviewPost(
+    store: StoreWithLinks,
+    urlOf: (kind: SourceLinkKind) => string | null,
+  ): Promise<PlaceLinkCardModel | null> {
     const postUrl = urlOf('REVIEW_POST');
     if (postUrl === null || !store.name) return null;
     try {

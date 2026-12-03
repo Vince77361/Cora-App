@@ -173,6 +173,28 @@ class FakeStoresRepository extends StoresRepository {
     return Promise.resolve(Object.assign(this.byId(storeId), data));
   }
 
+  // 실제 저장소는 칸마다 "null일 때만" 갱신한다. 여기서도 같은 규칙을 흉내 낸다(DB 시험이 진짜를 본다).
+  fillEmptyLocation(
+    storeId: string,
+    fill: {
+      address?: string;
+      coordinates?: { latitude: number; longitude: number };
+      placePhone?: string;
+    },
+  ): Promise<StoreWithLinks> {
+    const store = this.byId(storeId);
+    if (fill.address !== undefined) store.address ??= fill.address;
+    if (
+      fill.coordinates !== undefined &&
+      store.latitude === null &&
+      store.longitude === null
+    ) {
+      Object.assign(store, fill.coordinates);
+    }
+    if (fill.placePhone !== undefined) store.placePhone ??= fill.placePhone;
+    return Promise.resolve(store);
+  }
+
   setTrialInfo(
     storeId: string,
     info: { monthlyFee: number; endsOn: Date; postCount: number },
@@ -417,12 +439,22 @@ class FakePostPlaceRefPort extends PostPlaceRefPort {
   placeId: string | null = '1';
   extractFails: Error | null = null;
   placeIdFails: Error | null = null;
+  placeCalls: string[] = [];
+  place: PlaceRef | null = null;
+  placeFails: Error | null = null;
 
   extract(post: PostToRead): Promise<PlaceRef[]> {
     this.extracted.push(post);
     return this.extractFails
       ? Promise.reject(this.extractFails)
       : Promise.resolve(this.refs);
+  }
+
+  placeOf(mapLink: string): Promise<PlaceRef | null> {
+    this.placeCalls.push(mapLink);
+    return this.placeFails
+      ? Promise.reject(this.placeFails)
+      : Promise.resolve(this.place);
   }
 
   naverPlaceIdOf(mapLink: string): Promise<string | null> {
@@ -735,6 +767,126 @@ describe('StoresService', () => {
         ...LINKS,
         { kind: 'REVIEW_POST', url },
       ];
+
+      describe('filling the location from the map link place', () => {
+        const SEONGSU: PlaceRef = {
+          source: 'NAVER_PLACE',
+          externalId: '1000000001',
+          name: '한그릇 라멘 성수점',
+          roadAddress: '서울특별시 성동구 성수이로 100 (성수동2가)',
+          latitude: 37.5446,
+          longitude: 127.0557,
+          phone: '02-1234-5678',
+          mentionedHandles: [],
+        };
+
+        it('fills the empty address, coordinates and phone and builds the anchor from them', async () => {
+          postRefs.place = SEONGSU;
+          const { store } = await service.analyze(OWNER, withPost());
+          expect(postRefs.placeCalls).toEqual([MAP]);
+          expect(store.address).toBe(
+            '서울특별시 성동구 성수이로 100 (성수동2가)',
+          );
+          expect(repo.stores[0]).toMatchObject({
+            latitude: 37.5446,
+            longitude: 127.0557,
+            placePhone: '0212345678',
+            // 네이버 검색으로 채운 값이 아니므로 표시와 키는 그대로다.
+            naverPlaceKey: null,
+            naverFilledFields: [],
+          });
+          expect(placeLinks.matchCalls[0].anchor).toMatchObject({
+            roadAddress: '서울특별시 성동구 성수이로 100 (성수동2가)',
+            latitude: 37.5446,
+            longitude: 127.0557,
+            phone: '0212345678',
+          });
+          // 전화는 응답에 내지 않는다.
+          expect(JSON.stringify(store)).not.toContain('0212345678');
+        });
+
+        it('fills only the columns that are still empty and keeps what the owner put in', async () => {
+          postRefs.place = SEONGSU;
+          const original = repo.replaceDraft.bind(repo);
+          // 저장 직후 사장님이 주소를 넣어 둔 상태를 만든다.
+          jest
+            .spyOn(repo, 'replaceDraft')
+            .mockImplementationOnce(async (...a) => {
+              const saved = await original(...a);
+              if (saved)
+                Object.assign(saved, { address: '사장님이 넣은 주소' });
+              return saved;
+            });
+          const { store } = await service.analyze(OWNER, LINKS);
+          expect(store.address).toBe('사장님이 넣은 주소');
+          expect(repo.stores[0]).toMatchObject({
+            latitude: 37.5446,
+            placePhone: '0212345678',
+          });
+        });
+
+        it('does not call the map place reader when every location column is filled', async () => {
+          postRefs.place = SEONGSU;
+          const original = repo.replaceDraft.bind(repo);
+          jest
+            .spyOn(repo, 'replaceDraft')
+            .mockImplementationOnce(async (...a) => {
+              const saved = await original(...a);
+              if (saved) {
+                Object.assign(saved, {
+                  address: '사장님 주소',
+                  latitude: 37.1,
+                  longitude: 127.1,
+                  placePhone: '0298765432',
+                });
+              }
+              return saved;
+            });
+          await service.analyze(OWNER, LINKS);
+          expect(postRefs.placeCalls).toEqual([]);
+          expect(repo.stores[0].latitude).toBe(37.1);
+        });
+
+        it('leaves the store as it is when the map link gives no place', async () => {
+          const { store } = await service.analyze(OWNER, LINKS);
+          expect(postRefs.placeCalls).toEqual([MAP]);
+          expect(store.address).toBeNull();
+          expect(repo.stores[0]).toMatchObject({
+            latitude: null,
+            longitude: null,
+            placePhone: null,
+          });
+        });
+
+        it('does not read a place when there is no map link', async () => {
+          await service.analyze(OWNER, [LINKS[1]]);
+          expect(postRefs.placeCalls).toEqual([]);
+        });
+
+        it('keeps the analysis going and still reads the review post when the place cannot be read', async () => {
+          postRefs.placeFails = new PostPlaceRefError('unavailable');
+          const warn = jest
+            .spyOn(Logger.prototype, 'warn')
+            .mockImplementation(() => undefined);
+          placeLinks.matchResult = { result: 'CONFIRM', linkId: CARD.id };
+          placeLinks.card = CARD;
+          const { store, placeLinkCard } = await service.analyze(
+            OWNER,
+            withPost(),
+          );
+          expect(store.name).toBe('한그릇 라멘');
+          expect(store.address).toBeNull();
+          expect(placeLinkCard).toEqual(CARD);
+          // 지도 링크 연결은 이미 이어졌다.
+          expect(placeLinks.ownerCalls).toHaveLength(1);
+          expect(warn).toHaveBeenCalledWith('place_link_skipped', {
+            step: 'map_place',
+            kind: 'unavailable',
+            storeId: store.id,
+          });
+          warn.mockRestore();
+        });
+      });
 
       it('links the naver place id from the A2 map link as an owner link', async () => {
         postRefs.placeId = '1000000001';
@@ -1180,6 +1332,28 @@ describe('StoresService', () => {
       expect(JSON.stringify(await service.getMine(OWNER))).not.toContain(
         '0212345678',
       );
+    });
+
+    it('revokes the owner map link of the earlier A2 save when the store is rebuilt from a search', async () => {
+      const store = await service.createFromNaver(OWNER, input());
+      expect(placeLinks.ownerCalls).toEqual([
+        { storeId: store.id, userId: OWNER, naverPlaceId: null },
+      ]);
+    });
+
+    it('keeps the store when revoking the owner map link fails', async () => {
+      placeLinks.ownerFails = new Error('db down');
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const store = await service.createFromNaver(OWNER, input());
+      expect(store.name).toBe('한그릇 라멘');
+      expect(warn).toHaveBeenCalledWith('place_link_skipped', {
+        step: 'map_link',
+        kind: 'unexpected_error',
+        storeId: store.id,
+      });
+      warn.mockRestore();
     });
 
     it('keeps no place phone when the naver candidate has none', async () => {

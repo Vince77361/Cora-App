@@ -113,4 +113,33 @@ describe('FakePostPlaceRefAdapter', () => {
     ).toBeNull();
     expect(await adapter.naverPlaceIdOf('https://evil.com/place/1')).toBeNull();
   });
+
+  it('returns the sample place for a map link that carries the sample id', async () => {
+    const expected = {
+      source: 'NAVER_PLACE',
+      externalId: '1000000001',
+      name: '한그릇 라멘 성수점',
+      roadAddress: '서울특별시 성동구 성수이로 100 (성수동2가)',
+      latitude: 37.5446,
+      longitude: 127.0557,
+      phone: '0212345678',
+      mentionedHandles: [],
+    };
+    expect(await adapter.placeOf('https://naver.me/place-auto')).toEqual(
+      expected,
+    );
+    expect(
+      await adapter.placeOf('https://map.naver.com/p/entry/place/1000000001'),
+    ).toEqual(expected);
+  });
+
+  it('reads no place from any other map link', async () => {
+    expect(await adapter.placeOf('https://naver.me/AbCd1234')).toBeNull();
+    expect(
+      await adapter.placeOf('https://map.naver.com/p/entry/place/777'),
+    ).toBeNull();
+    expect(
+      await adapter.placeOf('https://map.naver.com/p/search/라멘'),
+    ).toBeNull();
+  });
 });

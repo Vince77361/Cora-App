@@ -35,4 +35,7 @@ export abstract class PostPlaceRefPort {
   abstract extract(post: PostToRead): Promise<PlaceRef[]>;
   // 네이버 지도 링크(단축 주소 포함)에서 플레이스 ID를 뽑는다. 꼴이 다르면 null.
   abstract naverPlaceIdOf(mapLink: string): Promise<string | null>;
+  // 네이버 지도 링크가 가리키는 장소의 이름·도로명 주소·좌표·전화를 돌려준다(설계 4.1, Ruling P18).
+  // 읽지 못하면 null이고, 가져오다 실패하면 PostPlaceRefError다. 실제 구현은 Task 18.
+  abstract placeOf(mapLink: string): Promise<PlaceRef | null>;
 }

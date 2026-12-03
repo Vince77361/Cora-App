@@ -335,8 +335,8 @@ describe('stores', () => {
       ]);
     });
 
-    it('creates no card for a review post when the saved store has no location evidence', async () => {
-      // A2 저장은 주소·좌표를 비우므로 이름만으로는 확인 카드까지 가지 않는다(설계 6.3).
+    it('creates no card for a review post when the map link gives no place information', async () => {
+      // 지도 링크가 장소 정보를 주지 않으면 A2 저장이 비운 주소·좌표 그대로라 이름만으로는 카드까지 가지 않는다(설계 6.3).
       const res = await analyze([...LINKS, REVIEW('place-confirm-1')]).expect(
         200,
       );
@@ -345,6 +345,61 @@ describe('stores', () => {
       expect(
         (await linksOf(body.store.id)).filter((l) => l.status === 'PENDING'),
       ).toEqual([]);
+    });
+
+    const MAP_PLACE = 'https://naver.me/place-auto';
+    const CONFIRM_POST = 'https://blog.naver.com/coratest/place-confirm1';
+    const withMapPlace = () =>
+      analyze([
+        { kind: 'NAVER_MAP', url: MAP_PLACE },
+        { kind: 'REVIEW_POST', url: CONFIRM_POST },
+      ]).expect(200);
+
+    it('fills the empty location from the map link place and returns a confirm card for the review post', async () => {
+      const res = await withMapPlace();
+      const body = res.body as {
+        store: StoreBody & { address: string | null };
+        placeLinkCard: Record<string, unknown> | null;
+      };
+      expect(body.store.address).toBe(
+        '서울특별시 성동구 성수이로 100 (성수동2가)',
+      );
+      expect(body.placeLinkCard).toEqual({
+        id: expect.any(String) as string,
+        status: 'PENDING',
+        refName: '한그릇라멘 성수',
+        refAddress: null,
+        postUrl: CONFIRM_POST,
+        storeName: '한그릇 라멘',
+      });
+      const row = await prisma.store.findFirstOrThrow({
+        where: { ownerId: USER_A },
+      });
+      expect(row.latitude).toBeCloseTo(37.5446, 4);
+      expect(row.placePhone).toBe('0212345678');
+      // 네이버 검색으로 채운 값이 아니다.
+      expect(row.naverPlaceKey).toBeNull();
+      expect(row.naverFilledFields).toEqual([]);
+      expect(JSON.stringify(res.body)).not.toContain('0212345678');
+      expect(await linksOf(body.store.id)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ method: 'OWNER_LINK', status: 'LINKED' }),
+          expect.objectContaining({
+            method: 'CONFIRM_CARD',
+            status: 'PENDING',
+            evidenceUrl: CONFIRM_POST,
+          }),
+        ]),
+      );
+    });
+
+    it('still asks for a confirmation in a franchise situation because 40m counts as location evidence', async () => {
+      // 이름 핵심이 같은 다른 공개 가게가 있어도 좌표 100m 이하면 카드까지 간다(설계 6.3).
+      await seedStore({ name: '한그릇 라멘' });
+      const body = (await withMapPlace()).body as {
+        placeLinkCard: { status: string } | null;
+      };
+      expect(body.placeLinkCard).toMatchObject({ status: 'PENDING' });
     });
   });
 

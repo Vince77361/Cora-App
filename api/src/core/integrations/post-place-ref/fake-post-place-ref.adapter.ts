@@ -98,4 +98,16 @@ export class FakePostPlaceRefAdapter extends PostPlaceRefPort {
     }
     return Promise.resolve(naverPlaceIdFromUrl(mapLink));
   }
+
+  // 견본 ID(place-auto 꼴 링크)를 주는 링크면 견본 가게를 돌려주고, 그 밖의 링크는 읽지 못한 것으로 null이다.
+  async placeOf(mapLink: string): Promise<PlaceRef | null> {
+    const id = await this.naverPlaceIdOf(mapLink);
+    if (id !== SAMPLE_PLACE_ID) return null;
+    return {
+      source: 'NAVER_PLACE',
+      externalId: id,
+      ...SEONGSU,
+      mentionedHandles: [],
+    };
+  }
 }
