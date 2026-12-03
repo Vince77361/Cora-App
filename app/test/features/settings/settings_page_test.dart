@@ -11,6 +11,7 @@ import 'package:cora/features/settings/presentation/pages/settings_page.dart';
 import 'package:cora/features/settings/presentation/settings_text.dart';
 import 'package:cora/features/store_home/presentation/pages/store_me_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_in_app_browser.dart';
@@ -125,6 +126,59 @@ void main() {
 
     expect(tester.getSize(_row(SettingsRowId.role)).height, 64);
     expect(tester.getSize(_row(SettingsRowId.legal)).height, 64);
+  });
+
+  // 값이 있든 없든 화살표는 줄 오른쪽 끝(안쪽 16)에 붙어야 한다.
+  testWidgets('pins the chevron to the right edge with or without a value', (
+    tester,
+  ) async {
+    await _openCreatorSettings(tester);
+
+    Finder chevronOf(SettingsRowId id) => find.descendant(
+      of: _row(id),
+      matching: find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.size == const Size.square(16),
+      ),
+    );
+    final withValue = tester.getRect(chevronOf(SettingsRowId.phone));
+    final withoutValue = tester.getRect(chevronOf(SettingsRowId.help));
+    final rowRight = tester.getRect(_row(SettingsRowId.phone)).right;
+
+    expect(withValue.right, withoutValue.right);
+    expect(withValue.right, rowRight - 16);
+    // 값 글자는 화살표 바로 왼쪽(간격 10)에 붙는다.
+    final value = find.descendant(
+      of: _row(SettingsRowId.phone),
+      matching: find.text('010-****-0003'),
+    );
+    expect(tester.getRect(value).right, withValue.left - 10);
+  });
+
+  // 제목이 줄 폭을 다 쓰므로 긴 제목도 393 폭에서 한 줄이다.
+  testWidgets('keeps the long advertiser-side title on one line at 393 wide', (
+    tester,
+  ) async {
+    await pumpStoreHome(
+      tester,
+      overrides: [
+        settingsRepositoryProvider.overrideWithValue(
+          FakeSettingsRepository(summary: storeSummary),
+        ),
+      ],
+    );
+    _auth(tester).currentPhone = _phone;
+    tester.view.physicalSize = const Size(393 * 3, 852 * 3);
+    routerOf(tester).push(AppRoutes.settings);
+    await tester.pumpAndSettle();
+
+    final title = find.text('다시 만나고 싶은 크리에이터');
+    expect(title, findsOneWidget);
+    await tester.ensureVisible(title);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(SettingsPage)).width, 393);
+    // 한 줄이면 글자 높이는 줄 높이 하나(15 글자 기준 한 줄)다.
+    final oneLine = tester.renderObject<RenderParagraph>(title);
+    expect(oneLine.size.height, lessThan(oneLine.text.style!.fontSize! * 2));
   });
 
   group('opens each row destination for a creator', () {

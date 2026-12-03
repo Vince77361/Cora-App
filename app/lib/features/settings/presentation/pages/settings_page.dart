@@ -327,14 +327,13 @@ class _RowTile extends StatelessWidget {
                       style: CoraTextStyles.listLabel.copyWith(color: c.text),
                     ),
                   ),
+                  // 값은 제 폭만 차지한다. Flexible로 두면 제목(Expanded)과 남은 폭을 반씩 나눠 가져
+                  // 값과 화살표가 줄 가운데에 뜨고 긴 제목이 두 줄로 접힌다.
                   if (value != null)
-                    Flexible(
-                      child: Text(
-                        value,
-                        textAlign: TextAlign.end,
-                        style: CoraTextStyles.meta.copyWith(
-                          color: c.textSecondary,
-                        ),
+                    Text(
+                      value,
+                      style: CoraTextStyles.meta.copyWith(
+                        color: c.textSecondary,
                       ),
                     ),
                   CustomPaint(
