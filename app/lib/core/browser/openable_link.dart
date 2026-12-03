@@ -28,3 +28,18 @@ const _blogHost = 'm.blog.naver.com';
 
 /// 점이 없어 `.`·`..` 같은 경로 조각도 걸러진다.
 final _blogIdPattern = RegExp(r'^[A-Za-z0-9_-]+$');
+
+/// 약관 문서로 열어도 되는 주소만 통과시킨다: 앱 설정의 `LEGAL_URL`과 `https` 스킴·호스트·포트가 같은 주소다.
+/// 경로와 `#terms`·`#privacy` 같은 조각은 달라도 된다(같은 문서의 부분이거나 같은 곳의 다른 문서).
+/// [legalUrl]이 비었거나 `https`가 아니면 아무것도 열지 않는다. 계정 정보가 든 주소는 거절한다.
+Uri? allowedLegalUrl(String? raw, String legalUrl) {
+  final legal = Uri.tryParse(legalUrl.trim());
+  if (legal == null || !legal.hasAuthority || legal.scheme != 'https') {
+    return null;
+  }
+  final uri = openableLink(raw);
+  if (uri == null) return null;
+  if (uri.scheme != 'https' || uri.host != legal.host) return null;
+  if (uri.userInfo.isNotEmpty || uri.port != legal.port) return null;
+  return uri;
+}

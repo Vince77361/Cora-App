@@ -1,5 +1,5 @@
 import 'package:cora/core/navigation/app_routes.dart';
-import 'package:cora/features/collaboration/presentation/mail_launcher.dart';
+import 'package:cora/core/browser/mail_launcher.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 

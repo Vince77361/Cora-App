@@ -20,7 +20,7 @@ import '../../../view_report/presentation/widgets/view_report_entry_row.dart';
 import '../../domain/collaboration.dart';
 import '../collaboration_text.dart';
 import '../link_launcher.dart';
-import '../mail_launcher.dart';
+import '../../../../core/browser/mail_launcher.dart';
 import '../store_collaboration_text.dart';
 import '../viewmodels/collaboration_view_model.dart';
 import '../widgets/cancel_collaboration_sheet.dart';

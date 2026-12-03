@@ -1,6 +1,6 @@
 import 'package:cora/core/time/clock.dart';
 import 'package:cora/features/collaboration/domain/collaboration_repository.dart';
-import 'package:cora/features/collaboration/presentation/mail_launcher.dart';
+import 'package:cora/core/browser/mail_launcher.dart';
 import 'package:cora/features/creator_profile/domain/creator_profile.dart';
 import 'package:cora/features/discovery/domain/discovery_repository.dart';
 import 'package:cora/core/config/app_config.dart';

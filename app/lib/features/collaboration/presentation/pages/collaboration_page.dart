@@ -21,7 +21,7 @@ import '../../../retrospective/presentation/retro_text.dart';
 import '../../../view_report/presentation/widgets/view_report_entry_row.dart';
 import '../../domain/collaboration.dart';
 import '../collaboration_text.dart';
-import '../mail_launcher.dart';
+import '../../../../core/browser/mail_launcher.dart';
 import '../viewmodels/collaboration_view_model.dart';
 import '../widgets/cancel_collaboration_sheet.dart';
 import '../widgets/collaboration_parts.dart';

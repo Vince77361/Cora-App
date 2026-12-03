@@ -21,6 +21,7 @@ class AppConfig {
     required this.apiBaseUrl,
     required this.authAdapter,
     this.operatorEmail = '',
+    this.legalUrl = '',
   });
 
   /// `String.fromEnvironment`는 상수로만 평가되므로 const 리터럴로 읽는다.
@@ -37,6 +38,7 @@ class AppConfig {
         env,
       ),
       operatorEmail: const String.fromEnvironment('OPERATOR_EMAIL'),
+      legalUrl: const String.fromEnvironment('LEGAL_URL'),
     );
   }
 
@@ -49,6 +51,10 @@ class AppConfig {
   /// `문의하기`가 메일을 보낼 운영자 주소(`--dart-define=OPERATOR_EMAIL`). 비어 있으면 받는 사람 없이
   /// 메일 작성 화면만 연다.
   final String operatorEmail;
+
+  /// 약관 웹 문서 주소(`--dart-define=LEGAL_URL`). 이용약관과 개인정보 처리방침이 한 페이지에 있고
+  /// `#terms`, `#privacy`로 각 부분을 가리킨다. 비어 있으면 약관을 열 수 없다.
+  final String legalUrl;
 
   bool get isDev => env == CoraEnv.dev;
 
@@ -119,5 +125,12 @@ void assertProductionConfig(AppConfig config) {
   }
   if (config.supabaseAnonKey.isEmpty) {
     throw StateError('운영 빌드에는 SUPABASE_ANON_KEY가 필요합니다.');
+  }
+  // 약관과 문의는 법적·고객 응대 창구라 운영에서 비어 있으면 출시할 수 없다.
+  if (!isHttps(config.legalUrl)) {
+    throw StateError('운영 빌드의 LEGAL_URL은 https:// 주소여야 합니다.');
+  }
+  if (config.operatorEmail.trim().isEmpty) {
+    throw StateError('운영 빌드에는 OPERATOR_EMAIL이 필요합니다.');
   }
 }

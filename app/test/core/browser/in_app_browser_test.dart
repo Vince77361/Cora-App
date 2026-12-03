@@ -33,6 +33,67 @@ void main() {
     expect(launched, hasLength(1));
   });
 
+  test('opens urls on the legal host only when LEGAL_URL is https', () async {
+    final launched = <Uri>[];
+    final browser = UrlLauncherInAppBrowser(
+      legalUrl: 'https://cora.example/legal',
+      launch: (url) async {
+        launched.add(url);
+        return true;
+      },
+    );
+
+    expect(
+      await browser.open(Uri.parse('https://cora.example/legal#terms')),
+      isTrue,
+    );
+    expect(
+      await browser.open(Uri.parse('https://cora.example/legal#privacy')),
+      isTrue,
+    );
+    // 블로그 규칙은 그대로다.
+    expect(
+      await browser.open(Uri.parse('https://m.blog.naver.com/naver')),
+      isTrue,
+    );
+    expect(launched, hasLength(3));
+
+    for (final raw in [
+      'http://cora.example/legal',
+      'https://evil.com/legal',
+      'https://cora.example.evil.com/legal',
+      'https://user@cora.example/legal',
+      'https://cora.example:8443/legal',
+      'https://blog.naver.com/naver',
+      'javascript:alert(1)',
+    ]) {
+      expect(await browser.open(Uri.parse(raw)), isFalse, reason: raw);
+    }
+    expect(launched, hasLength(3));
+  });
+
+  test('opens no legal url when LEGAL_URL is empty or not https', () async {
+    for (final legalUrl in ['', 'http://cora.example/legal']) {
+      final launched = <Uri>[];
+      final browser = UrlLauncherInAppBrowser(
+        legalUrl: legalUrl,
+        launch: (url) async {
+          launched.add(url);
+          return true;
+        },
+      );
+      expect(
+        await browser.open(Uri.parse('https://cora.example/legal')),
+        isFalse,
+      );
+      expect(
+        await browser.open(Uri.parse('http://cora.example/legal')),
+        isFalse,
+      );
+      expect(launched, isEmpty, reason: legalUrl);
+    }
+  });
+
   test('returns false when launching throws', () async {
     final browser = UrlLauncherInAppBrowser(
       launch: (url) async => throw Exception('no browser'),

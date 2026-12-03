@@ -99,12 +99,16 @@ void main() {
       String supabaseUrl = 'https://example.supabase.co',
       String anonKey = 'anon',
       String apiBaseUrl = 'https://api.example.com',
+      String legalUrl = 'https://cora.example/legal',
+      String operatorEmail = 'help@cora.example',
     }) => AppConfig(
       env: CoraEnv.prod,
       supabaseUrl: supabaseUrl,
       supabaseAnonKey: anonKey,
       apiBaseUrl: apiBaseUrl,
       authAdapter: AuthAdapter.real,
+      legalUrl: legalUrl,
+      operatorEmail: operatorEmail,
     );
 
     test('refuses a prod config with an http api url', () {
@@ -127,6 +131,39 @@ void main() {
       expect(() => assertProductionConfig(prod(anonKey: '')), throwsStateError);
       expect(
         () => assertProductionConfig(prod(apiBaseUrl: '')),
+        throwsStateError,
+      );
+    });
+
+    test('refuses to start a production build without LEGAL_URL', () {
+      expect(
+        () => assertProductionConfig(prod(legalUrl: '')),
+        throwsStateError,
+      );
+    });
+
+    test('refuses to start a production build with an http LEGAL_URL', () {
+      expect(
+        () => assertProductionConfig(
+          prod(legalUrl: 'http://secret-legal.example.com/legal'),
+        ),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('LEGAL_URL'), isNot(contains('secret-legal'))),
+          ),
+        ),
+      );
+    });
+
+    test('refuses to start a production build without OPERATOR_EMAIL', () {
+      expect(
+        () => assertProductionConfig(prod(operatorEmail: '')),
+        throwsStateError,
+      );
+      expect(
+        () => assertProductionConfig(prod(operatorEmail: '  ')),
         throwsStateError,
       );
     });

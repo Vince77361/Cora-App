@@ -13,6 +13,7 @@ import '../../../../core/ui/cora_secondary_button.dart';
 import '../../../onboarding/presentation/viewmodels/me_view_model.dart';
 import '../../domain/faq.dart';
 import '../help_text.dart';
+import '../legal_links.dart';
 import '../viewmodels/help_view_model.dart';
 
 /// E8 고객센터(NHelp / DarkNHelp). 머리, 제목, 검색 칸, 자주 묻는 질문 목록, 아래 고정 두 버튼.
@@ -44,11 +45,6 @@ class _HelpPageState extends ConsumerState<HelpPage> {
     final role = ref.read(meViewModelProvider).value?.role;
     context.go(role == null ? AppRoutes.splash : roleHomePath(role));
   }
-
-  // 약관 문서와 문의 메일은 다음 커밋에서 연결한다.
-  void _openTerms() {}
-
-  void _inquire() {}
 
   @override
   Widget build(BuildContext context) {
@@ -115,7 +111,7 @@ class _HelpPageState extends ConsumerState<HelpPage> {
                           label: HelpTexts.viewTerms,
                           tone: CoraSecondaryTone.subtle,
                           fitLabel: true,
-                          onPressed: _openTerms,
+                          onPressed: () => openLegal(ref, context),
                         ),
                       ),
                     ),
@@ -128,7 +124,7 @@ class _HelpPageState extends ConsumerState<HelpPage> {
                           label: HelpTexts.inquire,
                           look: CoraPrimaryButtonLook.accent,
                           fitLabel: true,
-                          onPressed: _inquire,
+                          onPressed: () => openInquiry(ref, context),
                         ),
                       ),
                     ),

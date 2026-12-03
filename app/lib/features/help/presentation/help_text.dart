@@ -12,4 +12,8 @@ class HelpTexts {
 
   /// 캔버스에 없는 상태의 문구.
   static const noResults = '찾는 질문이 없어요.';
+  static const legalOpenFailed = '약관 문서를 열지 못했어요.';
+
+  /// 문의 메일 제목(설계 9장 6번).
+  static const inquirySubject = '[Cora] 문의';
 }

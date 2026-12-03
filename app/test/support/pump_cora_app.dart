@@ -58,6 +58,7 @@ AppConfig testConfig(CoraEnv env) => AppConfig(
   supabaseAnonKey: 'anon',
   apiBaseUrl: 'http://127.0.0.1:3000',
   authAdapter: AuthAdapter.fake,
+  legalUrl: 'https://cora.example/legal',
 );
 
 bool _overrides(List<Override> overrides, Object provider) =>
@@ -81,7 +82,9 @@ Widget coraAppWith(
       authRepositoryProvider.overrideWithValue(auth),
       meRepositoryOverride ??
           meRepositoryProvider.overrideWithValue(me ?? FakeMeRepository()),
-      appConfigProvider.overrideWithValue(testConfig(env)),
+      // 설정값이 다른 시험(빈 약관 주소 등)은 같은 provider를 직접 바꿔 끼운다.
+      if (!_overrides(overrides, appConfigProvider))
+        appConfigProvider.overrideWithValue(testConfig(env)),
       // 가게 역할의 진입이 내 가게를 읽으므로 기본은 가게가 없는 사장님이다. 테스트가 같은
       // provider를 직접 바꿔 끼우면 그쪽을 쓴다(같은 provider를 두 번 바꿀 수 없다).
       if (!_overrides(overrides, storeRepositoryProvider))

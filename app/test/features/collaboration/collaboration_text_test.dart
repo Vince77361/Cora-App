@@ -1,6 +1,6 @@
 import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/collaboration/presentation/collaboration_text.dart';
-import 'package:cora/features/collaboration/presentation/mail_launcher.dart';
+import 'package:cora/core/browser/mail_launcher.dart';
 import 'package:cora/features/collaboration/presentation/store_collaboration_text.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:flutter_test/flutter_test.dart';

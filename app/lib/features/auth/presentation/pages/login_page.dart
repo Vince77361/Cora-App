@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +14,7 @@ import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_logo.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
+import '../../../help/presentation/legal_links.dart';
 import '../auth_messages.dart';
 import '../viewmodels/login_view_model.dart';
 
@@ -317,9 +319,28 @@ class _SocialButton extends StatelessWidget {
   }
 }
 
-/// 약관 문구. `이용약관`과 `개인정보 처리방침`은 밑줄 링크 모양이다.
-class _Terms extends StatelessWidget {
+/// 약관 문구. `이용약관`과 `개인정보 처리방침`은 밑줄 링크 모양이고, 누르면 약관 문서의 그 부분을 앱 안
+/// 브라우저로 연다(설계 E8: 문서 이름을 누르면 문서가 열린다).
+class _Terms extends ConsumerStatefulWidget {
   const _Terms();
+
+  @override
+  ConsumerState<_Terms> createState() => _TermsState();
+}
+
+class _TermsState extends ConsumerState<_Terms> {
+  // 글자 속 링크의 탭 인식기는 위젯이 소유하고 직접 해제해야 한다.
+  late final _terms = TapGestureRecognizer()
+    ..onTap = () => openLegal(ref, context, section: 'terms');
+  late final _privacy = TapGestureRecognizer()
+    ..onTap = () => openLegal(ref, context, section: 'privacy');
+
+  @override
+  void dispose() {
+    _terms.dispose();
+    _privacy.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -330,16 +351,15 @@ class _Terms extends StatelessWidget {
       decoration: TextDecoration.underline,
       decorationColor: c.text,
     );
-    // E8(고객센터)가 생기면 두 링크를 거기로 연결한다. 지금은 눌러도 아무 일도 하지 않는다.
     return Text.rich(
       key: LoginPage.termsKey,
       TextSpan(
         style: base,
         children: [
           const TextSpan(text: '계속하면 '),
-          TextSpan(text: '이용약관', style: link),
+          TextSpan(text: '이용약관', style: link, recognizer: _terms),
           const TextSpan(text: '과 '),
-          TextSpan(text: '개인정보 처리방침', style: link),
+          TextSpan(text: '개인정보 처리방침', style: link, recognizer: _privacy),
           const TextSpan(text: '에 동의하게 돼요.'),
         ],
       ),

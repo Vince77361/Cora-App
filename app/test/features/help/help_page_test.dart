@@ -2,12 +2,15 @@ import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/ui/cora_page_header.dart';
 import 'package:cora/core/ui/cora_step_header.dart' show CoraBackButton;
 import 'package:cora/features/help/domain/faq.dart';
+import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/features/help/presentation/pages/help_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/load_app_fonts.dart';
 import '../store_browse/creator_app_harness.dart' show topPath;
+import '../../support/fake_in_app_browser.dart';
+import '../collaboration/collaboration_harness.dart' show FakeMailLauncher;
 import 'help_harness.dart';
 
 Finder _answer(int i) => find.text(faqs[i].answer);
@@ -145,5 +148,109 @@ void main() {
     await tester.tap(find.byType(CoraBackButton));
     await tester.pumpAndSettle();
     expect(find.byType(HelpPage), findsNothing);
+  });
+
+  testWidgets('opens the legal page and the inquiry mail', (tester) async {
+    final browser = FakeInAppBrowser();
+    final mail = FakeMailLauncher();
+    await pumpHelp(tester, browser: browser, mail: mail);
+
+    await tester.tap(find.text('약관 보기'));
+    await tester.pumpAndSettle();
+    expect(browser.opened.map((u) => u.toString()), [testLegalUrl]);
+
+    await tester.tap(find.text('1:1 문의하기'));
+    await tester.pumpAndSettle();
+    expect(mail.composed, hasLength(1));
+    expect(mail.composed.single.to, testOperatorEmail);
+    expect(mail.composed.single.subject, '[Cora] 문의');
+    expect(find.text('메일 앱을 열지 못했어요.'), findsNothing);
+    expect(find.text('약관 문서를 열지 못했어요.'), findsNothing);
+  });
+
+  testWidgets('shows a notice when the legal url is empty', (tester) async {
+    final browser = FakeInAppBrowser();
+    await pumpHelp(tester, browser: browser, legalUrl: '');
+
+    await tester.tap(find.text('약관 보기'));
+    await tester.pump();
+    expect(find.text('약관 문서를 열지 못했어요.'), findsOneWidget);
+    expect(browser.opened, isEmpty);
+
+    // 안내는 다 나타난 뒤 3초 동안 떠 있다가 사라진다.
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('약관 문서를 열지 못했어요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(find.text('약관 문서를 열지 못했어요.'), findsNothing);
+  });
+
+  testWidgets('shows a notice when the browser cannot open the legal page', (
+    tester,
+  ) async {
+    await pumpHelp(tester, browser: FakeInAppBrowser(result: false));
+
+    await tester.tap(find.text('약관 보기'));
+    await tester.pump();
+    expect(find.text('약관 문서를 열지 못했어요.'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 4));
+  });
+
+  testWidgets('shows the mail notice when the mail app cannot open', (
+    tester,
+  ) async {
+    final mail = FakeMailLauncher()..opens = false;
+    await pumpHelp(tester, mail: mail);
+
+    await tester.tap(find.text('1:1 문의하기'));
+    await tester.pump();
+    expect(mail.composed, hasLength(1));
+    expect(find.text('메일 앱을 열지 못했어요.'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 4));
+  });
+
+  testWidgets('shows the mail notice without composing when no operator email '
+      'is set', (tester) async {
+    final mail = FakeMailLauncher();
+    await pumpHelp(tester, mail: mail, operatorEmail: '');
+
+    await tester.tap(find.text('1:1 문의하기'));
+    await tester.pump();
+    expect(mail.composed, isEmpty);
+    expect(find.text('메일 앱을 열지 못했어요.'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 4));
+  });
+
+  testWidgets('keeps the inquiry button lime in dark', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await pumpHelp(tester);
+
+    final dark = CoraColors.dark;
+    Color? fill(Key key) {
+      final box = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byKey(key),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      return (box.decoration as BoxDecoration).color;
+    }
+
+    expect(fill(HelpPage.inquiryButtonKey), const Color(0xFFC6FF3D));
+    expect(fill(HelpPage.termsButtonKey), const Color(0xFF2A2D33));
+    expect(fill(HelpPage.termsButtonKey), dark.subtleAction);
+    final label = tester.widget<Text>(
+      find.descendant(
+        of: find.byKey(HelpPage.inquiryButtonKey),
+        matching: find.text('1:1 문의하기'),
+      ),
+    );
+    expect(label.style?.color, const Color(0xFF1F2A00));
+    // 질문 상자와 검색 칸은 다크 surface다.
+    final list = tester.widget<Container>(find.byKey(HelpPage.listKey));
+    expect((list.decoration as BoxDecoration).color, const Color(0xFF1C1E22));
   });
 }

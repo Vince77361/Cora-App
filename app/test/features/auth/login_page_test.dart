@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:cora/core/browser/in_app_browser.dart';
 import 'package:cora/core/config/app_config.dart';
+import 'package:cora/core/config/app_config_provider.dart';
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/core/ui/cora_logo.dart';
@@ -14,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_auth_repository.dart';
+import '../../support/fake_in_app_browser.dart';
 import '../../support/load_app_fonts.dart';
 import '../../support/pump_cora_app.dart';
 
@@ -155,9 +158,7 @@ void main() {
     );
   });
 
-  testWidgets('the terms links are underlined and do nothing yet', (
-    tester,
-  ) async {
+  testWidgets('the terms links are underlined', (tester) async {
     await _pumpLogin(tester);
 
     final terms = tester.widget<RichText>(
@@ -175,13 +176,56 @@ void main() {
     });
     expect(links['이용약관'], TextDecoration.underline);
     expect(links['개인정보 처리방침'], TextDecoration.underline);
+  });
 
-    // 눌러도 이동하지 않는다(E8 고객센터가 생기면 연결).
-    await tester.tapAt(
-      tester.getTopLeft(find.byKey(LoginPage.termsKey)) + const Offset(60, 8),
+  testWidgets('opens the terms and privacy sections from E1', (tester) async {
+    final browser = FakeInAppBrowser();
+    usePhone(tester);
+    await pumpCoraApp(
+      tester,
+      auth: FakeAuthRepository(),
+      overrides: [inAppBrowserProvider.overrideWithValue(browser)],
     );
+
+    await tester.tapOnText(find.textRange.ofSubstring('이용약관'));
     await tester.pumpAndSettle();
+    await tester.tapOnText(find.textRange.ofSubstring('개인정보 처리방침'));
+    await tester.pumpAndSettle();
+
+    expect(browser.opened.map((u) => u.toString()), [
+      'https://cora.example/legal#terms',
+      'https://cora.example/legal#privacy',
+    ]);
     expect(find.byType(LoginPage), findsOneWidget);
+  });
+
+  testWidgets('shows a notice when the legal url is empty on E1', (
+    tester,
+  ) async {
+    final browser = FakeInAppBrowser();
+    usePhone(tester);
+    await pumpCoraApp(
+      tester,
+      auth: FakeAuthRepository(),
+      overrides: [
+        inAppBrowserProvider.overrideWithValue(browser),
+        appConfigProvider.overrideWithValue(
+          AppConfig(
+            env: CoraEnv.dev,
+            supabaseUrl: 'https://example.supabase.co',
+            supabaseAnonKey: 'anon',
+            apiBaseUrl: 'http://127.0.0.1:3000',
+            authAdapter: AuthAdapter.fake,
+          ),
+        ),
+      ],
+    );
+
+    await tester.tapOnText(find.textRange.ofSubstring('이용약관'));
+    await tester.pump();
+    expect(browser.opened, isEmpty);
+    expect(find.text('약관 문서를 열지 못했어요.'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 4));
   });
 
   testWidgets('the phone button opens E2 and back returns to E1', (
