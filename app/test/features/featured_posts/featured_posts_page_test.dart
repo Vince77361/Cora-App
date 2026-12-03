@@ -671,4 +671,69 @@ void main() {
       '서윤',
     );
   });
+
+  group('video posts and posts under review', () {
+    testWidgets(
+      'labels a video post with its length and a photo post with nothing',
+      (tester) async {
+        await _open(
+          tester,
+          FakeFeaturedPostsRepository(
+            posts: [
+              savedPost(1, source: FeaturedPostSource.gallery, durationSec: 30),
+              savedPost(2, source: FeaturedPostSource.gallery),
+            ],
+          ),
+        );
+
+        expect(find.text('릴스 0:30'), findsOneWidget);
+        expect(find.text('사진첩'), findsNWidgets(2));
+      },
+    );
+
+    testWidgets('dims a post under review and says it is being checked', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        FakeFeaturedPostsRepository(
+          posts: [savedPost(1), savedPost(2, underReview: true), savedPost(3)],
+        ),
+      );
+
+      // 신고로 숨겨진 한 칸만 흐리고 글이 붙는다. 다른 칸은 그대로다.
+      expect(find.text('확인 중인 콘텐츠예요.'), findsOneWidget);
+      expect(_hiddenDim(), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('게시물 2.*확인 중인 콘텐츠예요')),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(RegExp('게시물 1.*확인 중인 콘텐츠예요')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'does not overflow a video post under review at 1.3x text scale',
+      (tester) async {
+        await _open(
+          tester,
+          FakeFeaturedPostsRepository(
+            posts: [
+              savedPost(
+                1,
+                source: FeaturedPostSource.gallery,
+                durationSec: 59,
+                underReview: true,
+              ),
+            ],
+          ),
+          largeText: true,
+        );
+
+        expect(find.text('릴스 0:59'), findsOneWidget);
+        expect(find.text('확인 중인 콘텐츠예요.'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
 }

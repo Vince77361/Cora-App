@@ -83,6 +83,9 @@ class ApiFeaturedPostsRepository implements FeaturedPostsRepository {
             instagramMediaId: d.instagramMediaId,
             mediaPath: d.mediaPath,
             thumbnailPath: d.thumbnailPath,
+            // 서버가 인스타 영상 파일을 보관해 두고 이 경로를 준다. 저장할 때 그대로 보내야 영상이 남는다.
+            videoPath: d.videoPath,
+            durationSec: d.durationSec,
           ),
       ];
     } on FeaturedPostsFailure {
@@ -109,6 +112,8 @@ class ApiFeaturedPostsRepository implements FeaturedPostsRepository {
       },
       mediaPath: p.mediaPath,
       thumbnailPath: p.thumbnailPath,
+      videoPath: p.videoPath,
+      durationSec: p.durationSec,
       caption: p.caption,
       instagramMediaId: p.instagramMediaId,
       sourceUrl: p.sourceUrl,
@@ -125,6 +130,8 @@ class ApiFeaturedPostsRepository implements FeaturedPostsRepository {
     instagramMediaId: m.instagramMediaId,
     sourceUrl: m.sourceUrl,
     hidden: m.hidden,
+    durationSec: m.durationSec,
+    underReview: m.underReview,
   );
 
   static FeaturedPostSource _source(api.FeaturedPostSource s) => switch (s) {

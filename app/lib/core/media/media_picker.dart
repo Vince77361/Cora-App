@@ -21,6 +21,18 @@ class PickedMedia {
 
   /// 고르는 쪽이 길이를 알 때만. `image_picker`는 알려 주지 않으므로 실제 길이는 영상 준비([MediaPreparer])가 읽고 막는다.
   final Duration? duration;
+
+  // 같은 파일을 가리키면 같은 값이다(한 줄 설명 화면의 상태를 이 값으로 구분한다).
+  @override
+  bool operator ==(Object other) =>
+      other is PickedMedia &&
+      other.path == path &&
+      other.kind == kind &&
+      other.sizeBytes == sizeBytes &&
+      other.duration == duration;
+
+  @override
+  int get hashCode => Object.hash(path, kind, sizeBytes, duration);
 }
 
 /// 사진첩에서 사진 또는 영상을 한 개 고르는 포트. 화면이 `image_picker`를 직접 쓰지 않게 한다.

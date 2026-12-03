@@ -160,6 +160,8 @@ class _GridCell extends StatelessWidget {
                 label:
                     '${FeaturedPostsText.postNumber(index + 1)}, '
                     '${filled.caption ?? ''}'
+                    '${filled.isVideo ? ', ${_lengthLabel(filled)}' : ''}'
+                    '${filled.underReview ? ', ${FeaturedPostsText.underReview}' : ''}'
                     '${hidden ? ', ${FeaturedPostsText.hiddenPostHint}' : ''}',
                 onTap: onTap,
                 child: ExcludeSemantics(
@@ -284,6 +286,31 @@ class _PostCard extends StatelessWidget {
                   ],
                 ),
               ),
+              // [제안] 캔버스 밖: 영상 게시물의 길이 표지. 번호·출처 줄 아래에 같은 칩 모양으로 둔다.
+              if (post.isVideo)
+                Positioned(
+                  left: 8,
+                  top: 44,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: c.photoChip,
+                      borderRadius: BorderRadius.circular(CoraRadius.pill),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        _lengthLabel(post),
+                        style: CoraTextStyles.caption.copyWith(
+                          fontSize: 11,
+                          color: c.onPhotoChip,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               Positioned(
                 right: 8,
                 top: 8,
@@ -328,12 +355,39 @@ class _PostCard extends StatelessWidget {
                 const Positioned.fill(
                   child: ColoredBox(color: CoraFeaturedPostTokens.hiddenDim),
                 ),
+              // 신고로 숨겨져 본인에게만 보이는 게시물: 흐리게 덮고 가운데에 안내를 붙인다(설계 7장).
+              if (post.underReview)
+                Positioned.fill(
+                  child: ColoredBox(
+                    color: CoraFeaturedPostTokens.hiddenDim,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          FeaturedPostsText.underReview,
+                          textAlign: TextAlign.center,
+                          style: CoraTextStyles.label.copyWith(
+                            color: c.onPhoto,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// 영상 게시물의 길이 표지 글(`릴스 0:30`). 길이를 모르면(옛 데이터) `릴스`만 보인다.
+String _lengthLabel(FeaturedPost post) {
+  final seconds = post.durationSec;
+  return seconds == null
+      ? FeaturedPostsText.reelLabel
+      : FeaturedPostsText.reelBadge(seconds);
 }
 
 /// 번호 동그라미 28. 채워진 것은 라임, 빈 틀의 것은 `notifyTabSelected` 바탕이다.

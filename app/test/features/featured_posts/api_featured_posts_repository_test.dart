@@ -267,4 +267,87 @@ void main() {
       ),
     );
   });
+
+  test('fetchMine maps the length and the under-review mark', () async {
+    final fake = FakeHttpClient()
+      ..body = jsonEncode([
+        {
+          ..._model('p1', source: 'GALLERY', kind: 'VIDEO', mediaId: null),
+          'durationSec': 30,
+          'videoUrl':
+              'https://x.supabase.co/storage/v1/object/public/portfolio/p1.mp4',
+          'underReview': true,
+        },
+        _model('p2'),
+      ]);
+
+    final posts = await _repo(fake).fetchMine();
+
+    expect(posts.first.kind, FeaturedPostKind.video);
+    expect(posts.first.durationSec, 30);
+    expect(posts.first.underReview, isTrue);
+    expect(posts.last.durationSec, isNull);
+    expect(posts.last.underReview, isFalse);
+  });
+
+  test(
+    'replaceMine sends the poster, the video path and the length of a gallery video',
+    () async {
+      final fake = FakeHttpClient()..body = jsonEncode([]);
+
+      await _repo(fake).replaceMine(const [
+        FeaturedPost(
+          source: FeaturedPostSource.gallery,
+          kind: FeaturedPostKind.video,
+          photoUrl: null,
+          caption: '출근 전 30초',
+          thumbnailPath: 'featured-posts/u/poster.jpg',
+          videoPath: 'featured-videos/u/v.mp4',
+          durationSec: 30,
+        ),
+      ]);
+
+      final item = (_body(fake.requests.single)['items'] as List).single as Map;
+      expect(item['source'], 'GALLERY');
+      expect(item['kind'], 'VIDEO');
+      expect(item['thumbnailPath'], 'featured-posts/u/poster.jpg');
+      expect(item['videoPath'], 'featured-videos/u/v.mp4');
+      expect(item['durationSec'], 30);
+      expect(item['mediaPath'], isNull);
+    },
+  );
+
+  test(
+    'keeps the video path and length of an instagram draft from import to save',
+    () async {
+      final fake = FakeHttpClient()
+        ..body = jsonEncode([
+          {
+            'source': 'INSTAGRAM',
+            'kind': 'VIDEO',
+            'instagramMediaId': 'ig-2',
+            'caption': '첫 줄',
+            'mediaPath': 'featured-posts/u/t.jpg',
+            'thumbnailPath': 'featured-posts/u/t.jpg',
+            'sourceUrl': null,
+            'photoUrl': 'https://x/t.jpg',
+            'videoPath': 'featured-videos/u/v.mp4',
+            'durationSec': 30,
+          },
+        ]);
+      final repo = _repo(fake);
+
+      final drafts = await repo.importInstagram(['ig-2']);
+      expect(drafts.single.videoPath, 'featured-videos/u/v.mp4');
+      expect(drafts.single.durationSec, 30);
+
+      fake.body = jsonEncode([]);
+      await repo.replaceMine(drafts);
+
+      final item = (_body(fake.requests.last)['items'] as List).single as Map;
+      expect(item['videoPath'], 'featured-videos/u/v.mp4');
+      expect(item['durationSec'], 30);
+      expect(item['thumbnailPath'], 'featured-posts/u/t.jpg');
+    },
+  );
 }

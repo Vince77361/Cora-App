@@ -1,3 +1,4 @@
+import '../../../core/text/count_and_date_labels.dart';
 import '../domain/featured_post.dart';
 
 /// 대표 게시물 화면의 문구. 캔버스(M19G6*)와 설계 7장의 글자 그대로이고, 캔버스에 없는 것은 따로 표시했다.
@@ -94,4 +95,26 @@ abstract final class FeaturedPostsText {
   static const photoTooLarge = '사진이 너무 커요. 5MB 이하로 골라 주세요.';
   static const rateLimited = '사진을 너무 많이 올렸어요. 잠시 뒤에 다시 시도해 주세요.';
   static const uploadFailed = '사진을 올리지 못했어요. 다시 시도해 주세요.';
+
+  // 사진첩 영상 올리기(7번 계획 P6, B6). 미리 보기 위 표지와 오류·진행 문구는 계획이 정한 글자 그대로다.
+  /// 미리 보기 위 표지: 영상은 `릴스 0:30`, 사진은 `사진`.
+  static String reelBadge(int seconds) => '릴스 ${durationLabel(seconds)}';
+  static const photoBadge = '사진';
+
+  /// 길이를 모르는 영상 게시물의 표지.
+  static const reelLabel = '릴스';
+  static const preparingVideo = '영상을 준비하고 있어요';
+  static String uploadingProgress(int percent) => '올리는 중이에요 $percent%';
+  static const videoTooLong = '60초가 넘는 영상은 올릴 수 없어요.';
+  static const videoTooLarge = '영상이 너무 커요. 100MB 이하로 골라 주세요.';
+  static const videoUploadFailed = '올리지 못했어요. 다시 시도해 주세요.';
+
+  /// 신고로 숨겨져 본인에게만 보이는 게시물 위의 글(설계 7장).
+  static const underReview = '확인 중인 콘텐츠예요.';
+
+  // [제안] 캔버스 밖: 영상 미리 보기의 읽어 주는 이름.
+  static const composeVideoLabel = '고른 영상 미리보기';
+
+  // [제안] 캔버스 밖: 영상 올리기 주소를 너무 자주 받았을 때(서버 429).
+  static const videoRateLimited = '영상을 너무 많이 올렸어요. 잠시 뒤에 다시 시도해 주세요.';
 }

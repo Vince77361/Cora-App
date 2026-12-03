@@ -5,9 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/media/photo_picker.dart';
+import '../../../../core/media/media_picker.dart';
 import '../../../../core/navigation/app_routes.dart';
-import '../../../../core/network/photo_uploader.dart';
 import '../../../../core/text/utf16_length_limiting_formatter.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
@@ -15,16 +14,19 @@ import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../domain/featured_post.dart';
 import '../featured_posts_text.dart';
+import '../viewmodels/featured_post_compose_view_model.dart';
 import '../widgets/featured_post_close_header.dart';
 
 /// 사진첩에서 올리기(기존 캔버스 B6 `NUpload`에서 분야 꼬리표 줄과 "좋아요를 많이 받은…" 안내를 뺀 것, 캔버스 밖).
-/// 고른 사진 미리보기와 한 줄 설명(1~40자, 필수)을 받아 `대표 게시물에 추가`를 누르면 사진을 서버에 올리고(`featuredPost`) 저장 전
-/// 초안으로 돌려주며 닫힌다. 저장은 대표 게시물 화면의 `저장하기`다.
+/// 고른 사진·영상 미리보기와 한 줄 설명(1~40자, 필수)을 받아 `대표 게시물에 추가`를 누르면 서버에 올리고(사진은 `featuredPost`
+/// 사진, 영상은 첫 화면 그림 → 영상 순서) 저장 전 초안으로 돌려주며 닫힌다. 저장은 대표 게시물 화면의 `저장하기`다.
+/// 영상은 이 화면이 열리자마자 올리기 좋게 줄이기 시작해(`영상을 준비하고 있어요`) 한 줄 설명을 쓰는 동안 끝나게 한다.
+/// 올리는 중에 나가면 묻지 않고 멈춘다.
 class FeaturedPostComposePage extends ConsumerStatefulWidget {
-  const FeaturedPostComposePage({super.key, required this.photo});
+  const FeaturedPostComposePage({super.key, required this.media});
 
-  /// 보관함에서 고른 사진(올리기 전에 긴 변 2048·품질 85로 줄인 것).
-  final PickedPhoto photo;
+  /// 사진첩에서 고른 사진 또는 영상(사진은 올리기 전에 긴 변 2048·품질 85로 줄인 것).
+  final PickedMedia media;
 
   @visibleForTesting
   static const captionFieldKey = ValueKey<String>('featuredPost.caption');
@@ -37,8 +39,6 @@ class FeaturedPostComposePage extends ConsumerStatefulWidget {
 class _FeaturedPostComposePageState
     extends ConsumerState<FeaturedPostComposePage> {
   final _caption = TextEditingController();
-  bool _busy = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -46,7 +46,14 @@ class _FeaturedPostComposePageState
     super.dispose();
   }
 
-  bool get _canSubmit => _caption.text.trim().isNotEmpty && !_busy;
+  FeaturedPostComposeViewModel get _vm =>
+      ref.read(featuredPostComposeViewModelProvider(widget.media).notifier);
+
+  bool _canSubmit(FeaturedPostComposeState? state) =>
+      _caption.text.trim().isNotEmpty &&
+      state != null &&
+      state.ready &&
+      !state.uploading;
 
   void _close() {
     if (context.canPop()) {
@@ -57,50 +64,42 @@ class _FeaturedPostComposePageState
   }
 
   Future<void> _submit() async {
-    if (!_canSubmit) return;
+    final state = ref
+        .read(featuredPostComposeViewModelProvider(widget.media))
+        .value;
+    if (!_canSubmit(state)) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    final photo = widget.photo;
-    try {
-      final path = await ref
-          .read(photoUploaderProvider)
-          .upload(
-            purpose: PhotoPurpose.featuredPost,
-            bytes: photo.bytes,
-            contentType: photo.contentType,
-          );
-      if (!mounted) return;
-      context.pop(
-        FeaturedPost(
-          source: FeaturedPostSource.gallery,
-          kind: FeaturedPostKind.photo,
-          photoUrl: null,
-          caption: _caption.text.trim(),
-          mediaPath: path,
-          previewBytes: photo.bytes,
-        ),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = switch (error) {
-          PhotoTooLargeException() => FeaturedPostsText.photoTooLarge,
-          PhotoUploadException(isRateLimited: true) =>
-            FeaturedPostsText.rateLimited,
-          _ => FeaturedPostsText.uploadFailed,
-        };
-      });
-    }
+    final post = await _vm.submit(_caption.text);
+    if (!mounted || post == null) return;
+    context.pop(post);
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final async = ref.watch(featuredPostComposeViewModelProvider(widget.media));
+    final state = async.value;
+    final busy = state?.uploading ?? false;
     final bottom = math.max(32.0, MediaQuery.viewPaddingOf(context).bottom);
+    // 준비 실패는 오류 상태로 남고, 올리기 실패는 상태 안의 안내로 남는다.
+    final error = async.hasError
+        ? FeaturedPostComposeViewModel.prepareMessage(async.error!)
+        : state?.error;
+    final status = switch (state) {
+      null when async.isLoading && widget.media.kind == MediaKind.video =>
+        FeaturedPostsText.preparingVideo,
+      FeaturedPostComposeState(uploading: true, isVideo: true) =>
+        FeaturedPostsText.uploadingProgress(state.percent),
+      _ => null,
+    };
+    // 사진은 고른 파일, 영상은 첫 화면 그림이다. 영상을 준비하는 동안은 그림도 표지도 없다.
+    final previewBytes = state?.photoBytes ?? state?.video?.posterJpeg;
+    final String? badge = switch (state) {
+      null => null,
+      FeaturedPostComposeState(isVideo: true, :final video) =>
+        video == null ? null : FeaturedPostsText.reelBadge(video.durationSec),
+      _ => FeaturedPostsText.photoBadge,
+    };
     final valueStyle = CoraTextStyles.listLabel.copyWith(color: c.text);
     return Scaffold(
       body: SafeArea(
@@ -122,7 +121,9 @@ class _FeaturedPostComposePageState
                   children: [
                     Semantics(
                       image: true,
-                      label: FeaturedPostsText.composePhotoLabel,
+                      label: widget.media.kind == MediaKind.video
+                          ? FeaturedPostsText.composeVideoLabel
+                          : FeaturedPostsText.composePhotoLabel,
                       child: SizedBox(
                         height: 300,
                         child: ClipRRect(
@@ -132,45 +133,62 @@ class _FeaturedPostComposePageState
                             children: [
                               ColoredBox(
                                 color: c.line,
-                                child: Image.memory(
-                                  widget.photo.bytes,
-                                  fit: BoxFit.cover,
-                                  gaplessPlayback: true,
-                                  excludeFromSemantics: true,
-                                  errorBuilder: (context, error, stack) =>
-                                      const SizedBox.expand(),
-                                ),
+                                child: previewBytes == null
+                                    ? null
+                                    : Image.memory(
+                                        previewBytes,
+                                        fit: BoxFit.cover,
+                                        gaplessPlayback: true,
+                                        excludeFromSemantics: true,
+                                        errorBuilder: (context, error, stack) =>
+                                            const SizedBox.expand(),
+                                      ),
                               ),
-                              Positioned(
-                                left: 12,
-                                top: 12,
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: c.photoScrim,
-                                    borderRadius: BorderRadius.circular(
-                                      CoraRadius.pill,
+                              if (badge != null)
+                                Positioned(
+                                  left: 12,
+                                  top: 12,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: c.photoScrim,
+                                      borderRadius: BorderRadius.circular(
+                                        CoraRadius.pill,
+                                      ),
                                     ),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 5,
-                                    ),
-                                    child: Text(
-                                      FeaturedPostsText.badgeGallery,
-                                      style: CoraTextStyles.caption.copyWith(
-                                        color: c.onPhoto,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      child: Text(
+                                        badge,
+                                        style: CoraTextStyles.caption.copyWith(
+                                          color: c.onPhoto,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
                             ],
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(height: 14),
+                    if (status != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            status,
+                            textAlign: TextAlign.center,
+                            style: CoraTextStyles.meta.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
                     DecoratedBox(
                       decoration: BoxDecoration(
                         color: c.surface,
@@ -195,7 +213,7 @@ class _FeaturedPostComposePageState
                               TextField(
                                 key: FeaturedPostComposePage.captionFieldKey,
                                 controller: _caption,
-                                enabled: !_busy,
+                                enabled: !busy,
                                 onChanged: (_) => setState(() {}),
                                 onSubmitted: (_) => _submit(),
                                 textInputAction: TextInputAction.done,
@@ -239,13 +257,13 @@ class _FeaturedPostComposePageState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (_error != null)
+                  if (error != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Semantics(
                         liveRegion: true,
                         child: Text(
-                          _error!,
+                          error,
                           textAlign: TextAlign.center,
                           style: CoraTextStyles.meta.copyWith(color: c.text),
                         ),
@@ -254,7 +272,7 @@ class _FeaturedPostComposePageState
                   CoraPrimaryButton(
                     label: FeaturedPostsText.addComposeButton,
                     look: CoraPrimaryButtonLook.accent,
-                    onPressed: _canSubmit ? _submit : null,
+                    onPressed: _canSubmit(state) ? _submit : null,
                   ),
                 ],
               ),

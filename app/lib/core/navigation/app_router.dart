@@ -79,7 +79,7 @@ import '../../features/store_onboarding/presentation/pages/store_naver_search_pa
 import '../../features/store_onboarding/presentation/pages/store_page_preview_page.dart';
 import '../config/app_config.dart';
 import '../config/app_config_provider.dart';
-import '../media/photo_picker.dart';
+import '../media/media_picker.dart';
 import '../ui/cora_coming_soon_page.dart';
 import 'app_routes.dart';
 import 'cora_transitions.dart';
@@ -609,13 +609,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           key: state.pageKey,
         ),
       ),
-      // 사진 없이는 열 수 없다(고른 사진을 `extra`로 받는다).
+      // 고른 사진·영상 없이는 열 수 없다(`PickedMedia`를 `extra`로 받는다).
       GoRoute(
         path: AppRoutes.creatorFeaturedPostsCompose,
         redirect: (context, state) =>
-            state.extra is PickedPhoto ? null : AppRoutes.creatorFeaturedPosts,
+            state.extra is PickedMedia ? null : AppRoutes.creatorFeaturedPosts,
         pageBuilder: (context, state) => CoraTransitions.push(
-          FeaturedPostComposePage(photo: state.extra! as PickedPhoto),
+          FeaturedPostComposePage(media: state.extra! as PickedMedia),
           key: state.pageKey,
         ),
       ),

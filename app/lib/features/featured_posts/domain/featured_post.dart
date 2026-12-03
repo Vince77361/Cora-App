@@ -3,7 +3,7 @@ import 'dart:typed_data';
 /// 대표 게시물이 어디서 왔는지(서버 `FeaturedPostSource`). [naverBlog]는 본인 확인된 네이버 블로그 글의 사진이다(설계 5-2.4).
 enum FeaturedPostSource { instagram, gallery, naverBlog }
 
-/// 사진인지 영상인지. 인스타 영상도 지금은 첫 화면 그림만 가져온다(서버 판단, 영상 보관은 7번 계획).
+/// 사진인지 영상인지. 영상 게시물은 첫 화면 그림([FeaturedPost.photoUrl])과 길이([FeaturedPost.durationSec])로 보인다.
 enum FeaturedPostKind { photo, video }
 
 /// 크리에이터의 대표 게시물 한 개(최대 [FeaturedPostLimits.maxPosts]개, 순서가 곧 목록의 차례).
@@ -24,6 +24,9 @@ class FeaturedPost {
     this.previewBytes,
     this.sourceUrl,
     this.hidden = false,
+    this.videoPath,
+    this.durationSec,
+    this.underReview = false,
   });
 
   /// 서버 행의 ID. 아직 저장하지 않은 초안이면 null.
@@ -56,7 +59,19 @@ class FeaturedPost {
   /// 서버가 저장한 그대로의 표시다.
   final bool hidden;
 
+  /// 영상 초안의 저장 필드: 서버가 올려 둔(인스타에서 복사했거나 앱이 올린) 영상 파일 경로(`featured-videos/…`). 서버에 저장된
+  /// 행은 null. 인스타 초안은 이 값을 저장할 때 그대로 보내야 영상이 남는다(안 보내면 첫 화면 그림만 저장된다).
+  final String? videoPath;
+
+  /// 영상 길이(초). 영상이 아니면 null. 인스타 초안은 가져온 목록이 알려 준 값, 사진첩 영상은 다시 인코딩한 결과의 길이다.
+  final int? durationSec;
+
+  /// 다른 사람의 신고로 숨겨져 본인에게만 보이는 게시물(남에게는 어디에도 나오지 않는다). 흐리게 보이고 `확인 중인 콘텐츠예요.`가 붙는다.
+  final bool underReview;
+
   bool get isDraft => id == null;
+
+  bool get isVideo => kind == FeaturedPostKind.video;
 }
 
 /// 인스타그램 게시물 목록의 한 칸(고르기 화면). 서버 `InstagramPostModel`.

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/media/photo_picker.dart';
+import '../../../../core/media/media_picker.dart';
 import '../../../../core/navigation/app_routes.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_text_styles.dart';
@@ -99,17 +99,19 @@ class _FeaturedPostsPageState extends ConsumerState<FeaturedPostsPage> {
   }
 
   Future<void> _fromGallery({int? replaceIndex}) async {
-    // 서버 사진 한도(5MB)를 넘지 않게 고르는 쪽에서 긴 변 2048·품질 85로 줄인다.
-    final photo = await ref
-        .read(photoPickerProvider)
-        .pick(
-          maxSide: FeaturedPostLimits.photoMaxSide,
-          quality: FeaturedPostLimits.photoQuality,
+    // 사진과 영상을 한 사진첩에서 고른다. 사진은 서버 한도(5MB)를 넘지 않게 고르는 쪽에서 긴 변 2048·품질 85로 줄이고, 영상은
+    // 다음 화면이 열리면서 올리기 좋게 줄인다.
+    final media = await ref
+        .read(mediaPickerProvider)
+        .pickFromGallery(
+          allowVideo: true,
+          maxPhotoSide: FeaturedPostLimits.photoMaxSide,
+          photoQuality: FeaturedPostLimits.photoQuality,
         );
-    if (!mounted || photo == null) return;
+    if (!mounted || media == null) return;
     final post = await context.push<FeaturedPost>(
       AppRoutes.creatorFeaturedPostsCompose,
-      extra: photo,
+      extra: media,
     );
     if (!mounted || post == null) return;
     if (replaceIndex != null) {

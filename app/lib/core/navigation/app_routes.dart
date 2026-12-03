@@ -229,7 +229,7 @@ abstract final class AppRoutes {
   /// 인스타에서 고르기. 대표 게시물 위에 밀려 들어오고, 고른 초안 목록을 돌려준다. `extra`가 `true`이면 교체(한 개만).
   static const creatorFeaturedPostsPick = '/creator/featured-posts/pick';
 
-  /// 사진첩에서 올리기의 한 줄 설명 화면. 고른 사진(`PickedPhoto`)을 `extra`로 받고 초안 한 개를 돌려준다.
+  /// 사진첩에서 올리기의 한 줄 설명 화면. 고른 사진·영상(`PickedMedia`)을 `extra`로 받고 초안 한 개를 돌려준다.
   static const creatorFeaturedPostsCompose = '/creator/featured-posts/compose';
 
   /// 블로그 본인 확인(설계 5-2.3). 대표 게시물 위에 밀려 들어온다. `extra`는 가져올 수 있는 남은 칸 수(`int`)이고,

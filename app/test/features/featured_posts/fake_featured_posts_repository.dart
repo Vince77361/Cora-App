@@ -62,9 +62,12 @@ class FakeFeaturedPostsRepository implements FeaturedPostsRepository {
                 id: 'saved-${_nextId++}',
                 source: p.source,
                 kind: p.kind,
-                photoUrl: p.photoUrl ?? 'https://photos.test/${p.mediaPath}',
+                photoUrl:
+                    p.photoUrl ??
+                    'https://photos.test/${p.mediaPath ?? p.thumbnailPath}',
                 caption: p.caption,
                 instagramMediaId: p.instagramMediaId,
+                durationSec: p.durationSec,
               ),
     ];
     return [...posts];
@@ -82,14 +85,32 @@ class FakeFeaturedPostsRepository implements FeaturedPostsRepository {
     if (failImport) throw const FeaturedPostsFailure();
     return [
       for (final id in postIds)
-        FeaturedPost(
-          source: FeaturedPostSource.instagram,
-          kind: FeaturedPostKind.photo,
-          photoUrl: 'https://picsum.test/$id.jpg',
-          caption: '견본 게시물 $id',
-          instagramMediaId: id,
-          mediaPath: 'featured-posts/user-1/$id.jpg',
-        ),
+        // 서버는 인스타 영상의 파일을 보관해 두고 초안에 그 경로와 길이를 싣는다(7번 계획 P2).
+        if (instagramPosts.any(
+          (p) => p.id == id && p.kind == FeaturedPostKind.video,
+        ))
+          FeaturedPost(
+            source: FeaturedPostSource.instagram,
+            kind: FeaturedPostKind.video,
+            photoUrl: 'https://picsum.test/$id.jpg',
+            caption: '견본 게시물 $id',
+            instagramMediaId: id,
+            mediaPath: 'featured-posts/user-1/$id.jpg',
+            thumbnailPath: 'featured-posts/user-1/$id.jpg',
+            videoPath: 'featured-videos/user-1/$id.mp4',
+            durationSec: instagramPosts
+                .firstWhere((p) => p.id == id)
+                .durationSec,
+          )
+        else
+          FeaturedPost(
+            source: FeaturedPostSource.instagram,
+            kind: FeaturedPostKind.photo,
+            photoUrl: 'https://picsum.test/$id.jpg',
+            caption: '견본 게시물 $id',
+            instagramMediaId: id,
+            mediaPath: 'featured-posts/user-1/$id.jpg',
+          ),
     ];
   }
 }
@@ -103,10 +124,18 @@ FeaturedPost savedPost(
 
   /// 서버가 순서 > 한도인 줄에 붙이는 표시(본인에게만 "이제 보이지 않아요").
   bool hidden = false,
+
+  /// 영상 게시물이면 길이(초). 주면 영상이다.
+  int? durationSec,
+
+  /// 신고로 숨겨져 본인에게만 보이는 게시물.
+  bool underReview = false,
 }) => FeaturedPost(
   id: 'post-$n',
   source: source,
-  kind: FeaturedPostKind.photo,
+  kind: durationSec == null ? FeaturedPostKind.photo : FeaturedPostKind.video,
+  durationSec: durationSec,
+  underReview: underReview,
   photoUrl: 'https://photos.test/featured-posts/post-$n.jpg',
   caption: caption ?? '게시물 $n',
   instagramMediaId: source == FeaturedPostSource.instagram

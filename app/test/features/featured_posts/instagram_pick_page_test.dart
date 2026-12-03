@@ -232,6 +232,40 @@ void main() {
     expect(sent.first.mediaPath, 'featured-posts/user-1/ig-4.jpg');
   });
 
+  testWidgets(
+    'passes the video path and length of an imported video to the save request',
+    (tester) async {
+      final repo = _repo(
+        instagram: [
+          igPost('ig-1'),
+          igPost(
+            'ig-2',
+            kind: FeaturedPostKind.video,
+            durationSec: 30,
+            sizeBytes: 8 * 1024 * 1024,
+          ),
+        ],
+      );
+      await _openPick(tester, repo);
+      await _tapCell(tester, 1);
+
+      await tester.tap(find.text('대표 게시물에 추가'));
+      await tester.pumpAndSettle();
+      // 가져온 영상 초안은 길이 표지가 붙는다.
+      expect(find.text('릴스 0:30'), findsOneWidget);
+
+      await tester.tap(find.text('저장하기'));
+      await tester.pumpAndSettle();
+
+      // 영상 경로와 길이를 그대로 보내야 서버가 영상을 남긴다(안 보내면 첫 화면 그림만 저장된다).
+      final sent = repo.saved.single.single;
+      expect(sent.kind, FeaturedPostKind.video);
+      expect(sent.videoPath, 'featured-videos/user-1/ig-2.mp4');
+      expect(sent.durationSec, 30);
+      expect(sent.thumbnailPath, 'featured-posts/user-1/ig-2.jpg');
+    },
+  );
+
   testWidgets('replaces a post from the sheet with a single pick', (
     tester,
   ) async {

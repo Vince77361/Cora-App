@@ -31,3 +31,9 @@ String dueDaysLabel(DateTime due, DateTime now) {
   final days = (left.inMicroseconds / Duration.microsecondsPerDay).ceil();
   return '$days일';
 }
+
+/// 영상 길이를 `분:초`로(`0:30`, `1:00`). 대표 게시물·릴스의 길이 표지가 같은 글을 쓰도록 `core`에 둔다.
+String durationLabel(int seconds) {
+  final total = seconds < 0 ? 0 : seconds;
+  return '${total ~/ 60}:${(total % 60).toString().padLeft(2, '0')}';
+}

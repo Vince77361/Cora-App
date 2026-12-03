@@ -35,6 +35,10 @@ class FakePhotoUploader implements PhotoUploader {
   /// 설정하면 [upload]가 이 Completer가 끝날 때까지 기다린다.
   Completer<void>? hold;
 
+  /// 설정하면 올릴 때마다 `poster`를 적는다(영상 게시물에서는 첫 화면 그림 올리기다). 영상 올리기와 차례를
+  /// 비교하는 시험이 같은 목록을 가짜 영상 올리기에도 준다.
+  List<String>? log;
+
   int uploadCalls = 0;
   PhotoPurpose? lastPurpose;
   Uint8List? lastBytes;
@@ -48,6 +52,7 @@ class FakePhotoUploader implements PhotoUploader {
   }) async {
     if (bytes.length > maxPhotoBytes) throw const PhotoTooLargeException();
     uploadCalls++;
+    log?.add('poster');
     lastPurpose = purpose;
     lastBytes = bytes;
     lastContentType = contentType;
