@@ -112,6 +112,17 @@ export class PlaceLinksRepository {
     return this.prisma.storePlaceLink.findFirst({ where: { id, storeId } });
   }
 
+  // 내 가게. 지워진(deleted_at) 가게는 없는 것으로 본다(StoresRepository.findActiveByOwnerId와 같은 조건).
+  // 가게 모듈을 import하면 가게 서비스가 이 모듈을 부를 때 모듈이 서로를 가리키므로, 이 표의 저장소가 직접 읽는다.
+  findMyStore(
+    ownerId: string,
+  ): Promise<{ id: string; name: string | null } | null> {
+    return this.prisma.store.findFirst({
+      where: { ownerId, deletedAt: null },
+      select: { id: true, name: true },
+    });
+  }
+
   // 확인 카드를 만들 때 쓴다. 가게 이름은 줄에 없어서 함께 읽는다. 다른 광고주의 줄은 null이다.
   async findOwnedWithStoreName(
     id: string,

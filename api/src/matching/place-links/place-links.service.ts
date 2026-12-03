@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { PlaceLinkSource, StorePlaceLink } from '@prisma/client';
 import { UsersService } from '../../accounts/users/users.service';
-import { StoresService } from '../../accounts/stores/stores.service';
 import { Clock } from '../../core/common/clock';
 import { AppError } from '../../core/common/errors/app-error';
 import type { PlaceRef } from '../../core/integrations/post-place-ref/post-place-ref.port';
@@ -97,7 +96,6 @@ export class PlaceLinksService {
   constructor(
     private readonly links: PlaceLinksRepository,
     private readonly users: UsersService,
-    private readonly stores: StoresService,
     private readonly clock: Clock,
   ) {}
 
@@ -108,6 +106,15 @@ export class PlaceLinksService {
     postUrl: string;
   }): Promise<PlaceMatchResult> {
     const { anchor, refs, postUrl } = input;
+    // 이 가게가 아니라고 한 글(POST_URL 줄이 REJECTED·REVOKED)은 지도 카드가 새로 보여도 다시 붙이지 않는다(6.2-2).
+    const postRow = await this.links.findByKey(
+      anchor.storeId,
+      'POST_URL',
+      postUrl,
+    );
+    if (postRow?.status === 'REJECTED' || postRow?.status === 'REVOKED') {
+      return { result: 'NONE', linkId: null };
+    }
     // 프랜차이즈 조회는 점수까지 가는 카드가 있을 때 글 한 번에 한 번만 한다.
     let sameName: Promise<boolean> | null = null;
     const sameNameStoreExists = () => {
@@ -329,6 +336,8 @@ export class PlaceLinksService {
     if ((await this.users.getRole(userId)) !== 'STORE') {
       throw new AppError('FORBIDDEN', '광고주 계정만 쓸 수 있어요.');
     }
-    return this.stores.requireMyStore(userId);
+    const store = await this.links.findMyStore(userId);
+    if (!store) throw new AppError('NOT_FOUND', '가게를 먼저 만들어 주세요.');
+    return store;
   }
 }

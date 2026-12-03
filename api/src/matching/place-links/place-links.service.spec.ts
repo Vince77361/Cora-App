@@ -1,13 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
-import type {
-  PlaceLinkSource,
-  Store,
-  StorePlaceLink,
-  UserRole,
-} from '@prisma/client';
+import type { PlaceLinkSource, StorePlaceLink, UserRole } from '@prisma/client';
 import { FakeClock } from '../../../test/support/fake-clock';
-import { StoresService } from '../../accounts/stores/stores.service';
 import { UsersService } from '../../accounts/users/users.service';
 import { AppError } from '../../core/common/errors/app-error';
 import type { PlaceRef } from '../../core/integrations/post-place-ref/post-place-ref.port';
@@ -61,15 +55,6 @@ function autoRef(over: Partial<PlaceRef> = {}): PlaceRef {
 // 이름과 전화만 맞고 위치 근거가 없어 점수 55, 확인 카드다.
 function confirmRef(over: Partial<PlaceRef> = {}): PlaceRef {
   return makeRef({ name: '하루 카페', phone: '0212345678', ...over });
-}
-
-function makeStore(over: Partial<Store> = {}): Store {
-  return {
-    id: STORE,
-    ownerId: OWNER,
-    name: '하루 카페',
-    ...over,
-  } as Store;
 }
 
 // 서비스 규칙만 보려고 메모리에 저장하는 손 구현. 부분 유니크는 같은 규칙으로 흉내 낸다(진짜 인덱스는 DB 시험이 확인한다).
@@ -165,6 +150,16 @@ class FakePlaceLinksRepository extends PlaceLinksRepository {
     return Promise.resolve(created);
   }
 
+  // 사용자 id로 가게를 찾는다. 다른 광고주(OTHER_OWNER)는 자기 가게(OTHER_STORE)를 가진다.
+  findMyStore(ownerId: string) {
+    if (ownerId === OWNER)
+      return Promise.resolve({ id: STORE, name: '하루 카페' });
+    if (ownerId === OTHER_OWNER) {
+      return Promise.resolve({ id: OTHER_STORE, name: '다른 가게' });
+    }
+    return Promise.resolve(null);
+  }
+
   findOwned(id: string, storeId: string) {
     return Promise.resolve(
       this.rows.find((r) => r.id === id && r.storeId === storeId) ?? null,
@@ -232,35 +227,6 @@ class FakeUsersService extends UsersService {
   }
 }
 
-// 사용자 id로 가게를 찾는다. 다른 광고주(OTHER_OWNER)는 자기 가게(OTHER_STORE)를 가진다.
-class FakeStoresService extends StoresService {
-  constructor() {
-    super(
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-    );
-  }
-
-  requireMyStore(userId: string): Promise<Store> {
-    if (userId === OWNER) return Promise.resolve(makeStore());
-    if (userId === OTHER_OWNER) {
-      return Promise.resolve(
-        makeStore({ id: OTHER_STORE, ownerId: OTHER_OWNER, name: '다른 가게' }),
-      );
-    }
-    return Promise.reject(
-      new AppError('NOT_FOUND', '가게를 먼저 만들어 주세요.'),
-    );
-  }
-}
-
 describe('PlaceLinksService', () => {
   let repo: FakePlaceLinksRepository;
   let users: FakeUsersService;
@@ -269,12 +235,7 @@ describe('PlaceLinksService', () => {
   beforeEach(() => {
     repo = new FakePlaceLinksRepository();
     users = new FakeUsersService();
-    service = new PlaceLinksService(
-      repo,
-      users,
-      new FakeStoresService(),
-      new FakeClock(NOW),
-    );
+    service = new PlaceLinksService(repo, users, new FakeClock(NOW));
   });
 
   const match = (refs: PlaceRef[], postUrl = POST) =>
@@ -383,6 +344,53 @@ describe('PlaceLinksService', () => {
     });
     expect(repo.rows).toEqual(before);
     expect(postRow.status).toBe('REJECTED');
+  });
+
+  it('refuses an id card from a post whose post-url row was rejected', async () => {
+    repo.seed({
+      source: 'POST_URL',
+      externalId: POST,
+      status: 'REJECTED',
+      method: 'CONFIRM_CARD',
+    });
+    repo.seed({
+      source: 'POST_URL',
+      externalId: `${POST}2`,
+      status: 'REVOKED',
+      method: 'OPERATOR',
+    });
+    const before = repo.rows.map((r) => ({ ...r }));
+    // 같은 글이 나중에 지도 카드와 함께 읽혀도 점수 AUTO·확인 카드 모두 만들지 않는다.
+    expect(
+      await match([autoRef({ source: 'NAVER_PLACE', externalId: '5301' })]),
+    ).toEqual({ result: 'NONE', linkId: null });
+    expect(
+      await match(
+        [confirmRef({ source: 'NAVER_PLACE', externalId: '5302' })],
+        `${POST}2`,
+      ),
+    ).toEqual({ result: 'NONE', linkId: null });
+    expect(repo.rows).toEqual(before);
+  });
+
+  it('still lets a linked post-url row auto-link the post', async () => {
+    const linked = repo.seed({
+      source: 'POST_URL',
+      externalId: POST,
+      status: 'LINKED',
+    });
+    expect(await match([confirmRef()])).toEqual({
+      result: 'AUTO',
+      linkId: linked.id,
+    });
+  });
+
+  it('answers 404 when the advertiser has no store', async () => {
+    await expectAppError(
+      service.listPending('99999999-9999-4999-8999-999999999999'),
+      'NOT_FOUND',
+      '가게를 먼저 만들어 주세요.',
+    );
   });
 
   it('keeps only the best card of a multi-place post and makes no pending card when one auto-links', async () => {
