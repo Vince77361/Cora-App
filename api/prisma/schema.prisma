@@ -70,6 +70,9 @@ model User {
 
   bidPasses BidPass[]
 
+  feedViews FeedView[]
+  feedState FeedState?
+
   @@map("users")
 }
 
@@ -347,6 +350,12 @@ model FeaturedPost {
   mediaPath        String             @map("media_path")
   // 영상의 첫 화면이나 인스타에서 받은 썸네일. 없으면 사진(mediaPath)이 그 자리를 한다.
   thumbnailPath    String?            @map("thumbnail_path")
+  // 영상 파일(버킷 portfolio). 영상 게시물만 갖고, mediaPath·thumbnailPath는 그 첫 화면 그림을 가리킨다.
+  videoPath        String?            @map("video_path")
+  // 영상 길이(초, 1~60). 영상 게시물만.
+  durationSec      Int?               @map("duration_sec")
+  // 서로 다른 세 사람이 신고하면 채운다. 채워지면 본인 말고는 어디에도 보이지 않는다.
+  hiddenAt         DateTime?          @map("hidden_at") @db.Timestamptz(3)
   // 한 줄(40자까지). 인스타 글이 없으면 null, 사진첩 게시물은 필수.
   caption          String?
   instagramMediaId String?            @map("instagram_media_id")
@@ -355,7 +364,8 @@ model FeaturedPost {
   createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   deletedAt        DateTime?          @map("deleted_at") @db.Timestamptz(3)
 
-  creator User @relation(fields: [creatorId], references: [id])
+  creator   User       @relation(fields: [creatorId], references: [id])
+  feedViews FeedView[]
 
   @@index([creatorId])
   @@map("featured_posts")
@@ -1560,6 +1570,7 @@ enum MessageKind {
 enum ReportTargetKind {
   USER
   CONVERSATION
+  FEATURED_POST
 
   @@map("report_target_kind")
 }
@@ -1569,6 +1580,8 @@ enum ReportReason {
   ABUSE
   FRAUD
   OTHER
+  COPYRIGHT
+  INAPPROPRIATE_CONTENT
 
   @@map("report_reason")
 }
@@ -1682,6 +1695,33 @@ model Block {
 }
 
 // targetId는 targetKind에 따라 사용자나 대화방의 ID라 외래 키를 걸지 않는다.
+// 광고주가 릴스에서 본 대표 게시물 기록. 한 바퀴(cycle)에 같은 글은 한 번만 쌓는다.
+model FeedView {
+  id       String   @id @default(uuid()) @db.Uuid
+  viewerId String   @map("viewer_id") @db.Uuid
+  postId   String   @map("post_id") @db.Uuid
+  cycle    Int
+  viewedAt DateTime @default(now()) @map("viewed_at") @db.Timestamptz(3)
+
+  viewer User         @relation(fields: [viewerId], references: [id])
+  post   FeaturedPost @relation(fields: [postId], references: [id])
+
+  @@unique([viewerId, postId, cycle])
+  @@map("feed_views")
+}
+
+// 광고주별 릴스의 현재 바퀴 번호. 다 보면 올려서 처음부터 다시 보여 준다.
+model FeedState {
+  id        String   @id @default(uuid()) @db.Uuid
+  viewerId  String   @unique @map("viewer_id") @db.Uuid
+  cycle     Int      @default(0)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  viewer User @relation(fields: [viewerId], references: [id])
+
+  @@map("feed_states")
+}
+
 model Report {
   id         String           @id @default(uuid()) @db.Uuid
   reporterId String           @map("reporter_id") @db.Uuid

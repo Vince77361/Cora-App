@@ -7,6 +7,9 @@ export const PRIVATE_BUCKET = 'evidence';
 // 비공개 버킷. 크리에이터가 올린 광고 초안(영상·사진)을 둔다. 읽는 주소는 서버가 그 협업의 당사자에게만 1시간짜리로 서명해 준다.
 export const DRAFTS_BUCKET = 'drafts';
 
+// 공개 버킷. 대표 게시물의 영상 파일(featured-videos/<userId>/<uuid>.mp4)을 둔다. 첫 화면 그림은 photos에 있다.
+export const PORTFOLIO_BUCKET = 'portfolio';
+
 // 초안 파일 하나의 저장소 쪽 한도(300MB)와 허용 형식. 영상은 mp4·mov, 사진은 jpeg·png·heic다.
 // 서명된 업로드 주소는 크기를 강제하지 않으므로 저장소 쪽에서도 막는다.
 export const DRAFTS_MAX_BYTES = 314572800;

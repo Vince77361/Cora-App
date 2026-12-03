@@ -35,6 +35,8 @@ const REASON_LABEL: Record<ReportReason, string> = {
   ABUSE: '부적절한 말',
   FRAUD: '사기 의심',
   OTHER: '기타',
+  COPYRIGHT: '다른 사람의 콘텐츠',
+  INAPPROPRIATE_CONTENT: '부적절한 콘텐츠',
 };
 
 const notFound = (): AppError =>

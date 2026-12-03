@@ -63,6 +63,9 @@ export class FakeFeaturedPostsRepository extends FeaturedPostsRepository {
           position: index + 1,
           createdAt: now,
           deletedAt: null,
+          videoPath: null,
+          durationSec: null,
+          hiddenAt: null,
           ...item.draft,
         });
       }
