@@ -1694,7 +1694,6 @@ model Block {
   @@map("blocks")
 }
 
-// targetId는 targetKind에 따라 사용자나 대화방의 ID라 외래 키를 걸지 않는다.
 // 광고주가 릴스에서 본 대표 게시물 기록. 한 바퀴(cycle)에 같은 글은 한 번만 쌓는다.
 model FeedView {
   id       String   @id @default(uuid()) @db.Uuid
@@ -1722,6 +1721,7 @@ model FeedState {
   @@map("feed_states")
 }
 
+// targetId는 targetKind에 따라 사용자나 대화방의 ID라 외래 키를 걸지 않는다.
 model Report {
   id         String           @id @default(uuid()) @db.Uuid
   reporterId String           @map("reporter_id") @db.Uuid
