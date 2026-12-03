@@ -217,6 +217,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                               fieldKey: EditProfilePage.nameKey,
                               label: EditProfileText.nameLabel,
                               controller: _name,
+                              // 저장 중에 친 글은 상태에 들어가지 않아 사라지므로 칸을 잠근다.
+                              enabled: !s.saving,
                               onChanged: _vm.setDisplayName,
                               maxLength: EditProfilePage.nameMaxLength,
                               textInputAction: TextInputAction.next,
@@ -225,6 +227,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                               fieldKey: EditProfilePage.bioKey,
                               label: EditProfileText.bioLabel,
                               controller: _bio,
+                              enabled: !s.saving,
                               onChanged: _vm.setBio,
                               maxLength: EditProfilePage.bioMaxLength,
                               keyboardType: TextInputType.multiline,

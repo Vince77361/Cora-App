@@ -308,14 +308,16 @@ class _RowTile extends StatelessWidget {
       child: ExcludeSemantics(
         child: CoraPressable(
           onTap: onTap,
-          child: ConstrainedBox(
+          // 캔버스 줄은 content-box라 min-height 48/52에 안쪽 4/6이 더해져 그려지는 높이가 56/64다.
+          // 그래서 안쪽 여백을 최소 높이 바깥에 둔다.
+          child: Padding(
             key: SettingsPage.rowKey(row.id),
-            constraints: BoxConstraints(minHeight: dark ? 52 : 48),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: dark ? 6 : 4,
-              ),
+            padding: EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: dark ? 6 : 4,
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: dark ? 52 : 48),
               child: Row(
                 spacing: 10,
                 children: [

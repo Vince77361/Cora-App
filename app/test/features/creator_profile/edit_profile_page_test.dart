@@ -518,6 +518,28 @@ void main() {
     expect(repo.patchCalls, 1);
   });
 
+  testWidgets('disables both text fields while saving', (tester) async {
+    final hold = Completer<void>();
+    final repo = FakeCreatorProfileRepository(profile: _profile())
+      ..holdPatch = hold;
+    await _open(tester, repo: repo);
+
+    TextField field(Key key) => tester.widget<TextField>(find.byKey(key));
+    expect(field(EditProfilePage.nameKey).enabled, isTrue);
+    expect(field(EditProfilePage.bioKey).enabled, isTrue);
+
+    await tester.enterText(find.byKey(EditProfilePage.bioKey), '새 소개');
+    await tester.pump();
+    await tester.tap(find.byKey(EditProfilePage.saveKey));
+    await tester.pump();
+
+    expect(field(EditProfilePage.nameKey).enabled, isFalse);
+    expect(field(EditProfilePage.bioKey).enabled, isFalse);
+
+    hold.complete();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('keeps the save button lime in dark', (tester) async {
     await _open(tester, dark: true);
 

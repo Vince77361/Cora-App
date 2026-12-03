@@ -71,16 +71,17 @@ String availableFromLabel(DateTime? date, DateTime today) {
 /// 꼬리표를 화면에 보이는 모양으로: `#데일리룩`.
 String tagLabel(String tag) => '#$tag';
 
-/// 꼬리표 입력에서 `#`와 공백을 떼고 12자까지만 남긴다. 서버도 같은 규칙으로 다듬어(앞의 `#`·공백 제거, 12자) 받는다.
+/// 꼬리표 입력에서 서버가 받지 않는 글자(한글·영문·숫자·`_` 밖의 것, `#`·공백 포함)를 떼고 12자까지만 남긴다.
+/// 서버도 앞의 `#`·공백을 제거하고 12자로 다듬은 뒤 같은 글자 규칙으로 검사하므로, 입력 때 미리 걸러 저장 때 400을 만나지 않게 한다.
 String cleanTagInput(String input) {
-  final cleaned = input.replaceAll(RegExp(r'[#\s]'), '');
+  final cleaned = input.replaceAll(RegExp(r'[^가-힣A-Za-z0-9_]'), '');
   final characters = cleaned.characters;
   return characters.length <= EditProfileText.maxTagLength
       ? cleaned
       : characters.take(EditProfileText.maxTagLength).toString();
 }
 
-/// 꼬리표 입력 칸에 붙이는 규칙: `#`·공백은 입력되지 않고 12자를 넘으면 막는다(붙여 넣기도 같이 다듬는다).
+/// 꼬리표 입력 칸에 붙이는 규칙: 서버가 받지 않는 글자는 입력되지 않고 12자를 넘으면 막는다(붙여 넣기도 같이 다듬는다).
 final tagInputFormatter = TextInputFormatter.withFunction((oldValue, newValue) {
   final cleaned = cleanTagInput(newValue.text);
   if (cleaned == newValue.text) return newValue;

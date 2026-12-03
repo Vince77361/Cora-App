@@ -38,4 +38,11 @@ void main() {
       expect(cleanTagInput('가나다라마바사아자차카타파').characters.length, 12);
     },
   );
+
+  test('strips characters the server rejects from a typed tag', () {
+    expect(cleanTagInput('데일리-룩'), '데일리룩');
+    expect(cleanTagInput('a_b-c.d!e'), 'a_bcde');
+    expect(cleanTagInput('룩😀1'), '룩1');
+    expect(cleanTagInput('ㄱㅏ'), '');
+  });
 }

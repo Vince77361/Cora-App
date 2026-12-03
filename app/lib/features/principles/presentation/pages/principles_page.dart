@@ -25,7 +25,7 @@ import '../viewmodels/principles_view_model.dart';
 /// `나중에`는 저장하지 않고 크리에이터 홈으로 간다. 저장해도 홈으로 간다.
 ///
 /// 앱 안의 다른 화면(발견의 띠, 프로필 수정)이 `push`로 열면 [stacked]이다. 그때는 `나중에`와 저장이 홈이 아니라 연
-/// 화면으로 돌아가고(저장하면 `true`, 아니면 값 없음을 돌려준다), 첫 질문의 뒤로 가기도 켜져 연 화면으로 나간다.
+/// 화면으로 돌아가고(저장하면 `true`, 저장하지 않았으면 `false`를 돌려준다), 첫 질문의 뒤로 가기도 켜져 연 화면으로 나간다.
 class PrinciplesPage extends ConsumerWidget {
   const PrinciplesPage({super.key, this.stacked = false});
 

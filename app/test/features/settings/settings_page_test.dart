@@ -108,18 +108,23 @@ void main() {
     expect(find.text('서윤'), findsOneWidget);
   });
 
-  testWidgets('uses 48 high rows in light', (tester) async {
+  // 캔버스 줄은 content-box라 최소 48/52에 안쪽 4/6이 더해진 56/64로 그려진다.
+  testWidgets('uses 56 high rows in light (48 content plus 4 padding)', (
+    tester,
+  ) async {
     await _openCreatorSettings(tester);
 
-    expect(tester.getSize(_row(SettingsRowId.role)).height, 48);
-    expect(tester.getSize(_row(SettingsRowId.legal)).height, 48);
+    expect(tester.getSize(_row(SettingsRowId.role)).height, 56);
+    expect(tester.getSize(_row(SettingsRowId.legal)).height, 56);
   });
 
-  testWidgets('uses 52 high rows in dark', (tester) async {
+  testWidgets('uses 64 high rows in dark (52 content plus 6 padding)', (
+    tester,
+  ) async {
     await _openCreatorSettings(tester, dark: true);
 
-    expect(tester.getSize(_row(SettingsRowId.role)).height, 52);
-    expect(tester.getSize(_row(SettingsRowId.legal)).height, 52);
+    expect(tester.getSize(_row(SettingsRowId.role)).height, 64);
+    expect(tester.getSize(_row(SettingsRowId.legal)).height, 64);
   });
 
   group('opens each row destination for a creator', () {

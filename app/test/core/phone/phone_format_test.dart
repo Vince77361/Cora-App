@@ -10,10 +10,17 @@ void main() {
     expect(formatPhone('01000000013'), '010-0000-0013');
   });
 
-  test('returns anything that is not eleven digits as it is', () {
-    expect(maskPhone('010'), '010');
+  test('formats anything that is not eleven digits as it is', () {
     expect(formatPhone('0100000'), '0100000');
-    expect(maskPhone(''), '');
+    expect(formatPhone(''), '');
     expect(formatPhone('010000000030'), '010000000030');
+  });
+
+  test('masks all but the last four digits when it is not eleven digits', () {
+    expect(maskPhone('0100000'), '****0000');
+    expect(maskPhone('010000000030'), '****0030');
+    expect(maskPhone('0000'), '****');
+    expect(maskPhone('010'), '****');
+    expect(maskPhone(''), '****');
   });
 }
