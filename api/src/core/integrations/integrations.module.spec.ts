@@ -29,6 +29,8 @@ import { SnsConnectPort } from './platform-metrics/sns-connect.port';
 import { BlogFeedPort } from './blog-feed/blog-feed.port';
 import { FakeBlogFeedAdapter } from './blog-feed/fake-blog-feed.adapter';
 import { NaverBlogRssAdapter } from './blog-feed/naver-blog-rss.adapter';
+import { FakePostPlaceRefAdapter } from './post-place-ref/fake-post-place-ref.adapter';
+import { PostPlaceRefPort } from './post-place-ref/post-place-ref.port';
 
 async function build(overrides: Record<string, string> = {}) {
   return Test.createTestingModule({
@@ -51,6 +53,7 @@ async function build(overrides: Record<string, string> = {}) {
             PLATFORM_METRICS_ADAPTER: 'fake',
             SNS_CONNECT_ADAPTER: 'fake',
             BLOG_FEED_ADAPTER: 'fake',
+            POST_PLACE_REF_ADAPTER: 'fake',
             PAYMENT_WEBHOOK_SECRET: 'test-secret',
             ...overrides,
           }),
@@ -207,5 +210,21 @@ describe('IntegrationsModule', () => {
     await expect(build({ BLOG_FEED_ADAPTER: '' })).rejects.toMatchObject({
       code: 'INTERNAL',
     } satisfies Partial<AppError>);
+  });
+
+  it('provides the fake post place ref adapter when POST_PLACE_REF_ADAPTER is fake', async () => {
+    const moduleRef = await build();
+    expect(moduleRef.get(PostPlaceRefPort)).toBeInstanceOf(
+      FakePostPlaceRefAdapter,
+    );
+  });
+
+  it('fails module compilation with INTERNAL when POST_PLACE_REF_ADAPTER is real or unknown', async () => {
+    await expect(
+      build({ POST_PLACE_REF_ADAPTER: 'real' }),
+    ).rejects.toMatchObject({ code: 'INTERNAL' } satisfies Partial<AppError>);
+    await expect(
+      build({ POST_PLACE_REF_ADAPTER: 'mock' }),
+    ).rejects.toMatchObject({ code: 'INTERNAL' } satisfies Partial<AppError>);
   });
 });

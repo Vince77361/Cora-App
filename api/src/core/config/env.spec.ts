@@ -22,6 +22,7 @@ const NEW_ADAPTERS = [
   'PLATFORM_METRICS_ADAPTER',
   'SNS_CONNECT_ADAPTER',
   'BLOG_FEED_ADAPTER',
+  'POST_PLACE_REF_ADAPTER',
 ] as const;
 
 const productionBase = {
@@ -40,6 +41,7 @@ const productionBase = {
   PLATFORM_METRICS_ADAPTER: 'real',
   SNS_CONNECT_ADAPTER: 'real',
   BLOG_FEED_ADAPTER: 'real',
+  POST_PLACE_REF_ADAPTER: 'real',
   NAVER_SEARCH_CLIENT_ID: 'naver-id',
   NAVER_SEARCH_CLIENT_SECRET: 'naver-secret',
   REDIS_URL: 'redis://redis.internal:6379',
@@ -186,6 +188,19 @@ describe('loadEnv payment, payout and queue settings', () => {
     expect(() =>
       loadEnv({ ...productionBase, BLOG_FEED_ADAPTER: 'Real' }),
     ).toThrow(/BLOG_FEED_ADAPTER/);
+  });
+
+  it('defaults POST_PLACE_REF_ADAPTER to fake in development and refuses an unknown value', () => {
+    expect(
+      loadEnv({ ...valid, NODE_ENV: 'development' }).POST_PLACE_REF_ADAPTER,
+    ).toBe('fake');
+    expect(
+      loadEnv({ ...valid, NODE_ENV: 'development', POST_PLACE_REF_ADAPTER: '' })
+        .POST_PLACE_REF_ADAPTER,
+    ).toBe('fake');
+    expect(() => loadEnv({ ...valid, POST_PLACE_REF_ADAPTER: 'mock' })).toThrow(
+      /POST_PLACE_REF_ADAPTER/,
+    );
   });
 
   it('keeps the production fixture itself valid', () => {

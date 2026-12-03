@@ -31,6 +31,7 @@ describe('JobsModule', () => {
               PLATFORM_METRICS_ADAPTER: 'fake',
               SNS_CONNECT_ADAPTER: 'fake',
               BLOG_FEED_ADAPTER: 'fake',
+              POST_PLACE_REF_ADAPTER: 'fake',
             }),
           ],
         }),
@@ -75,6 +76,7 @@ describe('JobsModule', () => {
           PLATFORM_METRICS_ADAPTER: 'fake',
           SNS_CONNECT_ADAPTER: 'fake',
           BLOG_FEED_ADAPTER: 'fake',
+          POST_PLACE_REF_ADAPTER: 'fake',
         }),
       ],
     });

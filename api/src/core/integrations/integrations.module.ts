@@ -28,6 +28,8 @@ import { SnsConnectPort } from './platform-metrics/sns-connect.port';
 import { StoragePort } from './storage/storage.port';
 import { BlogFeedPort } from './blog-feed/blog-feed.port';
 import { FakeBlogFeedAdapter } from './blog-feed/fake-blog-feed.adapter';
+import { FakePostPlaceRefAdapter } from './post-place-ref/fake-post-place-ref.adapter';
+import { PostPlaceRefPort } from './post-place-ref/post-place-ref.port';
 import { NaverBlogRssAdapter } from './blog-feed/naver-blog-rss.adapter';
 import { SupabaseStorageAdapter } from './storage/supabase-storage.adapter';
 
@@ -213,6 +215,25 @@ import { SupabaseStorageAdapter } from './storage/supabase-storage.adapter';
         );
       },
     },
+    // 글에서 장소 정보를 읽는 포트(게시글-가게 맞추기). 실제 어댑터는 Task 18·21에서 만든다. fake·real이 아닌 값이면 조용히 가짜로 돌지 않고 시작을 거부한다.
+    {
+      provide: PostPlaceRefPort,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService): PostPlaceRefPort => {
+        const adapter = config.get<string>('POST_PLACE_REF_ADAPTER');
+        if (adapter === 'fake') return new FakePostPlaceRefAdapter();
+        if (adapter === 'real') {
+          throw new AppError(
+            'INTERNAL',
+            'POST_PLACE_REF_ADAPTER=real은 아직 없어요.',
+          );
+        }
+        throw new AppError(
+          'INTERNAL',
+          'POST_PLACE_REF_ADAPTER는 fake 또는 real이어야 해요.',
+        );
+      },
+    },
     // Storage는 가짜/실제 전환 대상이 아니다. 개발에서도 원격 Supabase의 실제 Storage를 쓰고,
     // 테스트는 StoragePort를 FakeStoragePort로 override한다.
     {
@@ -238,6 +259,7 @@ import { SupabaseStorageAdapter } from './storage/supabase-storage.adapter';
     PlaceSearchPort,
     PlatformMetricsPort,
     SnsConnectPort,
+    PostPlaceRefPort,
     BlogFeedPort,
   ],
 })
