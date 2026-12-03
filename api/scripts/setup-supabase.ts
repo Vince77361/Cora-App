@@ -3,12 +3,11 @@ import { assertDevTarget, readDevProjectRef } from '../seed/lib/dev-target';
 import { SeedError } from '../seed/lib/supabase-admin';
 import { SupabaseStorageAdapter } from '../src/core/integrations/storage/supabase-storage.adapter';
 import { ensureDraftsBucket } from '../src/core/integrations/storage/ensure-drafts-bucket';
+import { ensurePortfolioBucket } from '../src/core/integrations/storage/ensure-portfolio-bucket';
 import {
   DRAFTS_BUCKET,
   PHOTOS_BUCKET,
   PORTFOLIO_BUCKET,
-  PORTFOLIO_CONTENT_TYPES,
-  PORTFOLIO_MAX_BYTES,
   PRIVATE_BUCKET,
 } from '../src/core/integrations/storage/storage.port';
 import {
@@ -61,17 +60,18 @@ async function main(): Promise<void> {
       : `Storage 버킷 "${PRIVATE_BUCKET}"는 이미 있어서 설정만 맞췄어요.`,
   );
   // 대표 게시물 영상은 누구나 볼 수 있어야 해서 공개 버킷이다. 100MB·mp4만 받는다.
-  // 프로젝트의 전역 업로드 한도가 100MB보다 작으면 버킷 한도가 그 전역 한도에 막히므로 운영은 전역 한도를 100MB 이상으로 올려야 한다.
-  const portfolio = await storage.ensureBucket(PORTFOLIO_BUCKET, {
-    public: true,
-    fileSizeLimit: PORTFOLIO_MAX_BYTES,
-    allowedMimeTypes: [...PORTFOLIO_CONTENT_TYPES],
-  });
+  // 프로젝트의 전역 업로드 한도가 100MB보다 작으면 버킷 한도 없이 만들고(서버가 100MB를 검사한다) 경고한다.
+  const portfolio = await ensurePortfolioBucket(storage);
   console.log(
-    portfolio === 'created'
+    portfolio.result === 'created'
       ? `Storage 버킷 "${PORTFOLIO_BUCKET}"를 공개로 만들었어요.`
       : `Storage 버킷 "${PORTFOLIO_BUCKET}"는 이미 있어서 설정만 맞췄어요.`,
   );
+  if (portfolio.limitless) {
+    console.warn(
+      `경고: 전역 업로드 한도가 100MB보다 작아 "${PORTFOLIO_BUCKET}" 버킷을 한도 없이 만들었어요(mp4만 허용). 서버가 100MB를 검사하고, 프로젝트의 전역 업로드 한도가 그대로 적용돼요. 운영 프로젝트는 전역 한도를 100MB 이상으로 올려야 해요.`,
+    );
+  }
   // 광고 초안은 영상이 커서 사진·캡처와 한도가 다르다. 비공개이고 읽는 주소는 서버가 당사자에게만 서명해 준다.
   // 프로젝트의 전역 업로드 한도가 300MB보다 작으면 버킷 한도 없이 만들고(서버가 300MB를 검사한다) 경고한다.
   const drafts = await ensureDraftsBucket(storage);
