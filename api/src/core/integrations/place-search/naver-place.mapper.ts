@@ -29,7 +29,7 @@ const MAP_SEARCH_URL = 'https://map.naver.com/p/search/';
 
 // 네이버는 "서울", "경기"처럼 줄여 쓰기도 한다. 목록의 정식 이름으로 바꾼다.
 // 강원도·전라북도는 옛 이름이 아직 섞여 올 수 있어 같이 둔다.
-const SIDO_ABBREVIATIONS: Record<string, string> = {
+export const SIDO_ABBREVIATIONS: Record<string, string> = {
   서울: '서울특별시',
   부산: '부산광역시',
   대구: '대구광역시',
