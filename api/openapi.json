@@ -2302,6 +2302,11 @@
             "nullable": true,
             "type": "string"
           },
+          "durationSec": {
+            "description": "영상 길이(초). 인스타그램이 길이를 알려 주지 않으면 null.",
+            "nullable": true,
+            "type": "integer"
+          },
           "instagramMediaId": {
             "description": "원본 인스타그램 게시물 ID. 블로그에서 가져왔으면 null.",
             "nullable": true,
@@ -2315,7 +2320,7 @@
             ]
           },
           "mediaPath": {
-            "description": "서버에 복사한 사진이나 영상 파일의 경로.",
+            "description": "서버에 복사한 사진의 경로. 영상 게시물은 영상의 첫 화면 그림 경로다(영상 파일은 videoPath).",
             "type": "string"
           },
           "photoUrl": {
@@ -2338,6 +2343,11 @@
             "description": "영상의 첫 화면 그림 경로. 사진은 null.",
             "nullable": true,
             "type": "string"
+          },
+          "videoPath": {
+            "description": "서버에 복사한 영상 파일의 경로(portfolio 버킷). 영상 게시물만 값이 있고 사진은 null.",
+            "nullable": true,
+            "type": "string"
           }
         },
         "required": [
@@ -2345,6 +2355,8 @@
           "kind",
           "mediaPath",
           "thumbnailPath",
+          "videoPath",
+          "durationSec",
           "caption",
           "instagramMediaId",
           "sourceUrl",
@@ -2359,6 +2371,11 @@
             "maxLength": 40,
             "nullable": true,
             "type": "object"
+          },
+          "durationSec": {
+            "description": "영상 길이(초, 1~60). 사진첩 영상은 필수.",
+            "nullable": true,
+            "type": "integer"
           },
           "id": {
             "description": "내 대표 게시물의 ID. 이것만 보내면 기존 게시물을 그대로 두고 이 차례에 놓는다.",
@@ -2377,7 +2394,7 @@
             ]
           },
           "mediaPath": {
-            "description": "올린 파일의 경로. 사진첩은 POST /uploads/photos(FEATURED_POST)가 준 경로, 인스타그램·블로그는 가져오기가 준 경로.",
+            "description": "올린 사진의 경로. 사진첩은 POST /uploads/photos(FEATURED_POST)가 준 경로, 인스타그램·블로그는 가져오기가 준 경로. 영상 게시물은 첫 화면 그림 경로이고, 비우면 thumbnailPath를 쓴다.",
             "type": "string"
           },
           "source": {
@@ -2394,6 +2411,12 @@
             "type": "object"
           },
           "thumbnailPath": {
+            "description": "영상 게시물의 첫 화면 그림 경로(POST /uploads/photos의 FEATURED_POST 경로). 사진첩 영상은 필수.",
+            "nullable": true,
+            "type": "object"
+          },
+          "videoPath": {
+            "description": "영상 파일의 경로. 사진첩 영상은 POST /uploads/featured-video가 준 경로(올리기를 마친 뒤), 인스타그램 영상은 가져오기가 준 경로.",
             "nullable": true,
             "type": "object"
           }
@@ -2413,6 +2436,11 @@
             "maxLength": 40,
             "nullable": true,
             "type": "string"
+          },
+          "durationSec": {
+            "description": "영상 길이(초, 1~60). 영상 게시물만 값이 있다.",
+            "nullable": true,
+            "type": "integer"
           },
           "hidden": {
             "description": "대표 게시물 한도(3개)를 넘는 옛 게시물이면 true. 본인 목록에서만 true가 될 수 있고, 남에게는 보이지 않는다.",
@@ -2452,6 +2480,15 @@
                 "$ref": "#/components/schemas/FeaturedPostSource"
               }
             ]
+          },
+          "underReview": {
+            "description": "신고가 쌓여 숨겨진 게시물이면 true(hidden_at이 있음). 본인 목록에서만 true가 될 수 있고, 남에게는 보이지 않는다. 앱은 흐리게 \"확인 중인 콘텐츠예요.\"로 보여 준다.",
+            "type": "boolean"
+          },
+          "videoUrl": {
+            "description": "영상 게시물의 영상 파일 주소(portfolio 버킷). 사진 게시물과, 영상 파일을 보관하기 전에 저장한 인스타그램 영상은 null.",
+            "nullable": true,
+            "type": "string"
           }
         },
         "required": [
@@ -2461,9 +2498,12 @@
           "kind",
           "photoUrl",
           "mediaUrl",
+          "videoUrl",
+          "durationSec",
           "caption",
           "instagramMediaId",
-          "hidden"
+          "hidden",
+          "underReview"
         ],
         "type": "object"
       },
@@ -3163,6 +3203,11 @@
             "nullable": true,
             "type": "string"
           },
+          "durationSec": {
+            "description": "영상 길이(초, 1~60). 영상 게시물만 값이 있다.",
+            "nullable": true,
+            "type": "integer"
+          },
           "hidden": {
             "description": "대표 게시물 한도(3개)를 넘는 옛 게시물이면 true. 본인 목록에서만 true가 될 수 있고, 남에게는 보이지 않는다.",
             "type": "boolean"
@@ -3206,6 +3251,15 @@
             "description": "블로그에서 가져왔으면 원본 글 주소. 다른 출처는 null.",
             "nullable": true,
             "type": "string"
+          },
+          "underReview": {
+            "description": "신고가 쌓여 숨겨진 게시물이면 true(hidden_at이 있음). 본인 목록에서만 true가 될 수 있고, 남에게는 보이지 않는다. 앱은 흐리게 \"확인 중인 콘텐츠예요.\"로 보여 준다.",
+            "type": "boolean"
+          },
+          "videoUrl": {
+            "description": "영상 게시물의 영상 파일 주소(portfolio 버킷). 사진 게시물과, 영상 파일을 보관하기 전에 저장한 인스타그램 영상은 null.",
+            "nullable": true,
+            "type": "string"
           }
         },
         "required": [
@@ -3215,9 +3269,12 @@
           "kind",
           "photoUrl",
           "mediaUrl",
+          "videoUrl",
+          "durationSec",
           "caption",
           "instagramMediaId",
           "hidden",
+          "underReview",
           "sourceUrl"
         ],
         "type": "object"

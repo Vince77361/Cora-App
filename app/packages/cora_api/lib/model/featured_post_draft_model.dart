@@ -14,6 +14,7 @@ class FeaturedPostDraftModel {
   /// Returns a new [FeaturedPostDraftModel] instance.
   FeaturedPostDraftModel({
     required this.caption,
+    required this.durationSec,
     required this.instagramMediaId,
     required this.kind,
     required this.mediaPath,
@@ -21,17 +22,21 @@ class FeaturedPostDraftModel {
     required this.source_,
     required this.sourceUrl,
     required this.thumbnailPath,
+    required this.videoPath,
   });
 
   /// 인스타그램 글의 첫 줄이나 블로그 글 제목(40자까지).
   String? caption;
+
+  /// 영상 길이(초). 인스타그램이 길이를 알려 주지 않으면 null.
+  int? durationSec;
 
   /// 원본 인스타그램 게시물 ID. 블로그에서 가져왔으면 null.
   String? instagramMediaId;
 
   FeaturedPostKind kind;
 
-  /// 서버에 복사한 사진이나 영상 파일의 경로.
+  /// 서버에 복사한 사진의 경로. 영상 게시물은 영상의 첫 화면 그림 경로다(영상 파일은 videoPath).
   String mediaPath;
 
   /// 카드에 보이는 그림의 주소(미리보기).
@@ -45,34 +50,41 @@ class FeaturedPostDraftModel {
   /// 영상의 첫 화면 그림 경로. 사진은 null.
   String? thumbnailPath;
 
+  /// 서버에 복사한 영상 파일의 경로(portfolio 버킷). 영상 게시물만 값이 있고 사진은 null.
+  String? videoPath;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is FeaturedPostDraftModel &&
           other.caption == caption &&
+          other.durationSec == durationSec &&
           other.instagramMediaId == instagramMediaId &&
           other.kind == kind &&
           other.mediaPath == mediaPath &&
           other.photoUrl == photoUrl &&
           other.source_ == source_ &&
           other.sourceUrl == sourceUrl &&
-          other.thumbnailPath == thumbnailPath;
+          other.thumbnailPath == thumbnailPath &&
+          other.videoPath == videoPath;
 
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
       (caption == null ? 0 : caption!.hashCode) +
+      (durationSec == null ? 0 : durationSec!.hashCode) +
       (instagramMediaId == null ? 0 : instagramMediaId!.hashCode) +
       (kind.hashCode) +
       (mediaPath.hashCode) +
       (photoUrl.hashCode) +
       (source_.hashCode) +
       (sourceUrl == null ? 0 : sourceUrl!.hashCode) +
-      (thumbnailPath == null ? 0 : thumbnailPath!.hashCode);
+      (thumbnailPath == null ? 0 : thumbnailPath!.hashCode) +
+      (videoPath == null ? 0 : videoPath!.hashCode);
 
   @override
   String toString() =>
-      'FeaturedPostDraftModel[caption=$caption, instagramMediaId=$instagramMediaId, kind=$kind, mediaPath=$mediaPath, photoUrl=$photoUrl, source_=$source_, sourceUrl=$sourceUrl, thumbnailPath=$thumbnailPath]';
+      'FeaturedPostDraftModel[caption=$caption, durationSec=$durationSec, instagramMediaId=$instagramMediaId, kind=$kind, mediaPath=$mediaPath, photoUrl=$photoUrl, source_=$source_, sourceUrl=$sourceUrl, thumbnailPath=$thumbnailPath, videoPath=$videoPath]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -80,6 +92,11 @@ class FeaturedPostDraftModel {
       json[r'caption'] = this.caption;
     } else {
       json[r'caption'] = null;
+    }
+    if (this.durationSec != null) {
+      json[r'durationSec'] = this.durationSec;
+    } else {
+      json[r'durationSec'] = null;
     }
     if (this.instagramMediaId != null) {
       json[r'instagramMediaId'] = this.instagramMediaId;
@@ -100,6 +117,11 @@ class FeaturedPostDraftModel {
     } else {
       json[r'thumbnailPath'] = null;
     }
+    if (this.videoPath != null) {
+      json[r'videoPath'] = this.videoPath;
+    } else {
+      json[r'videoPath'] = null;
+    }
     return json;
   }
 
@@ -116,6 +138,8 @@ class FeaturedPostDraftModel {
       assert(() {
         assert(json.containsKey(r'caption'),
             'Required key "FeaturedPostDraftModel[caption]" is missing from JSON.');
+        assert(json.containsKey(r'durationSec'),
+            'Required key "FeaturedPostDraftModel[durationSec]" is missing from JSON.');
         assert(json.containsKey(r'instagramMediaId'),
             'Required key "FeaturedPostDraftModel[instagramMediaId]" is missing from JSON.');
         assert(json.containsKey(r'kind'),
@@ -138,11 +162,14 @@ class FeaturedPostDraftModel {
             'Required key "FeaturedPostDraftModel[sourceUrl]" is missing from JSON.');
         assert(json.containsKey(r'thumbnailPath'),
             'Required key "FeaturedPostDraftModel[thumbnailPath]" is missing from JSON.');
+        assert(json.containsKey(r'videoPath'),
+            'Required key "FeaturedPostDraftModel[videoPath]" is missing from JSON.');
         return true;
       }());
 
       return FeaturedPostDraftModel(
         caption: mapValueOfType<String>(json, r'caption'),
+        durationSec: mapValueOfType<int>(json, r'durationSec'),
         instagramMediaId: mapValueOfType<String>(json, r'instagramMediaId'),
         kind: FeaturedPostKind.fromJson(json[r'kind'])!,
         mediaPath: mapValueOfType<String>(json, r'mediaPath')!,
@@ -150,6 +177,7 @@ class FeaturedPostDraftModel {
         source_: FeaturedPostSource.fromJson(json[r'source'])!,
         sourceUrl: mapValueOfType<String>(json, r'sourceUrl'),
         thumbnailPath: mapValueOfType<String>(json, r'thumbnailPath'),
+        videoPath: mapValueOfType<String>(json, r'videoPath'),
       );
     }
     return null;
@@ -207,6 +235,7 @@ class FeaturedPostDraftModel {
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
     'caption',
+    'durationSec',
     'instagramMediaId',
     'kind',
     'mediaPath',
@@ -214,5 +243,6 @@ class FeaturedPostDraftModel {
     'source',
     'sourceUrl',
     'thumbnailPath',
+    'videoPath',
   };
 }

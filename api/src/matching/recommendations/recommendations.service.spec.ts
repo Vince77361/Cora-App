@@ -106,9 +106,12 @@ function post(creatorId: string): FeaturedPostModel {
     kind: 'PHOTO',
     photoUrl: `https://cdn.test/${creatorId}.jpg`,
     mediaUrl: `https://cdn.test/${creatorId}.jpg`,
+    videoUrl: null,
+    durationSec: null,
     caption: `한 줄 ${creatorId}`,
     instagramMediaId: null,
     hidden: false,
+    underReview: false,
   };
 }
 

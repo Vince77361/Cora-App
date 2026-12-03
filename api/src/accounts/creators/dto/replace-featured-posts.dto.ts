@@ -5,6 +5,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsEnum,
+  IsInt,
   IsOptional,
   IsString,
   IsUUID,
@@ -51,16 +52,41 @@ export class FeaturedPostInputDto {
   @ApiProperty({
     required: false,
     description:
-      '올린 파일의 경로. 사진첩은 POST /uploads/photos(FEATURED_POST)가 준 경로, 인스타그램·블로그는 가져오기가 준 경로.',
+      '올린 사진의 경로. 사진첩은 POST /uploads/photos(FEATURED_POST)가 준 경로, 인스타그램·블로그는 가져오기가 준 경로. 영상 게시물은 첫 화면 그림 경로이고, 비우면 thumbnailPath를 쓴다.',
   })
-  @ValidateIf((o: FeaturedPostInputDto) => !o.id)
+  @IsOptional()
   @IsString()
   mediaPath?: string;
 
-  @ApiProperty({ required: false, nullable: true })
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    description:
+      '영상 게시물의 첫 화면 그림 경로(POST /uploads/photos의 FEATURED_POST 경로). 사진첩 영상은 필수.',
+  })
   @IsOptional()
   @IsString()
   thumbnailPath?: string | null;
+
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    description:
+      '영상 파일의 경로. 사진첩 영상은 POST /uploads/featured-video가 준 경로(올리기를 마친 뒤), 인스타그램 영상은 가져오기가 준 경로.',
+  })
+  @IsOptional()
+  @IsString()
+  videoPath?: string | null;
+
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    type: 'integer',
+    description: '영상 길이(초, 1~60). 사진첩 영상은 필수.',
+  })
+  @IsOptional()
+  @IsInt()
+  durationSec?: number | null;
 
   @ApiProperty({
     required: false,

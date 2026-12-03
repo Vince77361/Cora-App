@@ -31,6 +31,7 @@ export class FakeFeaturedPostsRepository extends FeaturedPostsRepository {
           (r) =>
             ids.includes(r.creatorId) &&
             !r.deletedAt &&
+            !r.hiddenAt &&
             r.position <= MAX_FEATURED_POSTS,
         )
         .sort((a, b) => a.position - b.position),
@@ -63,8 +64,6 @@ export class FakeFeaturedPostsRepository extends FeaturedPostsRepository {
           position: index + 1,
           createdAt: now,
           deletedAt: null,
-          videoPath: null,
-          durationSec: null,
           hiddenAt: null,
           ...item.draft,
         });

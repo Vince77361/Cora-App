@@ -14,6 +14,7 @@ class FeaturedPostModel {
   /// Returns a new [FeaturedPostModel] instance.
   FeaturedPostModel({
     required this.caption,
+    required this.durationSec,
     required this.hidden,
     required this.id,
     required this.instagramMediaId,
@@ -22,9 +23,14 @@ class FeaturedPostModel {
     required this.photoUrl,
     required this.position,
     required this.source_,
+    required this.underReview,
+    required this.videoUrl,
   });
 
   String? caption;
+
+  /// 영상 길이(초, 1~60). 영상 게시물만 값이 있다.
+  int? durationSec;
 
   /// 대표 게시물 한도(3개)를 넘는 옛 게시물이면 true. 본인 목록에서만 true가 될 수 있고, 남에게는 보이지 않는다.
   bool hidden;
@@ -47,11 +53,18 @@ class FeaturedPostModel {
 
   FeaturedPostSource source_;
 
+  /// 신고가 쌓여 숨겨진 게시물이면 true(hidden_at이 있음). 본인 목록에서만 true가 될 수 있고, 남에게는 보이지 않는다. 앱은 흐리게 \"확인 중인 콘텐츠예요.\"로 보여 준다.
+  bool underReview;
+
+  /// 영상 게시물의 영상 파일 주소(portfolio 버킷). 사진 게시물과, 영상 파일을 보관하기 전에 저장한 인스타그램 영상은 null.
+  String? videoUrl;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is FeaturedPostModel &&
           other.caption == caption &&
+          other.durationSec == durationSec &&
           other.hidden == hidden &&
           other.id == id &&
           other.instagramMediaId == instagramMediaId &&
@@ -59,12 +72,15 @@ class FeaturedPostModel {
           other.mediaUrl == mediaUrl &&
           other.photoUrl == photoUrl &&
           other.position == position &&
-          other.source_ == source_;
+          other.source_ == source_ &&
+          other.underReview == underReview &&
+          other.videoUrl == videoUrl;
 
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
       (caption == null ? 0 : caption!.hashCode) +
+      (durationSec == null ? 0 : durationSec!.hashCode) +
       (hidden.hashCode) +
       (id.hashCode) +
       (instagramMediaId == null ? 0 : instagramMediaId!.hashCode) +
@@ -72,11 +88,13 @@ class FeaturedPostModel {
       (mediaUrl.hashCode) +
       (photoUrl.hashCode) +
       (position.hashCode) +
-      (source_.hashCode);
+      (source_.hashCode) +
+      (underReview.hashCode) +
+      (videoUrl == null ? 0 : videoUrl!.hashCode);
 
   @override
   String toString() =>
-      'FeaturedPostModel[caption=$caption, hidden=$hidden, id=$id, instagramMediaId=$instagramMediaId, kind=$kind, mediaUrl=$mediaUrl, photoUrl=$photoUrl, position=$position, source_=$source_]';
+      'FeaturedPostModel[caption=$caption, durationSec=$durationSec, hidden=$hidden, id=$id, instagramMediaId=$instagramMediaId, kind=$kind, mediaUrl=$mediaUrl, photoUrl=$photoUrl, position=$position, source_=$source_, underReview=$underReview, videoUrl=$videoUrl]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -84,6 +102,11 @@ class FeaturedPostModel {
       json[r'caption'] = this.caption;
     } else {
       json[r'caption'] = null;
+    }
+    if (this.durationSec != null) {
+      json[r'durationSec'] = this.durationSec;
+    } else {
+      json[r'durationSec'] = null;
     }
     json[r'hidden'] = this.hidden;
     json[r'id'] = this.id;
@@ -97,6 +120,12 @@ class FeaturedPostModel {
     json[r'photoUrl'] = this.photoUrl;
     json[r'position'] = this.position;
     json[r'source'] = this.source_;
+    json[r'underReview'] = this.underReview;
+    if (this.videoUrl != null) {
+      json[r'videoUrl'] = this.videoUrl;
+    } else {
+      json[r'videoUrl'] = null;
+    }
     return json;
   }
 
@@ -113,6 +142,8 @@ class FeaturedPostModel {
       assert(() {
         assert(json.containsKey(r'caption'),
             'Required key "FeaturedPostModel[caption]" is missing from JSON.');
+        assert(json.containsKey(r'durationSec'),
+            'Required key "FeaturedPostModel[durationSec]" is missing from JSON.');
         assert(json.containsKey(r'hidden'),
             'Required key "FeaturedPostModel[hidden]" is missing from JSON.');
         assert(json[r'hidden'] != null,
@@ -143,11 +174,18 @@ class FeaturedPostModel {
             'Required key "FeaturedPostModel[source]" is missing from JSON.');
         assert(json[r'source'] != null,
             'Required key "FeaturedPostModel[source]" has a null value in JSON.');
+        assert(json.containsKey(r'underReview'),
+            'Required key "FeaturedPostModel[underReview]" is missing from JSON.');
+        assert(json[r'underReview'] != null,
+            'Required key "FeaturedPostModel[underReview]" has a null value in JSON.');
+        assert(json.containsKey(r'videoUrl'),
+            'Required key "FeaturedPostModel[videoUrl]" is missing from JSON.');
         return true;
       }());
 
       return FeaturedPostModel(
         caption: mapValueOfType<String>(json, r'caption'),
+        durationSec: mapValueOfType<int>(json, r'durationSec'),
         hidden: mapValueOfType<bool>(json, r'hidden')!,
         id: mapValueOfType<String>(json, r'id')!,
         instagramMediaId: mapValueOfType<String>(json, r'instagramMediaId'),
@@ -156,6 +194,8 @@ class FeaturedPostModel {
         photoUrl: mapValueOfType<String>(json, r'photoUrl')!,
         position: mapValueOfType<int>(json, r'position')!,
         source_: FeaturedPostSource.fromJson(json[r'source'])!,
+        underReview: mapValueOfType<bool>(json, r'underReview')!,
+        videoUrl: mapValueOfType<String>(json, r'videoUrl'),
       );
     }
     return null;
@@ -213,6 +253,7 @@ class FeaturedPostModel {
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
     'caption',
+    'durationSec',
     'hidden',
     'id',
     'instagramMediaId',
@@ -221,5 +262,7 @@ class FeaturedPostModel {
     'photoUrl',
     'position',
     'source',
+    'underReview',
+    'videoUrl',
   };
 }

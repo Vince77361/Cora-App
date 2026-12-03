@@ -38,6 +38,8 @@ describe('blog rss import schema', () => {
             caption: '성수 카페 후기',
             instagramMediaId: null,
             sourceUrl: POST_URL,
+            videoPath: null,
+            durationSec: null,
           },
         },
       ],

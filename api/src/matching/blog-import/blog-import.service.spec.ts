@@ -810,6 +810,8 @@ describe('BlogImportService posts and import', () => {
         kind: 'PHOTO',
         mediaPath: storage.uploaded[0].path,
         thumbnailPath: null,
+        videoPath: null,
+        durationSec: null,
         caption: '성수동 카페 투어',
         instagramMediaId: null,
         // 질의가 붙은 RSS 글 주소도 저장 규칙이 받는 꼴로 다시 만든다.

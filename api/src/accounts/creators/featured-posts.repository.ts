@@ -41,13 +41,15 @@ export class FeaturedPostsRepository {
     return row?.naverBlogId ?? null;
   }
 
-  // 여러 크리에이터의 것을 한 번에(카드 목록이 줄마다 읽지 않게). 남에게 보이는 읽기라 한도 안(1~3번)만 읽는다.
+  // 여러 크리에이터의 것을 한 번에(카드 목록이 줄마다 읽지 않게). 남에게 보이는 읽기라 한도 안(1~3번)만 읽고,
+  // 신고로 숨겨진(hidden_at이 있는) 게시물은 본인 말고는 어디에도 나오지 않으므로 뺀다.
   listLiveForCreators(creatorIds: string[]): Promise<FeaturedPostRow[]> {
     if (creatorIds.length === 0) return Promise.resolve([]);
     return this.prisma.featuredPost.findMany({
       where: {
         creatorId: { in: creatorIds },
         deletedAt: null,
+        hiddenAt: null,
         position: { lte: MAX_FEATURED_POSTS },
       },
       orderBy: [{ creatorId: 'asc' }, { position: 'asc' }],

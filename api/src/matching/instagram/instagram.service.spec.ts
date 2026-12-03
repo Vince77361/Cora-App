@@ -157,6 +157,8 @@ class ScriptedInstagram extends InstagramPort {
   readonly fetched: { postId: string; part: InstagramMediaPart }[] = [];
   failOn: string | null = null;
   photoType = 'image/jpeg';
+  // 영상 본체(MEDIA)가 돌려주는 형식.
+  videoType = 'video/mp4';
 
   beginConnect(): Promise<{ connectUrl: string }> {
     return Promise.resolve({ connectUrl: 'cora-dev://scripted' });
@@ -178,9 +180,12 @@ class ScriptedInstagram extends InstagramPort {
   ) {
     this.fetched.push({ postId, part });
     if (postId === this.failOn) return Promise.reject(new Error('network'));
+    const isVideoBody =
+      part === 'MEDIA' &&
+      this.posts.find((post) => post.id === postId)?.kind === 'VIDEO';
     return Promise.resolve({
       bytes: Buffer.from(`${postId}-${part}`),
-      contentType: this.photoType,
+      contentType: isVideoBody ? this.videoType : this.photoType,
     });
   }
 }
@@ -484,24 +489,59 @@ describe('InstagramService', () => {
       expect(draft.photoUrl).toBe(storage.publicUrl(draft.mediaPath));
     });
 
-    it('copies only the first frame of a video and points both paths at it', async () => {
+    it('copies the instagram video file into the portfolio bucket', async () => {
       const [draft] = await service.importPosts(CREATOR, ['v1']);
       expect(draft).toMatchObject({
         source: 'INSTAGRAM',
         kind: 'VIDEO',
         caption: '영상 글',
         instagramMediaId: 'v1',
+        durationSec: 30,
       });
+      // 첫 화면 그림은 지금처럼 photos 버킷에 두고 mediaPath와 thumbnailPath가 그 그림을 가리킨다.
       expect(draft.mediaPath).toMatch(
         new RegExp(`^featured-posts/${CREATOR}/[0-9a-f-]{36}\\.jpg$`),
       );
       expect(draft.thumbnailPath).toBe(draft.mediaPath);
-      // 사진 버킷은 5MB·이미지만 받으므로 영상 파일은 받지도 올리지도 않는다.
-      expect(port.fetched).toEqual([{ postId: 'v1', part: 'THUMBNAIL' }]);
-      expect(storage.uploaded.map((u) => u.contentType)).toEqual([
-        'image/jpeg',
+      expect(draft.videoPath).toMatch(
+        new RegExp(`^featured-videos/${CREATOR}/[0-9a-f-]{36}\\.mp4$`),
+      );
+      expect(port.fetched).toEqual([
+        { postId: 'v1', part: 'THUMBNAIL' },
+        { postId: 'v1', part: 'MEDIA' },
       ]);
+      expect(
+        storage.uploaded.map((u) => [u.bucket, u.path, u.contentType]),
+      ).toEqual([
+        ['photos', draft.mediaPath, 'image/jpeg'],
+        ['portfolio', draft.videoPath, 'video/mp4'],
+      ]);
+      expect(storage.uploaded[1].bytes.toString()).toBe('v1-MEDIA');
       expect(draft.photoUrl).toBe(storage.publicUrl(draft.mediaPath));
+    });
+
+    it('gives a photo draft no video path or duration', async () => {
+      const [draft] = await service.importPosts(CREATOR, ['p1']);
+      expect(draft.videoPath).toBeNull();
+      expect(draft.durationSec).toBeNull();
+    });
+
+    it('refuses a video file that is not mp4 without uploading anything', async () => {
+      port.videoType = 'video/quicktime';
+      const error = await errorOf(service.importPosts(CREATOR, ['v1']));
+      expect(error.code).toBe('CONFLICT');
+      expect(storage.uploaded).toHaveLength(0);
+    });
+
+    it('fetches both parts of a video before uploading so a failed fetch leaves no file', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      port.failOn = 'v1';
+      const error = await errorOf(service.importPosts(CREATOR, ['v1']));
+      expect(error.code).toBe('INTERNAL');
+      expect(storage.uploaded).toHaveLength(0);
+      warn.mockRestore();
     });
 
     it('keeps the order of the picked posts', async () => {

@@ -14,6 +14,7 @@ class FeaturedPostInputDto {
   /// Returns a new [FeaturedPostInputDto] instance.
   FeaturedPostInputDto({
     this.caption,
+    this.durationSec,
     this.id,
     this.instagramMediaId,
     this.kind,
@@ -21,10 +22,14 @@ class FeaturedPostInputDto {
     this.source_,
     this.sourceUrl,
     this.thumbnailPath,
+    this.videoPath,
   });
 
   /// 한 줄 설명. 사진첩·블로그 게시물은 필수.
   Object? caption;
+
+  /// 영상 길이(초, 1~60). 사진첩 영상은 필수.
+  int? durationSec;
 
   /// 내 대표 게시물의 ID. 이것만 보내면 기존 게시물을 그대로 두고 이 차례에 놓는다.
   ///
@@ -45,7 +50,7 @@ class FeaturedPostInputDto {
   ///
   FeaturedPostKind? kind;
 
-  /// 올린 파일의 경로. 사진첩은 POST /uploads/photos(FEATURED_POST)가 준 경로, 인스타그램·블로그는 가져오기가 준 경로.
+  /// 올린 사진의 경로. 사진첩은 POST /uploads/photos(FEATURED_POST)가 준 경로, 인스타그램·블로그는 가져오기가 준 경로. 영상 게시물은 첫 화면 그림 경로이고, 비우면 thumbnailPath를 쓴다.
   ///
   /// Please note: This property should have been non-nullable! Since the specification file
   /// does not include a default value (using the "default:" property), however, the generated
@@ -65,36 +70,44 @@ class FeaturedPostInputDto {
   /// 블로그 게시물의 글 주소(가져오기가 준 값). 본인 확인한 블로그의 글이어야 하고, 다른 출처는 비운다.
   Object? sourceUrl;
 
+  /// 영상 게시물의 첫 화면 그림 경로(POST /uploads/photos의 FEATURED_POST 경로). 사진첩 영상은 필수.
   Object? thumbnailPath;
+
+  /// 영상 파일의 경로. 사진첩 영상은 POST /uploads/featured-video가 준 경로(올리기를 마친 뒤), 인스타그램 영상은 가져오기가 준 경로.
+  Object? videoPath;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is FeaturedPostInputDto &&
           other.caption == caption &&
+          other.durationSec == durationSec &&
           other.id == id &&
           other.instagramMediaId == instagramMediaId &&
           other.kind == kind &&
           other.mediaPath == mediaPath &&
           other.source_ == source_ &&
           other.sourceUrl == sourceUrl &&
-          other.thumbnailPath == thumbnailPath;
+          other.thumbnailPath == thumbnailPath &&
+          other.videoPath == videoPath;
 
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
       (caption == null ? 0 : caption!.hashCode) +
+      (durationSec == null ? 0 : durationSec!.hashCode) +
       (id == null ? 0 : id!.hashCode) +
       (instagramMediaId == null ? 0 : instagramMediaId!.hashCode) +
       (kind == null ? 0 : kind!.hashCode) +
       (mediaPath == null ? 0 : mediaPath!.hashCode) +
       (source_ == null ? 0 : source_!.hashCode) +
       (sourceUrl == null ? 0 : sourceUrl!.hashCode) +
-      (thumbnailPath == null ? 0 : thumbnailPath!.hashCode);
+      (thumbnailPath == null ? 0 : thumbnailPath!.hashCode) +
+      (videoPath == null ? 0 : videoPath!.hashCode);
 
   @override
   String toString() =>
-      'FeaturedPostInputDto[caption=$caption, id=$id, instagramMediaId=$instagramMediaId, kind=$kind, mediaPath=$mediaPath, source_=$source_, sourceUrl=$sourceUrl, thumbnailPath=$thumbnailPath]';
+      'FeaturedPostInputDto[caption=$caption, durationSec=$durationSec, id=$id, instagramMediaId=$instagramMediaId, kind=$kind, mediaPath=$mediaPath, source_=$source_, sourceUrl=$sourceUrl, thumbnailPath=$thumbnailPath, videoPath=$videoPath]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -102,6 +115,11 @@ class FeaturedPostInputDto {
       json[r'caption'] = this.caption;
     } else {
       json[r'caption'] = null;
+    }
+    if (this.durationSec != null) {
+      json[r'durationSec'] = this.durationSec;
+    } else {
+      json[r'durationSec'] = null;
     }
     if (this.id != null) {
       json[r'id'] = this.id;
@@ -138,6 +156,11 @@ class FeaturedPostInputDto {
     } else {
       json[r'thumbnailPath'] = null;
     }
+    if (this.videoPath != null) {
+      json[r'videoPath'] = this.videoPath;
+    } else {
+      json[r'videoPath'] = null;
+    }
     return json;
   }
 
@@ -157,6 +180,7 @@ class FeaturedPostInputDto {
 
       return FeaturedPostInputDto(
         caption: mapValueOfType<Object>(json, r'caption'),
+        durationSec: mapValueOfType<int>(json, r'durationSec'),
         id: mapValueOfType<String>(json, r'id'),
         instagramMediaId: mapValueOfType<Object>(json, r'instagramMediaId'),
         kind: FeaturedPostKind.fromJson(json[r'kind']),
@@ -164,6 +188,7 @@ class FeaturedPostInputDto {
         source_: FeaturedPostSource.fromJson(json[r'source']),
         sourceUrl: mapValueOfType<Object>(json, r'sourceUrl'),
         thumbnailPath: mapValueOfType<Object>(json, r'thumbnailPath'),
+        videoPath: mapValueOfType<Object>(json, r'videoPath'),
       );
     }
     return null;

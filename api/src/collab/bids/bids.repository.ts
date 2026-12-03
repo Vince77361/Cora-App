@@ -247,6 +247,7 @@ export class BidsRepository {
       JOIN featured_posts fp
         ON fp.creator_id = cp.user_id
        AND fp.deleted_at IS NULL
+       AND fp.hidden_at IS NULL
        AND fp.position <= ${FeaturedPostsService.MAX_POSTS}::int
       JOIN instagram_connections ic
         ON ic.creator_id = cp.user_id AND ic.deleted_at IS NULL

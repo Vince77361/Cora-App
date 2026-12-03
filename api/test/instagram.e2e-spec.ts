@@ -3,6 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import { CollaborationStage, PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { SecretBox } from '../src/core/common/crypto/secret-box';
+import { FakeInstagramAdapter } from '../src/core/integrations/instagram/fake-instagram.adapter';
 import { InstagramPort } from '../src/core/integrations/instagram/instagram.port';
 import { StoragePort } from '../src/core/integrations/storage/storage.port';
 import { InstagramService } from '../src/matching/instagram/instagram.service';
@@ -40,9 +41,13 @@ interface DraftBody {
   caption: string | null;
   instagramMediaId: string;
   photoUrl: string;
+  videoPath: string | null;
+  durationSec: number | null;
 }
 interface FeaturedBody {
   position: number;
+  videoUrl: string | null;
+  durationSec: number | null;
   kind: string;
   instagramMediaId: string | null;
   caption: string | null;
@@ -57,6 +62,8 @@ function toPutItem(draft: DraftBody) {
     thumbnailPath: draft.thumbnailPath,
     caption: draft.caption,
     instagramMediaId: draft.instagramMediaId,
+    videoPath: draft.videoPath,
+    durationSec: draft.durationSec,
   };
 }
 
@@ -121,13 +128,17 @@ describe('instagram', () => {
     app = await createTestApp();
     server = httpOf(app);
     // 견본 사진 주소(picsum)로 네트워크를 타지 않게 손으로 쓴 대체로 바꾼다.
+    // 영상 본체(MEDIA)는 네트워크를 쓰지 않으므로 가짜 어댑터의 견본 mp4를 그대로 쓴다(짝수 번호가 영상 게시물).
+    const sampleVideos = new FakeInstagramAdapter();
     jest
       .spyOn(app.get(InstagramPort), 'fetchMedia')
-      .mockImplementation((_token, postId) =>
-        Promise.resolve({
-          bytes: Buffer.from(`bytes-of-${postId}`),
-          contentType: 'image/jpeg',
-        }),
+      .mockImplementation((token, postId, part = 'MEDIA') =>
+        part === 'MEDIA' && Number(postId.slice('fake-post-'.length)) % 2 === 0
+          ? sampleVideos.fetchMedia(token, postId, part)
+          : Promise.resolve({
+              bytes: Buffer.from(`bytes-of-${postId}`),
+              contentType: 'image/jpeg',
+            }),
       );
   });
   beforeEach(async () => {
@@ -472,16 +483,26 @@ describe('instagram', () => {
       expect(drafts[0].mediaPath).toMatch(
         new RegExp(`^featured-posts/${USER_A}/[0-9a-f-]{36}\\.jpg$`),
       );
-      // 영상 게시물은 첫 화면 그림만 복사한다(사진 버킷은 5MB·이미지만 받는다).
+      // 영상 게시물은 첫 화면 그림(photos)과 영상 파일(portfolio)을 함께 복사한다.
       expect(drafts[1]).toMatchObject({
         kind: 'VIDEO',
         instagramMediaId: 'fake-post-2',
+        durationSec: 30,
       });
       expect(drafts[1].thumbnailPath).toBe(drafts[1].mediaPath);
-      const storage = app.get<FakeStoragePort>(StoragePort);
-      expect(storage.uploaded.map((u) => u.path)).toEqual(
-        drafts.map((d) => d.mediaPath),
+      expect(drafts[1].videoPath).toMatch(
+        new RegExp(`^featured-videos/${USER_A}/[0-9a-f-]{36}\\.mp4$`),
       );
+      expect(drafts[0].videoPath).toBeNull();
+      const storage = app.get<FakeStoragePort>(StoragePort);
+      expect(storage.uploaded.map((u) => [u.bucket, u.path])).toEqual([
+        ['photos', drafts[0].mediaPath],
+        ['photos', drafts[1].mediaPath],
+        ['portfolio', drafts[1].videoPath],
+      ]);
+      const copied = storage.uploaded[2];
+      expect(copied.contentType).toBe('video/mp4');
+      expect(copied.bytes.subarray(4, 8).toString()).toBe('ftyp');
       expect(drafts[0].photoUrl).toBe(storage.publicUrl(drafts[0].mediaPath));
 
       // 앱은 받은 초안의 저장 필드를 그대로 저장 요청에 넣는다(photoUrl은 미리보기용이라 요청에 없다. 서버는 모르는 필드를 400으로 막는다).
@@ -497,6 +518,18 @@ describe('instagram', () => {
       ).toEqual([
         [1, 'PHOTO', 'fake-post-3', '견본 게시물 3'],
         [2, 'VIDEO', 'fake-post-2', '견본 게시물 2'],
+      ]);
+      const video = (saved.body as FeaturedBody[])[1];
+      expect(video.durationSec).toBe(30);
+      expect(video.videoUrl).toBe(
+        storage.publicUrl(drafts[1].videoPath ?? '', 'portfolio'),
+      );
+      expect((saved.body as FeaturedBody[])[0].videoUrl).toBeNull();
+
+      // 목록에서 빠지면 복사해 둔 영상 파일도 지운다.
+      await putFeatured([]).expect(200);
+      expect(storage.removed).toEqual([
+        { bucket: 'portfolio', paths: [drafts[1].videoPath] },
       ]);
     });
 

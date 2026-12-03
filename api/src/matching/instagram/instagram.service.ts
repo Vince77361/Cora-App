@@ -13,7 +13,10 @@ import {
   InstagramPort,
   InstagramPost,
 } from '../../core/integrations/instagram/instagram.port';
-import { StoragePort } from '../../core/integrations/storage/storage.port';
+import {
+  PORTFOLIO_BUCKET,
+  StoragePort,
+} from '../../core/integrations/storage/storage.port';
 import { UsersService } from '../../accounts/users/users.service';
 import { FeaturedPostDraftModel } from '../../accounts/creators/dto/featured-post-draft.model';
 import { InstagramConnectionModel } from './dto/instagram-connection.model';
@@ -28,6 +31,8 @@ const PERSONAL_ACCOUNT_MESSAGE =
 const MAX_VIDEO_SECONDS = 60;
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 const VIDEO_TOO_LONG_MESSAGE = '60초가 넘는 영상은 가져올 수 없어요.';
+// 목록이 알려 준 크기와 달리 받은 파일이 실제로 100MB를 넘는 경우.
+const VIDEO_TOO_BIG_MESSAGE = '100MB가 넘는 영상은 가져올 수 없어요.';
 
 // 가져온 사진 파일의 확장자. 대표 게시물 저장 규칙(업로드 사진 규칙: jpg·png·heic)과 맞아야 한다.
 const IMAGE_EXTENSIONS: Record<string, string> = {
@@ -193,8 +198,9 @@ export class InstagramService {
     }
   }
 
-  // 사진 버킷은 5MB·이미지만 받으므로 영상 파일은 복사하지 않는다(영상 보관과 재생은 7번 계획에서 새 버킷과 함께).
-  // 영상 게시물은 첫 화면 그림만 복사하고 mediaPath와 thumbnailPath가 그 그림 하나를 가리킨다.
+  // 사진은 photos 버킷에, 영상은 첫 화면 그림(photos)과 영상 파일(portfolio)을 함께 복사한다.
+  // 영상 게시물의 mediaPath와 thumbnailPath는 첫 화면 그림 하나를 가리키고 영상 파일은 videoPath가 가리킨다.
+  // 두 파일을 모두 받은 뒤에 올린다: 받다가 실패하면 이 게시물의 파일은 하나도 남기지 않는다.
   private async copyPost(
     userId: string,
     token: string | null,
@@ -208,13 +214,32 @@ export class InstagramService {
     );
     const extension = IMAGE_EXTENSIONS[file.contentType];
     if (!extension) throw unsupportedFile();
+    const video = isVideo ? await this.fetchPart(token, post, 'MEDIA') : null;
+    if (video) {
+      if (video.contentType !== 'video/mp4') throw unsupportedFile();
+      if (video.bytes.length > MAX_VIDEO_BYTES) {
+        throw new AppError('CONFLICT', VIDEO_TOO_BIG_MESSAGE);
+      }
+    }
     const path = `featured-posts/${userId}/${randomUUID()}.${extension}`;
     await this.storage.upload(path, file.bytes, file.contentType);
+    let videoPath: string | null = null;
+    if (video) {
+      videoPath = `featured-videos/${userId}/${randomUUID()}.mp4`;
+      await this.storage.upload(
+        videoPath,
+        video.bytes,
+        video.contentType,
+        PORTFOLIO_BUCKET,
+      );
+    }
     return {
       source: 'INSTAGRAM',
       kind: post.kind,
       mediaPath: path,
       thumbnailPath: isVideo ? path : null,
+      videoPath,
+      durationSec: videoPath ? post.durationSec : null,
       caption: this.featuredPosts.captionFromInstagram(post.caption),
       instagramMediaId: post.id,
       sourceUrl: null,
@@ -283,7 +308,7 @@ function unsupportedFile(): AppError {
   );
 }
 
-// 영상 파일은 받지 않으므로 목록이 알려 준 길이·크기로만 막는다. 모르는 값(null)은 막지 않는다.
+// 파일을 받기 전에 목록이 알려 준 길이·크기로 먼저 막는다(거절될 요청이 파일을 받지도 남기지도 않게). 모르는 값(null)은 막지 않는다.
 function assertImportable(post: InstagramPost): void {
   if (post.kind !== 'VIDEO') return;
   if (

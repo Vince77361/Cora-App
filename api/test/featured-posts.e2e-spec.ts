@@ -2,14 +2,17 @@ import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
+import { Clock } from '../src/core/common/clock';
 import { StoragePort } from '../src/core/integrations/storage/storage.port';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
+import { FakeClock } from './support/fake-clock';
 import { FakeStoragePort } from './support/fake-storage.port';
-import { OTHER, USER_A } from './support/fake-token-verifier';
+import { OTHER, STRANGER, USER_A } from './support/fake-token-verifier';
 
 const auth = { Authorization: 'Bearer user-a' };
 const authB = { Authorization: 'Bearer user-b' };
+const authC = { Authorization: 'Bearer user-c' };
 
 describe('featured posts', () => {
   let app: INestApplication;
@@ -59,6 +62,8 @@ describe('featured posts', () => {
     storage = app.get<FakeStoragePort>(StoragePort);
   });
   beforeEach(async () => {
+    // 업로드 주소는 사용자마다 한 시간에 30개까지라, 시험마다 시계를 두 시간 앞으로 보내 한도를 비운다.
+    app.get<FakeClock>(Clock).advance(2 * 60 * 60 * 1000);
     await truncateTestDb(prisma);
     await setRole(auth, 'CREATOR');
     await setRole(authB, 'CREATOR');
@@ -249,5 +254,193 @@ describe('featured posts', () => {
       .set(auth)
       .expect(200);
     expect(profile.body).toMatchObject({ cardHeadline: '첫 장' });
+  });
+  describe('gallery videos', () => {
+    // 앱이 하는 대로: POST /uploads/featured-video로 경로를 받고, 이어 올리기를 마친 것으로 가짜 저장소에 심는다.
+    async function videoPath(
+      headers = auth,
+      sizeBytes = 5_000_000,
+    ): Promise<string> {
+      const res = await request(server)
+        .post('/uploads/featured-video')
+        .set(headers)
+        .send({ contentType: 'video/mp4', sizeBytes })
+        .expect(201);
+      const path = (res.body as { path: string }).path;
+      storage.markUploaded(path, sizeBytes, 'video/mp4');
+      return path;
+    }
+    async function video(caption: string, headers = auth) {
+      const poster = await uploadPath(headers);
+      return {
+        source: 'GALLERY',
+        kind: 'VIDEO',
+        mediaPath: poster,
+        thumbnailPath: poster,
+        videoPath: await videoPath(headers),
+        durationSec: 12,
+        caption,
+      };
+    }
+
+    it('saves a gallery video post with its poster and duration', async () => {
+      const item = await video('영상 한 줄');
+      const saved = await put([item]).expect(200);
+      const [post] = saved.body as {
+        kind: string;
+        videoUrl: string | null;
+        durationSec: number | null;
+        underReview: boolean;
+        photoUrl: string;
+        hidden: boolean;
+      }[];
+      expect(post).toMatchObject({
+        kind: 'VIDEO',
+        durationSec: 12,
+        underReview: false,
+        hidden: false,
+        videoUrl: storage.publicUrl(item.videoPath, 'portfolio'),
+        photoUrl: storage.publicUrl(item.thumbnailPath),
+      });
+      const row = await prisma.featuredPost.findFirstOrThrow();
+      expect(row).toMatchObject({
+        videoPath: item.videoPath,
+        durationSec: 12,
+        hiddenAt: null,
+      });
+      const got = await request(server)
+        .get('/creators/me/featured-posts')
+        .set(auth)
+        .expect(200);
+      expect(got.body).toEqual(saved.body);
+    });
+
+    it('rejects a gallery video without a poster or with 61 seconds', async () => {
+      const noPoster = { ...(await video('포스터 없음')), thumbnailPath: null };
+      await put([noPoster]).expect(400);
+      const tooLong = await put([
+        { ...(await video('61초')), durationSec: 61 },
+      ]).expect(400);
+      expect(
+        (tooLong.body as { error: { message: string } }).error.message,
+      ).toBe('60초가 넘는 영상은 올릴 수 없어요.');
+      expect(await prisma.featuredPost.count()).toBe(0);
+    });
+
+    it('rejects a video path under another creator id with 403', async () => {
+      const foreign = { ...(await video('남의 영상')) };
+      foreign.videoPath = await videoPath(authB);
+      expect(foreign.videoPath.startsWith(`featured-videos/${OTHER}/`)).toBe(
+        true,
+      );
+      const res = await put([foreign]).expect(403);
+      expect(codeOf(res)).toBe('FORBIDDEN');
+      expect(await prisma.featuredPost.count()).toBe(0);
+    });
+
+    it('returns 400 when the uploaded video file is missing or too big', async () => {
+      const missing = {
+        ...(await video('없는 파일')),
+        videoPath: `featured-videos/${USER_A}/${randomUUID()}.mp4`,
+      };
+      const res = await put([missing]).expect(400);
+      expect((res.body as { error: { message: string } }).error.message).toBe(
+        '파일을 찾을 수 없어요.',
+      );
+      const big = { ...(await video('너무 큼')) };
+      storage.markUploaded(big.videoPath, 104857600 + 1, 'video/mp4');
+      const tooBig = await put([big]).expect(400);
+      expect(
+        (tooBig.body as { error: { message: string } }).error.message,
+      ).toBe('영상이 너무 커요. 100MB 이하로 골라 주세요.');
+    });
+
+    it('removes the video file of a dropped gallery video post', async () => {
+      const keep = await video('남김');
+      const drop = await video('뺌');
+      const saved = await put([keep, drop]).expect(200);
+      const [first] = saved.body as { id: string }[];
+      storage.removed.length = 0;
+      await put([{ id: first.id }]).expect(200);
+      expect(storage.removed).toEqual([
+        { bucket: 'portfolio', paths: [drop.videoPath] },
+      ]);
+    });
+  });
+
+  it('hides a post with hidden_at from the public profile and cards but shows it to its owner as under review', async () => {
+    await request(server)
+      .put('/creators/me')
+      .set(auth)
+      .send({ displayName: '민지', regionSido: '서울특별시' })
+      .expect(200);
+    const saved = await put([
+      await gallery('첫 장'),
+      await gallery('둘째'),
+    ]).expect(200);
+    const [first, second] = saved.body as { id: string }[];
+
+    // 열람자는 공개된 가게의 사장님이다.
+    await setRole(authC, 'STORE');
+    await prisma.store.create({
+      data: {
+        ownerId: STRANGER,
+        status: 'PUBLISHED',
+        onboardingStep: 'DONE',
+        name: '한그릇 라멘',
+        industry: 'FOOD_CAFE',
+        regionSido: '서울특별시',
+        regionSigungu: '마포구',
+        defaultFormat: 'REELS',
+        publishedAt: new Date('2026-11-01T00:00:00Z'),
+      },
+    });
+    const openProfile = () =>
+      request(server).get(`/creators/${USER_A}/profile`).set(authC).expect(200);
+    const before = (await openProfile()).body as { posts: { id: string }[] };
+    expect(before.posts.map((p) => p.id)).toEqual([first.id, second.id]);
+
+    await prisma.featuredPost.update({
+      where: { id: first.id },
+      data: { hiddenAt: new Date('2026-12-04T00:00:00Z') },
+    });
+
+    const after = (await openProfile()).body as {
+      posts: { id: string; underReview: boolean }[];
+    };
+    expect(after.posts.map((p) => [p.id, p.underReview])).toEqual([
+      [second.id, false],
+    ]);
+    // 본인 목록에는 그대로 있고 확인 중으로 표시된다.
+    const mine = await request(server)
+      .get('/creators/me/featured-posts')
+      .set(auth)
+      .expect(200);
+    expect(
+      (mine.body as { id: string; underReview: boolean }[]).map((p) => [
+        p.id,
+        p.underReview,
+      ]),
+    ).toEqual([
+      [first.id, true],
+      [second.id, false],
+    ]);
+    // 하트 사본이 읽는 첫 장도 숨긴 게시물을 건너뛴다.
+    const profile = await request(server)
+      .get('/creators/me')
+      .set(auth)
+      .expect(200);
+    expect(profile.body).toMatchObject({ cardHeadline: '둘째' });
+    // 숨긴 게시물을 그대로 다시 보내도(순서 바꾸기) 숨김은 풀리지 않는다.
+    const kept = await put([{ id: second.id }, { id: first.id }]).expect(200);
+    expect(
+      (kept.body as { id: string; underReview: boolean }[]).map((p) => [
+        p.id,
+        p.underReview,
+      ]),
+    ).toEqual([
+      [second.id, false],
+      [first.id, true],
+    ]);
   });
 });

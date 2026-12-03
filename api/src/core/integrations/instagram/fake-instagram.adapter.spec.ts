@@ -74,6 +74,26 @@ describe('FakeInstagramAdapter', () => {
     expect(photo.bytes.toString()).toBe('jpeg-bytes');
   });
 
+  it('returns a sample mp4 for the video body without the network and the picsum picture for its first frame', async () => {
+    const { fetcher, urls } = fakeFetcher();
+    const adapter = new FakeInstagramAdapter(fetcher);
+    const video = await adapter.fetchMedia(null, 'fake-post-2', 'MEDIA');
+    expect(urls).toEqual([]);
+    expect(video.contentType).toBe('video/mp4');
+    // mp4의 ftyp 상자는 4번째 바이트부터 온다.
+    expect(video.bytes.subarray(4, 8).toString()).toBe('ftyp');
+    expect(video.bytes.length).toBeLessThanOrEqual(300 * 1024);
+    // 견본 영상은 게시물마다 세 개를 돌려 쓴다.
+    const second = await adapter.fetchMedia(null, 'fake-post-4', 'MEDIA');
+    expect(second.bytes.equals(video.bytes)).toBe(false);
+    const wrapped = await adapter.fetchMedia(null, 'fake-post-8', 'MEDIA');
+    expect(wrapped.bytes.equals(video.bytes)).toBe(true);
+
+    const frame = await adapter.fetchMedia(null, 'fake-post-2', 'THUMBNAIL');
+    expect(urls).toEqual(['https://picsum.photos/seed/cora-ig-2/600/600']);
+    expect(frame.contentType).toBe('image/jpeg');
+  });
+
   it('fails when the fetcher answers with an error status or the post is unknown', async () => {
     const failing = new FakeInstagramAdapter(
       fakeFetcher(() => new Response('no', { status: 500 })).fetcher,

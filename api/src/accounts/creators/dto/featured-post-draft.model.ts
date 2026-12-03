@@ -11,7 +11,10 @@ export class FeaturedPostDraftModel {
   @ApiProperty({ enum: FeaturedPostKind, enumName: 'FeaturedPostKind' })
   kind!: FeaturedPostKind;
 
-  @ApiProperty({ description: '서버에 복사한 사진이나 영상 파일의 경로.' })
+  @ApiProperty({
+    description:
+      '서버에 복사한 사진의 경로. 영상 게시물은 영상의 첫 화면 그림 경로다(영상 파일은 videoPath).',
+  })
   mediaPath!: string;
 
   @ApiProperty({
@@ -20,6 +23,21 @@ export class FeaturedPostDraftModel {
     description: '영상의 첫 화면 그림 경로. 사진은 null.',
   })
   thumbnailPath!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      '서버에 복사한 영상 파일의 경로(portfolio 버킷). 영상 게시물만 값이 있고 사진은 null.',
+  })
+  videoPath!: string | null;
+
+  @ApiProperty({
+    type: 'integer',
+    nullable: true,
+    description: '영상 길이(초). 인스타그램이 길이를 알려 주지 않으면 null.',
+  })
+  durationSec!: number | null;
 
   @ApiProperty({
     type: String,

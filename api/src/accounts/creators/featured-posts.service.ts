@@ -1,11 +1,16 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { AppError } from '../../core/common/errors/app-error';
 import { Clock } from '../../core/common/clock';
 import {
   PHOTOS_BUCKET,
+  PORTFOLIO_BUCKET,
   StoragePort,
 } from '../../core/integrations/storage/storage.port';
 import { UploadsService } from '../../core/uploads/uploads.service';
+import {
+  FEATURED_VIDEO_CONTENT_TYPES,
+  MAX_FEATURED_VIDEO_BYTES,
+} from '../../core/uploads/video-rules';
 import { UsersService } from '../users/users.service';
 import {
   FeaturedPostModel,
@@ -29,8 +34,15 @@ function blankToNull(value: string | null | undefined): string | null {
   return text ? text : null;
 }
 
+// 저장소가 돌려주는 형식에는 `; charset=…` 같은 꼬리가 붙을 수 있어 앞부분만 본다.
+function baseType(contentType: string): string {
+  return contentType.split(';')[0].trim().toLowerCase();
+}
+
 @Injectable()
 export class FeaturedPostsService {
+  private readonly logger = new Logger(FeaturedPostsService.name);
+
   // 다른 모듈(인스타 가져오기 입력 한도)이 creators 내부 규칙 파일을 import하지 않고 한도를 읽도록 내보낸다.
   static readonly MAX_POSTS = MAX_FEATURED_POSTS;
 
@@ -90,7 +102,12 @@ export class FeaturedPostsService {
         plan.push({ keepId: row.id });
         continue;
       }
-      if (!item.source || !item.kind || !item.mediaPath) {
+      const thumbnailPath = blankToNull(item.thumbnailPath);
+      // 영상 게시물의 사진 칸은 첫 화면 그림 하나라서 앱이 mediaPath를 따로 보내지 않아도 된다.
+      const mediaPath =
+        blankToNull(item.mediaPath) ??
+        (item.kind === 'VIDEO' ? thumbnailPath : null);
+      if (!item.source || !item.kind || !mediaPath) {
         throw new AppError(
           'VALIDATION_FAILED',
           '새 게시물은 출처, 종류, 파일 경로가 필요해요.',
@@ -99,11 +116,13 @@ export class FeaturedPostsService {
       const draft: FeaturedPostDraft = {
         source: item.source,
         kind: item.kind,
-        mediaPath: item.mediaPath,
-        thumbnailPath: blankToNull(item.thumbnailPath),
+        mediaPath,
+        thumbnailPath,
         caption: blankToNull(item.caption),
         instagramMediaId: blankToNull(item.instagramMediaId),
         sourceUrl: blankToNull(item.sourceUrl),
+        videoPath: blankToNull(item.videoPath),
+        durationSec: item.durationSec ?? null,
       };
       this.assertOwnedFiles(userId, draft);
       drafts.push(draft);
@@ -126,6 +145,7 @@ export class FeaturedPostsService {
     if (!saved) {
       throw new AppError('NOT_FOUND', '대표 게시물을 찾을 수 없어요.');
     }
+    await this.removeDroppedVideos(liveRows, saved);
     return saved.map((row) => this.toMyModel(row));
   }
 
@@ -151,16 +171,45 @@ export class FeaturedPostsService {
   }
 
   // 1번 게시물이 카드 첫 장이다. 하트·대화 카드가 사본으로 남기는 한 줄과 사진 경로. 게시물이 없으면 null.
+  // 하트 사본은 상대에게 보이는 값이라 숨겨진(신고) 게시물은 건너뛰고 그다음 게시물을 첫 장으로 쓴다(카드와 같은 기준).
   async getFirstPostCopy(
     userId: string,
   ): Promise<{ headline: string | null; photoPath: string } | null> {
-    const first = (await this.posts.listLive(userId))[0];
+    const first = (await this.posts.listLive(userId)).find(
+      (row) => !row.hiddenAt,
+    );
     return first
       ? {
           headline: first.caption,
           photoPath: first.thumbnailPath ?? first.mediaPath,
         }
       : null;
+  }
+
+  // 목록에서 빠진 게시물의 영상 파일은 커밋 뒤에 지운다(저장이 롤백되면 파일이 먼저 사라지지 않게).
+  // 지우지 못해도 저장은 성공이다: 파일만 남을 뿐이라 경고 로그에 게시물 id만 남긴다(경로·사용자 정보는 남기지 않는다).
+  // 빠진 행의 파일을 새 게시물이 다시 쓰고 있으면 지우지 않는다.
+  private async removeDroppedVideos(
+    before: FeaturedPostRow[],
+    after: FeaturedPostRow[],
+  ): Promise<void> {
+    const stillUsed = new Set(after.flatMap((row) => row.videoPath ?? []));
+    const keptIds = new Set(after.map((row) => row.id));
+    const dropped = before.filter(
+      (row) =>
+        !keptIds.has(row.id) && row.videoPath && !stillUsed.has(row.videoPath),
+    );
+    if (dropped.length === 0) return;
+    try {
+      await this.storage.remove(
+        PORTFOLIO_BUCKET,
+        dropped.flatMap((row) => row.videoPath ?? []),
+      );
+    } catch {
+      this.logger.warn(
+        `빠진 대표 게시물의 영상 파일을 지우지 못했어요. (게시물 ${dropped.map((row) => row.id).join(', ')})`,
+      );
+    }
   }
 
   private async assertCreator(userId: string): Promise<void> {
@@ -179,14 +228,17 @@ export class FeaturedPostsService {
         throw wrong;
       }
     };
-    // 인스타그램 영상도 첫 화면 그림(사진)만 복사해 오므로 모든 게시물의 파일은 내 폴더의 사진 경로다.
+    // 영상 게시물도 사진 칸(mediaPath, thumbnailPath)은 첫 화면 그림이라 모두 내 폴더의 사진 경로다.
     photo(draft.mediaPath);
     if (draft.thumbnailPath) photo(draft.thumbnailPath);
+    // 영상 파일은 내 폴더가 아니면 403이다(남의 영상을 끼워 넣는 시도).
+    if (draft.videoPath)
+      this.uploads.assertOwnedVideoPath(userId, draft.videoPath);
   }
 
   // 올리지 않은 경로를 막는다(주소만 받고 PUT을 하지 않은 경우). 새 게시물의 파일만 본다.
   private async assertUploaded(plan: FeaturedPostPlanItem[]): Promise<void> {
-    // 인스타그램 영상은 파일 경로와 첫 화면 경로가 같으므로 한 번만 확인한다.
+    // 영상 게시물은 파일 경로와 첫 화면 경로가 같으므로 한 번만 확인한다.
     const paths = new Set(
       plan.flatMap((item) =>
         'draft' in item
@@ -200,6 +252,31 @@ export class FeaturedPostsService {
     if (found.some((exists) => !exists)) {
       throw new AppError('VALIDATION_FAILED', '올리지 않은 사진이에요.');
     }
+    const videoPaths = plan.flatMap((item) =>
+      'draft' in item && item.draft.videoPath ? [item.draft.videoPath] : [],
+    );
+    for (const path of videoPaths) await this.assertVideoStored(path);
+  }
+
+  // 클라이언트가 말한 크기가 아니라 저장소의 실제 값으로 본다: 파일이 있고, 100MB 이하이고, video/mp4여야 한다.
+  private async assertVideoStored(path: string): Promise<void> {
+    const stat = await this.storage.stat(PORTFOLIO_BUCKET, path);
+    if (!stat || stat.sizeBytes < 1) {
+      throw new AppError('VALIDATION_FAILED', '파일을 찾을 수 없어요.');
+    }
+    if (stat.sizeBytes > MAX_FEATURED_VIDEO_BYTES) {
+      throw new AppError(
+        'VALIDATION_FAILED',
+        '영상이 너무 커요. 100MB 이하로 골라 주세요.',
+      );
+    }
+    if (
+      !(FEATURED_VIDEO_CONTENT_TYPES as readonly string[]).includes(
+        baseType(stat.contentType),
+      )
+    ) {
+      throw new AppError('VALIDATION_FAILED', '올릴 수 없는 파일 형식이에요.');
+    }
   }
 
   private toModel(row: FeaturedPostRow): FeaturedPostModel {
@@ -210,10 +287,16 @@ export class FeaturedPostsService {
       kind: row.kind,
       photoUrl: this.storage.publicUrl(row.thumbnailPath ?? row.mediaPath),
       mediaUrl: this.storage.publicUrl(row.mediaPath),
+      videoUrl: row.videoPath
+        ? this.storage.publicUrl(row.videoPath, PORTFOLIO_BUCKET)
+        : null,
+      durationSec: row.durationSec,
       caption: row.caption,
       instagramMediaId: row.instagramMediaId,
       // 남에게 가는 읽기에는 한도를 넘는 행이 아예 나오지 않으니 거기서는 늘 false다.
       hidden: row.position > MAX_FEATURED_POSTS,
+      // 신고로 숨겨진 게시물은 남에게 가는 읽기에서 빠지므로 거기서는 늘 false다. 본인 목록만 true가 될 수 있다.
+      underReview: row.hiddenAt !== null,
     };
   }
 
@@ -232,5 +315,7 @@ function toDraft(row: FeaturedPostRow): FeaturedPostDraft {
     caption: row.caption,
     instagramMediaId: row.instagramMediaId,
     sourceUrl: row.sourceUrl,
+    videoPath: row.videoPath,
+    durationSec: row.durationSec,
   };
 }

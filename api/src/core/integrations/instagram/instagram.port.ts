@@ -19,7 +19,7 @@ export interface InstagramPost {
   sizeBytes: number | null;
 }
 
-// 가져올 파일의 어느 쪽인가: 사진·영상 본체, 또는 영상의 첫 화면 그림. 지금은 영상 본체를 복사하지 않아 영상은 THUMBNAIL만 받는다.
+// 가져올 파일의 어느 쪽인가: 사진·영상 본체(MEDIA), 또는 영상의 첫 화면 그림(THUMBNAIL). 영상 게시물은 둘 다 받는다.
 export type InstagramMediaPart = 'MEDIA' | 'THUMBNAIL';
 
 // 크리에이터의 인스타그램 계정 연결 포트. 구현체는 INSTAGRAM_ADAPTER 값으로 고른다.

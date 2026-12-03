@@ -72,6 +72,8 @@ export interface SeedBidCreatorInput {
     createdAt?: Date;
     thumbnailPath?: string | null;
     deleted?: boolean;
+    // 신고로 숨긴 게시물(hidden_at이 있음).
+    hidden?: boolean;
   }[];
   // 협업 원칙. null이면 원칙이 없다.
   principles?: {
@@ -126,6 +128,7 @@ export async function seedBidCreator(
         caption: `${input.name}의 한 줄`,
         createdAt: post.createdAt ?? new Date('2026-11-01T00:00:00.000Z'),
         deletedAt: post.deleted ? new Date('2026-11-02T00:00:00.000Z') : null,
+        hiddenAt: post.hidden ? new Date('2026-11-03T00:00:00.000Z') : null,
       },
     });
   }

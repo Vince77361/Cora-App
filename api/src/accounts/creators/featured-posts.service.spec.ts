@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Logger } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { AppError } from '../../core/common/errors/app-error';
 import { UploadRateLimiter } from '../../core/uploads/upload-rate-limiter';
@@ -383,5 +384,225 @@ describe('FeaturedPostsService', () => {
       (Reflect.getMetadata(SWAGGER_PROPERTIES, model) as string[]) ?? [];
     expect(fieldsOf(FeaturedPostModel.prototype)).not.toContain(':sourceUrl');
     expect(fieldsOf(MyFeaturedPostModel.prototype)).toContain(':sourceUrl');
+  });
+  describe('gallery videos', () => {
+    const MB100 = 100 * 1024 * 1024;
+
+    // 앱이 하는 대로: 영상은 이어 올리기로, 첫 화면 그림은 사진 주소로 올린다(가짜 저장소는 올린 파일의 크기·형식을 심어 둔다).
+    function uploadedVideo(
+      userId = USER,
+      sizeBytes = 5_000_000,
+      contentType = 'video/mp4',
+    ): string {
+      const path = `featured-videos/${userId}/${randomUUID()}.mp4`;
+      storage.markUploaded(path, sizeBytes, contentType);
+      return path;
+    }
+
+    async function video(
+      over: Partial<ReplaceFeaturedPostsDto['items'][number]> = {},
+    ): Promise<ReplaceFeaturedPostsDto['items'][number]> {
+      const poster = await uploaded();
+      return {
+        source: 'GALLERY',
+        kind: 'VIDEO',
+        mediaPath: poster,
+        thumbnailPath: poster,
+        videoPath: uploadedVideo(),
+        durationSec: 12,
+        caption: '영상 한 줄',
+        ...over,
+      };
+    }
+
+    it('saves a gallery video post with its poster and duration', async () => {
+      const item = await video();
+      const [saved] = await service.replaceMine(USER, [item]);
+      expect(saved).toMatchObject({
+        kind: 'VIDEO',
+        source: 'GALLERY',
+        durationSec: 12,
+        underReview: false,
+        hidden: false,
+      });
+      expect(saved.videoUrl).toBe(
+        `https://fake-storage.test/public/portfolio/${item.videoPath}`,
+      );
+      expect(saved.photoUrl).toBe(storage.publicUrl(item.thumbnailPath ?? ''));
+      expect(repo.rows[0]).toMatchObject({
+        videoPath: item.videoPath,
+        durationSec: 12,
+      });
+    });
+
+    it('gives photo posts a null videoUrl and durationSec', async () => {
+      const [saved] = await service.replaceMine(USER, [await gallery()]);
+      expect(saved.videoUrl).toBeNull();
+      expect(saved.durationSec).toBeNull();
+      expect(saved.underReview).toBe(false);
+    });
+
+    it('rejects a gallery video without a poster or with 61 seconds', async () => {
+      const noPoster = await video({ thumbnailPath: null });
+      expect(
+        (await failureOf(service.replaceMine(USER, [noPoster]))).code,
+      ).toBe('VALIDATION_FAILED');
+      const tooLong = await failureOf(
+        service.replaceMine(USER, [await video({ durationSec: 61 })]),
+      );
+      expect(tooLong.code).toBe('VALIDATION_FAILED');
+      expect(tooLong.message).toBe('60초가 넘는 영상은 올릴 수 없어요.');
+      expect(repo.rows).toHaveLength(0);
+    });
+
+    it('rejects a video path under another creator id', async () => {
+      const error = await failureOf(
+        service.replaceMine(USER, [
+          await video({ videoPath: uploadedVideo(OTHER) }),
+        ]),
+      );
+      expect(error.code).toBe('FORBIDDEN');
+      expect(repo.rows).toHaveLength(0);
+    });
+
+    it('returns 400 when the uploaded video file is missing', async () => {
+      const error = await failureOf(
+        service.replaceMine(USER, [
+          await video({
+            videoPath: `featured-videos/${USER}/${randomUUID()}.mp4`,
+          }),
+        ]),
+      );
+      expect(error.code).toBe('VALIDATION_FAILED');
+      expect(error.message).toBe('파일을 찾을 수 없어요.');
+    });
+
+    it('rejects a stored video over 100MB and one that is not video/mp4', async () => {
+      const big = await failureOf(
+        service.replaceMine(USER, [
+          await video({ videoPath: uploadedVideo(USER, MB100 + 1) }),
+        ]),
+      );
+      expect(big.code).toBe('VALIDATION_FAILED');
+      expect(big.message).toBe('영상이 너무 커요. 100MB 이하로 골라 주세요.');
+      expect(
+        (
+          await service.replaceMine(USER, [
+            await video({ videoPath: uploadedVideo(USER, MB100) }),
+          ])
+        )[0].videoUrl,
+      ).not.toBeNull();
+      const wrongType = await failureOf(
+        service.replaceMine(OTHER, [
+          await video({
+            videoPath: uploadedVideo(OTHER, 1000, 'video/quicktime'),
+            mediaPath: await uploaded(OTHER),
+            thumbnailPath: await uploaded(OTHER),
+          }),
+        ]),
+      );
+      expect(wrongType.code).toBe('VALIDATION_FAILED');
+    });
+
+    it('rejects a video file on a photo post', async () => {
+      const error = await failureOf(
+        service.replaceMine(USER, [
+          { ...(await gallery()), videoPath: uploadedVideo() },
+        ]),
+      );
+      expect(error.code).toBe('VALIDATION_FAILED');
+    });
+
+    it('defaults mediaPath to the poster for a video post', async () => {
+      const poster = await uploaded();
+      const [saved] = await service.replaceMine(USER, [
+        {
+          source: 'GALLERY',
+          kind: 'VIDEO',
+          thumbnailPath: poster,
+          videoPath: uploadedVideo(),
+          durationSec: 5,
+          caption: '영상',
+        },
+      ]);
+      expect(repo.rows[0].mediaPath).toBe(poster);
+      expect(saved.mediaUrl).toBe(storage.publicUrl(poster));
+    });
+
+    it('removes the video file of a dropped gallery video post after saving', async () => {
+      const keepItem = await video();
+      const dropItem = await video();
+      const [kept, dropped] = await service.replaceMine(USER, [
+        keepItem,
+        dropItem,
+      ]);
+      await service.replaceMine(USER, [{ id: kept.id }]);
+      expect(storage.removed).toEqual([
+        { bucket: 'portfolio', paths: [dropItem.videoPath] },
+      ]);
+      expect(dropped.id).not.toBe(kept.id);
+      // 남은 게시물의 영상은 지우지 않는다.
+      expect(storage.removed.flatMap((r) => r.paths)).not.toContain(
+        keepItem.videoPath,
+      );
+    });
+
+    it('does not remove anything when a photo post is dropped or the save is rejected', async () => {
+      const [photo] = await service.replaceMine(USER, [await gallery()]);
+      await service.replaceMine(USER, []);
+      expect(photo.id).toBeDefined();
+      const [vid] = await service.replaceMine(USER, [await video()]);
+      await failureOf(
+        service.replaceMine(USER, [
+          { id: vid.id },
+          await video({ durationSec: 99 }),
+        ]),
+      );
+      await failureOf(service.replaceMine(USER, [{ id: randomUUID() }]));
+      expect(storage.removed).toEqual([]);
+    });
+
+    it('keeps the file when a dropped post video path is saved again as a new post', async () => {
+      const item = await video();
+      await service.replaceMine(USER, [item]);
+      await service.replaceMine(USER, [item]);
+      expect(storage.removed).toEqual([]);
+    });
+
+    it('still saves and only warns with the post id when removing the video file fails', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const [first] = await service.replaceMine(USER, [await video()]);
+      storage.remove = () => Promise.reject(new Error('storage down'));
+      const saved = await service.replaceMine(USER, []);
+      expect(saved).toEqual([]);
+      expect(warn).toHaveBeenCalledTimes(1);
+      const line = String(warn.mock.calls[0][0]);
+      expect(line).toContain(first.id);
+      expect(line).not.toContain('featured-videos');
+      warn.mockRestore();
+    });
+
+    it('marks a post with hidden_at under review for its owner and drops it from cards and the first post copy', async () => {
+      const [first, second] = await service.replaceMine(USER, [
+        await video(),
+        await gallery('둘째'),
+      ]);
+      const row = repo.rows.find((r) => r.id === first.id);
+      if (!row) throw new Error('row');
+      row.hiddenAt = clock.now();
+
+      const mine = await service.listMine(USER);
+      expect(mine.map((p) => [p.id, p.underReview])).toEqual([
+        [first.id, true],
+        [second.id, false],
+      ]);
+      const cards = (await service.listForCreators([USER])).get(USER) ?? [];
+      expect(cards.map((p) => p.id)).toEqual([second.id]);
+      expect(cards.every((p) => !p.underReview)).toBe(true);
+      const copy = await service.getFirstPostCopy(USER);
+      expect(copy?.headline).toBe('둘째');
+    });
   });
 });

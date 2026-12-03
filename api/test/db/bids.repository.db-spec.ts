@@ -290,12 +290,18 @@ describe('BidsRepository', () => {
         { createdAt: new Date('2026-11-20T00:00:00.000Z') },
         // 지운 게시물은 가장 늦은 게시 시각에 들지 않는다.
         { createdAt: new Date('2026-11-25T00:00:00.000Z'), deleted: true },
+        // 신고로 숨긴 게시물도 들지 않는다.
+        { createdAt: new Date('2026-11-28T00:00:00.000Z'), hidden: true },
       ],
     });
     await seedBidCreator(prisma, { name: '게시물 없음', posts: [] });
     await seedBidCreator(prisma, {
       name: '지운 게시물만',
       posts: [{ deleted: true }],
+    });
+    await seedBidCreator(prisma, {
+      name: '숨긴 게시물만',
+      posts: [{ hidden: true }, { hidden: true }],
     });
     await seedBidCreator(prisma, { name: '인스타 없음', instagram: false });
     const unlinked = await seedBidCreator(prisma, { name: '연결 끊음' });

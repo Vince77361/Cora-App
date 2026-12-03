@@ -23,9 +23,12 @@ function post(position: number): FeaturedPostModel {
     kind: 'PHOTO',
     photoUrl: `https://cdn.test/${position}.jpg`,
     mediaUrl: `https://cdn.test/${position}.jpg`,
+    videoUrl: null,
+    durationSec: null,
     caption: `한 줄 ${position}`,
     instagramMediaId: null,
     hidden: false,
+    underReview: false,
   };
 }
 

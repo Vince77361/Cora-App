@@ -16,8 +16,23 @@ function draft(over: Partial<FeaturedPostDraft> = {}): FeaturedPostDraft {
     caption: '오늘의 한 줄',
     instagramMediaId: null,
     sourceUrl: null,
+    videoPath: null,
+    durationSec: null,
     ...over,
   };
+}
+
+function galleryVideo(
+  over: Partial<FeaturedPostDraft> = {},
+): FeaturedPostDraft {
+  return draft({
+    kind: 'VIDEO',
+    mediaPath: 'featured-posts/u/poster.jpg',
+    thumbnailPath: 'featured-posts/u/poster.jpg',
+    videoPath: 'featured-videos/u/a.mp4',
+    durationSec: 12,
+    ...over,
+  });
 }
 
 const BLOG = 'min_closet';
@@ -72,8 +87,77 @@ describe('featured post rules', () => {
     ).not.toThrow();
   });
 
-  it('rejects a gallery video', () => {
+  it('rejects a gallery video without its file, poster and duration', () => {
     expect(failure([draft({ kind: 'VIDEO' })])?.code).toBe('VALIDATION_FAILED');
+  });
+
+  it('accepts a gallery video with its file, poster and a duration of 1 to 60 seconds', () => {
+    expect(failure([galleryVideo()])).toBeUndefined();
+    expect(failure([galleryVideo({ durationSec: 1 })])).toBeUndefined();
+    expect(failure([galleryVideo({ durationSec: 60 })])).toBeUndefined();
+  });
+
+  it('rejects a gallery video missing any one of videoPath, thumbnailPath or durationSec', () => {
+    for (const over of [
+      { videoPath: null },
+      { thumbnailPath: null },
+      { durationSec: null },
+    ]) {
+      expect(failure([galleryVideo(over)])?.code).toBe('VALIDATION_FAILED');
+    }
+  });
+
+  it('rejects 61 seconds with the 60 second message and a non-positive or fractional duration', () => {
+    expect(failure([galleryVideo({ durationSec: 61 })])?.message).toBe(
+      '60초가 넘는 영상은 올릴 수 없어요.',
+    );
+    expect(failure([galleryVideo({ durationSec: 0 })])?.code).toBe(
+      'VALIDATION_FAILED',
+    );
+    expect(failure([galleryVideo({ durationSec: 1.5 })])?.code).toBe(
+      'VALIDATION_FAILED',
+    );
+  });
+
+  it('rejects a video file on a photo post and on a blog post', () => {
+    expect(
+      failure([draft({ videoPath: 'featured-videos/u/a.mp4' })])?.code,
+    ).toBe('VALIDATION_FAILED');
+    expect(failure([draft({ durationSec: 10 })])?.code).toBe(
+      'VALIDATION_FAILED',
+    );
+    expect(
+      failure([blogPost({ videoPath: 'featured-videos/u/a.mp4' })], BLOG)?.code,
+    ).toBe('VALIDATION_FAILED');
+  });
+
+  it('rejects the same video file twice', () => {
+    expect(failure([galleryVideo(), galleryVideo()])?.code).toBe(
+      'VALIDATION_FAILED',
+    );
+  });
+
+  it('keeps an instagram video without a stored file valid and checks the duration when a file is given', () => {
+    const instagram = (over: Partial<FeaturedPostDraft> = {}) =>
+      draft({
+        source: 'INSTAGRAM',
+        kind: 'VIDEO',
+        thumbnailPath: 'featured-posts/u/t.jpg',
+        instagramMediaId: 'v1',
+        caption: null,
+        ...over,
+      });
+    expect(failure([instagram()])).toBeUndefined();
+    expect(
+      failure([
+        instagram({ videoPath: 'featured-videos/u/a.mp4', durationSec: 30 }),
+      ]),
+    ).toBeUndefined();
+    expect(
+      failure([
+        instagram({ videoPath: 'featured-videos/u/a.mp4', durationSec: 61 }),
+      ])?.code,
+    ).toBe('VALIDATION_FAILED');
   });
 
   it('rejects a gallery post without a caption', () => {

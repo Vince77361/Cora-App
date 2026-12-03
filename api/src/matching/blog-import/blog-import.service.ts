@@ -179,6 +179,8 @@ export class BlogImportService {
         kind: 'PHOTO',
         mediaPath: path,
         thumbnailPath: null,
+        videoPath: null,
+        durationSec: null,
         caption: this.featuredPosts.captionFromBlogTitle(post.title),
         instagramMediaId: null,
         sourceUrl: link,
