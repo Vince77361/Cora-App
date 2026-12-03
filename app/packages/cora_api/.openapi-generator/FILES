@@ -96,6 +96,7 @@ doc/FeaturedPostSource.md
 doc/FeaturedVideoUploadModel.md
 doc/FeeBand.md
 doc/FeeRatesModel.md
+doc/FeedApi.md
 doc/FixedCashMaxModel.md
 doc/FixedCashRangeModel.md
 doc/HealthApi.md
@@ -201,6 +202,10 @@ doc/RecommendedApplicantModel.md
 doc/RecommendedApplicantsModel.md
 doc/RecommendedSource.md
 doc/ReconnectGreetingModel.md
+doc/RecordReelViewDto.md
+doc/ReelCreatorModel.md
+doc/ReelItemModel.md
+doc/ReelsPageModel.md
 doc/ReplaceFeaturedPostsDto.md
 doc/ReportCreatedModel.md
 doc/ReportReason.md
@@ -295,6 +300,7 @@ lib/api/conversations_api.dart
 lib/api/creators_api.dart
 lib/api/delivery_api.dart
 lib/api/discovery_api.dart
+lib/api/feed_api.dart
 lib/api/health_api.dart
 lib/api/instagram_api.dart
 lib/api/keep_api.dart
@@ -502,6 +508,10 @@ lib/model/recommended_applicant_model.dart
 lib/model/recommended_applicants_model.dart
 lib/model/recommended_source.dart
 lib/model/reconnect_greeting_model.dart
+lib/model/record_reel_view_dto.dart
+lib/model/reel_creator_model.dart
+lib/model/reel_item_model.dart
+lib/model/reels_page_model.dart
 lib/model/replace_featured_posts_dto.dart
 lib/model/report_created_model.dart
 lib/model/report_reason.dart
@@ -668,6 +678,7 @@ test/featured_post_source_test.dart
 test/featured_video_upload_model_test.dart
 test/fee_band_test.dart
 test/fee_rates_model_test.dart
+test/feed_api_test.dart
 test/fixed_cash_max_model_test.dart
 test/fixed_cash_range_model_test.dart
 test/health_api_test.dart
@@ -773,6 +784,10 @@ test/recommended_applicant_model_test.dart
 test/recommended_applicants_model_test.dart
 test/recommended_source_test.dart
 test/reconnect_greeting_model_test.dart
+test/record_reel_view_dto_test.dart
+test/reel_creator_model_test.dart
+test/reel_item_model_test.dart
+test/reels_page_model_test.dart
 test/replace_featured_posts_dto_test.dart
 test/report_created_model_test.dart
 test/report_reason_test.dart

@@ -102,6 +102,8 @@ Class | Method | HTTP request | Description
 *DiscoveryApi* | [**putPassReason**](doc//DiscoveryApi.md#putpassreason) | **PUT** /discovery/decisions/pass-reason | 넘긴 카드에 이유를 남긴다. 이유 없이 넘기는 것은 이 호출을 하지 않는 것이다.
 *DiscoveryApi* | [**putStorePass**](doc//DiscoveryApi.md#putstorepass) | **PUT** /discovery/store-passes/{storeId} | 가게 카드를 넘긴다(가게 카드의 하트는 지원 API로 보낸다).
 *DiscoveryApi* | [**undoLastDecision**](doc//DiscoveryApi.md#undolastdecision) | **DELETE** /discovery/decisions/last | 오늘(한국 날짜) 내가 가장 나중에 한 결정을 지운다. 오늘 한 결정이 없으면 본문 없이 200이다. 서로 관심이 된 결정(사장님은 하트를 보낸 크리에이터가 그 가게에 지원해 있을 때)은 409다.
+*FeedApi* | [**listReels**](doc//FeedApi.md#listreels) | **GET** /feed/reels | 광고주의 릴스 피드(대표 게시물 10개씩). 광고주 계정만(크리에이터 403, 가게 없으면 404). 이 순환에서 본 것은 빼고, 다 봤으면 순환 번호를 올려 처음부터. 끝이면 nextCursor가 null. 틀린 커서는 400.
+*FeedApi* | [**recordReelView**](doc//FeedApi.md#recordreelview) | **POST** /feed/reels/views | 릴스 한 칸에 1초 이상 머문 것을 본 기록으로 남긴다(지금 순환 번호, 이미 있으면 무시). 지금 보이지 않는 게시물이면 404.
 *HealthApi* | [**getHealth**](doc//HealthApi.md#gethealth) | **GET** /health | 
 *InstagramApi* | [**beginInstagramConnect**](doc//InstagramApi.md#begininstagramconnect) | **POST** /instagram/connect | 
 *InstagramApi* | [**completeInstagramConnect**](doc//InstagramApi.md#completeinstagramconnect) | **POST** /instagram/connect/complete | 
@@ -360,6 +362,10 @@ Class | Method | HTTP request | Description
  - [RecommendedApplicantsModel](doc//RecommendedApplicantsModel.md)
  - [RecommendedSource](doc//RecommendedSource.md)
  - [ReconnectGreetingModel](doc//ReconnectGreetingModel.md)
+ - [RecordReelViewDto](doc//RecordReelViewDto.md)
+ - [ReelCreatorModel](doc//ReelCreatorModel.md)
+ - [ReelItemModel](doc//ReelItemModel.md)
+ - [ReelsPageModel](doc//ReelsPageModel.md)
  - [ReplaceFeaturedPostsDto](doc//ReplaceFeaturedPostsDto.md)
  - [ReportCreatedModel](doc//ReportCreatedModel.md)
  - [ReportReason](doc//ReportReason.md)

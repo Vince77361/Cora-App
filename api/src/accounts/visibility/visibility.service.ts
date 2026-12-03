@@ -50,6 +50,15 @@ export class VisibilityService {
     });
   }
 
+  // 공통 모델 5장의 "추천에서 빼는 상대": 이 광고주와 끝나지 않은 협업이 있는 크리에이터. 이미 같이 일하는 사이는 릴스에 다시 띄우지 않는다.
+  // 입찰 후보(CollaborationsRepository.listOpenCreatorIds)와 같은 단계 정의다. 차단·피하는 업종은 filterCreators가 따로 거른다.
+  recommendationExclusions(viewer: {
+    userId: string;
+    kind: 'STORE';
+  }): Promise<Set<string>> {
+    return this.blocks.openCollaborationCreatorIds(viewer.userId);
+  }
+
   // 크리에이터가 그 업종을 피하거나 둘 사이에 차단이 있으면 가게는 그 크리에이터에게 없는 것처럼 보인다.
   async commissionerVisibleTo(
     target: VisibilityCommissioner,

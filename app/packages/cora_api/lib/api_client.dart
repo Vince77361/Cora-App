@@ -554,6 +554,14 @@ class ApiClient {
           return RecommendedSourceTypeTransformer().decode(value);
         case 'ReconnectGreetingModel':
           return ReconnectGreetingModel.fromJson(value);
+        case 'RecordReelViewDto':
+          return RecordReelViewDto.fromJson(value);
+        case 'ReelCreatorModel':
+          return ReelCreatorModel.fromJson(value);
+        case 'ReelItemModel':
+          return ReelItemModel.fromJson(value);
+        case 'ReelsPageModel':
+          return ReelsPageModel.fromJson(value);
         case 'ReplaceFeaturedPostsDto':
           return ReplaceFeaturedPostsDto.fromJson(value);
         case 'ReportCreatedModel':

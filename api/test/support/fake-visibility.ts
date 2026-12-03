@@ -26,6 +26,13 @@ export class FakeVisibility extends VisibilityService {
     );
   }
 
+  // 이 크리에이터와는 끝나지 않은 협업이 있는 것으로 친다.
+  excludedCreators = new Set<string>();
+
+  recommendationExclusions(): Promise<Set<string>> {
+    return Promise.resolve(new Set(this.excludedCreators));
+  }
+
   filterCommissioners<T extends VisibilityCommissioner>(
     targets: T[],
   ): Promise<T[]> {

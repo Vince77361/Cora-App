@@ -10,6 +10,7 @@ import { ConversationsModule } from './collab/conversations/conversations.module
 import { ContentDraftsModule } from './collab/content-drafts/content-drafts.module';
 import { CreatorsModule } from './accounts/creators/creators.module';
 import { DiscoveryModule } from './matching/discovery/discovery.module';
+import { FeedModule } from './matching/feed/feed.module';
 import { loadEnv } from './core/config/env';
 import { HealthModule } from './core/health/health.module';
 import { BidsModule } from './collab/bids/bids.module';
@@ -57,6 +58,7 @@ import { WalletModule } from './money/wallet/wallet.module';
     PrinciplesModule,
     RecommendationsModule,
     DiscoveryModule,
+    FeedModule,
     StoresModule,
     SettingsModule,
     ContentDraftsModule,

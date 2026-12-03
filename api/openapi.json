@@ -5093,6 +5093,115 @@
         ],
         "type": "object"
       },
+      "RecordReelViewDto": {
+        "properties": {
+          "postId": {
+            "description": "한 칸에 1초 이상 머문 대표 게시물.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "postId"
+        ],
+        "type": "object"
+      },
+      "ReelCreatorModel": {
+        "properties": {
+          "creatorId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "followers": {
+            "description": "연결된 인스타그램 계정의 팔로워 수. 연결이 없으면 null.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "photoUrl": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "creatorId",
+          "displayName",
+          "photoUrl",
+          "followers"
+        ],
+        "type": "object"
+      },
+      "ReelItemModel": {
+        "properties": {
+          "caption": {
+            "maxLength": 40,
+            "nullable": true,
+            "type": "string"
+          },
+          "creator": {
+            "$ref": "#/components/schemas/ReelCreatorModel"
+          },
+          "durationSec": {
+            "description": "영상 길이(초). PHOTO면 null.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeaturedPostKind"
+              }
+            ],
+            "description": "VIDEO는 videoUrl이 있는 영상. 영상 파일이 없는 옛 인스타그램 영상은 PHOTO(첫 화면 그림 한 장)로 내려간다."
+          },
+          "postId": {
+            "description": "대표 게시물 ID. 본 기록(POST /feed/reels/views)에 그대로 보낸다.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "posterUrl": {
+            "description": "사진이거나 영상의 첫 화면 그림 주소.",
+            "type": "string"
+          },
+          "videoUrl": {
+            "description": "영상 파일 주소(portfolio 버킷). PHOTO면 null.",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "postId",
+          "kind",
+          "videoUrl",
+          "posterUrl",
+          "durationSec",
+          "caption",
+          "creator"
+        ],
+        "type": "object"
+      },
+      "ReelsPageModel": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReelItemModel"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "다음 10개를 읽는 커서. null이면 이 바퀴의 끝이라 앱이 커서 없이 다시 요청한다.",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
       "ReplaceFeaturedPostsDto": {
         "properties": {
           "items": {
@@ -9073,6 +9182,73 @@
         "summary": "가게 카드를 넘긴다(가게 카드의 하트는 지원 API로 보낸다).",
         "tags": [
           "Discovery"
+        ]
+      }
+    },
+    "/feed/reels": {
+      "get": {
+        "operationId": "listReels",
+        "parameters": [
+          {
+            "description": "이전 응답의 nextCursor. 없으면 지금 시각 기준으로 처음부터 읽는다. 값이 틀리면 400.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelsPageModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "광고주의 릴스 피드(대표 게시물 10개씩). 광고주 계정만(크리에이터 403, 가게 없으면 404). 이 순환에서 본 것은 빼고, 다 봤으면 순환 번호를 올려 처음부터. 끝이면 nextCursor가 null. 틀린 커서는 400.",
+        "tags": [
+          "Feed"
+        ]
+      }
+    },
+    "/feed/reels/views": {
+      "post": {
+        "operationId": "recordReelView",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordReelViewDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "릴스 한 칸에 1초 이상 머문 것을 본 기록으로 남긴다(지금 순환 번호, 이미 있으면 무시). 지금 보이지 않는 게시물이면 404.",
+        "tags": [
+          "Feed"
         ]
       }
     },
