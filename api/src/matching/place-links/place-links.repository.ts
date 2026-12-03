@@ -199,7 +199,7 @@ export class PlaceLinksRepository {
     });
   }
 
-  // 주소가 바뀌는 등 가게의 위치 근거가 사라질 때 연결과 대기를 모두 해제한다. 거절은 거절로 남겨 다시 묻지 않는다.
+  // 탈퇴한 가게(P13)의 연결과 대기를 해제한다. 거절은 거절로 남긴다.
   async revokeAllForStore(storeId: string): Promise<void> {
     await this.prisma.storePlaceLink.updateMany({
       where: { storeId, status: { in: ['LINKED', 'PENDING'] } },

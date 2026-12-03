@@ -71,8 +71,9 @@ const SHOW_CONVERSATION_DEFAULT = 50;
 const SHOW_CONVERSATION_MAX = 200;
 // 운영팀 메시지의 글자 수(코드 포인트, 앞뒤 공백을 지운 뒤). 관리자 웹 설계 6.2.
 const NOTE_MAX = 500;
-// place-link-link의 외부 ID(장소 ID 또는 게시글 주소)의 최대 글자 수. 게시글 주소가 길 수 있어 넉넉히 잡는다.
-const EXTERNAL_ID_MAX = 2000;
+// place-link-link의 외부 ID(장소 ID 또는 게시글 주소)의 최대 글자 수. 연결 표의 external_id CHECK(500자)와 같아야
+// 넘는 입력이 날 DB 오류 대신 운영자 문구로 거절된다.
+const EXTERNAL_ID_MAX = 500;
 
 // 운영자가 멈춘 협업의 사유. 조회수를 읽지 못해 멈춘 것(VIEW_COUNT_UNAVAILABLE)과 구별한다.
 export const OPERATOR_HALT_REASON = 'OPERATOR_HALT';

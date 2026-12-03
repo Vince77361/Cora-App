@@ -366,6 +366,32 @@ describe('OpsService place link commands', () => {
     expect(repository.audits).toEqual([]);
   });
 
+  it('accepts an external id of exactly 500 characters and passes it on', async () => {
+    const { ops, placeLinks } = setup();
+    const external = 'a'.repeat(500);
+    await ops.linkPlace(STORE, 'NAVER_PLACE', external, actor);
+    expect(placeLinks.calls).toEqual([
+      ['link', STORE, 'NAVER_PLACE', external, TX],
+    ]);
+  });
+
+  it('tells the operator when a post url cannot be normalized and writes no audit row', async () => {
+    // POST_URL 정규화는 연결 모듈이 한다. 알아볼 수 없는 주소의 거절은 운영자 문구로 그대로 전해진다.
+    const { ops, repository, placeLinks } = setup();
+    placeLinks.failure = new AppError(
+      'CONFLICT',
+      '게시글 주소를 알아볼 수 없어요. 네이버 블로그나 티스토리 글 주소를 넣어 주세요.',
+    );
+    await expect(
+      ops.linkPlace(STORE, 'POST_URL', 'https://example.com/a/1', actor),
+    ).rejects.toThrow(
+      new OpsError(
+        '게시글 주소를 알아볼 수 없어요. 네이버 블로그나 티스토리 글 주소를 넣어 주세요.',
+      ),
+    );
+    expect(repository.audits).toEqual([]);
+  });
+
   it('turns a refusal of the link service into an operator message for revoke too', async () => {
     const { ops, repository, placeLinks } = setup();
     placeLinks.failure = new AppError('NOT_FOUND', '연결을 찾을 수 없어요.');
@@ -399,7 +425,7 @@ describe('OpsService place link commands', () => {
       ops0().linkPlace(STORE, 'NAVER_PLACE', '   ', actor),
     ).rejects.toThrow(/--external/);
     await expect(
-      ops0().linkPlace(STORE, 'NAVER_PLACE', 'a'.repeat(2001), actor),
+      ops0().linkPlace(STORE, 'NAVER_PLACE', 'a'.repeat(501), actor),
     ).rejects.toThrow(/--external/);
   });
 

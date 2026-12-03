@@ -363,6 +363,51 @@ describe('PlaceLinksService', () => {
     expect(postRow.status).toBe('REJECTED');
   });
 
+  it('does not ask again about a rejected post entered in another url form', async () => {
+    const postRow = repo.seed({
+      source: 'POST_URL',
+      externalId: POST,
+      status: 'REJECTED',
+      method: 'CONFIRM_CARD',
+    });
+    const before = repo.rows.map((r) => ({ ...r }));
+    // 모바일 주소, 추적용 질의, PostView 꼴은 모두 같은 글이다.
+    for (const form of [
+      'https://m.blog.naver.com/someone/223000000001',
+      `${POST}?from=share`,
+      'https://blog.naver.com/PostView.naver?blogId=someone&logNo=223000000001',
+    ]) {
+      expect(await match([confirmRef()], form)).toEqual({
+        result: 'NONE',
+        linkId: null,
+      });
+    }
+    expect(repo.rows).toEqual(before);
+    expect(postRow.status).toBe('REJECTED');
+  });
+
+  it('keeps the entered post url as the evidence while saving the normalized key', async () => {
+    const entered = `https://m.blog.naver.com/Someone/223000000001?from=share`;
+    const result = await match([confirmRef()], entered);
+    expect(result.result).toBe('CONFIRM');
+    expect(repo.rows).toHaveLength(1);
+    expect(repo.rows[0]).toMatchObject({
+      source: 'POST_URL',
+      externalId: POST,
+      evidenceUrl: entered,
+    });
+  });
+
+  it('makes no decision for a post url it cannot normalize', async () => {
+    expect(
+      await match(
+        [autoRef({ source: 'NAVER_PLACE', externalId: '5401' })],
+        'https://example.com/a/1',
+      ),
+    ).toEqual({ result: 'NONE', linkId: null });
+    expect(repo.rows).toEqual([]);
+  });
+
   it('refuses an id card from a post whose post-url row was rejected', async () => {
     repo.seed({
       source: 'POST_URL',
@@ -862,6 +907,26 @@ describe('PlaceLinksService', () => {
         confirmedBy: null,
       });
       expect(repo.rows[0].confirmedAt).toEqual(NOW);
+    });
+
+    it('links a post url as the normalized key and refuses one it cannot normalize', async () => {
+      await service.linkByOperator(
+        STORE,
+        'POST_URL',
+        'https://m.blog.naver.com/someone/223000000001?from=share',
+      );
+      expect(repo.rows).toHaveLength(1);
+      expect(repo.rows[0]).toMatchObject({
+        source: 'POST_URL',
+        externalId: POST,
+        status: 'LINKED',
+      });
+      await expectAppError(
+        service.linkByOperator(STORE, 'POST_URL', 'https://example.com/a/1'),
+        'CONFLICT',
+        '게시글 주소를 알아볼 수 없어요. 네이버 블로그나 티스토리 글 주소를 넣어 주세요.',
+      );
+      expect(repo.rows).toHaveLength(1);
     });
 
     it('revives a rejected or revoked row when an operator links it again', async () => {

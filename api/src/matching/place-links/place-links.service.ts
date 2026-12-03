@@ -8,6 +8,7 @@ import { PendingPlaceLinksModel } from './dto/pending-place-links.model';
 import { PlaceLinkCardModel } from './dto/place-link-card.model';
 import { nameCore } from './place-normalize';
 import { PlaceLinksRepository } from './place-links.repository';
+import { canonicalReviewPostUrl } from './post-url-key';
 import type { PlaceLinkRow } from './place-links.repository';
 import { scorePlace } from './place-score';
 import type { PlaceAnchor, PlaceDecision } from './place-score';
@@ -33,6 +34,8 @@ const CANNOT_UNLINK = '이 연결은 여기서 뗄 수 없어요.';
 const LINK_NOT_FOUND = '연결을 찾을 수 없어요.';
 const CANNOT_REVOKE = '연결됨·대기 상태인 연결만 해제할 수 있어요.';
 const STORE_NOT_FOUND = '가게를 찾을 수 없어요.';
+const INVALID_POST_URL =
+  '게시글 주소를 알아볼 수 없어요. 네이버 블로그나 티스토리 글 주소를 넣어 주세요.';
 
 type LinkKey = { source: PlaceLinkSource; externalId: string };
 
@@ -112,12 +115,17 @@ export class PlaceLinksService {
     refs: PlaceRef[];
     postUrl: string;
   }): Promise<PlaceMatchResult> {
-    const { anchor, refs, postUrl } = input;
+    const { anchor, refs } = input;
+    // 글 주소는 같은 글이 어떤 꼴로 와도 같은 키가 되게 맞춘다(4.3). 맞출 수 없으면 판정하지 않는다.
+    // evidenceUrl은 사장님이 넣은 주소를 그대로 둔다(`글 보기`용).
+    const postUrl = input.postUrl;
+    const postKey = canonicalReviewPostUrl(postUrl);
+    if (postKey === null) return { result: 'NONE', linkId: null };
     // 이 가게가 아니라고 한 글(POST_URL 줄이 REJECTED·REVOKED)은 지도 카드가 새로 보여도 다시 붙이지 않는다(6.2-2).
     const postRow = await this.links.findByKey(
       anchor.storeId,
       'POST_URL',
-      postUrl,
+      postKey,
     );
     if (postRow?.status === 'REJECTED' || postRow?.status === 'REVOKED') {
       return { result: 'NONE', linkId: null };
@@ -131,7 +139,7 @@ export class PlaceLinksService {
 
     const candidates: Candidate[] = [];
     for (const ref of refs) {
-      const key = keyOf(ref, postUrl);
+      const key = keyOf(ref, postKey);
       const existing = await this.links.findByKey(
         anchor.storeId,
         key.source,
@@ -326,9 +334,15 @@ export class PlaceLinksService {
   async linkByOperator(
     storeId: string,
     source: PlaceLinkSource,
-    externalId: string,
+    rawExternalId: string,
     tx?: Prisma.TransactionClient,
   ): Promise<void> {
+    // 글 주소는 matchPost와 같은 키로 맞춘다. 그래야 운영자가 넣은 줄과 자동 판정이 같은 줄을 본다.
+    const externalId =
+      source === 'POST_URL'
+        ? canonicalReviewPostUrl(rawExternalId)
+        : rawExternalId;
+    if (externalId === null) throw new AppError('CONFLICT', INVALID_POST_URL);
     if (!(await this.links.storeExists(storeId, tx))) {
       throw new AppError('NOT_FOUND', STORE_NOT_FOUND);
     }
