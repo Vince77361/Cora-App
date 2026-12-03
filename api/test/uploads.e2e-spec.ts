@@ -211,6 +211,81 @@ describe('uploads', () => {
     expect(codeOf(res)).toBe('FORBIDDEN');
     expect(storage.uploadUrlPaths).toHaveLength(0);
   });
+
+  describe('POST /uploads/featured-video', () => {
+    const video = (over: Record<string, unknown> = {}) => ({
+      contentType: 'video/mp4',
+      sizeBytes: 5_000_000,
+      ...over,
+    });
+    const MB100 = 100 * 1024 * 1024;
+
+    it('rejects a request with no token', async () => {
+      await request(server)
+        .post('/uploads/featured-video')
+        .send(video())
+        .expect(401);
+    });
+
+    it('issues a resumable featured video upload under the caller id', async () => {
+      await setRole('CREATOR');
+      const res = await request(server)
+        .post('/uploads/featured-video')
+        .set(auth)
+        .send(video())
+        .expect(201);
+      const target = res.body as {
+        path: string;
+        endpoint: string;
+        token: string;
+        expiresAt: string;
+      };
+      expect(target.path).toMatch(
+        new RegExp(`^featured-videos/${USER_A}/[0-9a-f-]{36}\\.mp4$`),
+      );
+      expect(target.endpoint).toContain(`/sign/portfolio/${target.path}`);
+      expect(Object.keys(target).sort()).toEqual([
+        'endpoint',
+        'expiresAt',
+        'path',
+        'token',
+      ]);
+      expect(Number.isNaN(Date.parse(target.expiresAt))).toBe(false);
+    });
+
+    it('rejects a 100MB + 1 byte video and accepts exactly 100MB', async () => {
+      await setRole('CREATOR');
+      await request(server)
+        .post('/uploads/featured-video')
+        .set(auth)
+        .send(video({ sizeBytes: MB100 + 1 }))
+        .expect(400);
+      await request(server)
+        .post('/uploads/featured-video')
+        .set(auth)
+        .send(video({ sizeBytes: MB100 }))
+        .expect(201);
+    });
+
+    it('rejects a content type other than video/mp4', async () => {
+      await setRole('CREATOR');
+      await request(server)
+        .post('/uploads/featured-video')
+        .set(auth)
+        .send(video({ contentType: 'video/quicktime' }))
+        .expect(400);
+    });
+
+    it('rejects a featured video upload for a store', async () => {
+      await setRole('STORE');
+      const res = await request(server)
+        .post('/uploads/featured-video')
+        .set(auth)
+        .send(video())
+        .expect(403);
+      expect(codeOf(res)).toBe('FORBIDDEN');
+    });
+  });
 });
 
 // 한도 상태는 앱(모듈)마다 따로이므로, 위 테스트와 섞이지 않게 새 앱으로 확인한다.

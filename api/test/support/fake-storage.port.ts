@@ -4,7 +4,10 @@ import {
   DRAFTS_BUCKET,
   DRAFTS_CONTENT_TYPES,
   PHOTOS_BUCKET,
+  PORTFOLIO_BUCKET,
+  PORTFOLIO_CONTENT_TYPES,
   StoragePort,
+  TransferBucket,
 } from '../../src/core/integrations/storage/storage.port';
 
 // 실제 서명 업로드 토큰과 같은 2시간.
@@ -21,8 +24,12 @@ export class FakeStoragePort extends StoragePort {
   failSigning = false;
   // 읽기 주소를 서명해 준 경로와 기한(초).
   readonly signedReads: { path: string; ttlSeconds: number }[] = [];
-  readonly uploaded: { path: string; bytes: Buffer; contentType: string }[] =
-    [];
+  readonly uploaded: {
+    path: string;
+    bytes: Buffer;
+    contentType: string;
+    bucket: string;
+  }[] = [];
   // 비공개 초안 버킷의 읽기 주소 발급 기록(만료 포함). 주소는 `fake://drafts/<path>?exp=<epoch초>` 꼴이다.
   readonly issuedReadUrls: {
     bucket: string;
@@ -55,20 +62,28 @@ export class FakeStoragePort extends StoragePort {
     this.stats.set(path, { sizeBytes, contentType });
   }
 
-  private fakeUrl(path: string, ttlMs: number): { url: string; at: Date } {
+  private fakeUrl(
+    path: string,
+    ttlMs: number,
+    bucket: string = DRAFTS_BUCKET,
+  ): { url: string; at: Date } {
     const at = new Date(this.clock.now().getTime() + ttlMs);
     return {
-      url: `fake://${DRAFTS_BUCKET}/${path}?exp=${Math.floor(at.getTime() / 1000)}`,
+      url: `fake://${bucket}/${path}?exp=${Math.floor(at.getTime() / 1000)}`,
       at,
     };
   }
 
   createResumableUpload(
-    bucket: typeof DRAFTS_BUCKET,
+    bucket: TransferBucket,
     path: string,
     contentType: string,
   ): Promise<{ endpoint: string; token: string; expiresAt: Date }> {
-    if (!(DRAFTS_CONTENT_TYPES as readonly string[]).includes(contentType)) {
+    const allowed: readonly string[] =
+      bucket === PORTFOLIO_BUCKET
+        ? PORTFOLIO_CONTENT_TYPES
+        : DRAFTS_CONTENT_TYPES;
+    if (!allowed.includes(contentType)) {
       return Promise.reject(
         new AppError('VALIDATION_FAILED', '올릴 수 없는 파일 형식이에요.'),
       );
@@ -83,7 +98,7 @@ export class FakeStoragePort extends StoragePort {
       );
     }
     this.resumableUploads.push({ bucket, path, contentType });
-    const { url, at } = this.fakeUrl(path, RESUMABLE_TTL_MS);
+    const { url, at } = this.fakeUrl(path, RESUMABLE_TTL_MS, bucket);
     return Promise.resolve({
       endpoint: `https://fake-storage.test/storage/v1/upload/resumable/sign/${bucket}/${path}`,
       token: url,
@@ -92,14 +107,14 @@ export class FakeStoragePort extends StoragePort {
   }
 
   stat(
-    _bucket: typeof DRAFTS_BUCKET,
+    _bucket: TransferBucket,
     path: string,
   ): Promise<{ sizeBytes: number; contentType: string } | null> {
     const found = this.stats.get(path);
     return Promise.resolve(found ? { ...found } : null);
   }
 
-  remove(bucket: typeof DRAFTS_BUCKET, paths: string[]): Promise<void> {
+  remove(bucket: TransferBucket, paths: string[]): Promise<void> {
     this.removed.push({ bucket, paths: [...paths] });
     for (const path of paths) this.stats.delete(path);
     return Promise.resolve();
@@ -116,13 +131,26 @@ export class FakeStoragePort extends StoragePort {
     );
   }
 
-  upload(path: string, bytes: Buffer, contentType: string): Promise<void> {
-    this.uploaded.push({ path, bytes, contentType });
+  // 서버가 올린 파일은 stat에도 잡힌다(인스타에서 복사한 영상을 저장할 때 서비스가 stat으로 확인한다).
+  upload(
+    path: string,
+    bytes: Buffer,
+    contentType: string,
+    bucket: typeof PHOTOS_BUCKET | typeof PORTFOLIO_BUCKET = PHOTOS_BUCKET,
+  ): Promise<void> {
+    this.uploaded.push({ path, bytes, contentType, bucket });
+    this.stats.set(path, { sizeBytes: bytes.length, contentType });
     return Promise.resolve();
   }
 
-  publicUrl(path: string): string {
-    return `https://fake-storage.test/public/${path}`;
+  // photos는 기존 모양(public/<경로>)을 그대로 두고, portfolio만 버킷 이름을 붙여 구분한다.
+  publicUrl(
+    path: string,
+    bucket: typeof PHOTOS_BUCKET | typeof PORTFOLIO_BUCKET = PHOTOS_BUCKET,
+  ): string {
+    return bucket === PORTFOLIO_BUCKET
+      ? `https://fake-storage.test/public/${PORTFOLIO_BUCKET}/${path}`
+      : `https://fake-storage.test/public/${path}`;
   }
 
   exists(path: string): Promise<boolean> {

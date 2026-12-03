@@ -83,3 +83,45 @@ describe('FakeStoragePort private drafts', () => {
     ).rejects.toThrow();
   });
 });
+
+describe('FakeStoragePort portfolio bucket', () => {
+  it('issues a resumable token for the portfolio bucket and rejects non-mp4', async () => {
+    const storage = new FakeStoragePort(new FakeClock(NOW));
+    const upload = await storage.createResumableUpload(
+      'portfolio',
+      'featured-videos/u/a.mp4',
+      'video/mp4',
+    );
+    expect(upload.endpoint).toBe(
+      'https://fake-storage.test/storage/v1/upload/resumable/sign/portfolio/featured-videos/u/a.mp4',
+    );
+    await expect(
+      storage.createResumableUpload(
+        'portfolio',
+        'featured-videos/u/b.mov',
+        'video/quicktime',
+      ),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
+  it('builds public urls per bucket and records the bucket of a server upload', async () => {
+    const storage = new FakeStoragePort(new FakeClock(NOW));
+    expect(storage.publicUrl('a.jpg')).toBe(
+      'https://fake-storage.test/public/a.jpg',
+    );
+    expect(storage.publicUrl('featured-videos/u/a.mp4', 'portfolio')).toBe(
+      'https://fake-storage.test/public/portfolio/featured-videos/u/a.mp4',
+    );
+    await storage.upload(
+      'featured-videos/u/a.mp4',
+      Buffer.from('x'),
+      'video/mp4',
+      'portfolio',
+    );
+    expect(storage.uploaded.at(-1)).toMatchObject({ bucket: 'portfolio' });
+    expect(await storage.stat('portfolio', 'featured-videos/u/a.mp4')).toEqual({
+      sizeBytes: 1,
+      contentType: 'video/mp4',
+    });
+  });
+});

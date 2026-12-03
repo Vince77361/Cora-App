@@ -7,16 +7,14 @@ import {
   DRAFTS_BUCKET,
   PHOTOS_BUCKET,
   PORTFOLIO_BUCKET,
+  PORTFOLIO_CONTENT_TYPES,
+  PORTFOLIO_MAX_BYTES,
   PRIVATE_BUCKET,
 } from '../src/core/integrations/storage/storage.port';
 import {
   MAX_PHOTO_BYTES,
   PHOTO_CONTENT_TYPES,
 } from '../src/core/uploads/photo-rules';
-
-// 대표 게시물 영상 한 개의 저장소 쪽 한도(100MB)와 허용 형식. 서명된 업로드 주소는 크기를 강제하지 않으므로 저장소 쪽에서도 막는다.
-const PORTFOLIO_MAX_BYTES = 104857600;
-const PORTFOLIO_CONTENT_TYPES = ['video/mp4'];
 
 // api/.env를 읽는다. 값은 코드에서 출력하지 않는다.
 config({ quiet: true });
@@ -67,7 +65,7 @@ async function main(): Promise<void> {
   const portfolio = await storage.ensureBucket(PORTFOLIO_BUCKET, {
     public: true,
     fileSizeLimit: PORTFOLIO_MAX_BYTES,
-    allowedMimeTypes: PORTFOLIO_CONTENT_TYPES,
+    allowedMimeTypes: [...PORTFOLIO_CONTENT_TYPES],
   });
   console.log(
     portfolio === 'created'

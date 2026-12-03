@@ -4,8 +4,11 @@ import {
   DRAFTS_BUCKET,
   DRAFTS_CONTENT_TYPES,
   PHOTOS_BUCKET,
+  PORTFOLIO_BUCKET,
+  PORTFOLIO_CONTENT_TYPES,
   PRIVATE_BUCKET,
   StoragePort,
+  TransferBucket,
 } from './storage.port';
 
 export interface BucketOptions {
@@ -138,17 +141,21 @@ export class SupabaseStorageAdapter extends StoragePort {
     path: string,
     bytes: Buffer,
     contentType: string,
+    bucket: typeof PHOTOS_BUCKET | typeof PORTFOLIO_BUCKET = PHOTOS_BUCKET,
   ): Promise<void> {
     const { error } = await this.storage()
-      .from(PHOTOS_BUCKET)
+      .from(bucket)
       .upload(path, bytes, { contentType, upsert: true });
     if (error) {
       throw new AppError('INTERNAL', '사진을 올리지 못했어요.');
     }
   }
 
-  publicUrl(path: string): string {
-    return this.storage().from(PHOTOS_BUCKET).getPublicUrl(path).data.publicUrl;
+  publicUrl(
+    path: string,
+    bucket: typeof PHOTOS_BUCKET | typeof PORTFOLIO_BUCKET = PHOTOS_BUCKET,
+  ): string {
+    return this.storage().from(bucket).getPublicUrl(path).data.publicUrl;
   }
 
   // 파일이 없으면 storage-js는 { data: false, error(404) }를 돌려준다. 그것은 오류가 아니라 "없음"이다.
@@ -193,12 +200,16 @@ export class SupabaseStorageAdapter extends StoragePort {
   }
 
   async createResumableUpload(
-    bucket: typeof DRAFTS_BUCKET,
+    bucket: TransferBucket,
     path: string,
     contentType: string,
   ): Promise<{ endpoint: string; token: string; expiresAt: Date }> {
-    // 버킷의 허용 형식도 막지만, 토큰을 내주기 전에 서버가 먼저 거른다.
-    if (!(DRAFTS_CONTENT_TYPES as readonly string[]).includes(contentType)) {
+    // 버킷의 허용 형식도 막지만, 토큰을 내주기 전에 서버가 먼저 거른다. 버킷마다 허용 형식이 다르다.
+    const allowed: readonly string[] =
+      bucket === PORTFOLIO_BUCKET
+        ? PORTFOLIO_CONTENT_TYPES
+        : DRAFTS_CONTENT_TYPES;
+    if (!allowed.includes(contentType)) {
       throw new AppError('VALIDATION_FAILED', '올릴 수 없는 파일 형식이에요.');
     }
     const { data, error } = await this.storage()
@@ -230,7 +241,7 @@ export class SupabaseStorageAdapter extends StoragePort {
 
   // 클라이언트가 말한 크기가 아니라 저장소가 가진 실제 값이다. 파일이 없으면 null, 그 밖의 오류는 INTERNAL.
   async stat(
-    bucket: typeof DRAFTS_BUCKET,
+    bucket: TransferBucket,
     path: string,
   ): Promise<{ sizeBytes: number; contentType: string } | null> {
     let result: Awaited<
@@ -253,7 +264,7 @@ export class SupabaseStorageAdapter extends StoragePort {
     return { sizeBytes: size, contentType: contentType ?? '' };
   }
 
-  async remove(bucket: typeof DRAFTS_BUCKET, paths: string[]): Promise<void> {
+  async remove(bucket: TransferBucket, paths: string[]): Promise<void> {
     if (paths.length === 0) return;
     // Storage는 없는 경로를 오류로 치지 않고 지운 것만 돌려준다.
     const { error } = await this.bucketApi(bucket).remove(paths);

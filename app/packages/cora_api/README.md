@@ -172,6 +172,7 @@ Class | Method | HTTP request | Description
 *StoresApi* | [**snoozeMyStoreTrialCompare**](doc//StoresApi.md#snoozemystoretrialcompare) | **POST** /stores/me/trial-info/snooze | 
 *StoresApi* | [**updateMyStore**](doc//StoresApi.md#updatemystore) | **PATCH** /stores/me | 
 *SubmissionsApi* | [**submitContentLink**](doc//SubmissionsApi.md#submitcontentlink) | **POST** /collaborations/{id}/submission | 
+*UploadsApi* | [**createFeaturedVideoUpload**](doc//UploadsApi.md#createfeaturedvideoupload) | **POST** /uploads/featured-video | 
 *UploadsApi* | [**createPhotoUpload**](doc//UploadsApi.md#createphotoupload) | **POST** /uploads/photos | 
 *UsersApi* | [**getMe**](doc//UsersApi.md#getme) | **GET** /me | 
 *UsersApi* | [**updateMyRole**](doc//UsersApi.md#updatemyrole) | **PATCH** /me/role | 
@@ -238,6 +239,7 @@ Class | Method | HTTP request | Description
  - [ConversationSummaryModel](doc//ConversationSummaryModel.md)
  - [CoraSideModel](doc//CoraSideModel.md)
  - [CreateCreatorSeriesDto](doc//CreateCreatorSeriesDto.md)
+ - [CreateFeaturedVideoUploadDto](doc//CreateFeaturedVideoUploadDto.md)
  - [CreateFromNaverDto](doc//CreateFromNaverDto.md)
  - [CreatePaymentDto](doc//CreatePaymentDto.md)
  - [CreatePhotoUploadDto](doc//CreatePhotoUploadDto.md)
@@ -263,6 +265,7 @@ Class | Method | HTTP request | Description
  - [FeaturedPostKind](doc//FeaturedPostKind.md)
  - [FeaturedPostModel](doc//FeaturedPostModel.md)
  - [FeaturedPostSource](doc//FeaturedPostSource.md)
+ - [FeaturedVideoUploadModel](doc//FeaturedVideoUploadModel.md)
  - [FeeBand](doc//FeeBand.md)
  - [FeeRatesModel](doc//FeeRatesModel.md)
  - [FixedCashMaxModel](doc//FixedCashMaxModel.md)

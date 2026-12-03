@@ -312,6 +312,8 @@ class ApiClient {
           return CoraSideModel.fromJson(value);
         case 'CreateCreatorSeriesDto':
           return CreateCreatorSeriesDto.fromJson(value);
+        case 'CreateFeaturedVideoUploadDto':
+          return CreateFeaturedVideoUploadDto.fromJson(value);
         case 'CreateFromNaverDto':
           return CreateFromNaverDto.fromJson(value);
         case 'CreatePaymentDto':
@@ -362,6 +364,8 @@ class ApiClient {
           return FeaturedPostModel.fromJson(value);
         case 'FeaturedPostSource':
           return FeaturedPostSourceTypeTransformer().decode(value);
+        case 'FeaturedVideoUploadModel':
+          return FeaturedVideoUploadModel.fromJson(value);
         case 'FeeBand':
           return FeeBandTypeTransformer().decode(value);
         case 'FeeRatesModel':

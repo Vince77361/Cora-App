@@ -273,3 +273,74 @@ describe('SupabaseStorageAdapter.createResumableUpload', () => {
     ).toBe('INTERNAL');
   });
 });
+
+describe('SupabaseStorageAdapter portfolio bucket', () => {
+  const token = `h.${Buffer.from(JSON.stringify({ exp: 1893456000 })).toString('base64url')}.s`;
+
+  function capture() {
+    const calls: { bucket: string; op: string; args: unknown[] }[] = [];
+    const adapter = new SupabaseStorageAdapter('https://x.test', 'key');
+    (adapter as unknown as { client: unknown }).client = {
+      storage: {
+        from: (bucket: string) => ({
+          createSignedUploadUrl: (...args: unknown[]) => {
+            calls.push({ bucket, op: 'signed', args });
+            return Promise.resolve({
+              data: { signedUrl: 'u', token, path: 'p' },
+              error: null,
+            });
+          },
+          upload: (...args: unknown[]) => {
+            calls.push({ bucket, op: 'upload', args });
+            return Promise.resolve({ error: null });
+          },
+          getPublicUrl: (path: string) => ({
+            data: { publicUrl: `https://x.test/public/${bucket}/${path}` },
+          }),
+          remove: (...args: unknown[]) => {
+            calls.push({ bucket, op: 'remove', args });
+            return Promise.resolve({ error: null });
+          },
+        }),
+      },
+    };
+    return { adapter, calls };
+  }
+
+  it('signs a portfolio resumable upload only for video/mp4', async () => {
+    const { adapter, calls } = capture();
+    const upload = await adapter.createResumableUpload(
+      'portfolio',
+      'featured-videos/u/a.mp4',
+      'video/mp4',
+    );
+    expect(upload.endpoint).toBe(
+      'https://x.test/storage/v1/upload/resumable/sign/portfolio/featured-videos/u/a.mp4',
+    );
+    expect(calls[0].bucket).toBe('portfolio');
+    expect(
+      await codeOf(
+        adapter.createResumableUpload(
+          'portfolio',
+          'featured-videos/u/a.mov',
+          'video/quicktime',
+        ),
+      ),
+    ).toBe('VALIDATION_FAILED');
+  });
+
+  it('keeps the photos bucket as the default for upload and publicUrl and honours an explicit bucket', async () => {
+    const { adapter, calls } = capture();
+    await adapter.upload('a.jpg', Buffer.from('x'), 'image/jpeg');
+    await adapter.upload('v.mp4', Buffer.from('x'), 'video/mp4', 'portfolio');
+    expect(calls.map((c) => c.bucket)).toEqual(['photos', 'portfolio']);
+    expect(adapter.publicUrl('a.jpg')).toBe(
+      'https://x.test/public/photos/a.jpg',
+    );
+    expect(adapter.publicUrl('v.mp4', 'portfolio')).toBe(
+      'https://x.test/public/portfolio/v.mp4',
+    );
+    await adapter.remove('portfolio', ['v.mp4']);
+    expect(calls.at(-1)).toMatchObject({ bucket: 'portfolio', op: 'remove' });
+  });
+});

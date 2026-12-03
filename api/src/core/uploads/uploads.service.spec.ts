@@ -349,4 +349,111 @@ describe('UploadsService', () => {
       ).toBe('FORBIDDEN');
     });
   });
+  describe('createFeaturedVideoUpload', () => {
+    const MB100 = 100 * 1024 * 1024;
+    const video = { contentType: 'video/mp4', sizeBytes: 5_000_000 };
+
+    it('issues a resumable featured video upload under the caller id', async () => {
+      users.role = 'CREATOR';
+      const res = await service.createFeaturedVideoUpload(USER, video);
+      expect(res.path).toMatch(
+        new RegExp(`^featured-videos/${USER}/[0-9a-f-]{36}\\.mp4$`),
+      );
+      expect(res.endpoint).toContain(`/sign/portfolio/${res.path}`);
+      expect(res.token).toContain(res.path);
+      expect(typeof res.expiresAt).toBe('string');
+      expect(storage.resumableUploads).toEqual([
+        { bucket: 'portfolio', path: res.path, contentType: 'video/mp4' },
+      ]);
+    });
+
+    it('accepts exactly 100MB and rejects a 100MB + 1 byte video', async () => {
+      users.role = 'CREATOR';
+      const ok = await service.createFeaturedVideoUpload(USER, {
+        ...video,
+        sizeBytes: MB100,
+      });
+      expect(ok.path).toMatch(/^featured-videos\//);
+      expect(
+        await codeOf(
+          service.createFeaturedVideoUpload(USER, {
+            ...video,
+            sizeBytes: MB100 + 1,
+          }),
+        ),
+      ).toBe('VALIDATION_FAILED');
+      expect(storage.resumableUploads).toHaveLength(1);
+    });
+
+    it('rejects an empty file and a content type other than mp4', async () => {
+      users.role = 'CREATOR';
+      expect(
+        await codeOf(
+          service.createFeaturedVideoUpload(USER, { ...video, sizeBytes: 0 }),
+        ),
+      ).toBe('VALIDATION_FAILED');
+      expect(
+        await codeOf(
+          service.createFeaturedVideoUpload(USER, {
+            ...video,
+            contentType: 'video/quicktime',
+          }),
+        ),
+      ).toBe('VALIDATION_FAILED');
+    });
+
+    it('rejects a featured video upload for a store', async () => {
+      users.role = 'STORE';
+      expect(await codeOf(service.createFeaturedVideoUpload(USER, video))).toBe(
+        'FORBIDDEN',
+      );
+      expect(storage.resumableUploads).toHaveLength(0);
+    });
+
+    it('gives the rate-limit slot back when the token cannot be issued', async () => {
+      users.role = 'CREATOR';
+      storage.createResumableUpload = () => Promise.reject(new Error('boom'));
+      for (let i = 0; i < 31; i += 1) {
+        await codeOf(service.createFeaturedVideoUpload(USER, video));
+      }
+      storage.createResumableUpload =
+        FakeStoragePort.prototype.createResumableUpload.bind(storage);
+      expect(
+        await codeOf(service.createFeaturedVideoUpload(USER, video)),
+      ).toBeUndefined();
+    });
+  });
+
+  describe('assertOwnedVideoPath', () => {
+    it('accepts the caller path and rejects another user path or a bad file name', () => {
+      const own = `featured-videos/${USER}/${UUID}.mp4`;
+      expect(syncCodeOf(() => service.assertOwnedVideoPath(USER, own))).toBe(
+        undefined,
+      );
+      expect(
+        syncCodeOf(() =>
+          service.assertOwnedVideoPath(
+            USER,
+            `featured-videos/${OTHER}/${UUID}.mp4`,
+          ),
+        ),
+      ).toBe('FORBIDDEN');
+      expect(
+        syncCodeOf(() =>
+          service.assertOwnedVideoPath(
+            USER,
+            `featured-videos/${USER}/../${OTHER}/${UUID}.mp4`,
+          ),
+        ),
+      ).toBe('FORBIDDEN');
+      expect(
+        syncCodeOf(() =>
+          service.assertOwnedVideoPath(
+            USER,
+            `featured-posts/${USER}/${UUID}.mp4`,
+          ),
+        ),
+      ).toBe('FORBIDDEN');
+    });
+  });
 });

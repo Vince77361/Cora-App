@@ -18,6 +18,13 @@ void main() {
   group('tests for UploadsApi', () {
     //
     //
+    //Future<FeaturedVideoUploadModel> createFeaturedVideoUpload(CreateFeaturedVideoUploadDto createFeaturedVideoUploadDto) async
+    test('test createFeaturedVideoUpload', () async {
+      // TODO
+    });
+
+    //
+    //
     //Future<PhotoUploadModel> createPhotoUpload(CreatePhotoUploadDto createPhotoUploadDto) async
     test('test createPhotoUpload', () async {
       // TODO
