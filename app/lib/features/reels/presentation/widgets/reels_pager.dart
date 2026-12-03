@@ -37,7 +37,7 @@ class ReelsPagerScope extends InheritedWidget {
 /// 릴스를 세로로 한 칸씩 넘겨 보는 위젯(B1, B5 크게 보기).
 ///
 /// 영상 재생기는 지금 칸, 바로 앞 한 칸, 뒤 두 칸에만 둔다(최대 4개, 나머지는 해제). 재생은 지금 칸만 하고,
-/// 뒤 두 칸은 `initialize`까지 해 두어 넘기자마자 뜬다. 칸의 재생기는 `postId`로 기억해서, 목록에서 칸이
+/// 뒤 두 칸은 `initialize`까지 해 두어 넘기자마자 뜬다. 칸의 재생기는 등장 키(`ReelItem.key`)로 기억해서, 목록에서 칸이
 /// 빠지거나(신고) 뒤에 더해져도 같은 칸의 재생기를 그대로 쓴다. 소리는 처음에 꺼져 있고 전체에 하나다.
 /// 칸을 누르면 멈추고 다시 누르면 재생한다. 한 칸에 [viewDwell] 이상 머물면 [onViewed]를 칸마다 한 번 부른다.
 /// 남은 칸이 3개 이하가 되면 [onNearEnd]를 부른다(다음 쪽 받기).
@@ -86,6 +86,7 @@ class _ReelsPagerState extends ConsumerState<ReelsPager>
   final _playing = <String>{};
   final _viewed = <String>{};
   Timer? _viewTimer;
+  String? _viewTimerId;
 
   bool _muted = true;
   bool _userPaused = false;
@@ -114,6 +115,7 @@ class _ReelsPagerState extends ConsumerState<ReelsPager>
     if (covered != _covered) {
       _covered = covered;
       _applyPlayback();
+      _syncViewTimer();
     }
   }
 
@@ -123,6 +125,7 @@ class _ReelsPagerState extends ConsumerState<ReelsPager>
     if (active == _appActive) return;
     _appActive = active;
     _applyPlayback();
+    _syncViewTimer();
   }
 
   @override
@@ -139,7 +142,7 @@ class _ReelsPagerState extends ConsumerState<ReelsPager>
         }
       });
     }
-    final id = _items.isEmpty ? null : _items[_index].postId;
+    final id = _items.isEmpty ? null : _items[_index].key;
     if (id != _currentId) _userPaused = false;
     _activate();
     if (_items.length > old.items.length) _checkNearEnd();
@@ -148,7 +151,7 @@ class _ReelsPagerState extends ConsumerState<ReelsPager>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _viewTimer?.cancel();
+    _cancelViewTimer();
     for (final player in _players.values) {
       player.dispose();
     }
@@ -165,10 +168,10 @@ class _ReelsPagerState extends ConsumerState<ReelsPager>
 
   /// 재생·해제 대상을 다시 고르고 지금 칸의 재생, 본 기록 타이머를 맞춘다.
   void _activate() {
-    _currentId = _items.isEmpty ? null : _items[_index].postId;
+    _currentId = _items.isEmpty ? null : _items[_index].key;
     _sync();
     _applyPlayback();
-    _restartViewTimer();
+    _syncViewTimer();
     _after(_precacheAhead);
   }
 
@@ -189,7 +192,7 @@ class _ReelsPagerState extends ConsumerState<ReelsPager>
       final from = math.max(0, _index - ReelsPager._behind);
       final to = math.min(_items.length - 1, _index + ReelsPager._ahead);
       for (var i = from; i <= to; i++) {
-        if (_items[i].isVideo) wanted[_items[i].postId] = _items[i];
+        if (_items[i].isVideo) wanted[_items[i].key] = _items[i];
       }
     }
     for (final id in _players.keys.toList()) {
@@ -198,18 +201,18 @@ class _ReelsPagerState extends ConsumerState<ReelsPager>
       _players.remove(id)!.dispose();
     }
     for (final item in wanted.values) {
-      if (_players.containsKey(item.postId)) continue;
+      if (_players.containsKey(item.key)) continue;
       _create(item);
     }
   }
 
   void _create(ReelItem item) {
     final player = ref.read(reelPlayerFactoryProvider).create(item.videoUrl!);
-    _players[item.postId] = player;
+    _players[item.key] = player;
     _guard(player.setMuted(_muted));
     player.initialize().then<void>((_) {
       // 그 사이 해제됐거나 같은 칸의 다른 재생기로 바뀌었으면 건드리지 않는다.
-      if (!mounted || !identical(_players[item.postId], player)) return;
+      if (!mounted || !identical(_players[item.key], player)) return;
       setState(() {});
       _applyPlayback();
     }, onError: (_) {});
@@ -231,20 +234,34 @@ class _ReelsPagerState extends ConsumerState<ReelsPager>
 
   void _guard(Future<void> call) => call.catchError((Object _) {});
 
-  void _restartViewTimer() {
-    _viewTimer?.cancel();
+  /// 지금 칸에서 본 기록 타이머를 맞춘다. 다른 화면이 위를 덮거나 앱이 뒤로 가면 취소하고, 다시 보이면 처음부터
+  /// 센다. 같은 칸에서 이미 도는 타이머는 목록이 바뀌어도 다시 시작하지 않는다.
+  void _syncViewTimer() {
     final id = _currentId;
-    if (id == null || _viewed.contains(id)) return;
+    final visible = !_covered && _appActive;
+    if (id == null || !visible || _viewed.contains(id)) {
+      _cancelViewTimer();
+      return;
+    }
+    if (_viewTimerId == id && (_viewTimer?.isActive ?? false)) return;
+    _cancelViewTimer();
+    _viewTimerId = id;
     _viewTimer = Timer(ReelsPager.viewDwell, () {
       if (!mounted) return;
       for (final item in _items) {
-        if (item.postId == id) {
+        if (item.key == id) {
           _viewed.add(id);
           widget.onViewed(item);
           return;
         }
       }
     });
+  }
+
+  void _cancelViewTimer() {
+    _viewTimer?.cancel();
+    _viewTimer = null;
+    _viewTimerId = null;
   }
 
   /// 뒤 두 칸의 그림을 미리 받아 둔다(영상 칸은 첫 화면 그림이다).
@@ -305,15 +322,15 @@ class _ReelsPagerState extends ConsumerState<ReelsPager>
           onPageChanged: _onPageChanged,
           findChildIndexCallback: (key) {
             if (key is! ValueKey<String>) return null;
-            final i = _items.indexWhere((e) => e.postId == key.value);
+            final i = _items.indexWhere((e) => e.key == key.value);
             return i < 0 ? null : i;
           },
           itemBuilder: (context, i) {
             final item = _items[i];
-            final player = _players[item.postId];
+            final player = _players[item.key];
             final current = i == _index;
             return _ReelCell(
-              key: ValueKey(item.postId),
+              key: ValueKey(item.key),
               item: item,
               video: player != null && player.isReady
                   ? player.buildView()

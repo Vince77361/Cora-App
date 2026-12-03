@@ -30,6 +30,7 @@ class ReelItem {
     this.videoUrl,
     this.durationSec,
     this.caption,
+    this.entryKey,
   });
 
   /// 대표 게시물 id. 본 기록과 신고에 그대로 보낸다.
@@ -46,6 +47,24 @@ class ReelItem {
 
   /// 한 줄 설명. 비어 있을 수 있다.
   final String? caption;
+
+  /// 목록에 나온 한 번(등장)을 가리키는 키. 한 바퀴를 다 보고 처음부터 다시 돌면 같은 게시물이 목록에 또 나오므로
+  /// 재생기와 본 기록은 [postId]가 아니라 이 키로 따로 간다. 피드 뷰모델이 `<세대>:<postId>`로 붙이고, 없으면
+  /// [postId]다(B5 크게 보기처럼 한 게시물이 한 번만 나오는 곳).
+  final String? entryKey;
+
+  String get key => entryKey ?? postId;
+
+  ReelItem withEntryKey(String key) => ReelItem(
+    postId: postId,
+    kind: kind,
+    posterUrl: posterUrl,
+    creator: creator,
+    videoUrl: videoUrl,
+    durationSec: durationSec,
+    caption: caption,
+    entryKey: key,
+  );
 
   /// 재생할 영상이 있다. 영상 종류여도 주소가 없으면 그림 한 장으로 다룬다.
   bool get isVideo => kind == ReelKind.video && (videoUrl ?? '').isNotEmpty;

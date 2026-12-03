@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_motion.dart';
+import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_step_header.dart';
 import '../../../reels/domain/reel_item.dart';
@@ -75,7 +76,7 @@ class _ReelsDemoPageState extends State<ReelsDemoPage> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(28),
+                    borderRadius: BorderRadius.circular(CoraRadius.xxl),
                     child: ReelsPager(
                       items: _items,
                       onViewed: (_) {},

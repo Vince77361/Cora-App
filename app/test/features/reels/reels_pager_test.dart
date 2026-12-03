@@ -447,4 +447,111 @@ void main() {
     await tester.pump();
     expect(probe.nearEnd, 2);
   });
+
+  testWidgets(
+    'keeps separate players and view records for a post that appears twice',
+    (tester) async {
+      useCanvasPhone(tester);
+      final factory = FakeReelPlayerFactory();
+      final viewed = <String>[];
+      final items = [
+        videoReel(1).withEntryKey('0:p1'),
+        videoReel(2).withEntryKey('0:p2'),
+        videoReel(1).withEntryKey('1:p1'),
+      ];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [reelPlayerFactoryProvider.overrideWithValue(factory)],
+          child: MaterialApp(
+            theme: coraLightTheme,
+            home: Scaffold(
+              body: ReelsPager(
+                items: items,
+                onViewed: (item) => viewed.add(item.key),
+                overlayBuilder: (context, item) => Text('overlay ${item.key}'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      // 같은 게시물(p1)의 두 등장이 재생기를 따로 갖는다.
+      expect(factory.created, hasLength(3));
+      expect(
+        factory.created.where((p) => p.url == 'https://x/v1.mp4'),
+        hasLength(2),
+      );
+
+      await tester.pump(const Duration(seconds: 2));
+      await _swipeUp(tester);
+      await tester.pump(const Duration(seconds: 2));
+      await _swipeUp(tester);
+      expect(find.text('overlay 1:p1'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+
+      // 새 등장에서도 본 기록이 다시 간다.
+      expect(viewed, ['0:p1', '0:p2', '1:p1']);
+    },
+  );
+
+  testWidgets('does not record a view while another page covers the reel', (
+    tester,
+  ) async {
+    useCanvasPhone(tester);
+    final probe = _Probe();
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          reelPlayerFactoryProvider.overrideWithValue(FakeReelPlayerFactory()),
+        ],
+        child: MaterialApp(
+          navigatorKey: navigator,
+          theme: coraLightTheme,
+          home: Scaffold(
+            body: ReelsPager(
+              items: _videos(3),
+              onViewed: (item) => probe.viewed.add(item.postId),
+              overlayBuilder: (context, item) => const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // 1초가 되기 전에 다른 화면이 덮으면 그 사이에는 세지 않는다(덮는 전환이 끝나야 덮인 것으로 보이므로 일찍 민다).
+    await tester.pump(const Duration(milliseconds: 100));
+    navigator.currentState!.push(
+      MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('B5'))),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+    expect(probe.viewed, isEmpty);
+
+    // 다시 보이면 처음부터 1초를 센다(덮기 전의 시간은 이어 세지 않는다).
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(probe.viewed, isEmpty);
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(probe.viewed, ['p1']);
+  });
+
+  testWidgets('a rebuilt list does not restart the running view timer', (
+    tester,
+  ) async {
+    useCanvasPhone(tester);
+    final probe = _Probe();
+    final factory = FakeReelPlayerFactory();
+    final items = _videos(5);
+    await tester.pumpWidget(_app(factory, probe, items));
+    await tester.pump();
+
+    await tester.pump(const Duration(milliseconds: 600));
+    // 같은 칸을 지키는 채 목록이 새로 들어온다(이어 받은 쪽이 붙었을 때).
+    await tester.pumpWidget(_app(factory, probe, [...items, videoReel(6)]));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(probe.viewed, ['p1']);
+  });
 }

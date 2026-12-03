@@ -101,6 +101,108 @@ void main() {
     expect(emitted, 0);
   });
 
+  test('keeps swiping after the whole feed was seen', () async {
+    final repo = FakeReelsRepository([
+      _page([1, 2, 3, 4, 5, 6], next: null),
+      // 서버는 한 바퀴를 다 봤다는 것을 알고 순환을 올려 처음부터 다시 준다.
+      _page([1, 2, 3, 4, 5, 6], next: null),
+    ]);
+    final container = _container(repo);
+    await container.read(reelsFeedViewModelProvider.future);
+
+    await container.read(reelsFeedViewModelProvider.notifier).loadMore();
+
+    // 아직 지나지 않은 끝 네 칸(p3~p6)을 뺀 p1, p2가 새 세대로 이어 붙는다.
+    expect(repo.cursors, [null, null]);
+    final items = container.read(reelsFeedViewModelProvider).requireValue.items;
+    expect(items.map((e) => e.postId), [
+      'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p1', 'p2', //
+    ]);
+    // 같은 게시물이 두 번 나와도 등장마다 키가 다르다.
+    expect(items.map((e) => e.key).toSet(), hasLength(8));
+    expect(items[0].key, '0:p1');
+    expect(items[6].key, '1:p1');
+  });
+
+  test(
+    'does not repeat a reel the user has not reached yet on restart',
+    () async {
+      final repo = FakeReelsRepository([
+        _page([1, 2, 3, 4, 5], next: null),
+        _page([5, 4, 3, 2, 1], next: null),
+      ]);
+      final container = _container(repo);
+      await container.read(reelsFeedViewModelProvider.future);
+
+      await container.read(reelsFeedViewModelProvider.notifier).loadMore();
+
+      // 끝 네 칸(p2~p5)과 같은 게시물은 받지 않는다. p1만 이어 붙는다.
+      expect(_ids(container), ['p1', 'p2', 'p3', 'p4', 'p5', 'p1']);
+      final ids = _ids(container);
+      for (var i = 1; i < ids.length; i++) {
+        expect(ids[i], isNot(ids[i - 1]), reason: '같은 칸이 바로 이어 나오면 안 된다');
+      }
+    },
+  );
+
+  test('still drops page-boundary overlap inside the same cycle', () async {
+    final repo = FakeReelsRepository([
+      _page([1, 2, 3], next: 'c1'),
+      _page([3, 4], next: null),
+      _page([4, 1, 2, 3, 4], next: 'c2'),
+    ]);
+    final container = _container(repo);
+    await container.read(reelsFeedViewModelProvider.future);
+    final notifier = container.read(reelsFeedViewModelProvider.notifier);
+
+    await notifier.loadMore();
+    expect(_ids(container), ['p1', 'p2', 'p3', 'p4']);
+
+    // 순환이 끝나 커서 없이 다시 받는다: 끝 네 칸이 p1~p4라 모두 버려지고 새 칸이 없다.
+    await notifier.loadMore();
+    expect(_ids(container), ['p1', 'p2', 'p3', 'p4']);
+  });
+
+  test(
+    'asks for the next cycle once the last cell view was recorded',
+    () async {
+      final repo = FakeReelsRepository([
+        _page([1, 2], next: null),
+        _page([1, 2, 3], next: null),
+      ]);
+      final container = _container(repo);
+      await container.read(reelsFeedViewModelProvider.future);
+      final items = container
+          .read(reelsFeedViewModelProvider)
+          .requireValue
+          .items;
+
+      container.read(reelsFeedViewModelProvider.notifier).onViewed(items.last);
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(repo.viewed, ['p2']);
+      // 본 기록이 서버에 닿은 뒤 커서 없이 한 번 더 받는다(서버가 순환을 올린다).
+      expect(repo.cursors, [null, null]);
+      expect(_ids(container), ['p1', 'p2', 'p3']);
+    },
+  );
+
+  test('does not ask again after a view while more pages remain', () async {
+    final repo = FakeReelsRepository([
+      _page([1, 2], next: 'c1'),
+    ]);
+    final container = _container(repo);
+    await container.read(reelsFeedViewModelProvider.future);
+    final items = container.read(reelsFeedViewModelProvider).requireValue.items;
+
+    container.read(reelsFeedViewModelProvider.notifier).onViewed(items.last);
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(repo.cursors, [null]);
+  });
+
   test('ignores a second loadMore while one is running', () async {
     final gate = Completer<void>();
     final repo = _GatedRepo(gate);

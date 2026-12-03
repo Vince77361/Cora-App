@@ -236,6 +236,42 @@ void main() {
     expect(reels.cursors, [null, 'c1']);
   });
 
+  testWidgets('keeps swiping after the whole feed was seen', (tester) async {
+    final all = [for (var i = 1; i <= 6; i++) videoReel(i)];
+    // 첫 쪽이 한 바퀴의 전부다. 서버는 본 기록으로 다 봤음을 알고 커서 없는 요청에 처음부터 다시 준다.
+    final reels = FakeReelsRepository([
+      ReelsPage(items: all),
+      ReelsPage(items: all),
+    ]);
+    await _pump(tester, reels: reels);
+    await _openReels(tester);
+
+    Future<void> next() async {
+      // 한 칸에 1초 머물러 본 기록이 가게 한 뒤 넘긴다.
+      await tester.pump(const Duration(milliseconds: 1100));
+      await tester.drag(find.byType(PageView), const Offset(0, -500));
+      await tester.pumpAndSettle();
+    }
+
+    for (var i = 0; i < 5; i++) {
+      await next();
+    }
+    // 마지막 칸(6번째)에 닿았다. 그 기록이 서버에 닿은 뒤 처음부터 다시 받는다.
+    expect(find.text('크리에이터 6'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1100));
+    await tester.pumpAndSettle();
+    expect(reels.cursors.length, greaterThanOrEqualTo(2));
+    expect(reels.viewed, ['p1', 'p2', 'p3', 'p4', 'p5', 'p6']);
+
+    // 목록이 이어져 계속 넘겨진다: 새 세대의 p1, p2.
+    await tester.drag(find.byType(PageView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(find.text('크리에이터 1'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1100));
+    expect(reels.viewed.last, 'p1');
+    expect(reels.viewed.where((id) => id == 'p1'), hasLength(2));
+  });
+
   testWidgets('reports a post once and shows the duplicate message', (
     tester,
   ) async {

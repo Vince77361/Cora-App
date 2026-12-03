@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/navigation/app_routes.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shadows.dart';
+import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_swipe_tokens.dart';
 import '../../../../core/ui/cora_bottom_nav.dart';
 import '../../../../core/ui/cora_network_photo.dart';
@@ -260,7 +261,7 @@ class _ReelsStage extends StatelessWidget {
   Widget build(BuildContext context) => const Padding(
     padding: EdgeInsets.fromLTRB(12, 0, 12, 100),
     child: ClipRRect(
-      borderRadius: BorderRadius.all(Radius.circular(28)),
+      borderRadius: BorderRadius.all(Radius.circular(CoraRadius.xxl)),
       child: ReelsFeedView(),
     ),
   );
