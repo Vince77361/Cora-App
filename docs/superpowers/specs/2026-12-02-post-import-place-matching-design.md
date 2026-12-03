@@ -262,10 +262,10 @@ type PlaceAnchor = {
 
 | 메서드·경로 | 응답 | 하는 일 |
 |---|---|---|
-| `GET /store/place-links/pending` | `{ items: PlaceLinkCardModel[] }` (최신순 최대 20) | `PENDING` 줄 목록 |
-| `POST /store/place-links/:id/confirm` | `PlaceLinkCardModel` | `PENDING` → `LINKED`, 방법 `CONFIRM_CARD`, `confirmed_by`·`confirmed_at` 기록 |
-| `POST /store/place-links/:id/reject` | `PlaceLinkCardModel` | `PENDING` → `REJECTED`, 같은 기록 |
-| `POST /store/place-links/:id/unlink` | `PlaceLinkCardModel` | `LINKED`(방법이 `SCORE_AUTO`나 `CONFIRM_CARD`인 줄만) → `REJECTED`, 같은 기록. 사장님이 잘못 붙은 글을 직접 떼는 길이다(Ruling P17). 버튼과 문구(`내 가게 글이 아니에요`)는 게시글 가져오기 계획의 게시글 목록이 둔다. `OWNER_LINK`·`OPERATOR` 줄은 409다. 지도 링크는 A2에서 바꾼다. |
+| `GET /stores/me/place-links/pending` | `{ items: PlaceLinkCardModel[] }` (최신순 최대 20) | `PENDING` 줄 목록 |
+| `POST /stores/me/place-links/:id/confirm` | `PlaceLinkCardModel` | `PENDING` → `LINKED`, 방법 `CONFIRM_CARD`, `confirmed_by`·`confirmed_at` 기록 |
+| `POST /stores/me/place-links/:id/reject` | `PlaceLinkCardModel` | `PENDING` → `REJECTED`, 같은 기록 |
+| `POST /stores/me/place-links/:id/unlink` | `PlaceLinkCardModel` | `LINKED`(방법이 `SCORE_AUTO`나 `CONFIRM_CARD`인 줄만) → `REJECTED`, 같은 기록. 사장님이 잘못 붙은 글을 직접 떼는 길이다(Ruling P17). 버튼과 문구(`내 가게 글이 아니에요`)는 게시글 가져오기 계획의 게시글 목록이 둔다. `OWNER_LINK`·`OPERATOR` 줄은 409다. 지도 링크는 A2에서 바꾼다. |
 
 ```ts
 type PlaceLinkCardModel = {
@@ -455,7 +455,7 @@ it('allows a place to be LINKED to one store only', ...);
 ## 10. 실제 연동 계획 Task 18·21에서 고칠 곳
 
 **Task 18 (가게 링크 분석)**
-- `StoreLinkResult`에 `naverPlaceId: string | null`을 더한다. `LinkPreviewStoreLinkAdapter`가 `NAVER_MAP` 링크의 리다이렉트를 따라간 마지막 주소에서 `PostPlaceRefPort.naverPlaceIdOf`와 같은 규칙으로 뽑는다. 가짜 `StoreLink` 구현도 견본 ID를 준다.
+- `PostPlaceRefPort.naverPlaceIdOf`를 실제로 구현한다(리다이렉트 끝에서 `naverPlaceIdFromUrl`).
 - 가게 서비스가 분석 뒤 `PlaceLinksService.setOwnerMapLink`를 부른다(4.1).
 - `REVIEW_POST` 링크는 `PostPlaceRefPort.extract` → `PlaceLinksService.matchPost`를 거친다(4.3). 응답에 대기 카드가 있으면 A2가 띄운다.
 - 허용 호스트 목록(`STORE_LINK_ALLOWED_HOSTS`, `source-link-rules.ts`의 `NAVER_MAP`)에 모바일 공유 주소의 호스트를 더할지 Step 1 문서로 정한다 [확인 필요].
