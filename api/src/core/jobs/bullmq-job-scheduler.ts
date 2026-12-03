@@ -41,6 +41,16 @@ export interface JobQueue {
   ): Promise<unknown>;
   remove(id: string): Promise<number>;
   getDelayed(): Promise<JobLike[]>;
+  // 같은 id로 다시 부르면 그 반복 작업을 덮어써 하나로 남는다.
+  upsertJobScheduler(
+    id: string,
+    repeat: { pattern: string; tz: string },
+    template: {
+      name: string;
+      data: unknown;
+      opts: Record<string, unknown>;
+    },
+  ): Promise<unknown>;
 }
 
 export type BullMqJobSchedulerDeps = {
@@ -128,6 +138,32 @@ export class BullMqJobScheduler
         backoff: { type: 'exponential', delay: BACKOFF_MS },
         removeOnComplete: true,
         removeOnFail: { age: KEEP_FAILED_SECONDS },
+      },
+    );
+  }
+
+  async repeatDaily(
+    name: JobName,
+    options: { hourKst: number; jobKey: string },
+  ): Promise<void> {
+    const { hourKst, jobKey } = options;
+    if (!Number.isInteger(hourKst) || hourKst < 0 || hourKst > 23) {
+      throw new Error(`hourKst는 0~23의 정수여야 해요: ${hourKst}`);
+    }
+    // 서버를 다시 켤 때마다 불러도 같은 id의 반복 작업 하나가 갱신될 뿐이다(여러 서버가 같이 켜져도 마찬가지).
+    // 한국 시간 기준 cron이라 서버 시계의 시간대와 무관하게 같은 시각에 돈다.
+    await this.deps.queue.upsertJobScheduler(
+      toBullJobId(jobKey),
+      { pattern: `0 ${hourKst} * * *`, tz: 'Asia/Seoul' },
+      {
+        name,
+        data: { payload: {}, jobKey },
+        opts: {
+          attempts: ATTEMPTS,
+          backoff: { type: 'exponential', delay: BACKOFF_MS },
+          removeOnComplete: true,
+          removeOnFail: { age: KEEP_FAILED_SECONDS },
+        },
       },
     );
   }

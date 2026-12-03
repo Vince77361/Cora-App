@@ -42,6 +42,7 @@ const quiet = { alert: () => Promise.resolve() };
 const silentNotifications = { notify: () => Promise.resolve() };
 const idleJobs = {
   schedule: () => Promise.resolve(),
+  repeatDaily: () => Promise.resolve(),
   cancel: () => Promise.resolve(),
 };
 

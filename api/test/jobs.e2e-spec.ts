@@ -21,6 +21,7 @@ const unusedQueue: JobQueue = {
   add: () => Promise.reject(new Error('unused')),
   remove: () => Promise.reject(new Error('unused')),
   getDelayed: () => Promise.reject(new Error('unused')),
+  upsertJobScheduler: () => Promise.reject(new Error('unused')),
 };
 
 describe('job queue in the test app', () => {

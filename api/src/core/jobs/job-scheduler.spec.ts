@@ -95,6 +95,28 @@ describe('FakeJobScheduler', () => {
     expect(scheduler.jobs[0].runAt).toEqual(minutes(5));
   });
 
+  it('records a daily repeat once for the same job key and runs it on demand', async () => {
+    const { scheduler, registry } = build();
+    const seen: string[] = [];
+    registry.register('instagram-followers-refresh', () => {
+      seen.push('refreshed');
+      return Promise.resolve();
+    });
+    await scheduler.repeatDaily('instagram-followers-refresh', {
+      hourKst: 4,
+      jobKey: 'followers-daily',
+    });
+    await scheduler.repeatDaily('instagram-followers-refresh', {
+      hourKst: 4,
+      jobKey: 'followers-daily',
+    });
+    expect(scheduler.repeating).toHaveLength(1);
+    // 반복 작업은 지연 작업 목록에 섞이지 않는다(runDue가 건드리지 않는다).
+    expect(scheduler.jobs).toHaveLength(0);
+    await scheduler.runRepeating('followers-daily');
+    expect(seen).toEqual(['refreshed']);
+  });
+
   it('runs only jobs whose time has come', async () => {
     const { scheduler, ran } = build();
     await scheduler.schedule(
@@ -254,6 +276,23 @@ class FakeQueue implements JobQueue {
     opts: { jobId: string; delay: number };
   }[] = [];
   removed: string[] = [];
+  // 반복 작업 등록기: 같은 id로 다시 올리면 덮어써 하나로 남는다(BullMQ upsertJobScheduler와 같다).
+  schedulers = new Map<
+    string,
+    {
+      repeat: { pattern: string; tz: string };
+      template: { name: string; data: unknown; opts: Record<string, unknown> };
+    }
+  >();
+
+  upsertJobScheduler(
+    id: string,
+    repeat: { pattern: string; tz: string },
+    template: { name: string; data: unknown; opts: Record<string, unknown> },
+  ): Promise<unknown> {
+    this.schedulers.set(id, { repeat, template });
+    return Promise.resolve();
+  }
 
   getJob(id: string): Promise<JobLike | undefined> {
     return Promise.resolve(this.jobs.get(id));
@@ -327,6 +366,37 @@ describe('BullMqJobScheduler', () => {
     const scheduler = new BullMqJobScheduler({ queue, clock, registry });
     return { queue, clock, registry, scheduler };
   }
+
+  it('upserts one repeatable scheduler at the given KST hour, once per job key', async () => {
+    const { queue, scheduler } = build();
+    await scheduler.repeatDaily('instagram-followers-refresh', {
+      hourKst: 4,
+      jobKey: 'followers-daily',
+    });
+    await scheduler.repeatDaily('instagram-followers-refresh', {
+      hourKst: 4,
+      jobKey: 'followers-daily',
+    });
+    expect(queue.schedulers.size).toBe(1);
+    const [id, entry] = [...queue.schedulers.entries()][0];
+    expect(id).toBe('followers-daily');
+    expect(entry.repeat).toEqual({ pattern: '0 4 * * *', tz: 'Asia/Seoul' });
+    expect(entry.template.name).toBe('instagram-followers-refresh');
+    expect(entry.template.data).toEqual({
+      payload: {},
+      jobKey: 'followers-daily',
+    });
+  });
+
+  it('rejects an hour outside 0 to 23', async () => {
+    const { scheduler } = build();
+    await expect(
+      scheduler.repeatDaily('instagram-followers-refresh', {
+        hourKst: 24,
+        jobKey: 'k',
+      }),
+    ).rejects.toThrow(/hourKst/);
+  });
 
   it('adds a delayed job with a colon-free id and the run time in its data', async () => {
     const { queue, scheduler } = build();

@@ -2,6 +2,12 @@ import { JobHandlerRegistry } from '../../src/core/jobs/job-handler-registry';
 import type { JobName } from '../../src/core/jobs/job-names';
 import { JobPayload, JobScheduler } from '../../src/core/jobs/job-scheduler';
 
+export type FakeRepeatingJob = {
+  name: JobName;
+  hourKst: number;
+  jobKey: string;
+};
+
 export type FakeJob = {
   name: JobName;
   payload: JobPayload;
@@ -17,6 +23,8 @@ export type FakeJob = {
 // (망가진 처리기를 테스트가 조용히 지나치지 않게). 일부러 실패를 확인하는 테스트만 { allowFailures: true }를 쓴다.
 export class FakeJobScheduler extends JobScheduler {
   readonly jobs: FakeJob[] = [];
+  // 반복 작업은 지연 작업과 따로 기록한다: runDue가 건드리지 않고, 시험이 runRepeating으로 직접 실행한다.
+  readonly repeating: FakeRepeatingJob[] = [];
 
   constructor(readonly registry: JobHandlerRegistry) {
     super();
@@ -42,6 +50,29 @@ export class FakeJobScheduler extends JobScheduler {
       status: 'pending',
     });
     return Promise.resolve();
+  }
+
+  repeatDaily(
+    name: JobName,
+    options: { hourKst: number; jobKey: string },
+  ): Promise<void> {
+    // BullMQ처럼 같은 키는 하나로 남긴다(마지막 값이 이긴다).
+    const i = this.repeating.findIndex((r) => r.jobKey === options.jobKey);
+    const entry = { name, ...options };
+    if (i >= 0) this.repeating[i] = entry;
+    else this.repeating.push(entry);
+    return Promise.resolve();
+  }
+
+  // 등록된 반복 작업을 한 번 실행한다(때를 기다리지 않는다). 처리기 오류는 그대로 던진다.
+  async runRepeating(jobKey: string): Promise<void> {
+    const entry = this.repeating.find((r) => r.jobKey === jobKey);
+    if (!entry) throw new Error(`등록되지 않은 반복 작업이에요: ${jobKey}`);
+    await this.registry.run(
+      entry.name,
+      {},
+      { finalAttempt: true, jobId: jobKey },
+    );
   }
 
   cancel(jobKey: string): Promise<void> {

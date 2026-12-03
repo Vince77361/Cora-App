@@ -24,7 +24,10 @@ export type OfferJobPayload = {
 export type PayoutJobPayload = { payoutId: string };
 // 사장님의 취소 요청 만료 작업은 요청 행에 붙는다.
 export type CancelRequestJobPayload = { cancelRequestId: string };
+// 매일 도는 반복 작업은 가리킬 대상이 없다: 처리기가 때가 되면 스스로 할 일을 찾는다.
+export type RepeatingJobPayload = Record<string, never>;
 export type JobPayload =
+  | RepeatingJobPayload
   | CollaborationJobPayload
   | OfferJobPayload
   | PaymentJobPayload
@@ -50,6 +53,13 @@ export abstract class JobScheduler {
     payload: JobPayload,
     runAt: Date,
     jobKey: string,
+  ): Promise<void>;
+
+  // 매일 한국 시간 hourKst시 정각(0~23)에 도는 반복 작업을 등록한다. 서버가 시작할 때마다 불러도 되도록
+  // jobKey가 같으면 하나로 남는다(다시 불러도 아무것도 늘지 않는다).
+  abstract repeatDaily(
+    name: JobName,
+    options: { hourKst: number; jobKey: string },
   ): Promise<void>;
 
   // 아직 실행되지 않은 작업을 지운다. 지운 뒤에는 같은 jobKey로 다시 등록할 수 있다.

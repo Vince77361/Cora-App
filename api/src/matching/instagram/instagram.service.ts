@@ -23,6 +23,9 @@ import { InstagramConnectionModel } from './dto/instagram-connection.model';
 import { InstagramPostModel } from './dto/instagram-post.model';
 import { InstagramRepository } from './instagram.repository';
 
+// 팔로워 수는 이보다 오래 갱신되지 않은 연결만 새로 읽는다.
+const FOLLOWERS_STALE_MS = 20 * 60 * 60 * 1000;
+
 const HANDLE = /^[A-Za-z0-9._]{1,30}$/;
 
 const PERSONAL_ACCOUNT_MESSAGE =
@@ -108,6 +111,30 @@ export class InstagramService {
     // 프로필의 인스타그램 아이디는 연결된 계정으로 덮어쓴다(직접 적은 값과 어긋나지 않게).
     await this.creators.overwriteInstagramHandle(userId, handle);
     return { handle: saved.handle, followers: saved.followers };
+  }
+
+  // 하루 한 번 도는 작업: 마지막 갱신이 20시간보다 오래된 연결의 팔로워 수를 새로 읽는다.
+  // 20시간인 이유는 매일 같은 시각에 도는 작업이 시각이 조금 어긋나도 하루를 건너뛰지 않게 하려는 것이다.
+  // 한 계정이 실패해도(토큰 없음·만료·인스타그램 오류) 나머지는 계속하고, 실패한 줄은 값과 갱신 시각을 그대로 둬 다음 날 다시 읽는다.
+  async refreshStaleFollowers(): Promise<void> {
+    const now = this.clock.now();
+    const stale = await this.connections.listStaleFollowers(
+      new Date(now.getTime() - FOLLOWERS_STALE_MS),
+    );
+    for (const row of stale) {
+      try {
+        const token =
+          row.tokenEnc && this.secretBox.isConfigured()
+            ? this.secretBox.open(row.tokenEnc)
+            : null;
+        if (!token) throw new Error('no token');
+        const followers = await this.port.fetchFollowers(token);
+        await this.connections.updateFollowers(row.id, followers, now);
+      } catch {
+        // 오류 본문에 토큰이나 계정 정보가 섞일 수 있어 연결 id만 남긴다.
+        this.logger.warn(`팔로워 수를 갱신하지 못했어요: connection=${row.id}`);
+      }
+    }
   }
 
   // 다른 모듈(오퍼의 수락 조건)이 연결이 있는지 읽을 때 쓴다.

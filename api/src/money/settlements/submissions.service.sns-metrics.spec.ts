@@ -97,6 +97,7 @@ function build(kind: 'STORE_OFFER' | 'BRAND_CONTRACT' = 'STORE_OFFER') {
           ? Promise.reject(new Error('queue down'))
           : Promise.resolve();
       },
+      repeatDaily: () => Promise.resolve(),
       cancel: () => Promise.resolve(),
     },
     { notify: () => Promise.resolve() } as never,

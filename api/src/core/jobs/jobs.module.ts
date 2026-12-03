@@ -14,6 +14,9 @@ class UnconfiguredJobScheduler extends JobScheduler {
   schedule(): Promise<void> {
     return Promise.reject(this.error());
   }
+  repeatDaily(): Promise<void> {
+    return Promise.reject(this.error());
+  }
   cancel(): Promise<void> {
     return Promise.reject(this.error());
   }

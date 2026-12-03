@@ -67,6 +67,25 @@ class FakeInstagramRepository extends InstagramRepository {
     this.rows.delete(creatorId);
     return Promise.resolve();
   }
+
+  listStaleFollowers(olderThan: Date) {
+    return Promise.resolve(
+      [...this.rows.values()].filter(
+        (row) => row.deletedAt === null && row.refreshedAt < olderThan,
+      ),
+    );
+  }
+
+  readonly followerUpdates: { id: string; followers: number }[] = [];
+  updateFollowers(id: string, followers: number, refreshedAt: Date) {
+    this.followerUpdates.push({ id, followers });
+    const row = [...this.rows.values()].find((r) => r.id === id);
+    if (row) {
+      row.followers = followers;
+      row.refreshedAt = refreshedAt;
+    }
+    return Promise.resolve();
+  }
 }
 
 class FakeUsers extends UsersService {
@@ -166,8 +185,12 @@ class ScriptedInstagram extends InstagramPort {
   completeConnect(...[, code]: [creatorId: string, code: string]) {
     return Promise.resolve({ handle: code, followers: 1, token: 'tok' });
   }
-  fetchFollowers(): Promise<number> {
-    return Promise.resolve(1);
+  // 토큰별로 정해 둔 팔로워 수. 값이 Error면 그 토큰의 계정은 가져오기에 실패한다.
+  followersByToken = new Map<string, number | Error>();
+  fetchFollowers(token: string): Promise<number> {
+    const value = this.followersByToken.get(token);
+    if (value instanceof Error) return Promise.reject(value);
+    return Promise.resolve(value ?? 1);
   }
   listPosts(token: string | null): Promise<InstagramPost[]> {
     this.tokens.push(token);
@@ -638,6 +661,106 @@ describe('InstagramService', () => {
       expect((await errorOf(service.importPosts(CREATOR, ['p1']))).code).toBe(
         'FORBIDDEN',
       );
+    });
+  });
+  describe('refreshStaleFollowers', () => {
+    const HOUR = 60 * 60 * 1000;
+    let port: ScriptedInstagram;
+    let svc: InstagramService;
+
+    // 크리에이터마다 봉한 토큰 'tok-<id>'와 refreshedAt을 정해 연결 한 줄을 만든다.
+    function connect(
+      creatorId: string,
+      refreshedAt: Date,
+      options: { token?: string | null; followers?: number } = {},
+    ) {
+      const token =
+        options.token === undefined ? `tok-${creatorId}` : options.token;
+      repo.rows.set(creatorId, {
+        id: `id-${creatorId}`,
+        creatorId,
+        handle: `h_${creatorId}`,
+        followers: options.followers ?? 100,
+        tokenEnc: token === null ? null : box.seal(token),
+        refreshedAt,
+        createdAt: T0,
+        updatedAt: T0,
+        deletedAt: null,
+      });
+    }
+
+    beforeEach(() => {
+      port = new ScriptedInstagram();
+      clock = new FakeClock(new Date(T0.getTime() + 100 * HOUR));
+      svc = build(box, port);
+    });
+
+    it('refreshes followers older than 20 hours and skips fresh ones', async () => {
+      const now = clock.now();
+      connect('old', new Date(now.getTime() - 21 * HOUR));
+      connect('fresh', new Date(now.getTime() - 19 * HOUR));
+      port.followersByToken.set('tok-old', 555);
+      port.followersByToken.set('tok-fresh', 999);
+
+      await svc.refreshStaleFollowers();
+
+      expect(repo.rows.get('old')!.followers).toBe(555);
+      expect(repo.rows.get('old')!.refreshedAt).toEqual(now);
+      expect(repo.rows.get('fresh')!.followers).toBe(100);
+      expect(repo.followerUpdates.map((u) => u.id)).toEqual(['id-old']);
+    });
+
+    it('keeps the old value when one account fails and continues', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const stale = new Date(clock.now().getTime() - 30 * HOUR);
+      connect('bad', stale);
+      connect('good', stale);
+      port.followersByToken.set('tok-bad', new Error('rate limited tok-bad'));
+      port.followersByToken.set('tok-good', 777);
+
+      await svc.refreshStaleFollowers();
+
+      expect(repo.rows.get('bad')!.followers).toBe(100);
+      expect(repo.rows.get('bad')!.refreshedAt).toEqual(stale);
+      expect(repo.rows.get('good')!.followers).toBe(777);
+      // 경고에는 연결 id만 남긴다(토큰·아이디·오류 본문은 남기지 않는다).
+      const logged = JSON.stringify(warn.mock.calls);
+      expect(logged).toContain('id-bad');
+      expect(logged).not.toContain('tok-bad');
+      expect(logged).not.toContain('h_bad');
+      warn.mockRestore();
+    });
+
+    it('skips a connection without a stored token and continues', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const stale = new Date(clock.now().getTime() - 30 * HOUR);
+      connect('none', stale, { token: null });
+      connect('good', stale);
+      port.followersByToken.set('tok-good', 321);
+
+      await svc.refreshStaleFollowers();
+
+      expect(repo.rows.get('none')!.followers).toBe(100);
+      expect(repo.rows.get('good')!.followers).toBe(321);
+      expect(JSON.stringify(warn.mock.calls)).toContain('id-none');
+      warn.mockRestore();
+    });
+
+    it('does nothing and fetches nothing when the key is not configured', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      connect('a', new Date(clock.now().getTime() - 30 * HOUR));
+      const noKey = build(new SecretBox(undefined), port);
+
+      await noKey.refreshStaleFollowers();
+
+      expect(repo.followerUpdates).toEqual([]);
+      warn.mockRestore();
     });
   });
 });
