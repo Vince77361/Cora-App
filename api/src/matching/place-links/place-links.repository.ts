@@ -1,0 +1,160 @@
+import { Injectable } from '@nestjs/common';
+import {
+  PlaceLinkSource,
+  PlaceLinkStatus,
+  PlaceMatchMethod,
+  Prisma,
+  StorePlaceLink,
+} from '@prisma/client';
+import { PrismaService } from '../../core/prisma/prisma.service';
+import type { PlaceSignals } from './place-score';
+
+export interface PlaceLinkRow {
+  storeId: string;
+  source: PlaceLinkSource;
+  externalId: string;
+  method: PlaceMatchMethod;
+  status: PlaceLinkStatus;
+  score: number | null;
+  signals: PlaceSignals | null;
+  evidenceUrl: string | null;
+  confirmedBy: string | null;
+  confirmedAt: Date | null;
+}
+
+const LINKED_INDEX = 'store_place_links_linked_external_key';
+// 이름이 같은 다른 공개 가게는 프랜차이즈 판정에 "있는지"만 쓰므로 많이 읽을 필요가 없다.
+const SAME_NAME_LIMIT = 50;
+
+// 같은 외부 장소가 이미 다른 가게에 LINKED일 때 나는 부분 유니크 위반인가.
+// 이 표의 다른 유일 제약은 (store_id, source, external_id)뿐이라, 대상이 인덱스 이름이거나
+// store_id 없이 (source, external_id)만 가리키면 LINKED 위반이다.
+function isLinkedElsewhere(error: unknown): boolean {
+  if (
+    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+    error.code !== 'P2002'
+  ) {
+    return false;
+  }
+  const target: unknown = error.meta?.target;
+  const names = (Array.isArray(target) ? target : [target]).filter(
+    (name): name is string => typeof name === 'string',
+  );
+  if (names.some((name) => name.includes(LINKED_INDEX))) return true;
+  return (
+    names.includes('source') &&
+    names.includes('external_id') &&
+    !names.includes('store_id')
+  );
+}
+
+@Injectable()
+export class PlaceLinksRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  findByKey(
+    storeId: string,
+    source: PlaceLinkSource,
+    externalId: string,
+  ): Promise<StorePlaceLink | null> {
+    return this.prisma.storePlaceLink.findUnique({
+      where: {
+        storeId_source_externalId: { storeId, source, externalId },
+      },
+    });
+  }
+
+  // 같은 외부 장소가 이 가게가 아닌 다른 가게에 LINKED인가.
+  async findLinkedElsewhere(
+    source: PlaceLinkSource,
+    externalId: string,
+    storeId: string,
+  ): Promise<boolean> {
+    const row = await this.prisma.storePlaceLink.findFirst({
+      where: {
+        source,
+        externalId,
+        status: 'LINKED',
+        storeId: { not: storeId },
+      },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
+  // (store_id, source, external_id)의 한 줄을 만들거나 고친다. LINKED로 쓰다가 다른 가게가 먼저 LINKED라면
+  // 부분 유니크가 막아 줄은 바뀌지 않고 'LINKED_ELSEWHERE'를 돌려준다. 다른 위반은 그대로 던진다.
+  async upsert(
+    row: PlaceLinkRow,
+  ): Promise<StorePlaceLink | 'LINKED_ELSEWHERE'> {
+    const { storeId, source, externalId, signals, ...fields } = row;
+    const data = {
+      ...fields,
+      signals:
+        signals === null ? Prisma.DbNull : (signals as Prisma.InputJsonObject),
+    };
+    try {
+      return await this.prisma.storePlaceLink.upsert({
+        where: {
+          storeId_source_externalId: { storeId, source, externalId },
+        },
+        create: { storeId, source, externalId, ...data },
+        update: data,
+      });
+    } catch (error) {
+      if (isLinkedElsewhere(error)) return 'LINKED_ELSEWHERE';
+      throw error;
+    }
+  }
+
+  // 다른 광고주의 줄은 없는 것처럼 null이다.
+  findOwned(id: string, storeId: string): Promise<StorePlaceLink | null> {
+    return this.prisma.storePlaceLink.findFirst({ where: { id, storeId } });
+  }
+
+  listPending(storeId: string, limit: number): Promise<StorePlaceLink[]> {
+    return this.prisma.storePlaceLink.findMany({
+      where: { storeId, status: 'PENDING' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    });
+  }
+
+  // 사장님이 A2 지도 링크를 바꾸거나 지울 때 옛 줄만 해제한다. 점수·확인 카드로 붙은 줄은 건드리지 않는다.
+  async revokeOwnerMapLinks(storeId: string): Promise<void> {
+    await this.prisma.storePlaceLink.updateMany({
+      where: {
+        storeId,
+        source: 'NAVER_PLACE',
+        method: 'OWNER_LINK',
+        status: 'LINKED',
+      },
+      data: { status: 'REVOKED' },
+    });
+  }
+
+  // 주소가 바뀌는 등 가게의 위치 근거가 사라질 때 연결과 대기를 모두 해제한다. 거절은 거절로 남겨 다시 묻지 않는다.
+  async revokeAllForStore(storeId: string): Promise<void> {
+    await this.prisma.storePlaceLink.updateMany({
+      where: { storeId, status: { in: ['LINKED', 'PENDING'] } },
+      data: { status: 'REVOKED' },
+    });
+  }
+
+  // 이름이 namePrefix로 시작하는(대소문자 무시) 다른 공개 가게의 이름. 핵심 이름 비교는 서비스가 한다.
+  // Prisma의 startsWith는 %와 _를 그대로 와일드카드로 넘기므로, 이름 속 문자로 읽히게 직접 막아 ILIKE로 묻는다.
+  async existsOtherPublishedSameName(
+    storeId: string,
+    namePrefix: string,
+  ): Promise<string[]> {
+    const pattern = `${namePrefix.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const rows = await this.prisma.$queryRaw<{ name: string }[]>`
+      SELECT name FROM stores
+      WHERE id <> ${storeId}::uuid
+        AND status = 'PUBLISHED'
+        AND deleted_at IS NULL
+        AND name ILIKE ${pattern} ESCAPE '\\'
+      LIMIT ${SAME_NAME_LIMIT}`;
+    return rows.map((r) => r.name);
+  }
+}

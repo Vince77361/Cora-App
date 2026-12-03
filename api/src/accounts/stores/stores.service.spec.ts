@@ -441,6 +441,7 @@ function makeStore(over: Partial<StoreWithLinks> = {}): StoreWithLinks {
     longitude: null,
     naverPlaceKey: null,
     naverFilledFields: [],
+    placePhone: null,
     recruitLine: null,
     trialMonthlyFee: null,
     trialEndsOn: null,

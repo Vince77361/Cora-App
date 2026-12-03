@@ -45,6 +45,8 @@ model User {
   viewEvidences              ViewEvidence[]
   settlementDisputes         SettlementDispute[]
 
+  confirmedPlaceLinks StorePlaceLink[]
+
   creatorPrinciples     CreatorPrinciples?
   brandProfile          BrandProfile?
   campaigns             Campaign[]
@@ -192,6 +194,8 @@ model Store {
   naverPlaceKey              String?             @map("naver_place_key")
   // "네이버에서 가져옴" 표시 칸: name, category, industry, address, region. 사장님이 고치면 뺀다.
   naverFilledFields          String[]            @default([]) @map("naver_filled_fields")
+  // 사업장 전화번호(지도 장소에서 가져온 것). 게시글의 장소와 가게를 맞출 때만 쓰고 화면·API에는 내지 않는다.
+  placePhone                 String?             @map("place_phone")
   coverPhotoPath             String?             @map("cover_photo_path")
   signatureMenu              String?             @map("signature_menu")
   hours                      String?
@@ -237,6 +241,7 @@ model Store {
   collaborations Collaboration[]
   bidBudgets     BidBudget[]
   bidPasses      BidPass[]
+  placeLinks     StorePlaceLink[]
 
   @@map("stores")
 }
@@ -1966,4 +1971,64 @@ model KeepEntry {
   @@index([counterpartId])
   @@index([collaborationId])
   @@map("keep_entries")
+}
+
+enum PlaceLinkSource {
+  NAVER_PLACE
+  KAKAO_PLACE
+  GOOGLE_PLACE
+  INSTAGRAM_LOCATION
+  POST_URL
+
+  @@map("place_link_source")
+}
+
+enum PlaceMatchMethod {
+  OWNER_LINK
+  SCORE_AUTO
+  CONFIRM_CARD
+  OPERATOR
+
+  @@map("place_match_method")
+}
+
+enum PlaceLinkStatus {
+  LINKED
+  PENDING
+  REJECTED
+  REVOKED
+
+  @@map("place_link_status")
+}
+
+// 가게와 외부 장소(또는 정규화한 게시글 주소)의 연결. 지우지 않고 status로 다룬다(deleted_at 없음, Ruling P11).
+// 한 가게와 한 외부 장소의 줄은 하나라 상태가 바뀌면 그 줄을 고친다. 이 제약은 유니크 인덱스라 @@unique로 적었다.
+// 한 외부 장소는 동시에 한 가게에만 LINKED다(store_place_links_linked_external_key). 이 제약은 부분 유니크 인덱스라
+// Prisma 스키마로 적을 수 없어 마이그레이션의 직접 SQL에 있다. 대기·거절은 여러 가게에 있을 수 있다.
+// CHECK(score 0..100, external_id 길이 1..500)와 RLS도 마이그레이션의 직접 SQL에 있다.
+model StorePlaceLink {
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId     String           @map("store_id") @db.Uuid
+  source      PlaceLinkSource
+  // 외부 장소 ID 또는 정규화한 게시글 주소. 대소문자를 가르는 ID가 있어 바꾸지 않고 저장한다.
+  externalId  String           @map("external_id")
+  method      PlaceMatchMethod
+  status      PlaceLinkStatus
+  score       Int?
+  // 판정의 근거(PlaceSignals). 가게·장소의 공개 정보만 담는다.
+  signals     Json?
+  // 이 줄을 만든 게시글 주소. 대기 카드의 "글 보기"에 쓴다.
+  evidenceUrl String?          @map("evidence_url")
+  // 사람이 정했을 때만 있다. SCORE_AUTO는 null이다.
+  confirmedBy String?          @map("confirmed_by") @db.Uuid
+  confirmedAt DateTime?        @map("confirmed_at") @db.Timestamptz(3)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  store     Store @relation(fields: [storeId], references: [id])
+  confirmer User? @relation(fields: [confirmedBy], references: [id])
+
+  @@unique([storeId, source, externalId], map: "store_place_links_store_source_external_key")
+  @@index([storeId, status], map: "store_place_links_store_status_idx")
+  @@map("store_place_links")
 }
