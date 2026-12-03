@@ -425,4 +425,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(player.playing, isTrue);
   });
+
+  testWidgets('does not ask again when the same list comes back unchanged', (
+    tester,
+  ) async {
+    useCanvasPhone(tester);
+    final probe = _Probe();
+    final factory = FakeReelPlayerFactory();
+    final items = _videos(2);
+    await tester.pumpWidget(_app(factory, probe, items));
+    await tester.pump();
+    expect(probe.nearEnd, 1);
+
+    // 같은 칸을 새 목록에 담아 다시 넣어도(새로 받은 것이 없을 때) 또 묻지 않는다.
+    await tester.pumpWidget(_app(factory, probe, [...items]));
+    await tester.pump();
+    expect(probe.nearEnd, 1);
+
+    // 목록이 길어지면(남은 칸이 아직 적으면) 다시 묻는다.
+    await tester.pumpWidget(_app(factory, probe, _videos(3)));
+    await tester.pump();
+    expect(probe.nearEnd, 2);
+  });
 }

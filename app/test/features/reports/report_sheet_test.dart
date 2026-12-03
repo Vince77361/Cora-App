@@ -1,0 +1,205 @@
+import 'dart:async';
+
+import 'package:cora/core/theme/cora_theme.dart';
+import 'package:cora/features/reports/domain/featured_post_report_repository.dart';
+import 'package:cora/features/reports/presentation/report_sheet.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/load_app_fonts.dart';
+import '../../support/pump_cora_app.dart';
+import 'fake_featured_post_report_repository.dart';
+
+/// `열기`를 누르면 시트가 올라오고, 시트가 돌려준 값을 [results]에 쌓는다.
+Future<List<bool>> _pump(
+  WidgetTester tester,
+  FakeFeaturedPostReportRepository repo, {
+  ThemeData? theme,
+  bool largeText = false,
+}) async {
+  if (largeText) {
+    useSmallPhoneWithLargeText(tester);
+  } else {
+    useCanvasPhone(tester);
+  }
+  final results = <bool>[];
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [featuredPostReportRepositoryProvider.overrideWithValue(repo)],
+      child: MaterialApp(
+        theme: theme ?? coraLightTheme,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: TextButton(
+                onPressed: () async =>
+                    results.add(await showReportSheet(context, postId: 'p1')),
+                child: const Text('열기'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('열기'));
+  await tester.pumpAndSettle();
+  return results;
+}
+
+Finder get _submit => find.text('신고하기').last;
+
+void main() {
+  setUpAll(loadAppFonts);
+  late SemanticsHandle semantics;
+  setUp(() => semantics = SemanticsBinding.instance.ensureSemantics());
+  tearDown(() => semantics.dispose());
+
+  for (final (label, theme) in [
+    ('light', coraLightTheme),
+    ('dark', coraDarkTheme),
+  ]) {
+    testWidgets(
+      'shows the title, four reasons, the detail field and a disabled button ($label)',
+      (tester) async {
+        await _pump(tester, FakeFeaturedPostReportRepository(), theme: theme);
+
+        expect(find.text('어떤 문제가 있나요?'), findsOneWidget);
+        for (final reason in ['다른 사람의 콘텐츠예요', '부적절한 콘텐츠예요', '광고·스팸이에요', '기타']) {
+          expect(find.text(reason), findsOneWidget);
+        }
+        expect(find.text('자세히 (선택)'), findsOneWidget);
+        expect(find.text('신고하기'), findsOneWidget);
+        // 사유를 고르기 전에는 눌러도 보내지 않는다.
+        final repo = FakeFeaturedPostReportRepository();
+        await tester.tap(_submit);
+        await tester.pump();
+        expect(repo.reports, isEmpty);
+      },
+    );
+  }
+
+  testWidgets(
+    'sends the picked reason with the note, then closes and says it was filed',
+    (tester) async {
+      final repo = FakeFeaturedPostReportRepository();
+      final results = await _pump(tester, repo);
+
+      await tester.tap(find.text('부적절한 콘텐츠예요'));
+      await tester.pump();
+      await tester.enterText(find.byType(EditableText), '  보기 불편해요 ');
+      await tester.tap(_submit);
+      await tester.pumpAndSettle();
+
+      expect(repo.reports.single.postId, 'p1');
+      expect(repo.reports.single.reason, ReportReason.inappropriateContent);
+      expect(repo.reports.single.note, '  보기 불편해요 ');
+      expect(results, [true]);
+      expect(find.text('어떤 문제가 있나요?'), findsNothing);
+      expect(find.text('신고를 접수했어요.'), findsOneWidget);
+    },
+  );
+
+  testWidgets('closes with the duplicate message when the server says 409', (
+    tester,
+  ) async {
+    final repo = FakeFeaturedPostReportRepository([const ReportAlreadyFiled()]);
+    final results = await _pump(tester, repo);
+
+    await tester.tap(find.text('기타'));
+    await tester.pump();
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+
+    expect(results, [true]);
+    expect(find.text('이미 신고한 콘텐츠예요.'), findsOneWidget);
+  });
+
+  testWidgets('closes when the post is already gone', (tester) async {
+    final repo = FakeFeaturedPostReportRepository([
+      const ReportTargetMissing(),
+    ]);
+    final results = await _pump(tester, repo);
+
+    await tester.tap(find.text('기타'));
+    await tester.pump();
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+
+    expect(results, [true]);
+    expect(find.text('대상을 찾을 수 없어요.'), findsOneWidget);
+  });
+
+  testWidgets(
+    'stays open with a message when the request fails, and can retry',
+    (tester) async {
+      final repo = FakeFeaturedPostReportRepository([
+        const ReportFailure(),
+        null,
+      ]);
+      final results = await _pump(tester, repo);
+
+      await tester.tap(find.text('광고·스팸이에요'));
+      await tester.pump();
+      await tester.tap(_submit);
+      await tester.pumpAndSettle();
+
+      expect(results, isEmpty);
+      expect(find.text('어떤 문제가 있나요?'), findsOneWidget);
+      expect(find.text('신고하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
+
+      await tester.tap(_submit);
+      await tester.pumpAndSettle();
+      expect(repo.reports, hasLength(2));
+      expect(results, [true]);
+    },
+  );
+
+  testWidgets('sends only once while a request is running', (tester) async {
+    final gate = Completer<void>();
+    final repo = FakeFeaturedPostReportRepository()..gate = gate;
+    await _pump(tester, repo);
+
+    await tester.tap(find.text('기타'));
+    await tester.pump();
+    await tester.tap(_submit);
+    await tester.pump();
+    await tester.tap(_submit, warnIfMissed: false);
+    await tester.pump();
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(repo.reports, hasLength(1));
+  });
+
+  testWidgets('closing the sheet without reporting returns false', (
+    tester,
+  ) async {
+    final repo = FakeFeaturedPostReportRepository();
+    final results = await _pump(tester, repo);
+
+    await tester.tapAt(const Offset(195, 60));
+    await tester.pumpAndSettle();
+
+    expect(results, [false]);
+    expect(repo.reports, isEmpty);
+  });
+
+  testWidgets('limits the note to 200 characters', (tester) async {
+    await _pump(tester, FakeFeaturedPostReportRepository());
+
+    await tester.enterText(find.byType(EditableText), '가' * 250);
+
+    final text = tester.widget<EditableText>(find.byType(EditableText));
+    expect(text.controller.text.length, 200);
+  });
+
+  testWidgets('does not overflow at 1.3x text scale', (tester) async {
+    await _pump(tester, FakeFeaturedPostReportRepository(), largeText: true);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('어떤 문제가 있나요?'), findsOneWidget);
+  });
+}

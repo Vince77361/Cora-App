@@ -81,8 +81,12 @@ import 'features/proposals/data/api_proposal_repository.dart';
 import 'features/proposals/domain/counter_proposal_repository.dart';
 import 'features/proposals/domain/proposal_repository.dart';
 import 'features/store_browse/data/api_store_browse_repository.dart';
+import 'features/reels/data/api_reels_repository.dart';
 import 'features/reels/data/video_player_reel_player.dart';
 import 'features/reels/domain/reel_player.dart';
+import 'features/reels/domain/reels_repository.dart';
+import 'features/reports/data/api_featured_post_report_repository.dart';
+import 'features/reports/domain/featured_post_report_repository.dart';
 import 'features/retrospective/data/api_retrospective_repository.dart';
 import 'features/retrospective/domain/retrospective_repository.dart';
 import 'features/store_browse/domain/store_browse_repository.dart';
@@ -285,6 +289,13 @@ Future<void> main() async {
         ),
         reelPlayerFactoryProvider.overrideWithValue(
           const VideoPlayerReelPlayerFactory(),
+        ),
+        reelsRepositoryProvider.overrideWith(
+          (ref) => ApiReelsRepository(ref.watch(apiClientProvider)),
+        ),
+        featuredPostReportRepositoryProvider.overrideWith(
+          (ref) =>
+              ApiFeaturedPostReportRepository(ref.watch(apiClientProvider)),
         ),
       ],
       child: const CoraApp(),

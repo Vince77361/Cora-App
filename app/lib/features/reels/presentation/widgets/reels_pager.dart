@@ -104,6 +104,7 @@ class _ReelsPagerState extends ConsumerState<ReelsPager>
     _dragStart = _index;
     _page = PageController(initialPage: _index);
     _activate();
+    _checkNearEnd();
   }
 
   @override
@@ -141,6 +142,7 @@ class _ReelsPagerState extends ConsumerState<ReelsPager>
     final id = _items.isEmpty ? null : _items[_index].postId;
     if (id != _currentId) _userPaused = false;
     _activate();
+    if (_items.length > old.items.length) _checkNearEnd();
   }
 
   @override
@@ -161,18 +163,21 @@ class _ReelsPagerState extends ConsumerState<ReelsPager>
     });
   }
 
-  /// 재생·해제 대상을 다시 고르고 지금 칸의 재생, 본 기록 타이머, 더 받기를 맞춘다.
+  /// 재생·해제 대상을 다시 고르고 지금 칸의 재생, 본 기록 타이머를 맞춘다.
   void _activate() {
     _currentId = _items.isEmpty ? null : _items[_index].postId;
     _sync();
     _applyPlayback();
     _restartViewTimer();
     _after(_precacheAhead);
-    final remaining = _items.length - 1 - _index;
+  }
+
+  /// 남은 칸이 [ReelsPager.nearEndRemaining] 이하면 더 받으라고 알린다. 칸을 넘길 때, 처음 열 때, 목록이 길어졌을
+  /// 때만 부른다. 같은 목록이 다시 들어올 때마다 부르면 새로 받은 것이 없어도 끝없이 되풀이한다.
+  void _checkNearEnd() {
     final onNearEnd = widget.onNearEnd;
-    if (onNearEnd != null &&
-        _items.isNotEmpty &&
-        remaining <= ReelsPager.nearEndRemaining) {
+    if (onNearEnd == null || _items.isEmpty) return;
+    if (_items.length - 1 - _index <= ReelsPager.nearEndRemaining) {
       _after(onNearEnd);
     }
   }
@@ -258,6 +263,7 @@ class _ReelsPagerState extends ConsumerState<ReelsPager>
       _userPaused = false;
     });
     _activate();
+    _checkNearEnd();
   }
 
   void _togglePause() {

@@ -21,6 +21,7 @@ import '../../../../core/ui/cora_step_header.dart';
 import '../../../../core/ui/swipe_deck/swipe_card_frame.dart';
 import '../../../../core/ui/swipe_deck/swipe_deck.dart';
 import '../../../../core/ui/swipe_deck/swipe_stamp.dart';
+import 'reels_demo_page.dart';
 
 /// 개발용 모션 갤러리. 소유자가 실제 기기에서 전환 속도·곡선과 공용 위젯을 보고 승인한다.
 ///
@@ -69,6 +70,11 @@ class _MotionGalleryPageState extends State<MotionGalleryPage> {
           const _SwipeDeckDemoPage(),
           key: state.pageKey,
         ),
+      ),
+      GoRoute(
+        path: '/reels',
+        pageBuilder: (context, state) =>
+            CoraTransitions.push(const ReelsDemoPage(), key: state.pageKey),
       ),
       GoRoute(
         path: '/creator/:id',
@@ -250,6 +256,15 @@ class _GalleryHomeState extends State<_GalleryHome> {
                 title: '카드 넘기기',
                 subtitle: '끌기·놓기·연달아 넘기기. 카드 세 장짜리 견본이에요.',
                 onTap: () => context.push('/swipeDeck'),
+              ),
+              const SizedBox(height: 8),
+              _DemoRow(
+                title: '릴스 넘기기',
+                subtitle:
+                    '세로로 한 칸씩. 영상 3칸·사진 3칸 견본이에요. '
+                    '${CoraMotion.reelSettleDuration.inMilliseconds}ms · easeOutCubic, '
+                    '화면 높이 ${(CoraMotion.reelAdvanceFraction * 100).round()}% 또는 빠른 손짓.',
+                onTap: () => context.push('/reels'),
               ),
 
               const _SectionLabel('선택 카드 · A1'),

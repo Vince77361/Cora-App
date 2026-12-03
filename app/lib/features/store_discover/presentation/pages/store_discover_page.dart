@@ -8,6 +8,7 @@ import '../../../../core/theme/cora_shadows.dart';
 import '../../../../core/theme/cora_swipe_tokens.dart';
 import '../../../../core/ui/cora_bottom_nav.dart';
 import '../../../../core/ui/cora_network_photo.dart';
+import '../../../../core/ui/cora_segmented_tabs.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../../core/ui/swipe_deck/swipe_deck.dart';
 import '../../../discovery/domain/discovery_toast.dart';
@@ -15,13 +16,18 @@ import '../../../discovery/presentation/discovery_text.dart';
 import '../../../discovery/presentation/widgets/discovery_toast.dart';
 import '../../../discovery/presentation/widgets/swipe_action_buttons.dart';
 import '../../../discovery/presentation/widgets/undo_last_link.dart';
+import '../../../reels/presentation/pages/reels_feed_view.dart';
 import '../../domain/store_creator_card.dart';
+import '../store_discover_text.dart';
 import '../viewmodels/store_discover_view_model.dart';
 import '../widgets/featured_post_card.dart';
 import '../widgets/store_discover_header.dart';
 
 /// 사장님의 전체 둘러보기(G1, 캔버스 M19G1Swipe). 오늘의 크리에이터 카드를 한 장씩 넘겨 본다. 오른쪽은
 /// 하트, 왼쪽은 넘김, 위는 저장이고 아래 버튼으로도 된다. 카드는 대표 게시물을 탭으로 넘겨 본다.
+///
+/// 머리 아래 `카드` / `릴스` 전환으로 대표 게시물을 세로로 넘겨 보는 릴스 피드(B1)로 바꿀 수 있다. 고른 쪽은 이
+/// 화면의 상태일 뿐이라 경로는 같다.
 class StoreDiscoverPage extends ConsumerStatefulWidget {
   const StoreDiscoverPage({super.key});
 
@@ -39,6 +45,9 @@ class StoreDiscoverPage extends ConsumerStatefulWidget {
 class _StoreDiscoverPageState extends ConsumerState<StoreDiscoverPage> {
   final _controller = SwipeDeckController();
   bool _undoing = false;
+
+  /// 0 카드, 1 릴스.
+  int _tab = 0;
 
   @override
   void dispose() {
@@ -192,19 +201,36 @@ class _StoreDiscoverPageState extends ConsumerState<StoreDiscoverPage> {
                     onBack: _back,
                     onOpenSaved: () => context.push(AppRoutes.storeSaved),
                   ),
-                  Expanded(
-                    child: Stack(
-                      children: [
-                        Positioned.fill(child: body),
-                        if (toast != null)
-                          Positioned(
-                            top: 12,
-                            left: 22,
-                            right: 22,
-                            child: _toast(toast),
-                          ),
-                      ],
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: CoraSegmentedTabs(
+                        labels: const [
+                          StoreDiscoverTexts.tabCard,
+                          StoreDiscoverTexts.tabReels,
+                        ],
+                        selected: _tab,
+                        onChanged: (i) => setState(() => _tab = i),
+                      ),
                     ),
+                  ),
+                  Expanded(
+                    child: _tab == 0
+                        ? Stack(
+                            children: [
+                              Positioned.fill(child: body),
+                              if (toast != null)
+                                Positioned(
+                                  top: 12,
+                                  left: 22,
+                                  right: 22,
+                                  child: _toast(toast),
+                                ),
+                            ],
+                          )
+                        // 릴스 칸은 덱과 같은 둥근 무대에 놓는다. 아래는 하단 메뉴 자리다.
+                        : const _ReelsStage(),
                   ),
                 ],
               ),
@@ -224,6 +250,20 @@ class _StoreDiscoverPageState extends ConsumerState<StoreDiscoverPage> {
       ),
     );
   }
+}
+
+/// `릴스` 쪽의 무대: 덱과 같이 좌우 12, 아래 100(메뉴 위), 모서리 28로 자른다. 위젯이 빠지면 재생기가 해제된다.
+class _ReelsStage extends StatelessWidget {
+  const _ReelsStage();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.fromLTRB(12, 0, 12, 100),
+    child: ClipRRect(
+      borderRadius: BorderRadius.all(Radius.circular(28)),
+      child: ReelsFeedView(),
+    ),
+  );
 }
 
 /// 카드 영역(캔버스의 `section.card`): 좌우 12, 아래 100(메뉴 위), 모서리 28, 그림자 0 16 40. 뒤에 있는

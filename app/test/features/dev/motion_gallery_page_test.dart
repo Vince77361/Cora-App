@@ -278,4 +278,40 @@ void main() {
       expect(find.text(text, skipOffstage: false), findsWidgets, reason: text);
     }
   });
+
+  testWidgets('the reels demo swipes six samples with at most four players', (
+    tester,
+  ) async {
+    _usePhone(tester);
+    await _pumpGallery(tester);
+
+    // 재생 중인 색 칸이 계속 움직이므로 pumpAndSettle 대신 시간을 정해 넘긴다.
+    final row = find.text('릴스 넘기기');
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    // 경로 이동은 비동기라 프레임을 몇 번에 나눠 넘긴다.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(find.text('견본 크리에이터 1'), findsOneWidget);
+
+    int alive() {
+      final label = tester.widget<Text>(find.textContaining('살아 있는 재생기')).data!;
+      return int.parse(RegExp(r'재생기 (\d+)개').firstMatch(label)!.group(1)!);
+    }
+
+    // 지금 칸(영상)과 뒤 두 칸 가운데 영상 하나, 모두 둘이 열려 있다.
+    expect(alive(), 2);
+    var most = alive();
+    for (var i = 0; i < 5; i++) {
+      await tester.drag(find.byType(PageView), const Offset(0, -500));
+      // 놓은 뒤 넘김 애니메이션은 첫 프레임 다음부터 센다.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      most = most < alive() ? alive() : most;
+    }
+    expect(find.text('견본 크리에이터 6'), findsOneWidget);
+    expect(most, lessThanOrEqualTo(4));
+  });
 }

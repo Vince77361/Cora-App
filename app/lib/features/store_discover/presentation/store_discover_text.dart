@@ -6,6 +6,10 @@ abstract final class StoreDiscoverTexts {
   static const title = '전체 둘러보기';
   static const back = '뒤로';
 
+  /// 머리 아래 전환(기획 B1): 카드 덱과 릴스 피드.
+  static const tabCard = '카드';
+  static const tabReels = '릴스';
+
   /// 머리 오른쪽 북마크의 접근성 이름. 저장 수가 있으면 `저장함, 3명`(캔버스 aria-label).
   static String savedLabel(int count) => count > 0 ? '저장함, $count명' : '저장함';
 
