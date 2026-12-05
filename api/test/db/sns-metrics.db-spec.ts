@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import {
   SnsConnectionData,
   SnsConnectionsRepository,
@@ -23,6 +24,16 @@ function data(over: Partial<SnsConnectionData> = {}): SnsConnectionData {
     consentedAt: NOW,
     ...over,
   };
+}
+
+// 실패한 호출이 던진 오류를 돌려준다. P2002의 meta 모양을 단정에 그대로 찍기 위해 쓴다.
+async function caught(run: () => Promise<unknown>): Promise<unknown> {
+  try {
+    await run();
+  } catch (error) {
+    return error;
+  }
+  throw new Error('expected the call to fail');
 }
 
 beforeEach(async () => {
@@ -92,6 +103,45 @@ describe('sns_connections', () => {
     expect(
       await repo.upsert(B, 'THREADS', data({ externalAccountId: 'same' })),
     ).not.toBeNull();
+  });
+
+  it('lets another creator connect an account whose earlier connection was revoked', async () => {
+    const first = await repo.upsert(A, 'TIKTOK', data());
+    await repo.markStatus(first!.id, 'REVOKED');
+    const second = await repo.upsert(B, 'TIKTOK', data());
+    expect(second).toMatchObject({ creatorId: B, externalAccountId: 'tt-1' });
+    expect(await prisma.snsConnection.count()).toBe(2);
+  });
+
+  it('still rejects two live connections to the same account', async () => {
+    await prisma.snsConnection.create({
+      data: {
+        creatorId: A,
+        platform: 'TIKTOK',
+        externalAccountId: 'tt-1',
+        handle: 'haru',
+        consentedAt: NOW,
+      },
+    });
+    const error = await caught(() =>
+      prisma.snsConnection.create({
+        data: {
+          creatorId: B,
+          platform: 'TIKTOK',
+          externalAccountId: 'tt-1',
+          handle: 'haru',
+          consentedAt: NOW,
+        },
+      }),
+    );
+    expect(error).toBeInstanceOf(Prisma.PrismaClientKnownRequestError);
+    const known = error as Prisma.PrismaClientKnownRequestError;
+    expect(known.code).toBe('P2002');
+    // Task 3의 isAccountTaken이 알아볼 모양을 고정한다. 부분 인덱스라도 Postgres 오류의 열 정보로 meta.target은 인덱스 이름이 아니라 열 이름 배열이다.
+    expect(known.meta).toEqual({
+      modelName: 'SnsConnection',
+      target: ['platform', 'external_account_id'],
+    });
   });
 
   it('lets only one of two concurrent connects of the same account win', async () => {
@@ -207,7 +257,7 @@ describe('sns_data_deletion_requests', () => {
       },
     });
     expect(row).toMatchObject({ completedAt: null, deletedAt: null });
-    await expect(
+    const error = await caught(() =>
       prisma.snsDataDeletionRequest.create({
         data: {
           platform: 'THREADS',
@@ -215,12 +265,16 @@ describe('sns_data_deletion_requests', () => {
           confirmationCode: 'code-1',
         },
       }),
-    ).rejects.toThrow();
+    );
+    expect(error).toBeInstanceOf(Prisma.PrismaClientKnownRequestError);
+    expect((error as Prisma.PrismaClientKnownRequestError).code).toBe('P2002');
   });
 });
 
 describe('collaborations.platform and post_key', () => {
-  function collaboration(over: { platform?: 'TIKTOK'; postKey?: string } = {}) {
+  function collaboration(
+    over: { platform?: 'TIKTOK' | 'INSTAGRAM'; postKey?: string } = {},
+  ) {
     return prisma.collaboration.create({
       data: {
         kind: 'STORE_OFFER',
@@ -247,10 +301,36 @@ describe('collaborations.platform and post_key', () => {
     ).toMatchObject({ platform: null, postKey: null });
   });
 
-  it('does not make (platform, post_key) unique, so two collaborations can share a post', async () => {
+  it('rejects a second collaboration with the same TikTok post key', async () => {
     await collaboration({ platform: 'TIKTOK', postKey: '7301' });
-    await expect(
+    const error = await caught(() =>
       collaboration({ platform: 'TIKTOK', postKey: '7301' }),
+    );
+    expect(error).toBeInstanceOf(Prisma.PrismaClientKnownRequestError);
+    const known = error as Prisma.PrismaClientKnownRequestError;
+    expect(known.code).toBe('P2002');
+    // 재사용 금지 인덱스도 같다: meta.target은 열 이름 배열이다.
+    expect(known.meta).toEqual({
+      modelName: 'Collaboration',
+      target: ['platform', 'post_key'],
+    });
+  });
+
+  it('allows the same Instagram post key on two collaborations', async () => {
+    await collaboration({ platform: 'INSTAGRAM', postKey: 'ABC123' });
+    await expect(
+      collaboration({ platform: 'INSTAGRAM', postKey: 'ABC123' }),
+    ).resolves.toBeDefined();
+  });
+
+  it('does not count a soft-deleted collaboration against the TikTok post key', async () => {
+    const first = await collaboration({ platform: 'TIKTOK', postKey: '7302' });
+    await prisma.collaboration.update({
+      where: { id: first.id },
+      data: { deletedAt: NOW },
+    });
+    await expect(
+      collaboration({ platform: 'TIKTOK', postKey: '7302' }),
     ).resolves.toBeDefined();
   });
 
@@ -343,12 +423,14 @@ describe('schema guards of the sns migration', () => {
     return rows.map((r) => r.label);
   }
 
-  it('leaves the content_format enum with its four values', async () => {
+  it('stores the new content formats', async () => {
     expect(await enumLabels('content_format')).toEqual([
       'SHORTS',
       'REELS',
       'CARD_NEWS',
       'BLOG',
+      'TIKTOK_VIDEO',
+      'THREADS_POST',
     ]);
   });
 
@@ -375,12 +457,16 @@ describe('schema guards of the sns migration', () => {
       WHERE schemaname = current_schema()
         AND indexname IN (
           'applications_live_store_creator_key',
+          'collaborations_sns_post_key',
           'offers_open_store_creator_key',
+          'sns_connections_live_account_key',
           'stores_naver_place_key_published_key')
       ORDER BY indexname`;
     expect(rows.map((r) => r.indexname)).toEqual([
       'applications_live_store_creator_key',
+      'collaborations_sns_post_key',
       'offers_open_store_creator_key',
+      'sns_connections_live_account_key',
       'stores_naver_place_key_published_key',
     ]);
   });

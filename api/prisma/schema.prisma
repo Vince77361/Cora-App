@@ -115,6 +115,8 @@ enum ContentFormat {
   REELS
   CARD_NEWS
   BLOG
+  TIKTOK_VIDEO
+  THREADS_POST
 
   @@map("content_format")
 }
@@ -631,6 +633,8 @@ enum CancelRequestStatus {
 }
 
 // 협업 한 건. "이 협업이 지금 어디인가"는 stage 하나로 답한다.
+// 틱톡·스레드의 같은 게시물 재사용 금지 부분 유일 인덱스 collaborations_sns_post_key(platform, post_key)는
+// Prisma 밖, 마이그레이션 20261205090000의 직접 SQL에 있다. 다음 migrate dev가 DROP 줄을 만들면 지운다.
 // commissionerId는 맡기는 쪽(가게 사장님 또는 브랜드) 사용자다.
 model Collaboration {
   id                    String              @id @default(uuid()) @db.Uuid
@@ -654,7 +658,7 @@ model Collaboration {
   submittedUrl          String?             @map("submitted_url")
   submittedAt           DateTime?           @map("submitted_at") @db.Timestamptz(3)
   // 링크를 제출할 때 기록하는 게시물 식별(parseSnsPostUrl 결과). 옛 협업은 null이고, 코드는 null이면 submittedUrl을 그때그때 해석한다.
-  // (platform, post_key)는 유일 제약이 아니다: 같은 게시물 재사용 금지는 2단계에서 정한다.
+  // (platform, post_key)는 Prisma 유일 제약이 아니다: 틱톡·스레드만 부분 유일 인덱스(collaborations_sns_post_key)로 막는다. 인스타그램은 막지 않는다.
   platform              SnsPlatform?
   postKey               String?             @map("post_key")
   countingEndsAt        DateTime?           @map("counting_ends_at") @db.Timestamptz(3)
@@ -1010,6 +1014,8 @@ enum SnsConnectionStatus {
 
 // 크리에이터가 연결한 SNS 계정. 지우지 않고 status로 다룬다: 해제·삭제 요청도 토큰만 지우고 REVOKED로 두며,
 // 정산 증빙인 view_snapshots는 그대로 남는다. 토큰은 SNS_TOKEN_KEY로 봉한 값만 저장한다.
+// (platform, external_account_id)의 부분 유일 인덱스 sns_connections_live_account_key(REVOKED·삭제가 아닌 행만)는
+// Prisma 밖, 마이그레이션 20261205090000의 직접 SQL에 있다. 다음 migrate dev가 DROP 줄을 만들면 지운다.
 model SnsConnection {
   id                String              @id @default(uuid()) @db.Uuid
   creatorId         String              @map("creator_id") @db.Uuid
@@ -1033,7 +1039,6 @@ model SnsConnection {
   creator User @relation(fields: [creatorId], references: [id])
 
   @@unique([creatorId, platform])
-  @@unique([platform, externalAccountId])
   @@map("sns_connections")
 }
 

@@ -11,6 +11,21 @@ const render = (
 ) => NOTIFICATION_CATALOG[kind].render({ actorName, params });
 
 describe('NOTIFICATION_CATALOG', () => {
+  it('names the TikTok and Threads formats in offer copy', () => {
+    expect(
+      render('OFFER_RECEIVED', '한그릇 라멘', {
+        format: 'TIKTOK_VIDEO',
+        pieceCount: 1,
+      }),
+    ).toBe('한그릇 라멘이 틱톡 영상 1편 오퍼를 보냈어요.');
+    expect(
+      render('OFFER_RECEIVED', '한그릇 라멘', {
+        format: 'THREADS_POST',
+        pieceCount: 1,
+      }),
+    ).toBe('한그릇 라멘이 스레드 글 1편 오퍼를 보냈어요.');
+  });
+
   it('renders the guide review and revision request texts as pen glyph collaboration alerts', () => {
     expect(render('GUIDE_REVIEW_REQUESTED', '하루 한 컵')).toBe(
       '하루 한 컵님이 기획 방향 검토를 요청했어요.',

@@ -70,6 +70,8 @@ const FORMAT_LABEL: Record<string, string> = {
   REELS: '릴스',
   CARD_NEWS: '카드뉴스',
   BLOG: '블로그 글',
+  TIKTOK_VIDEO: '틱톡 영상',
+  THREADS_POST: '스레드 글',
 };
 
 // params에는 금액을 숫자 그대로 두고, 글자로 바꾸는 것은 여기서 한다. 화면과 푸시가 같은 함수를 쓴다.

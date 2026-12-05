@@ -209,6 +209,11 @@ describe('pieceKindFor', () => {
     expect(pieceKindFor('CARD_NEWS')).toBe('IMAGES');
     expect(pieceKindFor('BLOG')).toBe('BLOG');
   });
+
+  it('maps a TikTok video to a video piece and a Threads post to a text-and-photo piece', () => {
+    expect(pieceKindFor('TIKTOK_VIDEO')).toBe('VIDEO');
+    expect(pieceKindFor('THREADS_POST')).toBe('BLOG');
+  });
 });
 
 describe('validateManifest', () => {
