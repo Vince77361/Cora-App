@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/domain/current_user_provider.dart';
 import '../../features/notifications/domain/notification_repository.dart';
+import '../../features/notifications/presentation/viewmodels/notifications_view_model.dart';
+import '../../features/notifications/presentation/viewmodels/unread_count_view_model.dart';
 import '../../features/onboarding/domain/me.dart';
 import '../../features/onboarding/domain/me_repository_provider.dart';
 import '../../features/onboarding/presentation/viewmodels/me_view_model.dart';
@@ -96,6 +98,11 @@ class PushTapHandler {
   Future<void> _markRead(String id) async {
     try {
       await _ref.read(notificationRepositoryProvider).read(id);
+      // 알림함이 읽음 처리할 때와 같이 종의 숫자와 열려 있는 목록을 서버 값으로 다시 맞춘다.
+      if (_ref.mounted) {
+        _ref.invalidate(unreadCountViewModelProvider);
+        _ref.invalidate(notificationsViewModelProvider);
+      }
     } catch (_) {
       // 읽음 표시가 안 돼도 알림함에서 다시 읽음으로 바꿀 수 있다.
     }

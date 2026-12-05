@@ -148,7 +148,10 @@ void main() {
     testWidgets(
       'registers the token after sign in and unregisters it before sign out',
       (tester) async {
-        final auth = signedIn();
+        // 하나의 기록에 로그아웃과 해제를 함께 남겨 순서를 본다.
+        final events = <String>[];
+        final auth = _RecordingAuth(events);
+        devices = _RecordingDevices(events, auth);
         await pump(tester, auth: auth);
 
         expect(devices.registered, {'token-1'});
@@ -157,7 +160,8 @@ void main() {
         await containerOf(tester).read(authRepositoryProvider).signOut();
         await tester.pumpAndSettle();
 
-        // 등록을 푼 뒤에 로그아웃한다(로그인이 살아 있을 때만 풀 수 있다).
+        // 등록을 푼 뒤에 로그아웃한다. 해제가 도는 동안 세션이 아직 살아 있어야 한다(로그인이 살아 있을 때만 풀 수 있다).
+        expect(events, ['unregister(session alive)', 'signOut']);
         expect(devices.calls, ['register:token-1', 'unregister:token-1']);
         expect(devices.registered, isEmpty);
         expect(auth.signOutCalls, 1);
@@ -229,4 +233,34 @@ void main() {
       expect(devices.registered, {'token-1'});
     });
   });
+}
+
+/// 로그아웃이 불린 순서를 [events]에 남기는 가짜 인증 저장소.
+class _RecordingAuth extends FakeAuthRepository {
+  _RecordingAuth(this.events)
+    : super(session: FakeAuthRepository.signedInSession);
+
+  final List<String> events;
+
+  @override
+  Future<void> signOut() async {
+    events.add('signOut');
+    await super.signOut();
+  }
+}
+
+/// 해제가 불린 순서와 그때 세션이 살아 있었는지를 [events]에 남기는 가짜 기기 저장소.
+class _RecordingDevices extends FakeDeviceRepository {
+  _RecordingDevices(this.events, this.auth);
+
+  final List<String> events;
+  final FakeAuthRepository auth;
+
+  @override
+  Future<void> unregister(String token) {
+    events.add(
+      'unregister(session ${auth.currentSession != null ? 'alive' : 'gone'})',
+    );
+    return super.unregister(token);
+  }
 }

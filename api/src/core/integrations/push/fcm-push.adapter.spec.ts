@@ -111,8 +111,28 @@ describe('FcmPushAdapter', () => {
     ]);
   });
 
-  it('deletes a device on a bare 404 even when the body says nothing', async () => {
+  it('keeps the device and reports an error on a 404 whose body does not say the token is unregistered', async () => {
+    // 프로젝트 ID를 잘못 넣은 경우 같은 설정 오류가 모든 사용자의 기기 행을 지우면 안 된다.
     const { adapter, devices } = setup({ send: () => errorReply(404) });
+    devices.add('user-1', 'token-1');
+
+    const error = await adapter.send(message).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ExternalServiceError);
+    expect((error as Error).message).toBe('push REJECTED 404');
+    expect(devices.removed).toEqual([]);
+  });
+
+  it('deletes a device on a 404 whose body carries the UNREGISTERED error code', async () => {
+    const { adapter, devices } = setup({
+      send: () =>
+        errorReply(404, {
+          error: {
+            code: 404,
+            details: [{ errorCode: 'UNREGISTERED' }],
+          },
+        }),
+    });
     const device = devices.add('user-1', 'token-1');
 
     await expect(adapter.send(message)).resolves.toBeUndefined();
@@ -184,7 +204,14 @@ describe('FcmPushAdapter', () => {
     const { adapter, devices } = setup({
       // 한 기기는 앱을 지웠고(정리 로그), 한 기기는 서비스 장애로 두 번 다 실패한다(경고 로그). 응답 본문에 토큰이 들어 있어도 새면 안 된다.
       send: (req) => {
-        if (tokenOf(req) === 'secret-token-gone') return errorReply(404);
+        if (tokenOf(req) === 'secret-token-gone') {
+          return errorReply(404, {
+            error: {
+              status: 'NOT_FOUND',
+              details: [{ errorCode: 'UNREGISTERED' }],
+            },
+          });
+        }
         if (tokenOf(req) === 'secret-token-down') {
           return errorReply(503, {
             error: { message: 'secret-token-down 010-0000-0001' },

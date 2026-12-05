@@ -7,6 +7,7 @@ import 'package:cora/features/creator_profile/domain/creator_profile.dart';
 import 'package:cora/features/creator_profile/domain/creator_profile_repository.dart';
 import 'package:cora/features/store_browse/domain/store_browse_repository.dart';
 import 'package:cora/features/notifications/domain/notification_repository.dart';
+import 'package:cora/features/notifications/presentation/viewmodels/unread_count_view_model.dart';
 import 'package:cora/features/onboarding/domain/user_role.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -197,6 +198,49 @@ void main() {
       await pump(tester, messaging: messaging);
 
       expect(notifications.readIds, ['n3']);
+    });
+
+    testWidgets('refreshes the unread count after a push marks a row read', (
+      tester,
+    ) async {
+      final messaging = FakePushMessaging();
+      await pump(tester, messaging: messaging);
+      final container = containerOf(tester);
+      // 종의 숫자가 이미 읽힌 상태에서 푸시를 누른다(홈이 열려 있는 앱).
+      expect(await container.read(unreadCountViewModelProvider.future), 2);
+
+      messaging.tap(
+        const PushTap(
+          targetKind: 'OFFER_INBOX',
+          role: UserRole.creator,
+          notificationId: 'n1',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(notifications.readIds, ['n1']);
+      expect(container.read(unreadCountViewModelProvider).value, 1);
+    });
+
+    testWidgets('keeps the unread count when marking read fails', (
+      tester,
+    ) async {
+      notifications.failRead = true;
+      final messaging = FakePushMessaging();
+      await pump(tester, messaging: messaging);
+      final container = containerOf(tester);
+      expect(await container.read(unreadCountViewModelProvider.future), 2);
+
+      messaging.tap(
+        const PushTap(
+          targetKind: 'OFFER_INBOX',
+          role: UserRole.creator,
+          notificationId: 'n1',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(container.read(unreadCountViewModelProvider).value, 2);
     });
 
     testWidgets('does not mark anything read for a push without a row', (

@@ -228,7 +228,7 @@ function buildMessage(
 }
 
 // 실패 응답에서 "이 토큰은 더는 쓸 수 없다"만 읽어 낸다. 본문은 이 판단에만 쓰고 어디에도 남기지 않는다.
-//  - 404 또는 오류 상태 UNREGISTERED: 등록이 풀린 기기.
+//  - 본문의 오류 상태 UNREGISTERED·NOT_FOUND 또는 FcmError 코드 UNREGISTERED: 등록이 풀린 기기. 본문 없는 404는 지우지 않는다.
 //  - 400 INVALID_ARGUMENT: 토큰 때문일 때만(공식 문서: 페이로드 문제일 수도 있으니 확인 뒤에 지운다).
 //    본문이 토큰 자체를 가리키거나(message.token 위반, "registration token" 문구) 다른 필드의 위반이 없을 때가 아니면 지우지 않는다.
 async function readFailure(res: Response): Promise<{ unregistered: boolean }> {
@@ -246,10 +246,14 @@ async function readFailure(res: Response): Promise<{ unregistered: boolean }> {
     .map((d) => d?.errorCode ?? d?.error_code)
     .filter((c): c is string => typeof c === 'string');
 
-  if (res.status === 404 || status === 'UNREGISTERED') {
+  // 본문이 등록이 풀렸다고 말할 때만 지운다. 본문 없는 404(프로젝트 ID 오설정 등)로 모든 사용자의 기기 행을 한꺼번에 지우지 않는다.
+  if (
+    status === 'UNREGISTERED' ||
+    status === 'NOT_FOUND' ||
+    fcmCodes.includes('UNREGISTERED')
+  ) {
     return { unregistered: true };
   }
-  if (fcmCodes.includes('UNREGISTERED')) return { unregistered: true };
 
   if (res.status === 400 && status === 'INVALID_ARGUMENT') {
     const fields = details

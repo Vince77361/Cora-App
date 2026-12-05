@@ -46,7 +46,7 @@
 
 | 응답 | 뜻 | 서버가 하는 일 |
 |---|---|---|
-| 404 `UNREGISTERED` | 앱을 지웠거나 토큰이 만료됐다 | 그 기기 행을 지운다. 오류로 올리지 않는다. |
+| 404 `UNREGISTERED` (본문에 오류 코드 `UNREGISTERED` 또는 상태 `NOT_FOUND`) | 앱을 지웠거나 토큰이 만료됐다 | 그 기기 행을 지운다. 오류로 올리지 않는다. 본문이 이를 말하지 않는 404(프로젝트 ID 오설정 등)는 지우지 않고 `REJECTED 404`로 올린다. |
 | 400 `INVALID_ARGUMENT` | 토큰이 잘못됐거나 페이로드가 잘못됐다 | **토큰 때문일 때만** 행을 지운다(아래). 아니면 `REJECTED`. 재시도하지 않는다. |
 | 403 `SENDER_ID_MISMATCH`, `THIRD_PARTY_PERMISSION_DENIED` | 보낸이 불일치·권한 없음 | `REJECTED`. 재시도하지 않는다(행도 지우지 않는다). |
 | 401 `THIRD_PARTY_AUTH_ERROR`, 또는 액세스 토큰 거절 | APNs 키 문제 또는 우리 액세스 토큰 만료 | 캐시한 액세스 토큰을 버리고 한 번 다시 시도한다. 그래도 401이면 `UNAVAILABLE 401`. |
@@ -61,7 +61,7 @@
 
 ## 4. 앱 쪽 (Task 15 범위 밖: 소유자 준비 뒤)
 
-- 앱은 `PushMessagingPort`(`app/lib/core/push/`) 뒤에 가짜(`FakePushMessaging`)만 연결돼 있다. 실제 구현은 `firebase_core`·`firebase_messaging`을 추가하고 포트를 구현해 `main.dart`에서 바꿔 끼우면 된다.
+- 앱은 `PushMessaging`(`app/lib/core/push/`) 뒤에 가짜(`FakePushMessaging`)만 연결돼 있다. 실제 구현은 `firebase_core`·`firebase_messaging`을 추가하고 포트를 구현해 `main.dart`에서 바꿔 끼우면 된다.
 - iOS: Push Notifications 기능과 Background Modes(Remote notifications), Firebase에 APNs 인증 키(.p8) 업로드. 서명 설정에 의존해 아직 넣지 않았다.
 - Android 13+: `POST_NOTIFICATIONS` 권한 선언은 매니페스트에 넣었다. 기기 권한 창은 앱이 첫 의미 있는 순간(가게 공개 직후, 크리에이터 첫 지원 직후)에 한 번만 띄운다.
 
