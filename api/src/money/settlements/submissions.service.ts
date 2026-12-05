@@ -2,8 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Collaboration, CollaborationKind } from '@prisma/client';
 import { CollaborationStage } from '@prisma/client';
 import { submissionDeadlineJobKeys } from '../../collab/collaborations/collaboration-jobs';
-import { CollaborationsRepository } from '../../collab/collaborations/collaborations.repository';
+import {
+  CollaborationsRepository,
+  isPostKeyTaken,
+} from '../../collab/collaborations/collaborations.repository';
 import { Clock } from '../../core/common/clock';
+import { SnsPlatformGate } from '../../core/common/sns-platform-gate.service';
 import { CollaborationEndingsService } from '../../collab/keep/collaboration-endings.service';
 import { AppError } from '../../core/common/errors/app-error';
 import { CreatorsService } from '../../accounts/creators/creators.service';
@@ -16,7 +20,11 @@ import {
 import { ViewCountPort } from '../../core/integrations/view-count/view-count.port';
 import { JobScheduler } from '../../core/jobs/job-scheduler';
 import { NotificationsService } from '../../core/notifications/notifications.service';
-import { SnsMetricsService } from '../../matching/sns-metrics';
+import {
+  OwnershipResult,
+  SnsMetricsService,
+  SnsReadFailedError,
+} from '../../matching/sns-metrics';
 import { readTerms } from '../../accounts/stores/reward-terms';
 import { UsersService } from '../../accounts/users/users.service';
 import {
@@ -53,6 +61,7 @@ export class SubmissionsService {
     private readonly clock: Clock,
     private readonly endings: CollaborationEndingsService,
     private readonly deliveries: DeliveriesService,
+    private readonly gate: SnsPlatformGate,
   ) {}
 
   // 검사 순서: 역할 → 내 협업인가(아니면 404) → 제출할 수 있는 단계 → 링크 형식 → 내 계정의 게시물인가.
@@ -89,6 +98,15 @@ export class SubmissionsService {
     const post = parseSnsPostUrl(url);
     // 연결된 계정(프로필 칸이 아니다)의 게시물이어야 한다. 쇼츠 같은 곳은 연결이 없어도 된다.
     await this.assertOwnPost(userId, url, post);
+    // 틱톡·스레드는 같은 게시물을 다른 협업에 다시 쓸 수 없다(2단계 설계 Ruling 7). 동시 제출은 아래 P2002가 막는다.
+    if (post !== null && viaSnsMetrics(post.platform)) {
+      const other = await this.collaborations.findOtherByPostKey(
+        post.platform,
+        post.postKey,
+        collaboration.id,
+      );
+      if (other) throw this.postAlreadyUsed();
+    }
 
     const now = this.clock.now();
     // 낼 돈이 없는 오퍼(NONE)는 측정 기간(7일)이 없다. 돈이 있으면 측정 기간이 끝나는 날 정산한다.
@@ -111,28 +129,34 @@ export class SubmissionsService {
       postKey: post?.postKey ?? null,
       ...(counted ? { countingEndsAt } : {}),
     };
-    const result = await this.collaborations.transaction(async (tx) => {
-      const advanced = await this.collaborations.advance(
-        collaboration.id,
-        'FUNDED',
-        counted || asksDelivery ? 'COUNTING' : 'SETTLED',
-        patch,
-        tx,
-      );
-      if (!advanced) return null;
-      if (asksDelivery) {
-        return {
-          confirmDueAt: await this.deliveries.requestOnSubmit(
-            collaboration.id,
-            now,
-            tx,
-          ),
-        };
-      }
-      // 확인 행을 만들지 않은 제공 혜택만 오퍼(스위치가 꺼진 옛 길)는 위 이동이 곧 종료다.
-      if (!counted) await this.endings.onEnded(collaboration.id, tx);
-      return { confirmDueAt: null };
-    });
+    const result = await this.collaborations
+      .transaction(async (tx) => {
+        const advanced = await this.collaborations.advance(
+          collaboration.id,
+          'FUNDED',
+          counted || asksDelivery ? 'COUNTING' : 'SETTLED',
+          patch,
+          tx,
+        );
+        if (!advanced) return null;
+        if (asksDelivery) {
+          return {
+            confirmDueAt: await this.deliveries.requestOnSubmit(
+              collaboration.id,
+              now,
+              tx,
+            ),
+          };
+        }
+        // 확인 행을 만들지 않은 제공 혜택만 오퍼(스위치가 꺼진 옛 길)는 위 이동이 곧 종료다.
+        if (!counted) await this.endings.onEnded(collaboration.id, tx);
+        return { confirmDueAt: null };
+      })
+      .catch((error: unknown) => {
+        // 같은 게시물을 동시에 낸 다른 협업이 이겨 부분 유일 인덱스에 지면(P2002) 재사용 금지와 같은 409다.
+        if (isPostKeyTaken(error)) throw this.postAlreadyUsed();
+        throw error;
+      });
     if (!result) throw this.notSubmittable();
     const { confirmDueAt } = result;
 
@@ -149,16 +173,43 @@ export class SubmissionsService {
     await this.notifySubmitted(collaboration, confirmDueAt);
   }
 
-  // 내 계정의 게시물인지 본다. 공식 API로 읽는 플랫폼(인스타그램은 아직 옛 길)은 연결 계정으로 확인하고,
-  // 그 밖(인스타그램·블로그·해석 불가)은 지금까지의 조회수 포트로 확인한다. 연결이 없거나 내 것이 아니면 같은 문구의 409다.
+  // 내 계정의 게시물인지 본다. 공식 API로 읽는 플랫폼(틱톡·스레드)은 연결 계정으로 확인하고,
+  // 그 밖(인스타그램·블로그·해석 불가)은 지금까지의 조회수 포트로 확인한다. 연결이 없거나 내 것이 아니면 409다.
+  // 게이트가 닫힌 플랫폼은 소유 확인 없이 받는다(쇼츠와 같다, 설계 Ruling 3): 연결할 수도 읽을 수도 없다.
   private async assertOwnPost(
     creatorId: string,
     url: string,
     post: PostRef | null,
   ): Promise<void> {
     if (post !== null && viaSnsMetrics(post.platform)) {
-      const ownership = await this.snsMetrics.verifyOwned(creatorId, post);
-      if (ownership !== 'owned') throw this.notOwnPost();
+      if (!this.gate.isOpen(post.platform)) return;
+      let ownership: OwnershipResult;
+      try {
+        ownership = await this.snsMetrics.verifyOwned(creatorId, post);
+      } catch (error) {
+        // 일시 오류(속도 제한 등)를 "내 게시물 아님"으로 보이면 크리에이터가 엉뚱한 것을 고친다(설계 Ruling 9).
+        // 원래 오류는 종류만 서비스가 이미 로그에 남겼고 메시지에 토큰이 있을 수 있어 응답에 싣지 않는다.
+        if (error instanceof SnsReadFailedError) {
+          throw new AppError(
+            'UNAVAILABLE',
+            '지금은 게시물을 확인할 수 없어요. 잠시 뒤 다시 시도해 주세요.',
+          );
+        }
+        throw error;
+      }
+      if (ownership === 'no-connection') {
+        throw new AppError(
+          'CONFLICT',
+          `${this.platformLabel(post.platform)} 계정을 먼저 연결해 주세요.`,
+        );
+      }
+      if (ownership === 'needs-reconnect') {
+        throw new AppError(
+          'CONFLICT',
+          `${this.platformLabel(post.platform)} 계정을 다시 연결해 주세요.`,
+        );
+      }
+      if (ownership === 'not-owned') throw this.notOwnPost();
       return;
     }
     const connection = await this.instagram.getConnection(creatorId);
@@ -169,6 +220,14 @@ export class SubmissionsService {
     ) {
       throw this.notOwnPost();
     }
+  }
+
+  private platformLabel(platform: PostRef['platform']): string {
+    return platform === 'TIKTOK' ? '틱톡' : '스레드';
+  }
+
+  private postAlreadyUsed(): AppError {
+    return new AppError('CONFLICT', '이미 다른 협업에 쓰인 게시물이에요.');
   }
 
   private notOwnPost(): AppError {

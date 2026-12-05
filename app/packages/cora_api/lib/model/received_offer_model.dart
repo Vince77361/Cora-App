@@ -22,6 +22,7 @@ class ReceivedOfferModel {
     required this.myTurn,
     required this.needsInstagram,
     required this.receivedAt,
+    required this.requiredConnection,
     required this.respondDueAt,
     required this.store,
     required this.storeIntro,
@@ -55,6 +56,9 @@ class ReceivedOfferModel {
   /// 도착한 시각(ISO 8601).
   DateTime receivedAt;
 
+  /// 이 오퍼를 수락하려면 연결해야 하는 계정. 기다리는 중(WAITING)이 아니면 null.
+  RequiredConnection? requiredConnection;
+
   /// 가장 새 판본의 응답 기한(ISO 8601). 이 시각이 지나면 만료된다. 입찰은 받은 때부터 2일, 보통 오퍼는 7일이다.
   DateTime respondDueAt;
 
@@ -83,6 +87,7 @@ class ReceivedOfferModel {
           other.myTurn == myTurn &&
           other.needsInstagram == needsInstagram &&
           other.receivedAt == receivedAt &&
+          other.requiredConnection == requiredConnection &&
           other.respondDueAt == respondDueAt &&
           other.store == store &&
           other.storeIntro == storeIntro &&
@@ -102,6 +107,7 @@ class ReceivedOfferModel {
       (myTurn.hashCode) +
       (needsInstagram.hashCode) +
       (receivedAt.hashCode) +
+      (requiredConnection == null ? 0 : requiredConnection!.hashCode) +
       (respondDueAt.hashCode) +
       (store.hashCode) +
       (storeIntro == null ? 0 : storeIntro!.hashCode) +
@@ -111,7 +117,7 @@ class ReceivedOfferModel {
 
   @override
   String toString() =>
-      'ReceivedOfferModel[bestShootingTime=$bestShootingTime, canUndoDecline=$canUndoDecline, collaborationId=$collaborationId, deliveryDueDate=$deliveryDueDate, id=$id, kind=$kind, myTurn=$myTurn, needsInstagram=$needsInstagram, receivedAt=$receivedAt, respondDueAt=$respondDueAt, store=$store, storeIntro=$storeIntro, terms=$terms, version=$version, view=$view]';
+      'ReceivedOfferModel[bestShootingTime=$bestShootingTime, canUndoDecline=$canUndoDecline, collaborationId=$collaborationId, deliveryDueDate=$deliveryDueDate, id=$id, kind=$kind, myTurn=$myTurn, needsInstagram=$needsInstagram, receivedAt=$receivedAt, requiredConnection=$requiredConnection, respondDueAt=$respondDueAt, store=$store, storeIntro=$storeIntro, terms=$terms, version=$version, view=$view]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -136,6 +142,11 @@ class ReceivedOfferModel {
     json[r'myTurn'] = this.myTurn;
     json[r'needsInstagram'] = this.needsInstagram;
     json[r'receivedAt'] = this.receivedAt.toUtc().toIso8601String();
+    if (this.requiredConnection != null) {
+      json[r'requiredConnection'] = this.requiredConnection;
+    } else {
+      json[r'requiredConnection'] = null;
+    }
     json[r'respondDueAt'] = this.respondDueAt.toUtc().toIso8601String();
     json[r'store'] = this.store;
     if (this.storeIntro != null) {
@@ -190,6 +201,8 @@ class ReceivedOfferModel {
             'Required key "ReceivedOfferModel[receivedAt]" is missing from JSON.');
         assert(json[r'receivedAt'] != null,
             'Required key "ReceivedOfferModel[receivedAt]" has a null value in JSON.');
+        assert(json.containsKey(r'requiredConnection'),
+            'Required key "ReceivedOfferModel[requiredConnection]" is missing from JSON.');
         assert(json.containsKey(r'respondDueAt'),
             'Required key "ReceivedOfferModel[respondDueAt]" is missing from JSON.');
         assert(json[r'respondDueAt'] != null,
@@ -225,6 +238,8 @@ class ReceivedOfferModel {
         myTurn: mapValueOfType<bool>(json, r'myTurn')!,
         needsInstagram: mapValueOfType<bool>(json, r'needsInstagram')!,
         receivedAt: mapDateTime(json, r'receivedAt', r'')!,
+        requiredConnection:
+            RequiredConnection.fromJson(json[r'requiredConnection']),
         respondDueAt: mapDateTime(json, r'respondDueAt', r'')!,
         store: StoreSummaryModel.fromJson(json[r'store'])!,
         storeIntro: mapValueOfType<String>(json, r'storeIntro'),
@@ -296,6 +311,7 @@ class ReceivedOfferModel {
     'myTurn',
     'needsInstagram',
     'receivedAt',
+    'requiredConnection',
     'respondDueAt',
     'store',
     'storeIntro',

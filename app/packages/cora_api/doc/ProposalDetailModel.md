@@ -22,6 +22,7 @@ Name | Type | Description | Notes
 **needsInstagram** | **bool** | 답을 기다리는 제안이고 조회수 수당이 켜져 있는데 크리에이터가 인스타그램을 연동하지 않았으면 true. | 
 **offerId** | **String** |  | 
 **previous** | [**OfferVersionModel**](OfferVersionModel.md) | 바로 앞 판본. 첫 판본이면 null. | 
+**requiredConnection** | [**RequiredConnection**](RequiredConnection.md) | 이 오퍼를 수락하려면 연결해야 하는 계정. 기다리는 중(WAITING)이 아니면 null. | 
 **seenAt** | [**DateTime**](DateTime.md) | 받는 쪽이 최신 판본을 처음 본 시각(ISO 8601). seenByCounterpart가 false면 null. | 
 **seenByCounterpart** | **bool** | 받는 쪽이 최신 판본을 봤으면 true(\"상대가 봤어요\"). 최신 판본을 쓴 쪽에게만 값이 있고, 받는 쪽에게는 늘 false다. 새 판본이 나오면 다시 false가 된다. | 
 **status** | [**OfferView**](OfferView.md) | 내가 보는 상태. 크리에이터가 방금 거절해 되돌릴 수 있는 동안 사장님에게는 WAITING이다. | 

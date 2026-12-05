@@ -16,6 +16,9 @@ import {
 import { AppError } from '../../core/common/errors/app-error';
 import { CreatorsService } from '../../accounts/creators/creators.service';
 import { InstagramService } from '../../matching/instagram/instagram.service';
+import { SnsConnectionsService } from '../../matching/sns-metrics';
+import { SnsPlatformGate } from '../../core/common/sns-platform-gate.service';
+import type { ConnectPlatform } from '../../core/integrations/platform-metrics';
 import { JobScheduler, OfferJobPayload } from '../../core/jobs/job-scheduler';
 import { CollaborationEndingsService } from '../keep/collaboration-endings.service';
 import {
@@ -51,6 +54,8 @@ import {
   DECLINE_UNDO_SECONDS,
   needsInstagram,
   paymentDaysLeft,
+  type RequiredConnection,
+  requiredConnectionFor,
   responseDays,
   storedStatusAt,
   viewForCreator,
@@ -74,6 +79,12 @@ import {
   OffersRepository,
   OpenOfferBetween,
 } from './offers.repository';
+
+// 크리에이터가 지금 쓸 수 있는 연결(requiredConnectionFor의 입력).
+type CreatorConnections = {
+  instagram: boolean;
+  active: ReadonlySet<ConnectPlatform>;
+};
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -110,6 +121,8 @@ export class OffersService {
     private readonly visibility: VisibilityService,
     private readonly clock: Clock,
     private readonly endings: CollaborationEndingsService,
+    private readonly snsConnections: SnsConnectionsService,
+    private readonly gate: SnsPlatformGate,
   ) {}
 
   // 검사 순서: 역할 → 내 가게 공개됨 → 나 자신 아님 → 받는 사람 프로필 → 조건 → 기한 지난 오퍼 정리 → 열린 오퍼 중복.
@@ -131,7 +144,7 @@ export class OffersService {
       throw this.creatorNotFound();
     }
     // 조회수 단가와 상한, 식사권, 사용권을 비우면 가게의 기본 조건으로 채운다.
-    const terms = buildTerms(input, defaultsOfStore(store));
+    const terms = buildTerms(input, defaultsOfStore(store), this.openGate());
 
     const now = this.clock.now();
     // 합의 납품일은 고를 수 있는 범위 안이어야 한다. 비우면 결제 후 14일이다.
@@ -240,7 +253,11 @@ export class OffersService {
     // 정리는 부르는 쪽이 트랜잭션 앞에서 settleOpenBetween으로 한다.
     const open = await this.offers.findOpen(store.id, creatorId, now, tx);
     if (open.some((row) => this.isOpen(row, now))) throw this.alreadySent();
-    const terms = buildBidTerms(defaultsOfStore(store), amount);
+    const terms = buildBidTerms(
+      defaultsOfStore(store),
+      amount,
+      this.openGate(),
+    );
     const opened: { line?: RoomLine } = {};
     let created: OfferRow;
     try {
@@ -409,7 +426,7 @@ export class OffersService {
         viewForCreator(row, now) === 'WAITING' || canUndoDecline(row, now),
     );
     const collaborationIds = await this.collaborationIds(shown);
-    const connected = (await this.instagram.getConnection(userId)) !== null;
+    const connected = await this.connectionsOf(userId);
     const cards = new Map<string, Awaited<ReturnType<typeof this.card>>>();
     const items: ReceivedOfferModel[] = [];
     for (const row of shown) {
@@ -468,14 +485,17 @@ export class OffersService {
     }
     // 조회수 보상은 인스타그램 연결이 있어야 정산이 조회수를 읽을 수 있다. 수락 뒤에 알게 되지 않게 여기서 막는다.
     // 사장님이 수락할 때는 판본을 낸 뒤 크리에이터가 연동을 끊었을 수 있다.
-    const connected =
-      (await this.instagram.getConnection(row.creatorId)) !== null;
-    if (needsInstagram(terms, connected)) {
+    // 틱톡·스레드는 제출 때 연결 계정으로 소유를 확인하므로 보상 종류와 상관없이 연결이 있어야 한다(설계 Ruling 6).
+    // 다시 연결해야 하는 연결(NEEDS_RECONNECT)은 연결 없음으로 본다: 읽을 수 없는 연결로 돈을 묶지 않는다(B3).
+    const required = await this.requiredConnectionOf(row.creatorId, terms);
+    if (required) {
       throw new AppError(
         'CONFLICT',
-        party === 'CREATOR'
-          ? '인스타그램을 연동하면 수락할 수 있어요.'
-          : '크리에이터가 인스타그램 연동을 끊어 지금은 수락할 수 없어요.',
+        required !== 'INSTAGRAM'
+          ? this.connectFirstMessage(required)
+          : party === 'CREATOR'
+            ? '인스타그램을 연동하면 수락할 수 있어요.'
+            : '크리에이터가 인스타그램 연동을 끊어 지금은 수락할 수 없어요.',
       );
     }
     // 수락과 협업 만들기는 한 트랜잭션이다. 식사권만 있는 오퍼는 낼 돈이 없어 결제 기한 없이 바로 FUNDED로 시작한다.
@@ -738,7 +758,11 @@ export class OffersService {
         `판본은 ${PROPOSAL_POLICY.maxVersions}개까지 낼 수 있어요.`,
       );
     }
-    const terms = buildTerms(input, defaultsOfVersion(latestVersionOf(row)));
+    const terms = buildTerms(
+      input,
+      defaultsOfVersion(latestVersionOf(row)),
+      this.openGate(),
+    );
     // 납품일: 보내지 않으면 앞 판본의 날짜를 이어 가고, null이면 결제 후 14일로 되돌린다. 새로 고른 날짜만 범위를 본다
     // (이어 가는 날짜가 그새 가까워졌으면 수락 때의 검사가 막는다).
     if (input.deliveryDueDate) {
@@ -755,13 +779,7 @@ export class OffersService {
         : null;
     // 조회수 수당이 켜진 판본은 크리에이터가 인스타그램을 연동해야 수락할 수 있다. 사장님의 판본은 크리에이터가 수락할 때 본다.
     if (party === 'CREATOR') {
-      const connected = (await this.instagram.getConnection(userId)) !== null;
-      if (needsInstagram(terms, connected)) {
-        throw new AppError(
-          'CONFLICT',
-          '인스타그램을 연동하면 수락할 수 있어요.',
-        );
-      }
+      await this.assertCreatorConnected(userId, terms);
     }
     const expiresAt = new Date(now.getTime() + responseDays(row.kind) * DAY_MS);
     // 판본과 같은 트랜잭션에서 방에 "판본 {n}을 보냈어요" 줄을 남긴다. 이름은 낸 쪽(가게 이름 또는 활동 이름)이다.
@@ -872,17 +890,14 @@ export class OffersService {
 
     // 새 오퍼: 비운 값은 가게의 모집 조건(판본 1)으로 채운다.
     const storeTerms = card.summary.defaultTerms;
-    const terms = buildTerms(input, storeTerms);
+    const terms = buildTerms(input, storeTerms, this.openGate());
     // 모집 조건(판본 1)에는 날짜가 없고, 이 제안(판본 2)만 날짜를 가질 수 있다.
     const deliveryDueDate = input.deliveryDueDate ?? null;
     if (deliveryDueDate) validateDeliveryDateForVersion(deliveryDueDate, now);
     const series = input.seriesId
       ? await this.creators.requireMySeries(userId, input.seriesId)
       : null;
-    const connected = (await this.instagram.getConnection(userId)) !== null;
-    if (needsInstagram(terms, connected)) {
-      throw new AppError('CONFLICT', '인스타그램을 연동하면 수락할 수 있어요.');
-    }
+    await this.assertCreatorConnected(userId, terms);
 
     const expiresAt = new Date(
       now.getTime() + responseDays('STANDARD') * DAY_MS,
@@ -1388,7 +1403,7 @@ export class OffersService {
       card,
       now,
       collaboration?.id ?? null,
-      (await this.instagram.getConnection(fresh.creatorId)) !== null,
+      await this.connectionsOf(fresh.creatorId),
     );
   }
 
@@ -1574,7 +1589,7 @@ export class OffersService {
     card: OfferCard,
     now: Date,
     collaborationId: string | null,
-    instagramConnected: boolean,
+    connected: CreatorConnections,
   ): ReceivedOfferModel {
     const view = viewForCreator(row, now);
     const terms = this.termsOf(row);
@@ -1598,8 +1613,58 @@ export class OffersService {
       canUndoDecline: canUndoDecline(row, now),
       // 수락할 수 있는 오퍼(기다리는 중)에만 알린다. 이미 처리된 오퍼에는 해당이 없다.
       needsInstagram:
-        view === 'WAITING' && needsInstagram(terms, instagramConnected),
+        view === 'WAITING' && needsInstagram(terms, connected.instagram),
+      requiredConnection:
+        view === 'WAITING'
+          ? requiredConnectionFor(terms, connected, this.gate.openPlatforms())
+          : null,
     };
+  }
+
+  // 게이트가 열어 둔 플랫폼. 보상 조건을 만드는 buildTerms·buildBidTerms가 닫힌 플랫폼의 조회수 수당을 막는 데 쓴다.
+  private openGate(): { openPlatforms: readonly string[] } {
+    return { openPlatforms: this.gate.openPlatforms() };
+  }
+
+  // 크리에이터의 연결 현황. 인스타그램은 옛 길(instagram_connections), 틱톡·스레드는 지금 읽을 수 있는(ACTIVE) 연결만이다.
+  private async connectionsOf(creatorId: string): Promise<CreatorConnections> {
+    const [instagram, active] = await Promise.all([
+      this.instagram.getConnection(creatorId),
+      this.snsConnections.activePlatforms(creatorId),
+    ]);
+    return { instagram: instagram !== null, active };
+  }
+
+  private async requiredConnectionOf(
+    creatorId: string,
+    terms: Parameters<typeof requiredConnectionFor>[0],
+  ): Promise<RequiredConnection | null> {
+    return requiredConnectionFor(
+      terms,
+      await this.connectionsOf(creatorId),
+      this.gate.openPlatforms(),
+    );
+  }
+
+  // 크리에이터가 낸 제안·판본은 연결이 있어야 수락할 수 있으므로 내는 순간에 막는다(수락 때 알게 되지 않게).
+  private async assertCreatorConnected(
+    creatorId: string,
+    terms: Parameters<typeof requiredConnectionFor>[0],
+  ): Promise<void> {
+    const required = await this.requiredConnectionOf(creatorId, terms);
+    if (!required) return;
+    throw new AppError(
+      'CONFLICT',
+      required === 'INSTAGRAM'
+        ? '인스타그램을 연동하면 수락할 수 있어요.'
+        : this.connectFirstMessage(required),
+    );
+  }
+
+  private connectFirstMessage(platform: 'TIKTOK' | 'THREADS'): string {
+    return platform === 'TIKTOK'
+      ? '틱톡 계정을 연결하면 수락할 수 있어요.'
+      : '스레드 계정을 연결하면 수락할 수 있어요.';
   }
 
   private async assertRole(

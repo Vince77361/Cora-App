@@ -68,6 +68,12 @@ void main() {
       // TODO
     });
 
+    // 이 오퍼를 수락하려면 연결해야 하는 계정. 기다리는 중(WAITING)이 아니면 null.
+    // RequiredConnection requiredConnection
+    test('to test the property `requiredConnection`', () async {
+      // TODO
+    });
+
     // 가장 새 판본의 응답 기한(ISO 8601). 이 시각이 지나면 만료된다. 입찰은 받은 때부터 2일, 보통 오퍼는 7일이다.
     // DateTime respondDueAt
     test('to test the property `respondDueAt`', () async {

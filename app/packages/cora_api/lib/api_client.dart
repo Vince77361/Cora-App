@@ -578,6 +578,8 @@ class ApiClient {
           return ReportReasonTypeTransformer().decode(value);
         case 'ReportTargetKind':
           return ReportTargetKindTypeTransformer().decode(value);
+        case 'RequiredConnection':
+          return RequiredConnectionTypeTransformer().decode(value);
         case 'RetroChip':
           return RetroChipTypeTransformer().decode(value);
         case 'RetrospectiveModel':

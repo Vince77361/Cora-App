@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Collaboration, Settlement } from '@prisma/client';
 import { CollaborationsRepository } from '../../collab/collaborations/collaborations.repository';
 import { Clock } from '../../core/common/clock';
+import { platformOfFormat } from '../../core/integrations/platform-metrics';
 import {
   ViewCountPort,
   ViewCountUnavailableError,
@@ -129,15 +130,14 @@ export class SettlementFinishService {
     settlement: Settlement,
   ): Promise<void> {
     if (settlement.usualReadAt) return;
-    if (
-      !hasViewPay(readTerms(collaboration.terms)) ||
-      settlement.finalViews === null
-    ) {
-      return;
-    }
-    const handle = collaboration.storeId
-      ? await this.stores.getInstagramHandle(collaboration.storeId)
-      : null;
+    const terms = readTerms(collaboration.terms);
+    if (!hasViewPay(terms) || settlement.finalViews === null) return;
+    // 평소 조회수는 가게 인스타그램 평균뿐이다. 다른 플랫폼 형식(틱톡·스레드 등)의 조회수를 그 평균과 비교하면
+    // 의미가 없으므로 읽지 않고 "읽은 것(값 없음)"으로 기록한다(2단계 설계 Ruling 5, 비교 상자는 null이면 숨는다).
+    const handle =
+      collaboration.storeId && platformOfFormat(terms.format) === 'INSTAGRAM'
+        ? await this.stores.getInstagramHandle(collaboration.storeId)
+        : null;
     let usualViews: number | null = null;
     if (handle) {
       try {

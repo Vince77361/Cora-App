@@ -27,6 +27,7 @@ class ProposalDetailModel {
     required this.needsInstagram,
     required this.offerId,
     required this.previous,
+    required this.requiredConnection,
     required this.seenAt,
     required this.seenByCounterpart,
     required this.status,
@@ -69,6 +70,9 @@ class ProposalDetailModel {
   /// 바로 앞 판본. 첫 판본이면 null.
   OfferVersionModel? previous;
 
+  /// 이 오퍼를 수락하려면 연결해야 하는 계정. 기다리는 중(WAITING)이 아니면 null.
+  RequiredConnection? requiredConnection;
+
   /// 받는 쪽이 최신 판본을 처음 본 시각(ISO 8601). seenByCounterpart가 false면 null.
   DateTime? seenAt;
 
@@ -98,6 +102,7 @@ class ProposalDetailModel {
           other.needsInstagram == needsInstagram &&
           other.offerId == offerId &&
           other.previous == previous &&
+          other.requiredConnection == requiredConnection &&
           other.seenAt == seenAt &&
           other.seenByCounterpart == seenByCounterpart &&
           other.status == status &&
@@ -120,6 +125,7 @@ class ProposalDetailModel {
       (needsInstagram.hashCode) +
       (offerId.hashCode) +
       (previous == null ? 0 : previous!.hashCode) +
+      (requiredConnection == null ? 0 : requiredConnection!.hashCode) +
       (seenAt == null ? 0 : seenAt!.hashCode) +
       (seenByCounterpart.hashCode) +
       (status.hashCode) +
@@ -127,7 +133,7 @@ class ProposalDetailModel {
 
   @override
   String toString() =>
-      'ProposalDetailModel[changed=$changed, collaborationId=$collaborationId, counterpart=$counterpart, endKind=$endKind, endReason=$endReason, expiresAt=$expiresAt, feeRate=$feeRate, group=$group, kind=$kind, latest=$latest, myParty=$myParty, needsInstagram=$needsInstagram, offerId=$offerId, previous=$previous, seenAt=$seenAt, seenByCounterpart=$seenByCounterpart, status=$status, store=$store]';
+      'ProposalDetailModel[changed=$changed, collaborationId=$collaborationId, counterpart=$counterpart, endKind=$endKind, endReason=$endReason, expiresAt=$expiresAt, feeRate=$feeRate, group=$group, kind=$kind, latest=$latest, myParty=$myParty, needsInstagram=$needsInstagram, offerId=$offerId, previous=$previous, requiredConnection=$requiredConnection, seenAt=$seenAt, seenByCounterpart=$seenByCounterpart, status=$status, store=$store]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -160,6 +166,11 @@ class ProposalDetailModel {
       json[r'previous'] = this.previous;
     } else {
       json[r'previous'] = null;
+    }
+    if (this.requiredConnection != null) {
+      json[r'requiredConnection'] = this.requiredConnection;
+    } else {
+      json[r'requiredConnection'] = null;
     }
     if (this.seenAt != null) {
       json[r'seenAt'] = this.seenAt!.toUtc().toIso8601String();
@@ -231,6 +242,8 @@ class ProposalDetailModel {
             'Required key "ProposalDetailModel[offerId]" has a null value in JSON.');
         assert(json.containsKey(r'previous'),
             'Required key "ProposalDetailModel[previous]" is missing from JSON.');
+        assert(json.containsKey(r'requiredConnection'),
+            'Required key "ProposalDetailModel[requiredConnection]" is missing from JSON.');
         assert(json.containsKey(r'seenAt'),
             'Required key "ProposalDetailModel[seenAt]" is missing from JSON.');
         assert(json.containsKey(r'seenByCounterpart'),
@@ -267,6 +280,8 @@ class ProposalDetailModel {
         needsInstagram: mapValueOfType<bool>(json, r'needsInstagram')!,
         offerId: mapValueOfType<String>(json, r'offerId')!,
         previous: OfferVersionModel.fromJson(json[r'previous']),
+        requiredConnection:
+            RequiredConnection.fromJson(json[r'requiredConnection']),
         seenAt: mapDateTime(json, r'seenAt', r''),
         seenByCounterpart: mapValueOfType<bool>(json, r'seenByCounterpart')!,
         status: OfferView.fromJson(json[r'status'])!,
@@ -341,6 +356,7 @@ class ProposalDetailModel {
     'needsInstagram',
     'offerId',
     'previous',
+    'requiredConnection',
     'seenAt',
     'seenByCounterpart',
     'status',

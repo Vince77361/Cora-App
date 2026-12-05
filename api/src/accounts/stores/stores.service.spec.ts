@@ -47,6 +47,7 @@ import type {
   StoreWithLinks,
   DefaultTermsData,
 } from './stores.repository';
+import { SnsPlatformGate } from '../../core/common/sns-platform-gate.service';
 import { StoresService } from './stores.service';
 
 const OWNER = '11111111-1111-4111-8111-111111111111';
@@ -625,6 +626,7 @@ describe('StoresService', () => {
       placeLinks,
       postRefs,
       clock,
+      SnsPlatformGate.of([]),
     );
   });
 
@@ -1772,6 +1774,24 @@ describe('StoresService', () => {
   describe('default terms', () => {
     beforeEach(async () => {
       await service.analyze(OWNER, LINKS);
+    });
+
+    it('rejects per-view default terms on a TikTok format while the platform is closed', async () => {
+      await expect(
+        service.setDefaultTerms(OWNER, {
+          format: 'TIKTOK_VIDEO',
+          reward: { perView: {} },
+        }),
+      ).rejects.toMatchObject({
+        code: 'VALIDATION_FAILED',
+        message: '아직 조회수 수당을 쓸 수 없는 형식이에요.',
+      });
+      // 조회수 수당이 없는 기본 조건은 닫힌 플랫폼이어도 저장된다.
+      const saved = await service.setDefaultTerms(OWNER, {
+        format: 'TIKTOK_VIDEO',
+        reward: { voucher: {} },
+      });
+      expect(saved.defaultTerms?.format).toBe('TIKTOK_VIDEO');
     });
 
     it('saves the default terms as three reward elements', async () => {

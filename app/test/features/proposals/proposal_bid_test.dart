@@ -118,6 +118,7 @@ api.ProposalDetailModel _detailModel(api.OfferKind kind) =>
       kind: kind,
       myParty: api.OfferParty.CREATOR,
       needsInstagram: false,
+      requiredConnection: null,
       offerId: 'o1',
       previous: null,
       seenAt: null,

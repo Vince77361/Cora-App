@@ -216,6 +216,7 @@ doc/ReportCreatedModel.md
 doc/ReportReason.md
 doc/ReportTargetKind.md
 doc/ReportsApi.md
+doc/RequiredConnection.md
 doc/RetroChip.md
 doc/RetrospectiveModel.md
 doc/RetrospectivesApi.md
@@ -532,6 +533,7 @@ lib/model/replace_featured_posts_dto.dart
 lib/model/report_created_model.dart
 lib/model/report_reason.dart
 lib/model/report_target_kind.dart
+lib/model/required_connection.dart
 lib/model/retro_chip.dart
 lib/model/retrospective_model.dart
 lib/model/reward_config_model.dart
@@ -818,6 +820,7 @@ test/report_created_model_test.dart
 test/report_reason_test.dart
 test/report_target_kind_test.dart
 test/reports_api_test.dart
+test/required_connection_test.dart
 test/retro_chip_test.dart
 test/retrospective_model_test.dart
 test/retrospectives_api_test.dart

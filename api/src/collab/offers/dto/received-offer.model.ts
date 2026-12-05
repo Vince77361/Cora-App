@@ -2,8 +2,8 @@ import { ApiProperty } from '@nestjs/swagger';
 import { OfferKind } from '@prisma/client';
 import { OfferTermsModel } from '../../../accounts/stores/dto/offer-terms.model';
 import { StoreSummaryModel } from '../../../accounts/stores/dto/store-public.model';
-import { OFFER_VIEWS } from '../offer-rules';
-import type { OfferView } from '../offer-rules';
+import { OFFER_VIEWS, REQUIRED_CONNECTIONS } from '../offer-rules';
+import type { OfferView, RequiredConnection } from '../offer-rules';
 
 // 크리에이터가 보는 받은 오퍼 한 장.
 export class ReceivedOfferModel {
@@ -86,4 +86,13 @@ export class ReceivedOfferModel {
       '릴스·카드뉴스의 조회수 보상을 받으려면 인스타그램 연동이 필요한데 아직 연동하지 않았으면 true. true인 오퍼는 수락할 수 없다. 기다리는 중(WAITING)이 아닌 오퍼는 항상 false.',
   })
   needsInstagram!: boolean;
+
+  @ApiProperty({
+    enum: REQUIRED_CONNECTIONS,
+    enumName: 'RequiredConnection',
+    nullable: true,
+    description:
+      '이 오퍼를 수락하려면 연결해야 하는 계정. 기다리는 중(WAITING)이 아니면 null.',
+  })
+  requiredConnection!: RequiredConnection | null;
 }

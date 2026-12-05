@@ -255,6 +255,7 @@ part 'model/replace_featured_posts_dto.dart';
 part 'model/report_created_model.dart';
 part 'model/report_reason.dart';
 part 'model/report_target_kind.dart';
+part 'model/required_connection.dart';
 part 'model/retro_chip.dart';
 part 'model/retrospective_model.dart';
 part 'model/reward_config_model.dart';

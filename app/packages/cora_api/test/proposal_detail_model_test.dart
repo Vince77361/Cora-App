@@ -94,6 +94,12 @@ void main() {
       // TODO
     });
 
+    // 이 오퍼를 수락하려면 연결해야 하는 계정. 기다리는 중(WAITING)이 아니면 null.
+    // RequiredConnection requiredConnection
+    test('to test the property `requiredConnection`', () async {
+      // TODO
+    });
+
     // 받는 쪽이 최신 판본을 처음 본 시각(ISO 8601). seenByCounterpart가 false면 null.
     // DateTime seenAt
     test('to test the property `seenAt`', () async {

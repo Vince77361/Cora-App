@@ -17,6 +17,7 @@ Name | Type | Description | Notes
 **myTurn** | **bool** | 크리에이터가 응답할 차례이면 true. 답을 기다리는 오퍼에만 해당한다. | 
 **needsInstagram** | **bool** | 릴스·카드뉴스의 조회수 보상을 받으려면 인스타그램 연동이 필요한데 아직 연동하지 않았으면 true. true인 오퍼는 수락할 수 없다. 기다리는 중(WAITING)이 아닌 오퍼는 항상 false. | 
 **receivedAt** | [**DateTime**](DateTime.md) | 도착한 시각(ISO 8601). | 
+**requiredConnection** | [**RequiredConnection**](RequiredConnection.md) | 이 오퍼를 수락하려면 연결해야 하는 계정. 기다리는 중(WAITING)이 아니면 null. | 
 **respondDueAt** | [**DateTime**](DateTime.md) | 가장 새 판본의 응답 기한(ISO 8601). 이 시각이 지나면 만료된다. 입찰은 받은 때부터 2일, 보통 오퍼는 7일이다. | 
 **store** | [**StoreSummaryModel**](StoreSummaryModel.md) |  | 
 **storeIntro** | **String** |  | 

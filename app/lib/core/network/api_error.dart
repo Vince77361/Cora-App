@@ -17,6 +17,7 @@ abstract final class ApiErrorCode {
   static const staleVersion = 'STALE_VERSION';
   static const rateLimited = 'RATE_LIMITED';
   static const internal = 'INTERNAL';
+  static const unavailable = 'UNAVAILABLE';
 
   /// 서버가 보낸 코드가 아니라 앱이 정한다: 응답을 받지 못한 연결 문제(끊김, 시간 초과).
   static const network = 'NETWORK';

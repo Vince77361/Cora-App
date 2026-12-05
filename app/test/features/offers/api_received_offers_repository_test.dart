@@ -117,6 +117,7 @@ void main() {
       kind: api.OfferKind.STANDARD,
       myTurn: true,
       needsInstagram: false,
+      requiredConnection: null,
       receivedAt: DateTime.utc(2026, 11, 20),
       respondDueAt: DateTime.utc(2026, 11, 27),
       store: api.StoreSummaryModel(

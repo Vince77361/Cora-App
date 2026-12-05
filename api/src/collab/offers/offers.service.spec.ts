@@ -27,6 +27,9 @@ import {
   OffersRepository,
 } from './offers.repository';
 import { OffersService } from './offers.service';
+import { SnsPlatformGate } from '../../core/common/sns-platform-gate.service';
+import type { ConnectPlatform } from '../../core/integrations/platform-metrics';
+import type { SnsConnectionsService } from '../../matching/sns-metrics';
 
 const OWNER = '11111111-1111-4111-8111-111111111111';
 const CREATOR = '22222222-2222-4222-8222-222222222222';
@@ -371,6 +374,7 @@ class FakeStores extends StoresService {
       null as never,
       null as never,
       null as never,
+      null as never,
     );
     this.store = store;
   }
@@ -505,6 +509,14 @@ class FakeInstagram extends InstagramService {
   }
 }
 
+// 지금 읽을 수 있는 틱톡·스레드 연결만 필요하다. 연결 관리는 sns-metrics spec이 확인한다.
+class FakeSnsConnections {
+  readonly active = new Set<ConnectPlatform>();
+  activePlatforms(): Promise<ReadonlySet<ConnectPlatform>> {
+    return Promise.resolve(new Set(this.active));
+  }
+}
+
 // 알림 서비스는 따로 시험한다. 여기서는 오퍼 서비스가 어떤 알림을 부르는지만 기록한다.
 class FakeNotifications extends NotificationsService {
   readonly sent: NotifyInput[] = [];
@@ -545,6 +557,7 @@ describe('OffersService', () => {
   let applications: FakeApplications;
   let push: FakeNotifications;
   let instagram: FakeInstagram;
+  let snsConnections: FakeSnsConnections;
   let creators: FakeCreators;
   let clock: FakeClock;
   let visibility: FakeVisibility;
@@ -565,6 +578,7 @@ describe('OffersService', () => {
     applications = new FakeApplications();
     push = new FakeNotifications();
     instagram = new FakeInstagram();
+    snsConnections = new FakeSnsConnections();
     creators = new FakeCreators();
     clock = new FakeClock(T0);
     jobs = new FakeJobScheduler(new JobHandlerRegistry());
@@ -586,6 +600,8 @@ describe('OffersService', () => {
       {
         onEnded: () => Promise.resolve(),
       } as unknown as CollaborationEndingsService,
+      snsConnections as unknown as SnsConnectionsService,
+      SnsPlatformGate.of(['TIKTOK', 'THREADS']),
     );
   });
 
@@ -832,7 +848,8 @@ describe('OffersService', () => {
 
     // 보낸 오퍼를 크리에이터가 받은 상태로 돌려준다. id의 식사권 오퍼는 먼저 취소해 열린 오퍼 중복을 피한다.
     async function sendAs(
-      format: 'REELS' | 'SHORTS' | 'CARD_NEWS',
+      format:
+        'REELS' | 'SHORTS' | 'CARD_NEWS' | 'TIKTOK_VIDEO' | 'THREADS_POST',
       reward: 'PER_VIEW' | 'VOUCHER',
     ) {
       users.role = 'STORE';
@@ -884,6 +901,57 @@ describe('OffersService', () => {
       await expect(service.accept(CREATOR, shorts, 1)).resolves.toMatchObject({
         view: 'ACCEPTED',
       });
+    });
+
+    it('blocks accepting a TikTok offer without a TikTok connection', async () => {
+      const tiktok = await sendAs('TIKTOK_VIDEO', 'PER_VIEW');
+      const [card] = await service.listReceived(CREATOR);
+      expect(card.requiredConnection).toBe('TIKTOK');
+      // needsInstagram은 인스타그램 형식만 가리킨다(응답 값은 지금 계산 그대로).
+      expect(card.needsInstagram).toBe(false);
+      await expect(service.accept(CREATOR, tiktok, 1)).rejects.toMatchObject({
+        code: 'CONFLICT',
+        message: '틱톡 계정을 연결하면 수락할 수 있어요.',
+      });
+      expect(collaborations.rows).toEqual([]);
+      expect(repo.rows.find((r) => r.id === tiktok)?.status).toBe('SENT');
+      // 인스타그램을 연결해도 틱톡 오퍼는 막힌 채다.
+      instagram.connected = true;
+      await expect(service.accept(CREATOR, tiktok, 1)).rejects.toMatchObject({
+        message: '틱톡 계정을 연결하면 수락할 수 있어요.',
+      });
+      snsConnections.active.add('TIKTOK');
+      const accepted = await service.accept(CREATOR, tiktok, 1);
+      expect(accepted).toMatchObject({
+        view: 'ACCEPTED',
+        requiredConnection: null,
+      });
+    });
+
+    it('blocks accepting a Threads offer that has no per-view pay without a Threads connection', async () => {
+      const threads = await sendAs('THREADS_POST', 'VOUCHER');
+      await expect(service.accept(CREATOR, threads, 1)).rejects.toMatchObject({
+        code: 'CONFLICT',
+        message: '스레드 계정을 연결하면 수락할 수 있어요.',
+      });
+    });
+
+    it('fills requiredConnection only for waiting offers', async () => {
+      const tiktok = await sendAs('TIKTOK_VIDEO', 'PER_VIEW');
+      const [waiting] = await service.listReceived(CREATOR);
+      expect(waiting.view).toBe('WAITING');
+      expect(waiting.requiredConnection).toBe('TIKTOK');
+
+      // 거절한 오퍼(30초 안에는 목록에 남는다)는 수락할 일이 없으므로 null이다.
+      await service.decline(CREATOR, tiktok, 'NO_REASON');
+      const [declined] = await service.listReceived(CREATOR);
+      expect(declined.view).toBe('DECLINED');
+      expect(declined.requiredConnection).toBeNull();
+    });
+
+    it('does not require a Threads connection for the Instagram offer flow', async () => {
+      const [card] = await service.listReceived(CREATOR);
+      expect(card.requiredConnection).toBeNull();
     });
 
     it('points the accepted notification at payment while the collaboration awaits payment', async () => {

@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { OfferEndReason, OfferKind } from '@prisma/client';
-import { OFFER_VIEWS } from '../offer-rules';
-import type { OfferView } from '../offer-rules';
+import { OFFER_VIEWS, REQUIRED_CONNECTIONS } from '../offer-rules';
+import type { OfferView, RequiredConnection } from '../offer-rules';
 import { END_KINDS, PROPOSAL_GROUPS } from '../proposal-rules';
 import type { EndKind, ProposalGroup } from '../proposal-rules';
 import { OFFER_PARTIES, OfferVersionModel } from './offer-version.model';
@@ -98,6 +98,15 @@ export class ProposalDetailModel {
       '답을 기다리는 제안이고 조회수 수당이 켜져 있는데 크리에이터가 인스타그램을 연동하지 않았으면 true.',
   })
   needsInstagram!: boolean;
+
+  @ApiProperty({
+    enum: REQUIRED_CONNECTIONS,
+    enumName: 'RequiredConnection',
+    nullable: true,
+    description:
+      '이 오퍼를 수락하려면 연결해야 하는 계정. 기다리는 중(WAITING)이 아니면 null.',
+  })
+  requiredConnection!: RequiredConnection | null;
 
   @ApiProperty({ format: 'date-time', description: '응답 기한(ISO 8601).' })
   expiresAt!: Date;

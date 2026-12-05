@@ -4,6 +4,7 @@ import { CollaborationsModule } from '../collaborations/collaborations.module';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { CreatorsModule } from '../../accounts/creators/creators.module';
 import { InstagramModule } from '../../matching/instagram/instagram.module';
+import { SnsMetricsModule } from '../../matching/sns-metrics';
 import { JobHandlerRegistry } from '../../core/jobs/job-handler-registry';
 import { JobsModule } from '../../core/jobs/jobs.module';
 import { KeepModule } from '../keep/keep.module';
@@ -33,6 +34,8 @@ import { ProposalsService } from './proposals.service';
     CollaborationsModule,
     ConversationsModule,
     InstagramModule,
+    // 틱톡·스레드 수락 조건이 연결 현황을 읽는다(barrel로만 가져온다).
+    SnsMetricsModule,
     VisibilityModule,
   ],
   // OffersController가 먼저다: offers/sent·offers/received가 offers/:id보다 앞서 등록돼야 한다.

@@ -1,14 +1,17 @@
-import { Collaboration } from '@prisma/client';
+import { Collaboration, ContentFormat, Prisma } from '@prisma/client';
 import { CollaborationPatch } from '../../collab/collaborations/collaborations.repository';
 import { Clock } from '../../core/common/clock';
 import { AppError } from '../../core/common/errors/app-error';
+import { SnsPlatformGate } from '../../core/common/sns-platform-gate.service';
 import { PostRef } from '../../core/integrations/platform-metrics';
-import { OwnershipResult } from '../../matching/sns-metrics';
+import {
+  OwnershipResult,
+  SnsReadFailedError,
+} from '../../matching/sns-metrics';
 import { SubmissionsService } from './submissions.service';
 
-// 1단계에서는 isAcceptedLink가 틱톡·스레드 주소를 받지 않아(형식 선택지가 없다) 소유 확인 분기에 닿을 수 없다.
-// 분기 자체를 시험하려고 링크 형식 검사만 통과시킨다. 형식 검사는 link-rules.spec.ts가 따로 본다.
-jest.mock('./link-rules', () => ({ isAcceptedLink: () => true }));
+// 링크 형식 검사(isAcceptedLink)는 모의하지 않는다: 새 형식(틱톡·스레드)의 판정도 실제 규칙으로 지나가야
+// 형식과 주소가 어긋난 시험이 여기서 걸린다. 그래서 시험마다 주소에 맞는 형식을 협업의 조건에 넣는다.
 
 const COLLAB = '44444444-4444-4444-8444-444444444444';
 const CREATOR = '22222222-2222-4222-8222-222222222222';
@@ -17,7 +20,8 @@ const INSTAGRAM_URL = 'https://www.instagram.com/reel/C8abc123/?views=4320';
 const TIKTOK_URL = 'https://www.tiktok.com/@haru/video/7123456789';
 const THREADS_URL = 'https://www.threads.com/@haru/post/CzAbC123';
 const NAVER_URL = 'https://blog.naver.com/haru/223456789012';
-const UNPARSEABLE_URL = 'https://example.com/anything';
+// 형식 검사는 통과하지만 parseSnsPostUrl이 해석하지 못하는 주소(쇼츠).
+const UNPARSEABLE_URL = 'https://www.youtube.com/shorts/abc123';
 
 class FixedClock extends Clock {
   now(): Date {
@@ -32,7 +36,11 @@ interface Advance {
   patch: CollaborationPatch;
 }
 
-function build(kind: 'STORE_OFFER' | 'BRAND_CONTRACT' = 'STORE_OFFER') {
+function build(
+  kind: 'STORE_OFFER' | 'BRAND_CONTRACT' = 'STORE_OFFER',
+  format: ContentFormat = 'REELS',
+  open: string[] = ['TIKTOK', 'THREADS'],
+) {
   const advances: Advance[] = [];
   const isOwnedByCalls: Array<{ url: string; handle: string | null }> = [];
   const verifyOwnedCalls: Array<{ creatorId: string; ref: PostRef }> = [];
@@ -40,9 +48,19 @@ function build(kind: 'STORE_OFFER' | 'BRAND_CONTRACT' = 'STORE_OFFER') {
   const state = {
     owned: true,
     ownership: 'owned' as OwnershipResult,
+    verifyError: null as Error | null,
     connected: true,
     failSchedule: false,
+    // 같은 게시물을 이미 쓴 다른 협업(없으면 null).
+    otherUse: null as { id: string } | null,
+    // advance가 던질 오류(동시 제출이 부분 유일 인덱스에 진 경우).
+    advanceError: null as Error | null,
   };
+  const reuseLookups: Array<{
+    platform: string;
+    postKey: string;
+    exceptId: string;
+  }> = [];
   const target = {
     id: COLLAB,
     kind,
@@ -51,7 +69,7 @@ function build(kind: 'STORE_OFFER' | 'BRAND_CONTRACT' = 'STORE_OFFER') {
     commissionerId: '55555555-5555-4555-8555-555555555555',
     settlementMethod: 'PER_VIEW',
     submitDueAt: new Date(NOW.getTime() + 24 * 60 * 60 * 1000),
-    terms: { format: 'REELS', pieces: 1 },
+    terms: { format, pieces: 1 },
   } as unknown as Collaboration;
 
   const collaborations = {
@@ -62,8 +80,17 @@ function build(kind: 'STORE_OFFER' | 'BRAND_CONTRACT' = 'STORE_OFFER') {
       to: string,
       patch: CollaborationPatch = {},
     ) => {
+      if (state.advanceError) return Promise.reject(state.advanceError);
       advances.push({ id, from, to, patch });
       return Promise.resolve(true);
+    },
+    findOtherByPostKey: (
+      platform: string,
+      postKey: string,
+      exceptId: string,
+    ) => {
+      reuseLookups.push({ platform, postKey, exceptId });
+      return Promise.resolve(state.otherUse);
     },
     transaction: <T>(run: (tx: never) => Promise<T>) => run({} as never),
   };
@@ -80,6 +107,7 @@ function build(kind: 'STORE_OFFER' | 'BRAND_CONTRACT' = 'STORE_OFFER') {
   const snsMetrics = {
     verifyOwned: (creatorId: string, ref: PostRef) => {
       verifyOwnedCalls.push({ creatorId, ref });
+      if (state.verifyError) return Promise.reject(state.verifyError);
       return Promise.resolve(state.ownership);
     },
   };
@@ -108,9 +136,11 @@ function build(kind: 'STORE_OFFER' | 'BRAND_CONTRACT' = 'STORE_OFFER') {
       requestsOnSubmit: () => false,
       removeOnUndo: () => Promise.resolve(),
     } as never,
+    SnsPlatformGate.of(open),
   );
   return {
     service,
+    reuseLookups,
     advances,
     isOwnedByCalls,
     verifyOwnedCalls,
@@ -150,7 +180,10 @@ describe('SubmissionsService.submit records the post and picks the ownership pat
   });
 
   it('verifies ownership through SnsMetricsService for a TikTok link', async () => {
-    const { service, advances, isOwnedByCalls, verifyOwnedCalls } = build();
+    const { service, advances, isOwnedByCalls, verifyOwnedCalls } = build(
+      'STORE_OFFER',
+      'TIKTOK_VIDEO',
+    );
 
     await service.submit(CREATOR, COLLAB, TIKTOK_URL);
 
@@ -167,24 +200,173 @@ describe('SubmissionsService.submit records the post and picks the ownership pat
     });
   });
 
-  it.each<OwnershipResult>(['no-connection', 'not-owned'])(
-    'rejects a Threads link with 409 when ownership is %s',
-    async (ownership) => {
-      const { service, advances, state } = build();
-      state.ownership = ownership;
+  it('rejects a Threads link with the existing conflict when the account is not the owner', async () => {
+    const { service, advances, state } = build('STORE_OFFER', 'THREADS_POST');
+    state.ownership = 'not-owned';
 
-      const error = await conflictOf(
-        service.submit(CREATOR, COLLAB, THREADS_URL),
+    const error = await conflictOf(
+      service.submit(CREATOR, COLLAB, THREADS_URL),
+    );
+
+    expect(error.code).toBe('CONFLICT');
+    expect(error.message).toBe('내 계정의 게시물만 제출할 수 있어요.');
+    expect(advances).toEqual([]);
+  });
+
+  it.each<[ContentFormat, string, string]>([
+    ['TIKTOK_VIDEO', TIKTOK_URL, '틱톡 계정을 먼저 연결해 주세요.'],
+    ['THREADS_POST', THREADS_URL, '스레드 계정을 먼저 연결해 주세요.'],
+  ])(
+    'maps no-connection to a connect-first conflict for %s',
+    async (format, url, message) => {
+      const { service, advances, state, reuseLookups } = build(
+        'STORE_OFFER',
+        format,
       );
+      state.ownership = 'no-connection';
+
+      const error = await conflictOf(service.submit(CREATOR, COLLAB, url));
 
       expect(error.code).toBe('CONFLICT');
-      expect(error.message).toBe('내 계정의 게시물만 제출할 수 있어요.');
+      expect(error.message).toBe(message);
+      expect(advances).toEqual([]);
+      expect(reuseLookups).toEqual([]);
+    },
+  );
+
+  it.each<[ContentFormat, string, string]>([
+    ['TIKTOK_VIDEO', TIKTOK_URL, '틱톡 계정을 다시 연결해 주세요.'],
+    ['THREADS_POST', THREADS_URL, '스레드 계정을 다시 연결해 주세요.'],
+  ])(
+    'maps needs-reconnect to a reconnect conflict for %s',
+    async (format, url, message) => {
+      const { service, advances, state } = build('STORE_OFFER', format);
+      state.ownership = 'needs-reconnect';
+
+      const error = await conflictOf(service.submit(CREATOR, COLLAB, url));
+
+      expect(error.code).toBe('CONFLICT');
+      expect(error.message).toBe(message);
       expect(advances).toEqual([]);
     },
   );
 
+  it('maps SnsReadFailedError to 503 UNAVAILABLE', async () => {
+    const { service, advances, state } = build('STORE_OFFER', 'TIKTOK_VIDEO');
+    state.verifyError = new SnsReadFailedError('RATE_LIMITED');
+
+    const error = await conflictOf(service.submit(CREATOR, COLLAB, TIKTOK_URL));
+
+    expect(error.code).toBe('UNAVAILABLE');
+    expect(error.message).toBe(
+      '지금은 게시물을 확인할 수 없어요. 잠시 뒤 다시 시도해 주세요.',
+    );
+    expect(advances).toEqual([]);
+  });
+
+  it('lets an unexpected error from the ownership check through untouched', async () => {
+    const { service, state } = build('STORE_OFFER', 'TIKTOK_VIDEO');
+    state.verifyError = new Error('db down');
+
+    await expect(service.submit(CREATOR, COLLAB, TIKTOK_URL)).rejects.toThrow(
+      'db down',
+    );
+  });
+
+  it('skips the ownership check while the platform is closed', async () => {
+    const { service, advances, isOwnedByCalls, verifyOwnedCalls } = build(
+      'STORE_OFFER',
+      'TIKTOK_VIDEO',
+      ['THREADS'],
+    );
+
+    await service.submit(CREATOR, COLLAB, TIKTOK_URL);
+
+    // 닫힌 플랫폼은 쇼츠처럼 소유 확인 없이 받는다(설계 Ruling 3).
+    expect(verifyOwnedCalls).toEqual([]);
+    expect(isOwnedByCalls).toEqual([]);
+    expect(advances[0].patch).toMatchObject({
+      platform: 'TIKTOK',
+      postKey: '7123456789',
+    });
+  });
+
+  it('rejects a TikTok post already used by another collaboration', async () => {
+    const { service, advances, state, reuseLookups } = build(
+      'STORE_OFFER',
+      'TIKTOK_VIDEO',
+    );
+    state.otherUse = { id: '99999999-9999-4999-8999-999999999999' };
+
+    const error = await conflictOf(service.submit(CREATOR, COLLAB, TIKTOK_URL));
+
+    expect(error.code).toBe('CONFLICT');
+    expect(error.message).toBe('이미 다른 협업에 쓰인 게시물이에요.');
+    expect(reuseLookups).toEqual([
+      { platform: 'TIKTOK', postKey: '7123456789', exceptId: COLLAB },
+    ]);
+    expect(advances).toEqual([]);
+  });
+
+  it('checks reuse for Threads and not for Instagram', async () => {
+    const threads = build('STORE_OFFER', 'THREADS_POST');
+    await threads.service.submit(CREATOR, COLLAB, THREADS_URL);
+    expect(threads.reuseLookups).toHaveLength(1);
+    expect(threads.reuseLookups[0].platform).toBe('THREADS');
+
+    // 인스타그램은 옛 길 그대로다(재사용 금지 대상이 아니다).
+    const instagram = build();
+    await instagram.service.submit(CREATOR, COLLAB, INSTAGRAM_URL);
+    expect(instagram.reuseLookups).toEqual([]);
+  });
+
+  it('maps a unique violation on the post key to the same conflict', async () => {
+    const { service, state } = build('STORE_OFFER', 'TIKTOK_VIDEO');
+    // 부분 유일 인덱스의 위반은 열 이름 배열(1단계 db-spec이 고정한 모양)로 온다.
+    state.advanceError = new Prisma.PrismaClientKnownRequestError('unique', {
+      code: 'P2002',
+      clientVersion: 'test',
+      meta: { target: ['platform', 'post_key'] },
+    });
+
+    const error = await conflictOf(service.submit(CREATOR, COLLAB, TIKTOK_URL));
+
+    expect(error.message).toBe('이미 다른 협업에 쓰인 게시물이에요.');
+  });
+
+  it('also recognises the unique violation by the index name', async () => {
+    const { service, state } = build('STORE_OFFER', 'THREADS_POST');
+    state.advanceError = new Prisma.PrismaClientKnownRequestError('unique', {
+      code: 'P2002',
+      clientVersion: 'test',
+      meta: { target: 'collaborations_sns_post_key' },
+    });
+
+    const error = await conflictOf(
+      service.submit(CREATOR, COLLAB, THREADS_URL),
+    );
+
+    expect(error.message).toBe('이미 다른 협업에 쓰인 게시물이에요.');
+  });
+
+  it('does not turn an unrelated unique violation into the reuse conflict', async () => {
+    const { service, state } = build('STORE_OFFER', 'TIKTOK_VIDEO');
+    state.advanceError = new Prisma.PrismaClientKnownRequestError('unique', {
+      code: 'P2002',
+      clientVersion: 'test',
+      meta: { target: ['offer_id'] },
+    });
+
+    await expect(service.submit(CREATOR, COLLAB, TIKTOK_URL)).rejects.toBe(
+      state.advanceError,
+    );
+  });
+
   it('does not ask the SNS service about a Naver blog link and uses the legacy check', async () => {
-    const { service, advances, isOwnedByCalls, verifyOwnedCalls } = build();
+    const { service, advances, isOwnedByCalls, verifyOwnedCalls } = build(
+      'STORE_OFFER',
+      'BLOG',
+    );
 
     await service.submit(CREATOR, COLLAB, NAVER_URL);
 
@@ -197,7 +379,10 @@ describe('SubmissionsService.submit records the post and picks the ownership pat
   });
 
   it('still submits with null platform and postKey when the link cannot be parsed', async () => {
-    const { service, advances, isOwnedByCalls } = build();
+    const { service, advances, isOwnedByCalls } = build(
+      'STORE_OFFER',
+      'SHORTS',
+    );
 
     await service.submit(CREATOR, COLLAB, UNPARSEABLE_URL);
 
@@ -243,7 +428,7 @@ describe('SubmissionsService.submit on a brand contract', () => {
 
 describe('SubmissionsService.submit undo', () => {
   it('clears platform and postKey together with the link when scheduling fails after the post was recorded', async () => {
-    const { service, advances, state } = build();
+    const { service, advances, state } = build('STORE_OFFER', 'TIKTOK_VIDEO');
     state.failSchedule = true;
 
     await expect(service.submit(CREATOR, COLLAB, TIKTOK_URL)).rejects.toThrow(

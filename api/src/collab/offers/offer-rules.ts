@@ -71,6 +71,10 @@ export function needsInstagram(
   return terms.perViewCap !== null;
 }
 
+// 응답의 requiredConnection 값. 앱이 "연결하러 가기"를 어느 플랫폼으로 보낼지 정한다.
+export const REQUIRED_CONNECTIONS = ['INSTAGRAM', 'TIKTOK', 'THREADS'] as const;
+export type RequiredConnection = (typeof REQUIRED_CONNECTIONS)[number];
+
 // 오퍼를 수락하려면 어느 연결이 필요한가(2단계 설계 Ruling 3·4). 없으면 null이다.
 // - 인스타그램: 지금 규칙 그대로(needsInstagram, 조회수 수당이 있을 때만).
 // - 틱톡·스레드: 그 플랫폼이 열려 있으면 보상 종류와 상관없이 연결이 있어야 한다(제출 때 소유 확인을 하므로).
@@ -79,7 +83,7 @@ export function requiredConnectionFor(
   terms: { format: ContentFormat; perViewCap: number | null },
   connected: { instagram: boolean; active: ReadonlySet<ConnectPlatform> },
   openPlatforms: readonly string[],
-): 'INSTAGRAM' | 'TIKTOK' | 'THREADS' | null {
+): RequiredConnection | null {
   const platform = platformOfFormat(terms.format);
   if (platform === 'INSTAGRAM') {
     return needsInstagram(terms, connected.instagram) ? 'INSTAGRAM' : null;

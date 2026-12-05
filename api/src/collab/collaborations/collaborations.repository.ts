@@ -245,6 +245,19 @@ export class CollaborationsRepository {
     });
   }
 
+  // 같은 게시물(플랫폼과 postKey)을 이미 쓴 다른 협업. 틱톡·스레드의 재사용 금지가 쓴다(2단계 설계 Ruling 7).
+  // 끝나거나 취소된 협업도 센다(소프트 삭제만 제외): 부분 유일 인덱스(collaborations_sns_post_key)와 같은 범위다.
+  findOtherByPostKey(
+    platform: SnsPlatform,
+    postKey: string,
+    exceptId: string,
+  ): Promise<{ id: string } | null> {
+    return this.prisma.collaboration.findFirst({
+      where: { platform, postKey, deletedAt: null, id: { not: exceptId } },
+      select: { id: true },
+    });
+  }
+
   findByOfferId(
     offerId: string,
     tx?: Prisma.TransactionClient,
@@ -488,4 +501,24 @@ export class CollaborationsRepository {
       select: { kind: true, stage: true },
     });
   }
+}
+
+// 게시물 재사용 금지 인덱스(collaborations_sns_post_key)에 진 동시 제출인가. 부분 인덱스의 P2002는
+// meta.target에 열 이름 배열(platform, post_key) 또는 인덱스 이름이 온다(1단계 db-spec이 고정). 어느 쪽이든 알아본다.
+export function isPostKeyTaken(error: unknown): boolean {
+  if (
+    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+    error.code !== 'P2002'
+  ) {
+    return false;
+  }
+  const target = error.meta?.target;
+  const text = Array.isArray(target)
+    ? target.join(',')
+    : typeof target === 'string'
+      ? target
+      : '';
+  return (
+    text.includes('collaborations_sns_post_key') || text.includes('post_key')
+  );
 }

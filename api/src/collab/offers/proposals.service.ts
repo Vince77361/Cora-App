@@ -6,12 +6,19 @@ import { Clock } from '../../core/common/clock';
 import { AppError } from '../../core/common/errors/app-error';
 import { CreatorsService } from '../../accounts/creators/creators.service';
 import { InstagramService } from '../../matching/instagram/instagram.service';
+import { SnsConnectionsService } from '../../matching/sns-metrics';
+import { SnsPlatformGate } from '../../core/common/sns-platform-gate.service';
 import { StoresService } from '../../accounts/stores/stores.service';
 import { UsersService } from '../../accounts/users/users.service';
 import { ProposalDetailModel } from './dto/proposal-detail.model';
 import { ProposalRowModel } from './dto/proposal-row.model';
 import { ProposalTab } from './dto/proposals-query.dto';
-import { needsInstagram, viewForCreator, viewForStore } from './offer-rules';
+import {
+  needsInstagram,
+  requiredConnectionFor,
+  viewForCreator,
+  viewForStore,
+} from './offer-rules';
 import {
   latestVersionOf,
   OfferRow,
@@ -49,6 +56,8 @@ export class ProposalsService {
     private readonly instagram: InstagramService,
     private readonly config: ConfigService,
     private readonly clock: Clock,
+    private readonly snsConnections: SnsConnectionsService,
+    private readonly gate: SnsPlatformGate,
   ) {}
 
   // 사장님은 내 가게의 오퍼, 크리에이터는 내가 받은·보낸 오퍼. 기한이 지난 오퍼는 목록에 올리기 전에 만료로 저장한다.
@@ -130,6 +139,8 @@ export class ProposalsService {
       party === 'STORE' ? viewForStore(row, now) : viewForCreator(row, now);
     const connected =
       (await this.instagram.getConnection(row.creatorId)) !== null;
+    // 틱톡·스레드는 지금 읽을 수 있는(ACTIVE) 연결만 연결로 본다(설계 B3).
+    const active = await this.snsConnections.activePlatforms(row.creatorId);
     const collaboration = await this.collaborations.findByOfferId(row.id);
 
     let counterpart: ProposalDetailModel['counterpart'];
@@ -167,6 +178,14 @@ export class ProposalsService {
       needsInstagram:
         status === 'WAITING' &&
         needsInstagram(termsOfVersion(latest), connected),
+      requiredConnection:
+        status === 'WAITING'
+          ? requiredConnectionFor(
+              termsOfVersion(latest),
+              { instagram: connected, active },
+              this.gate.openPlatforms(),
+            )
+          : null,
       expiresAt: row.expiresAt,
       endKind: group === 'ENDED' ? endKind(row, now) : null,
       endReason: group === 'ENDED' ? endReasonSeenBy(row, party) : null,

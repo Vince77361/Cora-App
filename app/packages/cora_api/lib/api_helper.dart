@@ -235,6 +235,9 @@ String parameterToString(dynamic value) {
   if (value is ReportTargetKind) {
     return ReportTargetKindTypeTransformer().encode(value).toString();
   }
+  if (value is RequiredConnection) {
+    return RequiredConnectionTypeTransformer().encode(value).toString();
+  }
   if (value is RetroChip) {
     return RetroChipTypeTransformer().encode(value).toString();
   }

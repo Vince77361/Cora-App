@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { SourceLinkKind, Store, StoreOnboardingStep } from '@prisma/client';
 import { Clock } from '../../core/common/clock';
+import { SnsPlatformGate } from '../../core/common/sns-platform-gate.service';
 import { phoneDigits } from '../../core/common/phone-digits';
 import { STORE_PAGE_POLICY } from '../../core/common/collaboration-policy';
 import { RATE_LIMITED_MESSAGE } from '../../core/common/errors/all-exceptions.filter';
@@ -126,6 +127,7 @@ export class StoresService {
     private readonly placeLinks: PlaceLinksService,
     private readonly postRefs: PostPlaceRefPort,
     private readonly clock: Clock,
+    private readonly snsGate: SnsPlatformGate,
   ) {
     // 찾기와 만들기(다시 찾는다)는 각각 분당 10회로 따로 센다. 찾기를 한도까지 써도 고른 뒤 만들기는 막히지 않게 하려는 것이다.
     this.searchLimit = new SlidingWindowLimit(
@@ -481,7 +483,14 @@ export class StoresService {
   ): Promise<MyStoreModel> {
     await this.assertStoreRole(userId);
     const store = await this.requireMine(userId);
-    const terms = buildTerms(input);
+    // 연결해 조회수를 읽을 수 없는(게이트가 닫힌) 플랫폼의 기본 조건에는 조회수 수당을 넣을 수 없다.
+    const terms = buildTerms(
+      input,
+      {},
+      {
+        openPlatforms: this.snsGate.openPlatforms(),
+      },
+    );
     return this.toMyStore(
       await this.stores.setDefaultTerms(store.id, {
         format: terms.format,

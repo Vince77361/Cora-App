@@ -177,6 +177,7 @@ void main() {
           kind: kind,
           myTurn: true,
           needsInstagram: false,
+          requiredConnection: null,
           receivedAt: DateTime.utc(2026, 12, 1, 9),
           respondDueAt: due,
           store: api.StoreSummaryModel(

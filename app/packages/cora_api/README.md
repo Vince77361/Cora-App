@@ -379,6 +379,7 @@ Class | Method | HTTP request | Description
  - [ReportCreatedModel](doc//ReportCreatedModel.md)
  - [ReportReason](doc//ReportReason.md)
  - [ReportTargetKind](doc//ReportTargetKind.md)
+ - [RequiredConnection](doc//RequiredConnection.md)
  - [RetroChip](doc//RetroChip.md)
  - [RetrospectiveModel](doc//RetrospectiveModel.md)
  - [RewardConfigModel](doc//RewardConfigModel.md)
