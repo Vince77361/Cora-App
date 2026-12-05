@@ -377,6 +377,18 @@ export class SnsConnectionsService {
     }
   }
 
+  // 강제 갱신 뒤에도 플랫폼이 토큰을 거절하면 사용자가 다시 연결해야 한다(설계 Ruling 14). 상태를 바꿔 두면 다음 읽기와
+  // 제출이 "다시 연결"으로 바로 안내된다. 기록이 실패해도 호출한 쪽의 결과는 그대로라 삼키고 종류만 남긴다.
+  async markNeedsReconnect(id: string): Promise<void> {
+    try {
+      await this.store.markStatus(id, 'NEEDS_RECONNECT', 'TOKEN_EXPIRED');
+    } catch (error) {
+      this.logger.warn(
+        `재연결 표시에 실패했어요. connection=${id} kind=${kindOf(error)}`,
+      );
+    }
+  }
+
   // 플랫폼이 보내는 해제·삭제 통지. 서명이 틀리면 ok false(컨트롤러가 401로 바꾼다).
   // 계정이 없어도 같은 ok를 돌려, 어떤 계정이 연결돼 있는지 알려 주지 않는다(설계 Ruling 17).
   async handleCallback(

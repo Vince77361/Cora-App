@@ -1086,6 +1086,36 @@ describe('SnsConnectionsService', () => {
     });
   });
 
+  describe('markNeedsReconnect', () => {
+    it('marks the connection NEEDS_RECONNECT with the TOKEN_EXPIRED code', async () => {
+      const ctx = setup();
+      const row = ctx.store.seed({ creatorId: A, platform: 'TIKTOK' });
+      await ctx.service.markNeedsReconnect(row.id);
+      expect(ctx.store.get(row.id)).toMatchObject({
+        status: 'NEEDS_RECONNECT',
+        lastErrorCode: 'TOKEN_EXPIRED',
+      });
+    });
+
+    it('swallows a write failure and logs only the kind', async () => {
+      const store = new FakeSnsConnectionsStore();
+      store.markStatus = () => Promise.reject(new Error('db down'));
+      const ctx = setup({ store });
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        await expect(
+          ctx.service.markNeedsReconnect('x'),
+        ).resolves.toBeUndefined();
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(String(warn.mock.calls[0][0])).not.toContain('db down');
+      } finally {
+        warn.mockRestore();
+      }
+    });
+  });
+
   describe('callbacks', () => {
     it('revokes the connection on a verified deauthorize callback', async () => {
       const ctx = setup();

@@ -47,7 +47,7 @@ const REF: PostRef = {
 
 // 손으로 쓴 포트. 받은 연결(복호화된 토큰 포함)을 기록하고, 시험이 정한 대로 답하거나 던진다.
 class ScriptedMetricsPort extends PlatformMetricsPort {
-  ownership: boolean | (() => never) = true;
+  ownership: boolean | (() => boolean) = true;
   metrics: PostMetrics | (() => PostMetrics) = {
     views: 1234,
     viewsMetricName: 'view_count',
@@ -112,6 +112,11 @@ class StubConnections {
   }
   recordError(id: string, code: string) {
     this.errors.push({ id, code });
+    return Promise.resolve();
+  }
+  marked: string[] = [];
+  markNeedsReconnect(id: string) {
+    this.marked.push(id);
     return Promise.resolve();
   }
 }
@@ -277,22 +282,29 @@ describe('SnsMetricsService.verifyOwned', () => {
     await expect(service.verifyOwned(CREATOR, REF)).resolves.toBe('not-owned');
   });
 
-  it('treats a connection whose token the platform rejects as no-connection', async () => {
-    const { service, port, connect } = setup();
-    connect();
+  // 수정 1회차에서 일부러 바꾼 시험: 플랫폼이 토큰을 거절해도 연결은 있으므로 "연결 없음"이 아니라 "다시 연결"이다.
+  it('treats a connection whose token the platform keeps rejecting as needs-reconnect', async () => {
+    const { service, port, connect, stub } = setup();
+    const row = connect();
     port.ownership = () => {
       throw new SnsTokenExpiredError();
     };
     await expect(service.verifyOwned(CREATOR, REF)).resolves.toBe(
-      'no-connection',
+      'needs-reconnect',
     );
+    expect(stub.ensureCalls).toEqual([
+      { id: row.id, force: false },
+      { id: row.id, force: true },
+    ]);
+    expect(stub.marked).toEqual([row.id]);
   });
 
-  it('treats a connection whose access token already expired as no-connection without calling the platform', async () => {
+  // 수정 1회차에서 일부러 바꾼 시험: 갱신 뒤에도 만료인 연결은 "다시 연결"이다.
+  it('treats a connection whose access token already expired as needs-reconnect without calling the platform', async () => {
     const { service, port, connect } = setup();
     connect({ accessExpiresAt: new Date(NOW.getTime() - 1) });
     await expect(service.verifyOwned(CREATOR, REF)).resolves.toBe(
-      'no-connection',
+      'needs-reconnect',
     );
     expect(port.ownershipCalls).toHaveLength(0);
   });
@@ -301,7 +313,7 @@ describe('SnsMetricsService.verifyOwned', () => {
     const a = setup();
     a.connect({ accessExpiresAt: new Date(NOW.getTime()) });
     await expect(a.service.verifyOwned(CREATOR, REF)).resolves.toBe(
-      'no-connection',
+      'needs-reconnect',
     );
     const b = setup();
     b.connect({ accessExpiresAt: new Date(NOW.getTime() + 1) });
@@ -931,8 +943,8 @@ describe('SnsMetricsService with token refresh and read records', () => {
   });
 
   it('returns TOKEN_EXPIRED after one retry when the platform still rejects the refreshed token', async () => {
-    const { service, port, connect, seed } = setupLive();
-    seed();
+    const { service, port, connect, seed, store } = setupLive();
+    const row = seed();
     port.metrics = () => {
       throw new SnsTokenExpiredError();
     };
@@ -942,6 +954,9 @@ describe('SnsMetricsService with token refresh and read records', () => {
     // 더 돌지 않는다: 강제 갱신 한 번, 읽기 두 번.
     expect(connect.refreshCount).toBe(1);
     expect(port.readCalls).toHaveLength(2);
+    // 갱신한 토큰도 거절이면 다시 연결해야 한다(설계 Ruling 14).
+    expect(store.get(row.id).status).toBe('NEEDS_RECONNECT');
+    expect(store.get(row.id).lastErrorCode).toBe('TOKEN_EXPIRED');
   });
 
   it('returns TOKEN_EXPIRED and leaves NEEDS_RECONNECT when refresh is rejected', async () => {
@@ -1078,6 +1093,52 @@ describe('SnsMetricsService with token refresh and read records', () => {
         'needs-reconnect',
       );
       expect(port.ownershipCalls).toHaveLength(0);
+      expect(store.get(row.id).status).toBe('NEEDS_RECONNECT');
+    });
+
+    it('verifyOwned returns needs-reconnect when the platform keeps rejecting the token after a forced refresh', async () => {
+      const { service, port, connect, seed, store } = setupLive();
+      const row = seed();
+      port.ownership = () => {
+        throw new SnsTokenExpiredError();
+      };
+      await expect(service.verifyOwned(CREATOR, REF)).resolves.toBe(
+        'needs-reconnect',
+      );
+      expect(connect.refreshCount).toBe(1);
+      expect(port.ownershipCalls).toHaveLength(2);
+      expect(store.get(row.id).status).toBe('NEEDS_RECONNECT');
+      expect(store.get(row.id).lastErrorCode).toBe('TOKEN_EXPIRED');
+    });
+
+    it('verifyOwned retries the ownership check once after a token-expired error and a successful refresh', async () => {
+      const { service, port, connect, seed, store } = setupLive();
+      const row = seed();
+      port.ownership = () => {
+        // 첫 확인만 토큰이 거절된다.
+        if (port.ownershipCalls.length === 1) throw new SnsTokenExpiredError();
+        return true;
+      };
+      await expect(service.verifyOwned(CREATOR, REF)).resolves.toBe('owned');
+      expect(connect.refreshCount).toBe(1);
+      expect(port.ownershipCalls.map((c) => c.connection.accessToken)).toEqual([
+        TOKEN,
+        `${TOKEN}#1`,
+      ]);
+      expect(store.get(row.id).status).toBe('ACTIVE');
+    });
+
+    it('verifyOwned returns needs-reconnect without a retry when the forced refresh is rejected', async () => {
+      const { service, port, connect, seed, store } = setupLive();
+      const row = seed();
+      port.ownership = () => {
+        throw new SnsTokenExpiredError();
+      };
+      connect.refreshError = new SnsTokenExpiredError();
+      await expect(service.verifyOwned(CREATOR, REF)).resolves.toBe(
+        'needs-reconnect',
+      );
+      expect(port.ownershipCalls).toHaveLength(1);
       expect(store.get(row.id).status).toBe('NEEDS_RECONNECT');
     });
 

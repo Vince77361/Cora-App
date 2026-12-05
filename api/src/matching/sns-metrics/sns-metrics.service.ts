@@ -91,24 +91,54 @@ export class SnsMetricsService {
     if (connection.status === 'NEEDS_RECONNECT') {
       return this.denied(apiRef, 'NEEDS_RECONNECT', 'needs-reconnect');
     }
-    // 갱신 뒤에도 만료된 토큰은 쓸 수 없는 연결이라 없는 것과 같다.
+    // 갱신 뒤에도 만료된 토큰이면 연결은 있으나 쓸 수 없으니 다시 연결해야 한다.
     if (this.isUnusable(connection)) {
-      return this.denied(apiRef, 'TOKEN_EXPIRED', 'no-connection');
+      return this.denied(apiRef, 'TOKEN_EXPIRED', 'needs-reconnect');
     }
+    let result = await this.checkOwnership(connection, apiRef);
+    if (result === 'TOKEN_REJECTED') {
+      // 플랫폼이 토큰을 거절했다. 읽기와 같게 한 번만 강제로 갱신해 다시 확인하고, 그래도 거절이면 다시 연결 상태로 둔다.
+      // 이미 연결이 있는 사용자에게 "연결 없음"으로 안내하면 안 된다.
+      if (
+        (await this.connectionsService.ensureFresh(live.id, {
+          force: true,
+        })) === 'RECONNECT'
+      ) {
+        return this.denied(apiRef, 'NEEDS_RECONNECT', 'needs-reconnect');
+      }
+      const again = await this.connections.findLive(creatorId, apiRef.platform);
+      if (again === null || again.accessTokenEnc === null) {
+        return this.denied(apiRef, 'NO_CONNECTION', 'no-connection');
+      }
+      if (again.status === 'NEEDS_RECONNECT' || this.isUnusable(again)) {
+        return this.denied(apiRef, 'NEEDS_RECONNECT', 'needs-reconnect');
+      }
+      result = await this.checkOwnership(again, apiRef);
+      if (result === 'TOKEN_REJECTED') {
+        await this.connectionsService.markNeedsReconnect(live.id);
+        return this.denied(apiRef, 'TOKEN_EXPIRED', 'needs-reconnect');
+      }
+    }
+    return result === 'owned'
+      ? 'owned'
+      : this.denied(apiRef, 'NOT_OWNED', 'not-owned');
+  }
+
+  // 포트로 소유를 한 번 묻는다. 토큰 거절은 값으로, 그 밖의 알 수 없는 오류는 SnsReadFailedError로 돌려준다.
+  private async checkOwnership(
+    connection: OpenableConnection,
+    apiRef: ApiRef,
+  ): Promise<'owned' | 'not-owned' | 'TOKEN_REJECTED'> {
     const portConnection = this.openConnection(connection);
     try {
       const owned = await this.metrics.verifyOwnership(portConnection, apiRef);
-      return owned ? 'owned' : this.denied(apiRef, 'NOT_OWNED', 'not-owned');
+      return owned ? 'owned' : 'not-owned';
     } catch (error) {
       // 포트 오류의 메시지에는 URL 쿼리·응답 본문·토큰이 들어 있을 수 있어 종류만 남기고 다시 던진다.
       const outcome = mapReadFailure(error, { finalAttempt: false });
       if (outcome.kind === 'UNREADABLE') {
-        if (outcome.reason === 'TOKEN_EXPIRED') {
-          return this.denied(apiRef, 'TOKEN_EXPIRED', 'no-connection');
-        }
-        if (outcome.reason === 'NOT_OWNED') {
-          return this.denied(apiRef, 'NOT_OWNED', 'not-owned');
-        }
+        if (outcome.reason === 'TOKEN_EXPIRED') return 'TOKEN_REJECTED';
+        if (outcome.reason === 'NOT_OWNED') return 'not-owned';
       }
       // 소유를 알 수 없는 오류(예: 지표 없음)를 소유로 보지 않는다.
       this.logger.warn(
@@ -181,6 +211,10 @@ export class SnsMetricsService {
       }
       if (this.isUnusable(current)) return none('TOKEN_EXPIRED', id);
       attempt = await this.attempt(collaboration, apiRef, current, ctx);
+      if (attempt !== 'GIVE_UP' && isTokenExpired(attempt)) {
+        // 갱신한 토큰도 거절이면 사용자가 다시 연결해야 한다(설계 Ruling 14). 결과는 그대로 TOKEN_EXPIRED다.
+        await this.connectionsService.markNeedsReconnect(id);
+      }
     }
     // 마지막 시도에서 던지면 그날 스냅샷이 비어 정산이 멈춘다. 못 읽은 날로 돌려주되, 연결의 오류 기록은
     // 갱신 쪽이 이미 더 구체적인 종류로 남겼으므로 덮어쓰지 않는다(연결 id를 비운다).
