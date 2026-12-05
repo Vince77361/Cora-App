@@ -51,6 +51,8 @@ const productionBase = {
   OPERATOR_EMAIL: 'ops@example.com',
   PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
   PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
+  TERMS_VERSION: '2026-12-01',
+  PRIVACY_VERSION: '2026-12-01',
 };
 
 describe('loadEnv', () => {
@@ -704,5 +706,56 @@ describe('loadEnv SMS hook settings', () => {
       loadEnv({ ...valid, SEND_SMS_HOOK_SECRET: 'v1,whsec_abc' })
         .SEND_SMS_HOOK_SECRET,
     ).toBe('v1,whsec_abc');
+  });
+});
+
+describe('loadEnv consent versions', () => {
+  it('falls back to development defaults outside production and keeps given versions', () => {
+    const env = loadEnv(valid);
+    expect(env.TERMS_VERSION).toBe('dev-1');
+    expect(env.PRIVACY_VERSION).toBe('dev-1');
+    const given = loadEnv({
+      ...valid,
+      TERMS_VERSION: '2026-12-01',
+      PRIVACY_VERSION: '2026-12-02',
+    });
+    expect(given.TERMS_VERSION).toBe('2026-12-01');
+    expect(given.PRIVACY_VERSION).toBe('2026-12-02');
+  });
+
+  it('refuses to start in production without the document versions', () => {
+    expect(() => loadEnv({ ...productionBase, TERMS_VERSION: '' })).toThrow(
+      /TERMS_VERSION/,
+    );
+    expect(() =>
+      loadEnv({ ...productionBase, PRIVACY_VERSION: undefined }),
+    ).toThrow(/PRIVACY_VERSION/);
+    expect(loadEnv(productionBase).TERMS_VERSION).toBe('2026-12-01');
+  });
+
+  it('rejects version names with spaces or line breaks', () => {
+    expect(() => loadEnv({ ...valid, TERMS_VERSION: 'v 1' })).toThrow(
+      /TERMS_VERSION/,
+    );
+    expect(() => loadEnv({ ...valid, PRIVACY_VERSION: 'v1\nx' })).toThrow(
+      /PRIVACY_VERSION/,
+    );
+  });
+});
+
+describe('loadEnv require age 14', () => {
+  it('asks for the age check by default and reads true or false text', () => {
+    expect(loadEnv(valid).REQUIRE_AGE_14).toBe(true);
+    expect(loadEnv({ ...valid, REQUIRE_AGE_14: '' }).REQUIRE_AGE_14).toBe(true);
+    expect(loadEnv({ ...valid, REQUIRE_AGE_14: 'true' }).REQUIRE_AGE_14).toBe(
+      true,
+    );
+    // 글자 'false'를 Boolean()으로 바꾸면 참이 되므로 따로 읽는다.
+    expect(loadEnv({ ...valid, REQUIRE_AGE_14: 'false' }).REQUIRE_AGE_14).toBe(
+      false,
+    );
+    expect(() => loadEnv({ ...valid, REQUIRE_AGE_14: 'maybe' })).toThrow(
+      /REQUIRE_AGE_14/,
+    );
   });
 });

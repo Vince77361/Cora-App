@@ -107,4 +107,22 @@ export class AppConfigModel {
 
   @ApiProperty({ type: NoticesModel })
   notices!: NoticesModel;
+
+  @ApiProperty({
+    description:
+      '이용약관의 현재 버전 이름. /me/consents에 그대로 보낸다(다르면 409).',
+  })
+  termsVersion!: string;
+
+  @ApiProperty({
+    description:
+      '개인정보 처리방침의 현재 버전 이름. /me/consents에 그대로 보낸다(다르면 409).',
+  })
+  privacyVersion!: string;
+
+  @ApiProperty({
+    description:
+      '가입 때 만 14세 이상 확인을 받는다. 문서 주소는 서버가 내려 주지 않고 앱의 LEGAL_URL을 쓴다.',
+  })
+  requireAge14!: boolean;
 }

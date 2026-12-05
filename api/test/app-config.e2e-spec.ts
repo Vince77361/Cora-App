@@ -40,6 +40,10 @@ describe('app config', () => {
       feeRates: { storeOffer: 10, bid: 10 },
       deliveryConfirmationEnabled: true,
       notices: { collaborationDisclaimer: DEFAULT_DISCLAIMER },
+      // 개발·시험 기본값(TERMS_VERSION·PRIVACY_VERSION을 비우면 dev-1, REQUIRE_AGE_14는 켜짐).
+      termsVersion: 'dev-1',
+      privacyVersion: 'dev-1',
+      requireAge14: true,
     });
   });
 

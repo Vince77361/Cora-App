@@ -32,3 +32,7 @@ process.env.PAYOUT_ACCOUNT_KEY = Buffer.alloc(32, 7).toString('base64');
 // 요청 수 제한은 한 테스트 파일이 같은 사용자·같은 IP로 분당 수백 번 부르므로 사실상 끈다. 제한 자체는 hardening.e2e-spec이 작은 값으로 따로 시험한다.
 process.env.RATE_LIMIT_IP_PER_MIN = '1000000';
 process.env.RATE_LIMIT_USER_PER_MIN = '1000000';
+// 약관 버전과 만 14세 확인은 개발 .env에 무엇이 적혀 있어도 시험이 같은 값으로 돌도록 고정한다.
+process.env.TERMS_VERSION = 'dev-1';
+process.env.PRIVACY_VERSION = 'dev-1';
+process.env.REQUIRE_AGE_14 = 'true';

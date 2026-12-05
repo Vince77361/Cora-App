@@ -333,7 +333,10 @@ describe('creator public profile (사장님이 보는 프로필)', () => {
     await request(server)
       .get('/me')
       .set(authA)
-      .expect(200, { id: USER_A, role: null });
+      .expect(200)
+      .then((res) =>
+        expect(res.body).toMatchObject({ id: USER_A, role: null }),
+      );
     await request(server)
       .patch('/me/role')
       .set(authB)

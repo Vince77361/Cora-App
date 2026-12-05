@@ -5,6 +5,13 @@ import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
 import { OTHER, USER_A } from './support/fake-token-verifier';
 
+// e2e 기본은 모든 사용자가 현재 약관에 동의한 것으로 본다(createTestApp). 동의 자체는 consents.e2e-spec이 시험한다.
+const CONSENTED = {
+  consentRequired: false,
+  consentReason: null,
+  ageConfirmationRequired: false,
+};
+
 // 아래 테스트는 앞 테스트가 저장한 역할을 이어받으므로 순서에 의존한다.
 // 그래서 테스트마다가 아니라 시작할 때 한 번만 테이블을 비운다.
 describe('me', () => {
@@ -47,7 +54,7 @@ describe('me', () => {
 
   it('creates the user on first call with a null role', async () => {
     const res = await request(server).get('/me').set(auth).expect(200);
-    expect(res.body).toEqual({ id: USER_A, role: null });
+    expect(res.body).toEqual({ id: USER_A, role: null, ...CONSENTED });
   });
 
   it('saves the chosen role', async () => {
@@ -55,11 +62,11 @@ describe('me', () => {
       .patch('/me/role')
       .set(auth)
       .send({ role: 'STORE' })
-      .expect(200, { id: USER_A, role: 'STORE' });
+      .expect(200, { id: USER_A, role: 'STORE', ...CONSENTED });
     await request(server)
       .get('/me')
       .set(auth)
-      .expect(200, { id: USER_A, role: 'STORE' });
+      .expect(200, { id: USER_A, role: 'STORE', ...CONSENTED });
   });
 
   it('lets the user change role later', async () => {
@@ -67,7 +74,7 @@ describe('me', () => {
       .patch('/me/role')
       .set(auth)
       .send({ role: 'CREATOR' })
-      .expect(200, { id: USER_A, role: 'CREATOR' });
+      .expect(200, { id: USER_A, role: 'CREATOR', ...CONSENTED });
   });
 
   it('rejects an unknown role and leaves the stored role unchanged', async () => {
@@ -82,7 +89,7 @@ describe('me', () => {
     await request(server)
       .get('/me')
       .set(auth)
-      .expect(200, { id: USER_A, role: 'CREATOR' });
+      .expect(200, { id: USER_A, role: 'CREATOR', ...CONSENTED });
   });
 
   it('rejects BRAND as a role', async () => {
@@ -97,7 +104,7 @@ describe('me', () => {
     await request(server)
       .get('/me')
       .set(auth)
-      .expect(200, { id: USER_A, role: 'CREATOR' });
+      .expect(200, { id: USER_A, role: 'CREATOR', ...CONSENTED });
   });
 
   it('rejects fields that are not in the DTO', async () => {
@@ -113,7 +120,7 @@ describe('me', () => {
     await request(server)
       .get('/me')
       .set(auth)
-      .expect(200, { id: USER_A, role: 'CREATOR' });
+      .expect(200, { id: USER_A, role: 'CREATOR', ...CONSENTED });
     expect(await prisma.user.findUnique({ where: { id: OTHER } })).toBeNull();
   });
 
@@ -145,12 +152,12 @@ describe('me', () => {
     await request(server)
       .get('/me')
       .set(authB)
-      .expect(200, { id: OTHER, role: null });
+      .expect(200, { id: OTHER, role: null, ...CONSENTED });
     await request(server)
       .patch('/me/role')
       .set(authB)
       .send({ role: 'STORE' })
-      .expect(200, { id: OTHER, role: 'STORE' });
+      .expect(200, { id: OTHER, role: 'STORE', ...CONSENTED });
     const res = await request(server)
       .post('/stores/me/analyze')
       .set(authB)

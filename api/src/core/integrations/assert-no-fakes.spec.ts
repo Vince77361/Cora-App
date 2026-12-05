@@ -33,6 +33,9 @@ const env: Env = {
   DELIVERY_CONFIRMATION_ENABLED: true,
   COLLAB_DISCLAIMER_TEXT: '면책 문구',
   ADMIN_WEB_ENABLED: 'off',
+  TERMS_VERSION: 'v1',
+  PRIVACY_VERSION: 'v1',
+  REQUIRE_AGE_14: true,
 };
 
 describe('assertNoFakesInProduction', () => {
@@ -159,6 +162,8 @@ describe('assertNoFakesInProduction', () => {
       SEND_SMS_HOOK_SECRET: 'v1,whsec_AAAA',
       REDIS_URL: 'redis://redis.internal:6379',
       OPERATOR_EMAIL: 'ops@example.com',
+      TERMS_VERSION: 'v1',
+      PRIVACY_VERSION: 'v1',
       PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
       PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
     });
@@ -193,6 +198,8 @@ describe('assertNoFakesInProduction', () => {
       NAVER_SEARCH_CLIENT_SECRET: 'secret',
       REDIS_URL: 'redis://redis.internal:6379',
       OPERATOR_EMAIL: 'ops@example.com',
+      TERMS_VERSION: 'v1',
+      PRIVACY_VERSION: 'v1',
       PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
       PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
     });
@@ -244,6 +251,8 @@ describe('assertNoFakesInProduction', () => {
         NAVER_SEARCH_CLIENT_SECRET: 'secret',
         REDIS_URL: 'redis://redis.internal:6379',
         OPERATOR_EMAIL: 'ops@example.com',
+        TERMS_VERSION: 'v1',
+        PRIVACY_VERSION: 'v1',
         PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
         PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
       });
@@ -291,6 +300,8 @@ describe('assertNoFakesInProduction', () => {
       NAVER_SEARCH_CLIENT_SECRET: 'secret',
       REDIS_URL: 'redis://redis.internal:6379',
       OPERATOR_EMAIL: 'ops@example.com',
+      TERMS_VERSION: 'v1',
+      PRIVACY_VERSION: 'v1',
       PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
       PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
     });
@@ -336,6 +347,8 @@ describe('assertNoFakesInProduction', () => {
       NAVER_SEARCH_CLIENT_SECRET: 'secret',
       REDIS_URL: 'redis://redis.internal:6379',
       OPERATOR_EMAIL: 'ops@example.com',
+      TERMS_VERSION: 'v1',
+      PRIVACY_VERSION: 'v1',
       PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
       PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
     });

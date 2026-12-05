@@ -43,6 +43,10 @@ export class AppConfigService {
       deliveryConfirmationEnabled:
         this.config.get<boolean>('DELIVERY_CONFIRMATION_ENABLED') !== false,
       notices: { collaborationDisclaimer: this.collaborationDisclaimer() },
+      // 동의 모듈과 같은 환경 값을 읽는다(모듈 안쪽을 가져오지 않는다). 환경 검증이 값을 보장한다.
+      termsVersion: this.config.getOrThrow<string>('TERMS_VERSION'),
+      privacyVersion: this.config.getOrThrow<string>('PRIVACY_VERSION'),
+      requireAge14: this.config.get<boolean>('REQUIRE_AGE_14') !== false,
     };
   }
 

@@ -90,15 +90,30 @@
           "notices": {
             "$ref": "#/components/schemas/NoticesModel"
           },
+          "privacyVersion": {
+            "description": "개인정보 처리방침의 현재 버전 이름. /me/consents에 그대로 보낸다(다르면 409).",
+            "type": "string"
+          },
+          "requireAge14": {
+            "description": "가입 때 만 14세 이상 확인을 받는다. 문서 주소는 서버가 내려 주지 않고 앱의 LEGAL_URL을 쓴다.",
+            "type": "boolean"
+          },
           "reward": {
             "$ref": "#/components/schemas/RewardConfigModel"
+          },
+          "termsVersion": {
+            "description": "이용약관의 현재 버전 이름. /me/consents에 그대로 보낸다(다르면 409).",
+            "type": "string"
           }
         },
         "required": [
           "reward",
           "feeRates",
           "deliveryConfirmationEnabled",
-          "notices"
+          "notices",
+          "termsVersion",
+          "privacyVersion",
+          "requireAge14"
         ],
         "type": "object"
       },
@@ -1222,6 +1237,22 @@
           "state"
         ],
         "type": "object"
+      },
+      "ConsentReason": {
+        "description": "consentRequired일 때의 까닭. FIRST는 동의 기록이 하나도 없는 첫 로그인(앱이 화면 없이 기록, 만 14세 확인만 화면), VERSION_CHANGED는 약관·방침 버전이 바뀐 경우(동의 화면). 아니면 null.",
+        "enum": [
+          "FIRST",
+          "VERSION_CHANGED"
+        ],
+        "type": "string"
+      },
+      "ConsentVia": {
+        "description": "SIGN_IN_NOTICE(로그인 안내를 첫 동의로 기록) 또는 CONSENT_SCREEN(동의 화면에서 직접 체크).",
+        "enum": [
+          "SIGN_IN_NOTICE",
+          "CONSENT_SCREEN"
+        ],
+        "type": "string"
       },
       "ContentCountModel": {
         "properties": {
@@ -3098,6 +3129,23 @@
       },
       "MeModel": {
         "properties": {
+          "ageConfirmationRequired": {
+            "description": "만 14세 이상 확인을 지금 받아야 한다(REQUIRE_AGE_14이고 확인 기록이 없다). 한 번 확인하면 약관 버전이 바뀌어도 다시 묻지 않는다.",
+            "type": "boolean"
+          },
+          "consentReason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConsentReason"
+              }
+            ],
+            "description": "consentRequired일 때의 까닭. FIRST는 동의 기록이 하나도 없는 첫 로그인(앱이 화면 없이 기록, 만 14세 확인만 화면), VERSION_CHANGED는 약관·방침 버전이 바뀐 경우(동의 화면). 아니면 null.",
+            "nullable": true
+          },
+          "consentRequired": {
+            "description": "현재 버전의 이용약관·개인정보 처리방침(과 REQUIRE_AGE_14이면 만 14세 확인)에 아직 동의하지 않았다. true인 동안 서버는 /me·/me/consents·/config 말고는 403 CONSENT_REQUIRED로 막는다.",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -3113,7 +3161,10 @@
         },
         "required": [
           "id",
-          "role"
+          "role",
+          "consentRequired",
+          "consentReason",
+          "ageConfirmationRequired"
         ],
         "type": "object"
       },
@@ -5176,6 +5227,36 @@
         "required": [
           "conversationId",
           "text"
+        ],
+        "type": "object"
+      },
+      "RecordConsentsDto": {
+        "properties": {
+          "ageOver14": {
+            "description": "만 14세 이상 확인. REQUIRE_AGE_14이고 아직 기록이 없으면 true여야 한다(아니면 400). 한 번 기록되면 다시 받지 않는다.",
+            "type": "boolean"
+          },
+          "privacyVersion": {
+            "description": "앱이 본 개인정보 처리방침 버전. 서버의 현재 버전과 다르면 409.",
+            "type": "string"
+          },
+          "termsVersion": {
+            "description": "앱이 본 이용약관 버전. 서버의 현재 버전과 다르면 409.",
+            "type": "string"
+          },
+          "via": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConsentVia"
+              }
+            ],
+            "description": "SIGN_IN_NOTICE(로그인 안내를 첫 동의로 기록) 또는 CONSENT_SCREEN(동의 화면에서 직접 체크)."
+          }
+        },
+        "required": [
+          "termsVersion",
+          "privacyVersion",
+          "via"
         ],
         "type": "object"
       },
@@ -9813,6 +9894,39 @@
         "summary": "",
         "tags": [
           "Users"
+        ]
+      }
+    },
+    "/me/consents": {
+      "post": {
+        "operationId": "recordConsents",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordConsentsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "현재 버전의 동의를 기록했다."
+          },
+          "409": {
+            "description": "보낸 약관·방침 버전이 서버의 현재 버전과 다르다(details.reason=CONSENT_VERSION_MISMATCH). 앱은 /config를 다시 읽는다."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "Consents"
         ]
       }
     },

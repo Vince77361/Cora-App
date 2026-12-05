@@ -4,6 +4,7 @@ import type { WebSocketAdapter } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../../src/app.module';
 import { setupApp } from '../../src/app.setup';
+import { ConsentsRepository } from '../../src/accounts/consents/consents.repository';
 import { Clock } from '../../src/core/common/clock';
 import { Env, loadEnv } from '../../src/core/config/env';
 import { TokenVerifier } from '../../src/core/auth/token-verifier';
@@ -14,6 +15,7 @@ import { SmsPort } from '../../src/core/integrations/sms/sms.port';
 import { StoragePort } from '../../src/core/integrations/storage/storage.port';
 import { PresenceService } from '../../src/core/realtime/presence.service';
 import { RealtimePublisher } from '../../src/core/realtime/realtime-publisher';
+import { FakeAllConsentedRepository } from '../support/fake-consents.repository';
 import { FakeClock } from '../support/fake-clock';
 import { FakeJobScheduler } from '../support/fake-job-scheduler';
 import { FakePresence } from '../support/fake-presence';
@@ -31,6 +33,7 @@ import { FakeTokenVerifier } from '../support/fake-token-verifier';
 // 결제·송금·조회수·인스타그램·운영자 알림은 NODE_ENV=test에서 가짜 구현이 그대로 쓰이므로 app.get(PaymentPort) 등으로 꺼내 확인한다.
 // 실시간 전달과 연결 여부는 기본이 실제 소켓 구현이다(연결된 소켓이 없으면 아무 데도 가지 않는다). options.fakeRealtime이면 가짜로 바꿔
 // app.get<FakeRealtimePublisher>(RealtimePublisher).sent와 app.get<FakePresence>(PresenceService).online으로 확인한다.
+// options.enforceConsent가 아니면 모든 사용자가 현재 약관에 동의한 것으로 본다(FakeAllConsentedRepository).
 // options.webSocketAdapter는 서버 여러 대 시험에서 Redis 어댑터를 끼운다(init 전에 붙여야 한다).
 // options.env는 setupApp에 넘기는 값만 바꾼다(Swagger 등록, trust proxy). 요청 수 제한 값은 모듈이 process.env에서 읽으므로
 // 바꾸려면 createTestApp을 부르기 전에 process.env.RATE_LIMIT_*를 설정한다(기본은 setup-env.ts의 아주 큰 값).
@@ -39,6 +42,9 @@ export async function createTestApp(
   options: {
     env?: Partial<Env>;
     fakeRealtime?: boolean;
+    // true면 진짜 동의 저장소를 써서 ConsentGuard가 실제로 동의 기록을 요구한다(consents.e2e-spec이 쓴다).
+    // 기본은 모든 사용자가 동의한 것으로 답하는 가짜라서, 동의와 상관없는 시험은 CONSENT_REQUIRED에 막히지 않는다.
+    enforceConsent?: boolean;
     webSocketAdapter?: (
       app: INestApplication,
     ) => WebSocketAdapter | Promise<WebSocketAdapter>;
@@ -66,6 +72,11 @@ export async function createTestApp(
       factory: (registry: JobHandlerRegistry) => new FakeJobScheduler(registry),
       inject: [JobHandlerRegistry],
     });
+  if (!options.enforceConsent) {
+    builder
+      .overrideProvider(ConsentsRepository)
+      .useValue(new FakeAllConsentedRepository());
+  }
   if (options.fakeRealtime) {
     builder
       .overrideProvider(RealtimePublisher)

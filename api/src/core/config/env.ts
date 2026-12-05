@@ -50,6 +50,10 @@ const BLANK_MEANS_DEFAULT_KEYS = [
   'ADMIN_WEB_ENABLED',
 ] as const;
 const DEV_DEFAULT_REDIS_URL = 'redis://127.0.0.1:6379';
+// 개발·시험에서 버전 이름을 비워도 시작하도록 하는 기본값. 운영에서는 쓰지 않는다(비면 시작을 거부).
+const DEV_DEFAULT_TERMS_VERSION = 'dev-1';
+const DEV_DEFAULT_PRIVACY_VERSION = 'dev-1';
+const CONSENT_VERSION_PATTERN = /^[A-Za-z0-9._-]{1,32}$/;
 
 const isProduction = (env: Env) => env.NODE_ENV === 'production';
 // 개발·테스트에서는 비어도 되지만, 값을 적었다면 잘못된 값을 시작할 때 알아야 한다.
@@ -334,6 +338,35 @@ export class Env {
   @IsNotEmpty()
   COLLAB_DISCLAIMER_TEXT: string = COLLAB_DISCLAIMER_DEFAULT;
 
+  // 이용약관·개인정보 처리방침의 현재 버전 이름(문서를 바꿀 때 소유자가 바꾼다). 동의 기록이 이 값과 정확히 같아야 동의한 것으로 본다.
+  // 개발·시험에서는 비워도 기본값으로 시작하고, 운영에서는 비면 시작을 거부한다. 로그·DB에 남기므로 짧은 영숫자·점·밑줄·하이픈만 쓴다.
+  @Expose()
+  @IsString()
+  @Matches(CONSENT_VERSION_PATTERN, {
+    message: 'TERMS_VERSION은 영문·숫자·점·밑줄·하이픈 1~32자여야 해요.',
+  })
+  TERMS_VERSION!: string;
+
+  @Expose()
+  @IsString()
+  @Matches(CONSENT_VERSION_PATTERN, {
+    message: 'PRIVACY_VERSION은 영문·숫자·점·밑줄·하이픈 1~32자여야 해요.',
+  })
+  PRIVACY_VERSION!: string;
+
+  // 가입 때 만 14세 이상 확인을 받을지(소유자 결정 13, 법률 확인 전이라 기본은 받는다).
+  // enableImplicitConversion이 글자 'false'를 참으로 바꾸므로 변환 전의 원래 값(obj)을 읽는다. 알 수 없는 값은 검증에서 거절한다.
+  @Expose()
+  @Transform(({ obj }: { obj: Record<string, unknown> }) => {
+    const raw = obj.REQUIRE_AGE_14;
+    if (raw === undefined || raw === null || raw === '') return true;
+    if (raw === 'true' || raw === true) return true;
+    if (raw === 'false' || raw === false) return false;
+    return raw;
+  })
+  @IsBoolean()
+  REQUIRE_AGE_14: boolean = true;
+
   // 요청 수 제한(분당). 값은 소유자가 정했다(결정 16). 통신사 공용 IP(CGNAT)에서 여러 사용자가 한 IP를 쓰므로 IP 기준은 넉넉하다.
   // 로그인한 요청은 IP가 아니라 사용자 ID로 따로 센다.
   @Expose()
@@ -391,6 +424,11 @@ export function loadEnv(rawInput: Record<string, unknown>): Env {
       if (isEmpty(raw[key])) raw[key] = 'fake';
     }
     if (isEmpty(raw.REDIS_URL)) raw.REDIS_URL = DEV_DEFAULT_REDIS_URL;
+    if (isEmpty(raw.TERMS_VERSION))
+      raw.TERMS_VERSION = DEV_DEFAULT_TERMS_VERSION;
+    if (isEmpty(raw.PRIVACY_VERSION)) {
+      raw.PRIVACY_VERSION = DEV_DEFAULT_PRIVACY_VERSION;
+    }
   }
   const env = plainToInstance(Env, raw, {
     excludeExtraneousValues: true,

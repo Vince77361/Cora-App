@@ -201,7 +201,10 @@ describe('proposals', () => {
     await request(server)
       .get('/me')
       .set(auth)
-      .expect(200, { id: USER_A, role: null });
+      .expect(200)
+      .then((res) =>
+        expect(res.body).toMatchObject({ id: USER_A, role: null }),
+      );
     await list('active').expect(403);
   });
 
