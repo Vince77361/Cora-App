@@ -8,6 +8,7 @@ describe('platform-metrics barrel', () => {
     expect(typeof barrel.parseSnsPostUrl).toBe('function');
     expect(barrel.PlatformMetricsPort).toBeDefined();
     expect(barrel.SnsConnectPort).toBeDefined();
+    expect(barrel.SnsCallbackPort).toBeDefined();
     expect(barrel.SnsPersonalAccountError).toBeDefined();
     expect(barrel.SnsTokenExpiredError).toBeDefined();
     expect(barrel.SnsRateLimitedError).toBeDefined();

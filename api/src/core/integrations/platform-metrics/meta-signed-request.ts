@@ -7,6 +7,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 
 // 정상 요청은 수백 자다. 서명 계산 전에 터무니없이 긴 입력을 잘라 낸다.
 const MAX_LENGTH = 4096;
+// `=` 패딩을 일부러 받지 않는다: Meta는 패딩 없는 base64url로 보내므로 패딩이 붙은 값은 다른 곳에서 만든 값이다.
 const BASE64URL = /^[A-Za-z0-9_-]+$/;
 
 export interface MetaSignedRequest {

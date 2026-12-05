@@ -2,10 +2,18 @@ import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { Clock } from '../../core/common/clock';
 import { SecretBox } from '../../core/common/crypto/secret-box';
-import { PlatformMetricsPort } from '../../core/integrations/platform-metrics';
+import { UsersService } from '../../accounts/users/users.service';
+import { CollaborationsRepository } from '../../collab/collaborations/collaborations.repository';
+import { SnsPlatformGate } from '../../core/common/sns-platform-gate.service';
+import {
+  PlatformMetricsPort,
+  SnsCallbackPort,
+  SnsConnectPort,
+} from '../../core/integrations/platform-metrics';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { SnsConnectionsReader } from './sns-connections.reader';
 import { SnsConnectionsRepository } from './sns-connections.repository';
+import { SnsConnectionsService } from './sns-connections.service';
 import { SnsMetricsService } from './sns-metrics.service';
 import {
   SnsMetricsModule,
@@ -61,6 +69,11 @@ describe('SnsMetricsModule wiring', () => {
         { provide: ConfigService, useValue: config },
         { provide: PrismaService, useValue: { snsConnection: {} } },
         { provide: PlatformMetricsPort, useValue: {} },
+        { provide: SnsConnectPort, useValue: {} },
+        { provide: SnsCallbackPort, useValue: {} },
+        { provide: UsersService, useValue: {} },
+        { provide: CollaborationsRepository, useValue: {} },
+        { provide: SnsPlatformGate, useValue: SnsPlatformGate.of([]) },
         { provide: Clock, useValue: { now: () => new Date() } },
       ],
     }).compile();
@@ -75,9 +88,17 @@ describe('SnsMetricsModule wiring', () => {
     expect(moduleRef.get(SnsMetricsService)).toBeInstanceOf(SnsMetricsService);
   });
 
-  it('exports only SnsMetricsService', () => {
+  it('resolves SnsConnectionsService on the same repository', async () => {
+    const moduleRef = await assemble();
+    expect(moduleRef.get(SnsConnectionsService)).toBeInstanceOf(
+      SnsConnectionsService,
+    );
+  });
+
+  it('exports the read service and the connection service', () => {
     expect(Reflect.getMetadata('exports', SnsMetricsModule)).toEqual([
       SnsMetricsService,
+      SnsConnectionsService,
     ]);
   });
 });

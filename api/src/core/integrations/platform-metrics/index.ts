@@ -16,6 +16,8 @@ export {
   SnsTokenExpiredError,
 } from './platform-metrics.port';
 export type { PostMetrics, SnsConnection } from './platform-metrics.port';
+export { SnsCallbackPort } from './sns-callback.port';
+export type { SnsCallbackKind, SnsCallbackRequest } from './sns-callback.port';
 export { SnsConnectPort } from './sns-connect.port';
 export type { SnsTokenSet } from './sns-connect.port';
 export { primaryViewsOf, VIEW_DEFINITIONS } from './view-definitions';

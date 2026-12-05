@@ -25,6 +25,8 @@ import { PlaceSearchPort } from './place-search/place-search.port';
 import { FakePlatformMetricsAdapter } from './platform-metrics/fake-platform-metrics.adapter';
 import { FakeSnsConnectAdapter } from './platform-metrics/fake-sns-connect.adapter';
 import { PlatformMetricsPort } from './platform-metrics/platform-metrics.port';
+import { FakeSnsCallbackAdapter } from './platform-metrics/fake-sns-callback.adapter';
+import { SnsCallbackPort } from './platform-metrics/sns-callback.port';
 import { SnsConnectPort } from './platform-metrics/sns-connect.port';
 import { BlogFeedPort } from './blog-feed/blog-feed.port';
 import { FakeBlogFeedAdapter } from './blog-feed/fake-blog-feed.adapter';
@@ -168,6 +170,14 @@ describe('IntegrationsModule', () => {
       FakePlatformMetricsAdapter,
     );
     expect(moduleRef.get(SnsConnectPort)).toBeInstanceOf(FakeSnsConnectAdapter);
+  });
+
+  // 콜백 검증은 연결 어댑터와 같은 키(SNS_CONNECT_ADAPTER)로 고른다.
+  it('provides the fake SNS callback adapter when SNS_CONNECT_ADAPTER is fake', async () => {
+    const moduleRef = await build();
+    expect(moduleRef.get(SnsCallbackPort)).toBeInstanceOf(
+      FakeSnsCallbackAdapter,
+    );
   });
 
   // 실제 SNS 연동은 3단계가 만든다. 그 전에 real을 고르면 조용히 가짜로 돌지 않고 시작을 거부한다.

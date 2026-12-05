@@ -436,6 +436,17 @@ export class CollaborationsRepository {
     });
   }
 
+  // 크리에이터의 협업마다 종류·단계·조건 사본만. SNS 연결을 풀거나 바꿀 때 "그 플랫폼 형식의 진행 중 협업이 있나"를
+  // 판정하는 데 쓴다(협업 행 전체나 다른 사람의 정보는 가져오지 않는다).
+  listStagesWithTermsForCreator(
+    creatorId: string,
+  ): Promise<Pick<Collaboration, 'kind' | 'stage' | 'terms'>[]> {
+    return this.prisma.collaboration.findMany({
+      where: { creatorId, deletedAt: null },
+      select: { kind: true, stage: true, terms: true },
+    });
+  }
+
   // 크리에이터의 모든 협업(정산 내역이 읽는다). 단계로 거르는 일은 읽는 쪽 규칙이다.
   listByCreator(creatorId: string): Promise<Collaboration[]> {
     return this.prisma.collaboration.findMany({

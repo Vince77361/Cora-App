@@ -15,11 +15,23 @@ interface Call {
 class FakeSnsConnectionDelegate {
   calls: Call[] = [];
   findFirstResult: unknown = null;
+  findManyResult: unknown[] = [];
+  updateManyCount = 1;
   upsertError: Error | null = null;
 
   findFirst(args: Record<string, unknown>) {
     this.calls.push({ method: 'findFirst', args });
     return Promise.resolve(this.findFirstResult);
+  }
+
+  findMany(args: Record<string, unknown>) {
+    this.calls.push({ method: 'findMany', args });
+    return Promise.resolve(this.findManyResult);
+  }
+
+  updateMany(args: Record<string, unknown>) {
+    this.calls.push({ method: 'updateMany', args });
+    return Promise.resolve({ count: this.updateManyCount });
   }
 
   upsert(args: Record<string, unknown>) {
@@ -34,10 +46,29 @@ class FakeSnsConnectionDelegate {
   }
 }
 
+class FakeDeletionDelegate {
+  calls: Call[] = [];
+  findFirstResult: unknown = null;
+
+  create(args: Record<string, unknown>) {
+    this.calls.push({ method: 'create', args });
+    return Promise.resolve({ id: 'del-1' });
+  }
+
+  findFirst(args: Record<string, unknown>) {
+    this.calls.push({ method: 'findFirst', args });
+    return Promise.resolve(this.findFirstResult);
+  }
+}
+
 function setup() {
   const delegate = new FakeSnsConnectionDelegate();
-  const prisma = { snsConnection: delegate } as unknown as PrismaService;
-  return { repo: new SnsConnectionsRepository(prisma), delegate };
+  const deletions = new FakeDeletionDelegate();
+  const prisma = {
+    snsConnection: delegate,
+    snsDataDeletionRequest: deletions,
+  } as unknown as PrismaService;
+  return { repo: new SnsConnectionsRepository(prisma), delegate, deletions };
 }
 
 const NOW = new Date('2026-11-23T05:00:00.000Z');
@@ -107,14 +138,209 @@ describe('SnsConnectionsRepository', () => {
     });
   });
 
-  describe('findByAccount', () => {
-    it('looks up by platform and external account, ignoring deleted rows', async () => {
+  describe('findLiveByAccount', () => {
+    it('looks up by platform and external account, ignoring deleted and revoked rows', async () => {
       const { repo, delegate } = setup();
-      await repo.findByAccount('THREADS', 'th-9');
+      await repo.findLiveByAccount('THREADS', 'th-9');
       expect(delegate.calls[0].args.where).toEqual({
         platform: 'THREADS',
         externalAccountId: 'th-9',
         deletedAt: null,
+        status: { not: 'REVOKED' },
+      });
+    });
+
+    it('selects only id, owner and status, never a token column', async () => {
+      const { repo, delegate } = setup();
+      await repo.findLiveByAccount('THREADS', 'th-9');
+      expect(delegate.calls[0].args.select).toEqual({
+        id: true,
+        creatorId: true,
+        status: true,
+      });
+    });
+  });
+
+  describe('live reads', () => {
+    const row = {
+      id: 'c-1',
+      creatorId: 'creator-1',
+      platform: 'TIKTOK',
+      externalAccountId: 'tt-1',
+      handle: 'haru',
+      status: 'ACTIVE',
+      accessTokenEnc: 'sealed-a',
+      refreshTokenEnc: 'sealed-r',
+      accessExpiresAt: NOW,
+      refreshExpiresAt: NOW,
+      consentedAt: NOW,
+    };
+    const LIVE_WHERE = {
+      deletedAt: null,
+      status: { not: 'REVOKED' },
+      platform: { in: ['TIKTOK', 'THREADS'] },
+    };
+
+    it('findLive excludes revoked and deleted rows and keeps NEEDS_RECONNECT', async () => {
+      const { repo, delegate } = setup();
+      delegate.findFirstResult = { ...row, status: 'NEEDS_RECONNECT' };
+      const found = await repo.findLive('creator-1', 'TIKTOK');
+      expect(delegate.calls[0].args.where).toEqual({
+        ...LIVE_WHERE,
+        creatorId: 'creator-1',
+        platform: 'TIKTOK',
+      });
+      expect(found).toEqual({ ...row, status: 'NEEDS_RECONNECT' });
+    });
+
+    it('findLiveById and listLive use the same live filter', async () => {
+      const { repo, delegate } = setup();
+      expect(await repo.findLiveById('c-1')).toBeNull();
+      delegate.findManyResult = [row];
+      expect(await repo.listLive('creator-1')).toEqual([row]);
+      expect(delegate.calls[0].args.where).toEqual({
+        ...LIVE_WHERE,
+        id: 'c-1',
+      });
+      expect(delegate.calls[1].args.where).toEqual({
+        ...LIVE_WHERE,
+        creatorId: 'creator-1',
+      });
+    });
+  });
+
+  describe('revoke', () => {
+    it('clears tokens, expiries and scopes and marks REVOKED without deleting', async () => {
+      const { repo, delegate } = setup();
+      await repo.revoke('c-1', {
+        reason: 'USER_DISCONNECTED',
+        deleted: false,
+        at: NOW,
+      });
+      expect(delegate.calls[0].args).toEqual({
+        where: { id: 'c-1' },
+        data: {
+          accessTokenEnc: null,
+          refreshTokenEnc: null,
+          accessExpiresAt: null,
+          refreshExpiresAt: null,
+          scopes: [],
+          status: 'REVOKED',
+          lastErrorCode: 'USER_DISCONNECTED',
+        },
+      });
+    });
+
+    it('also marks the row deleted at the given time when asked', async () => {
+      const { repo, delegate } = setup();
+      await repo.revoke('c-1', {
+        reason: 'DATA_DELETION',
+        deleted: true,
+        at: NOW,
+      });
+      expect(
+        (delegate.calls[0].args.data as Record<string, unknown>).deletedAt,
+      ).toBe(NOW);
+    });
+  });
+
+  describe('saveRefreshed', () => {
+    const next = {
+      accessTokenEnc: 'new-a',
+      refreshTokenEnc: 'new-r',
+      accessExpiresAt: NOW,
+      refreshExpiresAt: null,
+    };
+
+    it('saves only while both stored tokens still equal what was read, and reports one row as success', async () => {
+      const { repo, delegate } = setup();
+      const ok = await repo.saveRefreshed(
+        'c-1',
+        { accessTokenEnc: 'old-a', refreshTokenEnc: 'old-r' },
+        next,
+      );
+      expect(ok).toBe(true);
+      expect(delegate.calls[0]).toEqual({
+        method: 'updateMany',
+        args: {
+          where: {
+            id: 'c-1',
+            accessTokenEnc: 'old-a',
+            refreshTokenEnc: 'old-r',
+          },
+          data: next,
+        },
+      });
+    });
+
+    it('matches a missing refresh token with null and reports zero rows as a lost race', async () => {
+      const { repo, delegate } = setup();
+      delegate.updateManyCount = 0;
+      const ok = await repo.saveRefreshed(
+        'c-1',
+        { accessTokenEnc: 'old-a', refreshTokenEnc: null },
+        { ...next, refreshTokenEnc: null },
+      );
+      expect(ok).toBe(false);
+      expect(
+        (delegate.calls[0].args.where as Record<string, unknown>)
+          .refreshTokenEnc,
+      ).toBeNull();
+    });
+  });
+
+  describe('findDueForRefresh', () => {
+    it('picks active rows by per-platform access cutoff or the TikTok refresh cutoff', async () => {
+      const { repo, delegate } = setup();
+      delegate.findManyResult = [{ id: 'c-1' }];
+      const tt = new Date('2026-11-23T07:00:00.000Z');
+      const th = new Date('2026-11-30T05:00:00.000Z');
+      const refresh = new Date('2026-12-23T05:00:00.000Z');
+      expect(
+        await repo.findDueForRefresh({
+          accessBefore: { TIKTOK: tt, THREADS: th },
+          tiktokRefreshBefore: refresh,
+        }),
+      ).toEqual([{ id: 'c-1' }]);
+      const where = delegate.calls[0].args.where as Record<string, unknown>;
+      expect(where.status).toBe('ACTIVE');
+      expect(where.deletedAt).toBeNull();
+      expect(where.OR).toEqual([
+        { platform: 'TIKTOK', accessExpiresAt: { lte: tt } },
+        { platform: 'THREADS', accessExpiresAt: { lte: th } },
+        { platform: 'TIKTOK', refreshExpiresAt: { lte: refresh } },
+      ]);
+    });
+  });
+
+  describe('deletion requests', () => {
+    it('creates a request with the completion time it is given', async () => {
+      const { repo, deletions } = setup();
+      await repo.createDeletionRequest({
+        platform: 'THREADS',
+        externalAccountId: 'th-1',
+        confirmationCode: 'code-1',
+        completedAt: NOW,
+      });
+      expect(deletions.calls[0].args).toEqual({
+        data: {
+          platform: 'THREADS',
+          externalAccountId: 'th-1',
+          confirmationCode: 'code-1',
+          completedAt: NOW,
+        },
+      });
+    });
+
+    it('finds a request by confirmation code and returns only its completion time', async () => {
+      const { repo, deletions } = setup();
+      deletions.findFirstResult = { completedAt: NOW };
+      expect(await repo.findDeletionRequest('code-1')).toEqual({
+        completedAt: NOW,
+      });
+      expect(deletions.calls[0].args).toEqual({
+        where: { confirmationCode: 'code-1', deletedAt: null },
+        select: { completedAt: true },
       });
     });
   });
@@ -165,6 +391,15 @@ describe('SnsConnectionsRepository', () => {
       expect(await repo.upsert('creator-2', 'TIKTOK', DATA)).toBeNull();
     });
 
+    it('recognizes the conflict when the target is the live account index name', async () => {
+      const { repo, delegate } = setup();
+      delegate.upsertError = knownError(
+        'P2002',
+        'sns_connections_live_account_key',
+      );
+      expect(await repo.upsert('creator-2', 'TIKTOK', DATA)).toBeNull();
+    });
+
     it('rethrows other unique violations and other errors', async () => {
       const { repo, delegate } = setup();
       delegate.upsertError = knownError('P2002', ['creator_id', 'platform']);
@@ -192,13 +427,24 @@ describe('SnsConnectionsRepository', () => {
     });
   });
 
-  describe('markRead', () => {
-    it('records the time it is given instead of reading the clock', async () => {
+  describe('recordRead', () => {
+    it('records the time it is given and clears the previous error', async () => {
       const { repo, delegate } = setup();
-      await repo.markRead('c-1', NOW);
+      await repo.recordRead('c-1', NOW);
       expect(delegate.calls[0].args).toEqual({
         where: { id: 'c-1' },
-        data: { lastReadAt: NOW },
+        data: { lastReadAt: NOW, lastErrorCode: null },
+      });
+    });
+  });
+
+  describe('recordError', () => {
+    it('stores only the error code and leaves the status alone', async () => {
+      const { repo, delegate } = setup();
+      await repo.recordError('c-1', 'RATE_LIMITED');
+      expect(delegate.calls[0].args).toEqual({
+        where: { id: 'c-1' },
+        data: { lastErrorCode: 'RATE_LIMITED' },
       });
     });
   });

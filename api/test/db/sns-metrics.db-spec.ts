@@ -155,9 +155,9 @@ describe('sns_connections', () => {
 
   it('finds the account by platform and external account id', async () => {
     await repo.upsert(A, 'TIKTOK', data());
-    expect((await repo.findByAccount('TIKTOK', 'tt-1'))?.creatorId).toBe(A);
-    expect(await repo.findByAccount('THREADS', 'tt-1')).toBeNull();
-    expect(await repo.findByAccount('TIKTOK', 'nope')).toBeNull();
+    expect((await repo.findLiveByAccount('TIKTOK', 'tt-1'))?.creatorId).toBe(A);
+    expect(await repo.findLiveByAccount('THREADS', 'tt-1')).toBeNull();
+    expect(await repo.findLiveByAccount('TIKTOK', 'nope')).toBeNull();
   });
 
   describe('findActive', () => {
@@ -238,7 +238,7 @@ describe('sns_connections', () => {
 
     it('records the time of the last read from the argument', async () => {
       const saved = await repo.upsert(A, 'TIKTOK', data());
-      await repo.markRead(saved!.id, NOW);
+      await repo.recordRead(saved!.id, NOW);
       const row = await prisma.snsConnection.findUniqueOrThrow({
         where: { id: saved!.id },
       });

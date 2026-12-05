@@ -22,8 +22,10 @@ import { FakePlaceSearchAdapter } from './place-search/fake-place-search.adapter
 import { NaverPlaceSearchAdapter } from './place-search/naver-place-search.adapter';
 import { PlaceSearchPort } from './place-search/place-search.port';
 import { FakePlatformMetricsAdapter } from './platform-metrics/fake-platform-metrics.adapter';
+import { FakeSnsCallbackAdapter } from './platform-metrics/fake-sns-callback.adapter';
 import { FakeSnsConnectAdapter } from './platform-metrics/fake-sns-connect.adapter';
 import { PlatformMetricsPort } from './platform-metrics/platform-metrics.port';
+import { SnsCallbackPort } from './platform-metrics/sns-callback.port';
 import { SnsConnectPort } from './platform-metrics/sns-connect.port';
 import { StoragePort } from './storage/storage.port';
 import { BlogFeedPort } from './blog-feed/blog-feed.port';
@@ -201,6 +203,19 @@ import { SupabaseStorageAdapter } from './storage/supabase-storage.adapter';
         );
       },
     },
+    // 플랫폼의 해제·삭제 콜백 검증. 연결 어댑터와 같은 키로 고르고, real은 3단계 전이라 시작을 거부한다.
+    {
+      provide: SnsCallbackPort,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService): SnsCallbackPort => {
+        const adapter = config.get<string>('SNS_CONNECT_ADAPTER');
+        if (adapter === 'fake') return new FakeSnsCallbackAdapter();
+        throw new AppError(
+          'INTERNAL',
+          '실제 SNS 지표·연결 연동은 아직 구현되지 않았어요.',
+        );
+      },
+    },
     // 네이버 블로그 RSS(대표 게시물 사진 후보). real은 키가 필요 없다. fake·real이 아닌 값이면 조용히 가짜로 돌지 않고 시작을 거부한다.
     {
       provide: BlogFeedPort,
@@ -259,6 +274,7 @@ import { SupabaseStorageAdapter } from './storage/supabase-storage.adapter';
     PlaceSearchPort,
     PlatformMetricsPort,
     SnsConnectPort,
+    SnsCallbackPort,
     PostPlaceRefPort,
     BlogFeedPort,
   ],

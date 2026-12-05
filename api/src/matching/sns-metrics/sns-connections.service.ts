@@ -1,0 +1,557 @@
+import { randomBytes } from 'node:crypto';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { UsersService } from '../../accounts/users/users.service';
+import { readTerms } from '../../accounts/stores/reward-terms';
+import { isMoneyHeld } from '../../collab/collaborations/collaboration-stage';
+import { CollaborationsRepository } from '../../collab/collaborations/collaborations.repository';
+import { Clock } from '../../core/common/clock';
+import { SecretBox } from '../../core/common/crypto/secret-box';
+import { AppError } from '../../core/common/errors/app-error';
+import { SnsPlatformGate } from '../../core/common/sns-platform-gate.service';
+import {
+  ConnectPlatform,
+  platformOfFormat,
+  SnsCallbackKind,
+  SnsCallbackPort,
+  SnsCallbackRequest,
+  SnsConnectPort,
+  SnsRateLimitedError,
+  SnsTokenExpiredError,
+  SnsTokenSet,
+} from '../../core/integrations/platform-metrics';
+import {
+  createOAuthState,
+  pkceChallengeFor,
+  pkceVerifierFor,
+  verifyOAuthState,
+} from './oauth-state';
+import { SnsConnectionsRepository } from './sns-connections.repository';
+import type {
+  LiveSnsConnection,
+  SnsConnectionsStore,
+} from './sns-connections.repository';
+import { SNS_SECRET_BOX } from './sns-secret-box';
+import { SnsReadFailedError, SnsReadFailedKind } from './view-read-errors';
+
+// 서비스가 밖에 내놓는 연결 한 줄. 토큰은 물론 계정 아이디(externalAccountId)도 싣지 않는다.
+export interface SnsConnectionSummary {
+  platform: ConnectPlatform;
+  handle: string;
+  status: 'ACTIVE' | 'NEEDS_RECONNECT';
+  connectedAt: Date;
+}
+
+export type EnsureFreshResult = 'OK' | 'RECONNECT';
+
+export type SnsCallbackResult =
+  | { ok: false }
+  | { ok: true; deletion: { url: string; confirmationCode: string } | null };
+
+const MIN_MS = 60 * 1000;
+const HOUR_MS = 60 * MIN_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+// 갱신 기준(설계 Ruling 13·B8): access token이 이만큼보다 적게 남았으면 갱신한다.
+// 틱톡 access는 24시간이라 읽기 직전에 갱신하고, 스레드의 장기 토큰은 7일 전부터 갱신한다.
+const REFRESH_WINDOW_MS: Record<ConnectPlatform, number> = {
+  TIKTOK: 2 * HOUR_MS,
+  THREADS: 7 * DAY_MS,
+};
+// 하루 작업만 쓰는 기준: 틱톡 refresh token이 30일 안에 끝나면 갱신해 새 refresh token을 받는다.
+const TIKTOK_REFRESH_TOKEN_WINDOW_MS = 30 * DAY_MS;
+
+const HANDLE = /^[a-z0-9._]{1,30}$/;
+const STATE_KEY_BYTES = 32;
+
+const MSG_RESTART = '연결을 다시 시작해 주세요.';
+const MSG_CLOSED = '아직 연결할 수 없는 플랫폼이에요.';
+const MSG_TAKEN = '이미 다른 크리에이터가 연결한 계정이에요.';
+const MSG_NO_CONNECTION = '연결된 계정이 없어요.';
+const MSG_SWITCH_BLOCKED =
+  '진행 중인 협업이 있어 지금은 다른 계정으로 바꿀 수 없어요.';
+const MSG_DISCONNECT_BLOCKED =
+  '진행 중인 협업이 있어 지금은 연동을 해제할 수 없어요.';
+const MSG_HANDLE = '계정 아이디는 영문, 숫자, 점, 밑줄만 쓸 수 있어요.';
+
+// 오류의 이름이 클래스 이름 모양(대문자로 시작하고 Error·Exception으로 끝남)일 때만 로그에 남긴다.
+// 포트가 토큰이 든 문자열이나 이름 자리에 값을 넣은 객체를 던져도 로그로 새지 않게 하려는 것이다.
+const SAFE_NAME = /^[A-Z][A-Za-z0-9]{0,47}(Error|Exception)$/;
+
+function kindOf(error: unknown): string {
+  if (typeof error !== 'object' || error === null) return 'UNKNOWN';
+  const name = (error as { name?: unknown }).name;
+  return typeof name === 'string' && SAFE_NAME.test(name) ? name : 'UNKNOWN';
+}
+
+// 번들·직렬화를 거쳐 instanceof가 깨져도 포트 오류를 알아보도록 name도 본다.
+function isPortError(error: unknown, type: { name: string }): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  return (
+    error instanceof (type as new (...args: never[]) => Error) ||
+    (error as { name?: unknown }).name === type.name
+  );
+}
+
+function normalizeHandle(raw: string): string {
+  const handle = raw.trim().replace(/^@/, '').toLowerCase();
+  if (!HANDLE.test(handle)) throw new AppError('VALIDATION_FAILED', MSG_HANDLE);
+  return handle;
+}
+
+// 협업 조건 사본의 콘텐츠 형식이 올라가는 플랫폼. 읽을 수 없는 사본은 어느 플랫폼인지 알 수 없어 null이다.
+function platformOfTerms(terms: unknown): string | null {
+  try {
+    return platformOfFormat(readTerms(terms).format);
+  } catch {
+    return null;
+  }
+}
+
+// 크리에이터의 TikTok·Threads 계정 연결: 연결 시작·완료·해제, 토큰 갱신, 플랫폼의 해제·삭제 콜백.
+// 토큰은 이 파일의 함수 안에서만 열고 봉하며, 반환값·로그·오류에 싣지 않는다. 로그에는 종류·플랫폼만 남긴다.
+@Injectable()
+export class SnsConnectionsService {
+  private readonly logger = new Logger(SnsConnectionsService.name);
+
+  constructor(
+    @Inject(SnsConnectionsRepository)
+    private readonly store: SnsConnectionsStore,
+    private readonly connect: SnsConnectPort,
+    private readonly callback: SnsCallbackPort,
+    private readonly users: UsersService,
+    private readonly collaborations: CollaborationsRepository,
+    @Inject(SNS_SECRET_BOX) private readonly secretBox: SecretBox,
+    private readonly gate: SnsPlatformGate,
+    private readonly config: ConfigService,
+    private readonly clock: Clock,
+  ) {}
+
+  async begin(
+    userId: string,
+    platform: ConnectPlatform,
+  ): Promise<{ connectUrl: string }> {
+    await this.assertCreator(userId);
+    this.assertOpen(platform);
+    const key = this.stateKey();
+    const state = createOAuthState(
+      key,
+      { creatorId: userId, platform },
+      this.clock.now(),
+    );
+    // PKCE(S256)는 틱톡에만 요구한다. verifier는 저장하지 않고 완료 때 state로 다시 만든다.
+    const codeChallenge =
+      platform === 'TIKTOK'
+        ? pkceChallengeFor(pkceVerifierFor(key, state))
+        : undefined;
+    return this.connect.beginConnect(platform, userId, {
+      state,
+      ...(codeChallenge === undefined ? {} : { codeChallenge }),
+    });
+  }
+
+  async complete(
+    userId: string,
+    platform: ConnectPlatform,
+    input: { code: string; state: string },
+  ): Promise<SnsConnectionSummary> {
+    await this.assertCreator(userId);
+    this.assertOpen(platform);
+    const key = this.stateKey();
+    const now = this.clock.now();
+
+    // state를 만든 사람·플랫폼과 지금 요청이 같아야 한다(남의 state를 가로채 연결하는 로그인 CSRF 방지).
+    const verified = verifyOAuthState(key, input.state, now);
+    if (
+      !verified.ok ||
+      verified.payload.creatorId !== userId ||
+      verified.payload.platform !== platform
+    ) {
+      throw new AppError('VALIDATION_FAILED', MSG_RESTART);
+    }
+
+    let connected: Awaited<ReturnType<SnsConnectPort['completeConnect']>>;
+    try {
+      connected = await this.connect.completeConnect(platform, userId, {
+        code: input.code.trim(),
+        codeVerifier:
+          platform === 'TIKTOK' ? pkceVerifierFor(key, input.state) : undefined,
+      });
+    } catch (error) {
+      // 플랫폼 오류의 메시지·값에는 code·토큰·응답 본문이 들어 있을 수 있어 종류만 남긴다.
+      // 코드가 한 번 쓰이면 다시 못 쓰므로 사용자가 해야 할 일은 처음부터 다시 연결하는 것이다.
+      this.logger.warn(
+        `계정 연결을 끝내지 못했어요. platform=${platform} kind=${kindOf(error)}`,
+      );
+      throw new AppError('VALIDATION_FAILED', MSG_RESTART);
+    }
+
+    const handle = normalizeHandle(connected.handle);
+
+    // 같은 크리에이터가 다른 계정으로 바꾸면 그 플랫폼 협업이 읽던 계정이 사라진다(같은 계정 재연결은 막지 않는다).
+    const mine = await this.store.findLive(userId, platform);
+    if (
+      mine !== null &&
+      mine.externalAccountId !== connected.externalAccountId
+    ) {
+      await this.assertNoInProgress(userId, platform, MSG_SWITCH_BLOCKED);
+    }
+    const holder = await this.store.findLiveByAccount(
+      platform,
+      connected.externalAccountId,
+    );
+    if (holder !== null && holder.creatorId !== userId) {
+      throw new AppError('CONFLICT', MSG_TAKEN);
+    }
+
+    const { token } = connected;
+    const saved = await this.store.upsert(userId, platform, {
+      externalAccountId: connected.externalAccountId,
+      handle,
+      scopes: connected.scopes,
+      accessTokenEnc: this.secretBox.seal(token.accessToken),
+      refreshTokenEnc:
+        token.refreshToken === null
+          ? null
+          : this.secretBox.seal(token.refreshToken),
+      accessExpiresAt: token.accessExpiresAt,
+      refreshExpiresAt: token.refreshExpiresAt,
+      consentedAt: now,
+    });
+    // 검사와 저장 사이에 다른 크리에이터가 먼저 같은 계정을 연결한 경우다.
+    if (saved === null) throw new AppError('CONFLICT', MSG_TAKEN);
+    return { platform, handle, status: 'ACTIVE', connectedAt: now };
+  }
+
+  // 닫힌 플랫폼의 연결도 보여 준다(해제할 수 있어야 하므로). REVOKED는 없는 연결이라 뺀다.
+  async listMine(userId: string): Promise<SnsConnectionSummary[]> {
+    await this.assertCreator(userId);
+    const rows = await this.store.listLive(userId);
+    return rows.map((row) => ({
+      platform: row.platform,
+      handle: row.handle,
+      status: row.status,
+      connectedAt: row.consentedAt,
+    }));
+  }
+
+  // 해제는 게이트가 닫혀 있어도 된다: 사용자가 자기 데이터를 거둘 권리라 막지 않는다(설계 Ruling 3).
+  async disconnect(userId: string, platform: ConnectPlatform): Promise<void> {
+    await this.assertCreator(userId);
+    const connection = await this.store.findLive(userId, platform);
+    if (connection === null) {
+      throw new AppError('NOT_FOUND', MSG_NO_CONNECTION);
+    }
+    await this.assertNoInProgress(userId, platform, MSG_DISCONNECT_BLOCKED);
+
+    // 플랫폼 쪽 해제는 최선을 다하되, 실패해도 우리 쪽 정리는 한다(토큰이 남으면 안 된다).
+    const tokens = this.tryOpenTokens(connection);
+    if (tokens === null) {
+      this.logger.warn(
+        `토큰을 열 수 없어 플랫폼 해제를 건너뛰었어요. platform=${platform} kind=UNKNOWN`,
+      );
+    } else {
+      try {
+        await this.connect.revoke(platform, tokens);
+      } catch (error) {
+        this.logger.warn(
+          `플랫폼 연결 해제에 실패했어요. platform=${platform} kind=${kindOf(error)}`,
+        );
+      }
+    }
+    await this.store.revoke(connection.id, {
+      reason: 'USER_DISCONNECTED',
+      deleted: false,
+      at: this.clock.now(),
+    });
+  }
+
+  // 지금 지표를 읽을 수 있는 플랫폼. 재연결이 필요한 연결은 연결 없음으로 본다(설계 B3).
+  async activePlatforms(
+    creatorId: string,
+  ): Promise<ReadonlySet<ConnectPlatform>> {
+    const rows = await this.store.listLive(creatorId);
+    return new Set(
+      rows.filter((r) => r.status === 'ACTIVE').map((r) => r.platform),
+    );
+  }
+
+  // 읽기 직전에 부른다. 기준 안이거나 force면 갱신해 새 토큰을 저장한다. 호출한 쪽은 'OK'면 연결을 다시 읽어 쓴다.
+  // 다른 작업이 먼저 갱신했을 수 있어 저장은 잠금 대신 조건부 저장이고(설계 Ruling 13), 진 쪽은 그 토큰을 쓴다.
+  async ensureFresh(
+    connectionId: string,
+    opts: { force?: boolean } = {},
+  ): Promise<EnsureFreshResult> {
+    const connection = await this.store.findLiveById(connectionId);
+    if (connection === null || connection.status !== 'ACTIVE') {
+      return 'RECONNECT';
+    }
+    const now = this.clock.now();
+    if (opts.force !== true && !this.needsRefresh(connection, now)) {
+      return 'OK';
+    }
+
+    const tokens = this.tryOpenTokens(connection);
+    if (tokens === null) {
+      // 키가 없거나 값이 변조·다른 키로 봉한 운영 설정 오류라 "재연결"로 삼키지 않는다(1단계 openConnection과 같다).
+      this.logger.error(
+        `토큰을 열 수 없어요. platform=${connection.platform} kind=UNKNOWN`,
+      );
+      throw new SnsReadFailedError('UNKNOWN');
+    }
+
+    let next: SnsTokenSet;
+    try {
+      next = await this.connect.refresh(connection.platform, tokens);
+    } catch (error) {
+      return this.afterRefreshFailure(connection, error, now);
+    }
+
+    // 새 값이 없으면(스레드는 refresh token이 없다) 있던 값을 그대로 둔다.
+    const saved = await this.store.saveRefreshed(
+      connection.id,
+      {
+        accessTokenEnc: connection.accessTokenEnc,
+        refreshTokenEnc: connection.refreshTokenEnc,
+      },
+      {
+        accessTokenEnc: this.secretBox.seal(next.accessToken),
+        refreshTokenEnc:
+          next.refreshToken === null
+            ? connection.refreshTokenEnc
+            : this.secretBox.seal(next.refreshToken),
+        accessExpiresAt: next.accessExpiresAt,
+        refreshExpiresAt:
+          next.refreshToken === null
+            ? connection.refreshExpiresAt
+            : next.refreshExpiresAt,
+      },
+    );
+    if (saved) return 'OK';
+    // 다른 작업이 먼저 갱신해 저장했다. 우리 새 토큰은 버리고 그 토큰을 쓰게 한다.
+    return (await this.isStillActive(connection.id)) ? 'OK' : 'RECONNECT';
+  }
+
+  // 하루 작업의 본문. 한 연결이 실패해도 나머지는 계속한다.
+  async refreshDue(): Promise<void> {
+    const now = this.clock.now().getTime();
+    const due = await this.store.findDueForRefresh({
+      accessBefore: {
+        TIKTOK: new Date(now + REFRESH_WINDOW_MS.TIKTOK),
+        THREADS: new Date(now + REFRESH_WINDOW_MS.THREADS),
+      },
+      tiktokRefreshBefore: new Date(now + TIKTOK_REFRESH_TOKEN_WINDOW_MS),
+    });
+    for (const { id } of due) {
+      try {
+        // 대상은 이미 저장소가 골랐다. refresh token 만료가 가까운 연결은 access가 멀쩡해 기준을 다시 보면 건너뛰므로 force다.
+        await this.ensureFresh(id, { force: true });
+      } catch (error) {
+        this.logger.warn(
+          `토큰 갱신에 실패했어요. connection=${id} kind=${
+            error instanceof SnsReadFailedError ? error.kind : kindOf(error)
+          }`,
+        );
+      }
+    }
+  }
+
+  // 기록 실패가 정산을 막으면 안 된다(설계 Ruling 15).
+  async recordRead(id: string): Promise<void> {
+    try {
+      await this.store.recordRead(id, this.clock.now());
+    } catch (error) {
+      this.logger.warn(
+        `읽기 기록에 실패했어요. connection=${id} kind=${kindOf(error)}`,
+      );
+    }
+  }
+
+  async recordError(id: string, code: string): Promise<void> {
+    try {
+      await this.store.recordError(id, code);
+    } catch (error) {
+      this.logger.warn(
+        `오류 기록에 실패했어요. connection=${id} kind=${kindOf(error)}`,
+      );
+    }
+  }
+
+  // 플랫폼이 보내는 해제·삭제 통지. 서명이 틀리면 ok false(컨트롤러가 401로 바꾼다).
+  // 계정이 없어도 같은 ok를 돌려, 어떤 계정이 연결돼 있는지 알려 주지 않는다(설계 Ruling 17).
+  async handleCallback(
+    platform: ConnectPlatform,
+    kind: SnsCallbackKind,
+    req: SnsCallbackRequest,
+  ): Promise<SnsCallbackResult> {
+    const verified = await this.callback.verify(platform, kind, req);
+    if (verified === null) return { ok: false };
+    const now = this.clock.now();
+    const { externalAccountId } = verified;
+
+    const connection = await this.store.findLiveByAccount(
+      platform,
+      externalAccountId,
+    );
+    if (connection !== null) {
+      await this.store.revoke(connection.id, {
+        reason:
+          kind === 'DATA_DELETION' ? 'DATA_DELETION' : 'PLATFORM_DEAUTHORIZED',
+        deleted: kind === 'DATA_DELETION',
+        at: now,
+      });
+    }
+    if (kind !== 'DATA_DELETION') return { ok: true, deletion: null };
+
+    // 처리를 같은 요청에서 끝내므로 요청을 만들 때 이미 완료다. 계정이 없던 경우도 같은 응답을 위해 기록한다.
+    const confirmationCode = randomBytes(16).toString('hex');
+    await this.store.createDeletionRequest({
+      platform,
+      externalAccountId,
+      confirmationCode,
+      completedAt: now,
+    });
+    return {
+      ok: true,
+      deletion: {
+        url: `${this.publicBaseUrl()}/sns/data-deletion/${confirmationCode}`,
+        confirmationCode,
+      },
+    };
+  }
+
+  async deletionStatus(code: string): Promise<'COMPLETED' | 'PENDING' | null> {
+    const request = await this.store.findDeletionRequest(code);
+    if (request === null) return null;
+    return request.completedAt === null ? 'PENDING' : 'COMPLETED';
+  }
+
+  // 갱신 실패를 가른다. 만료 오류는 경쟁에서 진 것일 수 있어 다시 읽어 본 뒤에야 재연결로 본다.
+  private async afterRefreshFailure(
+    connection: LiveSnsConnection,
+    error: unknown,
+    now: Date,
+  ): Promise<EnsureFreshResult> {
+    if (isPortError(error, SnsTokenExpiredError)) {
+      // 틱톡은 갱신하면 옛 refresh token이 즉시 무효라, 동시에 갱신한 두 작업 중 늦은 쪽이 이 오류를 받는다.
+      // 저장된 토큰이 읽을 때와 달라졌으면 먼저 끝난 쪽이 새 토큰을 저장한 것이라 재연결이 아니다.
+      // 갱신 토큰이 없는 플랫폼은 refresh 쪽이 늘 null이라 access 비교만으로 갈린다.
+      const again = await this.store.findLiveById(connection.id);
+      if (again === null || again.status !== 'ACTIVE') return 'RECONNECT';
+      if (
+        again.accessTokenEnc !== connection.accessTokenEnc ||
+        again.refreshTokenEnc !== connection.refreshTokenEnc
+      ) {
+        return 'OK';
+      }
+      await this.store.markStatus(
+        connection.id,
+        'NEEDS_RECONNECT',
+        'TOKEN_EXPIRED',
+      );
+      this.logger.warn(
+        `갱신이 거절돼 재연결이 필요해요. platform=${connection.platform} kind=TOKEN_EXPIRED`,
+      );
+      return 'RECONNECT';
+    }
+
+    const kind: SnsReadFailedKind = isPortError(error, SnsRateLimitedError)
+      ? 'RATE_LIMITED'
+      : 'UNKNOWN';
+    this.logger.warn(
+      `토큰 갱신에 실패했어요. platform=${connection.platform} kind=${kindOf(error)}`,
+    );
+    await this.recordError(connection.id, kind);
+    // 일시 오류라도 지금 토큰이 아직 유효하면 읽을 수 있다.
+    const stillValid =
+      connection.accessExpiresAt === null ||
+      connection.accessExpiresAt.getTime() > now.getTime();
+    if (stillValid) return 'OK';
+    throw new SnsReadFailedError(
+      kind,
+      typeof error === 'object' && error !== null
+        ? (error as { name?: string }).name
+        : undefined,
+    );
+  }
+
+  private needsRefresh(connection: LiveSnsConnection, now: Date): boolean {
+    if (connection.accessExpiresAt === null) return false;
+    return (
+      connection.accessExpiresAt.getTime() - now.getTime() <
+      REFRESH_WINDOW_MS[connection.platform]
+    );
+  }
+
+  private async isStillActive(id: string): Promise<boolean> {
+    const again = await this.store.findLiveById(id);
+    return again !== null && again.status === 'ACTIVE';
+  }
+
+  // 봉한 토큰을 열어 포트에 넘길 모양으로 만든다. 열 수 없으면(키 없음·변조·다른 키) null이고, 이유는 알리지 않는다.
+  private tryOpenTokens(connection: LiveSnsConnection): SnsTokenSet | null {
+    if (connection.accessTokenEnc === null) return null;
+    try {
+      return {
+        accessToken: this.secretBox.open(connection.accessTokenEnc),
+        refreshToken:
+          connection.refreshTokenEnc === null
+            ? null
+            : this.secretBox.open(connection.refreshTokenEnc),
+        accessExpiresAt: connection.accessExpiresAt,
+        refreshExpiresAt: connection.refreshExpiresAt,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  // 그 플랫폼 형식의 협업이 결제를 기다리거나 돈이 묶여 있으면 연결을 풀거나 바꿀 수 없다(설계 B1).
+  // 조회수 수당이 없는 고정 현금 협업도 막는다: 돈이 묶인 채 제출 소유 확인이 끊기면 안 된다.
+  private async assertNoInProgress(
+    userId: string,
+    platform: ConnectPlatform,
+    message: string,
+  ): Promise<void> {
+    const rows =
+      await this.collaborations.listStagesWithTermsForCreator(userId);
+    const blocked = rows.some(
+      (c) =>
+        (c.stage === 'AWAITING_PAYMENT' || isMoneyHeld(c.kind, c.stage)) &&
+        platformOfTerms(c.terms) === platform,
+    );
+    if (blocked) throw new AppError('CONFLICT', message);
+  }
+
+  private assertOpen(platform: ConnectPlatform): void {
+    if (!this.gate.isOpen(platform)) throw new AppError('CONFLICT', MSG_CLOSED);
+  }
+
+  private async assertCreator(userId: string): Promise<void> {
+    if ((await this.users.getRole(userId)) !== 'CREATOR') {
+      throw new AppError('FORBIDDEN', '크리에이터 계정만 쓸 수 있어요.');
+    }
+  }
+
+  // state 서명과 PKCE가 쓰는 키. 토큰을 봉하는 키(SNS_TOKEN_KEY)와 같은 뿌리이므로 둘 다 갖춰져 있어야 연결을 시작·완료한다.
+  private stateKey(): Buffer {
+    const raw = this.config.get<string>('SNS_TOKEN_KEY');
+    const key = raw ? Buffer.from(raw, 'base64') : null;
+    if (
+      key === null ||
+      key.length !== STATE_KEY_BYTES ||
+      !this.secretBox.isConfigured()
+    ) {
+      this.logger.error(
+        'SNS_TOKEN_KEY가 없거나 올바르지 않아요. kind=NOT_CONFIGURED',
+      );
+      throw new AppError('INTERNAL', 'SNS 연결 설정이 아직 끝나지 않았어요.');
+    }
+    return key;
+  }
+
+  private publicBaseUrl(): string {
+    const value = this.config.get<string>('API_PUBLIC_BASE_URL');
+    return typeof value === 'string' ? value.replace(/\/+$/, '') : '';
+  }
+}

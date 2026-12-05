@@ -196,6 +196,13 @@ export class Env {
   })
   SNS_TOKEN_KEY?: string;
 
+  // 이 API가 밖에서 보이는 주소(끝 슬래시 없이). Meta 데이터 삭제 콜백이 돌려주는 상태 조회 주소를 만드는 데만 쓴다.
+  // 비어도 시작한다(개발·시험). 운영에서 Meta를 켜는 3단계가 값을 채운다.
+  @Expose()
+  @IsOptional()
+  @IsString()
+  API_PUBLIC_BASE_URL?: string;
+
   // 네이버 검색 API를 어디서 받았는지: 개발자센터 오픈 API(openapi) 또는 NAVER API HUB(apihub). 호출 주소와 헤더 이름이 다르다.
   @Expose()
   @IsIn(['openapi', 'apihub'])
