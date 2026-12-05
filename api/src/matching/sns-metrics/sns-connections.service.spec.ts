@@ -238,6 +238,35 @@ describe('SnsConnectionsService', () => {
       expect(ctx.connect.begins).toHaveLength(0);
     });
 
+    it('wraps a platform failure on begin in a fixed message and logs only the kind', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        const ctx = setup();
+        // 포트가 토큰·주소가 든 값을 던져도 밖으로 나가지 않는다(이름 자리에 값을 넣은 객체).
+        ctx.connect.beginConnect = () =>
+          Promise.reject(
+            Object.assign(
+              new Error('https://secret.example/?client_secret=shh'),
+              {
+                name: 'client_secret=shh',
+              },
+            ),
+          );
+        await expectAppError(
+          ctx.service.begin(A, 'TIKTOK'),
+          'INTERNAL',
+          'SNS 연결 설정이 아직 끝나지 않았어요.',
+        );
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(String(warn.mock.calls[0][0])).toContain('platform=TIKTOK');
+        expect(String(warn.mock.calls[0][0])).not.toContain('secret');
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
     it('refuses a non-creator', async () => {
       const ctx = setup();
       await expectAppError(
@@ -544,6 +573,36 @@ describe('SnsConnectionsService', () => {
       expect(ctx.connect.revokes[0].token.refreshToken).toBe(
         'fakerefresh:haru',
       );
+    });
+
+    it('treats an unreadable terms snapshot as another platform and logs only the kind', async () => {
+      const ctx = setup({
+        collabs: {
+          [A]: [
+            {
+              kind: 'STORE_OFFER',
+              stage: 'AWAITING_PAYMENT',
+              terms: { secretNote: 'do-not-log' } as unknown as {
+                format: string;
+              },
+            },
+          ],
+        },
+      });
+      await connectAccount(ctx, A, 'TIKTOK', 'haru');
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        await ctx.service.disconnect(A, 'TIKTOK');
+        const lines = warn.mock.calls.map((c) => String(c[0]));
+        const termsLines = lines.filter((l) => l.includes('TERMS_UNREADABLE'));
+        expect(termsLines).toHaveLength(1);
+        expect(termsLines[0]).not.toContain('do-not-log');
+      } finally {
+        warn.mockRestore();
+      }
+      expect(ctx.store.rows[0].status).toBe('REVOKED');
     });
 
     it('still clears the connection when the sealed token cannot be opened', async () => {
@@ -1179,6 +1238,80 @@ describe('SnsConnectionsService', () => {
       await expect(
         ctx.service.deletionStatus(deletion.confirmationCode),
       ).resolves.toBe('COMPLETED');
+    });
+
+    it('soft-deletes an earlier revoked connection of the same account on a data deletion callback', async () => {
+      const ctx = setup();
+      // 다른 크리에이터가 먼저 연결했다가 해제한 행(토큰은 이미 비었지만 계정 아이디와 핸들이 남아 있다).
+      const earlier = ctx.store.seed({
+        creatorId: B,
+        platform: 'THREADS',
+        externalAccountId: 'th-1',
+        handle: 'old_owner',
+        status: 'REVOKED',
+        lastErrorCode: 'USER_DISCONNECTED',
+      });
+      const other = ctx.store.seed({
+        creatorId: B,
+        platform: 'TIKTOK',
+        externalAccountId: 'th-1',
+        status: 'REVOKED',
+      });
+      const live = seedTokens(
+        ctx,
+        { creatorId: A, platform: 'THREADS', externalAccountId: 'th-1' },
+        { access: 'long', refresh: null },
+      );
+      await ctx.service.handleCallback(
+        'THREADS',
+        'DATA_DELETION',
+        callbackBody('th-1'),
+      );
+      expect(ctx.store.get(earlier.id)).toMatchObject({
+        status: 'REVOKED',
+        deletedAt: NOW,
+      });
+      expect(ctx.store.get(live.id)).toMatchObject({
+        status: 'REVOKED',
+        deletedAt: NOW,
+        accessTokenEnc: null,
+      });
+      // 다른 플랫폼의 같은 아이디는 건드리지 않는다.
+      expect(ctx.store.get(other.id).deletedAt).toBeNull();
+    });
+
+    it('leaves rows already deleted untouched on a data deletion callback', async () => {
+      const ctx = setup();
+      const earlierTime = new Date(NOW.getTime() - DAY);
+      const gone = ctx.store.seed({
+        creatorId: B,
+        platform: 'THREADS',
+        externalAccountId: 'th-1',
+        status: 'REVOKED',
+        deletedAt: earlierTime,
+      });
+      await ctx.service.handleCallback(
+        'THREADS',
+        'DATA_DELETION',
+        callbackBody('th-1'),
+      );
+      expect(ctx.store.get(gone.id).deletedAt).toEqual(earlierTime);
+    });
+
+    it('does not delete revoked rows on a deauthorize callback', async () => {
+      const ctx = setup();
+      const earlier = ctx.store.seed({
+        creatorId: B,
+        platform: 'THREADS',
+        externalAccountId: 'th-1',
+        status: 'REVOKED',
+      });
+      await ctx.service.handleCallback(
+        'THREADS',
+        'DEAUTHORIZE',
+        callbackBody('th-1'),
+      );
+      expect(ctx.store.get(earlier.id).deletedAt).toBeNull();
     });
 
     it('answers a data deletion callback for an unknown account without revealing it', async () => {

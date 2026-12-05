@@ -244,6 +244,12 @@ String parameterToString(dynamic value) {
   if (value is SettlementMethod) {
     return SettlementMethodTypeTransformer().encode(value).toString();
   }
+  if (value is SnsConnectPlatform) {
+    return SnsConnectPlatformTypeTransformer().encode(value).toString();
+  }
+  if (value is SnsConnectionState) {
+    return SnsConnectionStateTypeTransformer().encode(value).toString();
+  }
   if (value is SourceLinkKind) {
     return SourceLinkKindTypeTransformer().encode(value).toString();
   }

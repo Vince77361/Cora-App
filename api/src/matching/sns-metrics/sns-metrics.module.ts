@@ -7,6 +7,8 @@ import { IntegrationsModule } from '../../core/integrations/integrations.module'
 import { JobHandlerRegistry } from '../../core/jobs/job-handler-registry';
 import { JobScheduler } from '../../core/jobs/job-scheduler';
 import { JobsModule, workerEnabled } from '../../core/jobs/jobs.module';
+import { SnsCallbacksController } from './sns-callbacks.controller';
+import { SnsConnectionsController } from './sns-connections.controller';
 import { SnsConnectionsReader } from './sns-connections.reader';
 import { SnsConnectionsRepository } from './sns-connections.repository';
 import { SnsConnectionsService } from './sns-connections.service';
@@ -33,6 +35,7 @@ export const snsSecretBoxProvider = {
 // PrismaService는 전역 PrismaModule이 제공하므로 따로 import하지 않는다.
 @Module({
   imports: [IntegrationsModule, UsersModule, CollaborationsModule, JobsModule],
+  controllers: [SnsConnectionsController, SnsCallbacksController],
   providers: [
     SnsMetricsService,
     SnsConnectionsService,

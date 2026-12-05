@@ -72,6 +72,7 @@ const MSG_SWITCH_BLOCKED =
   '진행 중인 협업이 있어 지금은 다른 계정으로 바꿀 수 없어요.';
 const MSG_DISCONNECT_BLOCKED =
   '진행 중인 협업이 있어 지금은 연동을 해제할 수 없어요.';
+const MSG_NOT_CONFIGURED = 'SNS 연결 설정이 아직 끝나지 않았어요.';
 const MSG_HANDLE = '계정 아이디는 영문, 숫자, 점, 밑줄만 쓸 수 있어요.';
 
 // 오류의 이름이 클래스 이름 모양(대문자로 시작하고 Error·Exception으로 끝남)일 때만 로그에 남긴다.
@@ -97,15 +98,6 @@ function normalizeHandle(raw: string): string {
   const handle = raw.trim().replace(/^@/, '').toLowerCase();
   if (!HANDLE.test(handle)) throw new AppError('VALIDATION_FAILED', MSG_HANDLE);
   return handle;
-}
-
-// 협업 조건 사본의 콘텐츠 형식이 올라가는 플랫폼. 읽을 수 없는 사본은 어느 플랫폼인지 알 수 없어 null이다.
-function platformOfTerms(terms: unknown): string | null {
-  try {
-    return platformOfFormat(readTerms(terms).format);
-  } catch {
-    return null;
-  }
 }
 
 // 크리에이터의 TikTok·Threads 계정 연결: 연결 시작·완료·해제, 토큰 갱신, 플랫폼의 해제·삭제 콜백.
@@ -144,10 +136,18 @@ export class SnsConnectionsService {
       platform === 'TIKTOK'
         ? pkceChallengeFor(pkceVerifierFor(key, state))
         : undefined;
-    return this.connect.beginConnect(platform, userId, {
-      state,
-      ...(codeChallenge === undefined ? {} : { codeChallenge }),
-    });
+    try {
+      return await this.connect.beginConnect(platform, userId, {
+        state,
+        ...(codeChallenge === undefined ? {} : { codeChallenge }),
+      });
+    } catch (error) {
+      // 포트 오류의 메시지·값에는 주소나 키가 들어 있을 수 있어 종류만 남기고 고정 문구로 바꾼다(complete와 같다).
+      this.logger.warn(
+        `계정 연결을 시작하지 못했어요. platform=${platform} kind=${kindOf(error)}`,
+      );
+      throw new AppError('INTERNAL', MSG_NOT_CONFIGURED);
+    }
   }
 
   async complete(
@@ -401,19 +401,28 @@ export class SnsConnectionsService {
     const now = this.clock.now();
     const { externalAccountId } = verified;
 
-    const connection = await this.store.findLiveByAccount(
-      platform,
-      externalAccountId,
-    );
-    if (connection !== null) {
-      await this.store.revoke(connection.id, {
-        reason:
-          kind === 'DATA_DELETION' ? 'DATA_DELETION' : 'PLATFORM_DEAUTHORIZED',
-        deleted: kind === 'DATA_DELETION',
-        at: now,
-      });
+    if (kind === 'DATA_DELETION') {
+      // 살아 있는 연결만이 아니라 먼저 해제된 행(다른 크리에이터 것 포함)까지 지운다. 남기면 COMPLETED라 답하고도
+      // 계정 아이디와 핸들이 DB에 남는다(설계 Ruling 17).
+      await this.store.softDeleteAllForAccount(
+        platform,
+        externalAccountId,
+        now,
+      );
+    } else {
+      const connection = await this.store.findLiveByAccount(
+        platform,
+        externalAccountId,
+      );
+      if (connection !== null) {
+        await this.store.revoke(connection.id, {
+          reason: 'PLATFORM_DEAUTHORIZED',
+          deleted: false,
+          at: now,
+        });
+      }
+      return { ok: true, deletion: null };
     }
-    if (kind !== 'DATA_DELETION') return { ok: true, deletion: null };
 
     // 처리를 같은 요청에서 끝내므로 요청을 만들 때 이미 완료다. 계정이 없던 경우도 같은 응답을 위해 기록한다.
     const confirmationCode = randomBytes(16).toString('hex');
@@ -530,13 +539,24 @@ export class SnsConnectionsService {
     const blocked = rows.some(
       (c) =>
         (c.stage === 'AWAITING_PAYMENT' || isMoneyHeld(c.kind, c.stage)) &&
-        platformOfTerms(c.terms) === platform,
+        this.platformOfTerms(c.terms) === platform,
     );
     if (blocked) throw new AppError('CONFLICT', message);
   }
 
   private assertOpen(platform: ConnectPlatform): void {
     if (!this.gate.isOpen(platform)) throw new AppError('CONFLICT', MSG_CLOSED);
+  }
+
+  // 협업 조건 사본의 콘텐츠 형식이 올라가는 플랫폼. 읽을 수 없는 사본은 어느 플랫폼인지 알 수 없어 "이 플랫폼이 아님"으로 본다.
+  // 그래도 조용히 넘기면 막아야 할 협업을 놓칠 수 있어 한 줄 남긴다(조건 내용은 싣지 않는다).
+  private platformOfTerms(terms: unknown): string | null {
+    try {
+      return platformOfFormat(readTerms(terms).format);
+    } catch {
+      this.logger.warn('협업 조건 사본을 읽지 못했어요. kind=TERMS_UNREADABLE');
+      return null;
+    }
   }
 
   private async assertCreator(userId: string): Promise<void> {
@@ -557,7 +577,7 @@ export class SnsConnectionsService {
       this.logger.error(
         'SNS_TOKEN_KEY가 없거나 올바르지 않아요. kind=NOT_CONFIGURED',
       );
-      throw new AppError('INTERNAL', 'SNS 연결 설정이 아직 끝나지 않았어요.');
+      throw new AppError('INTERNAL', MSG_NOT_CONFIGURED);
     }
     return key;
   }

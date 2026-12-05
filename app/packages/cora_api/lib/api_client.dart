@@ -284,6 +284,8 @@ class ApiClient {
           return CollaborationViewReportStatusTypeTransformer().decode(value);
         case 'CompleteInstagramConnectDto':
           return CompleteInstagramConnectDto.fromJson(value);
+        case 'CompleteSnsConnectDto':
+          return CompleteSnsConnectDto.fromJson(value);
         case 'ContentCountModel':
           return ContentCountModel.fromJson(value);
         case 'ContentDraftKind':
@@ -610,6 +612,14 @@ class ApiClient {
           return SettingsSummaryModel.fromJson(value);
         case 'SettlementMethod':
           return SettlementMethodTypeTransformer().decode(value);
+        case 'SnsConnectPlatform':
+          return SnsConnectPlatformTypeTransformer().decode(value);
+        case 'SnsConnectUrlModel':
+          return SnsConnectUrlModel.fromJson(value);
+        case 'SnsConnectionModel':
+          return SnsConnectionModel.fromJson(value);
+        case 'SnsConnectionState':
+          return SnsConnectionStateTypeTransformer().decode(value);
         case 'SourceLinkInputDto':
           return SourceLinkInputDto.fromJson(value);
         case 'SourceLinkKind':

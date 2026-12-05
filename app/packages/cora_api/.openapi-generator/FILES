@@ -48,6 +48,7 @@ doc/CollaborationTermsModel.md
 doc/CollaborationViewReportStatus.md
 doc/CollaborationsApi.md
 doc/CompleteInstagramConnectDto.md
+doc/CompleteSnsConnectDto.md
 doc/ContentCountModel.md
 doc/ContentDraftKind.md
 doc/ContentDraftModel.md
@@ -234,6 +235,11 @@ doc/SettingsCardModel.md
 doc/SettingsPayoutAccountModel.md
 doc/SettingsSummaryModel.md
 doc/SettlementMethod.md
+doc/SnsConnectPlatform.md
+doc/SnsConnectUrlModel.md
+doc/SnsConnectionModel.md
+doc/SnsConnectionState.md
+doc/SnsConnectionsApi.md
 doc/SourceLinkInputDto.md
 doc/SourceLinkKind.md
 doc/StoreBranchModel.md
@@ -322,6 +328,7 @@ lib/api/recommendations_api.dart
 lib/api/reports_api.dart
 lib/api/retrospectives_api.dart
 lib/api/settings_api.dart
+lib/api/sns_connections_api.dart
 lib/api/store_insights_api.dart
 lib/api/store_result_api.dart
 lib/api/stores_api.dart
@@ -378,6 +385,7 @@ lib/model/collaboration_store_model.dart
 lib/model/collaboration_terms_model.dart
 lib/model/collaboration_view_report_status.dart
 lib/model/complete_instagram_connect_dto.dart
+lib/model/complete_sns_connect_dto.dart
 lib/model/content_count_model.dart
 lib/model/content_draft_kind.dart
 lib/model/content_draft_model.dart
@@ -541,6 +549,10 @@ lib/model/settings_card_model.dart
 lib/model/settings_payout_account_model.dart
 lib/model/settings_summary_model.dart
 lib/model/settlement_method.dart
+lib/model/sns_connect_platform.dart
+lib/model/sns_connect_url_model.dart
+lib/model/sns_connection_model.dart
+lib/model/sns_connection_state.dart
 lib/model/source_link_input_dto.dart
 lib/model/source_link_kind.dart
 lib/model/store_branch_model.dart
@@ -638,6 +650,7 @@ test/collaboration_terms_model_test.dart
 test/collaboration_view_report_status_test.dart
 test/collaborations_api_test.dart
 test/complete_instagram_connect_dto_test.dart
+test/complete_sns_connect_dto_test.dart
 test/content_count_model_test.dart
 test/content_draft_kind_test.dart
 test/content_draft_model_test.dart
@@ -824,6 +837,11 @@ test/settings_card_model_test.dart
 test/settings_payout_account_model_test.dart
 test/settings_summary_model_test.dart
 test/settlement_method_test.dart
+test/sns_connect_platform_test.dart
+test/sns_connect_url_model_test.dart
+test/sns_connection_model_test.dart
+test/sns_connection_state_test.dart
+test/sns_connections_api_test.dart
 test/source_link_input_dto_test.dart
 test/source_link_kind_test.dart
 test/store_branch_model_test.dart

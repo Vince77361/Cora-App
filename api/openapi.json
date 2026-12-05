@@ -1202,6 +1202,27 @@
         ],
         "type": "object"
       },
+      "CompleteSnsConnectDto": {
+        "properties": {
+          "code": {
+            "description": "플랫폼 승인 뒤 받은 코드. 개발용 가짜 연동에서는 연결할 계정 아이디를 입력한다.",
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "state": {
+            "description": "연결을 시작할 때 받은 주소의 state 값 그대로.",
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "state"
+        ],
+        "type": "object"
+      },
       "ContentCountModel": {
         "properties": {
           "count": {
@@ -1270,7 +1291,9 @@
           "SHORTS",
           "REELS",
           "CARD_NEWS",
-          "BLOG"
+          "BLOG",
+          "TIKTOK_VIDEO",
+          "THREADS_POST"
         ],
         "type": "string"
       },
@@ -5831,6 +5854,68 @@
           "FIXED",
           "NONE",
           "FIXED_AND_PER_VIEW"
+        ],
+        "type": "string"
+      },
+      "SnsConnectPlatform": {
+        "enum": [
+          "TIKTOK",
+          "THREADS"
+        ],
+        "type": "string"
+      },
+      "SnsConnectUrlModel": {
+        "properties": {
+          "connectUrl": {
+            "description": "앱이 열어서 플랫폼 승인을 받을 주소.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connectUrl"
+        ],
+        "type": "object"
+      },
+      "SnsConnectionModel": {
+        "properties": {
+          "connectedAt": {
+            "description": "연결한 시각(ISO 8601).",
+            "format": "date-time",
+            "type": "string"
+          },
+          "handle": {
+            "description": "연결된 계정 아이디(@ 없이).",
+            "type": "string"
+          },
+          "platform": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SnsConnectPlatform"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SnsConnectionState"
+              }
+            ],
+            "description": "NEEDS_RECONNECT면 사용자가 다시 연결해야 한다."
+          }
+        },
+        "required": [
+          "platform",
+          "handle",
+          "status",
+          "connectedAt"
+        ],
+        "type": "object"
+      },
+      "SnsConnectionState": {
+        "description": "NEEDS_RECONNECT면 사용자가 다시 연결해야 한다.",
+        "enum": [
+          "ACTIVE",
+          "NEEDS_RECONNECT"
         ],
         "type": "string"
       },
@@ -10717,6 +10802,162 @@
         "summary": "내가 참가한 방이나 그 상대를 신고한다. 운영자에게 메일이 간다. 돈이 보관 중인 협업이면 그 협업이 멈춘다.",
         "tags": [
           "Reports"
+        ]
+      }
+    },
+    "/sns/connections": {
+      "get": {
+        "operationId": "listSnsConnections",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SnsConnectionModel"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "내 틱톡·스레드 연결 목록(해제된 연결은 빠진다)",
+        "tags": [
+          "SnsConnections"
+        ]
+      }
+    },
+    "/sns/connections/{platform}": {
+      "delete": {
+        "operationId": "disconnectSns",
+        "parameters": [
+          {
+            "description": "`tiktok` 또는 `threads`. 그 밖은 404.",
+            "in": "path",
+            "name": "platform",
+            "required": true,
+            "schema": {
+              "enum": [
+                "tiktok",
+                "threads"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "SnsConnections"
+        ]
+      }
+    },
+    "/sns/connections/{platform}/connect": {
+      "post": {
+        "operationId": "beginSnsConnect",
+        "parameters": [
+          {
+            "description": "`tiktok` 또는 `threads`. 그 밖은 404.",
+            "in": "path",
+            "name": "platform",
+            "required": true,
+            "schema": {
+              "enum": [
+                "tiktok",
+                "threads"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnsConnectUrlModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "SnsConnections"
+        ]
+      }
+    },
+    "/sns/connections/{platform}/connect/complete": {
+      "post": {
+        "operationId": "completeSnsConnect",
+        "parameters": [
+          {
+            "description": "`tiktok` 또는 `threads`. 그 밖은 404.",
+            "in": "path",
+            "name": "platform",
+            "required": true,
+            "schema": {
+              "enum": [
+                "tiktok",
+                "threads"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteSnsConnectDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnsConnectionModel"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "SnsConnections"
         ]
       }
     },

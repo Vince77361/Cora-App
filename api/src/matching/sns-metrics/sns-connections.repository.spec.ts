@@ -244,6 +244,32 @@ describe('SnsConnectionsRepository', () => {
     });
   });
 
+  describe('softDeleteAllForAccount', () => {
+    it('deletes every not-yet-deleted row of the account, revoked ones included, and clears tokens', async () => {
+      const { repo, delegate } = setup();
+      await repo.softDeleteAllForAccount('THREADS', 'th-1', NOW);
+      expect(delegate.calls[0].method).toBe('updateMany');
+      // status로 거르지 않는다: REVOKED 행도 계정 아이디와 핸들을 갖고 있어 함께 지워야 한다.
+      expect(delegate.calls[0].args).toEqual({
+        where: {
+          platform: 'THREADS',
+          externalAccountId: 'th-1',
+          deletedAt: null,
+        },
+        data: {
+          accessTokenEnc: null,
+          refreshTokenEnc: null,
+          accessExpiresAt: null,
+          refreshExpiresAt: null,
+          scopes: [],
+          status: 'REVOKED',
+          lastErrorCode: 'DATA_DELETION',
+          deletedAt: NOW,
+        },
+      });
+    });
+  });
+
   describe('saveRefreshed', () => {
     const next = {
       accessTokenEnc: 'new-a',

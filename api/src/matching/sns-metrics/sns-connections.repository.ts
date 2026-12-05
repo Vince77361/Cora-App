@@ -240,6 +240,29 @@ export class SnsConnectionsRepository extends SnsConnectionsReader {
     });
   }
 
+  // 데이터 삭제 콜백: 그 계정(platform, external_account_id)의 지워지지 않은 행을 모두 지운 것으로 표시한다.
+  // 먼저 해제된 REVOKED 행과 다른 크리에이터의 옛 행도 계정 아이디·핸들을 갖고 있어, status로 거르지 않는다.
+  // 살아 있는 행의 토큰도 같은 문장에서 비운다(이미 비어 있으면 그대로다).
+  async softDeleteAllForAccount(
+    platform: PrismaSnsPlatform,
+    externalAccountId: string,
+    at: Date,
+  ): Promise<void> {
+    await this.prisma.snsConnection.updateMany({
+      where: { platform, externalAccountId, deletedAt: null },
+      data: {
+        accessTokenEnc: null,
+        refreshTokenEnc: null,
+        accessExpiresAt: null,
+        refreshExpiresAt: null,
+        scopes: [],
+        status: 'REVOKED',
+        lastErrorCode: 'DATA_DELETION',
+        deletedAt: at,
+      },
+    });
+  }
+
   // 읽은 토큰 값이 그대로일 때만 새 토큰을 저장한다. 다른 작업이 먼저 갱신했으면 0행이라 false다
   // (플랫폼 호출을 DB 트랜잭션 안에 두지 않으려고 잠금 대신 쓰는 조건부 저장; 설계 Ruling 13).
   // 값이 null일 때 Prisma의 `null` 비교는 IS NULL로 나가므로 IS NOT DISTINCT FROM과 같다.
@@ -346,6 +369,7 @@ export type SnsConnectionsStore = Pick<
   | 'listLive'
   | 'findLiveByAccount'
   | 'revoke'
+  | 'softDeleteAllForAccount'
   | 'saveRefreshed'
   | 'findDueForRefresh'
   | 'markStatus'

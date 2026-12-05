@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Server } from 'http';
 import { INestApplication } from '@nestjs/common';
 import { PrismaClient, SnsPlatform } from '@prisma/client';
 import request from 'supertest';
@@ -8,7 +9,6 @@ import { JobScheduler } from '../src/core/jobs/job-scheduler';
 import { SettlementsService } from '../src/money/settlements/settlements.service';
 import { SnsReadFailedError } from '../src/matching/sns-metrics/view-read-errors';
 import { SNS_SECRET_BOX } from '../src/matching/sns-metrics/sns-secret-box';
-import { createTestApp, httpOf } from './helpers/create-test-app';
 import { createOffer } from './helpers/create-offer';
 import { truncateTestDb } from './helpers/truncate-test-db';
 import { FakeClock } from './support/fake-clock';
@@ -34,6 +34,7 @@ describe('sns metrics in settlements', () => {
   let settlements: SettlementsService;
   let box: SecretBox;
   let previousKey: string | undefined;
+  let previousEnabled: string | undefined;
 
   const collaborationOf = (id: string) =>
     prisma.collaboration.findUniqueOrThrow({ where: { id } });
@@ -161,8 +162,15 @@ describe('sns metrics in settlements', () => {
     // 앱이 만들어질 때 SNS_TOKEN_KEY를 읽어 토큰 상자를 만든다. 다른 시험에 새지 않게 끝나면 되돌린다.
     previousKey = process.env.SNS_TOKEN_KEY;
     process.env.SNS_TOKEN_KEY = TEST_SNS_TOKEN_KEY;
+    // 틱톡·스레드 읽기 경로는 플랫폼 게이트가 열려 있어야 탄다(SNS_TOKEN_KEY와 같은 방식으로 되돌린다).
+    previousEnabled = process.env.SNS_PLATFORMS_ENABLED;
+    process.env.SNS_PLATFORMS_ENABLED = 'TIKTOK,THREADS';
     prisma = new PrismaClient();
-    app = await createTestApp();
+    // SNS_PLATFORMS_ENABLED는 AppModule을 불러오는 순간 설정으로 굳으므로, 값을 정한 뒤에야 가져온다(위쪽 import로 두면 늦다).
+    const helpers =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      require('./helpers/create-test-app') as typeof import('./helpers/create-test-app');
+    app = await helpers.createTestApp();
     clock = app.get<FakeClock>(Clock);
     scheduler = app.get<FakeJobScheduler>(JobScheduler);
     settlements = app.get(SettlementsService);
@@ -178,13 +186,15 @@ describe('sns metrics in settlements', () => {
     await prisma.$disconnect();
     if (previousKey === undefined) delete process.env.SNS_TOKEN_KEY;
     else process.env.SNS_TOKEN_KEY = previousKey;
+    if (previousEnabled === undefined) delete process.env.SNS_PLATFORMS_ENABLED;
+    else process.env.SNS_PLATFORMS_ENABLED = previousEnabled;
   });
 
   describe('Instagram stays on the legacy path', () => {
     it('records platform and post key on submission and stores the legacy views with null metrics', async () => {
       const s = await seed({ stage: 'FUNDED' });
 
-      await request(httpOf(app))
+      await request(app.getHttpServer() as Server)
         .post(`/collaborations/${s.collaborationId}/submission`)
         .set(auth)
         .send({ url: `${REELS_URL}?views=4320` })

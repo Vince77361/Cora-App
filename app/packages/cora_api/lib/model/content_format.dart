@@ -15,6 +15,8 @@ enum ContentFormat {
   REELS._(r'REELS'),
   CARD_NEWS._(r'CARD_NEWS'),
   BLOG._(r'BLOG'),
+  TIKTOK_VIDEO._(r'TIKTOK_VIDEO'),
+  THREADS_POST._(r'THREADS_POST'),
   ;
 
   /// Instantiate a new enum with the provided value.
@@ -87,6 +89,10 @@ class ContentFormatTypeTransformer {
           return ContentFormat.CARD_NEWS;
         case r'BLOG':
           return ContentFormat.BLOG;
+        case r'TIKTOK_VIDEO':
+          return ContentFormat.TIKTOK_VIDEO;
+        case r'THREADS_POST':
+          return ContentFormat.THREADS_POST;
         default:
           if (!allowNull) {
             throw ArgumentError('Unknown enum value to decode: $data');
