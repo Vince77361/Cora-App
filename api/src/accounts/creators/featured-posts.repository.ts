@@ -43,6 +43,19 @@ export class FeaturedPostsRepository {
     });
   }
 
+  // 신고로 숨겨진 채 남은 행(지운 행 포함)의 인스타그램 게시물 ID. 다시 가져오기를 파일 복사 전에 막으려고 읽는다.
+  async listHeldInstagramMediaIds(creatorId: string): Promise<string[]> {
+    const rows = await this.prisma.featuredPost.findMany({
+      where: {
+        creatorId,
+        hiddenAt: { not: null },
+        instagramMediaId: { not: null },
+      },
+      select: { instagramMediaId: true },
+    });
+    return rows.flatMap((row) => row.instagramMediaId ?? []);
+  }
+
   // 본인 확인된 블로그 아이디. 확인 안 됐거나 프로필이 없으면 null. 블로그 게시물 저장 검사가 쓴다.
   async findVerifiedBlogId(creatorId: string): Promise<string | null> {
     const row = await this.prisma.creatorProfile.findFirst({
@@ -155,6 +168,8 @@ export class FeaturedPostsRepository {
         deletedAt: null,
         hiddenAt: null,
         position: { lte: MAX_FEATURED_POSTS },
+        // 릴스에서 보이지 않는 게시물(역할을 바꾼·탈퇴한 사람)은 신고 대상도 아니다.
+        creator: { is: { role: 'CREATOR', deletedAt: null } },
       },
       select: { id: true, creatorId: true },
     });

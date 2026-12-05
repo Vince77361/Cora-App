@@ -777,3 +777,35 @@ describe('PrismaMockSeedDb.resetStoreFlow', () => {
     expect(byModel('message')).toEqual({ where: { conversation: ofSeed } });
   });
 });
+
+describe('PrismaMockSeedDb.replaceFeaturedPosts', () => {
+  async function recorded() {
+    const { prisma, ops } = recordingPrisma('unused');
+    await new PrismaMockSeedDb(prisma as never).replaceFeaturedPosts(
+      'mock-creator-1',
+      [{ mediaPath: 'mock/a.jpg', caption: 'a' }],
+    );
+    return ops;
+  }
+
+  it('deletes the creator reels views before the featured posts they point at', async () => {
+    const ops = await recorded();
+
+    const views = ops.findIndex(
+      (o) => o.model === 'feedView' && o.method === 'deleteMany',
+    );
+    const posts = ops.findIndex(
+      (o) => o.model === 'featuredPost' && o.method === 'deleteMany',
+    );
+    expect(views).toBeGreaterThan(-1);
+    expect(views).toBeLessThan(posts);
+  });
+
+  it('limits the views delete to the mock creator posts', async () => {
+    const ops = await recorded();
+
+    expect(ops.find((o) => o.model === 'feedView')?.args).toEqual({
+      where: { post: { creatorId: 'mock-creator-1' } },
+    });
+  });
+});

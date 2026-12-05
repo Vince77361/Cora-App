@@ -1535,6 +1535,20 @@ describe('safety (block and report)', () => {
       expect(await prisma.report.count()).toBe(0);
     });
 
+    it('returns 404 when reporting a post of a creator who switched role to STORE', async () => {
+      await seedThreeStores();
+      const { creatorId, postId } = await seedPost({ name: '역할 바꿈' });
+      await prisma.user.update({
+        where: { id: creatorId },
+        data: { role: 'STORE' },
+      });
+
+      const res = await reportPost(postId).expect(404);
+
+      expect(codeOf(res)).toBe('NOT_FOUND');
+      expect(await prisma.report.count()).toBe(0);
+    });
+
     it('returns 404 for a hidden, deleted, unknown or malformed post', async () => {
       await seedThreeStores();
       const hidden = await seedPost({

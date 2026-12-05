@@ -38,6 +38,16 @@ export class FakeFeaturedPostsRepository extends FeaturedPostsRepository {
     );
   }
 
+  listHeldInstagramMediaIds(creatorId: string): Promise<string[]> {
+    return Promise.resolve(
+      this.rows.flatMap((r) =>
+        r.creatorId === creatorId && r.hiddenAt && r.instagramMediaId
+          ? [r.instagramMediaId]
+          : [],
+      ),
+    );
+  }
+
   findVerifiedBlogId(creatorId: string): Promise<string | null> {
     return Promise.resolve(this.verifiedBlogIds.get(creatorId) ?? null);
   }

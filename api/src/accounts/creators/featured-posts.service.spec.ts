@@ -314,6 +314,67 @@ describe('FeaturedPostsService', () => {
     expect(copy?.photoPath).toBe(`featured-posts/${USER}/1.jpg`);
   });
 
+  it('skips hidden posts and posts past the limit when choosing the first post copy', async () => {
+    seedLegacyFour();
+    for (const row of repo.rows.filter((r) => r.position <= 3)) {
+      row.hiddenAt = clock.now();
+    }
+    // 1~3번이 모두 숨겨졌어도 남에게 보이지 않는 4번을 사본으로 쓰지 않는다.
+    expect(await service.getFirstPostCopy(USER)).toBeNull();
+  });
+
+  it('lists the instagram ids of hidden posts including deleted rows', async () => {
+    seedLegacyFour();
+    const [first, second, third] = repo.rows;
+    first.instagramMediaId = 'ig-live-hidden';
+    first.hiddenAt = clock.now();
+    second.instagramMediaId = 'ig-deleted-hidden';
+    second.hiddenAt = clock.now();
+    second.deletedAt = clock.now();
+    third.instagramMediaId = 'ig-visible';
+    expect(await service.listHeldInstagramMediaIds(USER)).toEqual(
+      new Set(['ig-live-hidden', 'ig-deleted-hidden']),
+    );
+    expect(await service.listHeldInstagramMediaIds(OTHER)).toEqual(new Set());
+  });
+
+  describe('removeFiles', () => {
+    const files = { photos: ['a.jpg'], videos: ['v.mp4'] };
+
+    it('still removes the public video when removing the photos fails', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const calls: string[] = [];
+      storage.remove = (bucket) => {
+        calls.push(bucket);
+        return bucket === 'photos'
+          ? Promise.reject(new Error('storage down'))
+          : Promise.resolve();
+      };
+
+      expect(await service.removeFiles('post-1', files)).toBe(false);
+      expect(calls).toEqual(['photos', 'portfolio']);
+      warn.mockRestore();
+    });
+
+    it('returns false when only the video removal fails and true when both succeed', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const original = storage.remove.bind(storage);
+      storage.remove = (bucket, paths) =>
+        bucket === 'portfolio'
+          ? Promise.reject(new Error('storage down'))
+          : original(bucket, paths);
+      expect(await service.removeFiles('post-1', files)).toBe(false);
+
+      storage.remove = original;
+      expect(await service.removeFiles('post-1', files)).toBe(true);
+      warn.mockRestore();
+    });
+  });
+
   it('refuses a store or a brand', async () => {
     users.role = 'STORE';
     expect((await failureOf(service.listMine(USER))).code).toBe('FORBIDDEN');

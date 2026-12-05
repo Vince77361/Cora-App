@@ -131,6 +131,8 @@ class FakeCollaborations extends CollaborationsRepository {
 
 class FakeFeaturedPosts extends FeaturedPostsService {
   mediaIds = new Set<string>();
+  // 신고로 숨겨진 채 남은 게시물의 인스타 id(지운 행 포함).
+  heldIds = new Set<string>();
   constructor() {
     super(
       null as never,
@@ -142,6 +144,9 @@ class FakeFeaturedPosts extends FeaturedPostsService {
   }
   listInstagramMediaIds() {
     return Promise.resolve(this.mediaIds);
+  }
+  listHeldInstagramMediaIds() {
+    return Promise.resolve(this.heldIds);
   }
 }
 
@@ -622,6 +627,15 @@ describe('InstagramService', () => {
       const error = await errorOf(service.importPosts(CREATOR, ['p1', 'p2']));
       expect(error.code).toBe('CONFLICT');
       expect(storage.uploaded).toHaveLength(0);
+    });
+
+    it('refuses a post whose featured post is hidden before copying any file', async () => {
+      featured.heldIds = new Set(['p2']);
+      const error = await errorOf(service.importPosts(CREATOR, ['p1', 'p2']));
+      expect(error.code).toBe('CONFLICT');
+      expect(error.message).toBe('확인 중인 콘텐츠는 다시 올릴 수 없어요.');
+      expect(storage.uploaded).toHaveLength(0);
+      expect(port.fetched).toHaveLength(0);
     });
 
     it('refuses a file type that cannot be a featured post', async () => {

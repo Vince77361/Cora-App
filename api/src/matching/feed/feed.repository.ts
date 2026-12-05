@@ -30,11 +30,14 @@ const REEL_SELECT = {
 
 // 남에게 보이는 대표 게시물의 한도 안(1~3번) 조건. 대표 게시물 모듈의 listLiveForCreators와 같다.
 // 한도 숫자(3)는 creators 모듈의 규칙 파일이 원본이라 서비스가 넘겨 준다.
+// 올린 사람이 지금도 탈퇴하지 않은 크리에이터여야 한다: 역할을 STORE로 바꾼 사람의 게시물에는 `제안하기`를 보낼 곳이 없다
+// (카드·입찰 후보와 같은 기준).
 function visiblePost(maxPosition: number) {
   return {
     deletedAt: null,
     hiddenAt: null,
     position: { lte: maxPosition },
+    creator: { is: { role: 'CREATOR', deletedAt: null } },
   } as const;
 }
 

@@ -245,6 +245,10 @@ export class PrismaMockSeedDb implements MockSeedDb {
     posts: MockFeaturedPostData[],
   ): Promise<void> {
     await this.prisma.$transaction([
+      // 릴스 보기 기록(feed_views)이 게시물을 RESTRICT로 가리키므로 게시물보다 먼저 지운다. 목업 크리에이터의 게시물에 쌓인 기록만 대상이다.
+      this.prisma.feedView.deleteMany({
+        where: { post: { creatorId: userId } },
+      }),
       this.prisma.featuredPost.deleteMany({ where: { creatorId: userId } }),
       this.prisma.featuredPost.createMany({
         data: posts.map((post, index) => ({

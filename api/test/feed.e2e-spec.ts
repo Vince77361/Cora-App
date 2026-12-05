@@ -324,6 +324,30 @@ describe('reels feed', () => {
     expect(codeOf(await view(randomUUID()).expect(404))).toBe('NOT_FOUND');
   });
 
+  it('drops posts of a creator who switched role to STORE (and one who left)', async () => {
+    await makeStore();
+    const visible = await seedCreator(10);
+    const switched = await seedCreator(11);
+    const left = await seedCreator(12);
+    await prisma.user.update({
+      where: { id: switched.creatorId },
+      data: { role: 'STORE' },
+    });
+    await prisma.user.update({
+      where: { id: left.creatorId },
+      data: { deletedAt: NOW },
+    });
+
+    const result = await page();
+
+    expect(ids(result)).toEqual([visible.postId]);
+    // 보기 기록도 받지 않는다(카드·입찰 후보와 같은 기준).
+    for (const post of [switched, left]) {
+      expect(codeOf(await view(post.postId).expect(404))).toBe('NOT_FOUND');
+    }
+    expect(await prisma.feedView.count()).toBe(0);
+  });
+
   it('serves an instagram video without a video file as a photo', async () => {
     await makeStore();
     const legacy = await seedCreator(10, {

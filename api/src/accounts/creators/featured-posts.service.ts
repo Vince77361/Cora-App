@@ -170,6 +170,11 @@ export class FeaturedPostsService {
     return new Set(ids);
   }
 
+  // 신고로 숨겨진 채 남은(지운 행 포함) 게시물의 인스타그램 게시물 ID들. 인스타 가져오기가 복사 전에 다시 올리기를 거절하는 데 쓴다.
+  async listHeldInstagramMediaIds(userId: string): Promise<Set<string>> {
+    return new Set(await this.posts.listHeldInstagramMediaIds(userId));
+  }
+
   // 카드 목록이 줄마다 읽지 않도록 여러 크리에이터의 대표 게시물을 한 번에 읽는다. 없는 사람은 빈 목록이다.
   async listForCreators(
     userIds: string[],
@@ -188,8 +193,9 @@ export class FeaturedPostsService {
   async getFirstPostCopy(
     userId: string,
   ): Promise<{ headline: string | null; photoPath: string } | null> {
+    // 남에게 보이는 한도 안(1~3번) 자리만 쓴다: 한도 밖 옛 행이 첫 장이 되면 카드·프로필에 없는 사진이 사본으로 나간다.
     const first = (await this.posts.listLive(userId)).find(
-      (row) => !row.hiddenAt,
+      (row) => !row.hiddenAt && row.position <= MAX_FEATURED_POSTS,
     );
     return first
       ? {
@@ -295,16 +301,16 @@ export class FeaturedPostsService {
     postId: string,
     files: OperatorDeletedFiles,
   ): Promise<boolean> {
-    try {
-      await this.storage.remove(PHOTOS_BUCKET, files.photos);
-      await this.storage.remove(PORTFOLIO_BUCKET, files.videos);
-      return true;
-    } catch {
-      this.logger.warn(
-        `지운 대표 게시물의 파일을 지우지 못했어요. (게시물 ${postId})`,
-      );
-      return false;
-    }
+    // 사진 지우기가 실패해도 공개 버킷의 영상은 지워야 하므로(삭제의 핵심) 둘을 따로 시도한다.
+    const results = await Promise.allSettled([
+      this.storage.remove(PHOTOS_BUCKET, files.photos),
+      this.storage.remove(PORTFOLIO_BUCKET, files.videos),
+    ]);
+    if (results.every((result) => result.status === 'fulfilled')) return true;
+    this.logger.warn(
+      `지운 대표 게시물의 파일을 지우지 못했어요. (게시물 ${postId})`,
+    );
+    return false;
   }
 
   // 목록에서 빠진 게시물의 영상 파일은 커밋 뒤에 지운다(저장이 롤백되면 파일이 먼저 사라지지 않게).

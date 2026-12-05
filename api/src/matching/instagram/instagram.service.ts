@@ -175,6 +175,8 @@ export class InstagramService {
       (await this.port.listPosts(token)).map((post) => [post.id, post]),
     );
     const already = await this.featuredPosts.listInstagramMediaIds(userId);
+    // 신고로 숨겨진 게시물은 목록에서 뺐어도 다시 올릴 수 없다. 파일(영상 최대 100MB)을 복사한 뒤에야 PUT이 거절하지 않도록 여기서 먼저 막는다.
+    const held = await this.featuredPosts.listHeldInstagramMediaIds(userId);
     const picked = postIds.map((id) => {
       const post = byId.get(id);
       if (!post) {
@@ -184,6 +186,13 @@ export class InstagramService {
         throw new AppError(
           'CONFLICT',
           '이미 대표 게시물로 가져온 게시물이에요.',
+        );
+      }
+      // 내 목록에 아직 있는 숨김 게시물은 위에서 "가져옴"으로 걸리고, 목록에서 뺀 숨김(지운 행)만 여기서 걸린다.
+      if (held.has(id)) {
+        throw new AppError(
+          'CONFLICT',
+          '확인 중인 콘텐츠는 다시 올릴 수 없어요.',
         );
       }
       assertImportable(post);

@@ -1566,7 +1566,7 @@ enum MessageKind {
   @@map("message_kind")
 }
 
-// 7번 계획이 CONTENT를 더한다.
+// 신고 대상의 종류. 사용자·대화방·대표 게시물(포트폴리오 계획이 더했다).
 enum ReportTargetKind {
   USER
   CONVERSATION
@@ -1721,7 +1721,7 @@ model FeedState {
   @@map("feed_states")
 }
 
-// targetId는 targetKind에 따라 사용자나 대화방의 ID라 외래 키를 걸지 않는다.
+// targetId는 targetKind에 따라 사용자·대화방·대표 게시물(FEATURED_POST)의 ID라 외래 키를 걸지 않는다.
 model Report {
   id         String           @id @default(uuid()) @db.Uuid
   reporterId String           @map("reporter_id") @db.Uuid
