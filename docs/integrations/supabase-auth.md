@@ -136,3 +136,36 @@ Future<AuthResponse> verifyOTP({String? email, String? phone, String? token, req
 - 사용자 id는 Supabase Auth의 사용자 id와 같다(`users.id`). 같은 번호로 다시 가입하면 Supabase가 새 id를 주고 서버에는 새 `users` 행이 생긴다. 옛 행은 `deleted_at`이 찍힌 채 남는다(장부·계약·메시지·동의 기록이 가리킨다).
 - 한계: 탈퇴를 요청한 순간부터 인증 계정을 지울 때까지 같은 토큰으로 서버에 들어올 수 없다(401). 이 사이에 다시 로그인해도 마찬가지다. 정리가 끝나면 계정이 사라진다.
 - 스테이징 확인(소유자 준비 후, 한 번): 스테이징의 테스트 번호 계정으로 `DELETE /me` → `account_deletions.status=DONE`, Supabase 대시보드에서 계정이 사라졌는지, 같은 번호로 다시 가입되는지 본다. 실제 키를 쓰는 호출이라 소유자 확인 없이 하지 않는다.
+
+## 13. 공개 인증 설정 확인 (`yarn check:auth-settings`)
+
+배포 직후 스테이징·운영 프로젝트의 로그인 제공자와 토큰 서명 방식이 기대와 같은지 확인한다(절차: `docs/launch/supabase-projects.md`). 비밀값이 필요 없다.
+
+- 확인한 날짜: 2026-12-06. 실제 Supabase 프로젝트로는 호출하지 않았고 공식 소스·문서만 읽었다. 그래서 아래 필드 이름은 소스 기준이고, 실제 응답을 받아 맞는지 보기 전까지 **[확인 필요]**다. 실제 응답을 한 번 받으면(개발 프로젝트 점검 때) 이 표시를 지운다.
+
+### 13.1 `GET <SUPABASE_URL>/auth/v1/settings`
+
+출처: https://github.com/supabase/auth/blob/master/internal/api/settings.go (`Settings`, `ProviderSettings` 구조체의 JSON 태그), https://supabase.com/docs/reference/self-hosting-auth/get-server-settings (응답 예). **[확인 필요]**
+
+- 최상위: `external`(객체), `disable_signup`, `mailer_autoconfirm`, `phone_autoconfirm`(불리언), `sms_provider`(문자열), `saml_enabled`, `saml_private_key_next_configured`, `passkeys_enabled`.
+- `external`의 불리언: `email`, `phone`, `kakao`, `anonymous_users`, 그 밖에 `google`, `apple`, `github` 등 제공자 이름.
+- 우리가 보는 값: `external.email`, `external.phone`, `external.kakao`, `external.anonymous_users`.
+  - `anonymous_users`는 응답에 있을 때만 본다(꺼져 있어야 한다). 없으면 넘어간다.
+  - `email`, `phone`, `kakao`가 불리언으로 없으면 문제로 본다.
+- 인증: 소스에서 이 경로에 로그인 확인 미들웨어는 없다(호스트 확인만). 호스티드 프로젝트의 게이트웨이가 `apikey` 헤더를 요구하는지는 소스로 알 수 없어서 공개 키를 `apikey` 헤더로 보낸다(`Authorization`에는 넣지 않는다: 공개 키는 JWT가 아니다). **[확인 필요]**
+
+### 13.2 `GET <SUPABASE_URL>/auth/v1/.well-known/jwks.json`
+
+출처: https://github.com/supabase/auth/blob/master/internal/api/jwks.go (`JwksResponse`, `WellKnownJwks`), https://supabase.com/docs/guides/auth/jwts (예시 응답). **[확인 필요]**
+
+- 응답: `{ "keys": [ ... ] }`. 대칭(HS256) 키는 일부러 빼고 공개 키만 내놓는다. 비대칭 키를 쓰지 않는 프로젝트는 `keys`가 비어 있다.
+- 키 하나의 필드: 문서 예시는 `kid`, `alg`, `kty`, `key_ops`(`["verify"]`). 소스는 공개 키에 `use: "sig"`와 `key_ops: ["verify"]`를 넣는다. ES256 키는 `kty: "EC"`, `crv: "P-256"`이 붙는다(JWK 표준 이름. 이 부분은 소스에서 직접 보지 못했다).
+- **공개 키에 `alg`가 실제로 들어오는지는 소스로 확정하지 못했다**(소스는 공개 키를 만들 때 `alg`를 따로 넣지 않고, 개인 키에서 물려받는지는 확인하지 못했다). 문서 예시는 `alg`를 보여 준다. 그래서 규칙은: `alg`가 있으면 `ES256`이어야 하고, 없으면 `kty: "EC"`이고 `crv: "P-256"`인 키를 ES256으로 본다. 실제 응답을 보고 이 완화가 필요 없으면 `alg`만 보도록 조인다. **[확인 필요]**
+- 인증: 문서 예시에 헤더가 없다. 스크립트는 같은 `apikey` 헤더를 함께 보낸다(있어도 해가 없다).
+
+### 13.3 스크립트
+
+- 코드: `api/scripts/auth-settings-rules.ts`(순수 함수 `evaluateAuthSettings`, `parseCheckEnv`), `api/scripts/check-auth-settings.ts`(전역 `fetch`, 10초 제한, dotenv 없음), 시험 `api/scripts/auth-settings-rules.spec.ts`.
+- 환경변수(값은 명령에서 넘긴다): `CHECK_SUPABASE_URL`(`https://<ref>.supabase.co`), `CHECK_SUPABASE_PUBLISHABLE_KEY`(공개 키), `CHECK_EXPECT`(`dev` | `staging` | `prod`).
+- 기대값: `dev`는 이메일 켬·휴대폰 끔·카카오 끔, `staging`·`prod`는 이메일 끔·휴대폰 켬·카카오 켬(출시 상태). 제공자를 하나씩 켜는 동안에는 선택 환경변수 `CHECK_EXPECT_PHONE`, `CHECK_EXPECT_KAKAO`(`true` | `false`)로 덮어쓴다. 익명 로그인은 항상 꺼져 있어야 하고 ES256 키가 하나 이상 있어야 한다.
+- 출력은 문제 목록뿐이고(통과하면 한 줄), 문제가 있거나 가져오지 못하면 종료 코드 1이다. 키와 응답 본문은 출력하지 않는다.
