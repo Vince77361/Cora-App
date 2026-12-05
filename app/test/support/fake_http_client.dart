@@ -10,7 +10,8 @@ const unauthenticatedBody =
 /// 손으로 쓴 가짜 HTTP 클라이언트. 받은 요청을 모으고 정해 둔 상태 코드로 답한다.
 class FakeHttpClient extends http.BaseClient {
   int statusCode = 200;
-  String body = '{"id":"user-1","role":null}';
+  String body =
+      '{"id":"user-1","role":null,"consentRequired":false,"consentReason":null,"ageConfirmationRequired":false}';
 
   /// 설정하면 요청마다 이 함수가 돌려주는 상태 코드로 답한다([statusCode]보다 우선).
   int Function(http.BaseRequest request)? respond;

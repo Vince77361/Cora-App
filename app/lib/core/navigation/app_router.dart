@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/domain/auth_session.dart';
+import '../../features/consent/presentation/pages/consent_page.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/phone_verify_page.dart';
 import '../../features/auth/presentation/viewmodels/phone_verify_view_model.dart';
@@ -160,6 +161,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.help,
         pageBuilder: (context, state) =>
             CoraTransitions.push(const HelpPage(), key: state.pageKey),
+      ),
+      // 약관·개인정보 동의. 리다이렉트가 동의 전 사용자를 여기로만 보낸다(역할 선택·홈보다 먼저).
+      GoRoute(
+        path: AppRoutes.consent,
+        pageBuilder: (context, state) =>
+            CoraTransitions.fade(const ConsentPage(), key: state.pageKey),
       ),
       GoRoute(
         path: AppRoutes.role,
@@ -732,6 +739,7 @@ class _RouterRefresh extends ChangeNotifier {
 /// - 세션이 없으면 로그인(`/login`, `/login/verify`) 말고는 어디서든 `/login`.
 /// - 세션이 있고 내 정보를 불러오는 중이면 빈 첫 화면에서 기다린다. 역할을 알기 전에
 ///   역할 선택이나 홈을 먼저 띄우면 잘못된 화면이 깜빡인다.
+/// - 동의가 필요하면(`consentRequired`) 역할이 있든 없든 `/consent`에만 머문다. 동의가 끝나면 아래 규칙대로 간다.
 /// - 내 정보를 불러오지 못하면 `/role`로 보낸다. 거기서 오류와 "다시 시도"를 보여 준다.
 /// - 역할이 없으면 `/role`. 다만 `/browse`(등록 없이 먼저 둘러보기)는 역할이 없는 사용자가 머문다.
 ///   `/role`은 역할이 있어도 열린다(홈의 "역할 다시 고르기").
@@ -766,6 +774,11 @@ Future<String?> _redirect(
     return path == AppRoutes.splash ? null : AppRoutes.splash;
   }
 
+  // 서버는 동의 전에 기능 요청을 403으로 막는다. 화면도 동의 화면에만 머물게 해서 막힌 요청이 나가지 않게 한다.
+  if (profile.consentRequired) {
+    return path == AppRoutes.consent ? null : AppRoutes.consent;
+  }
+
   final role = profile.role;
   if (role == null) {
     return path == AppRoutes.role || path == AppRoutes.browse
@@ -777,6 +790,7 @@ Future<String?> _redirect(
   final needsEntry =
       onLoginScreen ||
       path == AppRoutes.splash ||
+      path == AppRoutes.consent ||
       path == AppRoutes.browse ||
       path == roleHomePath(role) ||
       (owner != null && owner != role);

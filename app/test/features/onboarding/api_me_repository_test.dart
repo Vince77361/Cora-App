@@ -36,6 +36,58 @@ void main() {
     }
   });
 
+  test('reads the consent state the server sends', () async {
+    final fake = FakeHttpClient()
+      ..body =
+          '{"id":"user-1","role":null,"consentRequired":true,'
+          '"consentReason":"FIRST","ageConfirmationRequired":true}';
+
+    final me = await _repo(fake).fetchMe();
+
+    expect(me.consentRequired, isTrue);
+    expect(me.consentReason, ConsentReason.first);
+    expect(me.ageConfirmationRequired, isTrue);
+  });
+
+  test('reads a version change as the reason to show the screen', () async {
+    final fake = FakeHttpClient()
+      ..body =
+          '{"id":"user-1","role":"CREATOR","consentRequired":true,'
+          '"consentReason":"VERSION_CHANGED","ageConfirmationRequired":false}';
+
+    final me = await _repo(fake).fetchMe();
+
+    expect(me.consentReason, ConsentReason.versionChanged);
+    expect(me.ageConfirmationRequired, isFalse);
+  });
+
+  test(
+    'never reads an unknown consent reason as a silent first consent',
+    () async {
+      final fake = FakeHttpClient()
+        ..body =
+            '{"id":"user-1","role":null,"consentRequired":true,"consentReason":"NEW_REASON"}';
+
+      expect(
+        (await _repo(fake).fetchMe()).consentReason,
+        ConsentReason.versionChanged,
+      );
+    },
+  );
+
+  test(
+    'treats a response without consent fields as already consented',
+    () async {
+      final fake = FakeHttpClient()..body = '{"id":"user-1","role":null}';
+
+      final me = await _repo(fake).fetchMe();
+
+      expect(me.consentRequired, isFalse);
+      expect(me.consentReason, isNull);
+      expect(me.ageConfirmationRequired, isFalse);
+    },
+  );
+
   test('reads a BRAND role from the server as no role', () async {
     final fake = FakeHttpClient()..body = '{"id":"user-1","role":"BRAND"}';
 

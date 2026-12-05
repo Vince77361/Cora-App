@@ -80,6 +80,7 @@ Class | Method | HTTP request | Description
 *CollaborationsApi* | [**getCollaboration**](doc//CollaborationsApi.md#getcollaboration) | **GET** /collaborations/{id} | 
 *CollaborationsApi* | [**listCollaborations**](doc//CollaborationsApi.md#listcollaborations) | **GET** /collaborations | 
 *CollaborationsApi* | [**requestCollaborationCancel**](doc//CollaborationsApi.md#requestcollaborationcancel) | **POST** /collaborations/{id}/cancel-requests | 사장님이 취소를 요청한다. 3일 안에 답이 없으면 사라진다.
+*ConsentsApi* | [**recordConsents**](doc//ConsentsApi.md#recordconsents) | **POST** /me/consents | 
 *ContentDraftsApi* | [**listMyContentDrafts**](doc//ContentDraftsApi.md#listmycontentdrafts) | **GET** /stores/me/content-drafts | 
 *ContentDraftsApi* | [**regenerateMyContentDraft**](doc//ContentDraftsApi.md#regeneratemycontentdraft) | **POST** /stores/me/content-drafts/{kind}/regenerate | 
 *ConversationsApi* | [**getConversation**](doc//ConversationsApi.md#getconversation) | **GET** /conversations/{id} | 방 머리: 상대, 협업 단계, 조건, 내가 할 수 있는 일.
@@ -233,6 +234,8 @@ Class | Method | HTTP request | Description
  - [CollaborationViewReportStatus](doc//CollaborationViewReportStatus.md)
  - [CompleteInstagramConnectDto](doc//CompleteInstagramConnectDto.md)
  - [CompleteSnsConnectDto](doc//CompleteSnsConnectDto.md)
+ - [ConsentReason](doc//ConsentReason.md)
+ - [ConsentVia](doc//ConsentVia.md)
  - [ContentCountModel](doc//ContentCountModel.md)
  - [ContentDraftKind](doc//ContentDraftKind.md)
  - [ContentDraftModel](doc//ContentDraftModel.md)
@@ -371,6 +374,7 @@ Class | Method | HTTP request | Description
  - [RecommendedApplicantsModel](doc//RecommendedApplicantsModel.md)
  - [RecommendedSource](doc//RecommendedSource.md)
  - [ReconnectGreetingModel](doc//ReconnectGreetingModel.md)
+ - [RecordConsentsDto](doc//RecordConsentsDto.md)
  - [RecordReelViewDto](doc//RecordReelViewDto.md)
  - [ReelCreatorModel](doc//ReelCreatorModel.md)
  - [ReelItemModel](doc//ReelItemModel.md)

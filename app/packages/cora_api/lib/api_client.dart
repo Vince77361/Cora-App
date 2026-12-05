@@ -286,6 +286,10 @@ class ApiClient {
           return CompleteInstagramConnectDto.fromJson(value);
         case 'CompleteSnsConnectDto':
           return CompleteSnsConnectDto.fromJson(value);
+        case 'ConsentReason':
+          return ConsentReasonTypeTransformer().decode(value);
+        case 'ConsentVia':
+          return ConsentViaTypeTransformer().decode(value);
         case 'ContentCountModel':
           return ContentCountModel.fromJson(value);
         case 'ContentDraftKind':
@@ -562,6 +566,8 @@ class ApiClient {
           return RecommendedSourceTypeTransformer().decode(value);
         case 'ReconnectGreetingModel':
           return ReconnectGreetingModel.fromJson(value);
+        case 'RecordConsentsDto':
+          return RecordConsentsDto.fromJson(value);
         case 'RecordReelViewDto':
           return RecordReelViewDto.fromJson(value);
         case 'ReelCreatorModel':

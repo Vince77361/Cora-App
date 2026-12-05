@@ -6,6 +6,7 @@ import 'package:cora/features/applicant_picks/domain/applicant_pick.dart';
 import 'package:cora/features/applicant_picks/domain/applicant_picks_repository.dart';
 import 'package:cora/features/auth/domain/auth_repository_provider.dart';
 import 'package:cora/features/chat/domain/chat_repository.dart';
+import 'package:cora/features/consent/domain/consent_repository.dart';
 import 'package:cora/features/chat/domain/realtime_connection.dart';
 import 'package:cora/features/collaboration/domain/collaboration_repository.dart';
 import 'package:cora/features/discovery/domain/discovery_repository.dart';
@@ -37,6 +38,7 @@ import '../features/applicant_picks/fake_applicant_picks_repository.dart';
 import '../features/auth/fake_auth_repository.dart';
 import '../features/chat/chat_fixtures.dart';
 import '../features/collaboration/fake_collaboration_repository.dart';
+import '../features/consent/fake_consent_repository.dart';
 import '../features/discovery/fake_discovery_repository.dart';
 import '../features/featured_posts/fake_featured_posts_repository.dart';
 import '../features/instagram_connect/fake_instagram_repository.dart';
@@ -81,11 +83,17 @@ Widget coraAppWith(
   List<Override> overrides = const [],
   Override? meRepositoryOverride,
 }) {
+  final meRepository = me ?? FakeMeRepository();
   return ProviderScope(
     overrides: [
       authRepositoryProvider.overrideWithValue(auth),
       meRepositoryOverride ??
-          meRepositoryProvider.overrideWithValue(me ?? FakeMeRepository()),
+          meRepositoryProvider.overrideWithValue(meRepository),
+      // 동의 화면이 기록하는 저장소. 성공하면 가짜 내 정보의 동의 상태를 거둔다.
+      if (!_overrides(overrides, consentRepositoryProvider))
+        consentRepositoryProvider.overrideWithValue(
+          FakeConsentRepository(me: meRepository),
+        ),
       // 설정값이 다른 시험(빈 약관 주소 등)은 같은 provider를 직접 바꿔 끼운다.
       if (!_overrides(overrides, appConfigProvider))
         appConfigProvider.overrideWithValue(testConfig(env)),

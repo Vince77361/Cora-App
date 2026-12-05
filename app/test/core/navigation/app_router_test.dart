@@ -18,6 +18,7 @@ import 'package:cora/features/store_browse/domain/store_browse_repository.dart';
 import 'package:cora/features/discovery/presentation/pages/creator_discovery_page.dart';
 import 'package:cora/features/onboarding/data/api_me_repository.dart';
 import 'package:cora/features/onboarding/domain/me_repository_provider.dart';
+import 'package:cora/features/onboarding/domain/me.dart' as domain;
 import 'package:cora/features/onboarding/domain/user_role.dart';
 import 'package:cora/features/onboarding/presentation/pages/role_select_page.dart';
 import 'package:cora/core/network/api_client_provider.dart';
@@ -947,6 +948,49 @@ void main() {
           '/creator/interests',
         ]),
       );
+    });
+  });
+  group('consent', () {
+    testWidgets(
+      'sends a user who has not consented to /consent before role selection',
+      (tester) async {
+        await pumpCoraApp(
+          tester,
+          auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
+          me: FakeMeRepository(
+            consentRequired: true,
+            consentReason: domain.ConsentReason.versionChanged,
+          ),
+        );
+
+        expect(currentPath(tester), AppRoutes.consent);
+        expect(find.byType(RoleSelectPage), findsNothing);
+
+        // 다른 곳으로 가려 해도 동의 화면에 머문다.
+        for (final path in [
+          AppRoutes.role,
+          AppRoutes.creator,
+          AppRoutes.store,
+        ]) {
+          routerOf(tester).go(path);
+          await tester.pumpAndSettle();
+          expect(currentPath(tester), AppRoutes.consent, reason: path);
+        }
+      },
+    );
+
+    testWidgets('does not keep /consent open once consent is done', (
+      tester,
+    ) async {
+      await pumpCoraApp(
+        tester,
+        auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
+      );
+
+      routerOf(tester).go(AppRoutes.consent);
+      await tester.pumpAndSettle();
+
+      expect(currentPath(tester), AppRoutes.role);
     });
   });
 }

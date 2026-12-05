@@ -135,7 +135,8 @@ void main() {
           request.headers['Authorization'] == 'Bearer token-refreshed'
           ? 200
           : 401;
-      fakeHttp.body = '{"id":"user-1","role":null}';
+      fakeHttp.body =
+          '{"id":"user-1","role":null,"consentRequired":false,"consentReason":null,"ageConfirmationRequired":false}';
 
       await users().getMe();
 

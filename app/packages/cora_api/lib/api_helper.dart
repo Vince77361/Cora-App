@@ -97,6 +97,12 @@ String parameterToString(dynamic value) {
         .encode(value)
         .toString();
   }
+  if (value is ConsentReason) {
+    return ConsentReasonTypeTransformer().encode(value).toString();
+  }
+  if (value is ConsentVia) {
+    return ConsentViaTypeTransformer().encode(value).toString();
+  }
   if (value is ContentDraftKind) {
     return ContentDraftKindTypeTransformer().encode(value).toString();
   }

@@ -7,10 +7,27 @@ import 'package:cora/features/onboarding/domain/user_role.dart';
 /// 손으로 쓴 가짜 내 정보 저장소. 서버가 가진 역할을 흉내 내고 실패와 지연을 정한다.
 class FakeMeRepository implements MeRepository {
   /// [role]이 서버에 저장된 역할이다. null이면 아직 고르지 않은 사람.
-  FakeMeRepository({this.role});
+  FakeMeRepository({
+    this.role,
+    this.consentRequired = false,
+    this.consentReason,
+    this.ageConfirmationRequired = false,
+  });
 
   /// 서버에 저장된 역할. [updateRole]이 바꾼다.
   UserRole? role;
+
+  /// 동의 상태(서버 `/me`의 `consentRequired`·`consentReason`·`ageConfirmationRequired`). 기본은 동의를 마친 사용자다.
+  bool consentRequired;
+  ConsentReason? consentReason;
+  bool ageConfirmationRequired;
+
+  /// 동의를 기록한 뒤의 서버를 흉내 낸다(다시 읽으면 동의가 필요 없다).
+  void clearConsent() {
+    consentRequired = false;
+    consentReason = null;
+    ageConfirmationRequired = false;
+  }
 
   /// true이면 [fetchMe]가 [MeFailure]를 던진다(서버에 닿지 않는 상황).
   bool failFetch = false;
@@ -36,7 +53,13 @@ class FakeMeRepository implements MeRepository {
     final hold = holdFetch;
     if (hold != null) await hold.future;
     if (failFetch) throw const MeFailure();
-    return Me(id: 'user-1', role: role);
+    return Me(
+      id: 'user-1',
+      role: role,
+      consentRequired: consentRequired,
+      consentReason: consentReason,
+      ageConfirmationRequired: ageConfirmationRequired,
+    );
   }
 
   @override
@@ -47,6 +70,12 @@ class FakeMeRepository implements MeRepository {
     if (failSave) throw const MeFailure();
     role = next;
     savedRole = next;
-    return Me(id: 'user-1', role: next);
+    return Me(
+      id: 'user-1',
+      role: next,
+      consentRequired: consentRequired,
+      consentReason: consentReason,
+      ageConfirmationRequired: ageConfirmationRequired,
+    );
   }
 }

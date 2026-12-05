@@ -14,6 +14,9 @@ import 'fake_server_config_repository.dart';
 
 const _configJson = {
   'deliveryConfirmationEnabled': true,
+  'termsVersion': 'terms-1',
+  'privacyVersion': 'privacy-1',
+  'requireAge14': true,
   'notices': {'collaborationDisclaimer': '면책 문구'},
   'feeRates': {'storeOffer': 10, 'brandContract': 12, 'bid': 8},
   'reward': {
@@ -109,6 +112,17 @@ void main() {
 
       expect((await _repo(on).fetch()).deliveryConfirmationEnabled, isTrue);
       expect((await _repo(off).fetch()).deliveryConfirmationEnabled, isFalse);
+    });
+
+    test('reads the document versions and the age requirement', () async {
+      final fake = FakeHttpClient()
+        ..body = jsonEncode({..._configJson, 'requireAge14': false});
+
+      final config = await _repo(fake).fetch();
+
+      expect(config.termsVersion, 'terms-1');
+      expect(config.privacyVersion, 'privacy-1');
+      expect(config.requireAge14, isFalse);
     });
 
     test('reads the collaboration disclaimer from the notices', () async {

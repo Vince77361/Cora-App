@@ -16,7 +16,10 @@ class AppConfigModel {
     required this.deliveryConfirmationEnabled,
     required this.feeRates,
     required this.notices,
+    required this.privacyVersion,
+    required this.requireAge14,
     required this.reward,
+    required this.termsVersion,
   });
 
   /// 납품 확인(링크 제출 뒤 사장님 확인) 기능이 켜져 있다. 꺼져 있으면 앱은 확인 상자와 확인 대기 글을 숨긴다.
@@ -26,7 +29,16 @@ class AppConfigModel {
 
   NoticesModel notices;
 
+  /// 개인정보 처리방침의 현재 버전 이름. /me/consents에 그대로 보낸다(다르면 409).
+  String privacyVersion;
+
+  /// 가입 때 만 14세 이상 확인을 받는다. 문서 주소는 서버가 내려 주지 않고 앱의 LEGAL_URL을 쓴다.
+  bool requireAge14;
+
   RewardConfigModel reward;
+
+  /// 이용약관의 현재 버전 이름. /me/consents에 그대로 보낸다(다르면 409).
+  String termsVersion;
 
   @override
   bool operator ==(Object other) =>
@@ -35,7 +47,10 @@ class AppConfigModel {
           other.deliveryConfirmationEnabled == deliveryConfirmationEnabled &&
           other.feeRates == feeRates &&
           other.notices == notices &&
-          other.reward == reward;
+          other.privacyVersion == privacyVersion &&
+          other.requireAge14 == requireAge14 &&
+          other.reward == reward &&
+          other.termsVersion == termsVersion;
 
   @override
   int get hashCode =>
@@ -43,18 +58,24 @@ class AppConfigModel {
       (deliveryConfirmationEnabled.hashCode) +
       (feeRates.hashCode) +
       (notices.hashCode) +
-      (reward.hashCode);
+      (privacyVersion.hashCode) +
+      (requireAge14.hashCode) +
+      (reward.hashCode) +
+      (termsVersion.hashCode);
 
   @override
   String toString() =>
-      'AppConfigModel[deliveryConfirmationEnabled=$deliveryConfirmationEnabled, feeRates=$feeRates, notices=$notices, reward=$reward]';
+      'AppConfigModel[deliveryConfirmationEnabled=$deliveryConfirmationEnabled, feeRates=$feeRates, notices=$notices, privacyVersion=$privacyVersion, requireAge14=$requireAge14, reward=$reward, termsVersion=$termsVersion]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
     json[r'deliveryConfirmationEnabled'] = this.deliveryConfirmationEnabled;
     json[r'feeRates'] = this.feeRates;
     json[r'notices'] = this.notices;
+    json[r'privacyVersion'] = this.privacyVersion;
+    json[r'requireAge14'] = this.requireAge14;
     json[r'reward'] = this.reward;
+    json[r'termsVersion'] = this.termsVersion;
     return json;
   }
 
@@ -81,10 +102,22 @@ class AppConfigModel {
             'Required key "AppConfigModel[notices]" is missing from JSON.');
         assert(json[r'notices'] != null,
             'Required key "AppConfigModel[notices]" has a null value in JSON.');
+        assert(json.containsKey(r'privacyVersion'),
+            'Required key "AppConfigModel[privacyVersion]" is missing from JSON.');
+        assert(json[r'privacyVersion'] != null,
+            'Required key "AppConfigModel[privacyVersion]" has a null value in JSON.');
+        assert(json.containsKey(r'requireAge14'),
+            'Required key "AppConfigModel[requireAge14]" is missing from JSON.');
+        assert(json[r'requireAge14'] != null,
+            'Required key "AppConfigModel[requireAge14]" has a null value in JSON.');
         assert(json.containsKey(r'reward'),
             'Required key "AppConfigModel[reward]" is missing from JSON.');
         assert(json[r'reward'] != null,
             'Required key "AppConfigModel[reward]" has a null value in JSON.');
+        assert(json.containsKey(r'termsVersion'),
+            'Required key "AppConfigModel[termsVersion]" is missing from JSON.');
+        assert(json[r'termsVersion'] != null,
+            'Required key "AppConfigModel[termsVersion]" has a null value in JSON.');
         return true;
       }());
 
@@ -93,7 +126,10 @@ class AppConfigModel {
             mapValueOfType<bool>(json, r'deliveryConfirmationEnabled')!,
         feeRates: FeeRatesModel.fromJson(json[r'feeRates'])!,
         notices: NoticesModel.fromJson(json[r'notices'])!,
+        privacyVersion: mapValueOfType<String>(json, r'privacyVersion')!,
+        requireAge14: mapValueOfType<bool>(json, r'requireAge14')!,
         reward: RewardConfigModel.fromJson(json[r'reward'])!,
+        termsVersion: mapValueOfType<String>(json, r'termsVersion')!,
       );
     }
     return null;
@@ -153,6 +189,9 @@ class AppConfigModel {
     'deliveryConfirmationEnabled',
     'feeRates',
     'notices',
+    'privacyVersion',
+    'requireAge14',
     'reward',
+    'termsVersion',
   };
 }

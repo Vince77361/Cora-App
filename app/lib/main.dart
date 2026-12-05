@@ -59,6 +59,8 @@ import 'features/notification_settings/data/api_notification_settings_repository
 import 'features/notification_settings/domain/notification_settings_repository.dart';
 import 'features/notifications/data/api_notification_repository.dart';
 import 'features/notifications/domain/notification_repository.dart';
+import 'features/consent/data/api_consent_repository.dart';
+import 'features/consent/domain/consent_repository.dart';
 import 'features/onboarding/data/api_me_repository.dart';
 import 'features/payout_account/data/api_payout_account_repository.dart';
 import 'features/wallet/data/api_wallet_repository.dart';
@@ -158,6 +160,9 @@ Future<void> main() async {
         appConfigProvider.overrideWithValue(config),
         meRepositoryProvider.overrideWith(
           (ref) => ApiMeRepository(ref.watch(apiClientProvider)),
+        ),
+        consentRepositoryProvider.overrideWith(
+          (ref) => ApiConsentRepository(ref.watch(apiClientProvider)),
         ),
         serverConfigRepositoryProvider.overrideWith(
           (ref) => ApiServerConfigRepository(ref.watch(apiClientProvider)),

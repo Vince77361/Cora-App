@@ -22,6 +22,9 @@ abstract final class AppRoutes {
   /// 고객센터(E8). 두 역할이 함께 쓰는 로그인 필요 경로다. 설정(E4)이 `push`로 연다.
   static const help = '/help';
 
+  /// 약관·개인정보 동의. 서버가 `consentRequired`라고 하는 동안 로그인한 사용자는 이 경로에만 머문다(역할 선택·홈보다 먼저).
+  static const consent = '/consent';
+
   /// 역할 선택(A1). 역할이 있어도 홈의 "역할 다시 고르기"로 다시 열 수 있다.
   static const role = '/role';
 

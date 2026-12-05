@@ -44,7 +44,16 @@ class ApiMeRepository implements MeRepository {
       if (json is! Map<String, dynamic>) throw const MeFailure();
       final id = json['id'];
       if (id is! String) throw const MeFailure();
-      return Me(id: id, role: _fromWire(json['role']));
+      final consentRequired = json['consentRequired'] == true;
+      return Me(
+        id: id,
+        role: _fromWire(json['role']),
+        consentRequired: consentRequired,
+        consentReason: consentRequired
+            ? _consentReasonFromWire(json['consentReason'])
+            : null,
+        ageConfirmationRequired: json['ageConfirmationRequired'] == true,
+      );
     } on MeFailure {
       rethrow;
     } catch (error) {
@@ -63,6 +72,11 @@ class ApiMeRepository implements MeRepository {
       '상태=${parsed.status} 코드=${parsed.code}',
     );
   }
+
+  /// 동의가 필요한데 까닭을 읽지 못하면 화면을 띄우는 쪽으로 본다. 모르는 값을 "첫 로그인"으로 읽으면 사용자 몰래
+  /// 동의를 기록하게 되므로, 알 수 없을 때는 사용자가 직접 보고 체크하는 길이 안전하다.
+  static ConsentReason _consentReasonFromWire(Object? reason) =>
+      reason == 'FIRST' ? ConsentReason.first : ConsentReason.versionChanged;
 
   static api.UserRole _toWire(UserRole role) => switch (role) {
     UserRole.store => api.UserRole.STORE,

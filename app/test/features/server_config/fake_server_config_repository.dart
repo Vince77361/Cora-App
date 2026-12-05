@@ -32,6 +32,8 @@ const sampleServerConfig = ServerConfig(
   ),
   feeRates: FeeRates(storeOffer: 10, bid: 10),
   collaborationDisclaimer: sampleDisclaimer,
+  termsVersion: 'terms-1',
+  privacyVersion: 'privacy-1',
 );
 
 /// 서버 기본 면책 문구(`COLLAB_DISCLAIMER_DEFAULT`)와 같다.

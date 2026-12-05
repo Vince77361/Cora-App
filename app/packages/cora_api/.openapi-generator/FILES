@@ -49,6 +49,9 @@ doc/CollaborationViewReportStatus.md
 doc/CollaborationsApi.md
 doc/CompleteInstagramConnectDto.md
 doc/CompleteSnsConnectDto.md
+doc/ConsentReason.md
+doc/ConsentVia.md
+doc/ConsentsApi.md
 doc/ContentCountModel.md
 doc/ContentDraftKind.md
 doc/ContentDraftModel.md
@@ -207,6 +210,7 @@ doc/RecommendedApplicantModel.md
 doc/RecommendedApplicantsModel.md
 doc/RecommendedSource.md
 doc/ReconnectGreetingModel.md
+doc/RecordConsentsDto.md
 doc/RecordReelViewDto.md
 doc/ReelCreatorModel.md
 doc/ReelItemModel.md
@@ -306,6 +310,7 @@ lib/api/blocks_api.dart
 lib/api/blog_import_api.dart
 lib/api/card_details_api.dart
 lib/api/collaborations_api.dart
+lib/api/consents_api.dart
 lib/api/content_drafts_api.dart
 lib/api/conversations_api.dart
 lib/api/creators_api.dart
@@ -387,6 +392,8 @@ lib/model/collaboration_terms_model.dart
 lib/model/collaboration_view_report_status.dart
 lib/model/complete_instagram_connect_dto.dart
 lib/model/complete_sns_connect_dto.dart
+lib/model/consent_reason.dart
+lib/model/consent_via.dart
 lib/model/content_count_model.dart
 lib/model/content_draft_kind.dart
 lib/model/content_draft_model.dart
@@ -525,6 +532,7 @@ lib/model/recommended_applicant_model.dart
 lib/model/recommended_applicants_model.dart
 lib/model/recommended_source.dart
 lib/model/reconnect_greeting_model.dart
+lib/model/record_consents_dto.dart
 lib/model/record_reel_view_dto.dart
 lib/model/reel_creator_model.dart
 lib/model/reel_item_model.dart
@@ -653,6 +661,9 @@ test/collaboration_view_report_status_test.dart
 test/collaborations_api_test.dart
 test/complete_instagram_connect_dto_test.dart
 test/complete_sns_connect_dto_test.dart
+test/consent_reason_test.dart
+test/consent_via_test.dart
+test/consents_api_test.dart
 test/content_count_model_test.dart
 test/content_draft_kind_test.dart
 test/content_draft_model_test.dart
@@ -811,6 +822,7 @@ test/recommended_applicant_model_test.dart
 test/recommended_applicants_model_test.dart
 test/recommended_source_test.dart
 test/reconnect_greeting_model_test.dart
+test/record_consents_dto_test.dart
 test/record_reel_view_dto_test.dart
 test/reel_creator_model_test.dart
 test/reel_item_model_test.dart
