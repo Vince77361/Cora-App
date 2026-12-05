@@ -24,7 +24,9 @@ enum PhoneVerifyMode {
 }
 
 /// 캔버스에 없는 안내. 남은 시간 줄 자리에 잠깐 보인다.
-enum PhoneVerifyNotice { wrongCode, tryLater, samePhone }
+///
+/// [expired]는 시간이 지나 생기는 상태라서 3초 뒤 사라지는 알림이 아니라 상태에서 이끌어 낸다([PhoneVerifyState.shownNotice]).
+enum PhoneVerifyNotice { wrongCode, tryLater, samePhone, expired }
 
 /// E2 화면의 상태. 불변이다.
 @immutable
@@ -63,6 +65,13 @@ class PhoneVerifyState {
 
   static const phoneLength = 11;
   static const codeLength = 6;
+
+  /// 인증번호를 보낸 뒤 유효 시간이 다 지났다. 다시 보내기 전에는 `확인`을 쓸 수 없다.
+  bool get expired => sent && remaining == Duration.zero;
+
+  /// 화면에 보여 줄 안내. 잠깐 보이는 알림이 우선이고, 없으면 만료 상태의 안내다.
+  PhoneVerifyNotice? get shownNotice =>
+      notice ?? (expired ? PhoneVerifyNotice.expired : null);
 
   bool get phoneComplete => phone.length == phoneLength;
   bool get codeComplete => code.length == codeLength;
@@ -214,7 +223,7 @@ class PhoneVerifyViewModel extends AsyncNotifier<PhoneVerifyState> {
   /// 없다. 번호 바꾸기 모드는 true를 받은 화면이 스스로 닫는다.
   Future<bool> submit() async {
     final s = _current;
-    if (s.busy || !s.sent || !s.codeComplete) return false;
+    if (s.busy || !s.sent || !s.codeComplete || s.expired) return false;
     _clearNotice();
     _emit(s.copyWith(busy: true, clearNotice: true));
     try {

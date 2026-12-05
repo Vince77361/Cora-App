@@ -1,6 +1,8 @@
 export type ErrorCode =
   | 'VALIDATION_FAILED'
   | 'UNAUTHENTICATED'
+  // 로그인 없이 열린 외부 호출(웹훅·인증 훅)의 서명이 없거나 틀리거나 시각이 어긋남. 사람이 아니라 호출한 서비스에게 하는 대답이다.
+  | 'WEBHOOK_REJECTED'
   | 'FORBIDDEN'
   | 'NOT_FOUND'
   | 'CONFLICT'
@@ -24,6 +26,7 @@ export class AppError extends Error {
 export const STATUS_BY_CODE: Record<ErrorCode, number> = {
   VALIDATION_FAILED: 400,
   UNAUTHENTICATED: 401,
+  WEBHOOK_REJECTED: 401,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   CONFLICT: 409,

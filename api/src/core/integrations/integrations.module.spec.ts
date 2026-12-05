@@ -17,6 +17,8 @@ import { FakeInstagramAdapter } from './instagram/fake-instagram.adapter';
 import { InstagramPort } from './instagram/instagram.port';
 import { FakeOperatorAlertAdapter } from './operator-alert/fake-operator-alert.adapter';
 import { OperatorAlertPort } from './operator-alert/operator-alert.port';
+import { FakeSmsAdapter } from './sms/fake-sms.adapter';
+import { SmsPort } from './sms/sms.port';
 import { FakeStoreLinkAdapter } from './store-link/fake-store-link.adapter';
 import { StoreLinkPort } from './store-link/store-link.port';
 import { FakePlaceSearchAdapter } from './place-search/fake-place-search.adapter';
@@ -57,6 +59,7 @@ async function build(overrides: Record<string, string> = {}) {
             SNS_CONNECT_ADAPTER: 'fake',
             BLOG_FEED_ADAPTER: 'fake',
             POST_PLACE_REF_ADAPTER: 'fake',
+            SMS_ADAPTER: 'fake',
             PAYMENT_WEBHOOK_SECRET: 'test-secret',
             ...overrides,
           }),
@@ -242,5 +245,20 @@ describe('IntegrationsModule', () => {
     await expect(
       build({ POST_PLACE_REF_ADAPTER: 'mock' }),
     ).rejects.toMatchObject({ code: 'INTERNAL' } satisfies Partial<AppError>);
+  });
+
+  it('provides the fake sms adapter when SMS_ADAPTER is fake', async () => {
+    const moduleRef = await build();
+    expect(moduleRef.get(SmsPort)).toBeInstanceOf(FakeSmsAdapter);
+  });
+
+  it('fails module compilation with INTERNAL when SMS_ADAPTER is real or unknown', async () => {
+    // 문자 업체 어댑터는 업체를 정한 뒤 만든다. 그 전에 real을 고르면 조용히 가짜로 돌지 않고 시작을 거부한다.
+    await expect(build({ SMS_ADAPTER: 'real' })).rejects.toMatchObject({
+      code: 'INTERNAL',
+    } satisfies Partial<AppError>);
+    await expect(build({ SMS_ADAPTER: 'mock' })).rejects.toMatchObject({
+      code: 'INTERNAL',
+    } satisfies Partial<AppError>);
   });
 });

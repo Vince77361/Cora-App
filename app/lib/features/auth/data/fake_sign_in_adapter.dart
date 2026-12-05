@@ -22,8 +22,7 @@ typedef DevAccountSignIn =
 ///
 /// **개발용 Supabase 프로젝트에서만 쓴다.** 비밀번호는 번호(또는 `kakao`·`naver`)로 정해지는
 /// 값이라 비밀이 아니다. 운영에서 이 어댑터가 선택되면 앱이 시작을 거부한다
-/// (`assertAuthAdapterStartable`). 실제 로그인(휴대폰 OTP·카카오·네이버)은 9번 계획의
-/// 다른 어댑터가 맡는다.
+/// (`assertAuthAdapterStartable`). 실제 로그인은 `SupabaseSignInAdapter`가 맡는다.
 class FakeSignInAdapter implements SignInAdapter {
   FakeSignInAdapter({required DevAccountSignIn signInDevAccount})
     : _signIn = signInDevAccount;

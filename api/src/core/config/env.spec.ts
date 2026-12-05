@@ -23,6 +23,7 @@ const NEW_ADAPTERS = [
   'SNS_CONNECT_ADAPTER',
   'BLOG_FEED_ADAPTER',
   'POST_PLACE_REF_ADAPTER',
+  'SMS_ADAPTER',
 ] as const;
 
 const productionBase = {
@@ -42,6 +43,8 @@ const productionBase = {
   SNS_CONNECT_ADAPTER: 'real',
   BLOG_FEED_ADAPTER: 'real',
   POST_PLACE_REF_ADAPTER: 'real',
+  SMS_ADAPTER: 'real',
+  SEND_SMS_HOOK_SECRET: `v1,whsec_${Buffer.alloc(32, 4).toString('base64')}`,
   NAVER_SEARCH_CLIENT_ID: 'naver-id',
   NAVER_SEARCH_CLIENT_SECRET: 'naver-secret',
   REDIS_URL: 'redis://redis.internal:6379',
@@ -671,5 +674,35 @@ describe('loadEnv admin web', () => {
     expect(loadEnv({ ...valid, ADMIN_TOTP_KEY: totpKey }).ADMIN_TOTP_KEY).toBe(
       totpKey,
     );
+  });
+});
+
+describe('loadEnv SMS hook settings', () => {
+  it('requires SEND_SMS_HOOK_SECRET when SMS_ADAPTER is real', () => {
+    expect(() =>
+      loadEnv({ ...valid, SMS_ADAPTER: 'real', SEND_SMS_HOOK_SECRET: '' }),
+    ).toThrow(/SEND_SMS_HOOK_SECRET/);
+    expect(() =>
+      loadEnv({
+        ...valid,
+        SMS_ADAPTER: 'real',
+        SEND_SMS_HOOK_SECRET: undefined,
+      }),
+    ).toThrow(/SEND_SMS_HOOK_SECRET/);
+    expect(() =>
+      loadEnv({ ...productionBase, SEND_SMS_HOOK_SECRET: undefined }),
+    ).toThrow(/SEND_SMS_HOOK_SECRET/);
+  });
+
+  it('starts without SEND_SMS_HOOK_SECRET while SMS_ADAPTER is fake', () => {
+    expect(loadEnv(valid).SEND_SMS_HOOK_SECRET).toBeUndefined();
+  });
+
+  it('keeps SEND_SMS_HOOK_SECRET when it is set', () => {
+    // @Expose가 빠지면 loadEnv가 이 키를 버려 훅이 모든 요청을 거절한다.
+    expect(
+      loadEnv({ ...valid, SEND_SMS_HOOK_SECRET: 'v1,whsec_abc' })
+        .SEND_SMS_HOOK_SECRET,
+    ).toBe('v1,whsec_abc');
   });
 });

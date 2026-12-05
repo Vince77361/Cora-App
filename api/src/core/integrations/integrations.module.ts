@@ -16,6 +16,8 @@ import { FakeViewCountAdapter } from './view-count/fake-view-count.adapter';
 import { ViewCountPort } from './view-count/view-count.port';
 import { FakePushAdapter } from './push/fake-push.adapter';
 import { PushPort } from './push/push.port';
+import { FakeSmsAdapter } from './sms/fake-sms.adapter';
+import { SmsPort } from './sms/sms.port';
 import { FakeStoreLinkAdapter } from './store-link/fake-store-link.adapter';
 import { StoreLinkPort } from './store-link/store-link.port';
 import { FakePlaceSearchAdapter } from './place-search/fake-place-search.adapter';
@@ -252,6 +254,25 @@ import { defaultHttpFetch, HTTP_FETCH } from './http/http-fetch';
         );
       },
     },
+    // 인증번호 문자. 실제 문자 업체 어댑터는 업체를 정한 뒤 만든다(Task 11 남은 부분). fake·real이 아닌 값이면 조용히 가짜로 돌지 않고 시작을 거부한다.
+    {
+      provide: SmsPort,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService): SmsPort => {
+        const adapter = config.get<string>('SMS_ADAPTER');
+        if (adapter === 'fake') return new FakeSmsAdapter();
+        if (adapter === 'real') {
+          throw new AppError(
+            'INTERNAL',
+            '실제 문자 발송 연동은 아직 구현되지 않았어요.',
+          );
+        }
+        throw new AppError(
+          'INTERNAL',
+          'SMS_ADAPTER는 fake 또는 real이어야 해요.',
+        );
+      },
+    },
     // Storage는 가짜/실제 전환 대상이 아니다. 개발에서도 원격 Supabase의 실제 Storage를 쓰고,
     // 테스트는 StoragePort를 FakeStoragePort로 override한다.
     {
@@ -281,6 +302,7 @@ import { defaultHttpFetch, HTTP_FETCH } from './http/http-fetch';
     SnsCallbackPort,
     PostPlaceRefPort,
     BlogFeedPort,
+    SmsPort,
   ],
 })
 export class IntegrationsModule {}

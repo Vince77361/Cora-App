@@ -189,6 +189,7 @@ describe('AllExceptionsFilter', () => {
     const table: Record<ErrorCode, number> = {
       VALIDATION_FAILED: 400,
       UNAUTHENTICATED: 401,
+      WEBHOOK_REJECTED: 401,
       FORBIDDEN: 403,
       NOT_FOUND: 404,
       CONFLICT: 409,

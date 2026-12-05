@@ -20,8 +20,9 @@ import { buildOpenApiDocument } from './openapi';
 
 // JSON 본문의 최대 크기. 이 API의 요청은 작은 JSON뿐이고 사진은 서명된 주소로 Storage에 바로 올린다.
 export const JSON_BODY_LIMIT = '100kb';
-// JSON이 아닌 원문 본문을 받는 경로(서명이 받은 본문 그대로에 대한 것이라서). 새로 열 때(SMS 훅 등) 여기에 적는다.
-const RAW_BODY_PATHS = ['/webhooks/payments'];
+// JSON이 아닌 원문 본문을 받는 경로(서명이 받은 본문 그대로에 대한 것이라서). 새로 열 때 여기에 적는다.
+// 정확히 일치하는 경로만 건너뛴다. Supabase Send SMS Hook 경로도 서명을 먼저 보고 거절하도록 여기 둔다.
+const RAW_BODY_PATHS = ['/webhooks/payments', '/auth-hooks/send-sms'];
 export const UNSUPPORTED_MEDIA_TYPE_MESSAGE =
   '요청은 JSON(application/json)으로 보내 주세요.';
 

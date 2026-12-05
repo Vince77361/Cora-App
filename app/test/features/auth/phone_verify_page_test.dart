@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/core/time/clock.dart';
+import 'package:cora/core/ui/cora_primary_button.dart';
 import 'package:cora/features/auth/domain/auth_repository.dart';
 import 'package:cora/features/auth/presentation/pages/login_page.dart';
 import 'package:cora/features/auth/presentation/pages/phone_verify_page.dart';
@@ -22,6 +23,7 @@ const _rest = '12342841';
 const _tryLater = '잠시 후 다시 시도해 주세요.';
 const _wrongCode = '인증번호가 맞지 않아요.';
 const _notReady = '6자리를 모두 넣어주세요';
+const _expired = '인증번호가 만료됐어요. 다시 보내 주세요.';
 
 late FakeAuthRepository _auth;
 late FakeClock _clock;
@@ -53,6 +55,13 @@ Future<void> _openVerify(
 Finder _labeled(String label) => find.byWidgetPredicate(
   (widget) => widget is Semantics && widget.properties.label == label,
 );
+
+/// 아래쪽 큰 버튼이 눌릴 수 있는 상태인가.
+bool _confirmEnabled(WidgetTester tester) =>
+    tester
+        .widget<CoraPrimaryButton>(find.byType(CoraPrimaryButton))
+        .onPressed !=
+    null;
 
 Finder _key(String label) => find.descendant(
   of: find.byKey(PhoneVerifyPage.keypadKey),
@@ -413,10 +422,61 @@ void main() {
     await _elapse(tester, const Duration(seconds: 19));
     expect(find.text('남은 시간 2:40'), findsOneWidget);
 
+    // 시간이 다 되면 남은 시간 줄 자리에 만료 안내가 남는다(이 흐름은 아래 만료 시험이 다룬다).
     await _elapse(tester, const Duration(minutes: 5));
-    expect(find.text('남은 시간 0:00'), findsOneWidget);
+    expect(find.text(_expired), findsOneWidget);
+    expect(find.textContaining('남은 시간'), findsNothing);
     await _elapse(tester, const Duration(seconds: 30));
-    expect(find.text('남은 시간 0:00'), findsOneWidget);
+    expect(find.text(_expired), findsOneWidget);
+  });
+
+  testWidgets(
+    'disables confirm once the code has expired and shows the expired notice',
+    (tester) async {
+      await _openVerify(tester);
+      await _sendCode(tester);
+      await _press(tester, FakeAuthRepository.acceptedCode);
+      expect(_confirmEnabled(tester), isTrue);
+
+      // 만료 직전까지는 그대로다.
+      await _elapse(tester, const Duration(minutes: 2, seconds: 59));
+      expect(find.text('남은 시간 0:01'), findsOneWidget);
+      expect(_confirmEnabled(tester), isTrue);
+
+      await _elapse(tester, const Duration(seconds: 1));
+      expect(find.text(_expired), findsOneWidget);
+      expect(find.text('확인'), findsOneWidget);
+      expect(_confirmEnabled(tester), isFalse);
+      await tester.tap(find.text('확인'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(_auth.verifyAttempts, isEmpty);
+
+      // 안내는 몇 초 뒤에 사라지는 알림이 아니라 만료 상태가 이어지는 동안 남는다.
+      await _elapse(tester, const Duration(seconds: 10));
+      expect(find.text(_expired), findsOneWidget);
+
+      // 다시 보내면 새 3분이 시작되고 확인을 다시 쓸 수 있다.
+      await tester.tap(find.text('다시 보내기'));
+      await tester.pumpAndSettle();
+      expect(_auth.phoneCodeRequests, [_phone, _phone]);
+      expect(find.text(_expired), findsNothing);
+      expect(find.text('남은 시간 3:00'), findsOneWidget);
+      expect(_codeBoxes(tester), '');
+      await _press(tester, FakeAuthRepository.acceptedCode);
+      expect(_confirmEnabled(tester), isTrue);
+    },
+  );
+
+  testWidgets('a rate limited request shows the try later notice', (
+    tester,
+  ) async {
+    await _openVerify(tester);
+    _auth.requestCodeError = const AuthFailure.unknown('rate_limited');
+
+    await _press(tester, _rest);
+
+    expect(find.text(_tryLater), findsOneWidget);
+    expect(find.textContaining('보냈어요'), findsNothing);
   });
 
   testWidgets('the delete key removes the last code digit, then phone digits', (

@@ -78,18 +78,16 @@ void main() {
       );
     });
 
-    test('says plainly that the real sign-in does not exist yet', () {
+    test('lets prod and dev builds start with the real sign-in', () {
       expect(
         () =>
             assertAuthAdapterStartable(_config(CoraEnv.prod, AuthAdapter.real)),
-        throwsA(
-          isA<StateError>().having((e) => e.message, 'message', contains('아직')),
-        ),
+        returnsNormally,
       );
       expect(
         () =>
             assertAuthAdapterStartable(_config(CoraEnv.dev, AuthAdapter.real)),
-        throwsStateError,
+        returnsNormally,
       );
     });
   });

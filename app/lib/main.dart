@@ -20,6 +20,7 @@ import 'features/auth/data/secure_key_value_store.dart';
 import 'features/auth/data/fake_sign_in_adapter.dart';
 import 'features/auth/data/secure_session_storage.dart';
 import 'features/auth/data/sign_in_adapter.dart';
+import 'features/auth/data/supabase_sign_in_adapter.dart';
 import 'features/auth/data/supabase_auth_repository.dart';
 import 'features/auth/domain/auth_repository_provider.dart';
 import 'features/chat/data/api_chat_repository.dart';
@@ -140,13 +141,13 @@ Future<void> main() async {
   final auth = Supabase.instance.client.auth;
   // 가짜 로그인은 개발 빌드에서만 고른다. 운영으로 컴파일하면 상수 false라 이 분기가 통째로
   // 빠져 FakeSignInAdapter 코드가 바이너리에 남지 않는다(assertAuthAdapterStartable은 실행 중의
-  // 안전망이고, 이 조건은 컴파일 시점의 보장이다). 실제 어댑터(휴대폰 OTP·카카오·네이버)는
-  // 9번 계획이 else 쪽을 바꾼다.
+  // 안전망이고, 이 조건은 컴파일 시점의 보장이다). 실제 어댑터는 휴대폰 OTP를 맡고,
+  // 카카오·네이버는 Task 12·13이 이어 붙인다.
   final SignInAdapter signInAdapter;
   if (kDevScreensCompiledIn && config.authAdapter == AuthAdapter.fake) {
     signInAdapter = FakeSignInAdapter.supabase(auth);
   } else {
-    throw StateError('실제 로그인은 아직 만들지 않았습니다.');
+    signInAdapter = SupabaseSignInAdapter(auth);
   }
   runApp(
     ProviderScope(

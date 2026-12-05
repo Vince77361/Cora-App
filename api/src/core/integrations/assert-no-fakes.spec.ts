@@ -20,6 +20,7 @@ const env: Env = {
   SNS_CONNECT_ADAPTER: 'real',
   BLOG_FEED_ADAPTER: 'real',
   POST_PLACE_REF_ADAPTER: 'real',
+  SMS_ADAPTER: 'real',
   SNS_PLATFORMS_ENABLED: [],
   NAVER_SEARCH_API: 'openapi',
   REDIS_URL: 'redis://redis.internal:6379',
@@ -103,6 +104,7 @@ describe('assertNoFakesInProduction', () => {
     'SNS_CONNECT_ADAPTER',
     'BLOG_FEED_ADAPTER',
     'POST_PLACE_REF_ADAPTER',
+    'SMS_ADAPTER',
   ])('throws in production when %s is fake', (key) => {
     expect(() =>
       assertNoFakesInProduction({
@@ -111,6 +113,17 @@ describe('assertNoFakesInProduction', () => {
         [key]: 'fake',
       }),
     ).toThrow(new RegExp(key));
+  });
+
+  it('throws in production when SMS_ADAPTER is fake', () => {
+    // 가짜 문자 어댑터는 인증번호를 보내지 않아 운영에서 아무도 로그인하지 못한다. 조용히 뜨지 않고 시작을 거부한다.
+    expect(() =>
+      assertNoFakesInProduction({
+        ...env,
+        NODE_ENV: 'production',
+        SMS_ADAPTER: 'fake',
+      }),
+    ).toThrow(/SMS_ADAPTER/);
   });
 
   it('scans any key ending in _ADAPTER so future adapters are covered', () => {
@@ -142,6 +155,8 @@ describe('assertNoFakesInProduction', () => {
       SNS_CONNECT_ADAPTER: 'real',
       BLOG_FEED_ADAPTER: 'real',
       POST_PLACE_REF_ADAPTER: 'real',
+      SMS_ADAPTER: 'real',
+      SEND_SMS_HOOK_SECRET: 'v1,whsec_AAAA',
       REDIS_URL: 'redis://redis.internal:6379',
       OPERATOR_EMAIL: 'ops@example.com',
       PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
@@ -172,6 +187,8 @@ describe('assertNoFakesInProduction', () => {
       SNS_CONNECT_ADAPTER: 'real',
       BLOG_FEED_ADAPTER: 'real',
       POST_PLACE_REF_ADAPTER: 'real',
+      SMS_ADAPTER: 'real',
+      SEND_SMS_HOOK_SECRET: 'v1,whsec_AAAA',
       NAVER_SEARCH_CLIENT_ID: 'id',
       NAVER_SEARCH_CLIENT_SECRET: 'secret',
       REDIS_URL: 'redis://redis.internal:6379',
@@ -220,6 +237,8 @@ describe('assertNoFakesInProduction', () => {
         SNS_CONNECT_ADAPTER: 'real',
         BLOG_FEED_ADAPTER: 'real',
         POST_PLACE_REF_ADAPTER: 'real',
+        SMS_ADAPTER: 'real',
+        SEND_SMS_HOOK_SECRET: 'v1,whsec_AAAA',
         [key]: 'fake',
         NAVER_SEARCH_CLIENT_ID: 'id',
         NAVER_SEARCH_CLIENT_SECRET: 'secret',
@@ -266,6 +285,8 @@ describe('assertNoFakesInProduction', () => {
       SNS_CONNECT_ADAPTER: 'real',
       BLOG_FEED_ADAPTER: 'fake',
       POST_PLACE_REF_ADAPTER: 'real',
+      SMS_ADAPTER: 'real',
+      SEND_SMS_HOOK_SECRET: 'v1,whsec_AAAA',
       NAVER_SEARCH_CLIENT_ID: 'id',
       NAVER_SEARCH_CLIENT_SECRET: 'secret',
       REDIS_URL: 'redis://redis.internal:6379',
@@ -309,6 +330,8 @@ describe('assertNoFakesInProduction', () => {
       SNS_CONNECT_ADAPTER: 'real',
       BLOG_FEED_ADAPTER: 'real',
       POST_PLACE_REF_ADAPTER: 'fake',
+      SMS_ADAPTER: 'real',
+      SEND_SMS_HOOK_SECRET: 'v1,whsec_AAAA',
       NAVER_SEARCH_CLIENT_ID: 'id',
       NAVER_SEARCH_CLIENT_SECRET: 'secret',
       REDIS_URL: 'redis://redis.internal:6379',

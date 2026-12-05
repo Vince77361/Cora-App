@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AdminModule } from './admin/admin/admin.module';
 import { AppConfigModule } from './core/app-config/app-config.module';
 import { ApplicationsModule } from './collab/applications/applications.module';
+import { AuthHooksModule } from './core/auth-hooks/auth-hooks.module';
 import { AuthModule } from './core/auth/auth.module';
 import { CollaborationsApiModule } from './collab/collaborations/collaborations-api.module';
 import { CommonModule } from './core/common/common.module';
@@ -46,6 +47,7 @@ import { WalletModule } from './money/wallet/wallet.module';
     CommonModule,
     PrismaModule,
     AuthModule,
+    AuthHooksModule,
     HealthModule,
     AppConfigModule,
     IntegrationsModule,

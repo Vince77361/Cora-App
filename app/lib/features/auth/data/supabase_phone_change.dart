@@ -16,9 +16,8 @@ String? fromE164Kr(String? stored) {
 
 /// 로그인한 사용자의 휴대폰 번호를 Supabase Auth로 바꾸는 코드.
 ///
-/// 아직 어디에도 연결하지 않았다. 실제 문자 확인은 9번 계획에서 실제 로그인 어댑터가 이
-/// 클래스를 써서 한다(소유자 결정 12/2: 코드만 쓰고 문자 확인은 9번으로). 그때까지 앱은
-/// `FakeSignInAdapter`의 가짜 번호 바꾸기를 쓴다.
+/// `SupabaseSignInAdapter`가 이 클래스로 번호 바꾸기를 한다. 개발의 가짜 로그인 어댑터는
+/// 이 클래스 대신 가짜 번호 바꾸기를 쓴다. 실제 문자 확인은 스테이징에서 소유자 휴대폰으로 한다.
 class SupabasePhoneChange {
   SupabasePhoneChange(this._auth);
 

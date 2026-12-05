@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { RequiredWhenReal } from './required-when-real';
 import {
   KNOWN_SNS_PLATFORMS,
   parseSnsPlatformsEnabled,
@@ -33,6 +34,7 @@ const DEV_DEFAULT_ADAPTER_KEYS = [
   'SNS_CONNECT_ADAPTER',
   'BLOG_FEED_ADAPTER',
   'POST_PLACE_REF_ADAPTER',
+  'SMS_ADAPTER',
 ] as const;
 const BLANK_MEANS_DEFAULT_KEYS = [
   'JOBS_WORKER',
@@ -173,6 +175,18 @@ export class Env {
   @Expose()
   @IsIn(['fake', 'real'])
   POST_PLACE_REF_ADAPTER!: 'fake' | 'real';
+
+  // 인증번호 문자를 보내는 어댑터(Supabase Send SMS Hook이 부른다). 개발에서는 값이 없으면 fake다(문자를 보내지 않는다).
+  // 실제 문자 업체 어댑터는 아직 없어 운영에서 fake면 시작을 거부하고, real은 모듈이 만들 때 거부한다.
+  @Expose()
+  @IsIn(['fake', 'real'])
+  SMS_ADAPTER!: 'fake' | 'real';
+
+  // Send SMS Hook 서명 비밀값(`v1,whsec_<base64>`, Supabase 대시보드가 만든다). SMS_ADAPTER=real이면 필수라 비면 시작을 거부한다.
+  // fake일 때 비어 있으면 훅이 모든 요청을 거절한다(서명을 확인할 수 없으니). 로그·응답에 넣지 않는다.
+  @Expose()
+  @RequiredWhenReal('SMS_ADAPTER')
+  SEND_SMS_HOOK_SECRET?: string;
 
   // 연결·조회수 읽기를 켜 둘 플랫폼(쉼표 구분). 2단계가 이 게이트를 읽기·제출 경로에 연결한다.
   // 1단계에서는 운영의 SNS_TOKEN_KEY 필수 조건에만 쓰고, 비어 있어도 읽기 경로는 막지 않는다.

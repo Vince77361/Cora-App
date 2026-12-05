@@ -46,7 +46,7 @@ class PhoneVerifyPage extends ConsumerWidget {
     final s = ref.watch(provider).value ?? const PhoneVerifyState();
     final vm = ref.read(provider.notifier);
     final bottom = math.max(32.0, MediaQuery.viewPaddingOf(context).bottom);
-    final ready = s.sent && s.codeComplete && !s.busy;
+    final ready = s.sent && s.codeComplete && !s.busy && !s.expired;
 
     return Scaffold(
       body: SafeArea(
@@ -356,11 +356,12 @@ class _TimerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final notice = state.notice;
+    final notice = state.shownNotice;
     final text = switch (notice) {
       PhoneVerifyNotice.wrongCode => AuthMessages.wrongCode,
       PhoneVerifyNotice.tryLater => AuthMessages.tryLater,
       PhoneVerifyNotice.samePhone => AuthMessages.samePhone,
+      PhoneVerifyNotice.expired => AuthMessages.expired,
       null => state.sent ? '남은 시간 ${_format(state.remaining)}' : '',
     };
     final canResend = state.phoneComplete && !state.busy;

@@ -61,4 +61,25 @@ void main() {
     expect(other.kind, AuthFailureKind.unknown);
     expect(other.toString(), isNot(contains('secret')));
   });
+
+  test('too many requests become rate_limited by code or by status', () {
+    final errors = <AuthApiException>[
+      const AuthApiException(
+        'x',
+        statusCode: '429',
+        code: 'over_sms_send_rate_limit',
+      ),
+      const AuthApiException(
+        'x',
+        statusCode: '429',
+        code: 'over_request_rate_limit',
+      ),
+      const AuthApiException('x', statusCode: '429'),
+    ];
+    for (final error in errors) {
+      final failure = toAuthFailure(error);
+      expect(failure.kind, AuthFailureKind.unknown, reason: '$error');
+      expect(failure.code, 'rate_limited', reason: '$error');
+    }
+  });
 }

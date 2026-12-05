@@ -10,6 +10,7 @@ import { TokenVerifier } from '../../src/core/auth/token-verifier';
 import { JobHandlerRegistry } from '../../src/core/jobs/job-handler-registry';
 import { JobScheduler } from '../../src/core/jobs/job-scheduler';
 import { PushPort } from '../../src/core/integrations/push/push.port';
+import { SmsPort } from '../../src/core/integrations/sms/sms.port';
 import { StoragePort } from '../../src/core/integrations/storage/storage.port';
 import { PresenceService } from '../../src/core/realtime/presence.service';
 import { RealtimePublisher } from '../../src/core/realtime/realtime-publisher';
@@ -17,6 +18,7 @@ import { FakeClock } from '../support/fake-clock';
 import { FakeJobScheduler } from '../support/fake-job-scheduler';
 import { FakePresence } from '../support/fake-presence';
 import { FakePushPort } from '../support/fake-push.port';
+import { FakeSmsPort } from '../support/fake-sms.port';
 import { FakeRealtimePublisher } from '../support/fake-realtime-publisher';
 import { FakeStoragePort } from '../support/fake-storage.port';
 import { FakeTokenVerifier } from '../support/fake-token-verifier';
@@ -56,6 +58,9 @@ export async function createTestApp(
     .useValue(new FakeStoragePort(clock))
     .overrideProvider(PushPort)
     .useValue(new FakePushPort())
+    // 인증번호 문자도 기록만 한다: app.get<FakeSmsPort>(SmsPort).sent로 확인한다.
+    .overrideProvider(SmsPort)
+    .useValue(new FakeSmsPort())
     .overrideProvider(JobScheduler)
     .useFactory({
       factory: (registry: JobHandlerRegistry) => new FakeJobScheduler(registry),

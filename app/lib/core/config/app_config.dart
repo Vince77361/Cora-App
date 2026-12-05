@@ -3,7 +3,7 @@ enum CoraEnv { dev, prod }
 
 /// 로그인 방식을 구현한 쪽. `--dart-define=AUTH_ADAPTER=fake|real`로 정한다.
 /// `fake`는 개발용 계정으로 로그인시키는 가짜 인증이고 운영에서는 쓸 수 없다.
-/// `real`(Supabase 휴대폰 OTP·카카오·네이버)은 9번 계획에서 만든다.
+/// `real`은 Supabase 휴대폰 OTP다(카카오·네이버는 아직 `not_configured`로 돌려보낸다).
 enum AuthAdapter { fake, real }
 
 /// 운영 빌드(`CORA_ENV=prod`로 컴파일)에서는 컴파일 시점에 false다. 개발용 화면을 쓰는
@@ -96,13 +96,7 @@ class AppConfig {
 /// 생각이다: 운영에서 가짜 인증이 선택되면 누구나 개발용 계정으로 들어올 수 있으므로
 /// 시작부터 거부한다. main이 첫머리에서 부른다.
 void assertAuthAdapterStartable(AppConfig config) {
-  if (config.authAdapter == AuthAdapter.real) {
-    throw StateError(
-      '실제 로그인(AUTH_ADAPTER=real)은 아직 만들지 않았습니다(9번 계획). '
-      '개발에서는 AUTH_ADAPTER=fake를 쓰세요.',
-    );
-  }
-  if (config.env == CoraEnv.prod) {
+  if (config.env == CoraEnv.prod && config.authAdapter == AuthAdapter.fake) {
     throw StateError(
       '운영 빌드에서는 가짜 인증(AUTH_ADAPTER=fake)을 쓸 수 없습니다. '
       'AUTH_ADAPTER=real로 빌드하세요.',

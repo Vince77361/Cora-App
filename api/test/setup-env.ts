@@ -23,7 +23,10 @@ process.env.SNS_CONNECT_ADAPTER = 'fake';
 process.env.BLOG_FEED_ADAPTER = 'fake';
 // 개발 .env에 무엇이 적혀 있어도 e2e는 가짜 글 읽기로 고정한다.
 process.env.POST_PLACE_REF_ADAPTER = 'fake';
+// 개발 .env에 무엇이 적혀 있어도 e2e는 문자를 보내지 않는 가짜로 고정한다.
+process.env.SMS_ADAPTER = 'fake';
 // 테스트가 쓰는 값. 실제 비밀값이 아니다.
+process.env.SEND_SMS_HOOK_SECRET = `v1,whsec_${Buffer.alloc(32, 3).toString('base64')}`;
 process.env.PAYMENT_WEBHOOK_SECRET = 'test-payment-webhook-secret-0123456789';
 process.env.PAYOUT_ACCOUNT_KEY = Buffer.alloc(32, 7).toString('base64');
 // 요청 수 제한은 한 테스트 파일이 같은 사용자·같은 IP로 분당 수백 번 부르므로 사실상 끈다. 제한 자체는 hardening.e2e-spec이 작은 값으로 따로 시험한다.

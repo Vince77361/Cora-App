@@ -32,6 +32,7 @@ describe('JobsModule', () => {
               SNS_CONNECT_ADAPTER: 'fake',
               BLOG_FEED_ADAPTER: 'fake',
               POST_PLACE_REF_ADAPTER: 'fake',
+              SMS_ADAPTER: 'fake',
             }),
           ],
         }),
@@ -77,6 +78,7 @@ describe('JobsModule', () => {
           SNS_CONNECT_ADAPTER: 'fake',
           BLOG_FEED_ADAPTER: 'fake',
           POST_PLACE_REF_ADAPTER: 'fake',
+          SMS_ADAPTER: 'fake',
         }),
       ],
     });
