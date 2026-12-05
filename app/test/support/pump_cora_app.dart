@@ -13,6 +13,7 @@ import 'package:cora/features/discovery/domain/discovery_repository.dart';
 import 'package:cora/features/featured_posts/domain/featured_posts_repository.dart';
 import 'package:cora/features/instagram_connect/domain/instagram_repository.dart';
 import 'package:cora/features/interests/domain/creator_interests_repository.dart';
+import 'package:cora/features/account_deletion/domain/account_deletion_repository.dart';
 import 'package:cora/features/notification_settings/domain/notification_settings_repository.dart';
 import 'package:cora/features/notifications/domain/notification_repository.dart';
 import 'package:cora/features/place_links/domain/place_link_repository.dart';
@@ -43,6 +44,7 @@ import '../features/discovery/fake_discovery_repository.dart';
 import '../features/featured_posts/fake_featured_posts_repository.dart';
 import '../features/instagram_connect/fake_instagram_repository.dart';
 import '../features/interests/fake_creator_interests_repository.dart';
+import '../features/account_deletion/fake_account_deletion_repository.dart';
 import '../features/notification_settings/fake_notification_settings_repository.dart';
 import '../features/notifications/fake_notification_repository.dart';
 import '../features/onboarding/fake_me_repository.dart';
@@ -178,6 +180,11 @@ Widget coraAppWith(
       // 설정(E4)이 읽는 요약. 기본은 인스타그램과 정산 계좌가 있는 크리에이터다.
       if (!_overrides(overrides, settingsRepositoryProvider))
         settingsRepositoryProvider.overrideWithValue(FakeSettingsRepository()),
+      // 회원 탈퇴 확인 화면. 기본은 바로 받아들이는 저장소다.
+      if (!_overrides(overrides, accountDeletionRepositoryProvider))
+        accountDeletionRepositoryProvider.overrideWithValue(
+          FakeAccountDeletionRepository(),
+        ),
       if (!_overrides(overrides, contentDraftRepositoryProvider))
         contentDraftRepositoryProvider.overrideWithValue(
           FakeContentDraftRepository(),

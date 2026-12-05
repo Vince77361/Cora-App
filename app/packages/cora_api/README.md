@@ -40,14 +40,20 @@ Please follow the [installation procedure](#installation--usage) and then run th
 ```dart
 import 'package:cora_api/api.dart';
 
+// TODO Configure HTTP Bearer authorization: bearer
+// Case 1. Use String Token
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearer').setAccessToken('YOUR_ACCESS_TOKEN');
+// Case 2. Use Function which generate token.
+// String yourTokenGeneratorFunction() { ... }
+//defaultApiClient.getAuthentication<HttpBearerAuth>('bearer').setAccessToken(yourTokenGeneratorFunction);
 
-final api_instance = AppConfigApi();
+final api_instance = AccountDeletionApi();
 
 try {
-    final result = api_instance.getAppConfig();
+    final result = api_instance.deleteMe();
     print(result);
 } catch (e) {
-    print('Exception when calling AppConfigApi->getAppConfig: $e\n');
+    print('Exception when calling AccountDeletionApi->deleteMe: $e\n');
 }
 
 ```
@@ -58,6 +64,7 @@ All URIs are relative to *http://localhost*
 
 Class | Method | HTTP request | Description
 ------------ | ------------- | ------------- | -------------
+*AccountDeletionApi* | [**deleteMe**](doc//AccountDeletionApi.md#deleteme) | **DELETE** /me | 
 *AppConfigApi* | [**getAppConfig**](doc//AppConfigApi.md#getappconfig) | **GET** /config | 
 *ApplicationsApi* | [**applyToStore**](doc//ApplicationsApi.md#applytostore) | **POST** /stores/{id}/applications | 
 *ApplicationsApi* | [**cancelMyApplication**](doc//ApplicationsApi.md#cancelmyapplication) | **DELETE** /stores/{id}/applications/mine | 
@@ -194,6 +201,7 @@ Class | Method | HTTP request | Description
 ## Documentation For Models
 
  - [AcceptOfferDto](doc//AcceptOfferDto.md)
+ - [AccountDeletionRequestedModel](doc//AccountDeletionRequestedModel.md)
  - [AdvanceOnboardingDto](doc//AdvanceOnboardingDto.md)
  - [AdvanceOnboardingStep](doc//AdvanceOnboardingStep.md)
  - [AnalyzeLinksDto](doc//AnalyzeLinksDto.md)

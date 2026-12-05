@@ -238,14 +238,16 @@ void main() {
       expect(find.byType(EditProfilePage), findsOneWidget);
     });
 
-    testWidgets('withdraw opens the help center for now', (tester) async {
+    testWidgets('withdraw opens the account deletion confirmation', (
+      tester,
+    ) async {
       await _openCreatorSettings(tester);
 
       await tester.ensureVisible(find.byKey(SettingsPage.withdrawKey));
       await tester.tap(find.byKey(SettingsPage.withdrawKey));
       await tester.pumpAndSettle();
 
-      expect(topPath(tester), AppRoutes.help);
+      expect(topPath(tester), AppRoutes.accountDeletion);
     });
   });
 

@@ -140,9 +140,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                                   .read(authViewModelProvider.notifier)
                                   .signOut(),
                             ),
-                            // 탈퇴 흐름은 계정 설계 9번이 만든다. 그 전에는 고객센터가 안내한다.
-                            onWithdraw: () =>
-                                unawaited(context.push(AppRoutes.help)),
+                            onWithdraw: () => unawaited(
+                              context.push(AppRoutes.accountDeletion),
+                            ),
                           ),
                         ],
                       ),

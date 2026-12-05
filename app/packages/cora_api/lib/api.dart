@@ -28,6 +28,7 @@ part 'auth/oauth.dart';
 part 'auth/http_basic_auth.dart';
 part 'auth/http_bearer_auth.dart';
 
+part 'api/account_deletion_api.dart';
 part 'api/app_config_api.dart';
 part 'api/applications_api.dart';
 part 'api/bids_api.dart';
@@ -70,6 +71,7 @@ part 'api/view_report_api.dart';
 part 'api/wallet_api.dart';
 
 part 'model/accept_offer_dto.dart';
+part 'model/account_deletion_requested_model.dart';
 part 'model/advance_onboarding_dto.dart';
 part 'model/advance_onboarding_step.dart';
 part 'model/analyze_links_dto.dart';

@@ -19,6 +19,9 @@ abstract final class AppRoutes {
   /// 설정 위에 `push`로 열린다. 번호를 바꾸면 `true`를 돌려준다.
   static const settingsPhone = '/settings/phone';
 
+  /// 회원 탈퇴 확인(캔버스에 없다). 설정(E4)의 `회원 탈퇴`가 `push`로 연다. 두 역할이 함께 쓰는 로그인 필요 경로다.
+  static const accountDeletion = '/settings/withdraw';
+
   /// 고객센터(E8). 두 역할이 함께 쓰는 로그인 필요 경로다. 설정(E4)이 `push`로 연다.
   static const help = '/help';
 

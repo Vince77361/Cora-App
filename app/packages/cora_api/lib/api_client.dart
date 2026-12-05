@@ -206,6 +206,8 @@ class ApiClient {
           return value is DateTime ? value : DateTime.tryParse(value);
         case 'AcceptOfferDto':
           return AcceptOfferDto.fromJson(value);
+        case 'AccountDeletionRequestedModel':
+          return AccountDeletionRequestedModel.fromJson(value);
         case 'AdvanceOnboardingDto':
           return AdvanceOnboardingDto.fromJson(value);
         case 'AdvanceOnboardingStep':

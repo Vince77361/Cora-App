@@ -2,6 +2,8 @@
 README.md
 analysis_options.yaml
 doc/AcceptOfferDto.md
+doc/AccountDeletionApi.md
+doc/AccountDeletionRequestedModel.md
 doc/AdvanceOnboardingDto.md
 doc/AdvanceOnboardingStep.md
 doc/AnalyzeLinksDto.md
@@ -303,6 +305,7 @@ doc/WalletEntryModel.md
 doc/WalletModel.md
 doc/WalletNextPayoutModel.md
 lib/api.dart
+lib/api/account_deletion_api.dart
 lib/api/app_config_api.dart
 lib/api/applications_api.dart
 lib/api/bids_api.dart
@@ -352,6 +355,7 @@ lib/auth/http_basic_auth.dart
 lib/auth/http_bearer_auth.dart
 lib/auth/oauth.dart
 lib/model/accept_offer_dto.dart
+lib/model/account_deletion_requested_model.dart
 lib/model/advance_onboarding_dto.dart
 lib/model/advance_onboarding_step.dart
 lib/model/analyze_links_dto.dart
@@ -614,6 +618,8 @@ lib/model/wallet_model.dart
 lib/model/wallet_next_payout_model.dart
 pubspec.yaml
 test/accept_offer_dto_test.dart
+test/account_deletion_api_test.dart
+test/account_deletion_requested_model_test.dart
 test/advance_onboarding_dto_test.dart
 test/advance_onboarding_step_test.dart
 test/analyze_links_dto_test.dart

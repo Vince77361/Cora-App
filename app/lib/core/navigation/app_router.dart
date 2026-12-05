@@ -28,6 +28,7 @@ import '../../features/discovery/presentation/pages/creator_discovery_page.dart'
 import '../../features/keep/presentation/pages/keep_list_page.dart';
 import '../../features/keep/presentation/pages/profile_menu_page.dart';
 import '../../features/retrospective/presentation/pages/retrospective_page.dart';
+import '../../features/account_deletion/presentation/pages/account_deletion_page.dart';
 import '../../features/help/presentation/pages/help_page.dart';
 import '../../features/interests/presentation/pages/interests_page.dart';
 import '../../features/interests/presentation/viewmodels/interests_view_model.dart'
@@ -153,6 +154,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.settingsPhone,
         pageBuilder: (context, state) => CoraTransitions.push(
           const PhoneVerifyPage(mode: PhoneVerifyMode.changePhone),
+          key: state.pageKey,
+        ),
+      ),
+      // 회원 탈퇴 확인. 설정 위에 밀려 들어온다. 탈퇴하면 세션이 끝나 리다이렉트가 로그인으로 보낸다.
+      GoRoute(
+        path: AppRoutes.accountDeletion,
+        pageBuilder: (context, state) => CoraTransitions.push(
+          const AccountDeletionPage(),
           key: state.pageKey,
         ),
       ),

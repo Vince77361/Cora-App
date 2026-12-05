@@ -13,6 +13,8 @@ import 'core/network/api_client_provider.dart';
 import 'core/network/photo_uploader.dart';
 import 'core/network/timeout_http_client.dart';
 import 'package:cora_api/api.dart' as api;
+import 'features/account_deletion/data/api_account_deletion_repository.dart';
+import 'features/account_deletion/domain/account_deletion_repository.dart';
 import 'features/applicant_picks/data/api_applicant_picks_repository.dart';
 import 'features/applicant_picks/domain/applicant_picks_repository.dart';
 import 'features/auth/data/first_run_marker.dart';
@@ -239,6 +241,9 @@ Future<void> main() async {
         ),
         notificationRepositoryProvider.overrideWith(
           (ref) => ApiNotificationRepository(ref.watch(apiClientProvider)),
+        ),
+        accountDeletionRepositoryProvider.overrideWith(
+          (ref) => ApiAccountDeletionRepository(ref.watch(apiClientProvider)),
         ),
         notificationSettingsRepositoryProvider.overrideWith(
           (ref) =>
