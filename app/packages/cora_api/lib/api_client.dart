@@ -352,6 +352,8 @@ class ApiClient {
           return DeliveryDisputeReasonTypeTransformer().decode(value);
         case 'DeliveryStatus':
           return DeliveryStatusTypeTransformer().decode(value);
+        case 'DevicePlatform':
+          return DevicePlatformTypeTransformer().decode(value);
         case 'DisputeDeliveryDto':
           return DisputeDeliveryDto.fromJson(value);
         case 'DisputeViewReportDto':
@@ -578,6 +580,8 @@ class ApiClient {
           return ReelItemModel.fromJson(value);
         case 'ReelsPageModel':
           return ReelsPageModel.fromJson(value);
+        case 'RegisterDeviceDto':
+          return RegisterDeviceDto.fromJson(value);
         case 'ReplaceFeaturedPostsDto':
           return ReplaceFeaturedPostsDto.fromJson(value);
         case 'ReportCreatedModel':

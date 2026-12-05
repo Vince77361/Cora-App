@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/push/push_permission_prompter.dart';
 import '../../domain/store_browse_repository.dart';
 import '../../domain/store_detail.dart';
 import 'my_region.dart';
@@ -75,9 +78,9 @@ class StoreDetailViewModel extends AsyncNotifier<StoreDetailState> {
   }
 
   /// [pitch]는 `이 가게라면 이렇게 찍겠다` 한 줄. 공백만이면 보내지 않는다.
-  Future<void> apply({String? pitch}) {
+  Future<void> apply({String? pitch}) async {
     final trimmed = pitch?.trim();
-    return _change(
+    final applied = await _change(
       () => ref
           .read(storeBrowseRepositoryProvider)
           .apply(
@@ -86,37 +89,51 @@ class StoreDetailViewModel extends AsyncNotifier<StoreDetailState> {
           ),
       MyApplicationStatus.applied,
     );
+    // 지원이 들어간 직후가 알림 권한을 물을 첫 의미 있는 순간이다(사장님의 답이 오면 알려 준다). 결과를 기다리지 않는다.
+    if (applied && ref.mounted) {
+      unawaited(
+        ref
+            .read(pushPermissionPrompterProvider)
+            .askAt(PushAskMoment.firstApplication),
+      );
+    }
   }
 
-  Future<void> cancelApplication() => _change(
-    () => ref.read(storeBrowseRepositoryProvider).cancelApplication(storeId),
-    MyApplicationStatus.none,
-  );
+  Future<void> cancelApplication() async {
+    await _change(
+      () => ref.read(storeBrowseRepositoryProvider).cancelApplication(storeId),
+      MyApplicationStatus.none,
+    );
+  }
 
-  Future<void> _change(
+  /// 바꾸기를 마쳤으면 true. 실패하거나 서버 상태로 맞췄거나 이미 진행 중이면 false.
+  Future<bool> _change(
     Future<void> Function() call,
     MyApplicationStatus next,
   ) async {
     final current = state.value;
-    if (current == null || current.busy) return;
+    if (current == null || current.busy) return false;
     state = AsyncData(current.copyWith(busy: true, failed: false));
     try {
       await call();
-      if (!ref.mounted) return;
+      if (!ref.mounted) return false;
       state = AsyncData(
         current.copyWith(detail: current.detail.withStatus(next), busy: false),
       );
+      return true;
     } on StoreBrowseFailure catch (error) {
-      if (!ref.mounted) return;
+      if (!ref.mounted) return false;
       if (error.conflict) {
         // 그사이 지원 상태가 바뀌었다(예: 사장님이 오퍼를 보냈다). 서버의 지금 상태로 맞춘다.
         await _reload(current);
-        return;
+        return false;
       }
       state = AsyncData(current.copyWith(busy: false, failed: true));
+      return false;
     } catch (_) {
-      if (!ref.mounted) return;
+      if (!ref.mounted) return false;
       state = AsyncData(current.copyWith(busy: false, failed: true));
+      return false;
     }
   }
 

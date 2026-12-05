@@ -88,6 +88,8 @@ doc/DeliveryApi.md
 doc/DeliveryConfirmedBy.md
 doc/DeliveryDisputeReason.md
 doc/DeliveryStatus.md
+doc/DevicePlatform.md
+doc/DevicesApi.md
 doc/DiscoveryApi.md
 doc/DisputeDeliveryDto.md
 doc/DisputeViewReportDto.md
@@ -217,6 +219,7 @@ doc/RecordReelViewDto.md
 doc/ReelCreatorModel.md
 doc/ReelItemModel.md
 doc/ReelsPageModel.md
+doc/RegisterDeviceDto.md
 doc/ReplaceFeaturedPostsDto.md
 doc/ReportCreatedModel.md
 doc/ReportReason.md
@@ -318,6 +321,7 @@ lib/api/content_drafts_api.dart
 lib/api/conversations_api.dart
 lib/api/creators_api.dart
 lib/api/delivery_api.dart
+lib/api/devices_api.dart
 lib/api/discovery_api.dart
 lib/api/featured_post_reports_api.dart
 lib/api/feed_api.dart
@@ -428,6 +432,7 @@ lib/model/decline_offer_dto.dart
 lib/model/delivery_confirmed_by.dart
 lib/model/delivery_dispute_reason.dart
 lib/model/delivery_status.dart
+lib/model/device_platform.dart
 lib/model/dispute_delivery_dto.dart
 lib/model/dispute_view_report_dto.dart
 lib/model/draft_scene_model.dart
@@ -541,6 +546,7 @@ lib/model/record_reel_view_dto.dart
 lib/model/reel_creator_model.dart
 lib/model/reel_item_model.dart
 lib/model/reels_page_model.dart
+lib/model/register_device_dto.dart
 lib/model/replace_featured_posts_dto.dart
 lib/model/report_created_model.dart
 lib/model/report_reason.dart
@@ -704,6 +710,8 @@ test/delivery_api_test.dart
 test/delivery_confirmed_by_test.dart
 test/delivery_dispute_reason_test.dart
 test/delivery_status_test.dart
+test/device_platform_test.dart
+test/devices_api_test.dart
 test/discovery_api_test.dart
 test/dispute_delivery_dto_test.dart
 test/dispute_view_report_dto_test.dart
@@ -833,6 +841,7 @@ test/record_reel_view_dto_test.dart
 test/reel_creator_model_test.dart
 test/reel_item_model_test.dart
 test/reels_page_model_test.dart
+test/register_device_dto_test.dart
 test/replace_featured_posts_dto_test.dart
 test/report_created_model_test.dart
 test/report_reason_test.dart

@@ -105,6 +105,8 @@ Class | Method | HTTP request | Description
 *CreatorsApi* | [**upsertMyCreatorProfile**](doc//CreatorsApi.md#upsertmycreatorprofile) | **PUT** /creators/me | 
 *DeliveryApi* | [**confirmDelivery**](doc//DeliveryApi.md#confirmdelivery) | **POST** /collaborations/{id}/delivery/confirm | 맡긴 쪽(가게 오퍼의 사장님)이 올라온 콘텐츠를 확인한다(\"납품 확인\"). 제공 혜택만 오퍼는 이때 끝나고, 돈이 있는 오퍼는 측정·정산 일정대로 지급된다. 남의 협업은 404, 크리에이터는 403, 브랜드 계약이거나 확인할 수 없는 상태면 409.
 *DeliveryApi* | [**disputeDelivery**](doc//DeliveryApi.md#disputedelivery) | **POST** /collaborations/{id}/delivery/dispute | 맡긴 쪽(가게 오퍼의 사장님)이 올라온 콘텐츠에 이의한다(\"문제가 있어요\"). 확인 기한 안에 한 번만 할 수 있고, 협업이 멈추며 운영팀이 확인한다. 남의 협업은 404, 크리에이터는 403, 브랜드 계약·기한이 지난 뒤·이미 확인하거나 이의한 뒤·멈춘 상태면 409.
+*DevicesApi* | [**registerDevice**](doc//DevicesApi.md#registerdevice) | **PUT** /devices | 푸시 기기 토큰을 등록한다. 같은 토큰이 다른 사용자에게 있으면 지금 사용자로 옮긴다. 로그인 뒤와 토큰이 바뀔 때 부른다.
+*DevicesApi* | [**unregisterDevice**](doc//DevicesApi.md#unregisterdevice) | **DELETE** /devices/{token} | 내 기기 토큰의 등록을 푼다. 없거나 남의 것이어도 204다. 동의 전에도 열려 있다(동의 없이 로그아웃할 수 있어야 한다).
 *DiscoveryApi* | [**listStoreInterests**](doc//DiscoveryApi.md#liststoreinterests) | **GET** /discovery/store-interests | 사장님 저장함: tab=saved는 내가 저장한 크리에이터, tab=sent는 내가 하트를 보낸 크리에이터(서로 관심 표지 포함). 가게 계정만 쓴다. 보낸 제안은 GET /offers/proposals를 쓴다.
 *DiscoveryApi* | [**putDecision**](doc//DiscoveryApi.md#putdecision) | **PUT** /discovery/decisions | 하트(LIKE)·넘김(PASS)·저장(HOLD)을 저장한다. 사장님만 크리에이터에게(campaign 없음) 결정하며 협업을 만들지 않는다. 크리에이터의 가게 넘김은 PUT /discovery/store-passes/{storeId}를 쓴다.
 *DiscoveryApi* | [**putPassReason**](doc//DiscoveryApi.md#putpassreason) | **PUT** /discovery/decisions/pass-reason | 넘긴 카드에 이유를 남긴다. 이유 없이 넘기는 것은 이 호출을 하지 않는 것이다.
@@ -274,6 +276,7 @@ Class | Method | HTTP request | Description
  - [DeliveryConfirmedBy](doc//DeliveryConfirmedBy.md)
  - [DeliveryDisputeReason](doc//DeliveryDisputeReason.md)
  - [DeliveryStatus](doc//DeliveryStatus.md)
+ - [DevicePlatform](doc//DevicePlatform.md)
  - [DisputeDeliveryDto](doc//DisputeDeliveryDto.md)
  - [DisputeViewReportDto](doc//DisputeViewReportDto.md)
  - [DraftSceneModel](doc//DraftSceneModel.md)
@@ -387,6 +390,7 @@ Class | Method | HTTP request | Description
  - [ReelCreatorModel](doc//ReelCreatorModel.md)
  - [ReelItemModel](doc//ReelItemModel.md)
  - [ReelsPageModel](doc//ReelsPageModel.md)
+ - [RegisterDeviceDto](doc//RegisterDeviceDto.md)
  - [ReplaceFeaturedPostsDto](doc//ReplaceFeaturedPostsDto.md)
  - [ReportCreatedModel](doc//ReportCreatedModel.md)
  - [ReportReason](doc//ReportReason.md)

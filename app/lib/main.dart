@@ -12,6 +12,12 @@ import 'core/media/video_uploader.dart';
 import 'core/network/api_client_provider.dart';
 import 'core/network/photo_uploader.dart';
 import 'core/network/timeout_http_client.dart';
+import 'core/push/api_device_repository.dart';
+import 'core/push/device_repository.dart';
+import 'core/push/fake_push_messaging.dart';
+import 'core/push/push_prompt_store.dart';
+import 'core/push/push_providers.dart';
+import 'core/push/unregister_on_sign_out.dart';
 import 'package:cora_api/api.dart' as api;
 import 'features/account_deletion/data/api_account_deletion_repository.dart';
 import 'features/account_deletion/domain/account_deletion_repository.dart';
@@ -156,8 +162,21 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [
-        authRepositoryProvider.overrideWithValue(
-          SupabaseAuthRepository(auth, signInAdapter: signInAdapter),
+        // 로그아웃하기 직전에 이 기기의 푸시 토큰 등록을 푼다(로그인이 살아 있을 때만 풀 수 있다).
+        authRepositoryProvider.overrideWith(
+          (ref) => pushAwareAuthRepository(
+            ref,
+            SupabaseAuthRepository(auth, signInAdapter: signInAdapter),
+          ),
+        ),
+        // 푸시 SDK(Firebase)는 아직 붙이지 않았다. 그 전까지는 토큰도 알림 탭도 없는 가짜가 자리를 지키고, 앱의 동작은 그대로다.
+        // 실제 구현이 생기면 이 줄만 바꾼다.
+        pushMessagingProvider.overrideWithValue(FakePushMessaging()),
+        pushPromptStoreProvider.overrideWithValue(
+          const SharedPreferencesPushPromptStore(),
+        ),
+        deviceRepositoryProvider.overrideWith(
+          (ref) => ApiDeviceRepository(ref.watch(apiClientProvider)),
         ),
         appConfigProvider.overrideWithValue(config),
         meRepositoryProvider.overrideWith(

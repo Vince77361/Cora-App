@@ -6,6 +6,7 @@ import 'package:cora/features/place_links/domain/place_link_repository.dart';
 import 'package:cora/features/server_config/domain/server_config_repository.dart';
 import 'package:cora/features/store_onboarding/domain/content_draft_repository_provider.dart';
 import 'package:cora/features/store_onboarding/domain/store_repository_provider.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_photos.dart';
@@ -29,6 +30,7 @@ Future<void> pumpStoreApp(
   FakePhotoUploader? uploader,
   FakeShareLauncher? share,
   FakePlaceLinkRepository? placeLinks,
+  List<Override> overrides = const [],
 }) async {
   usePhone(tester);
   await pumpCoraApp(
@@ -49,6 +51,7 @@ Future<void> pumpStoreApp(
       shareLauncherProvider.overrideWithValue(share ?? FakeShareLauncher()),
       if (placeLinks != null)
         placeLinkRepositoryProvider.overrideWithValue(placeLinks),
+      ...overrides,
     ],
   );
 }

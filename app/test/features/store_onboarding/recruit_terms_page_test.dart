@@ -1,4 +1,6 @@
 import 'package:cora/core/navigation/app_routes.dart';
+import 'package:cora/core/push/fake_push_messaging.dart';
+import 'package:cora/core/push/push_providers.dart';
 import 'package:cora/core/ui/cora_primary_button.dart';
 import 'package:cora/core/ui/cora_step_header.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
@@ -8,6 +10,7 @@ import 'package:cora/features/store_onboarding/domain/my_store.dart';
 import 'package:cora/features/store_onboarding/domain/store_repository.dart';
 import 'package:cora/features/store_onboarding/presentation/pages/recruit_terms_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/load_app_fonts.dart';
@@ -47,11 +50,14 @@ class _PublishingStores extends FakeStoreRepository {
   }
 }
 
-Future<_PublishingStores> _openTerms(WidgetTester tester) async {
+Future<_PublishingStores> _openTerms(
+  WidgetTester tester, {
+  List<Override> overrides = const [],
+}) async {
   final stores = _PublishingStores(
     store: sampleStore(step: StoreOnboardingStep.terms),
   );
-  await pumpStoreApp(tester, stores: stores);
+  await pumpStoreApp(tester, stores: stores, overrides: overrides);
   return stores;
 }
 
@@ -131,6 +137,30 @@ void main() {
       expect(find.byType(RecruitTermsPage), findsNothing);
       expect(find.byType(RewardBudgetPage), findsNothing);
       expect(find.byType(ReviewSendPage), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'asks for the device notification permission once the store is published',
+    (tester) async {
+      final messaging = FakePushMessaging();
+      final stores = await _openTerms(
+        tester,
+        overrides: [pushMessagingProvider.overrideWithValue(messaging)],
+      );
+      await _tapAndSettle(tester, '다음');
+      await _tapAndSettle(tester, '검토하고 보내기');
+      // 공개하기 전에는 묻지 않는다.
+      expect(messaging.permissionRequests, 0);
+
+      stores.failPublish = true;
+      await _tapAndSettle(tester, '이 조건으로 공개하기');
+      // 공개에 실패해도 묻지 않는다.
+      expect(messaging.permissionRequests, 0);
+
+      stores.failPublish = false;
+      await _tapAndSettle(tester, '이 조건으로 공개하기');
+      expect(messaging.permissionRequests, 1);
     },
   );
 

@@ -71,4 +71,14 @@ void main() {
       ),
     );
   });
+
+  test(
+    'android manifest declares the notification permission for Android 13+',
+    () {
+      expect(
+        _read('android/app/src/main/AndroidManifest.xml'),
+        contains('android.permission.POST_NOTIFICATIONS'),
+      );
+    },
+  );
 }

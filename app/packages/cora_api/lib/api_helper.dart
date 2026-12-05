@@ -130,6 +130,9 @@ String parameterToString(dynamic value) {
   if (value is DeliveryStatus) {
     return DeliveryStatusTypeTransformer().encode(value).toString();
   }
+  if (value is DevicePlatform) {
+    return DevicePlatformTypeTransformer().encode(value).toString();
+  }
   if (value is FeaturedPostKind) {
     return FeaturedPostKindTypeTransformer().encode(value).toString();
   }

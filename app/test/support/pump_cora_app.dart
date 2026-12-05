@@ -88,7 +88,9 @@ Widget coraAppWith(
   final meRepository = me ?? FakeMeRepository();
   return ProviderScope(
     overrides: [
-      authRepositoryProvider.overrideWithValue(auth),
+      // 로그아웃 때 푸시 등록을 푸는 감싼 저장소를 쓰는 시험은 같은 provider를 직접 바꿔 끼운다.
+      if (!_overrides(overrides, authRepositoryProvider))
+        authRepositoryProvider.overrideWithValue(auth),
       meRepositoryOverride ??
           meRepositoryProvider.overrideWithValue(meRepository),
       // 동의 화면이 기록하는 저장소. 성공하면 가짜 내 정보의 동의 상태를 거둔다.

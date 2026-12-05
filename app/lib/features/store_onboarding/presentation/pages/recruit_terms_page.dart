@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/navigation/app_routes.dart';
 import '../../../../core/navigation/cora_transitions.dart';
+import '../../../../core/push/push_permission_prompter.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../../core/ui/cora_step_header.dart';
@@ -54,6 +56,12 @@ class RecruitTermsPage extends ConsumerWidget {
       if (error.isPlaceTaken) throw const ProposalSendFailure(placeTaken);
       rethrow;
     }
+    // 공개가 끝난 지금이 알림 권한을 물을 첫 의미 있는 순간이다(곧 지원이 온다). 결과를 기다리지 않는다.
+    unawaited(
+      ref
+          .read(pushPermissionPrompterProvider)
+          .askAt(PushAskMoment.storePublished),
+    );
     if (context.mounted) context.go(AppRoutes.store);
   }
 

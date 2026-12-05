@@ -1,4 +1,6 @@
 import 'package:cora/core/navigation/app_routes.dart';
+import 'package:cora/core/push/fake_push_messaging.dart';
+import 'package:cora/core/push/push_providers.dart';
 import 'package:cora/core/ui/cora_bottom_nav.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/store_browse/domain/store_detail.dart';
@@ -362,6 +364,30 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('오퍼가 도착했어요.'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'asks for the device notification permission after the first application',
+      (tester) async {
+        final messaging = FakePushMessaging();
+        final stores = FakeStoreBrowseRepository()..failApply = true;
+        await pumpCreatorApp(
+          tester,
+          stores: stores,
+          overrides: [pushMessagingProvider.overrideWithValue(messaging)],
+        );
+        await _openFirstStore(tester);
+
+        // 지원이 실패하면 묻지 않는다.
+        await tester.tap(find.text('조건 그대로 지원'));
+        await tester.pumpAndSettle();
+        expect(messaging.permissionRequests, 0);
+
+        stores.failApply = false;
+        await tester.tap(find.text('조건 그대로 지원'));
+        await tester.pumpAndSettle();
+        expect(messaging.permissionRequests, 1);
       },
     );
 

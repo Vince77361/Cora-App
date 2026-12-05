@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- 로그인(Supabase)과 API 요청에 필요하다. 템플릿은 debug/profile에만 두어 release 빌드가 네트워크를 못 쓴다. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Android 13(API 33)부터 알림은 앱이 이 권한을 선언하고 사용자가 허용해야 보인다. 권한 창은 앱 안에서 가게 공개 직후나 첫 지원 직후에 한 번만 띄운다.
+         (푸시 SDK는 아직 붙이지 않았다. 선언만 먼저 둔다.) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- allowBackup="false": 로그인 세션을 담은 보안 저장소 파일이 클라우드 백업에 실려 나가지 않게 한다.
          Android 12+(targetSdk 31 이상)에서도 이 값은 클라우드 백업을 막지만 기기 간 이전(device-to-device
          transfer)은 막지 못한다. 그래서 android:dataExtractionRules(res/xml/data_extraction_rules.xml)로
