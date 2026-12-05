@@ -1,4 +1,8 @@
 import { ContentFormat } from '@prisma/client';
+import {
+  parseSnsPostUrl,
+  platformOfFormat,
+} from '../../core/integrations/platform-metrics';
 
 // 제출할 수 있는 콘텐츠 링크의 모양. 순수 함수라 시각이나 DB를 모른다.
 // 형식에 맞는 곳의 주소만 받아야 조회수 집계가 읽을 수 있는 게시물만 정산에 올라온다.
@@ -49,6 +53,12 @@ export function isAcceptedLink(format: ContentFormat, url: string): boolean {
         host.length > '.tistory.com'.length &&
         path.length > 1
       );
+    case 'TIKTOK_VIDEO':
+    case 'THREADS_POST':
+      // 새 두 형식은 처음부터 한 규칙이다: parseSnsPostUrl이 해석하고 플랫폼이 형식과 같아야 한다
+      // (같은 게시물의 다른 표기를 같은 postKey로 모으는 규칙과 어긋나지 않게 판정도 같은 함수를 쓴다).
+      // 틱톡 단축 주소(vm·vt)는 파서가 받지 않아 여기서도 거절된다.
+      return parseSnsPostUrl(url)?.platform === platformOfFormat(format);
     default:
       return false;
   }

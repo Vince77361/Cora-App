@@ -5,6 +5,7 @@ import {
   OfferTimes,
   paymentDaysLeft,
   PAYMENT_DUE_DAYS,
+  requiredConnectionFor,
   responseDays,
   storedStatusAt,
   viewForCreator,
@@ -116,6 +117,87 @@ describe('offer rules', () => {
         expect(needsInstagram({ format, perViewCap: 60000 }, false)).toBe(
           false,
         );
+      }
+    });
+  });
+
+  describe('requiredConnectionFor', () => {
+    const none = { instagram: false, active: new Set<'TIKTOK' | 'THREADS'>() };
+
+    it('requires a TikTok connection for any TikTok offer when TikTok is open', () => {
+      for (const perViewCap of [null, 60000]) {
+        expect(
+          requiredConnectionFor({ format: 'TIKTOK_VIDEO', perViewCap }, none, [
+            'TIKTOK',
+          ]),
+        ).toBe('TIKTOK');
+      }
+    });
+
+    it('requires a Threads connection for a Threads offer when Threads is open', () => {
+      expect(
+        requiredConnectionFor(
+          { format: 'THREADS_POST', perViewCap: null },
+          none,
+          ['THREADS'],
+        ),
+      ).toBe('THREADS');
+    });
+
+    it('requires nothing for a TikTok offer while TikTok is closed', () => {
+      expect(
+        requiredConnectionFor(
+          { format: 'TIKTOK_VIDEO', perViewCap: 60000 },
+          none,
+          [],
+        ),
+      ).toBeNull();
+      expect(
+        requiredConnectionFor(
+          { format: 'TIKTOK_VIDEO', perViewCap: null },
+          none,
+          ['THREADS'],
+        ),
+      ).toBeNull();
+    });
+
+    it('requires nothing when the TikTok connection is active', () => {
+      expect(
+        requiredConnectionFor(
+          { format: 'TIKTOK_VIDEO', perViewCap: 60000 },
+          { instagram: false, active: new Set(['TIKTOK'] as const) },
+          ['TIKTOK'],
+        ),
+      ).toBeNull();
+    });
+
+    it('keeps the Instagram rule (per-view only)', () => {
+      for (const format of ['REELS', 'CARD_NEWS'] as const) {
+        for (const perViewCap of [null, 60000]) {
+          for (const instagram of [false, true]) {
+            const expected = needsInstagram({ format, perViewCap }, instagram)
+              ? 'INSTAGRAM'
+              : null;
+            expect(
+              requiredConnectionFor(
+                { format, perViewCap },
+                { instagram, active: new Set() },
+                ['TIKTOK', 'THREADS'],
+              ),
+            ).toBe(expected);
+          }
+        }
+      }
+    });
+
+    it('requires nothing for shorts and blog', () => {
+      for (const format of ['SHORTS', 'BLOG'] as const) {
+        expect(
+          requiredConnectionFor({ format, perViewCap: 60000 }, none, [
+            'TIKTOK',
+            'THREADS',
+          ]),
+        ).toBeNull();
       }
     });
   });

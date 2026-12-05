@@ -26,6 +26,7 @@ import { OperatorAlertPort } from '../../core/integrations/operator-alert/operat
 import {
   canReadByApi,
   PostMetrics,
+  viaSnsMetrics,
 } from '../../core/integrations/platform-metrics';
 import {
   ViewCountPort,
@@ -33,10 +34,11 @@ import {
 } from '../../core/integrations/view-count/view-count.port';
 import { JobRunContext, JobScheduler } from '../../core/jobs/job-scheduler';
 import { NotificationsService } from '../../core/notifications/notifications.service';
-import { postRefOf } from '../../matching/sns-metrics/post-ref-of';
-import { buildSnapshotMetrics } from '../../matching/sns-metrics/snapshot-metrics';
-import { SnsMetricsService } from '../../matching/sns-metrics/sns-metrics.service';
-import { viaSnsMetrics } from '../../matching/sns-metrics/via-sns-metrics';
+import {
+  buildSnapshotMetrics,
+  postRefOf,
+  SnsMetricsService,
+} from '../../matching/sns-metrics';
 import {
   evidenceHaltJobKey,
   forcePayoutKey,
@@ -580,9 +582,9 @@ export class SettlementsService {
     if (!collaboration.submittedUrl || !collaboration.submittedAt) {
       return { views: null, metrics: null };
     }
-    // 제출 때 저장한 platform을 믿고, 없는 옛 행은 주소를 해석한다(postRefOf). url은 읽기 호출에 쓰지 않는다.
-    const platform = postRefOf(collaboration)?.platform ?? null;
-    if (viaSnsMetrics(platform)) {
+    // 길은 열(collaboration.platform)로만 가른다(2단계 설계 Ruling 8). platform이 null인 옛 행은 주소가
+    // 틱톡·스레드로 해석돼도 옛 길이다: 제출 때 소유 확인과 연결을 거치지 않은 행이 새 길로 새면 안 된다.
+    if (viaSnsMetrics(collaboration.platform)) {
       const outcome = await this.snsMetrics.readViews(collaboration, {
         finalAttempt: context?.finalAttempt ?? false,
       });

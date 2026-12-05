@@ -123,8 +123,8 @@ export function pieceKindFor(format: ContentFormat): DraftPieceKind {
       return 'VIDEO';
     case 'CARD_NEWS':
       return 'IMAGES';
-    case 'BLOG':
     // 스레드 글은 글과 사진이라 블로그와 같은 조각으로 다룬다.
+    case 'BLOG':
     case 'THREADS_POST':
       return 'BLOG';
   }

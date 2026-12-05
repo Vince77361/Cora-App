@@ -11,12 +11,12 @@ import { InstagramService } from '../../matching/instagram/instagram.service';
 import {
   parseSnsPostUrl,
   PostRef,
+  viaSnsMetrics,
 } from '../../core/integrations/platform-metrics';
 import { ViewCountPort } from '../../core/integrations/view-count/view-count.port';
 import { JobScheduler } from '../../core/jobs/job-scheduler';
 import { NotificationsService } from '../../core/notifications/notifications.service';
-import { SnsMetricsService } from '../../matching/sns-metrics/sns-metrics.service';
-import { viaSnsMetrics } from '../../matching/sns-metrics/via-sns-metrics';
+import { SnsMetricsService } from '../../matching/sns-metrics';
 import { readTerms } from '../../accounts/stores/reward-terms';
 import { UsersService } from '../../accounts/users/users.service';
 import {

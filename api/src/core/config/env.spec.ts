@@ -422,6 +422,24 @@ describe('loadEnv naver place search settings', () => {
 describe('loadEnv sns metrics settings', () => {
   const snsKey = Buffer.alloc(32, 4).toString('base64');
 
+  it('rejects the same SNS_TOKEN_KEY and PAYOUT_ACCOUNT_KEY in production', () => {
+    expect(() =>
+      loadEnv({
+        ...productionBase,
+        SNS_PLATFORMS_ENABLED: 'TIKTOK',
+        SNS_TOKEN_KEY: productionBase.PAYOUT_ACCOUNT_KEY,
+      }),
+    ).toThrow('SNS_TOKEN_KEY는 PAYOUT_ACCOUNT_KEY와 다른 값이어야 해요.');
+  });
+
+  it('allows the same keys in development', () => {
+    const same = Buffer.alloc(32, 9).toString('base64');
+    expect(
+      loadEnv({ ...valid, PAYOUT_ACCOUNT_KEY: same, SNS_TOKEN_KEY: same })
+        .SNS_TOKEN_KEY,
+    ).toBe(same);
+  });
+
   it('defaults SNS_PLATFORMS_ENABLED to an empty list when missing or blank', () => {
     expect(loadEnv(valid).SNS_PLATFORMS_ENABLED).toEqual([]);
     expect(

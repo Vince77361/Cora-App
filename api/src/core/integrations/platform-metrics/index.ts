@@ -22,3 +22,12 @@ export { primaryViewsOf, VIEW_DEFINITIONS } from './view-definitions';
 export type { ViewDefinition } from './view-definitions';
 export { ANOMALY_POLICY, detectViewAnomalies } from './anomaly';
 export type { AnomalyFlag } from './anomaly';
+export { VIA_LEGACY_VIEW_COUNT, viaSnsMetrics } from './via-sns-metrics';
+export {
+  CONNECT_PLATFORMS,
+  isSnsPlatformOpen,
+  platformOfFormat,
+} from './sns-platform-gate';
+export type { ConnectPlatform } from './sns-platform-gate';
+export { parseMetaSignedRequest } from './meta-signed-request';
+export type { MetaSignedRequest } from './meta-signed-request';

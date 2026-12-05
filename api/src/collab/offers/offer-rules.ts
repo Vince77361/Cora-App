@@ -1,4 +1,9 @@
 import { ContentFormat, OfferKind, OfferStatus } from '@prisma/client';
+import {
+  ConnectPlatform,
+  isSnsPlatformOpen,
+  platformOfFormat,
+} from '../../core/integrations/platform-metrics';
 import { BID_RESPONSE_DAYS } from '../bids/bid-rules';
 import { PAYMENT_DUE_DAYS } from '../collaborations/collaboration-stage';
 import { PROPOSAL_POLICY } from '../../core/common/collaboration-policy';
@@ -64,4 +69,27 @@ export function needsInstagram(
   if (connected) return false;
   if (terms.format !== 'REELS' && terms.format !== 'CARD_NEWS') return false;
   return terms.perViewCap !== null;
+}
+
+// 오퍼를 수락하려면 어느 연결이 필요한가(2단계 설계 Ruling 3·4). 없으면 null이다.
+// - 인스타그램: 지금 규칙 그대로(needsInstagram, 조회수 수당이 있을 때만).
+// - 틱톡·스레드: 그 플랫폼이 열려 있으면 보상 종류와 상관없이 연결이 있어야 한다(제출 때 소유 확인을 하므로).
+//   닫혀 있으면 연결할 수도 없고 조회수도 읽지 않으므로 요구하지 않는다(수당은 만들 때 이미 막힌다).
+export function requiredConnectionFor(
+  terms: { format: ContentFormat; perViewCap: number | null },
+  connected: { instagram: boolean; active: ReadonlySet<ConnectPlatform> },
+  openPlatforms: readonly string[],
+): 'INSTAGRAM' | 'TIKTOK' | 'THREADS' | null {
+  const platform = platformOfFormat(terms.format);
+  if (platform === 'INSTAGRAM') {
+    return needsInstagram(terms, connected.instagram) ? 'INSTAGRAM' : null;
+  }
+  if (
+    platform !== null &&
+    isSnsPlatformOpen(platform, openPlatforms) &&
+    !connected.active.has(platform)
+  ) {
+    return platform;
+  }
+  return null;
 }

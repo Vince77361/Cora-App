@@ -94,6 +94,26 @@ describe('AllExceptionsFilter', () => {
     expect(error).not.toHaveBeenCalled();
   });
 
+  it('maps UNAVAILABLE to 503', () => {
+    const res = run(
+      new AppError(
+        'UNAVAILABLE',
+        '지금은 게시물을 확인할 수 없어요. 잠시 뒤 다시 시도해 주세요.',
+      ),
+    );
+    expect(res.statusCode).toBe(503);
+    expect(res.body).toEqual({
+      error: {
+        code: 'UNAVAILABLE',
+        message:
+          '지금은 게시물을 확인할 수 없어요. 잠시 뒤 다시 시도해 주세요.',
+        details: null,
+      },
+    });
+    // 일시 오류는 크리에이터에게 알려 주는 정상 응답이라 서버 오류 로그를 남기지 않는다.
+    expect(error).not.toHaveBeenCalled();
+  });
+
   it('maps an HttpException 429 to RATE_LIMITED', () => {
     // 나중 계획의 ThrottlerException이 HttpException 429라 500으로 나가면 안 된다.
     const res = run(
@@ -174,6 +194,7 @@ describe('AllExceptionsFilter', () => {
       CONFLICT: 409,
       STALE_VERSION: 409,
       RATE_LIMITED: 429,
+      UNAVAILABLE: 503,
       INTERNAL: 500,
     };
     expect(STATUS_BY_CODE).toEqual(table);

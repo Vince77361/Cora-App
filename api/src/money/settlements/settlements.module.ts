@@ -10,7 +10,7 @@ import { LedgerModule } from '../ledger/ledger.module';
 import { NotificationsModule } from '../../core/notifications/notifications.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { PayoutAccountsModule } from '../payout-accounts/payout-accounts.module';
-import { SnsMetricsModule } from '../../matching/sns-metrics/sns-metrics.module';
+import { SnsMetricsModule } from '../../matching/sns-metrics';
 import { StoresModule } from '../../accounts/stores/stores.module';
 import { UploadsModule } from '../../core/uploads/uploads.module';
 import { UsersModule } from '../../accounts/users/users.module';

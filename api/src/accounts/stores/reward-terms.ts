@@ -2,6 +2,11 @@ import { ContentFormat, Prisma, UsageRights } from '@prisma/client';
 import { REWARD_POLICY } from '../../core/common/collaboration-policy';
 import { AppError } from '../../core/common/errors/app-error';
 import { josa } from '../../core/common/josa';
+import {
+  isSnsPlatformOpen,
+  platformOfFormat,
+  viaSnsMetrics,
+} from '../../core/integrations/platform-metrics';
 import { OfferTermsModel } from './dto/offer-terms.model';
 
 // 보상의 세 요소(식사권, 고정 현금, 조회수 수당)를 한 모양으로 다루는 순수 함수 모음.
@@ -55,6 +60,8 @@ export function buildReward(
     format: ContentFormat;
     commissioner?: 'STORE';
     defaults?: Partial<RewardTerms>;
+    // SNS_PLATFORMS_ENABLED로 열린 플랫폼. 기본은 빈 목록(닫힘)이라 호출부가 넘기기 전까지 새 형식의 조회수 수당은 막힌다.
+    openPlatforms?: readonly string[];
   },
 ): RewardTerms {
   const commissioner = opts.commissioner ?? 'STORE';
@@ -69,6 +76,21 @@ export function buildReward(
       'VALIDATION_FAILED',
       '블로그 글은 조회수를 셀 수 없어요.',
     );
+  }
+  // 연결해 조회수를 읽을 수 없는(게이트가 닫힌) 새 길 플랫폼의 형식에는 조회수 수당을 걸 수 없다.
+  // 인스타그램·쇼츠는 게이트를 보지 않는다(옛 길이라 막으면 지금 동작이 바뀐다).
+  if (hasPerView) {
+    const platform = platformOfFormat(opts.format);
+    if (
+      platform !== null &&
+      viaSnsMetrics(platform) &&
+      !isSnsPlatformOpen(platform, opts.openPlatforms ?? [])
+    ) {
+      throw new AppError(
+        'VALIDATION_FAILED',
+        '아직 조회수 수당을 쓸 수 없는 형식이에요.',
+      );
+    }
   }
   if (!hasVoucher && fixedCash === 0 && !hasPerView) {
     throw new AppError('VALIDATION_FAILED', '보상을 하나 이상 정해 주세요.');
@@ -253,10 +275,12 @@ export function buildTerms(
     usageRights?: UsageRights;
   },
   defaults: RewardDefaults = {},
+  gate?: { openPlatforms: readonly string[] },
 ): OfferTermsModel {
   const reward = buildReward(input.reward, {
     format: input.format,
     defaults,
+    openPlatforms: gate?.openPlatforms,
   });
   return termsModelOf(
     input.format,
@@ -275,6 +299,7 @@ export function buildTerms(
 export function buildBidTerms(
   defaults: RewardDefaults,
   amount: number,
+  gate?: { openPlatforms: readonly string[] },
 ): OfferTermsModel {
   const format: ContentFormat =
     !defaults.format || defaults.format === 'BLOG' ? 'REELS' : defaults.format;
@@ -293,7 +318,7 @@ export function buildBidTerms(
         cap: amount,
       },
     },
-    { format },
+    { format, openPlatforms: gate?.openPlatforms },
   );
   return termsModelOf(
     format,

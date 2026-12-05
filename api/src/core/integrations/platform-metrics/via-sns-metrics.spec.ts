@@ -1,7 +1,4 @@
-import {
-  SNS_PLATFORMS,
-  SnsPlatform,
-} from '../../core/integrations/platform-metrics';
+import { SNS_PLATFORMS, SnsPlatform } from './sns-platform';
 import { VIA_LEGACY_VIEW_COUNT, viaSnsMetrics } from './via-sns-metrics';
 
 describe('viaSnsMetrics', () => {

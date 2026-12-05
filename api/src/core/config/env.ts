@@ -384,6 +384,16 @@ export function loadEnv(rawInput: Record<string, unknown>): Env {
   if (env.NODE_ENV === 'production' && env.FAKE_CLOCK_OFFSET_DAYS !== 0) {
     lines.push('FAKE_CLOCK_OFFSET_DAYS: 운영에서는 0이어야 해요.');
   }
+  // 키를 나눈 뜻은 한쪽이 새도 다른 쪽 비밀이 안전한 것이다. 운영에서 같은 값이면 그 뜻이 사라지므로 시작을 거부한다.
+  if (
+    env.NODE_ENV === 'production' &&
+    !!env.SNS_TOKEN_KEY &&
+    env.SNS_TOKEN_KEY === env.PAYOUT_ACCOUNT_KEY
+  ) {
+    lines.push(
+      'SNS_TOKEN_KEY: SNS_TOKEN_KEY는 PAYOUT_ACCOUNT_KEY와 다른 값이어야 해요.',
+    );
+  }
   if (lines.length > 0) {
     throw new Error(`환경변수가 올바르지 않아요.\n${lines.join('\n')}`);
   }

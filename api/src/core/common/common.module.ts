@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Clock, SystemClock } from './clock';
 import { SecretBox } from './crypto/secret-box';
+import { SnsPlatformGate } from './sns-platform-gate.service';
 
 // 모든 모듈이 import 없이 Clock을 주입받도록 전역으로 둔다.
 // ConfigService는 없어도 동작하게(optional) 해서, 설정 없이 CommonModule만 쓰는 테스트가 깨지지 않게 한다.
@@ -27,7 +28,14 @@ import { SecretBox } from './crypto/secret-box';
       useFactory: (config?: ConfigService): SecretBox =>
         new SecretBox(config?.get<string>('PAYOUT_ACCOUNT_KEY')),
     },
+    // SNS_PLATFORMS_ENABLED로 연 플랫폼을 묻는 한 곳. 설정이 없으면 모두 닫힌 것이다.
+    {
+      provide: SnsPlatformGate,
+      inject: [{ token: ConfigService, optional: true }],
+      useFactory: (config?: ConfigService): SnsPlatformGate =>
+        new SnsPlatformGate(config),
+    },
   ],
-  exports: [Clock, SecretBox],
+  exports: [Clock, SecretBox, SnsPlatformGate],
 })
 export class CommonModule {}

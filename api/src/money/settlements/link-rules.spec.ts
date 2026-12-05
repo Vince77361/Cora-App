@@ -77,4 +77,64 @@ describe('isAcceptedLink', () => {
     expect(isAcceptedLink('REELS', 'not a url')).toBe(false);
     expect(isAcceptedLink('REELS', '')).toBe(false);
   });
+
+  it('accepts a canonical TikTok video link for TIKTOK_VIDEO', () => {
+    expect(
+      isAcceptedLink(
+        'TIKTOK_VIDEO',
+        'https://www.tiktok.com/@cora/video/7300000000000000001',
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects a TikTok short link', () => {
+    expect(isAcceptedLink('TIKTOK_VIDEO', 'https://vm.tiktok.com/ZM123/')).toBe(
+      false,
+    );
+    expect(isAcceptedLink('TIKTOK_VIDEO', 'https://vt.tiktok.com/ZS123/')).toBe(
+      false,
+    );
+  });
+
+  it('rejects an Instagram link for TIKTOK_VIDEO', () => {
+    expect(
+      isAcceptedLink(
+        'TIKTOK_VIDEO',
+        'https://www.instagram.com/reel/C8abc123/',
+      ),
+    ).toBe(false);
+  });
+
+  it('accepts threads.net and threads.com post links for THREADS_POST', () => {
+    expect(
+      isAcceptedLink(
+        'THREADS_POST',
+        'https://www.threads.net/@cora/post/C8abc123',
+      ),
+    ).toBe(true);
+    expect(
+      isAcceptedLink(
+        'THREADS_POST',
+        'https://www.threads.com/@cora/post/C8abc123',
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects a TikTok link for THREADS_POST', () => {
+    expect(
+      isAcceptedLink(
+        'THREADS_POST',
+        'https://www.tiktok.com/@cora/video/7300000000000000001',
+      ),
+    ).toBe(false);
+  });
+
+  it('rejects a Threads link for TIKTOK_VIDEO', () => {
+    expect(
+      isAcceptedLink(
+        'TIKTOK_VIDEO',
+        'https://www.threads.net/@cora/post/C8abc123',
+      ),
+    ).toBe(false);
+  });
 });

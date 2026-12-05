@@ -155,6 +155,77 @@ describe('buildReward', () => {
   });
 });
 
+describe('buildReward with the SNS platform gate', () => {
+  const tiktok = { format: 'TIKTOK_VIDEO' as const };
+
+  it('rejects per-view pay on a TikTok video while TikTok is closed', () => {
+    const attempt = () => buildReward({ perView: {} }, tiktok);
+    expect(attempt).toThrow(AppError);
+    expect(attempt).toThrow('아직 조회수 수당을 쓸 수 없는 형식이에요.');
+    try {
+      attempt();
+    } catch (e) {
+      expect((e as AppError).code).toBe('VALIDATION_FAILED');
+    }
+    // 목록에 다른 플랫폼만 있어도 틱톡은 닫힌 채다.
+    expect(() =>
+      buildReward({ perView: {} }, { ...tiktok, openPlatforms: ['THREADS'] }),
+    ).toThrow('아직 조회수 수당을 쓸 수 없는 형식이에요.');
+  });
+
+  it('allows per-view pay on a TikTok video when TikTok is open', () => {
+    const r = buildReward(
+      { perView: {} },
+      { ...tiktok, openPlatforms: ['TIKTOK'] },
+    );
+    expect(r.perViewCap).toBe(60000);
+  });
+
+  it('allows fixed cash on a TikTok video while TikTok is closed', () => {
+    expect(buildReward({ fixedCash: 50000 }, tiktok).fixedCash).toBe(50000);
+  });
+
+  it('rejects per-view pay on a Threads post while Threads is closed', () => {
+    expect(() =>
+      buildReward(
+        { perView: {} },
+        { format: 'THREADS_POST', openPlatforms: ['TIKTOK'] },
+      ),
+    ).toThrow('아직 조회수 수당을 쓸 수 없는 형식이에요.');
+  });
+
+  it('keeps Instagram per-view pay unaffected by the gate', () => {
+    expect(buildReward({ perView: {} }, { format: 'REELS' }).perViewCap).toBe(
+      60000,
+    );
+    expect(
+      buildReward({ perView: {} }, { format: 'CARD_NEWS', openPlatforms: [] })
+        .perViewCap,
+    ).toBe(60000);
+  });
+
+  it('passes the gate through buildTerms and buildBidTerms', () => {
+    const input = {
+      format: 'TIKTOK_VIDEO' as const,
+      reward: { perView: {} },
+    };
+    expect(() => buildTerms(input)).toThrow(
+      '아직 조회수 수당을 쓸 수 없는 형식이에요.',
+    );
+    expect(
+      buildTerms(input, {}, { openPlatforms: ['TIKTOK'] }).perViewCap,
+    ).toBe(60000);
+    expect(
+      buildBidTerms({ format: 'TIKTOK_VIDEO' }, 50000, {
+        openPlatforms: ['TIKTOK'],
+      }).perViewCap,
+    ).toBe(50000);
+    expect(() => buildBidTerms({ format: 'TIKTOK_VIDEO' }, 50000)).toThrow(
+      '아직 조회수 수당을 쓸 수 없는 형식이에요.',
+    );
+  });
+});
+
 describe('fromLegacyTerms', () => {
   it('converts a legacy copy to 10000 won per thousand without range checks', () => {
     const r = fromLegacyTerms({

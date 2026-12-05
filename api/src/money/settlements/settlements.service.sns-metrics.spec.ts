@@ -3,11 +3,11 @@ import { Clock } from '../../core/common/clock';
 import { PostMetrics } from '../../core/integrations/platform-metrics';
 import { ViewCountUnavailableError } from '../../core/integrations/view-count/view-count.port';
 import { JobRunContext } from '../../core/jobs/job-scheduler';
-import { SnsMetricsService } from '../../matching/sns-metrics/sns-metrics.service';
 import {
+  SnsMetricsService,
   SnsReadFailedError,
   ViewReadOutcome,
-} from '../../matching/sns-metrics/view-read-errors';
+} from '../../matching/sns-metrics';
 import { NewSnapshot, SettlementsRepository } from './settlements.repository';
 import { SettlementsService } from './settlements.service';
 
@@ -369,6 +369,24 @@ describe('SettlementsService.ensureSnapshot on the legacy view count path', () =
 
     expect(viewCount.calls).toEqual([]);
     expect(repository.created[0]).toMatchObject({ views: null, metrics: null });
+  });
+
+  it('keeps a row whose platform column is null on the legacy path even if its URL parses as TikTok', async () => {
+    // 설계 Ruling 8: 길은 열(collaboration.platform)로 가른다. 주소 해석 결과로 가르면
+    // platform 열이 없던 시절의 행이 새 길로 새어 간다.
+    const { service, snsMetrics, repository, instagram, viewCount } = build();
+
+    await service.ensureSnapshot(
+      collaboration({ platform: null, postKey: null }),
+      2,
+    );
+
+    expect(snsMetrics.calls).toEqual([]);
+    expect(instagram.calls).toEqual([CREATOR]);
+    expect(viewCount.calls).toEqual([
+      { url: TIKTOK_URL, submittedAt: SUBMITTED },
+    ]);
+    expect(repository.created[0]).toMatchObject({ views: 4320, metrics: null });
   });
 
   it('stores null views when the view count is unavailable and rethrows other errors', async () => {
