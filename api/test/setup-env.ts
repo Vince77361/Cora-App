@@ -25,6 +25,8 @@ process.env.BLOG_FEED_ADAPTER = 'fake';
 process.env.POST_PLACE_REF_ADAPTER = 'fake';
 // 개발 .env에 무엇이 적혀 있어도 e2e는 문자를 보내지 않는 가짜로 고정한다.
 process.env.SMS_ADAPTER = 'fake';
+// 탈퇴가 실제 인증 계정을 지우지 않게 가짜로 고정한다.
+process.env.AUTH_ADMIN_ADAPTER = 'fake';
 // 테스트가 쓰는 값. 실제 비밀값이 아니다.
 process.env.SEND_SMS_HOOK_SECRET = `v1,whsec_${Buffer.alloc(32, 3).toString('base64')}`;
 process.env.PAYMENT_WEBHOOK_SECRET = 'test-payment-webhook-secret-0123456789';

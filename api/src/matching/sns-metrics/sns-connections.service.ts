@@ -266,6 +266,31 @@ export class SnsConnectionsService {
     });
   }
 
+  // 회원 탈퇴: 크리에이터의 SNS 연결을 모두 해제한다. 해제와 달리 역할·진행 중 검사를 하지 않는다(탈퇴 쪽이 이미 막을 것을 막았다).
+  // 플랫폼 쪽 해제는 최선을 다하되 실패해도 우리 쪽 토큰은 꼭 지운다. 정산 증빙(view_snapshots)은 남는다.
+  async revokeAllForDeletedUser(userId: string): Promise<void> {
+    const connections = await this.store.listLive(userId);
+    for (const connection of connections) {
+      const tokens = this.tryOpenTokens(connection);
+      if (tokens !== null) {
+        try {
+          await this.connect.revoke(connection.platform, tokens);
+        } catch (error) {
+          this.logger.warn(
+            `플랫폼 연결 해제에 실패했어요. platform=${connection.platform} kind=${kindOf(error)}`,
+          );
+        }
+      }
+      await this.store.revoke(connection.id, {
+        reason: 'USER_DELETED',
+        deleted: false,
+        at: this.clock.now(),
+      });
+    }
+    // 새 연결 길이 없는 플랫폼의 연결은 플랫폼에 해제를 알릴 길이 없으니 우리 쪽 토큰만 지운다.
+    await this.store.revokeAllForCreator(userId, 'USER_DELETED');
+  }
+
   // 지금 지표를 읽을 수 있는 플랫폼. 재연결이 필요한 연결은 연결 없음으로 본다(설계 B3).
   async activePlatforms(
     creatorId: string,

@@ -25,6 +25,7 @@ import { ViewSnapshotHandler } from './jobs/view-snapshot.handler';
 import { DeadlinesService } from './deadlines.service';
 import { DeliveriesRepository } from './deliveries.repository';
 import { DeliveriesService } from './deliveries.service';
+import { PayoutsDeletionParticipant } from './payouts-deletion.participant';
 import { PayoutsService } from './payouts.service';
 import { RefundsService } from './refunds.service';
 import { SettlementFinishService } from './settlement-finish.service';
@@ -53,6 +54,8 @@ import { ViewReportService } from './view-report.service';
     UploadsModule,
   ],
   providers: [
+    // 탈퇴 참여자는 아무도 주입하지 않는다. 탈퇴 모듈이 @DeletionParticipant()로 찾아 쓴다.
+    PayoutsDeletionParticipant,
     SettlementsRepository,
     SettlementsService,
     SettlementFinishService,

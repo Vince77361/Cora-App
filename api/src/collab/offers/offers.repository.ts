@@ -522,7 +522,8 @@ export class OffersRepository {
   // 두 사람 쌍의 잠금(트랜잭션이 끝날 때까지). 차단과 그 쌍의 열린 제안을 만들거나 되살리는 일을 한 줄로 세운다.
   // 쌍 잠금 앞에는 `bid_budgets` 행 잠금만 올 수 있다(빠른 입찰). 쌍을 잡은 뒤 `bid_budgets`를 잠그지 않는다.
   // 반대 순서로 잡는 흐름이 하나라도 생기면 교착이 생기므로 순서를 이것 하나로 고정한다(차단도 정산·오퍼·협업보다 먼저 잡는다).
-  private async lockPair(
+  // 회원 탈퇴가 쌍마다 같은 순서로 잠그려고 밖에서도 부른다.
+  async lockPair(
     a: string,
     b: string,
     tx: Prisma.TransactionClient,
@@ -658,18 +659,48 @@ export class OffersRepository {
     });
   }
 
+  // 회원 탈퇴: 이 사용자가 한쪽인 열린 제안(listOpenBetween과 같은 범위)의 상대 사용자 id들. 상대마다 쌍을 잠그고 끝낸다.
+  async listOpenCounterparts(userId: string, now: Date): Promise<string[]> {
+    const undoSince = new Date(now.getTime() - DECLINE_UNDO_SECONDS * 1000);
+    const rows = await this.prisma.offer.findMany({
+      where: {
+        OR: [
+          { status: { in: ['SENT', 'ACCEPTED'] }, closedAt: null },
+          { status: 'DECLINED', declinedAt: { gt: undoSince } },
+        ],
+        deletedAt: null,
+        AND: [{ OR: [{ creatorId: userId }, { store: { ownerId: userId } }] }],
+      },
+      select: { creatorId: true, store: { select: { ownerId: true } } },
+    });
+    const others = new Set<string>();
+    for (const row of rows) {
+      others.add(row.creatorId === userId ? row.store.ownerId : row.creatorId);
+    }
+    others.delete(userId);
+    return [...others].sort();
+  }
+
+  transaction<T>(
+    run: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction(run);
+  }
+
   // 차단이 열린 제안(SENT, 기한 전)을 끝낸다: 차단한 쪽이 사유 BLOCKED로 끝낸 것과 같다(설계 R14).
   // 거절의 30초 되돌리기(declinedAt)는 쓰지 않는다: 차단은 되돌릴 수 없다. 읽은 뒤 상태가 바뀌었으면 0행이다.
+  // 회원 탈퇴가 끝내는 열린 제안은 사유를 NO_REASON으로 저장한다(차단이 아니다).
   async endByBlock(
     id: string,
     endedBy: OfferParty,
     status: 'CANCELLED' | 'DECLINED',
     now: Date,
     tx: Prisma.TransactionClient,
+    endReason: 'BLOCKED' | 'NO_REASON' = 'BLOCKED',
   ): Promise<boolean> {
     const { count } = await tx.offer.updateMany({
       where: { id, status: 'SENT', expiresAt: { gt: now }, deletedAt: null },
-      data: { status, endReason: 'BLOCKED', endedBy, respondedAt: now },
+      data: { status, endReason, endedBy, respondedAt: now },
     });
     return count === 1;
   }

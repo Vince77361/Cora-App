@@ -9,6 +9,7 @@ import {
   ApplicationsController,
   MyApplicationsController,
 } from './applications.controller';
+import { ApplicationsDeletionParticipant } from './applications-deletion.participant';
 import { ApplicationsRepository } from './applications.repository';
 import { ApplicationsService } from './applications.service';
 
@@ -24,7 +25,12 @@ import { ApplicationsService } from './applications.service';
     VisibilityModule,
   ],
   controllers: [ApplicationsController, MyApplicationsController],
-  providers: [ApplicationsService, ApplicationsRepository],
+  // 탈퇴 참여자는 아무도 주입하지 않는다. 탈퇴 모듈이 @DeletionParticipant()로 찾아 쓴다.
+  providers: [
+    ApplicationsService,
+    ApplicationsRepository,
+    ApplicationsDeletionParticipant,
+  ],
   // 오퍼 모듈이 지원 상태를 바꾸고 센다.
   exports: [ApplicationsService],
 })

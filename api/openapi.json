@@ -14,6 +14,21 @@
         ],
         "type": "object"
       },
+      "AccountDeletionRequestedModel": {
+        "properties": {
+          "status": {
+            "description": "탈퇴를 받았다. 로그인은 이 순간부터 막히고, 정리는 서버가 이어서 끝낸다. 앱은 바로 로그아웃한다.",
+            "enum": [
+              "REQUESTED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
       "AdvanceOnboardingDto": {
         "properties": {
           "step": {
@@ -9871,6 +9886,34 @@
       }
     },
     "/me": {
+      "delete": {
+        "operationId": "deleteMe",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDeletionRequestedModel"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "description": "탈퇴를 막는 사유가 있다. message는 사용자에게 그대로 보이는 문구이고 details.blockers는 MONEY_HELD | PAYOUT_PENDING 목록이다."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "AccountDeletion"
+        ]
+      },
       "get": {
         "operationId": "getMe",
         "parameters": [],

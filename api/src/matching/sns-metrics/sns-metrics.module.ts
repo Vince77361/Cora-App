@@ -9,6 +9,7 @@ import { JobScheduler } from '../../core/jobs/job-scheduler';
 import { JobsModule, workerEnabled } from '../../core/jobs/jobs.module';
 import { SnsCallbacksController } from './sns-callbacks.controller';
 import { SnsConnectionsController } from './sns-connections.controller';
+import { SnsConnectionsDeletionParticipant } from './sns-connections-deletion.participant';
 import { SnsConnectionsReader } from './sns-connections.reader';
 import { SnsConnectionsRepository } from './sns-connections.repository';
 import { SnsConnectionsService } from './sns-connections.service';
@@ -39,6 +40,7 @@ export const snsSecretBoxProvider = {
   providers: [
     SnsMetricsService,
     SnsConnectionsService,
+    SnsConnectionsDeletionParticipant,
     snsSecretBoxProvider,
     SnsConnectionsRepository,
     { provide: SnsConnectionsReader, useExisting: SnsConnectionsRepository },

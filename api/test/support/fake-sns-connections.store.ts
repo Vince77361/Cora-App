@@ -179,6 +179,28 @@ export class FakeSnsConnectionsStore implements SnsConnectionsStore {
     return Promise.resolve();
   }
 
+  revokeAllForCreator(creatorId: string, reason: string): Promise<void> {
+    for (const row of this.rows) {
+      if (
+        row.creatorId !== creatorId ||
+        row.deletedAt ||
+        row.status === 'REVOKED'
+      ) {
+        continue;
+      }
+      Object.assign(row, {
+        accessTokenEnc: null,
+        refreshTokenEnc: null,
+        accessExpiresAt: null,
+        refreshExpiresAt: null,
+        scopes: [],
+        status: 'REVOKED',
+        lastErrorCode: reason,
+      });
+    }
+    return Promise.resolve();
+  }
+
   softDeleteAllForAccount(
     platform: string,
     externalAccountId: string,

@@ -186,4 +186,20 @@ export class NotificationsRepository {
       },
     });
   }
+
+  // 회원 탈퇴: 내 알림을 모두 지운다(소프트 삭제). 이미 지운 줄은 건드리지 않아 다시 불러도 같다.
+  async deleteAllFor(userId: string, now: Date): Promise<void> {
+    await this.prisma.notification.updateMany({
+      where: { userId, deletedAt: null },
+      data: { deletedAt: now },
+    });
+  }
+
+  // 회원 탈퇴: 내가 상대로 들어간 남의 알림에 복사해 둔 이름과 사진을 지운다. 이름은 label로, 사진은 비워 기본 그림이 보이게 한다.
+  async anonymizeActor(userId: string, label: string): Promise<void> {
+    await this.prisma.notification.updateMany({
+      where: { actorUserId: userId },
+      data: { actorName: label, actorPhotoPath: null },
+    });
+  }
 }

@@ -638,11 +638,15 @@ export class OffersService {
   // 차단 트랜잭션 안에서 부르고, 쌍 → 오퍼 → 협업 → 방 순서는 부르는 쪽이 쌍·오퍼·협업을 먼저 잠가 지킨다.
   // 돌려주는 함수는 커밋 뒤에 부른다: 남긴 줄을 화면에 밀고, 상대에게 여느 종료·거절과 같은 알림을 보낸다
   // (차단이라는 말은 어디에도 없다, 차단한 쪽에는 보내지 않는다).
+  // cause가 DELETION이면 회원 탈퇴가 부른 것이다: 같은 규칙으로 끝내되 제안 사유는 NO_REASON, 방 닫힘 사유는 USER_DELETED로 남긴다.
   async endForBlock(
     blockerId: string,
     otherId: string,
     tx: Prisma.TransactionClient,
+    cause: 'BLOCK' | 'DELETION' = 'BLOCK',
   ): Promise<() => Promise<void>> {
+    const endReason = cause === 'DELETION' ? 'NO_REASON' : 'BLOCKED';
+    const roomReason = cause === 'DELETION' ? 'USER_DELETED' : 'BLOCKED';
     const now = this.clock.now();
     const open = await this.offers.listOpenBetween(blockerId, otherId, now, tx);
     const applicationIds: string[] = [];
@@ -675,12 +679,19 @@ export class OffersService {
             offer.creatorId === blockerId ? 'CREATOR' : 'STORE';
           const status = endStatusOf(party, offer.turn);
           if (
-            !(await this.offers.endByBlock(offer.id, party, status, now, tx))
+            !(await this.offers.endByBlock(
+              offer.id,
+              party,
+              status,
+              now,
+              tx,
+              endReason,
+            ))
           ) {
             throw conflict();
           }
           lines.push(
-            await this.conversations.closeForOffer(offer.id, tx, 'BLOCKED'),
+            await this.conversations.closeForOffer(offer.id, tx, roomReason),
           );
           endedByBlock.push(offer);
         }
@@ -729,6 +740,24 @@ export class OffersService {
         await this.cancelJob(declineJobKey(offer.id, declinedAt));
       }
     };
+  }
+
+  // 회원 탈퇴: 이 사용자가 한쪽인 열린 제안을 모두 끝낸다(보낸 SENT·결제 전 ACCEPTED 취소, 받은 제안 거절, 지원 닫기).
+  // 상대마다 쌍을 잠그고(차단과 같은 순서) 한 트랜잭션에서 끝낸 뒤 커밋 뒤에 상대에게 여느 종료와 같은 알림을 보낸다.
+  // 이미 끝난 제안은 건드리지 않아 몇 번 불러도 같다. 돈이 보관 중인 협업은 부르기 전에 탈퇴 요청이 막고, 여기서도 건드리지 않는다.
+  async endOpenForDeletedUser(userId: string): Promise<void> {
+    const others = await this.offers.listOpenCounterparts(
+      userId,
+      this.clock.now(),
+    );
+    for (const otherId of others) {
+      const afterCommit = await this.offers.transaction(async (tx) => {
+        await this.offers.lockPair(userId, otherId, tx);
+        await this.collaborations.lockAndListBetween(userId, otherId, tx);
+        return this.endForBlock(userId, otherId, tx, 'DELETION');
+      });
+      await afterCommit();
+    }
   }
 
   // 새 판본을 낸다(양쪽 모두). 검사 순서: 내 오퍼(아니면 404) → 역할 → 기한 → 상태 → 차례 → 열 개 미만 → 조건 → 인스타그램.

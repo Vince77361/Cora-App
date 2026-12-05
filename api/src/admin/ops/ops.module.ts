@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AccountDeletionModule } from '../../accounts/account-deletion/account-deletion.module';
 import { OperatorAccountsModule } from '../admin/operator-accounts.module';
 import { CreatorsModule } from '../../accounts/creators/creators.module';
 import { CollaborationsModule } from '../../collab/collaborations/collaborations.module';
@@ -18,6 +19,8 @@ import { OpsService } from './ops.service';
 // 돈을 움직이는 일은 각 모듈의 서비스(정산·지급·환급·장부)를 거치고, 이 모듈은 순서와 감사 기록을 맡는다.
 @Module({
   imports: [
+    // 멈추거나 실패한 회원 탈퇴 정리를 다시 돌리는 명령(resume-deletion). 탈퇴 모듈은 OpsModule을 모르므로 순환이 없다.
+    AccountDeletionModule,
     KeepModule,
     CollaborationsModule,
     // 운영자 계정 명령(operator-*). 계정 모듈은 OpsModule을 모르므로 순환이 없다.

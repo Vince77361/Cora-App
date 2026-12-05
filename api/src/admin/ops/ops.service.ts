@@ -12,6 +12,7 @@ import {
 } from '../../collab/collaborations/collaboration-jobs';
 import { canTransition } from '../../collab/collaborations/collaboration-stage';
 import { CollaborationsRepository } from '../../collab/collaborations/collaborations.repository';
+import { AccountDeletionService } from '../../accounts/account-deletion/account-deletion.service';
 import { FeaturedPostsService } from '../../accounts/creators/featured-posts.service';
 import { Clock } from '../../core/common/clock';
 import { hasUnsafeControlChars } from '../../core/common/text-validation';
@@ -124,6 +125,7 @@ export class OpsService {
     private readonly conversations: ConversationsService,
     private readonly placeLinks: PlaceLinksService,
     private readonly featuredPosts: FeaturedPostsService,
+    private readonly accountDeletion: AccountDeletionService,
   ) {}
 
   // 돈을 보관 중인 협업을 멈춘다. 등록된 정산·집계·제출 기한 작업을 취소한다.
@@ -1164,6 +1166,48 @@ export class OpsService {
           : `크리에이터의 ${label}이(가) 이미 비어 있어요. (사용자: ${userId})`,
       ],
       warnings: [],
+    };
+  }
+
+  // 멈추거나 실패한 회원 탈퇴 정리를 다시 올린다. 멈춘(BLOCKED) 것은 REQUESTED로 되돌리고(정리 작업이 막는 사유를 다시 본다),
+  // 재시도를 다 쓴 REQUESTED·CLEANED는 그대로 작업만 다시 올린다. 이미 끝난(DONE) 탈퇴는 거절한다. 돈이 걸리지 않아 협업을 잠그지 않는다.
+  async resumeDeletion(userId: string, actor: OpsActor): Promise<OpsResult> {
+    this.assertActor(actor);
+    this.assertUuid(userId, '사용자');
+    const previous = await this.repository.transaction(async (tx) => {
+      const row = await this.accountDeletion.findStatus(userId);
+      if (!row) throw new OpsError('탈퇴 요청이 없어요.');
+      if (row.status === 'DONE') {
+        throw new OpsError('이미 끝난 탈퇴예요. 다시 돌릴 것이 없어요.');
+      }
+      if (row.status === 'BLOCKED') {
+        if (!(await this.accountDeletion.reopenBlocked(userId, tx))) {
+          throw new OpsError('탈퇴 상태가 바뀌었어요. 다시 확인해 주세요.');
+        }
+      }
+      await this.repository.writeAudit(
+        {
+          command: 'resume-deletion',
+          collaborationId: null,
+          operator: actor.operator.trim(),
+          operatorId: actor.operatorId ?? null,
+          reason: actor.reason.trim(),
+          detail: { userId, previousStatus: row.status },
+          createdAt: this.clock.now(),
+        },
+        tx,
+      );
+      return row.status;
+    });
+    const warnings: string[] = [];
+    await this.afterCommit(warnings, '탈퇴 정리 작업 등록', () =>
+      this.accountDeletion.schedule(userId, 'RESUME'),
+    );
+    return {
+      lines: [
+        `탈퇴 정리를 다시 올렸어요. (사용자: ${userId}, 이전 상태: ${previous})`,
+      ],
+      warnings,
     };
   }
 

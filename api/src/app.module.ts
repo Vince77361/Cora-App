@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { AccountDeletionModule } from './accounts/account-deletion/account-deletion.module';
 import { AdminModule } from './admin/admin/admin.module';
 import { AppConfigModule } from './core/app-config/app-config.module';
 import { ApplicationsModule } from './collab/applications/applications.module';
@@ -58,6 +59,7 @@ import { WalletModule } from './money/wallet/wallet.module';
     // 인증 가드 다음에 도는 ConsentGuard가 여기서 등록된다. AuthModule보다 뒤에 두어야 한다.
     ConsentsModule,
     UsersModule,
+    AccountDeletionModule,
     UploadsModule,
     CreatorsModule,
     PrinciplesModule,

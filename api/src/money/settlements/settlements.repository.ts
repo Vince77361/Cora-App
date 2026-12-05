@@ -459,6 +459,19 @@ export class SettlementsRepository {
     };
   }
 
+  // 그 크리에이터에게 아직 나가지 않은 지급(대기, 실패)의 지급일. 회원 탈퇴가 받을 돈이 남았는지와 날짜를 본다.
+  async listUnpaidPayoutDates(creatorId: string): Promise<Date[]> {
+    const rows = await this.prisma.payout.findMany({
+      where: {
+        status: { in: ['PENDING', 'FAILED'] },
+        deletedAt: null,
+        collaboration: { creatorId, deletedAt: null },
+      },
+      select: { scheduledFor: true },
+    });
+    return rows.map((r) => r.scheduledFor);
+  }
+
   // 그 크리에이터의 대기 중 지급 가운데 지급일이 before보다 이른 것. 소프트 삭제된 협업의 지급은 다시 예약하지 않는다(Ruling 23).
   listOverduePendingPayouts(
     creatorId: string,

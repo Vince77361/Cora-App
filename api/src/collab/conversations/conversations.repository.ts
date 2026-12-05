@@ -158,7 +158,7 @@ export class ConversationsRepository {
   // 협업이 붙은 방은 협업이 끝나도 닫지 않는다(공통 9장). 차단이 끝낸 제안의 방은 사유가 BLOCKED다.
   async closeOfferRoom(
     id: string,
-    reason: 'OFFER_ENDED' | 'BLOCKED',
+    reason: 'OFFER_ENDED' | 'BLOCKED' | 'USER_DELETED',
     now: Date,
     tx: Prisma.TransactionClient,
   ): Promise<boolean> {
@@ -224,6 +224,33 @@ export class ConversationsRepository {
       data: { status: 'CLOSED', closedReason: 'BLOCKED', updatedAt: now },
     });
     return ids;
+  }
+
+  // 탈퇴한 사람이 낀 열려 있거나 요청 중인 방을 모두 닫는다. 오퍼와 함께 끝난 방은 이미 닫혀 있고, 남는 것은 협업이 붙은 방과
+  // 아직 답하지 않은 요청 방이다. 이미 닫힌 방은 건드리지 않아 다시 돌려도 같은 결과다. 닫은 방의 id를 돌려준다.
+  async closeAllForDeletedUser(userId: string, now: Date): Promise<string[]> {
+    const open: ConversationStatus[] = ['OPEN', 'REQUESTED'];
+    return this.prisma.$transaction(async (tx) => {
+      const rooms = await tx.conversation.findMany({
+        where: {
+          deletedAt: null,
+          status: { in: open },
+          members: { some: { userId, deletedAt: null } },
+        },
+        select: { id: true },
+      });
+      if (rooms.length === 0) return [];
+      const ids = rooms.map((room) => room.id);
+      await tx.conversation.updateMany({
+        where: { id: { in: ids }, status: { in: open } },
+        data: {
+          status: 'CLOSED',
+          closedReason: 'USER_DELETED',
+          updatedAt: now,
+        },
+      });
+      return ids;
+    });
   }
 
   // 내가 참가한 방에 이 사용자도 참가자인가(신고 대상인 "내 방의 상대"인지 본다).

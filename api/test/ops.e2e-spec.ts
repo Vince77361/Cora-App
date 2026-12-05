@@ -2767,4 +2767,65 @@ describe('ops commands', () => {
       expect(await audits()).toHaveLength(0);
     });
   });
+  describe('resume-deletion', () => {
+    const requestedBy = async (status: 'BLOCKED' | 'DONE' | 'REQUESTED') => {
+      const userId = randomUUID();
+      const now = clock.now();
+      await prisma.user.create({ data: { id: userId, deletedAt: now } });
+      await prisma.accountDeletion.create({
+        data: {
+          userId,
+          status,
+          requestedAt: now,
+          lastErrorCode: status === 'BLOCKED' ? 'BLOCKED:MONEY_HELD' : null,
+        },
+      });
+      return userId;
+    };
+
+    it('reopens a blocked deletion, schedules the job again and records the audit', async () => {
+      const userId = await requestedBy('BLOCKED');
+      const res = await withWho('resume-deletion', '--user', userId);
+      expect(res.exitCode).toBe(0);
+      const row = await prisma.accountDeletion.findUniqueOrThrow({
+        where: { userId },
+      });
+      expect(row).toMatchObject({ status: 'REQUESTED', lastErrorCode: null });
+      expect(jobKeys()).toContain(`account-deletion:${userId}`);
+      const [audit] = await audits();
+      expect(audit).toMatchObject({
+        command: 'resume-deletion',
+        operator: '김운영',
+      });
+      expect(audit.detail).toEqual({ userId, previousStatus: 'BLOCKED' });
+    });
+
+    it('schedules the job again for a deletion that ran out of retries without changing its status', async () => {
+      const userId = await requestedBy('REQUESTED');
+      expect(
+        (await withWho('resume-deletion', '--user', userId)).exitCode,
+      ).toBe(0);
+      expect(
+        (await prisma.accountDeletion.findUniqueOrThrow({ where: { userId } }))
+          .status,
+      ).toBe('REQUESTED');
+      expect(jobKeys()).toContain(`account-deletion:${userId}`);
+    });
+
+    it('refuses a finished deletion, an unknown user and a missing operator or reason', async () => {
+      const done = await requestedBy('DONE');
+      expect((await withWho('resume-deletion', '--user', done)).exitCode).toBe(
+        1,
+      );
+      expect(
+        (await withWho('resume-deletion', '--user', randomUUID())).exitCode,
+      ).toBe(1);
+      expect(
+        (await ops('resume-deletion', '--user', done, '--operator', 'x'))
+          .exitCode,
+      ).toBe(1);
+      expect(await audits()).toHaveLength(0);
+      expect(jobKeys()).not.toContain(`account-deletion:${done}`);
+    });
+  });
 });

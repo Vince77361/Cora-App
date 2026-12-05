@@ -79,6 +79,13 @@ describe('offer conversations', () => {
         data: { closedReason: 'BLOCKED' },
       }),
     ).resolves.toBeDefined();
+    // 회원 탈퇴가 닫은 방(Task 25).
+    await expect(
+      prisma.conversation.update({
+        where: { id: room.id },
+        data: { closedReason: 'USER_DELETED' },
+      }),
+    ).resolves.toBeDefined();
     await expect(
       prisma.conversation.update({
         where: { id: room.id },

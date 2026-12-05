@@ -263,4 +263,13 @@ export class FeaturedPostsRepository {
     });
     return { deleted: target, remaining };
   }
+
+  // 회원 탈퇴: 살아 있는 대표 게시물을 모두 지운 것으로 표시한다(소프트 삭제). 릴스 시청 기록(feed_views)이 게시물을 가리키므로 행은 남긴다.
+  // 몇 번 불러도 같다(이미 지운 행은 건드리지 않는다).
+  async softDeleteAll(creatorId: string, now: Date): Promise<void> {
+    await this.prisma.featuredPost.updateMany({
+      where: { creatorId, deletedAt: null },
+      data: { deletedAt: now },
+    });
+  }
 }

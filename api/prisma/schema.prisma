@@ -75,6 +75,8 @@ model User {
 
   consents UserConsent[]
 
+  accountDeletion AccountDeletion?
+
   @@map("users")
 }
 
@@ -2112,4 +2114,34 @@ model UserConsent {
 
   @@unique([userId, kind, version])
   @@map("user_consents")
+}
+
+// 회원 탈퇴 진행 기록(Task 25). 사용자 행은 지우지 않고(장부·계약·동의 기록이 RESTRICT로 가리킨다) users.deleted_at을 채워 탈퇴로 본다.
+// REQUESTED: 요청됨, 정리 작업 대기 또는 진행 중. CLEANED: 참여자 정리 끝, 인증 계정 삭제 대기. DONE: 인증 계정까지 지움.
+// BLOCKED: 요청 뒤에 보관 금액이 생겨 멈춤(운영자가 확인한 뒤 운영 명령 resume-deletion으로 다시 돌린다).
+enum AccountDeletionStatus {
+  REQUESTED
+  CLEANED
+  DONE
+  BLOCKED
+
+  @@map("account_deletion_status")
+}
+
+model AccountDeletion {
+  id            String                @id @default(uuid()) @db.Uuid
+  userId        String                @unique @map("user_id") @db.Uuid
+  status        AccountDeletionStatus
+  requestedAt   DateTime              @map("requested_at") @db.Timestamptz(3)
+  doneAt        DateTime?             @map("done_at") @db.Timestamptz(3)
+  // 정리 작업이 시작된 횟수. 실패한 마지막 사유는 lastErrorCode에(오류 이름과 참여자 이름만, 메시지 원문은 두지 않는다).
+  attempts      Int                   @default(0)
+  lastErrorCode String?               @map("last_error_code")
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt     DateTime?             @map("deleted_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("account_deletions")
 }

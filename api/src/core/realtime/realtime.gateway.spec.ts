@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import type { Namespace, Socket } from 'socket.io';
 import { FakeClock } from '../../../test/support/fake-clock';
+import { DeletedUserGate } from '../auth/deleted-user.gate';
 import { TokenRejectedError, TokenVerifier } from '../auth/token-verifier';
 import { AppError } from '../common/errors/app-error';
 import { ConnectionLimiter } from './connection-limiter';
@@ -59,6 +60,17 @@ class StubVerifier extends TokenVerifier {
   }
 }
 
+// 탈퇴한 사용자 목록을 손으로 정하는 가짜. 실제 게이트는 DB를 읽는다.
+class StubDeletedUsers extends DeletedUserGate {
+  readonly gone = new Set<string>();
+  constructor() {
+    super(null as never, null as never);
+  }
+  isDeleted(userId: string): Promise<boolean> {
+    return Promise.resolve(this.gone.has(userId));
+  }
+}
+
 class StubLimiter extends ConnectionLimiter {
   allowed = true;
   constructor() {
@@ -77,12 +89,14 @@ class StubLimiter extends ConnectionLimiter {
 describe('RealtimeGateway', () => {
   const clock = new FakeClock(T0);
   let limiter: StubLimiter;
+  let deletedUsers: StubDeletedUsers;
   let warn: jest.SpyInstance;
 
   beforeEach(() => {
     jest.useFakeTimers();
     clock.set(T0);
     limiter = new StubLimiter();
+    deletedUsers = new StubDeletedUsers();
     warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
   });
   afterEach(() => {
@@ -91,7 +105,7 @@ describe('RealtimeGateway', () => {
   });
 
   const gatewayWith = (verifier: TokenVerifier) =>
-    new RealtimeGateway(verifier, clock, limiter);
+    new RealtimeGateway(verifier, deletedUsers, clock, limiter);
   const okVerifier = (ttlMs = 60_000) =>
     new StubVerifier(() =>
       Promise.resolve({
@@ -163,6 +177,18 @@ describe('RealtimeGateway', () => {
     expect(lines[0]).toContain('"reason":"MISSING"');
     expect(lines[1]).toContain('"reason":"EXPIRED"');
     expect(lines.join('')).not.toContain('bad');
+  });
+
+  it('disconnects the socket of a deleted user and logs only the reason and the user id', async () => {
+    deletedUsers.gone.add(USER);
+    const socket = new FakeSocket();
+    await connect(gatewayWith(okVerifier()), socket);
+    expect(socket.disconnected).toBe(true);
+    expect(socket.joined).toEqual([]);
+    const lines = warn.mock.calls.map((call: unknown[]) => String(call[0]));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('"reason":"DELETED_USER"');
+    expect(lines[0]).toContain(USER);
   });
 
   it('disconnects on an infrastructure failure without logging it as a rejected token', async () => {

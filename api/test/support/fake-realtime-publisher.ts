@@ -25,6 +25,15 @@ export class FakeRealtimePublisher extends RealtimePublisher {
     return Promise.resolve();
   }
 
+  // 끊으라고 요청받은 사용자들(요청 순서대로).
+  readonly disconnected: string[] = [];
+
+  disconnectUsers(userIds: string[]): Promise<void> {
+    if (this.fail) return Promise.reject(new Error('realtime down'));
+    this.disconnected.push(...userIds);
+    return Promise.resolve();
+  }
+
   // 한 사용자가 받은 이벤트만(이름으로 거른다).
   receivedBy(userId: string, event?: RealtimeEvent): PublishedEvent[] {
     return this.sent.filter(

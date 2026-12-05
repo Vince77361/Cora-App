@@ -246,6 +246,23 @@ describe('realtime gateway', () => {
       expect(eventsOf(client, 'session.expired')).toHaveLength(1);
     });
 
+    it('drops the sockets of a user who requests deletion and refuses new ones', async () => {
+      const token = `uid:${randomUUID()}`;
+      const client = await connect(token);
+      await wait(100);
+      expect(client.socket.connected).toBe(true);
+
+      await request(httpOf(app))
+        .delete('/me')
+        .set({ Authorization: `Bearer ${token}` })
+        .expect(202);
+      await until(() => client.socket.disconnected);
+
+      // 토큰이 아직 유효해도 다시 붙을 수 없다.
+      const again = await connect(token);
+      await until(() => again.socket.disconnected);
+    });
+
     it('does not run any event a client sends', async () => {
       const roomId = await seedRoom();
       const client = await connect('user-a');

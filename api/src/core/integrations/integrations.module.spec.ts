@@ -18,6 +18,9 @@ import { InstagramPort } from './instagram/instagram.port';
 import { FakeOperatorAlertAdapter } from './operator-alert/fake-operator-alert.adapter';
 import { OperatorAlertPort } from './operator-alert/operator-alert.port';
 import { FakeSmsAdapter } from './sms/fake-sms.adapter';
+import { AuthAdminPort } from './auth-admin/auth-admin.port';
+import { FakeAuthAdminAdapter } from './auth-admin/fake-auth-admin.adapter';
+import { SupabaseAuthAdminAdapter } from './auth-admin/supabase-auth-admin.adapter';
 import { SmsPort } from './sms/sms.port';
 import { FakeStoreLinkAdapter } from './store-link/fake-store-link.adapter';
 import { StoreLinkPort } from './store-link/store-link.port';
@@ -60,6 +63,7 @@ async function build(overrides: Record<string, string> = {}) {
             BLOG_FEED_ADAPTER: 'fake',
             POST_PLACE_REF_ADAPTER: 'fake',
             SMS_ADAPTER: 'fake',
+            AUTH_ADMIN_ADAPTER: 'fake',
             PAYMENT_WEBHOOK_SECRET: 'test-secret',
             ...overrides,
           }),
@@ -258,6 +262,28 @@ describe('IntegrationsModule', () => {
       code: 'INTERNAL',
     } satisfies Partial<AppError>);
     await expect(build({ SMS_ADAPTER: 'mock' })).rejects.toMatchObject({
+      code: 'INTERNAL',
+    } satisfies Partial<AppError>);
+  });
+
+  it('provides the fake auth admin adapter when AUTH_ADMIN_ADAPTER is fake', async () => {
+    const moduleRef = await build();
+    expect(moduleRef.get(AuthAdminPort)).toBeInstanceOf(FakeAuthAdminAdapter);
+  });
+
+  it('provides the Supabase auth admin adapter when AUTH_ADMIN_ADAPTER is real', async () => {
+    const moduleRef = await build({
+      AUTH_ADMIN_ADAPTER: 'real',
+      SUPABASE_URL: 'https://example.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: 'test-service-role-key',
+    });
+    expect(moduleRef.get(AuthAdminPort)).toBeInstanceOf(
+      SupabaseAuthAdminAdapter,
+    );
+  });
+
+  it('fails module compilation with INTERNAL when AUTH_ADMIN_ADAPTER is unknown', async () => {
+    await expect(build({ AUTH_ADMIN_ADAPTER: 'mock' })).rejects.toMatchObject({
       code: 'INTERNAL',
     } satisfies Partial<AppError>);
   });

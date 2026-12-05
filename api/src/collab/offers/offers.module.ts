@@ -15,6 +15,7 @@ import { VisibilityModule } from '../../accounts/visibility/visibility.module';
 import { DeclineNoticeHandler } from './jobs/decline-notice.handler';
 import { OfferResponseExpiryHandler } from './jobs/offer-response-expiry.handler';
 import { PaymentDueExpiryHandler } from './jobs/payment-due-expiry.handler';
+import { OffersDeletionParticipant } from './offers-deletion.participant';
 import { OfferVersionsRepository } from './offer-versions.repository';
 import { OffersController } from './offers.controller';
 import { OffersRepository } from './offers.repository';
@@ -41,6 +42,8 @@ import { ProposalsService } from './proposals.service';
   // OffersController가 먼저다: offers/sent·offers/received가 offers/:id보다 앞서 등록돼야 한다.
   controllers: [OffersController, ProposalsController],
   providers: [
+    // 탈퇴 참여자는 아무도 주입하지 않는다. 탈퇴 모듈이 @DeletionParticipant()로 찾아 쓴다.
+    OffersDeletionParticipant,
     OffersService,
     ProposalsService,
     OffersRepository,

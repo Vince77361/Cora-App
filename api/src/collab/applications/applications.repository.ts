@@ -108,6 +108,26 @@ export class ApplicationsRepository {
     return count === 1;
   }
 
+  // 회원 탈퇴(크리에이터): 내가 낸 대기 중인 지원을 모두 취소한다. 오퍼가 나간 지원은 오퍼 정리가 닫는다.
+  async cancelAppliedByCreator(creatorId: string): Promise<void> {
+    await this.prisma.application.updateMany({
+      where: { creatorId, status: 'APPLIED', deletedAt: null },
+      data: { status: 'CANCELLED' },
+    });
+  }
+
+  // 회원 탈퇴(광고주): 내 가게로 온 대기·오퍼 중인 지원을 닫는다. 가게가 공개에서 내려가 더는 받을 수 없어서다.
+  async closeForStoreOwner(ownerId: string): Promise<void> {
+    await this.prisma.application.updateMany({
+      where: {
+        status: { in: ['APPLIED', 'OFFERED'] },
+        deletedAt: null,
+        store: { ownerId },
+      },
+      data: { status: 'CLOSED' },
+    });
+  }
+
   // 최근 지원 순. 지역 순서는 서비스가 이 순서를 지키며 묶는다.
   listApplied(storeId: string): Promise<Application[]> {
     return this.prisma.application.findMany({

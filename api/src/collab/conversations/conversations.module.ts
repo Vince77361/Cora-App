@@ -6,6 +6,7 @@ import { NotificationsModule } from '../../core/notifications/notifications.modu
 import { RealtimeModule } from '../../core/realtime/realtime.module';
 import { StoresModule } from '../../accounts/stores/stores.module';
 import { ConversationsController } from './conversations.controller';
+import { ConversationsDeletionParticipant } from './conversations-deletion.participant';
 import { ConversationsRepository } from './conversations.repository';
 import { ConversationsService } from './conversations.service';
 import { MessageEvents } from './message-events';
@@ -28,6 +29,7 @@ import { MessageNotifier } from './message-notifier';
     ConversationsRepository,
     MessageEvents,
     MessageNotifier,
+    ConversationsDeletionParticipant,
   ],
   // MessageNotifier가 MessageEvents를 구독해 실시간 전달과 푸시를 맡는다.
   exports: [ConversationsService, MessageEvents],

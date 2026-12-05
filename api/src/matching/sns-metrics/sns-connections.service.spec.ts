@@ -555,6 +555,39 @@ describe('SnsConnectionsService', () => {
     });
   });
 
+  describe('revokeAllForDeletedUser', () => {
+    it('revokes every connection of the deleted user even when the platform revoke fails and leaves others alone', async () => {
+      const ctx = setup();
+      await connectAccount(ctx, A, 'TIKTOK', 'haru');
+      await connectAccount(ctx, A, 'THREADS', 'haru2');
+      await connectAccount(ctx, B, 'TIKTOK', 'other');
+      ctx.connect.revokeError = new Error('platform down');
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        await ctx.service.revokeAllForDeletedUser(A);
+        // 다시 불러도 같은 결과다.
+        await ctx.service.revokeAllForDeletedUser(A);
+      } finally {
+        warn.mockRestore();
+      }
+      const mine = ctx.store.rows.filter((r) => r.creatorId === A);
+      expect(mine).toHaveLength(2);
+      for (const row of mine) {
+        expect(row).toMatchObject({
+          status: 'REVOKED',
+          accessTokenEnc: null,
+          refreshTokenEnc: null,
+          lastErrorCode: 'USER_DELETED',
+        });
+      }
+      const other = ctx.store.rows.find((r) => r.creatorId === B);
+      expect(other?.status).toBe('ACTIVE');
+      expect(other?.accessTokenEnc).not.toBeNull();
+    });
+  });
+
   describe('disconnect', () => {
     it('disconnects by clearing tokens and marking REVOKED even when the platform revoke fails', async () => {
       const ctx = setup();

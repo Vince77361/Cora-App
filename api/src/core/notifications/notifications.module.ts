@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { IntegrationsModule } from '../integrations/integrations.module';
 import { UsersModule } from '../../accounts/users/users.module';
+import { NotificationsDeletionParticipant } from './notifications-deletion.participant';
 import { NotificationInboxService } from './notification-inbox.service';
 import { NotificationSettingsController } from './notification-settings.controller';
 import { NotificationSettingsService } from './notification-settings.service';
@@ -14,6 +15,8 @@ import { NotificationsService } from './notifications.service';
   imports: [IntegrationsModule, UsersModule],
   controllers: [NotificationsController, NotificationSettingsController],
   providers: [
+    // 탈퇴 참여자는 아무도 주입하지 않는다. 탈퇴 모듈이 @DeletionParticipant()로 찾아 쓴다.
+    NotificationsDeletionParticipant,
     NotificationsService,
     NotificationsRepository,
     NotificationInboxService,

@@ -262,7 +262,7 @@ export class ConversationsService {
   async closeForOffer(
     offerId: string,
     tx: Prisma.TransactionClient,
-    reason: 'OFFER_ENDED' | 'BLOCKED' = 'OFFER_ENDED',
+    reason: 'OFFER_ENDED' | 'BLOCKED' | 'USER_DELETED' = 'OFFER_ENDED',
   ): Promise<RoomLine | null> {
     const room = await this.repository.findByOfferId(offerId, tx);
     if (!room || room.collaborationId !== null || room.status !== 'OPEN') {

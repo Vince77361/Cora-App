@@ -6,6 +6,7 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import type { Namespace, Socket } from 'socket.io';
+import { DeletedUserGate } from '../auth/deleted-user.gate';
 import { TokenRejectedError, TokenVerifier } from '../auth/token-verifier';
 import { Clock } from '../common/clock';
 import { AppError } from '../common/errors/app-error';
@@ -52,6 +53,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
 
   constructor(
     private readonly verifier: TokenVerifier,
+    private readonly deletedUsers: DeletedUserGate,
     private readonly clock: Clock,
     private readonly limiter: ConnectionLimiter,
   ) {}
@@ -118,6 +120,11 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     }
     try {
       const verified = await this.verifier.verify(token);
+      // 탈퇴한 사용자는 토큰이 살아 있어도 소켓을 붙일 수 없다(HTTP의 AuthGuard와 같다).
+      if (await this.deletedUsers.isDeleted(verified.userId)) {
+        this.reject(auth, 'DELETED_USER', verified.userId);
+        return;
+      }
       auth.userId = verified.userId;
       auth.expiresAt = verified.expiresAt;
       auth.connectedAt = Date.now();
@@ -163,9 +170,10 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
   }
 
   // 토큰 원문이나 오류 메시지는 남기지 않고 분류만 남긴다.
-  private reject(auth: SocketAuth, reason: FailReason): void {
+  private reject(auth: SocketAuth, reason: FailReason, userId?: string): void {
     auth.rejected = true;
     securityLog('AUTH_FAILED', {
+      userId,
       result: 'DENIED',
       reason,
       target: 'realtime',

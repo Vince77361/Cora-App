@@ -1,0 +1,444 @@
+import { randomUUID } from 'node:crypto';
+import { INestApplication, Logger } from '@nestjs/common';
+import { PrismaClient } from '@prisma/client';
+import request from 'supertest';
+import { AccountDeletionService } from '../src/accounts/account-deletion/account-deletion.service';
+import { DeletionParticipantRegistry } from '../src/core/account-deletion/deletion-participant.registry';
+import { DeletedUserGate } from '../src/core/auth/deleted-user.gate';
+import { Clock } from '../src/core/common/clock';
+import { AuthAdminPort } from '../src/core/integrations/auth-admin/auth-admin.port';
+import { FakeAuthAdminAdapter } from '../src/core/integrations/auth-admin/fake-auth-admin.adapter';
+import { OperatorAlertPort } from '../src/core/integrations/operator-alert/operator-alert.port';
+import { JobScheduler } from '../src/core/jobs/job-scheduler';
+import { NotificationsDeletionParticipant } from '../src/core/notifications/notifications-deletion.participant';
+import { RealtimePublisher } from '../src/core/realtime/realtime-publisher';
+import { createTestApp, httpOf } from './helpers/create-test-app';
+import { settledStoreCollaboration } from './helpers/settled-collaborations';
+import { truncateTestDb } from './helpers/truncate-test-db';
+import { FakeClock } from './support/fake-clock';
+import { FakeJobScheduler } from './support/fake-job-scheduler';
+import { FakeRealtimePublisher } from './support/fake-realtime-publisher';
+import { OTHER, USER_A } from './support/fake-token-verifier';
+
+const ME = { Authorization: 'Bearer user-a' };
+const OWNER = { Authorization: 'Bearer user-b' };
+const DELETED_NAME = '탈퇴한 사용자';
+const REGION = { regionSido: '서울특별시', regionSigungu: '성동구' };
+
+interface ErrorBody {
+  error: {
+    code: string;
+    message: string;
+    details: { blockers?: string[] } | null;
+  };
+}
+
+describe('account deletion', () => {
+  let app: INestApplication;
+  let prisma: PrismaClient;
+  let server: ReturnType<typeof httpOf>;
+  let jobs: FakeJobScheduler;
+  let clock: FakeClock;
+  let authAdmin: FakeAuthAdminAdapter;
+  let alert: jest.SpyInstance;
+
+  const withdraw = (headers: Record<string, string>) =>
+    request(server).delete('/me').set(headers);
+  const bearerOf = (userId: string) => ({
+    Authorization: `Bearer uid:${userId}`,
+  });
+  const runJobs = (options?: { allowFailures?: boolean }) =>
+    jobs.runDue(clock.now(), options);
+  const rowOf = (userId: string) =>
+    prisma.accountDeletion.findUniqueOrThrow({ where: { userId } });
+  const errorOf = (res: request.Response) => (res.body as ErrorBody).error;
+
+  // 탈퇴한 사용자는 프로세스 안에서 계속 거절된다(기억은 영구다). 시험끼리 섞이지 않게, 그리고 DB만으로도 거절하는지 보려고 비운다.
+  const forgetDeletedUsers = () => {
+    const gate = app.get<DeletedUserGate>(DeletedUserGate) as unknown as {
+      deleted: Set<string>;
+      live: Map<string, number>;
+    };
+    gate.deleted.clear();
+    gate.live.clear();
+  };
+
+  // 크리에이터 프로필이 있는 새 사용자.
+  async function newCreator(displayName = '모카'): Promise<string> {
+    const id = randomUUID();
+    await prisma.user.create({ data: { id, role: 'CREATOR' } });
+    await prisma.creatorProfile.create({
+      data: { userId: id, displayName, bio: '맛집 릴스를 만들어요', ...REGION },
+    });
+    return id;
+  }
+
+  beforeAll(async () => {
+    prisma = new PrismaClient();
+    app = await createTestApp([], { fakeRealtime: true });
+    server = httpOf(app);
+    jobs = app.get<FakeJobScheduler>(JobScheduler);
+    clock = app.get<FakeClock>(Clock);
+    authAdmin = app.get<FakeAuthAdminAdapter>(AuthAdminPort);
+  });
+  beforeEach(async () => {
+    await truncateTestDb(prisma);
+    jobs.jobs.length = 0;
+    authAdmin.deleted.length = 0;
+    forgetDeletedUsers();
+    alert = jest.spyOn(app.get(OperatorAlertPort), 'alert');
+  });
+  afterEach(() => jest.restoreAllMocks());
+  afterAll(async () => {
+    await app.close();
+    await prisma.$disconnect();
+  });
+
+  it('registers exactly the expected participants in a fixed order', () => {
+    expect(app.get(DeletionParticipantRegistry).names()).toEqual([
+      'offers',
+      'applications',
+      'conversations',
+      'notifications',
+      'featured-posts',
+      'creator-profile',
+      'stores',
+      'collaborations',
+      'instagram',
+      'payouts',
+      'sns-connections',
+    ]);
+  });
+
+  it('refuses deletion while money is held for either party', async () => {
+    await settledStoreCollaboration(app, prisma, { stage: 'COUNTING' });
+    for (const headers of [ME, OWNER]) {
+      const res = await withdraw(headers).expect(409);
+      expect(errorOf(res)).toMatchObject({
+        code: 'CONFLICT',
+        message: '진행 중인 협업이 끝나면 탈퇴할 수 있어요.',
+        details: { blockers: ['MONEY_HELD'] },
+      });
+    }
+    // 아무것도 바뀌지 않았다.
+    expect(
+      (await prisma.user.findUniqueOrThrow({ where: { id: USER_A } }))
+        .deletedAt,
+    ).toBeNull();
+    expect(await prisma.accountDeletion.count()).toBe(0);
+    expect(jobs.pending()).toHaveLength(0);
+    await request(server).get('/me').set(ME).expect(200);
+  });
+
+  it('refuses deletion while a payout waits for an account', async () => {
+    const collab = await settledStoreCollaboration(app, prisma);
+    await prisma.payout.create({
+      data: {
+        collaborationId: collab.id,
+        amount: 95000,
+        idempotencyKey: `payout:${collab.id}`,
+        // 2026-11-18(수) 10:00 한국 시간. 시험 시계는 11월 11일(수) 낮이라 다음 수요일이다.
+        scheduledFor: new Date('2026-11-18T01:00:00.000Z'),
+      },
+    });
+    const noAccount = await withdraw(ME).expect(409);
+    expect(errorOf(noAccount)).toMatchObject({
+      message: '받을 금액이 있어요. 계좌를 등록해 지급받은 뒤 탈퇴해 주세요.',
+      details: { blockers: ['PAYOUT_PENDING'] },
+    });
+
+    await request(server)
+      .put('/payout-account')
+      .set(ME)
+      .send({
+        bankCode: '004',
+        accountNumber: '110123456789',
+        holderName: '김민지',
+      })
+      .expect(200);
+    const waiting = await withdraw(ME).expect(409);
+    expect(errorOf(waiting)).toMatchObject({
+      message: '11월 18일 지급이 끝나면 탈퇴할 수 있어요.',
+      details: { blockers: ['PAYOUT_PENDING'] },
+    });
+
+    // 지급이 끝나면 탈퇴할 수 있다.
+    await prisma.payout.updateMany({
+      data: { status: 'DONE', externalId: 'x' },
+    });
+    await withdraw(ME).expect(202);
+  });
+
+  it('rejects the token of a deleted user immediately', async () => {
+    const userId = await newCreator();
+    const warn = jest.spyOn(Logger.prototype, 'warn');
+    const headers = bearerOf(userId);
+    await request(server).get('/me').set(headers).expect(200);
+
+    const res = await withdraw(headers).expect(202);
+    expect(res.body).toEqual({ status: 'REQUESTED' });
+
+    // 같은 토큰이 바로 거절된다(인증 계정은 아직 그대로다). 응답은 다른 401과 같다.
+    const rejected = await request(server).get('/me').set(headers).expect(401);
+    expect(errorOf(rejected).code).toBe('UNAUTHENTICATED');
+    expect(
+      warn.mock.calls.some((call) => String(call[0]).includes('DELETED_USER')),
+    ).toBe(true);
+    // 다른 서버(기억이 없는 곳)에서도 DB의 탈퇴 시각으로 거절한다.
+    forgetDeletedUsers();
+    await request(server).get('/me').set(headers).expect(401);
+    expect(
+      (await prisma.user.findUniqueOrThrow({ where: { id: userId } }))
+        .deletedAt,
+    ).not.toBeNull();
+    expect((await rowOf(userId)).status).toBe('REQUESTED');
+    expect(jobs.pending().map((j) => j.jobKey)).toEqual([
+      `account-deletion:${userId}`,
+    ]);
+  });
+
+  it('tells the realtime layer to drop the sockets of a deleted user', async () => {
+    const userId = await newCreator();
+    await withdraw(bearerOf(userId)).expect(202);
+    expect(
+      app.get<FakeRealtimePublisher>(RealtimePublisher).disconnected,
+    ).toContain(userId);
+  });
+
+  it('runs every participant and deletes the auth user', async () => {
+    const userId = await newCreator();
+    await prisma.notification.create({
+      data: {
+        userId,
+        role: 'CREATOR',
+        kind: 'OFFER_RECEIVED',
+        tab: 'MATCHING',
+        params: {},
+        targetKind: 'OFFER',
+      },
+    });
+    await prisma.instagramConnection.create({
+      data: {
+        creatorId: userId,
+        handle: 'mocha',
+        tokenEnc: 'sealed',
+        refreshedAt: clock.now(),
+      },
+    });
+    await prisma.snsConnection.create({
+      data: {
+        creatorId: userId,
+        platform: 'INSTAGRAM',
+        externalAccountId: 'ig-1',
+        handle: 'mocha',
+        scopes: ['basic'],
+        accessTokenEnc: 'sealed',
+        refreshTokenEnc: 'sealed',
+        consentedAt: clock.now(),
+      },
+    });
+    await withdraw(bearerOf(userId)).expect(202);
+    await runJobs();
+
+    const row = await rowOf(userId);
+    expect(row.status).toBe('DONE');
+    expect(row.doneAt).not.toBeNull();
+    expect(row.attempts).toBe(1);
+    expect(authAdmin.deleted).toEqual([userId]);
+    expect(
+      (await prisma.creatorProfile.findUniqueOrThrow({ where: { userId } }))
+        .displayName,
+    ).toBe(DELETED_NAME);
+    expect(
+      (await prisma.creatorProfile.findUniqueOrThrow({ where: { userId } }))
+        .bio,
+    ).toBeNull();
+    expect(
+      await prisma.notification.count({ where: { userId, deletedAt: null } }),
+    ).toBe(0);
+    expect(
+      await prisma.instagramConnection.count({ where: { creatorId: userId } }),
+    ).toBe(0);
+    const sns = await prisma.snsConnection.findFirstOrThrow({
+      where: { creatorId: userId },
+    });
+    expect(sns).toMatchObject({
+      status: 'REVOKED',
+      accessTokenEnc: null,
+      refreshTokenEnc: null,
+    });
+    // 사용자 행은 지우지 않는다.
+    expect(await prisma.user.count({ where: { id: userId } })).toBe(1);
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it('finishes on a retry after a participant fails halfway', async () => {
+    const userId = await newCreator();
+    await withdraw(bearerOf(userId)).expect(202);
+    const participant = app.get(NotificationsDeletionParticipant);
+    jest
+      .spyOn(participant, 'cleanup')
+      .mockRejectedValueOnce(new Error('db hiccup'));
+
+    await runJobs({ allowFailures: true });
+    let row = await rowOf(userId);
+    expect(row).toMatchObject({
+      status: 'REQUESTED',
+      attempts: 1,
+      lastErrorCode: 'FAILED:CLEANUP:notifications',
+    });
+    expect(authAdmin.deleted).toEqual([]);
+    // 앞 참여자(offers 등)는 이미 정리했고, 큐의 마지막 시도라 운영자에게 알렸다.
+    expect(alert).toHaveBeenCalledTimes(1);
+
+    // 큐가 다시 올린 작업이 처음부터 다시 돌아도 같은 결과다.
+    await app.get(AccountDeletionService).schedule(userId, 'RESUME');
+    await runJobs();
+    row = await rowOf(userId);
+    expect(row.status).toBe('DONE');
+    expect(row.attempts).toBe(2);
+    expect(authAdmin.deleted).toEqual([userId]);
+    expect(
+      (await prisma.creatorProfile.findUniqueOrThrow({ where: { userId } }))
+        .displayName,
+    ).toBe(DELETED_NAME);
+  });
+
+  it('stops as BLOCKED and alerts when money is held after the request', async () => {
+    // 요청할 때는 막는 사유가 없다(user-a는 아직 협업이 없다).
+    await prisma.user.create({ data: { id: USER_A, role: 'CREATOR' } });
+    await withdraw(ME).expect(202);
+    // 요청 뒤에 사장님이 오퍼를 수락·결제해 협업이 FUNDED가 됐다고 하자.
+    await settledStoreCollaboration(app, prisma, { stage: 'COUNTING' });
+
+    await runJobs();
+    const row = await rowOf(USER_A);
+    expect(row).toMatchObject({
+      status: 'BLOCKED',
+      lastErrorCode: 'BLOCKED:MONEY_HELD',
+    });
+    expect(authAdmin.deleted).toEqual([]);
+    expect(
+      (
+        await prisma.creatorProfile.findUniqueOrThrow({
+          where: { userId: USER_A },
+        })
+      ).displayName,
+    ).not.toBe(DELETED_NAME);
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subject: expect.stringContaining('보관 중인 금액') as string,
+      }),
+    );
+    // 멈춘 것은 다시 돌려도 그대로다(운영자가 풀기 전까지). 로그인은 계속 막혀 있다.
+    await app.get(AccountDeletionService).schedule(USER_A, 'RESUME');
+    await runJobs();
+    expect((await rowOf(USER_A)).status).toBe('BLOCKED');
+    expect(alert).toHaveBeenCalledTimes(1);
+    await request(server).get('/me').set(ME).expect(401);
+  });
+
+  it('keeps ledger, contracts and messages and shows the counterpart as 탈퇴한 사용자', async () => {
+    const collab = await settledStoreCollaboration(app, prisma);
+    await prisma.message.create({
+      data: {
+        conversationId: collab.conversationId,
+        seq: 1,
+        senderId: USER_A,
+        clientId: 'c1',
+        kind: 'TEXT',
+        text: '촬영 일정 보내드릴게요',
+      },
+    });
+    await prisma.conversation.update({
+      where: { id: collab.conversationId },
+      data: { lastSeq: 1, lastMessageAt: clock.now() },
+    });
+    const ledgerBefore = await prisma.ledgerEntry.count();
+    const keepBefore = await prisma.keepEntry.count();
+
+    await withdraw(ME).expect(202);
+    await runJobs();
+    expect((await rowOf(USER_A)).status).toBe('DONE');
+
+    // 남는 것: 협업(계약 조건), 메시지, 장부, 보관함.
+    expect(await prisma.collaboration.count({ where: { id: collab.id } })).toBe(
+      1,
+    );
+    expect(
+      await prisma.message.count({
+        where: { conversationId: collab.conversationId },
+      }),
+    ).toBe(1);
+    expect(await prisma.ledgerEntry.count()).toBe(ledgerBefore);
+    expect(await prisma.keepEntry.count()).toBe(keepBefore);
+    // 방은 읽기만 되고, 상대 화면에는 이름과 기본 그림 자리가 보인다.
+    const rooms = (
+      await request(server).get('/conversations').set(OWNER).expect(200)
+    ).body as {
+      id: string;
+      status: string;
+      counterpart: { name: string; photoUrl: string | null };
+    }[];
+    const room = rooms.find((r) => r.id === collab.conversationId);
+    expect(room).toMatchObject({
+      status: 'CLOSED',
+      counterpart: { name: DELETED_NAME, photoUrl: null },
+    });
+    expect(
+      (
+        await prisma.conversation.findUniqueOrThrow({
+          where: { id: collab.conversationId },
+        })
+      ).closedReason,
+    ).toBe('USER_DELETED');
+    // 닫힌 방에는 메시지를 더 보낼 수 없다.
+    await request(server)
+      .post(`/conversations/${collab.conversationId}/messages`)
+      .set(OWNER)
+      .send({ clientId: 'c2', text: '안녕하세요' })
+      .expect((res) => expect(res.status).toBeGreaterThanOrEqual(400));
+  });
+
+  it('anonymizes and unpublishes the store of a deleted owner', async () => {
+    const collab = await settledStoreCollaboration(app, prisma, {
+      storeName: '하루 한 컵',
+    });
+    await withdraw(OWNER).expect(202);
+    await runJobs();
+    const store = await prisma.store.findUniqueOrThrow({
+      where: { id: collab.storeId },
+    });
+    expect(store.name).toBe(DELETED_NAME);
+    expect(store.status).not.toBe('PUBLISHED');
+    expect(await prisma.user.count({ where: { id: OTHER } })).toBe(1);
+    // 상대(크리에이터)의 협업 기록은 그대로다.
+    expect(await prisma.collaboration.count({ where: { id: collab.id } })).toBe(
+      1,
+    );
+  });
+
+  it('lets the same phone sign up again as a new user', async () => {
+    // 전화번호는 Supabase 인증 계정에만 있고 이 서버의 users에는 없다. 인증 계정을 지우면 같은 번호로 가입해
+    // 새 계정 ID를 받고, 새 ID의 users 행이 새로 생긴다(옛 행은 탈퇴한 채 남는다).
+    const oldId = await newCreator();
+    await withdraw(bearerOf(oldId)).expect(202);
+    await runJobs();
+    expect(authAdmin.deleted).toEqual([oldId]);
+
+    const newId = randomUUID();
+    const me = await request(server)
+      .get('/me')
+      .set(bearerOf(newId))
+      .expect(200);
+    expect(me.body).toMatchObject({ id: newId, role: null });
+    await request(server).get('/me').set(bearerOf(oldId)).expect(401);
+    expect(
+      await prisma.user.count({ where: { id: { in: [oldId, newId] } } }),
+    ).toBe(2);
+    expect(
+      (await prisma.user.findUniqueOrThrow({ where: { id: newId } })).deletedAt,
+    ).toBeNull();
+  });
+});

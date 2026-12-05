@@ -35,6 +35,7 @@ const DEV_DEFAULT_ADAPTER_KEYS = [
   'BLOG_FEED_ADAPTER',
   'POST_PLACE_REF_ADAPTER',
   'SMS_ADAPTER',
+  'AUTH_ADMIN_ADAPTER',
 ] as const;
 const BLANK_MEANS_DEFAULT_KEYS = [
   'JOBS_WORKER',
@@ -185,6 +186,12 @@ export class Env {
   @Expose()
   @IsIn(['fake', 'real'])
   SMS_ADAPTER!: 'fake' | 'real';
+
+  // 인증 계정을 지우는 어댑터(탈퇴). 개발에서는 값이 없으면 fake다(Supabase의 계정을 지우지 않는다).
+  // real은 SUPABASE_SERVICE_ROLE_KEY를 쓰며, 이 키는 운영에서 이미 필수다.
+  @Expose()
+  @IsIn(['fake', 'real'])
+  AUTH_ADMIN_ADAPTER!: 'fake' | 'real';
 
   // Send SMS Hook 서명 비밀값(`v1,whsec_<base64>`, Supabase 대시보드가 만든다). SMS_ADAPTER=real이면 필수라 비면 시작을 거부한다.
   // fake일 때 비어 있으면 훅이 모든 요청을 거절한다(서명을 확인할 수 없으니). 로그·응답에 넣지 않는다.

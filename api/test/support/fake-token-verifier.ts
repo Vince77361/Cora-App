@@ -14,7 +14,7 @@ export const STRANGER = '33333333-3333-4333-8333-333333333333';
 const HOUR_MS = 60 * 60 * 1000;
 const EXPIRING_MS = 1000;
 
-// 네트워크 없이 인증을 흉내 낸다. "user-a"와 "user-b"(협업의 양쪽 당사자를 따로 보는 시험용), "user-c"(제3자)만 통과하고 나머지는 모두 거절한다.
+// 네트워크 없이 인증을 흉내 낸다. "user-a"와 "user-b"(협업의 양쪽 당사자를 따로 보는 시험용), "user-c"(제3자), "uid:<UUID>"만 통과하고 나머지는 모두 거절한다.
 // "expiring:user-a"처럼 앞에 expiring:을 붙이면 1초 뒤에 만료되는 토큰이다(실시간 연결의 만료 시험용). 나머지는 1시간 뒤다.
 @Injectable()
 export class FakeTokenVerifier extends TokenVerifier {
@@ -42,6 +42,10 @@ export class FakeTokenVerifier extends TokenVerifier {
     if (name === 'user-a') return USER_A;
     if (name === 'user-b') return OTHER;
     if (name === 'user-c') return STRANGER;
+    // 시험이 새 사용자를 만들 때: "uid:<UUID>" 토큰은 그 UUID의 사용자다(탈퇴한 사용자는 프로세스 안에서 계속 거절되므로
+    // 탈퇴를 시험하는 쪽은 매번 새 사용자를 쓴다).
+    const uid = /^uid:([0-9a-f-]{36})$/.exec(name);
+    if (uid) return uid[1];
     return null;
   }
 }

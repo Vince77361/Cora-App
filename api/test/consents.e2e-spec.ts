@@ -228,12 +228,19 @@ describe('consents', () => {
     // GET /me, POST /me/consents, GET /config는 위에서 이미 쓴다. 나머지는 동의 전에도 403이 아니어야 한다.
     await request(server).get('/config').expect(200);
     await request(server).get('/health').expect(200);
-    // 아직 없는 길(Task 15, 25)이라 404다. 동의 때문에 막히지 않는다는 것만 본다.
-    for (const path of ['/devices/some-token', '/me']) {
-      const res = await request(server).delete(path).set(auth);
-      expect(reasonOf(res)).not.toBe('CONSENT_REQUIRED');
-      expect(res.status).not.toBe(403);
-    }
+    // 기기 토큰 삭제는 아직 없는 길(Task 15)이라 404다. 동의 때문에 막히지 않는다는 것만 본다.
+    const device = await request(server)
+      .delete('/devices/some-token')
+      .set(auth);
+    expect(reasonOf(device)).not.toBe('CONSENT_REQUIRED');
+    expect(device.status).not.toBe(403);
+    // 회원 탈퇴는 동의하지 않은 사용자도 할 수 있어야 한다. 처리기에 닿았다는 것은 202(접수)다: 막는 사유가 없고,
+    // 동의 때문에 막혔다면 403이 된다. 접수되면 그 사용자는 이 프로세스에서 계속 거절되므로 다른 시험이 쓰지 않는 user-c로 부른다.
+    const withdraw = await request(server)
+      .delete('/me')
+      .set({ Authorization: 'Bearer user-c' });
+    expect(withdraw.status).not.toBe(403);
+    expect([202, 409]).toContain(withdraw.status);
     // 인증이 먼저다: 토큰이 없으면 동의 얘기 없이 401이다.
     const noToken = await request(server)
       .get('/notifications/unread-count')

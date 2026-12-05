@@ -196,4 +196,49 @@ export class CreatorsRepository {
       return tx.creatorSeries.create({ data: { creatorId, ...data } });
     });
   }
+
+  // 회원 탈퇴: 프로필의 이름을 label로 바꾸고 사진·소개·채널 정보를 지운다. 행은 남긴다(상대 화면이 이름 자리에 label을 보인다).
+  // 지역은 개인 정보가 아니고 지역 제약(creator_profiles_region_check)이 둘 중 하나를 요구해서 그대로 둔다. 연재(시리즈)는 소프트 삭제한다.
+  // 프로필이 없어도 연재만 정리한다. 몇 번 불러도 같은 값이 된다.
+  async anonymizeForDeletion(
+    userId: string,
+    label: string,
+    now: Date,
+  ): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.creatorProfile.updateMany({
+        where: { userId, deletedAt: null },
+        data: {
+          displayName: label,
+          contentFocus: null,
+          instagramHandle: null,
+          photoPath: null,
+          bio: null,
+          naverBlogId: null,
+          naverBlogVerifyCode: null,
+          naverBlogVerifiedAt: null,
+          cardHeadline: null,
+          cardPhotoPath: null,
+          customTags: [],
+          availableFrom: null,
+          updatedAt: now,
+        },
+      }),
+      this.prisma.creatorSeries.updateMany({
+        where: { creatorId: userId, deletedAt: null },
+        data: { deletedAt: now },
+      }),
+    ]);
+  }
+
+  // 회원 탈퇴가 지울 프로필 사진 경로(사진 버킷). 프로필이 없으면 빈 목록.
+  async listPhotoPaths(userId: string): Promise<string[]> {
+    const row = await this.prisma.creatorProfile.findFirst({
+      where: { userId, deletedAt: null },
+      select: { photoPath: true, cardPhotoPath: true },
+    });
+    return [row?.photoPath, row?.cardPhotoPath].filter(
+      (path): path is string => !!path,
+    );
+  }
 }

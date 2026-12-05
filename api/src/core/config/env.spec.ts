@@ -24,6 +24,7 @@ const NEW_ADAPTERS = [
   'BLOG_FEED_ADAPTER',
   'POST_PLACE_REF_ADAPTER',
   'SMS_ADAPTER',
+  'AUTH_ADMIN_ADAPTER',
 ] as const;
 
 const productionBase = {
@@ -44,6 +45,7 @@ const productionBase = {
   BLOG_FEED_ADAPTER: 'real',
   POST_PLACE_REF_ADAPTER: 'real',
   SMS_ADAPTER: 'real',
+  AUTH_ADMIN_ADAPTER: 'real',
   SEND_SMS_HOOK_SECRET: `v1,whsec_${Buffer.alloc(32, 4).toString('base64')}`,
   NAVER_SEARCH_CLIENT_ID: 'naver-id',
   NAVER_SEARCH_CLIENT_SECRET: 'naver-secret',

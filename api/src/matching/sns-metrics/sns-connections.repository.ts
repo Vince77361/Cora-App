@@ -240,6 +240,23 @@ export class SnsConnectionsRepository extends SnsConnectionsReader {
     });
   }
 
+  // 회원 탈퇴: 그 크리에이터의 해제되지 않은 연결을 플랫폼과 상관없이 모두 해제한다(새 연결 길이 없는 플랫폼의 행도 토큰이 있을 수 있다).
+  // 이미 REVOKED인 행은 토큰이 비어 있어 건드리지 않는다. 몇 번을 불러도 같은 결과다.
+  async revokeAllForCreator(creatorId: string, reason: string): Promise<void> {
+    await this.prisma.snsConnection.updateMany({
+      where: { creatorId, deletedAt: null, status: { not: 'REVOKED' } },
+      data: {
+        accessTokenEnc: null,
+        refreshTokenEnc: null,
+        accessExpiresAt: null,
+        refreshExpiresAt: null,
+        scopes: [],
+        status: 'REVOKED',
+        lastErrorCode: reason,
+      },
+    });
+  }
+
   // 데이터 삭제 콜백: 그 계정(platform, external_account_id)의 지워지지 않은 행을 모두 지운 것으로 표시한다.
   // 먼저 해제된 REVOKED 행과 다른 크리에이터의 옛 행도 계정 아이디·핸들을 갖고 있어, status로 거르지 않는다.
   // 살아 있는 행의 토큰도 같은 문장에서 비운다(이미 비어 있으면 그대로다).
@@ -394,6 +411,7 @@ export type SnsConnectionsStore = Pick<
   | 'listLive'
   | 'findLiveByAccount'
   | 'revoke'
+  | 'revokeAllForCreator'
   | 'softDeleteAllForAccount'
   | 'saveRefreshed'
   | 'findDueForRefresh'

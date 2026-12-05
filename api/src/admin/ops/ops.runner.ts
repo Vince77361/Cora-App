@@ -146,6 +146,8 @@ export class OpsRunner {
           v.field as string,
           actor,
         );
+      case 'resume-deletion':
+        return this.service.resumeDeletion(v.user as string, actor);
       case 'show-conversation':
         return this.service.showConversation(
           v.conversation as string,

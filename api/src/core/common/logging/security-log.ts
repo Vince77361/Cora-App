@@ -13,6 +13,8 @@ export type SecurityEvent =
   | 'WEBHOOK_REJECTED'
   | 'CONSENT_RECORDED'
   | 'ACCOUNT_DELETION_REQUESTED'
+  // 탈퇴 정리 작업의 결과. reason: DONE | BLOCKED | FAILED | RESUMED
+  | 'ACCOUNT_DELETION_RESULT'
   | 'OPS_COMMAND'
   // 관리자 웹(설계 3.10). userId 칸에는 운영자 id만 넣고 아이디·암호·코드·설정 코드·토큰은 넣지 않는다.
   // ADMIN_LOGIN reason: BAD_CREDENTIALS | LOCKED | TOTP_REUSED

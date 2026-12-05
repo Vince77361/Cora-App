@@ -18,6 +18,9 @@ export abstract class RealtimePublisher {
     event: RealtimeEvent,
     payload: object,
   ): Promise<void>;
+
+  // 사용자 방의 모든 소켓을 끊는다(탈퇴: 연결돼 있던 소켓이 계속 이벤트를 받지 않게). 다른 서버의 소켓에도 닿는다.
+  abstract disconnectUsers(userIds: string[]): Promise<void>;
 }
 
 // 게이트웨이가 연결 때 사용자를 넣는 방 이름. 앱과 서버가 같은 이름을 쓴다.

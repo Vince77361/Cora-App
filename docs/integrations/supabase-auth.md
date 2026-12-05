@@ -125,3 +125,14 @@ Future<AuthResponse> verifyOTP({String? email, String? phone, String? token, req
 3. 3분이 지나면 `확인`이 꺼지고 `다시 보내기`가 된다. 틀린 인증번호의 실제 `code`/`message`를 관찰해 앱의 매핑을 고친다.
 4. 훅 본문의 `user.phone`에 `+`가 붙는지, 업체 실패가 앱에 어떤 코드로 오는지 관찰한다.
 5. 테스트 번호로 `smoke`의 `GET /me`가 통과하는지 본다. 런칭 전에 테스트 번호를 제거하거나 만료일을 당긴다.
+
+## 12. 인증 계정 삭제 (회원 탈퇴)
+
+회원 탈퇴의 마지막 단계다. 정리 작업(`account-deletion`)이 모든 참여자의 정리를 마친 뒤 `AuthAdminPort.deleteUser`로 Supabase의 인증 계정을 지운다. 어댑터는 `api/src/core/integrations/auth-admin/`에 있고 `AUTH_ADMIN_ADAPTER=fake|real`로 고른다. 운영에서 fake면 서버가 시작을 거부한다(`assertNoFakesInProduction`).
+
+- 요청: `DELETE {SUPABASE_URL}/auth/v1/admin/users/{user_id}`. 헤더는 `apikey`와 `Authorization: Bearer`에 모두 서비스 역할 키(`SUPABASE_SERVICE_ROLE_KEY`)를 넣는다. 본문은 없다. 확인한 날짜: 2026-12-06(Supabase Auth 관리자 API 문서의 `deleteUser`).
+- 응답: 성공이면 200이다. 어댑터는 응답 본문을 읽지도 남기지도 않는다. 이미 없는 계정(404)은 지운 것으로 본다: 정리 작업이 다시 돌아도 같은 결과여야 해서다. 5xx는 `UNAVAILABLE`, 나머지 4xx는 `REJECTED`로 던지고, 정리 작업이 늘어나는 간격으로 다시 시도한다(최대 5번).
+- 서비스 역할 키는 모든 RLS를 우회한다. 이 어댑터만 쓰고 로그·오류·운영자 알림에 넣지 않는다. 사용자 id가 UUID 형식이 아니면 주소를 만들기 전에 거절한다(경로 삽입 방지).
+- 사용자 id는 Supabase Auth의 사용자 id와 같다(`users.id`). 같은 번호로 다시 가입하면 Supabase가 새 id를 주고 서버에는 새 `users` 행이 생긴다. 옛 행은 `deleted_at`이 찍힌 채 남는다(장부·계약·메시지·동의 기록이 가리킨다).
+- 한계: 탈퇴를 요청한 순간부터 인증 계정을 지울 때까지 같은 토큰으로 서버에 들어올 수 없다(401). 이 사이에 다시 로그인해도 마찬가지다. 정리가 끝나면 계정이 사라진다.
+- 스테이징 확인(소유자 준비 후, 한 번): 스테이징의 테스트 번호 계정으로 `DELETE /me` → `account_deletions.status=DONE`, Supabase 대시보드에서 계정이 사라졌는지, 같은 번호로 다시 가입되는지 본다. 실제 키를 쓰는 호출이라 소유자 확인 없이 하지 않는다.

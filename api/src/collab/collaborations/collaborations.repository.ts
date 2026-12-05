@@ -486,6 +486,19 @@ export class CollaborationsRepository {
     return new Map(rows.map((r) => [r.creatorId, r._count._all]));
   }
 
+  // 사용자가 어느 쪽 당사자(광고주 또는 크리에이터)든 속한 협업의 종류와 단계. 회원 탈퇴가 "보관 중인 돈이 있는가"를 본다.
+  listStagesForUser(
+    userId: string,
+  ): Promise<Pick<Collaboration, 'id' | 'kind' | 'stage'>[]> {
+    return this.prisma.collaboration.findMany({
+      where: {
+        OR: [{ commissionerId: userId }, { creatorId: userId }],
+        deletedAt: null,
+      },
+      select: { id: true, kind: true, stage: true },
+    });
+  }
+
   // 크리에이터의 협업 가운데 정산 방식이 맞는 것(여럿 가능)의 종류와 단계. 인스타그램 연결 해제처럼
   // "보관 중인 돈이 있는가"를 단계 규칙(isMoneyHeld)으로 판단하는 쪽이 쓴다.
   listForCreator(

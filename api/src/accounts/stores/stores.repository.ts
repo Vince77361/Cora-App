@@ -487,4 +487,63 @@ export class StoresRepository {
       include: WITH_LINKS,
     });
   }
+
+  // 회원 탈퇴: 정리할 가게의 id와 지울 사진 경로. 가게가 없으면 null.
+  findForDeletion(
+    ownerId: string,
+  ): Promise<{ id: string; coverPhotoPath: string | null } | null> {
+    return this.prisma.store.findFirst({
+      where: { ownerId, deletedAt: null },
+      select: { id: true, coverPhotoPath: true },
+    });
+  }
+
+  // 회원 탈퇴: 공개를 내리고 프로필을 지운다. 행은 남긴다(상대 화면의 오퍼·협업이 이 행을 가리키고, 이름 자리에 label이 보인다).
+  // 공개 주소 이름(slug)·위치·연락·소개처럼 가게를 알아볼 수 있는 값은 비우고, 연결한 링크와 만든 초안은 소프트 삭제한다.
+  // 이미 정리한 가게에 다시 불러도 같은 값이 된다.
+  async anonymizeForDeletion(
+    storeId: string,
+    label: string,
+    now: Date,
+  ): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.store.update({
+        where: { id: storeId },
+        data: {
+          status: 'DRAFT',
+          publishedAt: null,
+          name: label,
+          category: null,
+          neighborhood: null,
+          regionSido: null,
+          regionSigungu: null,
+          address: null,
+          latitude: null,
+          longitude: null,
+          naverPlaceKey: null,
+          naverFilledFields: [],
+          placePhone: null,
+          coverPhotoPath: null,
+          signatureMenu: null,
+          hours: null,
+          seats: null,
+          bestShootingTime: null,
+          intro: null,
+          slug: null,
+          tags: [],
+          customerPhrases: [],
+          recruitLine: null,
+          updatedAt: now,
+        },
+      }),
+      this.prisma.storeSourceLink.updateMany({
+        where: { storeId, deletedAt: null },
+        data: { deletedAt: now },
+      }),
+      this.prisma.storeContentDraft.updateMany({
+        where: { storeId, deletedAt: null },
+        data: { deletedAt: now },
+      }),
+    ]);
+  }
 }

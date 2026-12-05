@@ -8,6 +8,7 @@ import { JobScheduler } from '../../core/jobs/job-scheduler';
 import { JobsModule, workerEnabled } from '../../core/jobs/jobs.module';
 import { UsersModule } from '../../accounts/users/users.module';
 import { InstagramController } from './instagram.controller';
+import { InstagramDeletionParticipant } from './instagram-deletion.participant';
 import { InstagramRepository } from './instagram.repository';
 import { InstagramService } from './instagram.service';
 
@@ -26,7 +27,11 @@ const FOLLOWERS_REFRESH_KEY = 'followers-daily';
     JobsModule,
   ],
   controllers: [InstagramController],
-  providers: [InstagramService, InstagramRepository],
+  providers: [
+    InstagramService,
+    InstagramRepository,
+    InstagramDeletionParticipant,
+  ],
   // 오퍼 모듈이 수락 조건(연결 여부)을 읽는다.
   exports: [InstagramService],
 })

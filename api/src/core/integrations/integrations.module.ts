@@ -2,6 +2,9 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Clock } from '../common/clock';
 import { AppError } from '../common/errors/app-error';
+import { AuthAdminPort } from './auth-admin/auth-admin.port';
+import { FakeAuthAdminAdapter } from './auth-admin/fake-auth-admin.adapter';
+import { SupabaseAuthAdminAdapter } from './auth-admin/supabase-auth-admin.adapter';
 import { ContentDraftPort } from './content-draft/content-draft.port';
 import { FakeContentDraftAdapter } from './content-draft/fake-content-draft.adapter';
 import { FakeInstagramAdapter } from './instagram/fake-instagram.adapter';
@@ -36,7 +39,11 @@ import { FakePostPlaceRefAdapter } from './post-place-ref/fake-post-place-ref.ad
 import { PostPlaceRefPort } from './post-place-ref/post-place-ref.port';
 import { NaverBlogRssAdapter } from './blog-feed/naver-blog-rss.adapter';
 import { SupabaseStorageAdapter } from './storage/supabase-storage.adapter';
-import { defaultHttpFetch, HTTP_FETCH } from './http/http-fetch';
+import {
+  defaultHttpFetch,
+  HTTP_FETCH,
+  type HttpFetch,
+} from './http/http-fetch';
 
 @Module({
   providers: [
@@ -273,6 +280,28 @@ import { defaultHttpFetch, HTTP_FETCH } from './http/http-fetch';
         );
       },
     },
+    // 인증 계정 삭제(탈퇴). real은 Supabase Auth 관리자 API를 서비스 역할 키로 부른다. 개발에서 real인데 키가 비면 시작은 하고
+    // 지울 때 오류가 난다(운영에서는 키가 비면 loadEnv가 시작을 거부한다). fake·real이 아닌 값이면 시작을 거부한다.
+    {
+      provide: AuthAdminPort,
+      inject: [ConfigService, HTTP_FETCH],
+      useFactory: (config: ConfigService, http: HttpFetch): AuthAdminPort => {
+        const adapter = config.get<string>('AUTH_ADMIN_ADAPTER');
+        if (adapter === 'fake') return new FakeAuthAdminAdapter();
+        if (adapter === 'real') {
+          return new SupabaseAuthAdminAdapter({
+            supabaseUrl: config.get<string>('SUPABASE_URL') ?? '',
+            serviceRoleKey:
+              config.get<string>('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+            http,
+          });
+        }
+        throw new AppError(
+          'INTERNAL',
+          'AUTH_ADMIN_ADAPTER는 fake 또는 real이어야 해요.',
+        );
+      },
+    },
     // Storage는 가짜/실제 전환 대상이 아니다. 개발에서도 원격 Supabase의 실제 Storage를 쓰고,
     // 테스트는 StoragePort를 FakeStoragePort로 override한다.
     {
@@ -303,6 +332,7 @@ import { defaultHttpFetch, HTTP_FETCH } from './http/http-fetch';
     PostPlaceRefPort,
     BlogFeedPort,
     SmsPort,
+    AuthAdminPort,
   ],
 })
 export class IntegrationsModule {}

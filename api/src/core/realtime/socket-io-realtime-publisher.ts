@@ -25,4 +25,11 @@ export class SocketIoRealtimePublisher extends RealtimePublisher {
     namespace.to(userIds.map(userRoom)).emit(event, payload);
     return Promise.resolve();
   }
+
+  disconnectUsers(userIds: string[]): Promise<void> {
+    const namespace = this.gateway.server;
+    if (!namespace || userIds.length === 0) return Promise.resolve();
+    namespace.in(userIds.map(userRoom)).disconnectSockets(true);
+    return Promise.resolve();
+  }
 }
