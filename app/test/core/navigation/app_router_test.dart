@@ -531,6 +531,42 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a cold start from cora://login-callback lands on the start route',
+    (tester) async {
+      // 앱이 꺼진 사이 브라우저가 링크로 앱을 깨웠다. 엔진은 이 링크를 첫 위치로 준다.
+      tester.platformDispatcher.defaultRouteNameTestValue =
+          'cora://login-callback?code=abc';
+      addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+
+      await pumpCoraApp(tester, auth: FakeAuthRepository());
+
+      // 빈 화면이나 오류 화면에 멈추지 않고 보통의 시작 경로(세션 없음 → 로그인)로 간다.
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(currentPath(tester), AppRoutes.login);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'a cold start from cora://login-callback keeps a stored session',
+    (tester) async {
+      tester.platformDispatcher.defaultRouteNameTestValue =
+          'cora://login-callback?code=abc';
+      addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+
+      await pumpCoraApp(
+        tester,
+        auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
+        me: FakeMeRepository(role: UserRole.creator),
+        overrides: [_creatorWithProfile(), _publishedStores()],
+      );
+
+      expect(currentPath(tester), AppRoutes.creator);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('sends a signed-in user away from /login/verify', (tester) async {
     await pumpCoraApp(
       tester,

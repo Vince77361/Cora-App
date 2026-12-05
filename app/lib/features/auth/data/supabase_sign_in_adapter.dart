@@ -113,6 +113,9 @@ class SupabaseSignInAdapter implements SignInAdapter {
   /// 4. 상한: 아무 신호가 없어도 [maxOAuthWait] 뒤에는 취소처럼 끝낸다.
   Future<void> _signInWithOAuth(OAuthProvider provider) async {
     final outcome = Completer<void>();
+    // 창을 여는 동안(launch가 돌아오기 전) 딥링크 오류가 먼저 오면 아직 아무도 이 Future를 기다리지 않는다.
+    // 그때 처리되지 않은 오류로 보고되지 않게 미리 처리된 것으로 표시한다. 아래 `await`는 오류를 그대로 던진다.
+    final waiting = outcome.future..ignore();
     void finish([Object? error, StackTrace? stackTrace]) {
       if (outcome.isCompleted) return;
       if (error == null) {
@@ -160,7 +163,7 @@ class SupabaseSignInAdapter implements SignInAdapter {
       replaying = false;
       await _launcher.launch(provider, redirectTo: loginCallback);
       maxTimer = _timer(maxOAuthWait, finish);
-      await outcome.future;
+      await waiting;
     } finally {
       graceTimer?.cancel();
       maxTimer?.cancel();

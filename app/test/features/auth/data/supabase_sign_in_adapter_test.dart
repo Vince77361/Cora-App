@@ -507,6 +507,61 @@ void main() {
       },
     );
 
+    test(
+      'handles a deep link error that arrives before the launcher returns',
+      () async {
+        final s = _setUp();
+        s.launcher.gate = Completer<void>();
+        final result = s.adapter.signInWithKakao();
+        // 실패는 아래에서 기다리기 전에 일어난다. 그 사이 처리되지 않은 오류로 보고되면 테스트가 실패한다.
+        final expectation = expectLater(
+          result,
+          throwsA(_failure(AuthFailureKind.unknown, 'unexpected_failure')),
+        );
+        await pumpEventQueue();
+        expect(s.launcher.calls, hasLength(1));
+
+        // 창이 아직 열리는 중(launch가 안 돌아옴)에 오류 링크가 먼저 도착했다.
+        await _deepLinkError(
+          s,
+          'cora://login-callback?error=server_error&error_code=unexpected_failure',
+        );
+        await pumpEventQueue();
+        s.launcher.gate!.complete();
+
+        await expectation;
+        expect(s.timers.where((t) => t.isActive), isEmpty);
+        expect(s.lifecycle.hasListener, isFalse);
+      },
+    );
+
+    test(
+      'a resume without a prior leave does not start the countdown',
+      () async {
+        final s = _setUp();
+        var done = false;
+        final result = s.adapter.signInWithKakao().whenComplete(
+          () => done = true,
+        );
+        await pumpEventQueue();
+
+        // 앱을 떠난 적이 없는데 resumed가 온다(알림창을 내렸다 올린 inactive→resumed 같은 것).
+        s.lifecycle
+          ..add(AppLifecycleState.inactive)
+          ..add(AppLifecycleState.resumed);
+        await pumpEventQueue();
+
+        expect(
+          s.timers.where((t) => t.duration == const Duration(seconds: 5)),
+          isEmpty,
+        );
+        expect(done, isFalse);
+
+        _timerOf(s, const Duration(minutes: 5)).fire();
+        await result;
+      },
+    );
+
     test('maps a launcher failure and cleans up', () async {
       final s = _setUp();
       s.launcher.error = const AuthFailure.unknown('oauth_not_launched');
@@ -548,12 +603,17 @@ class _FakeLauncher implements OAuthLauncher {
   final calls = <(OAuthProvider, String)>[];
   Object? error;
 
+  /// 설정하면 [launch]가 이것이 끝날 때까지 돌아오지 않는다(창을 여는 사이 일이 벌어지는 순서 흉내).
+  Completer<void>? gate;
+
   @override
   Future<void> launch(
     OAuthProvider provider, {
     required String redirectTo,
   }) async {
     calls.add((provider, redirectTo));
+    final wait = gate;
+    if (wait != null) await wait.future;
     final failure = error;
     if (failure != null) throw failure;
   }
