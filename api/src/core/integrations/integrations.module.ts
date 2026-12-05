@@ -18,6 +18,9 @@ import { PayoutPort } from './payout/payout.port';
 import { FakeViewCountAdapter } from './view-count/fake-view-count.adapter';
 import { ViewCountPort } from './view-count/view-count.port';
 import { FakePushAdapter } from './push/fake-push.adapter';
+import { FcmPushAdapter } from './push/fcm-push.adapter';
+import { parseFcmServiceAccount } from './push/fcm-service-account';
+import { PushDeviceStore } from './push/push-device-store';
 import { PushPort } from './push/push.port';
 import { FakeSmsAdapter } from './sms/fake-sms.adapter';
 import { SmsPort } from './sms/sms.port';
@@ -49,15 +52,54 @@ import {
   providers: [
     // 실제 어댑터가 주입받는 밖으로 나가는 HTTP. 테스트는 이 토큰을 FakeHttpFetch.fetch로 바꿔 끼운다.
     { provide: HTTP_FETCH, useValue: defaultHttpFetch },
+    // 푸시 알림. real은 FCM HTTP v1이다. 서비스 계정 키가 없거나 잘못되면 조용히 가짜로 돌지 않고 시작을 거부한다.
     {
       provide: PushPort,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService): PushPort => {
+      // 기기 목록은 PushDeviceStore 포트로 읽는다. 구현은 전역 DevicesModule이 낸다. 이 모듈을 DB 없이 올리는 시험(작업 큐 등)은
+      // 저장소가 없어도 뜨도록 optional로 받고, 가짜는 기기 수 로그만 못 남기며 real은 만들 때 거부한다.
+      inject: [
+        ConfigService,
+        { token: PushDeviceStore, optional: true },
+        HTTP_FETCH,
+        Clock,
+      ],
+      useFactory: (
+        config: ConfigService,
+        devices: PushDeviceStore | undefined,
+        http: HttpFetch,
+        clock: Clock,
+      ): PushPort => {
         const adapter = config.get<string>('PUSH_ADAPTER');
-        if (adapter === 'fake') return new FakePushAdapter();
+        if (adapter === 'fake') return new FakePushAdapter(devices);
+        if (adapter === 'real') {
+          if (!devices) {
+            throw new AppError(
+              'INTERNAL',
+              'PUSH_ADAPTER=real에는 기기 저장소(DevicesModule)가 필요해요.',
+            );
+          }
+          try {
+            return new FcmPushAdapter({
+              serviceAccount: parseFcmServiceAccount(
+                config.get<string>('FCM_SERVICE_ACCOUNT_JSON') ?? '',
+              ),
+              devices,
+              http,
+              clock,
+            });
+          } catch (error) {
+            // 값의 내용은 개인 키라 오류에 싣지 않는다. 파서가 만든 메시지는 이름만 말한다.
+            throw new AppError(
+              'INTERNAL',
+              error instanceof Error
+                ? error.message
+                : 'FCM_SERVICE_ACCOUNT_JSON이 올바르지 않아요.',
+            );
+          }
+        }
         throw new AppError(
           'INTERNAL',
-          '실제 푸시 연동은 아직 구현되지 않았어요.',
+          'PUSH_ADAPTER는 fake 또는 real이어야 해요.',
         );
       },
     },

@@ -2,6 +2,11 @@ import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { AppError } from '../common/errors/app-error';
 import { CommonModule } from '../common/common.module';
+import { Global, Module } from '@nestjs/common';
+import { FakePushDeviceStore } from '../../../test/support/fake-push-device-store';
+import { PushDeviceStore } from './push/push-device-store';
+import { throwawayServiceAccount } from '../../../test/support/fcm-service-account';
+import { FcmPushAdapter } from './push/fcm-push.adapter';
 import { IntegrationsModule } from './integrations.module';
 import { FakePushAdapter } from './push/fake-push.adapter';
 import { PushPort } from './push/push.port';
@@ -40,6 +45,14 @@ import { FakePostPlaceRefAdapter } from './post-place-ref/fake-post-place-ref.ad
 import { PostPlaceRefPort } from './post-place-ref/post-place-ref.port';
 import { defaultHttpFetch, HTTP_FETCH } from './http/http-fetch';
 
+// 실제 기기 저장소(DevicesModule)는 DB가 필요해서, 이 시험은 메모리 저장소를 같은 포트로 낸다.
+@Global()
+@Module({
+  providers: [{ provide: PushDeviceStore, useClass: FakePushDeviceStore }],
+  exports: [PushDeviceStore],
+})
+class FakeDevicesModule {}
+
 async function build(overrides: Record<string, string> = {}) {
   return Test.createTestingModule({
     imports: [
@@ -70,6 +83,7 @@ async function build(overrides: Record<string, string> = {}) {
         ],
       }),
       CommonModule,
+      FakeDevicesModule,
       IntegrationsModule,
     ],
   }).compile();
@@ -94,11 +108,33 @@ describe('IntegrationsModule', () => {
     );
   });
 
-  it('fails module compilation with INTERNAL when PUSH_ADAPTER is real', async () => {
-    await expect(build({ PUSH_ADAPTER: 'real' })).rejects.toMatchObject({
-      code: 'INTERNAL',
-    } satisfies Partial<AppError>);
+  it('provides FcmPushAdapter when PUSH_ADAPTER is real and the service account is valid', async () => {
+    const moduleRef = await build({
+      PUSH_ADAPTER: 'real',
+      FCM_SERVICE_ACCOUNT_JSON: throwawayServiceAccount().json,
+    });
+    expect(moduleRef.get(PushPort)).toBeInstanceOf(FcmPushAdapter);
   });
+
+  // 값이 비었거나 잘못됐으면 조용히 가짜로 돌지 않고 시작을 거부한다. 오류에는 값의 내용이 들어가면 안 된다.
+  it.each([
+    '',
+    'not json',
+    '{"project_id":"p"}',
+    '{"private_key":"secret-pem"}',
+  ])(
+    'fails module compilation with INTERNAL when PUSH_ADAPTER is real and the service account is %p',
+    async (json) => {
+      const error = await build({
+        PUSH_ADAPTER: 'real',
+        FCM_SERVICE_ACCOUNT_JSON: json,
+      }).catch((e: unknown) => e);
+      expect(error).toMatchObject({
+        code: 'INTERNAL',
+      } satisfies Partial<AppError>);
+      expect((error as Error).message).not.toContain('secret-pem');
+    },
+  );
 
   // real 구현은 9번 계획에서 만든다. 그 전에 real을 고르면 조용히 가짜로 돌지 않고 시작을 거부한다.
   it.each(['STORE_LINK_ADAPTER', 'CONTENT_DRAFT_ADAPTER'])(
@@ -153,8 +189,14 @@ describe('IntegrationsModule', () => {
 
   // 운영에서 키 없이 real이면 조용히 동작하지 않는 어댑터로 시작하지 않고 시작을 거부한다.
   it('refuses to start with real but without keys', async () => {
+    // 키를 명시적으로 비운다: 키가 없는 설정은 process.env를 보므로, 개발자 PC의 환경값에 시험이 좌우되지 않게 한다.
     await expect(
-      build({ NODE_ENV: 'production', PLACE_SEARCH_ADAPTER: 'real' }),
+      build({
+        NODE_ENV: 'production',
+        PLACE_SEARCH_ADAPTER: 'real',
+        NAVER_SEARCH_CLIENT_ID: '',
+        NAVER_SEARCH_CLIENT_SECRET: '',
+      }),
     ).rejects.toMatchObject({ code: 'INTERNAL' } satisfies Partial<AppError>);
     await expect(
       build({

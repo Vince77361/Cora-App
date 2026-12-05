@@ -31,6 +31,7 @@ const productionBase = {
   ...valid,
   NODE_ENV: 'production',
   PUSH_ADAPTER: 'real',
+  FCM_SERVICE_ACCOUNT_JSON: '{"placeholder":true}',
   STORE_LINK_ADAPTER: 'real',
   CONTENT_DRAFT_ADAPTER: 'real',
   SUPABASE_SERVICE_ROLE_KEY: 'k',
@@ -678,6 +679,34 @@ describe('loadEnv admin web', () => {
     expect(loadEnv({ ...valid, ADMIN_TOTP_KEY: totpKey }).ADMIN_TOTP_KEY).toBe(
       totpKey,
     );
+  });
+});
+
+describe('loadEnv push settings', () => {
+  it('requires FCM_SERVICE_ACCOUNT_JSON when PUSH_ADAPTER is real, without echoing the value', () => {
+    expect(() =>
+      loadEnv({ ...valid, PUSH_ADAPTER: 'real', FCM_SERVICE_ACCOUNT_JSON: '' }),
+    ).toThrow(/FCM_SERVICE_ACCOUNT_JSON/);
+    expect(() => loadEnv({ ...valid, PUSH_ADAPTER: 'real' })).toThrow(
+      /FCM_SERVICE_ACCOUNT_JSON/,
+    );
+    expect(() =>
+      loadEnv({ ...productionBase, FCM_SERVICE_ACCOUNT_JSON: undefined }),
+    ).toThrow(/FCM_SERVICE_ACCOUNT_JSON/);
+  });
+
+  it('starts without FCM_SERVICE_ACCOUNT_JSON while PUSH_ADAPTER is fake', () => {
+    expect(loadEnv(valid).FCM_SERVICE_ACCOUNT_JSON).toBeUndefined();
+  });
+
+  it('keeps FCM_SERVICE_ACCOUNT_JSON when it is set', () => {
+    expect(
+      loadEnv({
+        ...valid,
+        PUSH_ADAPTER: 'real',
+        FCM_SERVICE_ACCOUNT_JSON: '{"a":1}',
+      }).FCM_SERVICE_ACCOUNT_JSON,
+    ).toBe('{"a":1}');
   });
 });
 

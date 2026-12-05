@@ -99,6 +99,7 @@ describe('account deletion', () => {
       'offers',
       'applications',
       'conversations',
+      'devices',
       'notifications',
       'featured-posts',
       'creator-profile',

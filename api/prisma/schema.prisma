@@ -77,6 +77,8 @@ model User {
 
   accountDeletion AccountDeletion?
 
+  deviceTokens DeviceToken[]
+
   @@map("users")
 }
 
@@ -2144,4 +2146,29 @@ model AccountDeletion {
   user User @relation(fields: [userId], references: [id])
 
   @@map("account_deletions")
+}
+
+// 푸시를 받을 기기(Task 15). 한 기기에서 계정을 바꾸면 같은 토큰이 다른 사용자에게 옮겨 가므로 토큰이 유일하다.
+// 토큰은 4096자까지 받는데 btree 유일 인덱스는 한 줄이 약 2.7KB를 넘으면 실패해서, 유일성은 sha256 해시(tokenHash)로 건다.
+// 기기가 사라지면(앱 삭제) 발송 때 FCM이 "등록되지 않음"으로 답하고, 그때 어댑터가 이 행을 지운다.
+enum DevicePlatform {
+  IOS
+  ANDROID
+
+  @@map("device_platform")
+}
+
+model DeviceToken {
+  id         String         @id @default(uuid()) @db.Uuid
+  userId     String         @map("user_id") @db.Uuid
+  token      String
+  tokenHash  String         @unique @map("token_hash")
+  platform   DevicePlatform
+  lastUsedAt DateTime       @map("last_used_at") @db.Timestamptz(3)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("device_tokens")
 }

@@ -11,6 +11,7 @@ import { CommonModule } from './core/common/common.module';
 import { ConversationsModule } from './collab/conversations/conversations.module';
 import { ContentDraftsModule } from './collab/content-drafts/content-drafts.module';
 import { ConsentsModule } from './accounts/consents/consents.module';
+import { DevicesModule } from './accounts/devices/devices.module';
 import { CreatorsModule } from './accounts/creators/creators.module';
 import { DiscoveryModule } from './matching/discovery/discovery.module';
 import { FeedModule } from './matching/feed/feed.module';
@@ -59,6 +60,7 @@ import { WalletModule } from './money/wallet/wallet.module';
     // 인증 가드 다음에 도는 ConsentGuard가 여기서 등록된다. AuthModule보다 뒤에 두어야 한다.
     ConsentsModule,
     UsersModule,
+    DevicesModule,
     AccountDeletionModule,
     UploadsModule,
     CreatorsModule,

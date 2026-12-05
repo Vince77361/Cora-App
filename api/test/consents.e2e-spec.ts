@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '@prisma/client';
@@ -228,12 +229,18 @@ describe('consents', () => {
     // GET /me, POST /me/consents, GET /config는 위에서 이미 쓴다. 나머지는 동의 전에도 403이 아니어야 한다.
     await request(server).get('/config').expect(200);
     await request(server).get('/health').expect(200);
-    // 기기 토큰 삭제는 아직 없는 길(Task 15)이라 404다. 동의 때문에 막히지 않는다는 것만 본다.
-    const device = await request(server)
-      .delete('/devices/some-token')
-      .set(auth);
-    expect(reasonOf(device)).not.toBe('CONSENT_REQUIRED');
-    expect(device.status).not.toBe(403);
+    // 기기 토큰 등록 해제는 동의 전에도 처리기에 닿는다: 동의 없이 로그아웃할 수 있어야 한다. 라우트 패턴(/devices/:token)이 목록과 맞는지도 이 시험이 지킨다.
+    // 동의 여부는 사용자별로 프로세스에 캐시되므로(앞 시험의 user-a는 이미 동의했다) 한 번도 동의하지 않은 새 사용자로 부른다.
+    const fresh = { Authorization: `Bearer uid:${randomUUID()}` };
+    expect((await me(fresh)).consentRequired).toBe(true);
+    await request(server).delete('/devices/some-token').set(fresh).expect(204);
+    // 같은 길이어도 등록(PUT /devices)은 열려 있지 않다.
+    const register = await request(server)
+      .put('/devices')
+      .set(fresh)
+      .send({ token: 'some-token', platform: 'IOS' });
+    expect(register.status).toBe(403);
+    expect(reasonOf(register)).toBe('CONSENT_REQUIRED');
     // 회원 탈퇴는 동의하지 않은 사용자도 할 수 있어야 한다. 처리기에 닿았다는 것은 202(접수)다: 막는 사유가 없고,
     // 동의 때문에 막혔다면 403이 된다. 접수되면 그 사용자는 이 프로세스에서 계속 거절되므로 다른 시험이 쓰지 않는 user-c로 부른다.
     const withdraw = await request(server)

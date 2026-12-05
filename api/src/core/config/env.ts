@@ -122,9 +122,17 @@ export class Env {
   @IsNotEmpty()
   SUPABASE_SERVICE_ROLE_KEY?: string;
 
+  // 푸시 알림 어댑터. real은 FCM HTTP v1을 쓰며 서비스 계정 키(FCM_SERVICE_ACCOUNT_JSON)가 필수라 비면 시작을 거부한다.
+  // 운영에서 fake면 assertNoFakesInProduction이 시작을 거부한다.
   @Expose()
   @IsIn(['fake', 'real'])
   PUSH_ADAPTER!: 'fake' | 'real';
+
+  // FCM 서비스 계정 키 파일의 내용(JSON 한 덩어리). 개인 키가 들어 있으니 서버 밖으로 나가면 안 된다. 로그·응답에 넣지 않는다.
+  // 값의 형식은 어댑터를 만들 때(IntegrationsModule) 검사해 잘못되면 시작을 거부한다.
+  @Expose()
+  @RequiredWhenReal('PUSH_ADAPTER')
+  FCM_SERVICE_ACCOUNT_JSON?: string;
 
   @Expose()
   @IsIn(['fake', 'real'])
