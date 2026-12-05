@@ -43,14 +43,15 @@ export class AccountDeletionService {
   // 상대가 수락·결제해 사유가 생겼으면 접수를 되돌리고 409로 답한다(작업은 그 뒤에 올리므로 정리는 시작되지 않았다).
   // 이 재확인 뒤에 생기는 사유는 작업 시작·정리 중·인증 계정 삭제 전의 확인이 받는다.
   // 이미 요청한 사용자가 다시 불러도(토큰이 거절되기 전의 틈) 새로 만들지 않고 작업만 다시 올린다.
+  // 로그인 거절 기억(DeletedUserGate)은 짧게만 남아, 되돌려진 접수가 다른 프로세스에서 사용자를 계속 잠그지 않는다.
   async request(userId: string): Promise<{ status: 'REQUESTED' }> {
     const findings = await this.collectBlockers(userId);
     if (findings.length > 0) this.refuse(userId, findings);
-    const { row, created } = await this.repository.request(
-      userId,
-      this.clock.now(),
-    );
-    if (created) {
+    const { row } = await this.repository.request(userId, this.clock.now());
+    // 새로 접수했든 같은 사용자의 다른 요청이 이미 접수해 두었든, 작업이 시작되기 전이면 이 접수는 아직 되돌려질 수 있다
+    // (먼저 접수한 요청이 재확인 중일 수 있다). 되돌려질 수 있는 접수는 이 요청도 직접 재확인한 뒤에야 로그인 거절을 켜고
+    // 작업을 올린다. 그렇지 않으면 먼저 접수한 요청이 되돌린 뒤에도 이 요청이 사용자를 탈퇴한 것으로 만들어 둔다.
+    if (row.status === 'REQUESTED' && row.attempts === 0) {
       const late = await this.collectBlockers(userId);
       if (late.length > 0) {
         const undone = await this.undoRequest(userId);

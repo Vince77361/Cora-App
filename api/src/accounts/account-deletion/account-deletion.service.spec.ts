@@ -45,7 +45,10 @@ class FakeAccountDeletionRepository {
     return Promise.resolve({ row: this.row, created: true });
   }
   cancelRequest(): Promise<boolean> {
-    const undo = this.row?.status === 'REQUESTED' && this.row.attempts === 0;
+    // 기록이 없는 것도 "되돌려졌다"다(동시에 온 다른 요청이 먼저 되돌렸다).
+    const undo =
+      this.row === null ||
+      (this.row.status === 'REQUESTED' && this.row.attempts === 0);
     if (undo) this.row = null;
     return Promise.resolve(undo);
   }
@@ -262,6 +265,39 @@ describe('AccountDeletionService', () => {
       expect(jobs.jobs).toHaveLength(0);
       expect(realtime.disconnected).toEqual([]);
       await expect(gate.isDeleted(USER)).resolves.toBe(false);
+    });
+
+    it('does not accept a duplicate request on its own while the first one can still be undone', async () => {
+      // 먼저 온 요청이 접수를 마치고 재확인 중이다(작업 전, 기록은 REQUESTED).
+      await repo.request(USER, new Date());
+      second.findings = held;
+      second.appearOnCall = 2;
+      const error = await service.request(USER).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(AppError);
+      expect(repo.row).toBeNull();
+      expect(jobs.jobs).toHaveLength(0);
+      expect(realtime.disconnected).toEqual([]);
+      await expect(gate.isDeleted(USER)).resolves.toBe(false);
+    });
+
+    it('still refuses a duplicate request whose twin already undid the record', async () => {
+      // 먼저 온 요청이 되돌린 뒤(기록 없음)에 온 요청은 새로 접수하고 스스로 재확인한다.
+      second.findings = held;
+      second.appearOnCall = 2;
+      await expect(service.request(USER)).rejects.toBeInstanceOf(AppError);
+      second.appearOnCall = 1;
+      await expect(service.request(USER)).rejects.toBeInstanceOf(AppError);
+      expect(repo.row).toBeNull();
+      expect(jobs.jobs).toHaveLength(0);
+    });
+
+    it('does not re-check a duplicate request once the job has started', async () => {
+      await service.request(USER);
+      await service.run(USER).catch(() => undefined);
+      const calls = second.blockerCalls;
+      await service.request(USER);
+      // 작업이 시작되어 되돌릴 수 없는 접수는 접수 전 확인 한 번만 한다.
+      expect(second.blockerCalls).toBe(calls + 1);
     });
 
     it('stops as BLOCKED and keeps the auth user when a blocker appears after cleanup but before the auth delete', async () => {

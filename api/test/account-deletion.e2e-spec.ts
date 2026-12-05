@@ -6,6 +6,7 @@ import { AccountDeletionService } from '../src/accounts/account-deletion/account
 import { CollaborationsDeletionParticipant } from '../src/collab/collaborations/collaborations-deletion.participant';
 import { DeletionParticipantRegistry } from '../src/core/account-deletion/deletion-participant.registry';
 import { DeletedUserGate } from '../src/core/auth/deleted-user.gate';
+import { DeletedUsersRepository } from '../src/core/auth/deleted-users.repository';
 import { Clock } from '../src/core/common/clock';
 import { AuthAdminPort } from '../src/core/integrations/auth-admin/auth-admin.port';
 import { FakeAuthAdminAdapter } from '../src/core/integrations/auth-admin/fake-auth-admin.adapter';
@@ -54,14 +55,12 @@ describe('account deletion', () => {
     prisma.accountDeletion.findUniqueOrThrow({ where: { userId } });
   const errorOf = (res: request.Response) => (res.body as ErrorBody).error;
 
-  // 탈퇴한 사용자는 프로세스 안에서 계속 거절된다(기억은 영구다). 시험끼리 섞이지 않게, 그리고 DB만으로도 거절하는지 보려고 비운다.
+  // 탈퇴한 사용자는 프로세스 안에서 계속 거절된다(기억은 짧은 시간만 남는다). 시험끼리 섞이지 않게, 그리고 DB만으로도 거절하는지 보려고 비운다.
   const forgetDeletedUsers = () => {
     const gate = app.get<DeletedUserGate>(DeletedUserGate) as unknown as {
-      deleted: Set<string>;
-      live: Map<string, number>;
+      known: Map<string, unknown>;
     };
-    gate.deleted.clear();
-    gate.live.clear();
+    gate.known.clear();
   };
 
   // 크리에이터 프로필이 있는 새 사용자.
@@ -359,6 +358,77 @@ describe('account deletion', () => {
     expect(await prisma.accountDeletion.count()).toBe(0);
     expect(jobs.pending()).toHaveLength(0);
     await request(server).get('/me').set(ME).expect(200);
+  });
+
+  it('does not leave the user locked out when another process read the deletion before the request was undone', async () => {
+    await settledStoreCollaboration(app, prisma, { stage: 'COUNTING' });
+    const collaborations = app.get(CollaborationsDeletionParticipant);
+    const original = collaborations.blockers.bind(collaborations);
+    // 다른 서버 프로세스의 게이트: 이 앱의 메모리를 공유하지 않고 DB만 읽는다.
+    const otherProcess = new DeletedUserGate(
+      app.get(DeletedUsersRepository),
+      clock,
+    );
+    const inTheGap: boolean[] = [];
+    jest
+      .spyOn(collaborations, 'blockers')
+      .mockResolvedValueOnce([])
+      .mockImplementationOnce(async (id) => {
+        // 접수는 커밋됐고 아직 되돌려지지 않은 틈이다: 같은 사용자의 다른 요청과 다른 프로세스가 DB에서 탈퇴를 읽는다.
+        // 이 요청이 지나며 기억된 "탈퇴하지 않음"이 만료된 뒤라 게이트가 DB를 읽는다.
+        clock.advance(6_000);
+        await request(server).get('/me').set(ME).expect(401);
+        inTheGap.push(await otherProcess.isDeleted(USER_A));
+        return original(id);
+      });
+
+    await withdraw(ME).expect(409);
+
+    expect(inTheGap).toEqual([true]);
+    // 되돌린 프로세스는 바로 다시 받아들이고, 다른 프로세스는 짧은 기억이 지나면 받아들인다(재시작이 필요 없다).
+    await request(server).get('/me').set(ME).expect(200);
+    clock.advance(6_000);
+    await expect(otherProcess.isDeleted(USER_A)).resolves.toBe(false);
+  });
+
+  it('refuses both of two simultaneous requests and leaves the user usable when a blocker appears', async () => {
+    await settledStoreCollaboration(app, prisma, { stage: 'COUNTING' });
+    const collaborations = app.get(CollaborationsDeletionParticipant);
+    const original = collaborations.blockers.bind(collaborations);
+    // 두 요청이 모두 접수 전 확인을 마친 뒤에야 둘 다 다음으로 간다(둘 다 비어 있는 답을 받는다).
+    let arrived = 0;
+    let open: () => void = () => undefined;
+    const barrier = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    jest.spyOn(collaborations, 'blockers').mockImplementation(async (id) => {
+      if (arrived < 2) {
+        arrived += 1;
+        if (arrived === 2) open();
+        await barrier;
+        return [];
+      }
+      return original(id);
+    });
+
+    const [first, second] = await Promise.all([withdraw(ME), withdraw(ME)]);
+
+    expect([first.status, second.status]).toEqual([409, 409]);
+    expect(
+      (await prisma.user.findUniqueOrThrow({ where: { id: USER_A } }))
+        .deletedAt,
+    ).toBeNull();
+    expect(await prisma.accountDeletion.count()).toBe(0);
+    expect(jobs.pending()).toHaveLength(0);
+    await runJobs();
+    expect(authAdmin.deleted).toEqual([]);
+    await request(server).get('/me').set(ME).expect(200);
+    expect(
+      await new DeletedUserGate(
+        app.get(DeletedUsersRepository),
+        clock,
+      ).isDeleted(USER_A),
+    ).toBe(false);
   });
 
   it('stops as BLOCKED and leaves the offer and room alone when the offer cleanup meets a paid collaboration', async () => {
