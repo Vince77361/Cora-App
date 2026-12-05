@@ -294,7 +294,8 @@ describe('SnsConnectionsRepository', () => {
             accessTokenEnc: 'old-a',
             refreshTokenEnc: 'old-r',
           },
-          data: next,
+          // 갱신에 성공한 쪽이 이기므로, 진 쪽이 그사이 찍은 재연결 필요 표시도 함께 푼다.
+          data: { ...next, status: 'ACTIVE', lastErrorCode: null },
         },
       });
     });
@@ -307,6 +308,43 @@ describe('SnsConnectionsRepository', () => {
         { accessTokenEnc: 'old-a', refreshTokenEnc: null },
         { ...next, refreshTokenEnc: null },
       );
+      expect(ok).toBe(false);
+      expect(
+        (delegate.calls[0].args.where as Record<string, unknown>)
+          .refreshTokenEnc,
+      ).toBeNull();
+    });
+  });
+
+  describe('markNeedsReconnectIfUnchanged', () => {
+    it('marks only an ACTIVE row whose tokens still equal what was read, and reports one row as success', async () => {
+      const { repo, delegate } = setup();
+      const ok = await repo.markNeedsReconnectIfUnchanged('c-1', {
+        accessTokenEnc: 'old-a',
+        refreshTokenEnc: 'old-r',
+      });
+      expect(ok).toBe(true);
+      expect(delegate.calls[0]).toEqual({
+        method: 'updateMany',
+        args: {
+          where: {
+            id: 'c-1',
+            accessTokenEnc: 'old-a',
+            refreshTokenEnc: 'old-r',
+            status: 'ACTIVE',
+          },
+          data: { status: 'NEEDS_RECONNECT', lastErrorCode: 'TOKEN_EXPIRED' },
+        },
+      });
+    });
+
+    it('matches a missing refresh token with null and reports zero rows as nothing marked', async () => {
+      const { repo, delegate } = setup();
+      delegate.updateManyCount = 0;
+      const ok = await repo.markNeedsReconnectIfUnchanged('c-1', {
+        accessTokenEnc: 'old-a',
+        refreshTokenEnc: null,
+      });
       expect(ok).toBe(false);
       expect(
         (delegate.calls[0].args.where as Record<string, unknown>)

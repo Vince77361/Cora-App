@@ -28,7 +28,7 @@ export interface StoredSnsConnection {
 }
 
 // 손으로 쓴 연결 저장소(메모리). Prisma 저장소와 같은 규칙을 따른다:
-// 살아 있는 행 = 지워지지 않고 REVOKED가 아닌 행, 계정은 살아 있는 행끼리만 유일, saveRefreshed는 기대값이 같을 때만 저장.
+// 살아 있는 행 = 지워지지 않고 REVOKED가 아닌 행, 계정은 살아 있는 행끼리만 유일, saveRefreshed·markNeedsReconnectIfUnchanged는 기대값이 같을 때만 쓴다.
 export class FakeSnsConnectionsStore implements SnsConnectionsStore {
   rows: StoredSnsConnection[] = [];
   deletionRequests: Array<{
@@ -221,7 +221,31 @@ export class FakeSnsConnectionsStore implements SnsConnectionsStore {
     ) {
       return Promise.resolve(false);
     }
-    Object.assign(r, next);
+    // 저장소와 같게 상태도 ACTIVE로 되돌린다(진 쪽이 먼저 찍은 NEEDS_RECONNECT를 이긴 쪽이 푼다).
+    Object.assign(r, next, { status: 'ACTIVE', lastErrorCode: null });
+    return Promise.resolve(true);
+  }
+
+  markNeedsReconnectIfUnchanged(
+    id: string,
+    expected: {
+      accessTokenEnc: string | null;
+      refreshTokenEnc: string | null;
+    },
+  ): Promise<boolean> {
+    const r = this.rows.find((x) => x.id === id);
+    if (
+      !r ||
+      r.status !== 'ACTIVE' ||
+      r.accessTokenEnc !== expected.accessTokenEnc ||
+      r.refreshTokenEnc !== expected.refreshTokenEnc
+    ) {
+      return Promise.resolve(false);
+    }
+    Object.assign(r, {
+      status: 'NEEDS_RECONNECT',
+      lastErrorCode: 'TOKEN_EXPIRED',
+    });
     return Promise.resolve(true);
   }
 

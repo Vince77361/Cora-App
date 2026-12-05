@@ -228,7 +228,7 @@ core/integrations/platform-metrics/
 
 ## 12. 구현 결과 (2026-12-05 기록)
 
-**커밋(`main`, 시간순):** 1fa4da6(T1: 마이그레이션 `20261205090000_sns_connection_management`, 새 형식 두 값, 부분 유일 인덱스 두 개, `pieceKindFor`·알림 형식 이름), cba7fe4(T2: 게이트 함수·`platformOfFormat`·새 형식 링크 판정·`parseMetaSignedRequest`·`UNAVAILABLE`·같은 키 거부·barrel), 29e8645(T3: 저장소 확장·`SnsConnectionsService`·`SnsCallbackPort`와 가짜), 87ce677(T4: 읽기 전 `ensureFresh`·읽기 기록·게이트·하루 갱신 작업), 4ff2403(T4 검토 수정: 토큰 거절이 이어지면 `NEEDS_RECONNECT`), dca6da5(T5: 연결·해제 API, 해제·삭제 콜백, 생성 클라이언트), 071504e(T6: 오퍼·제출·정산 연결, 틱톡 끝까지 e2e), cb62fd9(T6 판단 반영: 평소 조회수 제외를 틱톡·스레드로 좁힘). 작업 6개가 이 설계 7장의 T1~T6을 따랐고, 마지막 문서 작업(이 장)이 계획의 T7이다. T6 검토가 수정 커밋을 더하면 최종 보고서에 적는다.
+**커밋(`main`, 시간순):** 1fa4da6(T1: 마이그레이션 `20261205090000_sns_connection_management`, 새 형식 두 값, 부분 유일 인덱스 두 개, `pieceKindFor`·알림 형식 이름), cba7fe4(T2: 게이트 함수·`platformOfFormat`·새 형식 링크 판정·`parseMetaSignedRequest`·`UNAVAILABLE`·같은 키 거부·barrel), 29e8645(T3: 저장소 확장·`SnsConnectionsService`·`SnsCallbackPort`와 가짜), 87ce677(T4: 읽기 전 `ensureFresh`·읽기 기록·게이트·하루 갱신 작업), 4ff2403(T4 검토 수정: 토큰 거절이 이어지면 `NEEDS_RECONNECT`), dca6da5(T5: 연결·해제 API, 해제·삭제 콜백, 생성 클라이언트), 071504e(T6: 오퍼·제출·정산 연결, 틱톡 끝까지 e2e), cb62fd9(T6 판단 반영: 평소 조회수 제외를 틱톡·스레드로 좁힘). 작업 6개가 이 설계 7장의 T1~T6을 따랐고, 마지막 문서 작업(이 장)이 계획의 T7이다. T6 검토는 수정 없이 끝났고, 최종 검토가 갱신 경쟁(I1)을 고치는 수정 커밋 하나를 더했다(아래 달라진 점의 마지막 항목).
 
 **시험(커밋 시점 확인):** 단위 `yarn jest`(api/) 2750 통과(T6 수정 뒤). db-spec `sns-metrics` 29 통과(`cora_test`). e2e: `sns-connections` 14, `sns-tiktok-flow` 9(새), `sns-metrics` 7, `offers` 190, `proposals` 39, `settlements` 90, `bids` 36, `stores` 75, 인스타그램·`hardening`·`openapi-retired` 통과. 앱 `flutter analyze` 이상 없음, `flutter test` 전부 통과. 공개 API는 더하기만(`ContentFormat` 값 2개, 연결 API 4개, `requiredConnection`, `UNAVAILABLE`).
 
@@ -247,6 +247,7 @@ core/integrations/platform-metrics/
 - 게이트 환경값은 앱을 만들기 전에 설정해야 한다. `ConfigModule.forRoot({ validate: loadEnv })`가 `AppModule`을 불러오는 순간 값을 굳혀서, e2e는 `create-test-app`을 불러오기 전에 `SNS_PLATFORMS_ENABLED`를 설정한다. 이 머신에서는 새 e2e 파일을 찾지 못하는 watchman 문제로 `--no-watchman`이 필요했다.
 - 게이트가 닫힌 플랫폼의 제출은 e2e로 시험하지 못했다(앱을 하나 더 띄우면 `FakeClock` 클래스가 달라 시간을 맞출 수 없다). 단위 시험 `skips the ownership check while the platform is closed`가 덮는다. `ratelimited` 503 e2e는 가짜 지표 어댑터의 `verifyOwnership`이 그 시나리오를 읽지 않아 `PlatformMetricsPort`를 spy해서 만들었다.
 - 사장님이 크리에이터 제안을 수락할 때 틱톡·스레드 연결이 없으면 크리에이터용 문구("틱톡 계정을 연결하면 수락할 수 있어요.")가 그대로 나간다(인스타그램만 쪽별 문구). 쪽별 문구는 4단계 캔버스에서 정한다.
+- 토큰 갱신 경쟁(최종 검토 I1): 틱톡은 갱신하면 옛 refresh token이 즉시 무효라, 진 쪽이 이긴 쪽의 저장 전에 `NEEDS_RECONNECT`를 찍으면 새 토큰을 가진 멀쩡한 연결이 그 상태에 갇힐 수 있었다. 그래서 `saveRefreshed`가 상태를 `ACTIVE`로 되돌리고, 재연결 표시(`markNeedsReconnectIfUnchanged`)는 읽어 둔 토큰이 그대로인 `ACTIVE` 행에만 한다. 읽기의 `markNeedsReconnect`는 호출한 쪽이 읽은 봉한 토큰을 함께 넘긴다.
 - 앱: `lib/`는 `api_error.dart`에 상수 한 줄(`unavailable`)만 바꿨다. `gen-api`로 필수 필드가 된 `requiredConnection`을 넘기도록 앱 시험 4개 파일을 한 줄씩 고쳤다.
 
 **하지 않은 것(설계 8장 그대로):** 앱 화면, 실제 어댑터, 인스타그램의 새 길 전환·재사용 금지 확대·콜백, 재연결 푸시, OAuth state nonce 일회용 기록, 네이버 블로그 캡처.

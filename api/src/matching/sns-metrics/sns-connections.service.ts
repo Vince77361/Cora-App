@@ -379,9 +379,14 @@ export class SnsConnectionsService {
 
   // 강제 갱신 뒤에도 플랫폼이 토큰을 거절하면 사용자가 다시 연결해야 한다(설계 Ruling 14). 상태를 바꿔 두면 다음 읽기와
   // 제출이 "다시 연결"으로 바로 안내된다. 기록이 실패해도 호출한 쪽의 결과는 그대로라 삼키고 종류만 남긴다.
-  async markNeedsReconnect(id: string): Promise<void> {
+  // 거절된 토큰으로 읽어 둔 봉한 값(expected)이 저장소에 그대로일 때만 표시한다: 그사이 다른 작업이 갱신했거나
+  // 크리에이터가 재연결했으면 멀쩡한 연결이라 덮지 않는다.
+  async markNeedsReconnect(
+    id: string,
+    expected: { accessTokenEnc: string | null; refreshTokenEnc: string | null },
+  ): Promise<void> {
     try {
-      await this.store.markStatus(id, 'NEEDS_RECONNECT', 'TOKEN_EXPIRED');
+      await this.store.markNeedsReconnectIfUnchanged(id, expected);
     } catch (error) {
       this.logger.warn(
         `재연결 표시에 실패했어요. connection=${id} kind=${kindOf(error)}`,
@@ -402,8 +407,8 @@ export class SnsConnectionsService {
     const { externalAccountId } = verified;
 
     if (kind === 'DATA_DELETION') {
-      // 살아 있는 연결만이 아니라 먼저 해제된 행(다른 크리에이터 것 포함)까지 지운다. 남기면 COMPLETED라 답하고도
-      // 계정 아이디와 핸들이 DB에 남는다(설계 Ruling 17).
+      // 살아 있는 연결만이 아니라 먼저 해제된 행(다른 크리에이터 것 포함)까지 지운 것으로 표시한다(soft delete).
+      // 빠뜨리면 COMPLETED라 답하고도 그 행이 지워지지 않은 채 남는다. 토큰은 비우고 handle은 남긴다(설계 Ruling 17, Q6 (가)).
       await this.store.softDeleteAllForAccount(
         platform,
         externalAccountId,
@@ -465,11 +470,18 @@ export class SnsConnectionsService {
       ) {
         return 'OK';
       }
-      await this.store.markStatus(
+      // 다시 읽은 뒤 표시하기 전에 이긴 쪽이 저장했거나 크리에이터가 재연결할 수 있어, 읽은 토큰이 그대로일 때만 표시한다.
+      // (이긴 쪽의 저장이 이 표시보다 늦으면 saveRefreshed가 ACTIVE로 되돌린다.)
+      const marked = await this.store.markNeedsReconnectIfUnchanged(
         connection.id,
-        'NEEDS_RECONNECT',
-        'TOKEN_EXPIRED',
+        {
+          accessTokenEnc: connection.accessTokenEnc,
+          refreshTokenEnc: connection.refreshTokenEnc,
+        },
       );
+      if (!marked) {
+        return (await this.isStillActive(connection.id)) ? 'OK' : 'RECONNECT';
+      }
       this.logger.warn(
         `갱신이 거절돼 재연결이 필요해요. platform=${connection.platform} kind=TOKEN_EXPIRED`,
       );

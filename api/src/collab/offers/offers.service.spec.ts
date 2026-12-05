@@ -949,7 +949,7 @@ describe('OffersService', () => {
       expect(declined.requiredConnection).toBeNull();
     });
 
-    it('does not require a Threads connection for the Instagram offer flow', async () => {
+    it('shows no required connection on the card of an Instagram offer', async () => {
       const [card] = await service.listReceived(CREATOR);
       expect(card.requiredConnection).toBeNull();
     });

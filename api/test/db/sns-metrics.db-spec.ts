@@ -236,6 +236,84 @@ describe('sns_connections', () => {
       ).toBeNull();
     });
 
+    it('saveRefreshed brings a NEEDS_RECONNECT row back to ACTIVE when the expected tokens still match', async () => {
+      const saved = await repo.upsert(A, 'TIKTOK', data());
+      // 진 쪽이 이긴 쪽의 저장보다 먼저 재연결 필요로 찍은 상태.
+      await repo.markStatus(saved!.id, 'NEEDS_RECONNECT', 'TOKEN_EXPIRED');
+      const next = {
+        accessTokenEnc: 'sealed-access-2',
+        refreshTokenEnc: 'sealed-refresh-2',
+        accessExpiresAt: new Date('2026-11-25T05:00:00.000Z'),
+        refreshExpiresAt: new Date('2027-11-24T05:00:00.000Z'),
+      };
+      // 기대 토큰이 다르면(그사이 다른 작업이 바꿨다면) 되살리지 않는다.
+      expect(
+        await repo.saveRefreshed(
+          saved!.id,
+          { accessTokenEnc: 'other', refreshTokenEnc: 'sealed-refresh' },
+          next,
+        ),
+      ).toBe(false);
+      expect(
+        (
+          await prisma.snsConnection.findUniqueOrThrow({
+            where: { id: saved!.id },
+          })
+        ).status,
+      ).toBe('NEEDS_RECONNECT');
+
+      expect(
+        await repo.saveRefreshed(
+          saved!.id,
+          {
+            accessTokenEnc: 'sealed-access',
+            refreshTokenEnc: 'sealed-refresh',
+          },
+          next,
+        ),
+      ).toBe(true);
+      expect(
+        await prisma.snsConnection.findUniqueOrThrow({
+          where: { id: saved!.id },
+        }),
+      ).toMatchObject({
+        status: 'ACTIVE',
+        lastErrorCode: null,
+        accessTokenEnc: 'sealed-access-2',
+        refreshTokenEnc: 'sealed-refresh-2',
+      });
+    });
+
+    it('markNeedsReconnectIfUnchanged marks only an ACTIVE row whose tokens still match', async () => {
+      const saved = await repo.upsert(A, 'TIKTOK', data());
+      const same = {
+        accessTokenEnc: 'sealed-access',
+        refreshTokenEnc: 'sealed-refresh',
+      };
+      expect(
+        await repo.markNeedsReconnectIfUnchanged(saved!.id, {
+          ...same,
+          accessTokenEnc: 'changed',
+        }),
+      ).toBe(false);
+      expect(await repo.findActive(A, 'TIKTOK')).not.toBeNull();
+      expect(await repo.markNeedsReconnectIfUnchanged(saved!.id, same)).toBe(
+        true,
+      );
+      expect(
+        await prisma.snsConnection.findUniqueOrThrow({
+          where: { id: saved!.id },
+        }),
+      ).toMatchObject({
+        status: 'NEEDS_RECONNECT',
+        lastErrorCode: 'TOKEN_EXPIRED',
+      });
+      // 이미 표시된 행은 다시 건드리지 않는다.
+      expect(await repo.markNeedsReconnectIfUnchanged(saved!.id, same)).toBe(
+        false,
+      );
+    });
+
     it('records the time of the last read from the argument', async () => {
       const saved = await repo.upsert(A, 'TIKTOK', data());
       await repo.recordRead(saved!.id, NOW);

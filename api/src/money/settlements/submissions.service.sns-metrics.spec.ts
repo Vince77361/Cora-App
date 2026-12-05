@@ -349,6 +349,19 @@ describe('SubmissionsService.submit records the post and picks the ownership pat
     expect(error.message).toBe('이미 다른 협업에 쓰인 게시물이에요.');
   });
 
+  it('does not read a unique violation on some other post_key constraint as the reuse conflict', async () => {
+    const { service, state } = build('STORE_OFFER', 'TIKTOK_VIDEO');
+    state.advanceError = new Prisma.PrismaClientKnownRequestError('unique', {
+      code: 'P2002',
+      clientVersion: 'test',
+      meta: { target: ['creator_id', 'post_key'] },
+    });
+
+    await expect(service.submit(CREATOR, COLLAB, TIKTOK_URL)).rejects.toBe(
+      state.advanceError,
+    );
+  });
+
   it('does not turn an unrelated unique violation into the reuse conflict', async () => {
     const { service, state } = build('STORE_OFFER', 'TIKTOK_VIDEO');
     state.advanceError = new Prisma.PrismaClientKnownRequestError('unique', {

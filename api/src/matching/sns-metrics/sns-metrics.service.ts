@@ -115,7 +115,11 @@ export class SnsMetricsService {
       }
       result = await this.checkOwnership(again, apiRef);
       if (result === 'TOKEN_REJECTED') {
-        await this.connectionsService.markNeedsReconnect(live.id);
+        // 거절된 토큰은 again이 가졌던 값이다. 그대로일 때만 표시한다.
+        await this.connectionsService.markNeedsReconnect(again.id, {
+          accessTokenEnc: again.accessTokenEnc,
+          refreshTokenEnc: again.refreshTokenEnc,
+        });
         return this.denied(apiRef, 'TOKEN_EXPIRED', 'needs-reconnect');
       }
     }
@@ -213,13 +217,30 @@ export class SnsMetricsService {
       attempt = await this.attempt(collaboration, apiRef, current, ctx);
       if (attempt !== 'GIVE_UP' && isTokenExpired(attempt)) {
         // 갱신한 토큰도 거절이면 사용자가 다시 연결해야 한다(설계 Ruling 14). 결과는 그대로 TOKEN_EXPIRED다.
-        await this.connectionsService.markNeedsReconnect(id);
+        await this.markRejected(collaboration.creatorId, apiRef, current);
       }
     }
     // 마지막 시도에서 던지면 그날 스냅샷이 비어 정산이 멈춘다. 못 읽은 날로 돌려주되, 연결의 오류 기록은
     // 갱신 쪽이 이미 더 구체적인 종류로 남겼으므로 덮어쓰지 않는다(연결 id를 비운다).
     if (attempt === 'GIVE_UP') return none('NO_VALUE', null);
     return { outcome: attempt, connectionId: id };
+  }
+
+  // 읽기 경로의 연결 줄(findActive)에는 갱신 토큰이 없어, 표시 직전에 같은 연결을 다시 읽어 봉한 토큰 쌍을 얻는다.
+  // 거절된 access token이 이미 바뀌었으면(그사이 갱신·재연결) 멀쩡한 연결이라 표시하지 않는다.
+  private async markRejected(
+    creatorId: string,
+    apiRef: ApiRef,
+    rejected: OpenableConnection,
+  ): Promise<void> {
+    const live = await this.connections.findLive(creatorId, apiRef.platform);
+    if (live === null || live.accessTokenEnc !== rejected.accessTokenEnc) {
+      return;
+    }
+    await this.connectionsService.markNeedsReconnect(live.id, {
+      accessTokenEnc: live.accessTokenEnc,
+      refreshTokenEnc: live.refreshTokenEnc,
+    });
   }
 
   // 갱신. 일시 오류(SnsReadFailedError)는 마지막 시도면 못 읽은 날로, 아니면 던져 큐가 다시 시도하게 한다.

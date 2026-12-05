@@ -266,6 +266,8 @@ export class SnsConnectionsRepository extends SnsConnectionsReader {
   // 읽은 토큰 값이 그대로일 때만 새 토큰을 저장한다. 다른 작업이 먼저 갱신했으면 0행이라 false다
   // (플랫폼 호출을 DB 트랜잭션 안에 두지 않으려고 잠금 대신 쓰는 조건부 저장; 설계 Ruling 13).
   // 값이 null일 때 Prisma의 `null` 비교는 IS NULL로 나가므로 IS NOT DISTINCT FROM과 같다.
+  // 상태도 ACTIVE로 되돌린다: 같은 연결을 동시에 갱신한 진 쪽이 이긴 쪽의 저장 전에 NEEDS_RECONNECT를 찍었을 수 있고,
+  // 이긴 쪽의 새 토큰은 멀쩡하기 때문이다. 해제·삭제·재연결로 토큰이 바뀐 행은 조건에 걸려 0행이라 되살리지 않는다.
   async saveRefreshed(
     id: string,
     expected: {
@@ -285,7 +287,30 @@ export class SnsConnectionsRepository extends SnsConnectionsReader {
         refreshTokenEnc: next.refreshTokenEnc,
         accessExpiresAt: next.accessExpiresAt,
         refreshExpiresAt: next.refreshExpiresAt,
+        status: 'ACTIVE',
+        lastErrorCode: null,
       },
+    });
+    return result.count === 1;
+  }
+
+  // 읽어 둔 토큰이 그대로인 ACTIVE 행만 재연결 필요로 바꾼다. 그사이 다른 작업이 갱신했거나 크리에이터가 재연결해
+  // 토큰이 바뀌었으면 0행이라 false다(멀쩡한 연결을 덮지 않는다).
+  async markNeedsReconnectIfUnchanged(
+    id: string,
+    expected: {
+      accessTokenEnc: string | null;
+      refreshTokenEnc: string | null;
+    },
+  ): Promise<boolean> {
+    const result = await this.prisma.snsConnection.updateMany({
+      where: {
+        id,
+        accessTokenEnc: expected.accessTokenEnc,
+        refreshTokenEnc: expected.refreshTokenEnc,
+        status: 'ACTIVE',
+      },
+      data: { status: 'NEEDS_RECONNECT', lastErrorCode: 'TOKEN_EXPIRED' },
     });
     return result.count === 1;
   }
@@ -373,6 +398,7 @@ export type SnsConnectionsStore = Pick<
   | 'saveRefreshed'
   | 'findDueForRefresh'
   | 'markStatus'
+  | 'markNeedsReconnectIfUnchanged'
   | 'recordRead'
   | 'recordError'
   | 'createDeletionRequest'

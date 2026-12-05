@@ -513,12 +513,16 @@ export function isPostKeyTaken(error: unknown): boolean {
     return false;
   }
   const target = error.meta?.target;
-  const text = Array.isArray(target)
-    ? target.join(',')
-    : typeof target === 'string'
-      ? target
-      : '';
+  // 느슨한 부분 문자열 비교는 나중에 post_key가 든 다른 제약이 생기면 그것까지 "이미 쓰인 게시물"로 읽는다.
+  // 열 이름 쌍이 정확히 (platform, post_key)이거나 인덱스 이름이 든 문자열일 때만 맞다고 본다.
+  if (Array.isArray(target)) {
+    return (
+      target.length === 2 &&
+      target.includes('platform') &&
+      target.includes('post_key')
+    );
+  }
   return (
-    text.includes('collaborations_sns_post_key') || text.includes('post_key')
+    typeof target === 'string' && target.includes('collaborations_sns_post_key')
   );
 }

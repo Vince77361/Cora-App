@@ -56,6 +56,9 @@ class SpyConnect extends FakeSnsConnectAdapter {
   revokes: Array<{ platform: string; token: SnsTokenSet }> = [];
   refreshHook: (() => void) | null = null;
   refreshError: unknown = null;
+  // 다음 refresh 호출 하나를 이 약속이 풀릴 때까지 붙잡아 둔다(이긴 쪽의 저장이 늦는 경쟁을 만든다).
+  // 오류는 붙잡기 전에 정해져, 이후에 바꾼 refreshError는 붙잡힌 호출에 닿지 않는다.
+  refreshGate: Promise<void> | null = null;
   revokeError: unknown = null;
 
   override beginConnect(
@@ -76,13 +79,17 @@ class SpyConnect extends FakeSnsConnectAdapter {
     return super.completeConnect(platform, creatorId, params);
   }
 
-  override refresh(platform: ApiMetricPlatform, token: SnsTokenSet) {
+  override async refresh(platform: ApiMetricPlatform, token: SnsTokenSet) {
     this.refreshes.push({ platform, token });
     this.refreshHook?.();
-    if (this.refreshError !== null) {
+    const error = this.refreshError;
+    const gate = this.refreshGate;
+    this.refreshGate = null;
+    if (gate !== null) await gate;
+    if (error !== null) {
       // 일부러 Error가 아닌 값도 던진다(누출 시험).
-      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
-      return Promise.reject(this.refreshError);
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      throw error;
     }
     return super.refresh(platform, token);
   }
@@ -196,6 +203,9 @@ function seedTokens(
     ...row,
   });
 }
+
+// 거절된 토큰으로 읽어 둔 봉한 값(재연결 표시는 이 값이 그대로일 때만 한다).
+const SEALED = { accessTokenEnc: 'sealed-a', refreshTokenEnc: 'sealed-r' };
 
 const signed = { 'x-fake-sns-signature': 'fake-signed' };
 function callbackBody(externalAccountId: string) {
@@ -855,6 +865,76 @@ describe('SnsConnectionsService', () => {
       expect(ctx.connect.refreshes).toHaveLength(0);
     });
 
+    it('restores ACTIVE when the race winner saves after the loser marked NEEDS_RECONNECT', async () => {
+      const ctx = setup();
+      const row = seedTokens(
+        ctx,
+        {
+          creatorId: A,
+          platform: 'TIKTOK',
+          accessExpiresAt: new Date(NOW.getTime() + HOUR),
+        },
+        { access: 'acc', refresh: 'ref' },
+      );
+      // 이긴 쪽은 플랫폼이 새 토큰을 준 뒤 DB에 저장하기 직전에 멈춰 있다.
+      let release: () => void = () => undefined;
+      ctx.connect.refreshGate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const winner = ctx.service.ensureFresh(row.id);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(ctx.connect.refreshes).toHaveLength(1);
+      // 진 쪽은 같은 옛 토큰으로 불러 만료 오류를 받는다. 저장된 토큰이 그대로라 재연결 필요로 찍는다.
+      ctx.connect.refreshError = new SnsTokenExpiredError();
+      await expect(ctx.service.ensureFresh(row.id)).resolves.toBe('RECONNECT');
+      expect(ctx.store.get(row.id).status).toBe('NEEDS_RECONNECT');
+
+      release();
+      await expect(winner).resolves.toBe('OK');
+      const saved = ctx.store.get(row.id);
+      expect(saved.status).toBe('ACTIVE');
+      expect(saved.lastErrorCode).toBeNull();
+      expect(ctx.box.open(saved.accessTokenEnc as string)).not.toBe('acc');
+      expect(ctx.box.open(saved.refreshTokenEnc as string)).not.toBe('ref');
+    });
+
+    it('does not mark NEEDS_RECONNECT when the creator reconnected while a refresh was failing', async () => {
+      const ctx = setup();
+      const row = seedTokens(
+        ctx,
+        {
+          creatorId: A,
+          platform: 'TIKTOK',
+          accessExpiresAt: new Date(NOW.getTime() + HOUR),
+        },
+        { access: 'acc', refresh: 'ref' },
+      );
+      ctx.connect.refreshError = new SnsTokenExpiredError();
+      // 다시 읽은 직후, 표시하기 전에 크리에이터가 재연결해 같은 행이 새 토큰으로 ACTIVE가 된다.
+      const findLiveById = ctx.store.findLiveById.bind(ctx.store);
+      let reads = 0;
+      ctx.store.findLiveById = async (id: string) => {
+        const snapshot = await findLiveById(id);
+        reads += 1;
+        if (reads === 2) {
+          Object.assign(ctx.store.get(id), {
+            accessTokenEnc: ctx.box.seal('acc-reconnected'),
+            refreshTokenEnc: ctx.box.seal('ref-reconnected'),
+            status: 'ACTIVE',
+            lastErrorCode: null,
+          });
+        }
+        return snapshot;
+      };
+      await expect(ctx.service.ensureFresh(row.id)).resolves.toBe('OK');
+      const saved = ctx.store.get(row.id);
+      expect(saved.status).toBe('ACTIVE');
+      expect(saved.lastErrorCode).toBeNull();
+      expect(ctx.box.open(saved.accessTokenEnc as string)).toBe(
+        'acc-reconnected',
+      );
+    });
+
     it('keeps ACTIVE and records RATE_LIMITED when refresh is rate limited', async () => {
       const ctx = setup();
       const row = seedTokens(
@@ -1148,24 +1228,44 @@ describe('SnsConnectionsService', () => {
   describe('markNeedsReconnect', () => {
     it('marks the connection NEEDS_RECONNECT with the TOKEN_EXPIRED code', async () => {
       const ctx = setup();
-      const row = ctx.store.seed({ creatorId: A, platform: 'TIKTOK' });
-      await ctx.service.markNeedsReconnect(row.id);
+      const row = ctx.store.seed({
+        creatorId: A,
+        platform: 'TIKTOK',
+        ...SEALED,
+      });
+      await ctx.service.markNeedsReconnect(row.id, SEALED);
       expect(ctx.store.get(row.id)).toMatchObject({
         status: 'NEEDS_RECONNECT',
         lastErrorCode: 'TOKEN_EXPIRED',
       });
     });
 
+    it('leaves the connection alone when the stored tokens are no longer the ones that were rejected', async () => {
+      const ctx = setup();
+      const row = ctx.store.seed({
+        creatorId: A,
+        platform: 'TIKTOK',
+        accessTokenEnc: 'sealed-new-a',
+        refreshTokenEnc: 'sealed-new-r',
+      });
+      await ctx.service.markNeedsReconnect(row.id, SEALED);
+      expect(ctx.store.get(row.id)).toMatchObject({
+        status: 'ACTIVE',
+        lastErrorCode: null,
+      });
+    });
+
     it('swallows a write failure and logs only the kind', async () => {
       const store = new FakeSnsConnectionsStore();
-      store.markStatus = () => Promise.reject(new Error('db down'));
+      store.markNeedsReconnectIfUnchanged = () =>
+        Promise.reject(new Error('db down'));
       const ctx = setup({ store });
       const warn = jest
         .spyOn(Logger.prototype, 'warn')
         .mockImplementation(() => undefined);
       try {
         await expect(
-          ctx.service.markNeedsReconnect('x'),
+          ctx.service.markNeedsReconnect('x', SEALED),
         ).resolves.toBeUndefined();
         expect(warn).toHaveBeenCalledTimes(1);
         expect(String(warn.mock.calls[0][0])).not.toContain('db down');

@@ -115,8 +115,19 @@ class StubConnections {
     return Promise.resolve();
   }
   marked: string[] = [];
-  markNeedsReconnect(id: string) {
+  markedWith: Array<{
+    accessTokenEnc: string | null;
+    refreshTokenEnc: string | null;
+  }> = [];
+  markNeedsReconnect(
+    id: string,
+    expected: {
+      accessTokenEnc: string | null;
+      refreshTokenEnc: string | null;
+    },
+  ) {
     this.marked.push(id);
+    this.markedWith.push(expected);
     return Promise.resolve();
   }
 }
@@ -297,6 +308,10 @@ describe('SnsMetricsService.verifyOwned', () => {
       { id: row.id, force: true },
     ]);
     expect(stub.marked).toEqual([row.id]);
+    // 표시는 거절된 토큰의 봉한 값과 함께 가야 그사이 바뀐 연결을 덮지 않는다.
+    expect(stub.markedWith).toEqual([
+      { accessTokenEnc: row.accessTokenEnc, refreshTokenEnc: null },
+    ]);
   });
 
   // 수정 1회차에서 일부러 바꾼 시험: 갱신 뒤에도 만료인 연결은 "다시 연결"이다.
