@@ -223,3 +223,32 @@ core/integrations/platform-metrics/
 | B7 | 새 형식 링크 판정에서 `link-rules`가 `parseSnsPostUrl`을 부르나 | 부른다. `link-rules.ts`가 `platform-metrics` barrel에서 `parseSnsPostUrl`을 가져온다(순수 함수끼리, 0단계 설계가 "서버·앱이 같은 규칙"으로 만든 함수) |
 | B8 | 하루 1회 갱신 작업은 24시간짜리 틱톡 access를 못 잡는다 | 역할을 나눈다: **틱톡 access는 읽기·소유 확인 직전의 `ensureFresh`가 갱신**하고, 하루 작업은 인스타그램·스레드의 7일 기준과 **틱톡 refresh token이 30일 안에 만료되는 연결**(갱신하면 refresh token도 새로 온다)을 갱신한다 |
 | B9 | 갱신 토큰이 없는 플랫폼(스레드·인스타그램)의 조건부 저장 | `refresh_token_enc IS NOT DISTINCT FROM NULL`은 늘 참이라 access 비교만으로 판정된다. 시험에 이 경우를 따로 둔다 |
+
+---
+
+## 12. 구현 결과 (2026-12-05 기록)
+
+**커밋(`main`, 시간순):** 1fa4da6(T1: 마이그레이션 `20261205090000_sns_connection_management`, 새 형식 두 값, 부분 유일 인덱스 두 개, `pieceKindFor`·알림 형식 이름), cba7fe4(T2: 게이트 함수·`platformOfFormat`·새 형식 링크 판정·`parseMetaSignedRequest`·`UNAVAILABLE`·같은 키 거부·barrel), 29e8645(T3: 저장소 확장·`SnsConnectionsService`·`SnsCallbackPort`와 가짜), 87ce677(T4: 읽기 전 `ensureFresh`·읽기 기록·게이트·하루 갱신 작업), 4ff2403(T4 검토 수정: 토큰 거절이 이어지면 `NEEDS_RECONNECT`), dca6da5(T5: 연결·해제 API, 해제·삭제 콜백, 생성 클라이언트), 071504e(T6: 오퍼·제출·정산 연결, 틱톡 끝까지 e2e), cb62fd9(T6 판단 반영: 평소 조회수 제외를 틱톡·스레드로 좁힘). 작업 6개가 이 설계 7장의 T1~T6을 따랐고, 마지막 문서 작업(이 장)이 계획의 T7이다. T6 검토가 수정 커밋을 더하면 최종 보고서에 적는다.
+
+**시험(커밋 시점 확인):** 단위 `yarn jest`(api/) 2750 통과(T6 수정 뒤). db-spec `sns-metrics` 29 통과(`cora_test`). e2e: `sns-connections` 14, `sns-tiktok-flow` 9(새), `sns-metrics` 7, `offers` 190, `proposals` 39, `settlements` 90, `bids` 36, `stores` 75, 인스타그램·`hardening`·`openapi-retired` 통과. 앱 `flutter analyze` 이상 없음, `flutter test` 전부 통과. 공개 API는 더하기만(`ContentFormat` 값 2개, 연결 API 4개, `requiredConnection`, `UNAVAILABLE`).
+
+**계획과 달라진 점(하나씩):**
+- `verifyOwned`는 토큰 거절이 오면 강제 갱신 1회 + 재확인 1회를 하고, 그래도 거절이면 연결을 `NEEDS_RECONNECT`로 표시하고 `needs-reconnect`를 돌려준다(T4 검토 수정). 처음 구현은 `no-connection`이었고 B3(재연결 안내)와 맞지 않았다. 그 대가로 제출 때 플랫폼 호출이 한 번 더 간다.
+- 데이터 삭제 콜백(`DATA_DELETION`)은 같은 `(platform, externalAccountId)`의 미삭제 행을 이미 `REVOKED`인 것까지 모두 soft-delete한다(T3 → T5 이월). `DEAUTHORIZE` 콜백은 `REVOKED` 행을 지우지 않는다.
+- 평소 조회수 비교 제외는 계획 문구(`!== INSTAGRAM`)가 아니라 `viaSnsMetrics`(틱톡·스레드)로 좁혔다(T6, 조율 세션 판단). 쇼츠는 지금처럼 가게 인스타그램 평균과 비교한다. 쇼츠를 빼는 것이 맞는지는 소유자 확인거리다.
+- `complete`는 포트(`completeConnect`)가 던진 모든 오류를 400 "연결을 다시 시작해 주세요."로 바꾼다(코드가 1회용이라 재시작 안내가 맞고, 일시 오류 503 분리는 3단계 실제 어댑터에서). 로그에는 오류 종류만 남는다.
+- `begin`은 포트(`beginConnect`) 오류를 `INTERNAL` "SNS 연결 설정이 아직 끝나지 않았어요."로 감싼다(로그는 `platform`·`kind`만).
+- 플랫폼 쪽 해제로 `REVOKED`가 된 뒤에는 다른 계정으로 바꿔 연결하는 것을 허용한다(진행 중 협업이 있어도). 이미 연결이 끊겨 어느 계정이든 다시 연결해야 제출할 수 있고, 막으면 돈이 묶인 크리에이터가 제출을 못 한다. 대가: 교체 우회 경로가 남는다. 소유자 확인거리.
+- 콜백의 속도 제한 면제(`@SkipRateLimit`)는 서명이 막는 `POST` 두 곳에만 붙였다. 로그인 없는 `GET /sns/data-deletion/{code}`는 IP 제한을 그대로 두고, 확인 코드가 32자 hex가 아니면 DB를 보지 않고 404를 준다(결제 웹훅은 클래스 전체에 붙이는 것과 다르다).
+- 콜백 경로 `{platform}`은 새 파일 `sns-platform-path.pipe.ts`가 받는다: 소문자 `tiktok`·`threads`만 통과하고 `instagram`을 포함한 그 밖은 404(B4). 계획의 파일 목록에는 없었다.
+- `platformOfTerms`가 읽을 수 없는 조건 사본을 "그 플랫폼 협업 아님"으로 보면서 `kind=TERMS_UNREADABLE` warn 한 줄을 남긴다(T3 Minor M5).
+- `refreshDue`는 `findDueForRefresh`가 고른 연결을 `force: true`로 갱신한다(틱톡 refresh token 만료 임박 건은 access가 멀쩡해 기준을 다시 보면 건너뛰기 때문). 그래서 하루 작업이 틱톡 access가 2시간 안에 만료되는 연결도 함께 갱신한다.
+- 토큰 갱신이 실패한 상태에서 `recordError` 기록까지 실패해도 본래 판정은 유지한다. 읽기에서 `ensureFresh`가 던진 `SnsReadFailedError`가 마지막 시도가 아니면 던져 BullMQ 재시도를 태우고, 이때 구체적 오류 코드를 `NO_VALUE`로 덮지 않으려고 `recordError`를 하지 않는다.
+- 게이트 환경값은 앱을 만들기 전에 설정해야 한다. `ConfigModule.forRoot({ validate: loadEnv })`가 `AppModule`을 불러오는 순간 값을 굳혀서, e2e는 `create-test-app`을 불러오기 전에 `SNS_PLATFORMS_ENABLED`를 설정한다. 이 머신에서는 새 e2e 파일을 찾지 못하는 watchman 문제로 `--no-watchman`이 필요했다.
+- 게이트가 닫힌 플랫폼의 제출은 e2e로 시험하지 못했다(앱을 하나 더 띄우면 `FakeClock` 클래스가 달라 시간을 맞출 수 없다). 단위 시험 `skips the ownership check while the platform is closed`가 덮는다. `ratelimited` 503 e2e는 가짜 지표 어댑터의 `verifyOwnership`이 그 시나리오를 읽지 않아 `PlatformMetricsPort`를 spy해서 만들었다.
+- 사장님이 크리에이터 제안을 수락할 때 틱톡·스레드 연결이 없으면 크리에이터용 문구("틱톡 계정을 연결하면 수락할 수 있어요.")가 그대로 나간다(인스타그램만 쪽별 문구). 쪽별 문구는 4단계 캔버스에서 정한다.
+- 앱: `lib/`는 `api_error.dart`에 상수 한 줄(`unavailable`)만 바꿨다. `gen-api`로 필수 필드가 된 `requiredConnection`을 넘기도록 앱 시험 4개 파일을 한 줄씩 고쳤다.
+
+**하지 않은 것(설계 8장 그대로):** 앱 화면, 실제 어댑터, 인스타그램의 새 길 전환·재사용 금지 확대·콜백, 재연결 푸시, OAuth state nonce 일회용 기록, 네이버 블로그 캡처.
+
+**3단계·최종 보고서로 넘기는 것:** 인스타그램을 `sns_connections`로 옮길 때 콜백·재사용 금지·게이트를 함께 켠다. 운영에서는 `API_PUBLIC_BASE_URL`이 있어야 데이터 삭제 콜백의 상태 조회 주소가 Meta가 쓸 수 있는 절대 주소가 된다(없으면 `/sns/data-deletion/{code}` 상대 경로). 콜백이 중복 헤더의 첫 값만 쓰는 것, Meta form 본문(`signed_request`)을 e2e가 시험하지 않는 것은 3단계 실제 어댑터가 확인한다. 켠 플랫폼을 `SNS_PLATFORMS_ENABLED`에서 끄면 진행 중 협업이 3일 캡처 규칙으로 넘어간다는 점(B6)은 출시 전 확인 항목이다.
