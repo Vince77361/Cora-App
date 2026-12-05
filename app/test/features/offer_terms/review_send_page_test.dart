@@ -256,6 +256,32 @@ void main() {
     expect(find.text('잠시 문제가 생겼어요. 다시 시도해 주세요.'), findsNothing);
   });
 
+  testWidgets(
+    're-enables publishing and shows the failure message when sending throws an Error',
+    (tester) async {
+      final recorder = SendRecorder()..error = StateError('boom');
+      await pumpProposal(
+        tester,
+        start: ProposalStart.review,
+        target: _newOffer,
+        recorder: recorder,
+      );
+
+      await tester.tap(find.text('이 조건으로 보내기'));
+      await tester.pumpAndSettle();
+
+      // Error는 숨기지 않고 Flutter 오류로도 알린다(디버그에서 보이게).
+      expect(tester.takeException(), isStateError);
+      expect(find.text('잠시 문제가 생겼어요. 다시 시도해 주세요.'), findsOneWidget);
+
+      recorder.error = null;
+      await tester.tap(find.text('이 조건으로 보내기'));
+      await tester.pumpAndSettle();
+      expect(recorder.sent, hasLength(2));
+      expect(find.text('잠시 문제가 생겼어요. 다시 시도해 주세요.'), findsNothing);
+    },
+  );
+
   testWidgets('shows the server disclaimer under the review notice', (
     tester,
   ) async {

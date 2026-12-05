@@ -31,8 +31,12 @@ class SendRecorder {
   /// 설정하면 [fail]보다 먼저 이 예외를 던진다(보내는 쪽이 주는 실패 문구를 본다).
   Exception? failure;
 
+  /// 설정하면 예외가 아닌 `Error`(StateError 등)를 던진다. 예상 밖 결함이 화면을 멈추지 않는지 본다.
+  Error? error;
+
   Future<void> call(OfferTerms terms) async {
     sent.add(terms);
+    if (error != null) throw error!;
     if (failure != null) throw failure!;
     if (fail) throw const SendFailure();
   }

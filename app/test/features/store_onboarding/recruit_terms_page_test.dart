@@ -21,18 +21,24 @@ class _PublishingStores extends FakeStoreRepository {
   _PublishingStores({super.store});
 
   bool failPublish = false;
+
+  /// 설정하면 조건 저장 또는 공개가 예외가 아닌 `Error`를 던진다.
+  Error? termsError;
+  Error? publishError;
   StoreFailure publishFailure = const StoreFailure();
   final calls = <String>[];
 
   @override
   Future<MyStore> setDefaultTerms(OfferTerms terms) {
     calls.add('terms');
+    if (termsError != null) throw termsError!;
     return super.setDefaultTerms(terms);
   }
 
   @override
   Future<MyStore> publish() async {
     calls.add('publish');
+    if (publishError != null) throw publishError!;
     if (failPublish) throw publishFailure;
     return store = sampleStore(
       status: StoreStatus.published,
@@ -164,6 +170,35 @@ void main() {
     await _tapAndSettle(tester, '이 조건으로 공개하기');
     expect(currentPath(tester), AppRoutes.store);
   });
+
+  testWidgets(
+    're-enables publishing and shows the failure message when publishing throws an Error',
+    (tester) async {
+      final stores = await _openTerms(tester);
+      await _tapAndSettle(tester, '다음');
+      await _tapAndSettle(tester, '검토하고 보내기');
+
+      // 조건 저장(try 밖)과 공개 둘 다에서 Error가 나도 단추가 다시 눌려야 한다.
+      for (final fail in <void Function()>[
+        () => stores.termsError = StateError('terms'),
+        () => stores.publishError = StateError('publish'),
+      ]) {
+        fail();
+        await _tapAndSettle(tester, '이 조건으로 공개하기');
+
+        expect(tester.takeException(), isStateError);
+        expect(currentPath(tester), AppRoutes.storeOnboardingTerms);
+        expect(find.text('가게를 공개하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+        expect(find.text('이 조건으로 공개하기'), findsOneWidget);
+        stores
+          ..termsError = null
+          ..publishError = null;
+      }
+
+      await _tapAndSettle(tester, '이 조건으로 공개하기');
+      expect(currentPath(tester), AppRoutes.store);
+    },
+  );
 
   testWidgets('shows the taken message when publishing hits place taken', (
     tester,

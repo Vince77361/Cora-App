@@ -31,7 +31,7 @@ import '../widgets/usage_rights_sheet.dart';
 ///
 /// 모집 조건([RecruitTarget])이면 받는 사람이 `공개 모집`이고 버튼이 `이 조건으로 공개하기`다.
 /// 크리에이터가 내는 제안([CounterTarget])에는 이용료 문장이 없다(이용료는 가게가 낸다).
-/// [onSend]가 예외(`Exception`)를 던지면 이 화면에 머물며 [failureMessage]를 보인다.
+/// [onSend]가 던지면(`Exception`이든 `Error`든) 이 화면에 머물며 [failureMessage]를 보이고 단추를 다시 켠다.
 class ReviewSendPage extends ConsumerStatefulWidget {
   const ReviewSendPage({
     super.key,
@@ -104,18 +104,26 @@ class _ReviewSendPageState extends ConsumerState<ReviewSendPage> {
     });
     try {
       await widget.onSend(terms);
+    } on Exception catch (error) {
+      // 보내는 쪽이 실패 이유에 맞는 문구를 줬으면 그것을, 아니면 기본 문구를 보인다.
+      _failedMessage = error is ProposalSendFailure && error.message != null
+          ? error.message
+          : widget.failureMessage;
+    } catch (error, stack) {
+      // Exception이 아닌 Error(StateError 등)도 단추를 잠가 둔 채 무반응이 되면 안 된다. 같은 실패
+      // 문구를 보이되, 결함을 숨기지 않도록 Flutter 오류로도 알린다.
+      _failedMessage = widget.failureMessage;
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'review send page',
+          context: ErrorDescription('while sending the reviewed terms'),
+        ),
+      );
+    } finally {
       // 성공하면 보통 화면이 닫힌다. 그대로 남는 화면이면 다시 누를 수 있게 둔다.
       if (mounted) setState(() => _sending = false);
-    } on Exception catch (error) {
-      if (mounted) {
-        setState(() {
-          _sending = false;
-          // 보내는 쪽이 실패 이유에 맞는 문구를 줬으면 그것을, 아니면 기본 문구를 보인다.
-          _failedMessage = error is ProposalSendFailure && error.message != null
-              ? error.message
-              : widget.failureMessage;
-        });
-      }
     }
   }
 
