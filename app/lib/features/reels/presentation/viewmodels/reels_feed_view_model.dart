@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../reports/domain/reported_post_ids.dart';
 import '../../domain/reel_item.dart';
 import '../../domain/reels_repository.dart';
 
@@ -51,6 +52,12 @@ class ReelsFeedViewModel extends AsyncNotifier<ReelsFeedState> {
   Future<ReelsFeedState> build() async {
     _removed.clear();
     _generation = 0;
+    // 다른 화면(프로필 크게 보기)에서 신고한 칸도 바로 뺀다. 이 화면이 아래에 가려져 있어도 돌아왔을 때 이미 빠져 있다.
+    ref.listen(reportedPostIdsProvider, (previous, next) {
+      for (final id in next.difference(previous ?? const <String>{})) {
+        remove(id);
+      }
+    });
     final page = await _repo.fetch();
     return ReelsFeedState(
       items: _accept(const [], page.items, generation: 0),
@@ -147,6 +154,8 @@ class ReelsFeedViewModel extends AsyncNotifier<ReelsFeedState> {
     required int generation,
     bool avoidTail = false,
   }) {
+    // 이 실행에서 신고한 게시물은 서버가 같은 칸을 또 줘도(다른 화면의 신고가 아직 반영되지 않았을 때) 받지 않는다.
+    final reported = ref.read(reportedPostIdsProvider);
     final seen = {for (final item in existing) item.key};
     final known = {for (final item in existing) item.postId};
     final small = avoidTail && known.length <= _unreachedTail;
@@ -163,6 +172,7 @@ class ReelsFeedViewModel extends AsyncNotifier<ReelsFeedState> {
     for (final item in incoming) {
       final tagged = item.withEntryKey('$generation:${item.postId}');
       if (_removed.contains(item.postId) ||
+          reported.contains(item.postId) ||
           tail.contains(item.postId) ||
           !seen.add(tagged.key)) {
         continue;

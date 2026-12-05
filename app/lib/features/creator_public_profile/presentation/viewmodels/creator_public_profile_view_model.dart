@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../reports/domain/reported_post_ids.dart';
 import '../../domain/creator_public_profile.dart';
 import '../../domain/creator_public_profile_repository.dart';
 
@@ -30,10 +31,20 @@ class CreatorPublicProfileViewModel
 
   @override
   Future<CreatorPublicProfileState> build() async {
+    // 크게 보기에서 신고하면 신고 시트가 세션 목록에 남기고, 프로필과 크게 보기가 이 값을 같이 보고 그 게시물을 뺀다.
+    ref.listen(reportedPostIdsProvider, (previous, next) {
+      for (final id in next.difference(previous ?? const <String>{})) {
+        removePost(id);
+      }
+    });
     try {
-      final profile = await ref
+      var profile = await ref
           .read(creatorPublicProfileRepositoryProvider)
           .fetch(creatorId);
+      // 다시 읽은 프로필에도 이미 신고한 게시물은 넣지 않는다(서버 반영 전에 읽었을 수 있다).
+      for (final id in ref.read(reportedPostIdsProvider)) {
+        profile = profile.withoutPost(id);
+      }
       return CreatorPublicProfileState.found(profile);
     } on CreatorPublicProfileNotFound {
       return const CreatorPublicProfileState.notFound();

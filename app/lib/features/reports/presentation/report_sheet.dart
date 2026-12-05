@@ -11,6 +11,7 @@ import '../../../core/ui/cora_field_box.dart';
 import '../../../core/ui/cora_pressable.dart';
 import '../../../core/ui/cora_primary_button.dart';
 import '../domain/featured_post_report_repository.dart';
+import '../domain/reported_post_ids.dart';
 import 'report_text.dart';
 
 /// 대표 게시물 신고 시트를 올린다. 사유 넷 중 하나와 자세한 내용(선택)을 받아 신고한다.
@@ -18,9 +19,12 @@ import 'report_text.dart';
 /// 돌려주는 값은 "그 게시물을 목록에서 빼도 되는가"다. 접수했거나(201), 이미 신고했거나(409), 게시물이 이미
 /// 없어졌으면(404) true이고, 시트를 그냥 닫았으면 false다. 결과는 시트가 닫힌 뒤에도 남도록 부른 쪽 화면의
 /// `ScaffoldMessenger`에 잠깐 알린다. 요청이 실패하면 시트를 연 채 시트 안에 안내한다.
+/// 안내는 바닥에서 [bottomClearance]만큼 위에 뜬다: 바닥에 버튼이 있는 화면(릴스의 `제안하기`)이 그 높이를 넘겨 안내가 버튼을
+/// 가리지 않게 한다.
 Future<bool> showReportSheet(
   BuildContext context, {
   required String postId,
+  double bottomClearance = 24,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final c = context.colors;
@@ -49,7 +53,7 @@ Future<bool> showReportSheet(
     ),
   );
   if (outcome == null) return false;
-  _toast(messenger, c, outcome.message);
+  _toast(messenger, c, outcome.message, bottomClearance);
   return true;
 }
 
@@ -63,13 +67,18 @@ enum _Outcome {
   final String message;
 }
 
-void _toast(ScaffoldMessengerState messenger, CoraColors c, String text) {
+void _toast(
+  ScaffoldMessengerState messenger,
+  CoraColors c,
+  String text,
+  double bottomClearance,
+) {
   messenger
     ..clearSnackBars()
     ..showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        margin: EdgeInsets.fromLTRB(16, 0, 16, bottomClearance),
         backgroundColor: c.text,
         duration: const Duration(seconds: 3),
         shape: RoundedRectangleBorder(
@@ -132,6 +141,9 @@ class _FeaturedPostReportSheetState
     }
     if (!mounted) return;
     if (outcome != null) {
+      // 접수·중복·없음 모두 그 칸을 목록에서 빼도 된다는 뜻이다. 시트를 띄운 화면이 아닌 다른 화면(돌아갈 릴스 피드)도
+      // 알아야 해서 시트가 닫히기 전에 세션 목록에 남긴다.
+      ref.read(reportedPostIdsProvider.notifier).add(widget.postId);
       Navigator.of(context).pop(outcome);
     } else {
       setState(() {

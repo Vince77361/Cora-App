@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cora/core/theme/cora_theme.dart';
 import 'package:cora/features/reports/domain/featured_post_report_repository.dart';
+import 'package:cora/features/reports/domain/reported_post_ids.dart';
 import 'package:cora/features/reports/presentation/report_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -18,6 +19,7 @@ Future<List<bool>> _pump(
   FakeFeaturedPostReportRepository repo, {
   ThemeData? theme,
   bool largeText = false,
+  double? bottomClearance,
 }) async {
   if (largeText) {
     useSmallPhoneWithLargeText(tester);
@@ -34,8 +36,13 @@ Future<List<bool>> _pump(
           body: Builder(
             builder: (context) => Center(
               child: TextButton(
-                onPressed: () async =>
-                    results.add(await showReportSheet(context, postId: 'p1')),
+                onPressed: () async => results.add(
+                  await showReportSheet(
+                    context,
+                    postId: 'p1',
+                    bottomClearance: bottomClearance ?? 24,
+                  ),
+                ),
                 child: const Text('열기'),
               ),
             ),
@@ -101,6 +108,68 @@ void main() {
       expect(find.text('신고를 접수했어요.'), findsOneWidget);
     },
   );
+
+  testWidgets('keeps the notice above the bottom clearance it was given', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      FakeFeaturedPostReportRepository(),
+      bottomClearance: 120,
+    );
+
+    await tester.tap(find.text('기타'));
+    await tester.pump();
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+
+    final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+    final bottom = tester.getBottomLeft(find.text('신고를 접수했어요.')).dy;
+    expect(screen.height - bottom, greaterThanOrEqualTo(120));
+  });
+
+  testWidgets('remembers the reported post for filed, duplicate and missing', (
+    tester,
+  ) async {
+    for (final failure in <Object?>[
+      null,
+      const ReportAlreadyFiled(),
+      const ReportTargetMissing(),
+    ]) {
+      await _pump(tester, FakeFeaturedPostReportRepository([failure]));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(Scaffold).first),
+      );
+      expect(container.read(reportedPostIdsProvider), isEmpty);
+
+      await tester.tap(find.text('기타'));
+      await tester.pump();
+      await tester.tap(_submit);
+      await tester.pumpAndSettle();
+
+      expect(container.read(reportedPostIdsProvider), {'p1'});
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('does not remember the post when the request fails', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      FakeFeaturedPostReportRepository([const ReportFailure()]),
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(Scaffold).first),
+    );
+
+    await tester.tap(find.text('기타'));
+    await tester.pump();
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+
+    expect(container.read(reportedPostIdsProvider), isEmpty);
+  });
 
   testWidgets('closes with the duplicate message when the server says 409', (
     tester,

@@ -252,6 +252,8 @@ class _Loaded extends StatelessWidget {
                   const SizedBox(height: 12),
                   for (final (i, post) in profile.posts.indexed)
                     Padding(
+                      // 게시물이 빠져도 칸의 State(영상 재생기)가 자리 순서로 다음 게시물에 넘어가지 않게 id로 구분한다.
+                      key: ValueKey(post.id),
                       padding: EdgeInsets.only(top: i == 0 ? 0 : 20),
                       child: _PostTile(
                         number: i + 1,

@@ -6,6 +6,7 @@ import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_pressable.dart';
+import '../../../../core/ui/cora_primary_button.dart';
 import '../../../reports/presentation/report_sheet.dart';
 import '../reels_text.dart';
 
@@ -16,6 +17,9 @@ Future<bool> reportFromMore(
   required String postId,
 }) async {
   final c = context.colors;
+  // 결과 안내가 칸 맨 아래의 `제안하기`를 3초 동안 가리지 않게, 그 버튼(높이 + 위아래 여백 16씩) 위로 띄운다.
+  final toastClearance =
+      CoraPrimaryButton.height + 32 + MediaQuery.viewPaddingOf(context).bottom;
   final picked = await showModalBottomSheet<bool>(
     context: context,
     useSafeArea: true,
@@ -26,7 +30,11 @@ Future<bool> reportFromMore(
     builder: (context) => const _MoreMenu(),
   );
   if (picked != true || !context.mounted) return false;
-  return showReportSheet(context, postId: postId);
+  return showReportSheet(
+    context,
+    postId: postId,
+    bottomClearance: toastClearance,
+  );
 }
 
 class _MoreMenu extends StatelessWidget {
@@ -57,6 +65,8 @@ class _MoreMenu extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: 56),
               child: Align(
                 alignment: Alignment.centerLeft,
+                // 높이 계수가 없으면 Align이 시트의 최대 높이까지 늘어나 메뉴가 화면의 절반을 차지한다.
+                heightFactor: 1,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Text(

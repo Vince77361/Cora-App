@@ -59,6 +59,18 @@ class _ProfilePostVideoState extends ConsumerState<ProfilePostVideo>
   }
 
   @override
+  void didUpdateWidget(ProfilePostVideo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 같은 State가 다른 영상 칸으로 이어지면(키가 없는 목록에서 앞 칸이 빠질 때) 옛 영상이 계속 도는 일이 없도록 재생기를 새로 만든다.
+    if (oldWidget.videoUrl != widget.videoUrl) {
+      _player?.dispose();
+      _player = null;
+      _playing = false;
+      _apply();
+    }
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final active = state == AppLifecycleState.resumed;
     if (active == _appActive) return;

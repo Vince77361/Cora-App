@@ -33,6 +33,13 @@ const _photo2 = ProfilePost(
   photoUrl: 'https://x/photo2.jpg',
   caption: '을지로 노포 탐방',
 );
+const _video2 = ProfilePost(
+  id: 'v2',
+  photoUrl: 'https://x/poster2.jpg',
+  caption: '망원동 빵집 릴스',
+  videoUrl: 'https://x/v2.mp4',
+  durationSec: 20,
+);
 const _video3 = ProfilePost(
   id: 'v3',
   photoUrl: 'https://x/poster3.jpg',
@@ -328,6 +335,39 @@ void main() {
     // 프로필에서도 빠져 있다.
     expect(find.text('을지로 노포 탐방'), findsNothing);
     expect(find.text('성수동 카페 릴스'), findsOneWidget);
+  });
+
+  testWidgets('drops a reported video without replaying it in the next slot', (
+    tester,
+  ) async {
+    final h = await _pump(tester, posts: const [_video1, _video2, _photo2]);
+    final reported = h.factory.of('https://x/v1.mp4');
+    expect(reported.playing, isTrue);
+
+    await _openPost(tester, '성수동 카페 릴스');
+    await tester.tap(find.bySemanticsLabel('더보기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('신고하기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('다른 사람의 콘텐츠예요'));
+    await tester.pump();
+    await tester.tap(find.text('신고하기').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('닫기'));
+    await tester.pumpAndSettle();
+    // 신고하러 내려간 자리에서 다시 맨 위로 올린다.
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, 1500),
+    );
+    await tester.pumpAndSettle();
+
+    // 신고한 영상은 해제되고, 바로 뒤 칸이 자기 영상으로 재생한다(앞 칸의 State를 이어받지 않는다).
+    expect(reported.disposed, isTrue);
+    final next = h.factory.of('https://x/v2.mp4');
+    expect(next.disposed, isFalse);
+    expect(next.playing, isTrue);
+    expect(find.text('성수동 카페 릴스'), findsNothing);
   });
 
   testWidgets('closes the pager when its last post is reported away', (

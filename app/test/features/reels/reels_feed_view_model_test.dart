@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cora/features/reels/domain/reels_repository.dart';
+import 'package:cora/features/reports/domain/reported_post_ids.dart';
 import 'package:cora/features/reels/presentation/viewmodels/reels_feed_view_model.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -322,6 +323,45 @@ void main() {
     await container.read(reelsFeedViewModelProvider.future);
 
     expect(_ids(container), ['p1']);
+  });
+
+  test(
+    'drops a post reported from the public profile pager when returning to the feed',
+    () async {
+      final repo = FakeReelsRepository([
+        _page([1, 2, 3], next: 'c1'),
+        _page([3, 4, 5], next: 'c2'),
+      ]);
+      final container = _container(repo);
+      await container.read(reelsFeedViewModelProvider.future);
+
+      // 프로필 크게 보기의 신고 시트가 세션 목록에 남긴다. 피드가 아래에 가려져 있어도 바로 뺀다.
+      container.read(reportedPostIdsProvider.notifier).add('p2');
+
+      expect(_ids(container), ['p1', 'p3']);
+
+      // 이어 받은 쪽에 같은 게시물이 또 와도 다시 넣지 않는다.
+      await container.read(reelsFeedViewModelProvider.notifier).loadMore();
+      expect(_ids(container), ['p1', 'p3', 'p4', 'p5']);
+      container.read(reportedPostIdsProvider.notifier).add('p4');
+      expect(_ids(container), ['p1', 'p3', 'p5']);
+    },
+  );
+
+  test('does not receive a reported post the server still sends', () async {
+    final repo = FakeReelsRepository([
+      _page([1, 2, 3], next: null),
+    ]);
+    final container = ProviderContainer(
+      overrides: [reelsRepositoryProvider.overrideWithValue(repo)],
+    );
+    addTearDown(container.dispose);
+    container.read(reportedPostIdsProvider.notifier).add('p2');
+    container.listen(reelsFeedViewModelProvider, (_, _) {});
+
+    await container.read(reelsFeedViewModelProvider.future);
+
+    expect(_ids(container), ['p1', 'p3']);
   });
 
   test('records a view and ignores a failure of the record', () async {

@@ -88,10 +88,8 @@ class CreatorReelsPage extends ConsumerWidget {
           overlayBuilder: (context, item) => ReelOverlay(
             item: item,
             onPropose: () => openOfferFor(context, profile),
-            onMore: () async {
-              final remove = await reportFromMore(context, postId: item.postId);
-              if (remove) ref.read(provider.notifier).removePost(item.postId);
-            },
+            // 신고하면 신고 시트가 남긴 세션 목록을 프로필 VM이 보고 그 게시물을 뺀다.
+            onMore: () => reportFromMore(context, postId: item.postId),
           ),
         ),
       );
