@@ -141,4 +141,22 @@ describe('SettlementFinishService usual views', () => {
       },
     ]);
   });
+
+  it("still compares shorts collaborations with the store's Instagram average as before", async () => {
+    const { service, collaboration, settlement, saved, averageReads } =
+      build('SHORTS');
+
+    await service.finish(collaboration, settlement);
+
+    // 쇼츠는 2단계가 건드리지 않는다: 새 길(틱톡·스레드)만 비교에서 빠진다.
+    expect(averageReads).toEqual(['haru_cup']);
+    expect(saved).toEqual([
+      {
+        settlementId: settlement.id,
+        usualViews: 4000,
+        multiplierTenths: 31,
+        readAt: NOW,
+      },
+    ]);
+  });
 });
