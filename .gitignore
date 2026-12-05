@@ -6,6 +6,7 @@
 .env
 .env.*
 !.env.example
+!.env.*.example
 app/config/*.json
 !app/config/*.example.json
 
