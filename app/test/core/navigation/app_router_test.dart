@@ -3,6 +3,7 @@ import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/navigation/cora_transitions.dart';
 import 'package:cora/core/navigation/role_entry.dart';
 import 'package:cora/core/ui/cora_coming_soon_page.dart';
+import 'package:cora/features/settings/presentation/pages/settings_page.dart';
 import 'package:cora/features/store_onboarding/presentation/pages/store_links_page.dart';
 import 'package:cora/features/store_onboarding/presentation/pages/store_naver_search_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -480,6 +481,55 @@ void main() {
     expect(find.byType(PhoneVerifyPage), findsOneWidget);
     expect(currentPath(tester), AppRoutes.loginVerify);
   });
+
+  testWidgets('does not route cora://login-callback to a not-found page', (
+    tester,
+  ) async {
+    usePhone(tester);
+    await pumpCoraApp(tester, auth: FakeAuthRepository());
+    routerOf(tester).go(AppRoutes.loginVerify);
+    await tester.pumpAndSettle();
+
+    // 브라우저에서 돌아오는 링크. 코드 교환은 supabase_flutter가 하므로 라우터는 있던 자리에 그대로 둔다.
+    for (final link in [
+      'cora://login-callback?code=abc',
+      'cora://login-callback/?error=access_denied&error_description=x',
+      'cora://login-callback#access_token=a',
+    ]) {
+      routerOf(tester).go(link);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PhoneVerifyPage), findsOneWidget, reason: link);
+      expect(currentPath(tester), AppRoutes.loginVerify, reason: link);
+      expect(tester.takeException(), isNull, reason: link);
+    }
+  });
+
+  testWidgets(
+    'keeps a signed-in user where they are on cora://login-callback',
+    (tester) async {
+      await pumpCoraApp(
+        tester,
+        auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
+        me: FakeMeRepository(role: UserRole.creator),
+        overrides: [_creatorWithProfile(), _publishedStores()],
+      );
+      String top() => routerOf(
+        tester,
+      ).routerDelegate.currentConfiguration.last.matchedLocation;
+      routerOf(tester).push(AppRoutes.settings);
+      await tester.pumpAndSettle();
+      expect(top(), AppRoutes.settings);
+
+      routerOf(tester).go('cora://login-callback?code=abc');
+      await tester.pumpAndSettle();
+
+      // 늦게 도착한 링크가 쌓인 화면을 첫 화면으로 되돌리지 않는다.
+      expect(top(), AppRoutes.settings);
+      expect(find.byType(SettingsPage), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('sends a signed-in user away from /login/verify', (tester) async {
     await pumpCoraApp(

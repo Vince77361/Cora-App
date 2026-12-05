@@ -105,6 +105,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: AppRoutes.splash,
     refreshListenable: refresh,
+    // 소셜 로그인을 마친 브라우저가 앱을 여는 링크(`cora://login-callback?code=…`)다. 코드 교환은
+    // supabase_flutter가 링크를 직접 받아 하므로 라우터는 이 링크로 이동하지 않고 그 자리에서 끝낸다.
+    // 없는 경로로 보면 `onException`이 첫 화면으로 되돌려 쌓인 화면이 사라진다.
+    onEnter: (context, current, next, router) =>
+        _isLoginCallback(next.uri) ? const Block.stop() : const Allow(),
     redirect: (context, state) => _redirect(
       ref,
       ref.read(authViewModelProvider),
@@ -790,3 +795,8 @@ Future<String?> _redirect(
       ? AppRoutes.withFromRoleSelect(target)
       : target;
 }
+
+/// 소셜 로그인 콜백 링크인가(`cora://login-callback`, 뒤에 경로나 쿼리가 붙어도 같다).
+/// 앱이 받는 주소의 호스트가 `login-callback`이고 스킴이 `cora`다.
+bool _isLoginCallback(Uri uri) =>
+    uri.scheme == 'cora' && uri.host == 'login-callback';

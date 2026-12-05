@@ -1,14 +1,17 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cora/features/auth/data/oauth_launcher.dart';
 import 'package:cora/features/auth/data/secure_session_storage.dart'
     show SecureGotrueAsyncStorage;
 import 'package:cora/features/auth/data/supabase_sign_in_adapter.dart';
 import 'package:cora/features/auth/domain/auth_repository.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show GoTrueClient, OtpType, User;
+    show AuthException, GoTrueClient, OAuthProvider, OtpType, User;
 
 import '../../../support/fake_http_client.dart';
 import '../fake_secure_key_value_store.dart';
@@ -20,8 +23,16 @@ const _sessionBody =
     '"phone":"821000000003","app_metadata":{},"user_metadata":{},'
     '"created_at":"2026-01-01T00:00:00Z"}}';
 
-({SupabaseSignInAdapter adapter, FakeHttpClient http, GoTrueClient auth})
-_setUp() {
+typedef _Setup = ({
+  SupabaseSignInAdapter adapter,
+  FakeHttpClient http,
+  GoTrueClient auth,
+  _FakeLauncher launcher,
+  StreamController<AppLifecycleState> lifecycle,
+  List<_FakeTimer> timers,
+});
+
+_Setup _setUp() {
   final fake = FakeHttpClient()..body = '{}';
   final auth = GoTrueClient(
     url: 'https://example.supabase.co/auth/v1',
@@ -29,8 +40,54 @@ _setUp() {
     asyncStorage: SecureGotrueAsyncStorage(store: FakeSecureKeyValueStore()),
     autoRefreshToken: false,
   );
-  return (adapter: SupabaseSignInAdapter(auth), http: fake, auth: auth);
+  final launcher = _FakeLauncher();
+  final lifecycle = StreamController<AppLifecycleState>.broadcast(sync: true);
+  final timers = <_FakeTimer>[];
+  addTearDown(lifecycle.close);
+  return (
+    adapter: SupabaseSignInAdapter(
+      auth,
+      launcher: launcher,
+      lifecycle: _FakeLifecycle(lifecycle.stream),
+      timer: (duration, callback) {
+        final timer = _FakeTimer(duration, callback);
+        timers.add(timer);
+        return timer;
+      },
+    ),
+    http: fake,
+    auth: auth,
+    launcher: launcher,
+    lifecycle: lifecycle,
+    timers: timers,
+  );
 }
+
+/// 휴대폰 OTP 확인을 흉내 내 SDK가 `signedIn`을 보내게 한다(OAuth 코드 교환이 끝난 것과 같은 사건).
+Future<void> _completeSignIn(_Setup s) async {
+  s.http.body = _sessionBody;
+  await s.auth.verifyOTP(
+    type: OtpType.sms,
+    phone: '+821000000003',
+    token: '123456',
+  );
+}
+
+/// 브라우저로 나갔다가 앱으로 돌아온다.
+Future<void> _leaveAndReturn(_Setup s) async {
+  s.lifecycle
+    ..add(AppLifecycleState.inactive)
+    ..add(AppLifecycleState.hidden)
+    ..add(AppLifecycleState.paused)
+    ..add(AppLifecycleState.hidden)
+    ..add(AppLifecycleState.inactive)
+    ..add(AppLifecycleState.resumed);
+  await pumpEventQueue();
+}
+
+/// 이 어댑터가 건 타이머 중 아직 살아 있고 [after] 뒤에 울리는 것.
+_FakeTimer _timerOf(_Setup s, Duration after) =>
+    s.timers.singleWhere((t) => t.isActive && t.duration == after);
 
 /// 보낸 요청 하나의 JSON 본문.
 Map<String, dynamic> _bodyOf(http.BaseRequest request) =>
@@ -227,18 +284,310 @@ void main() {
     expect(s.adapter.phoneOf(_user()), '01000000003');
   });
 
-  test('kakao and naver are not configured yet', () async {
+  test('naver is not configured yet', () async {
     final s = _setUp();
-    await expectLater(
-      s.adapter.signInWithKakao(),
-      throwsA(_failure(AuthFailureKind.unknown, 'not_configured')),
-    );
     await expectLater(
       s.adapter.signInWithNaver(),
       throwsA(_failure(AuthFailureKind.unknown, 'not_configured')),
     );
     expect(s.http.requests, isEmpty);
+    expect(s.launcher.calls, isEmpty);
   });
+
+  test('does not treat a banned user as a wrong code', () async {
+    final s = _setUp();
+    // 정지된 사용자는 인증번호가 틀린 것이 아니다. 같은 403이어도 "인증번호가 맞지 않아요"로 보이면 안 된다.
+    s.http
+      ..statusCode = 403
+      ..body = _error(403, 'user_banned');
+    await expectLater(
+      s.adapter.verifyPhoneCode(phoneDigits: '01000000003', code: '123456'),
+      throwsA(_failure(AuthFailureKind.unknown, 'user_banned')),
+    );
+    await expectLater(
+      s.adapter.confirmPhoneChange(
+        _user(),
+        phoneDigits: '01000000013',
+        code: '123456',
+      ),
+      throwsA(_failure(AuthFailureKind.unknown, 'user_banned')),
+    );
+  });
+
+  group('kakao', () {
+    test('starts kakao oauth with the cora login callback', () async {
+      final s = _setUp();
+
+      var done = false;
+      final result = s.adapter.signInWithKakao().whenComplete(
+        () => done = true,
+      );
+      await pumpEventQueue();
+
+      expect(s.launcher.calls, [
+        (OAuthProvider.kakao, 'cora://login-callback'),
+      ]);
+      // 브라우저에서 돌아와 세션이 생기기 전에는 끝나지 않는다.
+      expect(done, isFalse);
+
+      await _completeSignIn(s);
+      await result;
+
+      expect(s.auth.currentSession, isNotNull);
+      // 끝나면 걸어 둔 타이머를 모두 치운다(남은 타이머가 뒤늦게 울리지 않는다).
+      expect(s.timers.where((t) => t.isActive), isEmpty);
+      expect(s.lifecycle.hasListener, isFalse);
+    });
+
+    test(
+      'returns to the login screen without a notice when the user cancels',
+      () async {
+        final s = _setUp();
+
+        var done = false;
+        final result = s.adapter.signInWithKakao().whenComplete(
+          () => done = true,
+        );
+        await pumpEventQueue();
+
+        // 브라우저를 닫고 앱으로 돌아왔다. 코드 교환이 끝날 시간을 주는 동안은 기다린다.
+        await _leaveAndReturn(s);
+        expect(done, isFalse);
+        _timerOf(s, const Duration(seconds: 5)).fire();
+
+        // 오류 없이 끝나서 버튼이 다시 켜진다. 세션은 없다.
+        await result;
+        expect(s.auth.currentSession, isNull);
+        expect(s.timers.where((t) => t.isActive), isEmpty);
+        expect(s.lifecycle.hasListener, isFalse);
+      },
+    );
+
+    test(
+      'a session that arrives while the app is resuming wins over the cancel guess',
+      () async {
+        final s = _setUp();
+        final result = s.adapter.signInWithKakao();
+        await pumpEventQueue();
+
+        await _leaveAndReturn(s);
+        // 앱이 돌아온 직후 딥링크의 코드 교환이 끝났다.
+        await _completeSignIn(s);
+        await result;
+
+        expect(s.auth.currentSession, isNotNull);
+        expect(s.timers.where((t) => t.isActive), isEmpty);
+      },
+    );
+
+    test('going back to the browser stops the cancel countdown', () async {
+      final s = _setUp();
+      var done = false;
+      final result = s.adapter.signInWithKakao().whenComplete(
+        () => done = true,
+      );
+      await pumpEventQueue();
+
+      await _leaveAndReturn(s);
+      final countdown = _timerOf(s, const Duration(seconds: 5));
+      // 다시 브라우저로 나갔다(로그인 창이 아직 열려 있다).
+      s.lifecycle
+        ..add(AppLifecycleState.inactive)
+        ..add(AppLifecycleState.hidden)
+        ..add(AppLifecycleState.paused);
+      await pumpEventQueue();
+      expect(countdown.isActive, isFalse);
+      expect(done, isFalse);
+
+      await _completeSignIn(s);
+      await result;
+    });
+
+    test(
+      'ends without a notice when nothing happens for the whole wait',
+      () async {
+        final s = _setUp();
+        final result = s.adapter.signInWithKakao();
+        await pumpEventQueue();
+
+        // 앱을 떠났다는 신호도 돌아왔다는 신호도 없다. 영원히 기다리지 않는다.
+        _timerOf(s, const Duration(minutes: 5)).fire();
+
+        await result;
+        expect(s.auth.currentSession, isNull);
+        expect(s.timers.where((t) => t.isActive), isEmpty);
+      },
+    );
+
+    test(
+      'ignores the last event of an earlier attempt that the SDK replays',
+      () async {
+        final s = _setUp();
+        // 앞선 시도의 오류가 SDK의 마지막 사건으로 남아 있다(새로 구독하면 다시 흘러온다).
+        await _deepLinkError(
+          s,
+          'cora://login-callback?error=server_error&error_code=unexpected_failure',
+        );
+
+        var done = false;
+        final result = s.adapter.signInWithKakao().whenComplete(
+          () => done = true,
+        );
+        await pumpEventQueue();
+        expect(
+          done,
+          isFalse,
+          reason: 'a replayed error must not fail this attempt',
+        );
+
+        _timerOf(s, const Duration(minutes: 5)).fire();
+        await result;
+      },
+    );
+
+    test('maps an oauth error from the deep link to a failure', () async {
+      final s = _setUp();
+      final result = s.adapter.signInWithKakao();
+      final expectation = expectLater(
+        result,
+        throwsA(
+          isA<AuthFailure>()
+              .having((e) => e.kind, 'kind', AuthFailureKind.unknown)
+              .having((e) => e.code, 'code', 'unexpected_failure')
+              // 오류 설명에 섞여 올 수 있는 이메일은 담지 않는다.
+              .having((e) => e.toString(), 'text', isNot(contains('someone'))),
+        ),
+      );
+      await pumpEventQueue();
+
+      // supabase_flutter가 딥링크의 error를 이 방식으로 스트림에 싣는다.
+      await _deepLinkError(
+        s,
+        'cora://login-callback?error=server_error&error_code=unexpected_failure'
+        '&error_description=someone%40example.com+failed',
+      );
+
+      await expectation;
+      expect(s.timers.where((t) => t.isActive), isEmpty);
+      expect(s.lifecycle.hasListener, isFalse);
+    });
+
+    test('treats the user declining on the provider page as a cancel', () async {
+      final s = _setUp();
+      final result = s.adapter.signInWithKakao();
+      await pumpEventQueue();
+
+      // 제공자 화면에서 취소하면 error_code 없이 access_denied만 온다 [확인 필요: 스테이징에서 실제 링크 관찰].
+      await _deepLinkError(
+        s,
+        'cora://login-callback?error=access_denied&error_description=denied',
+      );
+
+      await result;
+    });
+
+    test(
+      'keeps a denied sign-in with a specific reason as a failure',
+      () async {
+        final s = _setUp();
+        final result = s.adapter.signInWithKakao();
+        final expectation = expectLater(
+          result,
+          throwsA(_failure(AuthFailureKind.unknown, 'signup_disabled')),
+        );
+        await pumpEventQueue();
+
+        await _deepLinkError(
+          s,
+          'cora://login-callback?error=access_denied&error_code=signup_disabled'
+          '&error_description=no',
+        );
+
+        await expectation;
+      },
+    );
+
+    test('maps a launcher failure and cleans up', () async {
+      final s = _setUp();
+      s.launcher.error = const AuthFailure.unknown('oauth_not_launched');
+
+      await expectLater(
+        s.adapter.signInWithKakao(),
+        throwsA(_failure(AuthFailureKind.unknown, 'oauth_not_launched')),
+      );
+      expect(s.timers.where((t) => t.isActive), isEmpty);
+      expect(s.lifecycle.hasListener, isFalse);
+    });
+
+    test('maps a launcher connection problem to network', () async {
+      final s = _setUp();
+      s.launcher.error = const SocketException('offline');
+
+      await expectLater(
+        s.adapter.signInWithKakao(),
+        throwsA(_failure(AuthFailureKind.network)),
+      );
+    });
+  });
+}
+
+/// supabase_flutter가 딥링크의 `error`를 처리하는 방식 그대로: 링크를 해석해 던져진 오류를 스트림에 싣는다.
+Future<void> _deepLinkError(_Setup s, String link) async {
+  try {
+    await s.auth.getSessionFromUrl(Uri.parse(link));
+    fail('the link carries an error');
+  } on AuthException catch (error, stackTrace) {
+    // ignore: invalid_use_of_internal_member
+    s.auth.notifyException(error, stackTrace);
+  }
+  await pumpEventQueue();
+}
+
+/// 손으로 쓴 가짜 실행기. 부른 값을 모으고, [error]가 있으면 던진다.
+class _FakeLauncher implements OAuthLauncher {
+  final calls = <(OAuthProvider, String)>[];
+  Object? error;
+
+  @override
+  Future<void> launch(
+    OAuthProvider provider, {
+    required String redirectTo,
+  }) async {
+    calls.add((provider, redirectTo));
+    final failure = error;
+    if (failure != null) throw failure;
+  }
+}
+
+class _FakeLifecycle implements AppLifecycleSignal {
+  _FakeLifecycle(this.changes);
+
+  @override
+  final Stream<AppLifecycleState> changes;
+}
+
+/// 시간이 흐르지 않는 타이머. 테스트가 `fire`로 울린다.
+class _FakeTimer implements Timer {
+  _FakeTimer(this.duration, this._callback);
+
+  final Duration duration;
+  final void Function() _callback;
+  bool _active = true;
+
+  void fire() {
+    expect(_active, isTrue, reason: 'fired a cancelled timer');
+    _active = false;
+    _callback();
+  }
+
+  @override
+  void cancel() => _active = false;
+
+  @override
+  bool get isActive => _active;
+
+  @override
+  int get tick => 0;
 }
 
 /// 연결이 안 되는 기기. 요청을 보내는 순간 소켓 오류를 던진다.
