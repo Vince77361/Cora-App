@@ -1,3 +1,4 @@
+import { viewCountContract } from '../../../../test/support/port-contracts/view-count.contract';
 import { FakeClock } from '../../../../test/support/fake-clock';
 import { FakeViewCountAdapter } from './fake-view-count.adapter';
 import { ViewCountPort, ViewCountUnavailableError } from './view-count.port';
@@ -71,5 +72,28 @@ describe('FakeViewCountAdapter', () => {
     await expect(
       adapter.readAccountAverage('unavailable_store'),
     ).rejects.toBeInstanceOf(ViewCountUnavailableError);
+  });
+});
+
+describe('FakeViewCountAdapter port contract', () => {
+  viewCountContract(() => {
+    const creator = { instagramHandle: 'cora_creator' };
+    return Promise.resolve({
+      port: new FakeViewCountAdapter(new FakeClock()),
+      ownedReel: () =>
+        Promise.resolve({ url: 'https://instagram.com/reel/abc', creator }),
+      notOwnedReel: () =>
+        Promise.resolve({ url: 'https://instagram.com/reel/notmine', creator }),
+      readableReel: () =>
+        Promise.resolve({
+          url: 'https://instagram.com/reel/abc?views=4320',
+          views: 4320,
+        }),
+      unreadableReel: () =>
+        Promise.resolve('https://instagram.com/reel/unavailable'),
+      readableAccount: () =>
+        Promise.resolve({ handle: 'cora_store', average: 4000 }),
+      unreadableAccount: () => Promise.resolve('unavailable_store'),
+    });
   });
 });

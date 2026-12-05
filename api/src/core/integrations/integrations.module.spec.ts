@@ -33,6 +33,7 @@ import { FakeBlogFeedAdapter } from './blog-feed/fake-blog-feed.adapter';
 import { NaverBlogRssAdapter } from './blog-feed/naver-blog-rss.adapter';
 import { FakePostPlaceRefAdapter } from './post-place-ref/fake-post-place-ref.adapter';
 import { PostPlaceRefPort } from './post-place-ref/post-place-ref.port';
+import { defaultHttpFetch, HTTP_FETCH } from './http/http-fetch';
 
 async function build(overrides: Record<string, string> = {}) {
   return Test.createTestingModule({
@@ -68,6 +69,11 @@ async function build(overrides: Record<string, string> = {}) {
 }
 
 describe('IntegrationsModule', () => {
+  it('provides the default HttpFetch under HTTP_FETCH for real adapters to inject', async () => {
+    const moduleRef = await build();
+    expect(moduleRef.get(HTTP_FETCH)).toBe(defaultHttpFetch);
+  });
+
   it('provides FakePushAdapter when PUSH_ADAPTER is fake', async () => {
     const moduleRef = await build();
     expect(moduleRef.get(PushPort)).toBeInstanceOf(FakePushAdapter);

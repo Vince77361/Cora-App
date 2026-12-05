@@ -1,3 +1,4 @@
+import { payoutContract } from '../../../../test/support/port-contracts/payout.contract';
 import { FakePayoutAdapter } from './fake-payout.adapter';
 import { PayoutFailedError } from './payout.port';
 
@@ -30,5 +31,21 @@ describe('FakePayoutAdapter', () => {
       }),
     ).rejects.toBeInstanceOf(PayoutFailedError);
     expect(adapter.sent).toHaveLength(0);
+  });
+});
+
+describe('FakePayoutAdapter port contract', () => {
+  payoutContract(() => {
+    const port = new FakePayoutAdapter();
+    return Promise.resolve({
+      port,
+      effectiveSends: (key: string) =>
+        Promise.resolve(
+          port.sent.filter((s) => s.idempotencyKey === key).length,
+        ),
+      // 가짜는 예금주에 fail이 들어 있으면 실패한다.
+      failingSend: (input: Parameters<typeof port.send>[0]) =>
+        Promise.resolve({ ...input, holderName: 'fail 예금주' }),
+    });
   });
 });

@@ -1,3 +1,4 @@
+import { instagramContract } from '../../../../test/support/port-contracts/instagram.contract';
 import { InstagramPersonalAccountError, InstagramPort } from './instagram.port';
 import { FakeInstagramAdapter } from './fake-instagram.adapter';
 
@@ -103,4 +104,19 @@ describe('FakeInstagramAdapter', () => {
       new FakeInstagramAdapter(fakeFetcher().fetcher).fetchMedia(null, 'nope'),
     ).rejects.toThrow();
   });
+});
+
+describe('FakeInstagramAdapter port contract', () => {
+  instagramContract(() =>
+    Promise.resolve({
+      port: new FakeInstagramAdapter(fakeFetcher().fetcher),
+      professionalAccount: () =>
+        Promise.resolve({
+          code: 'cora_creator',
+          handle: 'cora_creator',
+          followers: 2100,
+        }),
+      personalAccountCode: () => Promise.resolve('personal_minji'),
+    }),
+  );
 });

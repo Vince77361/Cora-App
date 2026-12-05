@@ -1,3 +1,4 @@
+import { paymentContract } from '../../../../test/support/port-contracts/payment.contract';
 import { createHmac } from 'crypto';
 import { AppError } from '../../common/errors/app-error';
 import { FakePaymentAdapter } from './fake-payment.adapter';
@@ -144,5 +145,33 @@ describe('FakePaymentAdapter', () => {
     expect(() =>
       adapter.recordFakeResult({ paymentId: 'p', status: 'APPROVED' }),
     ).toThrow(AppError);
+  });
+});
+
+describe('FakePaymentAdapter port contract', () => {
+  paymentContract(() => {
+    const port = new FakePaymentAdapter(SECRET);
+    return Promise.resolve({
+      port,
+      // 가짜는 금액을 기록하지 않는다(fetchStatus가 금액을 돌려주지 않는다).
+      approveAtPg: (paymentId: string) => {
+        port.recordResult({ paymentId, status: 'APPROVED' });
+        return Promise.resolve();
+      },
+      // 가짜는 PG 쪽 기록이 없으면 PENDING이다. 창만 닫은 것은 기록을 남기지 않는 것과 같다.
+      closeWindowAtPg: () => Promise.resolve(),
+      cancelAtPg: (paymentId: string) => {
+        port.recordResult({ paymentId, status: 'FAILED' });
+        return Promise.resolve();
+      },
+      signedWebhook: (paymentId: string) =>
+        port.recordFakeResult({ paymentId, status: 'APPROVED' }),
+      tamper: (rawBody: string) =>
+        rawBody.replace('"status":"APPROVED"', '"status":"FAILED"'),
+      effectiveRefunds: (key: string) =>
+        Promise.resolve(
+          port.refunds.filter((r) => r.idempotencyKey === key).length,
+        ),
+    });
   });
 });

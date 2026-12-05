@@ -1,3 +1,4 @@
+import { contentDraftContract } from '../../../../test/support/port-contracts/content-draft.contract';
 import { ContentDraftUnavailableError } from './content-draft.port';
 import { FakeContentDraftAdapter } from './fake-content-draft.adapter';
 
@@ -134,4 +135,10 @@ describe('FakeContentDraftAdapter', () => {
       ).rejects.toBeInstanceOf(ContentDraftUnavailableError);
     });
   });
+});
+
+describe('FakeContentDraftAdapter port contract', () => {
+  contentDraftContract(() =>
+    Promise.resolve({ port: new FakeContentDraftAdapter() }),
+  );
 });

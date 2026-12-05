@@ -34,9 +34,12 @@ import { FakePostPlaceRefAdapter } from './post-place-ref/fake-post-place-ref.ad
 import { PostPlaceRefPort } from './post-place-ref/post-place-ref.port';
 import { NaverBlogRssAdapter } from './blog-feed/naver-blog-rss.adapter';
 import { SupabaseStorageAdapter } from './storage/supabase-storage.adapter';
+import { defaultHttpFetch, HTTP_FETCH } from './http/http-fetch';
 
 @Module({
   providers: [
+    // 실제 어댑터가 주입받는 밖으로 나가는 HTTP. 테스트는 이 토큰을 FakeHttpFetch.fetch로 바꿔 끼운다.
+    { provide: HTTP_FETCH, useValue: defaultHttpFetch },
     {
       provide: PushPort,
       inject: [ConfigService],
@@ -262,6 +265,7 @@ import { SupabaseStorageAdapter } from './storage/supabase-storage.adapter';
     },
   ],
   exports: [
+    HTTP_FETCH,
     PushPort,
     StoragePort,
     StoreLinkPort,

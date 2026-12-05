@@ -1,3 +1,4 @@
+import { storeLinkContract } from '../../../../test/support/port-contracts/store-link.contract';
 import { StoreLinkAnalysisError, SourceLinkInput } from './store-link.port';
 import { FakeStoreLinkAdapter } from './fake-store-link.adapter';
 
@@ -69,4 +70,18 @@ describe('FakeStoreLinkAdapter', () => {
       ]),
     ).rejects.toBeInstanceOf(StoreLinkAnalysisError);
   });
+});
+
+describe('FakeStoreLinkAdapter port contract', () => {
+  storeLinkContract(() =>
+    Promise.resolve({
+      port: new FakeStoreLinkAdapter(),
+      readableLinks: () => Promise.resolve(links),
+      // 가짜는 주소에 fail이 들어 있으면 읽지 못한다.
+      unreadableLinks: () =>
+        Promise.resolve([
+          { kind: 'INSTAGRAM', url: 'https://www.instagram.com/fail-case' },
+        ]),
+    }),
+  );
 });
