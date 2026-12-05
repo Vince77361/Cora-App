@@ -10,9 +10,27 @@ import {
   SnsRateLimitedError,
   SnsTokenExpiredError,
 } from '../../core/integrations/platform-metrics';
+import { ConfigService } from '@nestjs/config';
 import { FakeClock } from '../../../test/support/fake-clock';
 import { FakeSnsConnectionsReader } from '../../../test/support/fake-sns-connections.reader';
-import { ActiveSnsConnection } from './sns-connections.reader';
+import {
+  FakeSnsConnectionsStore,
+  StoredSnsConnection,
+} from '../../../test/support/fake-sns-connections.store';
+import { SnsPlatformGate } from '../../core/common/sns-platform-gate.service';
+import { FakeSnsCallbackAdapter } from '../../core/integrations/platform-metrics/fake-sns-callback.adapter';
+import { FakeSnsConnectAdapter } from '../../core/integrations/platform-metrics/fake-sns-connect.adapter';
+import type { SnsTokenSet } from '../../core/integrations/platform-metrics';
+import {
+  ApiMetricPlatform,
+  ConnectPlatform,
+} from '../../core/integrations/platform-metrics';
+import {
+  ActiveSnsConnection,
+  SnsConnectionsReader,
+} from './sns-connections.reader';
+import { SnsConnectionsService } from './sns-connections.service';
+import { LiveSnsConnection } from './sns-connections.repository';
 import { SnsMetricsService } from './sns-metrics.service';
 import { SnsReadFailedError } from './view-read-errors';
 
@@ -30,7 +48,7 @@ const REF: PostRef = {
 // 손으로 쓴 포트. 받은 연결(복호화된 토큰 포함)을 기록하고, 시험이 정한 대로 답하거나 던진다.
 class ScriptedMetricsPort extends PlatformMetricsPort {
   ownership: boolean | (() => never) = true;
-  metrics: PostMetrics | (() => never) = {
+  metrics: PostMetrics | (() => PostMetrics) = {
     views: 1234,
     viewsMetricName: 'view_count',
     likes: 50,
@@ -77,12 +95,41 @@ class ScriptedMetricsPort extends PlatformMetricsPort {
 const KEY = Buffer.alloc(32, 5).toString('base64');
 const OTHER_KEY = Buffer.alloc(32, 6).toString('base64');
 
-function setup(opts: { box?: SecretBox } = {}) {
+// 갱신·기록 호출만 세는 가짜. 갱신은 늘 "그대로 써도 된다"고 답한다(진짜 갱신은 아래 setupLive가 시험한다).
+class StubConnections {
+  ensureCalls: Array<{ id: string; force: boolean }> = [];
+  reads: string[] = [];
+  errors: Array<{ id: string; code: string }> = [];
+  ensureResult: 'OK' | 'RECONNECT' = 'OK';
+
+  ensureFresh(id: string, opts: { force?: boolean } = {}) {
+    this.ensureCalls.push({ id, force: opts.force === true });
+    return Promise.resolve(this.ensureResult);
+  }
+  recordRead(id: string) {
+    this.reads.push(id);
+    return Promise.resolve();
+  }
+  recordError(id: string, code: string) {
+    this.errors.push({ id, code });
+    return Promise.resolve();
+  }
+}
+
+function setup(opts: { box?: SecretBox; open?: ConnectPlatform[] } = {}) {
   const box = opts.box ?? new SecretBox(KEY);
   const reader = new FakeSnsConnectionsReader();
   const port = new ScriptedMetricsPort();
   const clock = new FakeClock(NOW);
-  const service = new SnsMetricsService(reader, port, box, clock);
+  const stub = new StubConnections();
+  const service = new SnsMetricsService(
+    reader,
+    port,
+    box,
+    clock,
+    SnsPlatformGate.of(opts.open ?? ['TIKTOK', 'THREADS']),
+    stub as unknown as SnsConnectionsService,
+  );
   const connect = (patch: Partial<ActiveSnsConnection> = {}) => {
     const row: ActiveSnsConnection = {
       id: 'conn-1',
@@ -97,7 +144,7 @@ function setup(opts: { box?: SecretBox } = {}) {
     reader.add(row);
     return row;
   };
-  return { service, reader, port, clock, box, connect };
+  return { service, reader, port, clock, box, connect, stub };
 }
 
 const collaboration = (
@@ -192,7 +239,7 @@ describe('SnsMetricsService.verifyOwned', () => {
   it('looks the connection up by creator and the post platform', async () => {
     const { service, reader } = setup();
     await service.verifyOwned(CREATOR, REF);
-    expect(reader.lookups).toEqual([
+    expect(reader.liveLookups).toEqual([
       { creatorId: CREATOR, platform: 'TIKTOK' },
     ]);
   });
@@ -278,6 +325,7 @@ describe('SnsMetricsService.verifyOwned', () => {
         service.verifyOwned(CREATOR, { ...REF, platform }),
       ).rejects.toThrow(Error);
       expect(reader.lookups).toHaveLength(0);
+      expect(reader.liveLookups).toHaveLength(0);
     },
   );
 
@@ -383,7 +431,9 @@ describe('SnsMetricsService.readViews', () => {
     const { service, reader, connect } = setup();
     connect();
     await service.readViews(collaboration(), { finalAttempt: false });
+    // 갱신 뒤 토큰이 바뀌었을 수 있어 한 번 더 읽으므로 조회가 두 번이다. 둘 다 같은 크리에이터·플랫폼이다.
     expect(reader.lookups).toEqual([
+      { creatorId: CREATOR, platform: 'TIKTOK' },
       { creatorId: CREATOR, platform: 'TIKTOK' },
     ]);
   });
@@ -714,6 +764,354 @@ describe('SnsMetricsService.readViews', () => {
       expect(text).toContain('TOKEN_EXPIRED');
       expect(text).toContain('TIKTOK');
       expect(text).toContain('collab-1');
+      expect(text).not.toContain(TOKEN);
+    });
+  });
+});
+
+// 진짜 SnsConnectionsService와 손으로 쓴 저장소로 갱신·기록까지 이어서 시험한다.
+class StoreBackedReader extends SnsConnectionsReader {
+  constructor(private readonly store: FakeSnsConnectionsStore) {
+    super();
+  }
+  findActive(creatorId: string, platform: ApiMetricPlatform) {
+    const row = this.store.rows.find(
+      (r) =>
+        r.creatorId === creatorId &&
+        r.platform === platform &&
+        r.status === 'ACTIVE' &&
+        r.deletedAt === null,
+    );
+    return Promise.resolve<ActiveSnsConnection | null>(
+      row === undefined
+        ? null
+        : {
+            id: row.id,
+            creatorId: row.creatorId,
+            platform,
+            externalAccountId: row.externalAccountId,
+            handle: row.handle,
+            accessTokenEnc: row.accessTokenEnc,
+            accessExpiresAt: row.accessExpiresAt,
+          },
+    );
+  }
+  findLive(
+    creatorId: string,
+    platform: ConnectPlatform,
+  ): Promise<LiveSnsConnection | null> {
+    return this.store.findLive(creatorId, platform);
+  }
+}
+
+class RefreshableConnect extends FakeSnsConnectAdapter {
+  refreshCount = 0;
+  refreshError: unknown = null;
+
+  override refresh(platform: ApiMetricPlatform, token: SnsTokenSet) {
+    this.refreshCount += 1;
+    if (this.refreshError !== null) {
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+      return Promise.reject(this.refreshError);
+    }
+    return super.refresh(platform, token);
+  }
+}
+
+class RecordFailingStore extends FakeSnsConnectionsStore {
+  override recordRead(): Promise<void> {
+    return Promise.reject(new Error(`db down ${TOKEN}`));
+  }
+}
+
+const REFRESH_TOKEN = 'REFRESH-TOKEN-SECRET-77c1';
+const HOUR = 60 * 60 * 1000;
+
+function setupLive(opts: { store?: FakeSnsConnectionsStore } = {}) {
+  const clock = new FakeClock(NOW);
+  const box = new SecretBox(KEY);
+  const store = opts.store ?? new FakeSnsConnectionsStore();
+  const connect = new RefreshableConnect(clock);
+  const port = new ScriptedMetricsPort();
+  const connectionsService = new SnsConnectionsService(
+    store,
+    connect,
+    new FakeSnsCallbackAdapter(),
+    {} as never,
+    {} as never,
+    box,
+    SnsPlatformGate.of(['TIKTOK', 'THREADS']),
+    { get: () => undefined } as unknown as ConfigService,
+    clock,
+  );
+  const service = new SnsMetricsService(
+    new StoreBackedReader(store),
+    port,
+    box,
+    clock,
+    SnsPlatformGate.of(['TIKTOK', 'THREADS']),
+    connectionsService,
+  );
+  const seed = (
+    patch: Partial<StoredSnsConnection> = {},
+  ): StoredSnsConnection =>
+    store.seed({
+      creatorId: CREATOR,
+      platform: 'TIKTOK',
+      handle: 'creator_handle',
+      accessTokenEnc: box.seal(TOKEN),
+      refreshTokenEnc: box.seal(REFRESH_TOKEN),
+      accessExpiresAt: new Date(NOW.getTime() + 20 * HOUR),
+      refreshExpiresAt: new Date(NOW.getTime() + 300 * 24 * HOUR),
+      ...patch,
+    });
+  return { service, store, connect, port, clock, box, seed };
+}
+
+describe('SnsMetricsService with token refresh and read records', () => {
+  it('returns NO_CONNECTION without calling the platform when the platform gate is closed', async () => {
+    const { service, port, reader, connect, stub } = setup({
+      open: ['THREADS'],
+    });
+    connect();
+    await expect(
+      service.readViews(collaboration(), { finalAttempt: false }),
+    ).resolves.toEqual({ kind: 'UNREADABLE', reason: 'NO_CONNECTION' });
+    // 플랫폼도 저장소도 건드리지 않는다: 읽기도, 갱신도, 기록도 없다.
+    expect(port.readCalls).toHaveLength(0);
+    expect(reader.lookups).toHaveLength(0);
+    expect(stub.ensureCalls).toHaveLength(0);
+    expect(stub.reads).toHaveLength(0);
+    expect(stub.errors).toHaveLength(0);
+  });
+
+  it('refreshes a TikTok token before reading when it is close to expiry', async () => {
+    const { service, port, connect, seed } = setupLive();
+    seed({ accessExpiresAt: new Date(NOW.getTime() + HOUR) });
+    const outcome = await service.readViews(collaboration(), {
+      finalAttempt: false,
+    });
+    expect(outcome.kind).toBe('VIEWS');
+    expect(connect.refreshCount).toBe(1);
+    // 갱신으로 바뀐 새 토큰으로 읽는다.
+    expect(port.readCalls).toHaveLength(1);
+    expect(port.readCalls[0].connection.accessToken).toBe(`${TOKEN}#1`);
+  });
+
+  it('does not refresh a token that is not close to expiry', async () => {
+    const { service, port, connect, seed } = setupLive();
+    seed();
+    await service.readViews(collaboration(), { finalAttempt: false });
+    expect(connect.refreshCount).toBe(0);
+    expect(port.readCalls[0].connection.accessToken).toBe(TOKEN);
+  });
+
+  it('retries the read once after a token-expired error and a successful refresh', async () => {
+    const { service, port, connect, seed, store } = setupLive();
+    const row = seed();
+    port.metrics = () => {
+      // 첫 읽기만 토큰이 거절된다.
+      if (port.readCalls.length === 1) throw new SnsTokenExpiredError();
+      return {
+        views: 77,
+        viewsMetricName: 'view_count',
+        observedAt: NOW,
+      };
+    };
+    const outcome = await service.readViews(collaboration(), {
+      finalAttempt: false,
+    });
+    expect(outcome).toMatchObject({ kind: 'VIEWS', views: 77 });
+    expect(connect.refreshCount).toBe(1);
+    expect(port.readCalls.map((c) => c.connection.accessToken)).toEqual([
+      TOKEN,
+      `${TOKEN}#1`,
+    ]);
+    expect(store.get(row.id).status).toBe('ACTIVE');
+  });
+
+  it('returns TOKEN_EXPIRED after one retry when the platform still rejects the refreshed token', async () => {
+    const { service, port, connect, seed } = setupLive();
+    seed();
+    port.metrics = () => {
+      throw new SnsTokenExpiredError();
+    };
+    await expect(
+      service.readViews(collaboration(), { finalAttempt: false }),
+    ).resolves.toEqual({ kind: 'UNREADABLE', reason: 'TOKEN_EXPIRED' });
+    // 더 돌지 않는다: 강제 갱신 한 번, 읽기 두 번.
+    expect(connect.refreshCount).toBe(1);
+    expect(port.readCalls).toHaveLength(2);
+  });
+
+  it('returns TOKEN_EXPIRED and leaves NEEDS_RECONNECT when refresh is rejected', async () => {
+    const { service, port, connect, seed, store } = setupLive();
+    const row = seed();
+    port.metrics = () => {
+      throw new SnsTokenExpiredError();
+    };
+    connect.refreshError = new SnsTokenExpiredError();
+    await expect(
+      service.readViews(collaboration(), { finalAttempt: false }),
+    ).resolves.toEqual({ kind: 'UNREADABLE', reason: 'TOKEN_EXPIRED' });
+    expect(store.get(row.id).status).toBe('NEEDS_RECONNECT');
+    expect(port.readCalls).toHaveLength(1);
+  });
+
+  it('returns TOKEN_EXPIRED without reading when the proactive refresh is rejected', async () => {
+    const { service, port, connect, seed, store } = setupLive();
+    const row = seed({ accessExpiresAt: new Date(NOW.getTime() + HOUR) });
+    connect.refreshError = new SnsTokenExpiredError();
+    await expect(
+      service.readViews(collaboration(), { finalAttempt: false }),
+    ).resolves.toEqual({ kind: 'UNREADABLE', reason: 'TOKEN_EXPIRED' });
+    expect(port.readCalls).toHaveLength(0);
+    expect(store.get(row.id).status).toBe('NEEDS_RECONNECT');
+  });
+
+  it('records lastReadAt after a successful read', async () => {
+    const { service, seed, store } = setupLive();
+    const row = seed({ lastErrorCode: 'RATE_LIMITED' });
+    await service.readViews(collaboration(), { finalAttempt: false });
+    expect(store.get(row.id).lastReadAt).toEqual(NOW);
+    expect(store.get(row.id).lastErrorCode).toBeNull();
+  });
+
+  it('records the reason after an unreadable read', async () => {
+    const { service, port, seed, store } = setupLive();
+    const row = seed();
+    port.metrics = () => {
+      throw new SnsPostNotOwnedError();
+    };
+    await service.readViews(collaboration(), { finalAttempt: false });
+    expect(store.get(row.id).lastErrorCode).toBe('NOT_OWNED');
+    expect(store.get(row.id).lastReadAt).toBeNull();
+  });
+
+  it('does not record anything when there is no connection to record on', async () => {
+    const { service, store } = setupLive();
+    await expect(
+      service.readViews(collaboration(), { finalAttempt: false }),
+    ).resolves.toEqual({ kind: 'UNREADABLE', reason: 'NO_CONNECTION' });
+    expect(store.rows).toHaveLength(0);
+  });
+
+  it('still returns the views when recording the read fails', async () => {
+    const { service, seed, store } = setupLive({
+      store: new RecordFailingStore(),
+    });
+    const row = seed();
+    const outcome = await service.readViews(collaboration(), {
+      finalAttempt: false,
+    });
+    expect(outcome).toMatchObject({ kind: 'VIEWS', views: 1234 });
+    expect(store.get(row.id).lastReadAt).toBeNull();
+    expectNoLeak(TOKEN);
+  });
+
+  it('returns NO_VALUE on the final attempt when refresh fails temporarily', async () => {
+    const { service, port, connect, seed, store } = setupLive();
+    const row = seed({ accessExpiresAt: new Date(NOW.getTime() - 1000) });
+    connect.refreshError = new Error(`boom ${TOKEN} ${REFRESH_TOKEN}`);
+    await expect(
+      service.readViews(collaboration(), { finalAttempt: true }),
+    ).resolves.toEqual({ kind: 'UNREADABLE', reason: 'NO_VALUE' });
+    expect(port.readCalls).toHaveLength(0);
+    // 갱신이 남긴 더 구체적인 오류 종류를 NO_VALUE로 덮어쓰지 않는다.
+    expect(store.get(row.id).lastErrorCode).toBe('UNKNOWN');
+    expectNoLeak(TOKEN);
+    expectNoLeak(REFRESH_TOKEN);
+  });
+
+  it('throws SnsReadFailedError before the final attempt when refresh fails temporarily', async () => {
+    const { service, connect, seed } = setupLive();
+    seed({ accessExpiresAt: new Date(NOW.getTime() - 1000) });
+    connect.refreshError = new SnsRateLimitedError(30);
+    const error = await rejection(
+      service.readViews(collaboration(), { finalAttempt: false }),
+    );
+    expect(error).toBeInstanceOf(SnsReadFailedError);
+    expect(error).toMatchObject({ kind: 'RATE_LIMITED' });
+  });
+
+  it('reads with the current token when a temporary refresh failure leaves a still-valid token', async () => {
+    const { service, port, connect, seed } = setupLive();
+    seed({ accessExpiresAt: new Date(NOW.getTime() + HOUR) });
+    connect.refreshError = new Error('boom');
+    const outcome = await service.readViews(collaboration(), {
+      finalAttempt: false,
+    });
+    expect(outcome.kind).toBe('VIEWS');
+    expect(port.readCalls[0].connection.accessToken).toBe(TOKEN);
+  });
+
+  it('keeps the tokens out of results and logs when a refresh fails with a leaky error', async () => {
+    const { service, connect, seed } = setupLive();
+    seed({ accessExpiresAt: new Date(NOW.getTime() + HOUR) });
+    connect.refreshError = new Error(
+      `POST /token?refresh_token=${REFRESH_TOKEN} access_token=${TOKEN}`,
+    );
+    const outcome = await service.readViews(collaboration(), {
+      finalAttempt: false,
+    });
+    expect(JSON.stringify(outcome)).not.toContain(TOKEN);
+    expectNoLeak(TOKEN);
+    expectNoLeak(REFRESH_TOKEN);
+  });
+
+  describe('verifyOwned', () => {
+    it('verifyOwned returns needs-reconnect for a NEEDS_RECONNECT connection', async () => {
+      const { service, port, connect, seed } = setupLive();
+      seed({ status: 'NEEDS_RECONNECT' });
+      await expect(service.verifyOwned(CREATOR, REF)).resolves.toBe(
+        'needs-reconnect',
+      );
+      expect(port.ownershipCalls).toHaveLength(0);
+      expect(connect.refreshCount).toBe(0);
+    });
+
+    it('verifyOwned returns needs-reconnect when refresh is rejected', async () => {
+      const { service, port, connect, seed, store } = setupLive();
+      const row = seed({ accessExpiresAt: new Date(NOW.getTime() + HOUR) });
+      connect.refreshError = new SnsTokenExpiredError();
+      await expect(service.verifyOwned(CREATOR, REF)).resolves.toBe(
+        'needs-reconnect',
+      );
+      expect(port.ownershipCalls).toHaveLength(0);
+      expect(store.get(row.id).status).toBe('NEEDS_RECONNECT');
+    });
+
+    it('verifyOwned returns no-connection when the creator has no connection', async () => {
+      const { service } = setupLive();
+      await expect(service.verifyOwned(CREATOR, REF)).resolves.toBe(
+        'no-connection',
+      );
+    });
+
+    it('verifyOwned refreshes before checking ownership', async () => {
+      const { service, port, connect, seed } = setupLive();
+      seed({ accessExpiresAt: new Date(NOW.getTime() + HOUR) });
+      await expect(service.verifyOwned(CREATOR, REF)).resolves.toBe('owned');
+      expect(connect.refreshCount).toBe(1);
+      expect(port.ownershipCalls[0].connection.accessToken).toBe(`${TOKEN}#1`);
+    });
+
+    it('verifyOwned throws SnsReadFailedError when the token is expired and refresh fails temporarily', async () => {
+      const { service, port, connect, seed } = setupLive();
+      seed({ accessExpiresAt: new Date(NOW.getTime() - 1000) });
+      connect.refreshError = new Error('boom');
+      const error = await rejection(service.verifyOwned(CREATOR, REF));
+      expect(error).toBeInstanceOf(SnsReadFailedError);
+      expect(port.ownershipCalls).toHaveLength(0);
+    });
+
+    it('logs only the kind when ownership is denied', async () => {
+      const { service, seed } = setupLive();
+      seed({ status: 'NEEDS_RECONNECT' });
+      await service.verifyOwned(CREATOR, REF);
+      const text = logged.join('\n');
+      expect(text).toContain('NEEDS_RECONNECT');
+      expect(text).toContain('TIKTOK');
       expect(text).not.toContain(TOKEN);
     });
   });

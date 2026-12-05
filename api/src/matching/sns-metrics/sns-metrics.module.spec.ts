@@ -10,7 +10,9 @@ import {
   SnsCallbackPort,
   SnsConnectPort,
 } from '../../core/integrations/platform-metrics';
+import { JobHandlerRegistry } from '../../core/jobs/job-handler-registry';
 import { PrismaService } from '../../core/prisma/prisma.service';
+import { FakeJobScheduler } from '../../../test/support/fake-job-scheduler';
 import { SnsConnectionsReader } from './sns-connections.reader';
 import { SnsConnectionsRepository } from './sns-connections.repository';
 import { SnsConnectionsService } from './sns-connections.service';
@@ -100,5 +102,62 @@ describe('SnsMetricsModule wiring', () => {
       SnsMetricsService,
       SnsConnectionsService,
     ]);
+  });
+});
+
+describe('SnsMetricsModule jobs', () => {
+  function build(env: Record<string, string> = {}) {
+    const registry = new JobHandlerRegistry();
+    const scheduler = new FakeJobScheduler(registry);
+    const runs = { count: 0 };
+    const connections = {
+      refreshDue: () => {
+        runs.count += 1;
+        return Promise.resolve();
+      },
+    } as unknown as SnsConnectionsService;
+    const config = {
+      get: (key: string) => env[key],
+    } as unknown as ConfigService;
+    const module = new SnsMetricsModule(
+      registry,
+      scheduler,
+      connections,
+      config,
+    );
+    return { registry, scheduler, runs, module };
+  }
+
+  afterEach(() => {
+    delete process.env.JOBS_WORKER;
+  });
+
+  it('registers the sns-token-refresh handler', async () => {
+    const { scheduler, runs, module } = build();
+    module.onModuleInit();
+    await module.onApplicationBootstrap();
+    await scheduler.runRepeating('sns-token-refresh-daily');
+    expect(runs.count).toBe(1);
+  });
+
+  it('repeats the refresh daily at 04 KST once however often the server boots', async () => {
+    const { scheduler, module } = build();
+    module.onModuleInit();
+    await module.onApplicationBootstrap();
+    await module.onApplicationBootstrap();
+    expect(scheduler.repeating).toEqual([
+      {
+        name: 'sns-token-refresh',
+        hourKst: 4,
+        jobKey: 'sns-token-refresh-daily',
+      },
+    ]);
+  });
+
+  it('does not register the repeat when the worker is off', async () => {
+    const { scheduler, module } = build({ JOBS_WORKER: 'off' });
+    module.onModuleInit();
+    await module.onApplicationBootstrap();
+    expect(scheduler.repeating).toEqual([]);
   });
 });

@@ -20,6 +20,7 @@ export const JOB_NAMES = [
   'draft-brand-reminder',
   'draft-file-cleanup',
   'instagram-followers-refresh',
+  'sns-token-refresh',
 ] as const;
 
 export type JobName = (typeof JOB_NAMES)[number];

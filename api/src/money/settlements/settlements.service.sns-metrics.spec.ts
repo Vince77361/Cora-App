@@ -51,7 +51,14 @@ class FakeSnsMetrics extends SnsMetricsService {
   }> = [];
   outcome: ViewReadOutcome | Error = { kind: 'UNREADABLE', reason: 'NO_VALUE' };
   constructor() {
-    super(null as never, null as never, null as never, null as never);
+    super(
+      null as never,
+      null as never,
+      null as never,
+      null as never,
+      null as never,
+      null as never,
+    );
   }
   readViews(
     collaboration: never,
