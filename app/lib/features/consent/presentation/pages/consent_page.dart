@@ -153,6 +153,8 @@ class _AgeConfirm extends ConsumerWidget {
                 look: CoraPrimaryButtonLook.accent,
                 onPressed: state.isLoading ? null : confirm,
               ),
+              const SizedBox(height: 6),
+              const _SignOutButton(),
             ],
           ),
         ),
@@ -252,36 +254,45 @@ class _ConsentFormState extends ConsumerState<_ConsentForm> {
                 onPressed: _allChecked && !saving ? start : null,
               ),
               const SizedBox(height: 6),
-              // 동의하지 않으면 계속 쓸 수 없으므로 나가는 길을 둔다. 세션이 사라지면 라우터가 로그인으로 보낸다.
-              Semantics(
-                container: true,
-                button: true,
-                label: ConsentPage.signOutLabel,
-                onTap: () =>
-                    unawaited(ref.read(authRepositoryProvider).signOut()),
-                child: ExcludeSemantics(
-                  child: CoraPressable(
-                    onTap: () =>
-                        unawaited(ref.read(authRepositoryProvider).signOut()),
-                    child: SizedBox(
-                      height: 44,
-                      child: Center(
-                        child: Text(
-                          ConsentPage.signOutLabel,
-                          style: CoraTextStyles.bodySmall.copyWith(
-                            fontWeight: FontWeight.w500,
-                            color: c.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              const _SignOutButton(),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 동의하지 않으면 계속 쓸 수 없으므로 나가는 길을 둔다. 세션이 사라지면 라우터가 로그인으로 보낸다.
+/// 나이 확인 화면과 동의 화면이 같은 모양·같은 길을 쓴다.
+class _SignOutButton extends ConsumerWidget {
+  const _SignOutButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    void signOut() => unawaited(ref.read(authRepositoryProvider).signOut());
+    return Semantics(
+      container: true,
+      button: true,
+      label: ConsentPage.signOutLabel,
+      onTap: signOut,
+      child: ExcludeSemantics(
+        child: CoraPressable(
+          onTap: signOut,
+          child: SizedBox(
+            height: 44,
+            child: Center(
+              child: Text(
+                ConsentPage.signOutLabel,
+                style: CoraTextStyles.bodySmall.copyWith(
+                  fontWeight: FontWeight.w500,
+                  color: context.colors.textSecondary,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

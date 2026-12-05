@@ -192,6 +192,24 @@ void main() {
     expect(currentPath(tester), AppRoutes.login);
   });
 
+  testWidgets('offers a sign-out on the age confirmation screen', (
+    tester,
+  ) async {
+    final auth = _signedIn();
+    await pumpCoraApp(tester, auth: auth, me: _first(age: true));
+    final repo =
+        containerOf(tester).read(consentRepositoryProvider)
+            as FakeConsentRepository;
+    expect(currentPath(tester), AppRoutes.consent);
+
+    await tester.tap(find.text('로그아웃'));
+    await tester.pumpAndSettle();
+
+    expect(currentPath(tester), AppRoutes.login);
+    // 나가기만 했을 뿐 동의는 기록하지 않는다.
+    expect(repo.calls, 0);
+  });
+
   testWidgets(
     'shows only the age line and a confirm button on the first login that needs it',
     (tester) async {
