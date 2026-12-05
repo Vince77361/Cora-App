@@ -3,7 +3,12 @@ import { OfferEndReason, OfferParty, Prisma, Store } from '@prisma/client';
 import { ApplicationsService } from '../applications/applications.service';
 import { scheduleSubmissionDeadlineJobs } from '../collaborations/collaboration-jobs';
 import {
+  DeletionBlockedError,
+  MONEY_HELD_MESSAGE,
+} from '../../core/account-deletion/account-deletion.participant';
+import {
   initialStoreOfferState,
+  isMoneyHeld,
   storeInProgressStages,
 } from '../collaborations/collaboration-stage';
 import { CollaborationsRepository } from '../collaborations/collaborations.repository';
@@ -753,7 +758,19 @@ export class OffersService {
     for (const otherId of others) {
       const afterCommit = await this.offers.transaction(async (tx) => {
         await this.offers.lockPair(userId, otherId, tx);
-        await this.collaborations.lockAndListBetween(userId, otherId, tx);
+        const between = await this.collaborations.lockAndListBetween(
+          userId,
+          otherId,
+          tx,
+        );
+        // 요청과 작업 시작의 확인 뒤에 상대가 수락·결제했을 수 있다. endForBlock은 결제 단계를 지난 협업을 "부르는 쪽이
+        // 걸러 냈다"고 보고 건너뛰므로, 여기서 걸러 멈추지 않으면 돈이 보관된 채 정리와 인증 계정 삭제까지 간다.
+        // 던지면 이 쌍의 트랜잭션이 되돌아가 오퍼·방은 그대로 남고, 탈퇴 작업이 BLOCKED로 멈춘다.
+        if (between.some((c) => isMoneyHeld(c.kind, c.stage))) {
+          throw new DeletionBlockedError([
+            { blocker: 'MONEY_HELD', message: MONEY_HELD_MESSAGE },
+          ]);
+        }
         return this.endForBlock(userId, otherId, tx, 'DELETION');
       });
       await afterCommit();

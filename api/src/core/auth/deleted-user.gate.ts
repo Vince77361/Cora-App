@@ -48,6 +48,12 @@ export class DeletedUserGate {
     this.rememberDeleted(userId);
   }
 
+  // 접수를 되돌렸을 때(막는 사유가 뒤늦게 나온 경우) 기억을 지운다. 작업이 시작되기 전에만 쓴다.
+  unmarkDeleted(userId: string): void {
+    this.deleted.delete(userId);
+    this.live.delete(userId);
+  }
+
   private rememberDeleted(userId: string): void {
     this.deleted.add(userId);
     if (this.deleted.size > MAX_ENTRIES) {

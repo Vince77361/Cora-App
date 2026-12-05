@@ -56,4 +56,11 @@ describe('DeletedUserGate', () => {
     await expect(gate.isDeleted(USER)).resolves.toBe(true);
     expect(repo.reads).toBe(1);
   });
+
+  it('forgets a deletion that was undone', async () => {
+    gate.markDeleted(USER);
+    gate.unmarkDeleted(USER);
+    await expect(gate.isDeleted(USER)).resolves.toBe(false);
+    expect(repo.reads).toBe(1);
+  });
 });

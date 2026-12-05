@@ -3,6 +3,7 @@ import { INestApplication, Logger } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { AccountDeletionService } from '../src/accounts/account-deletion/account-deletion.service';
+import { CollaborationsDeletionParticipant } from '../src/collab/collaborations/collaborations-deletion.participant';
 import { DeletionParticipantRegistry } from '../src/core/account-deletion/deletion-participant.registry';
 import { DeletedUserGate } from '../src/core/auth/deleted-user.gate';
 import { Clock } from '../src/core/common/clock';
@@ -337,6 +338,116 @@ describe('account deletion', () => {
     expect((await rowOf(USER_A)).status).toBe('BLOCKED');
     expect(alert).toHaveBeenCalledTimes(1);
     await request(server).get('/me').set(ME).expect(401);
+  });
+
+  it('undoes the request and tells the user when money appears right after it was recorded', async () => {
+    // 접수 전 확인은 사유가 없었고(상대가 아직 결제하기 전), 접수를 커밋한 직후 재확인에서 사유가 나타난다.
+    await settledStoreCollaboration(app, prisma, { stage: 'COUNTING' });
+    const collaborations = app.get(CollaborationsDeletionParticipant);
+    jest.spyOn(collaborations, 'blockers').mockResolvedValueOnce([]);
+
+    const res = await withdraw(ME).expect(409);
+    expect(errorOf(res)).toMatchObject({
+      message: '진행 중인 협업이 끝나면 탈퇴할 수 있어요.',
+      details: { blockers: ['MONEY_HELD'] },
+    });
+    // 접수는 되돌려졌다: 탈퇴 시각도 진행 기록도 작업도 없고, 사용자는 로그인된 채다.
+    expect(
+      (await prisma.user.findUniqueOrThrow({ where: { id: USER_A } }))
+        .deletedAt,
+    ).toBeNull();
+    expect(await prisma.accountDeletion.count()).toBe(0);
+    expect(jobs.pending()).toHaveLength(0);
+    await request(server).get('/me').set(ME).expect(200);
+  });
+
+  it('stops as BLOCKED and leaves the offer and room alone when the offer cleanup meets a paid collaboration', async () => {
+    // 확인(요청·작업 시작)은 사유를 못 봤는데(상대가 그 뒤에 결제), 오퍼 정리가 쌍을 잠갔을 때는 이미 결제가 끝나 있다.
+    const collab = await settledStoreCollaboration(app, prisma, {
+      stage: 'COUNTING',
+    });
+    // 결제 뒤에도 수락된 오퍼는 열린 채다(closedAt 없음).
+    await prisma.offer.updateMany({ data: { closedAt: null } });
+    const collaborations = app.get(CollaborationsDeletionParticipant);
+    jest.spyOn(collaborations, 'blockers').mockResolvedValue([]);
+
+    await withdraw(ME).expect(202);
+    await runJobs();
+
+    const row = await rowOf(USER_A);
+    expect(row).toMatchObject({
+      status: 'BLOCKED',
+      lastErrorCode: 'BLOCKED:MONEY_HELD',
+    });
+    expect(authAdmin.deleted).toEqual([]);
+    // 오퍼·협업·방은 그대로이고 프로필도 익명화되지 않았다.
+    expect(
+      (
+        await prisma.collaboration.findUniqueOrThrow({
+          where: { id: collab.id },
+        })
+      ).stage,
+    ).toBe('COUNTING');
+    expect(
+      (
+        await prisma.conversation.findUniqueOrThrow({
+          where: { id: collab.conversationId },
+        })
+      ).status,
+    ).toBe('OPEN');
+    expect(
+      (
+        await prisma.creatorProfile.findUniqueOrThrow({
+          where: { userId: USER_A },
+        })
+      ).displayName,
+    ).not.toBe(DELETED_NAME);
+    expect(alert).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops as BLOCKED and keeps the auth user when money appears after cleanup but before the auth delete', async () => {
+    const userId = await newCreator();
+    const notifications = app.get(NotificationsDeletionParticipant);
+    const original = notifications.cleanup.bind(notifications);
+    // 정리 도중(작업 시작 확인 뒤)에 상대가 결제한 협업이 생긴다.
+    jest.spyOn(notifications, 'cleanup').mockImplementationOnce(async (id) => {
+      await original(id);
+      await prisma.user.upsert({
+        where: { id: OTHER },
+        update: {},
+        create: { id: OTHER, role: 'STORE' },
+      });
+      const store = await prisma.store.create({
+        data: {
+          ownerId: OTHER,
+          status: 'PUBLISHED',
+          name: '하루 한 컵',
+          ...REGION,
+        },
+      });
+      await prisma.collaboration.create({
+        data: {
+          kind: 'STORE_OFFER',
+          stage: 'COUNTING',
+          commissionerId: OTHER,
+          creatorId: userId,
+          storeId: store.id,
+          terms: {},
+          settlementMethod: 'FIXED',
+          fundedAt: clock.now(),
+        },
+      });
+    });
+
+    await withdraw(bearerOf(userId)).expect(202);
+    await runJobs();
+
+    expect(await rowOf(userId)).toMatchObject({
+      status: 'BLOCKED',
+      lastErrorCode: 'BLOCKED:MONEY_HELD',
+    });
+    expect(authAdmin.deleted).toEqual([]);
+    expect(alert).toHaveBeenCalledTimes(1);
   });
 
   it('keeps ledger, contracts and messages and shows the counterpart as 탈퇴한 사용자', async () => {

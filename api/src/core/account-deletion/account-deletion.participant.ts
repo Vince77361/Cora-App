@@ -24,6 +24,18 @@ export interface AccountDeletionParticipant {
 
 export const DEFAULT_DELETION_ORDER = 100;
 
+// 돈이 보관 중이라 탈퇴할 수 없을 때 사용자에게 보일 문구. 요청 검사(collaborations)와 정리 중 멈춤(offers)이 같은 문구를 쓴다.
+export const MONEY_HELD_MESSAGE = '진행 중인 협업이 끝나면 탈퇴할 수 있어요.';
+
+// 정리(cleanup) 도중 막는 사유를 만났다: 요청과 작업 시작의 확인 뒤에 상대가 수락·결제한 경우다. 던지면 탈퇴 작업이
+// 재시도하지 않고 BLOCKED로 멈추고 운영자에게 알린다(다시 해도 같은 결과라서). 던진 참여자는 그 트랜잭션을 되돌려야 한다.
+export class DeletionBlockedError extends Error {
+  constructor(readonly findings: DeletionBlockerFinding[]) {
+    super('account deletion blocked');
+    this.name = 'DeletionBlockedError';
+  }
+}
+
 // 참여자 클래스에 붙이면 탈퇴 모듈이 모든 모듈의 공급자 가운데서 찾아 등록한다.
 // Nest에는 같은 토큰으로 여러 공급자를 모으는 기능이 없어 DiscoveryService로 모은다(DeletionParticipantRegistry).
 // 붙이는 것을 잊으면 탈퇴 때 그 모듈의 정리가 조용히 빠지므로, 등록된 이름 집합을 시험이 고정한다.

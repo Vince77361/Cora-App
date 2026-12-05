@@ -3,6 +3,7 @@ import {
   AccountDeletionParticipant,
   DeletionBlockerFinding,
   DeletionParticipant,
+  MONEY_HELD_MESSAGE,
 } from '../../core/account-deletion/account-deletion.participant';
 import { Clock } from '../../core/common/clock';
 import { isMoneyHeld } from './collaboration-stage';
@@ -37,7 +38,7 @@ export class CollaborationsDeletionParticipant implements AccountDeletionPartici
       ? [
           {
             blocker: 'MONEY_HELD',
-            message: '진행 중인 협업이 끝나면 탈퇴할 수 있어요.',
+            message: MONEY_HELD_MESSAGE,
           },
         ]
       : [];

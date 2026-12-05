@@ -12,8 +12,11 @@ export class AccountDeletionRepository {
   }
 
   // 한 트랜잭션: 사용자 행(없으면 만든다)에 탈퇴 시각을 채우고 진행 기록을 REQUESTED로 만든다.
-  // 이미 요청한 사용자는 아무것도 바꾸지 않고 있던 기록을 돌려준다(동시에 두 번 눌러도 한 건).
-  request(userId: string, now: Date): Promise<AccountDeletion> {
+  // 이미 요청한 사용자는 아무것도 바꾸지 않고 있던 기록을 돌려준다(동시에 두 번 눌러도 한 건). created는 이번에 새로 만들었는가다.
+  request(
+    userId: string,
+    now: Date,
+  ): Promise<{ row: AccountDeletion; created: boolean }> {
     return this.prisma.$transaction(async (tx) => {
       await tx.user.upsert({
         where: { id: userId },
@@ -24,11 +27,30 @@ export class AccountDeletionRepository {
         where: { id: userId, deletedAt: null },
         data: { deletedAt: now },
       });
-      return tx.accountDeletion.upsert({
+      const existing = await tx.accountDeletion.findUnique({
         where: { userId },
-        create: { userId, status: 'REQUESTED', requestedAt: now },
-        update: {},
       });
+      if (existing) return { row: existing, created: false };
+      const row = await tx.accountDeletion.create({
+        data: { userId, status: 'REQUESTED', requestedAt: now },
+      });
+      return { row, created: true };
+    });
+  }
+
+  // 접수 직후의 재확인에서 막는 사유가 나왔을 때 접수를 되돌린다. 아직 작업이 시작되지 않은(attempts 0, REQUESTED) 기록만
+  // 지운다: 정리가 시작된 뒤에는 되돌릴 수 없으므로 아무것도 바꾸지 않고 false를 돌려준다.
+  cancelRequest(userId: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.accountDeletion.deleteMany({
+        where: { userId, status: 'REQUESTED', attempts: 0 },
+      });
+      if (count !== 1) return false;
+      await tx.user.updateMany({
+        where: { id: userId },
+        data: { deletedAt: null },
+      });
+      return true;
     });
   }
 
