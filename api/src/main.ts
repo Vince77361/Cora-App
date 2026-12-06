@@ -2,7 +2,10 @@ import { config as loadDotenv } from 'dotenv';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { setupApp } from './app.setup';
-import { errorReporterStartupWarnings } from './core/common/observability/error-reporter';
+import {
+  createErrorReporter,
+  errorReporterStartupWarnings,
+} from './core/common/observability/error-reporter';
 import { loadEnv } from './core/config/env';
 import { assertNoFakesInProduction } from './core/integrations/assert-no-fakes';
 import { assertWorkerOnInProduction } from './core/jobs/assert-worker';
@@ -24,9 +27,11 @@ async function bootstrap() {
   // 오류 추적이 꺼진 운영도 막지 않는다(스테이징이 DSN 없이 먼저 떠야 한다). 대신 시작 때 한 줄 남긴다. DSN 값은 싣지 않는다.
   for (const warning of errorReporterStartupWarnings(env))
     console.warn(warning);
+  // 오류 추적 SDK는 앱을 만들기 전에 시작한다. 시작 중에 나는 오류와 처리되지 않은 예외도 잡히게 하려는 것이다.
+  const errorReporter = createErrorReporter(env);
   // 결제 통지의 서명은 받은 본문 그대로에 대한 것이라 원본 본문(rawBody)을 함께 보관한다.
   const app = await NestFactory.create(AppModule, { rawBody: true });
-  setupApp(app, { env });
+  setupApp(app, { env, errorReporter });
   // 실시간 이벤트가 서버 여러 대에 퍼지도록 Redis 어댑터를 붙인다. 게이트웨이가 만들어지기 전(listen 전)에 해야 한다.
   const socketAdapter = new RedisIoAdapter(app, env.REDIS_URL);
   await socketAdapter.connectToRedis();
@@ -46,13 +51,17 @@ async function bootstrap() {
         );
         process.exit(1);
       }, SHUTDOWN_TIMEOUT_MS).unref();
-      app.close().then(
-        () => process.exit(0),
-        (error: unknown) => {
-          console.error('종료 중 오류가 났어요.', error);
-          process.exit(1);
-        },
-      );
+      // 닫은 뒤 아직 못 보낸 오류 보고를 내보낸다(flush는 던지지 않고 시간 제한이 있다).
+      app
+        .close()
+        .then(() => errorReporter.flush?.(2000))
+        .then(
+          () => process.exit(0),
+          (error: unknown) => {
+            console.error('종료 중 오류가 났어요.', error);
+            process.exit(1);
+          },
+        );
     });
   }
   await app.listen(process.env.PORT ?? 3000);

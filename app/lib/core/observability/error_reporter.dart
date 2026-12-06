@@ -42,11 +42,21 @@ final RegExp _phoneSeparated = RegExp(r'01[016789][-\s]\d{3,4}[-\s]\d{4}');
 final RegExp _phoneIntlSeparated = RegExp(
   r'\+82[-\s]?(?:\(0\))?0?1[016789][-\s]?\d{3,4}[-\s]?\d{4}',
 );
+// 이메일과 `Bearer …` 헤더 값. 이동 경로·오류 글에 요청 주소나 헤더가 그대로 섞여 들어올 수 있다.
+final RegExp _email = RegExp(
+  r'[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}',
+);
+final RegExp _bearer = RegExp(
+  r'\bBearer\s+[\w.~+/=-]{8,}',
+  caseSensitive: false,
+);
 
-/// 이동 경로·오류 글에서 전화번호와 토큰을 가린다. 어떤 글이 개인정보인지 가려내려 하지 않고 꼴만 본다.
+/// 이동 경로·오류 글에서 전화번호, 이메일, 토큰을 가린다. 어떤 글이 개인정보인지 가려내려 하지 않고 꼴만 본다.
 String scrubBreadcrumb(String text) {
   return text
       .replaceAll(_jwt, '[token]')
+      .replaceAll(_bearer, '[token]')
+      .replaceAll(_email, '[email]')
       .replaceAll(_phoneIntl, '[phone]')
       .replaceAll(_phone, '[phone]')
       .replaceAll(_phoneIntlSeparated, '[phone]')

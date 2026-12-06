@@ -70,27 +70,33 @@
 | 알림 받는 곳 | (대기) |
 | 알림이 실제로 온 것을 확인한 날 | (대기) |
 
-## 3. 오류 추적 연결 (Sentry, 나중에)
+## 3. 오류 추적 (Sentry)
 
-지금 코드에 있는 것(SDK 없이): 서버 `api/src/core/common/observability/error-reporter.ts`(`ErrorReporter`, `NoopErrorReporter`, `scrubEvent`, `createErrorReporter`, `errorReporterStartupWarnings`), 예외 필터가 5xx만 보고, 앱 `app/lib/core/observability/error_reporter.dart`(`scrubBreadcrumb`, `ErrorReporter`, `ScrubbingErrorReporter`, `installErrorReporting`). `SENTRY_DSN`을 채워도 SDK가 없어서 아직 보내지 않고, 서버는 시작 때 그 사실을 한 줄 경고로 남긴다.
+- 상태: **SDK 연결 코드는 끝났고, 켜는 일은 대기: 소유자 준비(DSN).** 서버(`@sentry/nestjs` 11.23.0)와 앱(`sentry_flutter` 10.7.0)을 소유자 승인(A안, R24)으로 설치하고 연결했다. DSN이 없으면 둘 다 아무것도 보내지 않는다. 실제 전송은 스테이징에서 DSN을 넣고 일부러 5xx를 내 Sentry 화면에서 확인하기 전까지 시험하지 않았다.
 
-설치는 소유자 승인이 있어야 한다(R24). 승인 뒤 순서(옵션 이름은 설치 때 공식 문서로 다시 확인한다 **[확인 필요]**):
+### 3.1 코드에 있는 것
 
-**서버**
-1. `cd api && yarn add @sentry/nestjs`.
-2. `api/src/instrument.ts`를 만들어 `main.ts`의 맨 첫 import로 둔다. `Sentry.init({ dsn: SENTRY_DSN, environment: SENTRY_ENVIRONMENT ?? NODE_ENV, sendDefaultPii: false, beforeSend: (event) => scrubEvent(event, { requestId: currentRequestId() }) })`. 이동 경로는 `beforeBreadcrumb`에서 데이터를 비운다. DSN이 비면 `init`을 부르지 않는다.
-3. `SentryErrorReporter implements ErrorReporter`를 만든다: `Sentry.withScope`로 `requestId` 태그와 `setUser({ id })`만 달고 `captureException`.
-4. `createErrorReporter(env)`가 DSN이 있으면 이것을 돌려주게 하고, `errorReporterStartupWarnings`의 "SDK가 아직 설치되지 않아" 경고를 지운다. 필터와 `setupApp`은 바꿀 것이 없다.
-5. Sentry의 자체 전역 필터는 붙이지 않는다(`AllExceptionsFilter`가 모든 예외를 이미 받고 5xx만 보낸다. 같이 두면 이중 보고된다).
-6. 시험: 가짜 전송으로 `beforeSend`가 `scrubEvent`를 거치는지, DSN이 비면 `init`이 불리지 않는지.
+**서버** (`api/src/core/common/observability/`)
+- `error-reporter.ts`: `ErrorReporter`, `NoopErrorReporter`, `createErrorReporter(env)`(DSN이 없으면 SDK를 불러오지도 않고 Noop, 있으면 SDK를 한 번 시작해 `SentryErrorReporter`, 시작에 실패하면 서버를 죽이지 않고 Noop과 경고 한 줄), `errorReporterStartupWarnings`.
+- `sentry-error-reporter.ts`: SDK를 직접 부르는 곳은 `loadSentrySdk` 하나뿐. `buildSentryOptions`는 `dataCollection`으로 사용자 정보·쿠키·본문·쿼리·DB 값·지역 변수·소스 줄을 모두 끄고(SDK 11은 `sendDefaultPii` 대신 이 옵션을 쓴다), `tracesSampleRate`·`profile*`은 적지 않아 성능 추적과 프로파일링이 꺼진 상태이며, 서버 이름을 보내지 않고, 콘솔 로그가 이동 경로로 쌓이지 않게 `Console` 통합을 뺀다. `beforeSend`는 `scrubEvent`다.
+- `scrub-event.ts`(`scrubEvent`): 요청 본문·쿼리·쿠키·`request.env` 삭제, 헤더는 허용 목록(`user-agent`, `content-type`, `content-length`, `accept`, `x-request-id`), 사용자는 ID만, `server_name`·`extra` 삭제, `contexts`는 `runtime`·`os`·`trace`만, 오류 메시지·`message`·`logentry`·이동 경로 글의 전화번호·이메일·토큰 가림, 이동 경로 `data`와 스택 프레임 `vars` 삭제.
+- 예외 필터는 5xx·알 수 없는 오류만 보고하고(4xx와 일시 오류 `UNAVAILABLE`은 안 보냄), 보고 실패가 응답을 바꾸지 않는다. `main.ts`는 앱을 만들기 전에 SDK를 시작하고(시작 중 오류와 처리되지 않은 예외도 잡히게), 종료 신호에서 `app.close()` 뒤에 최대 2초 `flush`한다.
+- Sentry 자체 전역 필터(`SentryGlobalFilter`)와 `SentryModule`은 붙이지 않았다(`AllExceptionsFilter`가 모든 예외를 이미 받는다. 같이 두면 이중 보고).
+- 작업 큐 작업자(`core/jobs`)와 운영 명령(`yarn ops`) 안에서 난 오류는 필터를 거치지 않아 아직 보고하지 않는다(처리되지 않은 예외는 SDK가 잡는다). 필요해지면 따로 붙인다.
 
-**앱**
-1. `cd app && flutter pub add sentry_flutter`(iOS Podfile·Android Gradle 변경이 따라온다. 설치 전에 소유자에게 보인다).
-2. `main.dart`에서 `SentryFlutter.init`(`appRunner` 없이: 우리가 이미 `installErrorReporting`으로 전역 오류를 연결했다. `appRunner`를 쓰면 같은 오류가 두 번 간다)을 `config.isDev == false && config.sentryDsn.isNotEmpty`일 때만 부르고, `options.sendDefaultPii = false`, 스크린샷·화면 녹화 끔, `beforeBreadcrumb`와 `beforeSend`에서 `scrubBreadcrumb`를 거친다.
-3. `createErrorReporter(config, sink: ...)`에 `Sentry.captureException`을 감싼 sink를 넘긴다.
-4. 빌드 때 `--dart-define=SENTRY_DSN=...`(`app/config/dev.example.json`에 키 이름이 있다).
-5. 시험: sink가 받은 글에 전화번호·토큰이 없는지(이미 `ScrubbingErrorReporter` 시험이 있다), 개발 빌드에서 보내지 않는지.
+**앱** (`app/lib/core/observability/`)
+- `sentry_setup.dart`의 `setUpErrorReporting`을 `main`이 가장 먼저 부른다. **릴리스 빌드이고, 운영 설정(`CORA_ENV=prod`)이고, `SENTRY_DSN`이 있을 때만** SDK를 켠다. 켜는 데 실패해도 앱은 뜬다.
+- 이중 보고 방지: SDK 자체의 `FlutterError`·`PlatformDispatcher` 통합이 오류를 잡고, 우리 `installErrorReporting`은 SDK가 꺼진 빌드(개발, DSN 없음)에서만 단다(그때는 아무것도 안 보낸다). 이유와 대안은 `sentry_setup.dart` 머리말.
+- `sentry_scrub.dart`: `beforeSend`/`beforeBreadcrumb`가 부르는 `scrubSentryEvent`·`scrubSentryBreadcrumb`. 요청 본문·쿼리·쿠키, `extra`, 서버 이름 삭제, 헤더는 허용 목록, 사용자는 ID만, 기기 이름 삭제, `contexts`는 허용 목록, HTTP 이동 경로 주소의 `?…`·`#…` 삭제, 글과 값의 전화번호·이메일·`Bearer`·토큰 가림(`scrubBreadcrumb`).
+- 옵션: `sendDefaultPii=false`, 성능 추적(`tracesSampleRate` 없음, 자동 성능 추적·터치 추적·프레임 추적 끔), 화면 사진·뷰 계층 첨부 끔, 터치와 `print` 이동 경로 끔.
+- 빌드: `--dart-define=SENTRY_DSN=...`(키 이름은 `app/config/dev.example.json`). 운영 빌드에서만 의미가 있다.
+- 알려진 한계: 네이티브 충돌(iOS·Android 크래시)은 네이티브 SDK가 직접 보내 Dart의 `beforeSend`를 지나지 않는다. 사용자·요청 정보를 싣지 않고 이동 경로는 Dart 쪽에서 이미 거른 것이 동기화된다. 소유자가 이 점을 알고 있어야 한다.
+- iOS·Android 네이티브 빌드(Pods·Gradle 의존성 추가)는 이번 작업에서 돌리지 않았다. 첫 빌드 때 확인한다 **[확인 필요]**.
 
-**소유자 확인**
-- Sentry 계정과 두 DSN(서버, 앱), 조직의 데이터 지역. 국외 이전이면 개인정보 처리방침(Task 23)의 처리 위탁·국외 이전 목록에 Sentry를 넣는다.
-- 스테이징과 운영의 `SENTRY_ENVIRONMENT`(staging, production)와 알림 규칙(누구에게 메일을 보낼지).
+### 3.2 소유자 준비 (남은 일)
+
+- [ ] Sentry 계정과 DSN 두 개(서버, 앱). 서버는 `SENTRY_DSN`(비밀 값, `docs/launch/deploy.md` 2.3의 비밀 보관 규칙), 앱은 릴리스 빌드의 `--dart-define=SENTRY_DSN`.
+- [ ] 스테이징과 운영을 가르는 `SENTRY_ENVIRONMENT`(staging, production). 스테이징도 `NODE_ENV=production`이라 필요하다. 환경 구분 방식 자체(`DEPLOY_ENV`)는 R26 결정을 기다린다 — 그 결정이 나면 "운영에서만 DSN이 없으면 시작 거부"로 바꿀지 정한다(지금은 시작 경고만, `error-reporter.ts`의 `errorReporterStartupWarnings`).
+- [ ] **데이터 지역 확인.** Sentry 조직의 데이터 저장 지역(미국·EU 등)을 정하고, 국외 이전이면 개인정보 처리방침(Task 23)의 처리 위탁·국외 이전 목록에 Sentry를 넣는다. 이 확인 전에는 운영 DSN을 켜지 않는다.
+- [ ] 알림 규칙(5xx가 몇 번 나면 누구에게 메일), 보관 기간, 팀 접근 권한.
+- [ ] **켜고 나서 확인(스테이징):** 일부러 5xx를 내 Sentry 이벤트에 요청 본문·쿼리·헤더(authorization, x-forwarded-for)·이메일·전화번호·토큰·서버 이름이 없는지 눈으로 확인한다. 앱은 릴리스 빌드로 오류를 내 같은 것을 본다.

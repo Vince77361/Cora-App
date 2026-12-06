@@ -120,6 +120,49 @@ describe('scrubEvent', () => {
     expect(scrubEvent({})).toEqual({});
   });
 
+  it('drops server_name and extra, keeps only safe contexts, and scrubs logentry and frame vars', () => {
+    const out = scrubEvent({
+      server_name: 'cora-host-1',
+      extra: { phone: '01000001234' },
+      contexts: {
+        runtime: { name: 'node', version: 'v26' },
+        os: { name: 'Linux' },
+        trace: { trace_id: 'abc' },
+        device: { name: 'cora-host-1', boot_time: 'x' },
+        cloud_resource: { 'cloud.region': 'asia-northeast3' },
+      },
+      logentry: {
+        message: 'sms to 010-0000-1234 failed (%s)',
+        params: ['a@example.com'],
+      },
+      exception: {
+        values: [
+          {
+            type: 'Error',
+            value: 'x',
+            stacktrace: {
+              frames: [{ function: 'send', vars: { phone: '01000001234' } }],
+            },
+          },
+        ],
+      },
+    });
+    expect(out).not.toHaveProperty('server_name');
+    expect(out).not.toHaveProperty('extra');
+    expect(Object.keys(out.contexts ?? {}).sort()).toEqual([
+      'os',
+      'runtime',
+      'trace',
+    ]);
+    expect(out.logentry).toEqual({ message: 'sms to [phone] failed (%s)' });
+    const serialized = JSON.stringify(out);
+    expect(serialized).not.toContain('01000001234');
+    expect(serialized).not.toContain('010-0000-1234');
+    expect(serialized).not.toContain('a@example.com');
+    expect(serialized).not.toContain('cora-host-1');
+    expect(serialized).toContain('send');
+  });
+
   it('drops the query string even when it is an object', () => {
     const out = scrubEvent({
       request: { query_string: { phone: '1' } as unknown as string },
@@ -129,7 +172,7 @@ describe('scrubEvent', () => {
 });
 
 describe('createErrorReporter', () => {
-  it('returns a reporter that never throws when no DSN is set', () => {
+  it('returns a no-op reporter that never throws when no DSN is set', () => {
     const reporter = createErrorReporter(loadEnv(baseEnv));
     expect(reporter).toBeInstanceOf(NoopErrorReporter);
     expect(() =>
@@ -152,14 +195,12 @@ describe('errorReporterStartupWarnings', () => {
     expect(warnings[0]).toContain('SENTRY_DSN');
   });
 
-  it('warns that a configured DSN is not used until the SDK is installed, without echoing it', () => {
-    const dsn = 'https://publickey@o1.ingest.sentry.io/123';
-    const warnings = errorReporterStartupWarnings({
-      NODE_ENV: 'production',
-      SENTRY_DSN: dsn,
-    });
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).not.toContain('publickey');
-    expect(warnings[0]).not.toContain(dsn);
+  it('is silent when a DSN is configured', () => {
+    expect(
+      errorReporterStartupWarnings({
+        NODE_ENV: 'production',
+        SENTRY_DSN: 'https://publickey@o1.ingest.sentry.io/123',
+      }),
+    ).toEqual([]);
   });
 });

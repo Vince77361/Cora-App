@@ -46,6 +46,7 @@
     "@nestjs/throttler": "6.7.1",
     "@nestjs/websockets": "^11",
     "@prisma/client": "~6.19.3",
+    "@sentry/nestjs": "11.23.0",
     "@socket.io/redis-adapter": "^8",
     "@supabase/supabase-js": "^2.119.0",
     "bullmq": "^6.7.4",

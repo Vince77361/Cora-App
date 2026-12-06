@@ -61,6 +61,15 @@ void main() {
       expect(scrubBreadcrumb('+82 10-0000-0006'), '[phone]');
     });
 
+    test('masks emails and bearer values', () {
+      expect(
+        scrubBreadcrumb(
+          'mail a.b+c@example.co.kr sent, Authorization: Bearer abcdefgh12345678',
+        ),
+        'mail [email] sent, Authorization: [token]',
+      );
+    });
+
     test('leaves text without phone numbers or tokens unchanged', () {
       expect(
         scrubBreadcrumb('GET /offers?page=2 200'),

@@ -12,7 +12,7 @@ import 'core/media/video_uploader.dart';
 import 'core/network/api_client_provider.dart';
 import 'core/network/photo_uploader.dart';
 import 'core/network/timeout_http_client.dart';
-import 'core/observability/error_reporter.dart';
+import 'core/observability/sentry_setup.dart';
 import 'core/push/api_device_repository.dart';
 import 'core/push/device_repository.dart';
 import 'core/push/fake_push_messaging.dart';
@@ -116,8 +116,9 @@ import 'features/store_onboarding/domain/store_repository_provider.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final config = AppConfig.fromEnvironment();
-  // 오류 추적. Sentry SDK는 아직 없어서 보낼 쪽(sink)을 주지 않으므로 지금은 아무것도 보내지 않는다. 연결 자리만 먼저 둔다.
-  installErrorReporting(createErrorReporter(config));
+  // 오류 추적. 릴리스 빌드에 DSN이 있으면 Sentry SDK를 켜고(자체 통합이 오류를 잡는다), 아니면 아무것도 안 보낸다.
+  // 다른 초기화보다 먼저 해야 시작 중에 나는 오류도 잡힌다.
+  await setUpErrorReporting(config);
   // 운영에서 가짜 인증이 선택되면 여기서 멈춘다(서버의 assertNoFakesInProduction과 같다).
   assertAuthAdapterStartable(config);
   assertProductionConfig(config);

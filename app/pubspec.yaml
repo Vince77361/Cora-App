@@ -58,6 +58,7 @@ dependencies:
   # 대표 게시물 사진첩 영상: 올리기 전에 긴 변 1280 이하 H.264/AAC MP4로 다시 인코딩하고 첫 화면 그림(JPEG)과 길이를 읽는다
   # (7번 계획 P6). 플랫폼 내장 인코더(iOS AVFoundation, Android MediaCodec)만 쓰고 ffmpeg는 들이지 않는다.
   light_compressor_v2: ^1.13.0
+  sentry_flutter: 10.7.0
 
 dev_dependencies:
   flutter_test:

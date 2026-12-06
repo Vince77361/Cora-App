@@ -14,7 +14,10 @@ import { isAllowed, parseAllowedIps } from './admin/admin/admin-ip';
 import { AppError } from './core/common/errors/app-error';
 import { AllExceptionsFilter } from './core/common/errors/all-exceptions.filter';
 import { securityLog } from './core/common/logging/security-log';
-import { createErrorReporter } from './core/common/observability/error-reporter';
+import {
+  createErrorReporter,
+  type ErrorReporter,
+} from './core/common/observability/error-reporter';
 import { requestIdMiddleware } from './core/common/request-context/request-id.middleware';
 import { Env } from './core/config/env';
 import { buildOpenApiDocument } from './openapi';
@@ -135,7 +138,10 @@ function flatten(
 }
 
 // main.ts와 모든 e2e 테스트가 같은 설정을 쓰도록 한 곳에 모은다.
-export function setupApp(app: INestApplication, opts: { env: Env }): void {
+export function setupApp(
+  app: INestApplication,
+  opts: { env: Env; errorReporter?: ErrorReporter },
+): void {
   const { env } = opts;
   const isProduction = env.NODE_ENV === 'production';
   const server = app.getHttpAdapter().getInstance() as {
@@ -177,7 +183,10 @@ export function setupApp(app: INestApplication, opts: { env: Env }): void {
         ),
     }),
   );
-  app.useGlobalFilters(new AllExceptionsFilter(createErrorReporter(env)));
+  // 오류 보고기는 main.ts가 SDK를 일찍 시작하려고 미리 만들어 넘긴다. 주지 않으면(시험) 여기서 만든다(DSN이 없으면 아무것도 안 한다).
+  app.useGlobalFilters(
+    new AllExceptionsFilter(opts.errorReporter ?? createErrorReporter(env)),
+  );
 
   // helmet 뒤에 붙여 관리자 화면도 기본 CSP(인라인 스크립트 금지)를 그대로 받는다.
   if (env.ADMIN_WEB_ENABLED === 'on') serveAdminWeb(app, env);
