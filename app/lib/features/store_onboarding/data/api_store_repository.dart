@@ -132,9 +132,8 @@ class ApiStoreRepository implements StoreRepository {
     () => _stores.advanceMyStoreOnboarding(
       api.AdvanceOnboardingDto(
         step: switch (step) {
-          StoreOnboardingStep.drafts => api.AdvanceOnboardingStep.DRAFTS,
           StoreOnboardingStep.terms => api.AdvanceOnboardingStep.TERMS,
-          // 서버가 앱에서 받는 단계는 이 둘뿐이다(PAGE는 분석이, DONE은 공개가 정한다).
+          // 앱이 올리는 단계는 이것뿐이다(PAGE는 분석이, DONE은 공개가 정하고, DRAFTS는 초안 단계와 함께 없어졌다).
           _ => throw ArgumentError.value(step, 'step', '앱이 올릴 수 없는 단계'),
         },
       ),

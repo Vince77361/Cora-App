@@ -216,6 +216,7 @@ void main() {
       expect(find.byType(ConversationListPage), findsOneWidget);
       expect(find.text('준비 중이에요.'), findsNothing, reason: '$role');
       expect(find.byType(CoraBottomNav), findsOneWidget, reason: '$role');
+      expect(find.text('AI 글'), findsNothing, reason: '$role');
       // 다른 메뉴는 그대로다: 다시 `대화`를 눌러도 그 자리다.
       await tester.tap(_nav('대화'));
       await tester.pumpAndSettle();

@@ -42,7 +42,7 @@ class CoraSecondaryButton extends StatelessWidget {
   /// 버튼(A4의 왼쪽 버튼)이 0을 준다.
   final double? horizontalPadding;
 
-  /// 정적 [height]와 이름이 겹치지 않게 `buttonHeight`라 부른다. 캔버스 A3의 `AI로 직접 제작`은 52다.
+  /// 정적 [height]와 이름이 겹치지 않게 `buttonHeight`라 부른다. 캔버스 A3의 보조 버튼(옛 `AI로 직접 제작`)은 52였다.
   final double buttonHeight;
 
   static const double height = 58;

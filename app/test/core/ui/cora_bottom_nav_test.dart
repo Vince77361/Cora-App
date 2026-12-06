@@ -67,7 +67,8 @@ void main() {
     expect(_bar(tester).color, const Color(0xFFFFFFFF));
     expect(_labelColor(tester, '홈'), const Color(0xFF17181C));
     expect(_labelColor(tester, '찾기'), const Color(0xFF8B9099));
-    expect(find.text('AI 글'), findsOneWidget);
+    expect(find.text('AI 글'), findsNothing);
+    expect(CoraNavItems.store.map((i) => i.label), ['홈', '찾기', '대화', '오퍼']);
   });
 
   testWidgets('dark: #26282D bar, selected #F2F3F5, others #8B9099', (

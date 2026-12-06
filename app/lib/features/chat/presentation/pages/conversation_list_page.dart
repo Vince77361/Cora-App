@@ -147,12 +147,11 @@ class _ChatNav extends StatelessWidget {
     null => const SizedBox.shrink(),
   };
 
-  // 사장님 하단 메뉴의 순서(홈, 찾기, 대화, 오퍼, AI 글).
+  // 사장님 하단 메뉴의 순서(홈, 찾기, 대화, 오퍼).
   static const _storeHome = 0;
   static const _storeFind = 1;
   static const _storeChat = 2;
   static const _storeOffers = 3;
-  static const _storeDrafts = 4;
 
   static void _onStoreNav(BuildContext context, int index) {
     switch (index) {
@@ -164,8 +163,6 @@ class _ChatNav extends StatelessWidget {
         break;
       case _storeOffers:
         context.push(AppRoutes.storeProposals);
-      case _storeDrafts:
-        context.push(AppRoutes.storeDrafts);
     }
   }
 }

@@ -82,7 +82,7 @@ void main() {
     expect(find.byType(StoreLinksPage), findsOneWidget);
     expect(find.text('가게 등록'), findsNothing);
     expect(find.bySemanticsLabel(RegExp('^가게 등록')), findsOneWidget);
-    expect(find.text('1 / 3'), findsOneWidget);
+    expect(find.text('1 / 2'), findsOneWidget);
     expect(find.text('가게 링크 하나면 돼요.'), findsOneWidget);
     expect(
       find.text('네이버 지도, 인스타그램, 체험단 후기 글 중 무엇이든 괜찮아요. 가입 없이 먼저 볼 수 있어요.'),
@@ -222,36 +222,37 @@ void main() {
     expect(stores.analyzed.single.single.kind, SourceLinkKind.naverMap);
     expect(topPath(tester), AppRoutes.storeOnboardingPage);
     expect(find.byType(StorePagePreviewPage), findsOneWidget);
-    expect(find.text('2 / 3'), findsOneWidget);
+    expect(find.text('2 / 2'), findsOneWidget);
   });
 
-  testWidgets('shows the confirm sheet after A2 when the analysis returns a card', (
-    tester,
-  ) async {
-    final stores = FakeStoreRepository()..placeLinkCard = placeLinkCard();
-    final placeLinks = FakePlaceLinkRepository(cards: [placeLinkCard()]);
-    await pumpStoreLinksApp(tester, stores: stores, placeLinks: placeLinks);
+  testWidgets(
+    'shows the confirm sheet after A2 when the analysis returns a card',
+    (tester) async {
+      final stores = FakeStoreRepository()..placeLinkCard = placeLinkCard();
+      final placeLinks = FakePlaceLinkRepository(cards: [placeLinkCard()]);
+      await pumpStoreLinksApp(tester, stores: stores, placeLinks: placeLinks);
 
-    await _type(
-      tester,
-      SourceLinkKind.reviewPost,
-      'https://blog.naver.com/coratest/place-confirm1',
-    );
-    await tester.tap(find.text('가게 페이지 만들기'));
-    await tester.pumpAndSettle();
+      await _type(
+        tester,
+        SourceLinkKind.reviewPost,
+        'https://blog.naver.com/coratest/place-confirm1',
+      );
+      await tester.tap(find.text('가게 페이지 만들기'));
+      await tester.pumpAndSettle();
 
-    // 시트가 A3보다 먼저 뜬다.
-    expect(find.text('이 가게가 맞나요?'), findsOneWidget);
-    expect(find.text('하루카페 · 서울 성동구 아차산로 33'), findsOneWidget);
-    expect(topPath(tester), AppRoutes.storeOnboardingLinks);
+      // 시트가 A3보다 먼저 뜬다.
+      expect(find.text('이 가게가 맞나요?'), findsOneWidget);
+      expect(find.text('하루카페 · 서울 성동구 아차산로 33'), findsOneWidget);
+      expect(topPath(tester), AppRoutes.storeOnboardingLinks);
 
-    await tester.tap(find.text('맞아요'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('맞아요'));
+      await tester.pumpAndSettle();
 
-    expect(placeLinks.answered.single, (id: 'link-1', answer: 'confirm'));
-    expect(topPath(tester), AppRoutes.storeOnboardingPage);
-    expect(find.byType(StorePagePreviewPage), findsOneWidget);
-  });
+      expect(placeLinks.answered.single, (id: 'link-1', answer: 'confirm'));
+      expect(topPath(tester), AppRoutes.storeOnboardingPage);
+      expect(find.byType(StorePagePreviewPage), findsOneWidget);
+    },
+  );
 
   testWidgets('sends reject when the owner says no on the sheet', (
     tester,
@@ -291,26 +292,27 @@ void main() {
     expect(find.byType(StorePagePreviewPage), findsOneWidget);
   });
 
-  testWidgets('still goes on and shows the server message when the answer is refused', (
-    tester,
-  ) async {
-    final stores = FakeStoreRepository()..placeLinkCard = placeLinkCard();
-    final placeLinks = FakePlaceLinkRepository(cards: [placeLinkCard()])
-      ..answerFailure = const PlaceLinkFailure(
-        isConflict: true,
-        message: '다른 가게에 이미 연결된 곳이에요.',
-      );
-    await pumpStoreLinksApp(tester, stores: stores, placeLinks: placeLinks);
+  testWidgets(
+    'still goes on and shows the server message when the answer is refused',
+    (tester) async {
+      final stores = FakeStoreRepository()..placeLinkCard = placeLinkCard();
+      final placeLinks = FakePlaceLinkRepository(cards: [placeLinkCard()])
+        ..answerFailure = const PlaceLinkFailure(
+          isConflict: true,
+          message: '다른 가게에 이미 연결된 곳이에요.',
+        );
+      await pumpStoreLinksApp(tester, stores: stores, placeLinks: placeLinks);
 
-    await _type(tester, SourceLinkKind.reviewPost, 'blog.naver.com/shop/123');
-    await tester.tap(find.text('가게 페이지 만들기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('맞아요'));
-    await tester.pumpAndSettle();
+      await _type(tester, SourceLinkKind.reviewPost, 'blog.naver.com/shop/123');
+      await tester.tap(find.text('가게 페이지 만들기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('맞아요'));
+      await tester.pumpAndSettle();
 
-    expect(topPath(tester), AppRoutes.storeOnboardingPage);
-    expect(find.text('다른 가게에 이미 연결된 곳이에요.'), findsOneWidget);
-  });
+      expect(topPath(tester), AppRoutes.storeOnboardingPage);
+      expect(find.text('다른 가게에 이미 연결된 곳이에요.'), findsOneWidget);
+    },
+  );
 
   testWidgets('shows no sheet when the analysis returns no card', (
     tester,

@@ -4,7 +4,6 @@ import 'package:cora/core/share/share_launcher.dart';
 import 'package:cora/features/onboarding/domain/user_role.dart';
 import 'package:cora/features/place_links/domain/place_link_repository.dart';
 import 'package:cora/features/server_config/domain/server_config_repository.dart';
-import 'package:cora/features/store_onboarding/domain/content_draft_repository_provider.dart';
 import 'package:cora/features/store_onboarding/domain/store_repository_provider.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -16,7 +15,6 @@ import '../auth/fake_auth_repository.dart';
 import '../server_config/fake_server_config_repository.dart';
 import '../onboarding/fake_me_repository.dart';
 import '../place_links/fake_place_link_repository.dart';
-import 'fake_content_draft_repository.dart';
 import 'fake_store_repository.dart';
 
 /// 로그인한 가게 사장님으로 실제 [CoraApp]을 띄운다. 첫 화면은 진입 규칙이 고른다(가게가 없으면
@@ -24,7 +22,6 @@ import 'fake_store_repository.dart';
 Future<void> pumpStoreApp(
   WidgetTester tester, {
   FakeStoreRepository? stores,
-  FakeContentDraftRepository? drafts,
   FakeServerConfigRepository? config,
   FakePhotoPicker? picker,
   FakePhotoUploader? uploader,
@@ -40,9 +37,6 @@ Future<void> pumpStoreApp(
     overrides: [
       storeRepositoryProvider.overrideWithValue(
         stores ?? FakeStoreRepository(),
-      ),
-      contentDraftRepositoryProvider.overrideWithValue(
-        drafts ?? FakeContentDraftRepository(),
       ),
       if (config != null)
         serverConfigRepositoryProvider.overrideWithValue(config),
@@ -60,7 +54,6 @@ Future<void> pumpStoreApp(
 Future<void> pumpStoreLinksApp(
   WidgetTester tester, {
   FakeStoreRepository? stores,
-  FakeContentDraftRepository? drafts,
   FakeServerConfigRepository? config,
   FakePhotoPicker? picker,
   FakePhotoUploader? uploader,
@@ -70,7 +63,6 @@ Future<void> pumpStoreLinksApp(
   await pumpStoreApp(
     tester,
     stores: stores,
-    drafts: drafts,
     config: config,
     picker: picker,
     uploader: uploader,

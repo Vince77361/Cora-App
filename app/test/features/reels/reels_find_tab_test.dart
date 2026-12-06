@@ -79,7 +79,6 @@ Future<_Harness> _pump(
         AppRoutes.store,
         AppRoutes.chats,
         AppRoutes.storeProposals,
-        AppRoutes.storeDrafts,
         AppRoutes.storeInterests,
       ])
         GoRoute(

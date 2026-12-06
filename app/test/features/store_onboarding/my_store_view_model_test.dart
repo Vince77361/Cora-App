@@ -92,11 +92,11 @@ void main() {
 
     await container
         .read(myStoreViewModelProvider.notifier)
-        .advance(StoreOnboardingStep.drafts);
+        .advance(StoreOnboardingStep.terms);
 
     expect(
       container.read(myStoreViewModelProvider).value?.onboardingStep,
-      StoreOnboardingStep.drafts,
+      StoreOnboardingStep.terms,
     );
   });
 }

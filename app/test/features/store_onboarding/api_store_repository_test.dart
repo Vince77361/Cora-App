@@ -2,10 +2,7 @@ import 'dart:convert';
 
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/place_links/domain/place_link_card.dart';
-import 'package:cora/features/store_onboarding/data/api_content_draft_repository.dart';
 import 'package:cora/features/store_onboarding/data/api_store_repository.dart';
-import 'package:cora/features/store_onboarding/domain/content_draft.dart';
-import 'package:cora/features/store_onboarding/domain/content_draft_repository.dart';
 import 'package:cora/features/store_onboarding/domain/my_store.dart';
 import 'package:cora/features/store_onboarding/domain/naver_place.dart';
 import 'package:cora/features/store_onboarding/domain/source_link.dart';
@@ -71,11 +68,6 @@ String _storeJson({
 ApiStoreRepository _stores(FakeHttpClient fake) => ApiStoreRepository(
   api.ApiClient(basePath: 'http://127.0.0.1:3000')..client = fake,
 );
-
-ApiContentDraftRepository _drafts(FakeHttpClient fake) =>
-    ApiContentDraftRepository(
-      api.ApiClient(basePath: 'http://127.0.0.1:3000')..client = fake,
-    );
 
 Map<String, dynamic> _bodyOf(http.BaseRequest r) =>
     jsonDecode((r as http.Request).body) as Map<String, dynamic>;
@@ -595,13 +587,13 @@ void main() {
     });
 
     test('advance sends the step', () async {
-      final fake = FakeHttpClient()..body = _storeJson(step: 'DRAFTS');
+      final fake = FakeHttpClient()..body = _storeJson(step: 'TERMS');
 
-      final store = await _stores(fake).advance(StoreOnboardingStep.drafts);
+      final store = await _stores(fake).advance(StoreOnboardingStep.terms);
 
-      expect(store.onboardingStep, StoreOnboardingStep.drafts);
+      expect(store.onboardingStep, StoreOnboardingStep.terms);
       expect(fake.requests.single.url.path, '/stores/me/onboarding-step');
-      expect(_bodyOf(fake.requests.single), {'step': 'DRAFTS'});
+      expect(_bodyOf(fake.requests.single), {'step': 'TERMS'});
     });
 
     test('a 409 becomes a StoreFailure flagged as a conflict', () async {
@@ -639,59 +631,6 @@ void main() {
       expect(reward['voucher'], {'name': '식사권', 'value': 40000, 'people': 2});
       expect(reward['fixedCash'], 30000);
       expect(reward['perView'], isNull);
-    });
-  });
-
-  group('ApiContentDraftRepository', () {
-    const draftJson = {
-      'kind': 'REELS_SCRIPT',
-      'bodyLabel': '촬영 순서',
-      'body': '본문',
-      'scenes': [
-        {'label': '장면 1', 'text': '김이 오르는\n첫 숟가락', 'usesPhoto': true},
-      ],
-      'regenerationsLeftToday': 7,
-    };
-
-    test('fetchMine maps the drafts', () async {
-      final fake = FakeHttpClient()..body = jsonEncode([draftJson]);
-
-      final drafts = await _drafts(fake).fetchMine();
-
-      expect(fake.requests.single.url.path, '/stores/me/content-drafts');
-      expect(drafts.single.kind, ContentDraftKind.reelsScript);
-      expect(drafts.single.scenes.single.usesPhoto, isTrue);
-      expect(drafts.single.regenerationsLeftToday, 7);
-    });
-
-    test('regenerate posts the kind and maps a 429 to the limit', () async {
-      final fake = FakeHttpClient()..body = jsonEncode(draftJson);
-      final fresh = await _drafts(
-        fake,
-      ).regenerate(ContentDraftKind.reelsScript);
-      expect(fresh.bodyLabel, '촬영 순서');
-      expect(fake.requests.single.method, 'POST');
-      expect(fake.requests.single.url.path, contains('REELS_SCRIPT'));
-
-      final limited = FakeHttpClient()
-        ..statusCode = 429
-        ..body =
-            '{"error":{"code":"RATE_LIMITED","message":"오늘은 더 만들 수 없어요."}}';
-      await expectLater(
-        _drafts(limited).regenerate(ContentDraftKind.blog),
-        throwsA(isA<DraftRegenerationLimit>()),
-      );
-    });
-
-    test('other failures become a ContentDraftFailure', () async {
-      final fake = FakeHttpClient()
-        ..statusCode = 500
-        ..body = '{"error":{"code":"INTERNAL","message":"x"}}';
-
-      await expectLater(
-        _drafts(fake).fetchMine(),
-        throwsA(isA<ContentDraftFailure>()),
-      );
     });
   });
 }

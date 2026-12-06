@@ -32,7 +32,7 @@ void main() {
   });
 
   test(
-    'resumes at the drafts step for a draft store saved at DRAFTS',
+    'resumes at the terms step for an old draft store saved at DRAFTS',
     () async {
       final container = storeContainer(
         stores: FakeStoreRepository(
@@ -40,7 +40,7 @@ void main() {
         ),
       );
 
-      expect(await _entry(container), AppRoutes.storeOnboardingDrafts);
+      expect(await _entry(container), AppRoutes.storeOnboardingTerms);
     },
   );
 
@@ -74,9 +74,9 @@ void main() {
 
     await container
         .read(myStoreViewModelProvider.notifier)
-        .advance(StoreOnboardingStep.drafts);
+        .advance(StoreOnboardingStep.terms);
 
-    expect(await _entry(container), AppRoutes.storeOnboardingDrafts);
+    expect(await _entry(container), AppRoutes.storeOnboardingTerms);
   });
 
   test('a failed load is thrown, and the next entry tries again', () async {

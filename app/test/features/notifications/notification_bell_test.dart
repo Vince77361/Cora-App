@@ -126,7 +126,7 @@ void main() {
     expect(topPath(tester), NotificationRoutes.notifications);
 
     // 알림함이 열린 채 홈이 통째로 바뀌면 종은 사라지고, 늦게 오는 돌아옴은 무시해야 한다.
-    routerOf(tester).go(AppRoutes.storeDrafts);
+    routerOf(tester).go(AppRoutes.storeTrialInfo);
     await tester.pumpAndSettle();
 
     expect(find.byType(NotificationBell), findsNothing);

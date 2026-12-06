@@ -6,7 +6,6 @@ import 'package:cora/features/applicant_picks/domain/applicant_picks_repository.
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/onboarding/domain/user_role.dart';
 import 'package:cora/features/store_home/domain/store_home_repository.dart';
-import 'package:cora/features/store_onboarding/domain/content_draft_repository_provider.dart';
 import 'package:cora/features/store_onboarding/domain/store_repository_provider.dart';
 import 'package:cora/features/store_onboarding/domain/my_store.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -18,7 +17,6 @@ import '../../support/pump_cora_app.dart';
 import '../applicant_picks/fake_applicant_picks_repository.dart';
 import '../auth/fake_auth_repository.dart';
 import '../onboarding/fake_me_repository.dart';
-import '../store_onboarding/fake_content_draft_repository.dart';
 import '../store_onboarding/fake_store_repository.dart';
 import 'fake_store_home_repository.dart';
 
@@ -38,7 +36,6 @@ Future<void> pumpStoreHome(
   FakeApplicantPicksRepository? picks,
   FakeStoreRepository? stores,
   FakeClock? clock,
-  FakeContentDraftRepository? drafts,
   bool smallPhoneLargeText = false,
   CoraEnv env = CoraEnv.dev,
   List<Override> overrides = const [],
@@ -78,9 +75,6 @@ Future<void> pumpStoreHome(
                 totalNew: 3,
               ),
         ),
-      contentDraftRepositoryProvider.overrideWithValue(
-        drafts ?? FakeContentDraftRepository(),
-      ),
       photoPickerProvider.overrideWithValue(FakePhotoPicker()),
       photoUploaderProvider.overrideWithValue(FakePhotoUploader()),
       clockProvider.overrideWithValue(clock ?? FakeClock()),

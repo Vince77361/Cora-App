@@ -52,7 +52,6 @@ class StoreHomePage extends ConsumerStatefulWidget {
   static const navFind = 1;
   static const navChat = 2;
   static const navOffers = 3;
-  static const navDrafts = 4;
 
   /// 안내를 보여 주는 시간.
   static const noticeFor = Duration(milliseconds: 2500);
@@ -115,8 +114,6 @@ class _StoreHomePageState extends ConsumerState<StoreHomePage> {
       case StoreHomePage.navOffers:
         // 하단 메뉴의 `오퍼`는 제안함(F3)이다. 홈 위로 밀려 들어온다.
         context.push(AppRoutes.storeProposals);
-      case StoreHomePage.navDrafts:
-        context.push(AppRoutes.storeDrafts);
     }
   }
 

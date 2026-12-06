@@ -104,11 +104,9 @@ import 'features/retrospective/domain/retrospective_repository.dart';
 import 'features/store_browse/domain/store_browse_repository.dart';
 import 'features/store_home/data/api_store_home_repository.dart';
 import 'features/store_home/domain/store_home_repository.dart';
-import 'features/store_onboarding/data/api_content_draft_repository.dart';
 import 'features/store_result/data/api_store_result_repository.dart';
 import 'features/store_result/domain/store_result_repository.dart';
 import 'features/store_onboarding/data/api_store_repository.dart';
-import 'features/store_onboarding/domain/content_draft_repository_provider.dart';
 import 'features/store_onboarding/domain/store_repository_provider.dart';
 
 /// 앱 시작점이자 실제 구현을 조립하는 곳. Supabase SDK는 여기서 초기화만 하고,
@@ -194,9 +192,6 @@ Future<void> main() async {
         ),
         storeRepositoryProvider.overrideWith(
           (ref) => ApiStoreRepository(ref.watch(apiClientProvider)),
-        ),
-        contentDraftRepositoryProvider.overrideWith(
-          (ref) => ApiContentDraftRepository(ref.watch(apiClientProvider)),
         ),
         placeLinkRepositoryProvider.overrideWith(
           (ref) => ApiPlaceLinkRepository(ref.watch(apiClientProvider)),

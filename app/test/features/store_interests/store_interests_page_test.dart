@@ -74,7 +74,6 @@ Future<({List<String> opened, List<Object?> extras, GoRouter router})> _pump(
         AppRoutes.store,
         AppRoutes.chats,
         AppRoutes.storeProposals,
-        AppRoutes.storeDrafts,
       ])
         GoRoute(path: path, builder: (context, state) => stub(state)),
     ],
@@ -152,6 +151,9 @@ void main() {
     await _pump(tester);
 
     expect(find.text('저장함'), findsOneWidget);
+    // AI 제작이 폐기돼 하단 메뉴의 `AI 글`이 없다.
+    expect(find.text('오퍼'), findsOneWidget);
+    expect(find.text('AI 글'), findsNothing);
     expect(find.text('저장은 나만 보고, 하트는 상대에게 전해져요.'), findsOneWidget);
     expect(find.text('저장 3'), findsOneWidget);
     expect(find.text('보낸 관심 2'), findsOneWidget);

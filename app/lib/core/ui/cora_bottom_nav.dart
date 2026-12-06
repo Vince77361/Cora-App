@@ -22,7 +22,7 @@ class CoraNavItem {
   final CustomPainter Function(Color color)? iconPainter;
 }
 
-/// 캔버스 NStoreHome의 하단 메뉴 항목 다섯 개(홈, 찾기, 대화, 오퍼, AI 글).
+/// 캔버스 NStoreHome의 하단 메뉴에서 `AI 글`을 뺀 항목 네 개(홈, 찾기, 대화, 오퍼). AI 제작이 폐기돼(2026-12-03) 내렸다.
 abstract final class CoraNavItems {
   static const store = [
     CoraNavItem(
@@ -41,11 +41,6 @@ abstract final class CoraNavItems {
       iconPainter: _ChatPainter.new,
     ),
     CoraNavItem(icon: Icons.add, label: '오퍼', iconPainter: _OfferPainter.new),
-    CoraNavItem(
-      icon: Icons.auto_awesome_outlined,
-      label: 'AI 글',
-      iconPainter: _SparklePainter.new,
-    ),
   ];
 }
 
@@ -296,28 +291,6 @@ class _OfferPainter extends _NavIconPainter {
   void draw(Canvas canvas, Paint paint) {
     canvas.drawLine(const Offset(12, 5), const Offset(12, 19), paint);
     canvas.drawLine(const Offset(5, 12), const Offset(19, 12), paint);
-  }
-}
-
-/// `M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z`
-class _SparklePainter extends _NavIconPainter {
-  const _SparklePainter(super.color);
-
-  @override
-  void draw(Canvas canvas, Paint paint) {
-    canvas.drawPath(
-      Path()
-        ..moveTo(12, 3)
-        ..lineTo(14, 8)
-        ..lineTo(19, 10)
-        ..lineTo(14, 12)
-        ..lineTo(12, 17)
-        ..lineTo(10, 12)
-        ..lineTo(5, 10)
-        ..lineTo(10, 8)
-        ..close(),
-      paint,
-    );
   }
 }
 

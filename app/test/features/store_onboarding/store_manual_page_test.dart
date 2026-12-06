@@ -56,7 +56,7 @@ void main() {
 
     expect(topPath(tester), AppRoutes.storeOnboardingManual);
     expect(find.byType(StoreManualPage), findsOneWidget);
-    expect(find.text('1 / 3'), findsOneWidget);
+    expect(find.text('1 / 2'), findsOneWidget);
     expect(find.text('가게 이름'), findsOneWidget);
     expect(find.text('대표 메뉴와 가격'), findsOneWidget);
     expect(find.text('가게 사진 올리기 (사용 권한이 있는 사진만)'), findsOneWidget);

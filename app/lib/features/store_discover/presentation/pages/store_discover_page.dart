@@ -37,7 +37,6 @@ class StoreDiscoverPage extends ConsumerStatefulWidget {
   static const navFind = 1;
   static const navChat = 2;
   static const navOffers = 3;
-  static const navDrafts = 4;
 
   @override
   ConsumerState<StoreDiscoverPage> createState() => _StoreDiscoverPageState();
@@ -104,8 +103,6 @@ class _StoreDiscoverPageState extends ConsumerState<StoreDiscoverPage> {
         context.go(AppRoutes.chats);
       case StoreDiscoverPage.navOffers:
         context.push(AppRoutes.storeProposals);
-      case StoreDiscoverPage.navDrafts:
-        context.push(AppRoutes.storeDrafts);
     }
   }
 

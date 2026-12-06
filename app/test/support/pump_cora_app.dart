@@ -26,7 +26,6 @@ import 'package:cora/features/store_discover/domain/store_discover_repository.da
 import 'package:cora/features/store_interests/domain/store_interests_repository.dart';
 import 'package:cora/features/store_home/domain/store_home_repository.dart';
 import 'package:cora/features/wallet/domain/wallet_repository.dart';
-import 'package:cora/features/store_onboarding/domain/content_draft_repository_provider.dart';
 import 'package:cora/features/store_onboarding/domain/store_repository_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -56,7 +55,6 @@ import '../features/settings/fake_settings_repository.dart';
 import '../features/store_discover/fake_store_discover_repository.dart';
 import '../features/store_home/fake_store_home_repository.dart';
 import '../features/store_interests/fake_store_interests_repository.dart';
-import '../features/store_onboarding/fake_content_draft_repository.dart';
 import '../features/store_onboarding/fake_store_repository.dart';
 import '../features/wallet/fake_wallet_repository.dart';
 
@@ -186,10 +184,6 @@ Widget coraAppWith(
       if (!_overrides(overrides, accountDeletionRepositoryProvider))
         accountDeletionRepositoryProvider.overrideWithValue(
           FakeAccountDeletionRepository(),
-        ),
-      if (!_overrides(overrides, contentDraftRepositoryProvider))
-        contentDraftRepositoryProvider.overrideWithValue(
-          FakeContentDraftRepository(),
         ),
       // A2 제출 뒤 확인 시트가 답을 보내는 저장소. 기본은 대기 줄이 없는 계정이다.
       if (!_overrides(overrides, placeLinkRepositoryProvider))

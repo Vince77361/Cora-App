@@ -64,8 +64,6 @@ class _StoreInterestsPageState extends ConsumerState<StoreInterestsPage> {
         context.go(AppRoutes.chats);
       case StoreDiscoverPage.navOffers:
         context.push(AppRoutes.storeProposals);
-      case StoreDiscoverPage.navDrafts:
-        context.push(AppRoutes.storeDrafts);
     }
   }
 

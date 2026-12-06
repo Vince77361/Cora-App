@@ -10,8 +10,8 @@ import 'app_routes.dart';
 ///
 /// 규칙(설계 2번 계획):
 /// - 가게: 가게가 없으면 `/store/onboarding/search`, 초안(`DRAFT`)이면 진행 단계에 따라
-///   `/store/onboarding/page`(PAGE)·`/store/onboarding/drafts`(DRAFTS)·`/store/onboarding/terms`
-///   (TERMS), 공개됐으면 `/store`.
+///   `/store/onboarding/page`(PAGE)·`/store/onboarding/terms`
+///   (DRAFTS·TERMS), 공개됐으면 `/store`.
 /// - 크리에이터: 프로필이 없으면 `/creator/profile/setup`, 있으면 `/creator`.
 ///
 /// 판단에 필요한 조회는 가게(`storeEntryPath`)·크리에이터(`creatorEntryPath`)가 각 기능의 provider로

@@ -49,10 +49,8 @@ abstract final class AppRoutes {
 
   /// 직접 입력(F7). A2 위에 밀려 들어온다.
   static const storeOnboardingManual = '/store/onboarding/manual';
-  static const storeOnboardingDrafts = '/store/onboarding/drafts';
   static const storeOnboardingTerms = '/store/onboarding/terms';
   static const storePage = '/store/page';
-  static const storeDrafts = '/store/drafts';
 
   /// 내 가게(가게 페이지, 보관함, 설정, 로그아웃). 홈 머리의 가게 사진을 누르면 열린다.
   static const storeMe = '/store/me';

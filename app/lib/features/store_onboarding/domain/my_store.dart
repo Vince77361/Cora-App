@@ -5,7 +5,8 @@ import 'source_link.dart';
 /// 가게가 공개됐는지. 등록 중이면 `draft`.
 enum StoreStatus { draft, published }
 
-/// 등록이 어디까지 왔는지. 앞으로만 간다.
+/// 등록이 어디까지 왔는지. 앞으로만 간다. `drafts`는 AI 초안 단계였고 화면은 없어졌지만(2026-12-03),
+/// 서버가 옛 가게의 저장된 단계로 돌려줄 수 있어 값은 남긴다(앱은 약관으로 이어 간다).
 enum StoreOnboardingStep { page, drafts, terms, done }
 
 /// 업종 분류(공통 모델 3장). 마지막 네 가지는 크리에이터가 피할 수 있는 업종이다.

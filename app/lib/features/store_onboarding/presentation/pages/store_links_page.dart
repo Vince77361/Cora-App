@@ -19,7 +19,7 @@ import '../widgets/store_icons.dart';
 import '../widgets/store_text_box.dart';
 import 'store_manual_page.dart';
 
-/// A2 가게 링크 입력(NStoreLink / DarkNStoreLink), 등록 1/3.
+/// A2 가게 링크 입력(NStoreLink / DarkNStoreLink), 등록 1/2.
 ///
 /// 링크를 하나 이상 넣고 `가게 페이지 만들기`를 누르면 서버가 분석한다. 성공하면 A3으로 간다.
 /// 링크가 없거나 읽지 못하면 직접 입력으로 간다.
@@ -167,7 +167,7 @@ class _LinksFormState extends ConsumerState<_LinksForm> {
       onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
       child: Column(
         children: [
-          CoraStepHeader(pageLabel: '가게 등록', step: 1, total: 3, onBack: _back),
+          CoraStepHeader(pageLabel: '가게 등록', step: 1, total: 2, onBack: _back),
           Expanded(
             child: SingleChildScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,

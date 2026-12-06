@@ -19,7 +19,7 @@ import '../widgets/store_icons.dart';
 import '../widgets/store_text_box.dart';
 import 'store_manual_page.dart';
 
-/// 네이버에서 내 가게 찾기(N1Search·N2Results·N3Empty·N4Taken / DarkN1Search…), 등록 1/3.
+/// 네이버에서 내 가게 찾기(N1Search·N2Results·N3Empty·N4Taken / DarkN1Search…), 등록 1/2.
 ///
 /// 가게가 없는 사장님의 첫 화면이다. 가게 이름(과 동네)으로 찾으면 후보(최대 5곳)가 나오고, 하나를
 /// 골라 가게 페이지를 만든다. 한 곳도 없으면 N3, 다른 계정이 이미 공개한 가게면 N4 시트가 뜬다.
@@ -173,7 +173,7 @@ class _StoreNaverSearchPageState extends ConsumerState<StoreNaverSearchPage> {
                 CoraStepHeader(
                   pageLabel: '가게 등록',
                   step: 1,
-                  total: 3,
+                  total: 2,
                   onBack: _back,
                 ),
                 Expanded(

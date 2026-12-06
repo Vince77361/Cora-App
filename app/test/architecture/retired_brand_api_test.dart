@@ -47,6 +47,12 @@ const _retiredNames = [
   'CreatePhotoUploadDtoPurposeEnum.BRAND_PHOTO',
   // 브랜드의 관심에 붙이던 보상 제안(`PutDecisionDto.proposal`). 조율 판단 2026-11-29.
   'BrandProposalDto',
+  // 광고주 AI 초안(콘텐츠 초안)은 AI 제작 폐기로 서버에서 지워졌다(2026-12-06). 앱은 이 API를 부르지 않는다.
+  'ContentDraftsApi',
+  'ContentDraftModel',
+  'ContentDraftKind',
+  'listMyContentDrafts',
+  'regenerateMyContentDraft',
 ];
 
 /// 이름 앞뒤가 식별자 글자가 아닐 때만 걸린다(`ContentDraftsApi`는 `DraftsApi`에 걸리지 않는다).

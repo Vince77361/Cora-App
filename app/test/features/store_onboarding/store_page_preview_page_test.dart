@@ -104,7 +104,7 @@ void main() {
 
     expect(find.text('가게 등록'), findsNothing);
     expect(find.bySemanticsLabel('가게 등록'), findsOneWidget);
-    expect(find.text('2 / 3'), findsOneWidget);
+    expect(find.text('2 / 2'), findsOneWidget);
     expect(find.text('링크에서 자동으로 만들었어요'), findsOneWidget);
     expect(find.text('라멘집, 성수동'), findsOneWidget);
     expect(find.text('한그릇 라멘'), findsOneWidget);
@@ -405,33 +405,30 @@ void main() {
     expect(find.text('한 줄'), findsOneWidget);
   });
 
-  testWidgets('A3 offers AI drafts and creator recruiting', (tester) async {
+  testWidgets('A3 offers only creator recruiting and no AI draft step', (
+    tester,
+  ) async {
     await _pumpPage(tester);
 
-    expect(find.text('AI로 직접 제작'), findsOneWidget);
+    expect(find.text('AI로 직접 제작'), findsNothing);
     expect(find.text('크리에이터 모집'), findsOneWidget);
-    expect(find.byType(CoraSecondaryButton), findsOneWidget);
+    expect(find.byType(CoraSecondaryButton), findsNothing);
     expect(find.byType(CoraPrimaryButton), findsOneWidget);
   });
 
-  testWidgets('puts 크리에이터 모집 above AI로 직접 제작 in a column', (tester) async {
-    await _pumpPage(tester);
+  testWidgets(
+    'puts the recruit button 16 from the sides and 32 from the bottom',
+    (tester) async {
+      await _pumpPage(tester);
 
-    final recruit = find.byType(CoraPrimaryButton);
-    final ai = find.byType(CoraSecondaryButton);
-    final recruitTop = tester.getTopLeft(recruit);
-    final aiTop = tester.getTopLeft(ai);
-    expect(recruitTop.dy, lessThan(aiTop.dy));
-    final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
-    // 가로 폭이 같고(좌우 16), 두 버튼 사이는 8, 아래 여백은 32다.
-    expect(tester.getSize(recruit).width, tester.getSize(ai).width);
-    expect(tester.getSize(recruit).width, screen.width - 32);
-    expect(recruitTop.dx, 16);
-    expect(aiTop.dx, 16);
-    expect(aiTop.dy - tester.getBottomLeft(recruit).dy, 8);
-    // 시험 화면은 안전 영역이 없어서 아래 여백이 정확히 32다(안전 영역이 있으면 그 값이 더 크면 그걸 쓴다).
-    expect(screen.height - tester.getBottomLeft(ai).dy, 32);
-  });
+      final recruit = find.byType(CoraPrimaryButton);
+      final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+      expect(tester.getSize(recruit).width, screen.width - 32);
+      expect(tester.getTopLeft(recruit).dx, 16);
+      // 시험 화면은 안전 영역이 없어서 아래 여백이 정확히 32다(안전 영역이 있으면 그 값이 더 크면 그걸 쓴다).
+      expect(screen.height - tester.getBottomLeft(recruit).dy, 32);
+    },
+  );
 
   testWidgets('keeps the cover photo at 256 high', (tester) async {
     await _pumpPage(tester);
@@ -440,26 +437,13 @@ void main() {
     expect(tester.getSize(cover).height, 256);
   });
 
-  testWidgets('keeps both buttons at 58 and 52 high', (tester) async {
+  testWidgets('keeps the recruit button at 58 high', (tester) async {
     await _pumpPage(tester);
 
     expect(tester.getSize(find.byType(CoraPrimaryButton)).height, 58);
-    expect(tester.getSize(find.byType(CoraSecondaryButton)).height, 52);
   });
 
-  testWidgets('"AI로 직접 제작" moves the saved step to drafts and opens A4', (
-    tester,
-  ) async {
-    final stores = await _pumpPage(tester);
-
-    await tester.tap(find.text('AI로 직접 제작'));
-    await tester.pumpAndSettle();
-
-    expect(stores.advanced, [StoreOnboardingStep.drafts]);
-    expect(topPath(tester), AppRoutes.storeOnboardingDrafts);
-  });
-
-  testWidgets('"크리에이터 모집" moves the saved step to terms and opens it', (
+  testWidgets('goes from the store page straight to the terms step', (
     tester,
   ) async {
     final stores = await _pumpPage(tester);
@@ -488,7 +472,7 @@ void main() {
     expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
   });
 
-  for (final label in ['AI로 직접 제작', '크리에이터 모집']) {
+  for (final label in ['크리에이터 모집']) {
     testWidgets('"$label" without a name says so and opens the edit sheet', (
       tester,
     ) async {
@@ -555,14 +539,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(StorePagePreviewPage), findsOneWidget);
-    expect(find.text('2 / 3'), findsNothing);
-    expect(find.text('AI로 직접 제작'), findsOneWidget);
-
-    await tester.tap(find.text('AI로 직접 제작'));
-    await tester.pumpAndSettle();
-    // 공개된 가게는 등록 단계를 다시 올리지 않는다.
-    expect(stores.advanced, isEmpty);
-    expect(topPath(tester), AppRoutes.storeDrafts);
+    expect(find.text('2 / 2'), findsNothing);
+    expect(find.text('AI로 직접 제작'), findsNothing);
   });
 
   testWidgets('does not overflow at 1.3x text scale', (tester) async {
@@ -576,7 +554,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('keeps the stacked buttons and the cover size at 1.3x text', (
+  testWidgets('keeps the recruit button and the cover size at 1.3x text', (
     tester,
   ) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
@@ -585,7 +563,6 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(tester.getSize(find.byType(CoraPrimaryButton)).height, 58);
-    expect(tester.getSize(find.byType(CoraSecondaryButton)).height, 52);
     expect(tester.getSize(find.bySemanticsLabel('가게 대표 사진')).height, 256);
   });
 
@@ -605,7 +582,6 @@ void main() {
     expect(dark.onSoftAction, const Color(0xFFE4FFB0));
     expect(_textColor(tester, '대표 메뉴'), dark.textSecondary);
     expect(dark.subtleAction, const Color(0xFF2A2D33));
-    expect(_textColor(tester, 'AI로 직접 제작'), dark.onSubtleAction);
   });
 
   testWidgets('paints the sparkle on the auto-filled pill with the pill text '

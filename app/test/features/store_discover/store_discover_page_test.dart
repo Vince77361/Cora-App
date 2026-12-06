@@ -51,7 +51,6 @@ Future<List<String>> _pump(
         AppRoutes.storeInterests,
         AppRoutes.chats,
         AppRoutes.storeProposals,
-        AppRoutes.storeDrafts,
         AppRoutes.storeCreatorPattern,
       ])
         GoRoute(path: path, builder: (context, state) => stub(state)),
@@ -120,6 +119,9 @@ void main() {
     await _pump(tester, _two());
 
     expect(find.text('전체 둘러보기'), findsOneWidget);
+    // AI 제작이 폐기돼 하단 메뉴의 `AI 글`이 없다.
+    expect(find.text('오퍼'), findsOneWidget);
+    expect(find.text('AI 글'), findsNothing);
     expect(_badge('대표 게시물 1 / 4'), findsOneWidget);
     expect(find.text('하루 한 컵'), findsOneWidget);
     expect(find.text('하루 한 컵 게시물 1'), findsOneWidget);

@@ -13,7 +13,6 @@ import '../../../../core/ui/cora_info_tile.dart';
 import '../../../../core/ui/cora_network_photo.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
-import '../../../../core/ui/cora_secondary_button.dart';
 import '../../../../core/ui/cora_step_header.dart';
 import '../../domain/my_store.dart';
 import '../../domain/store_page_copy.dart';
@@ -25,13 +24,13 @@ import '../widgets/store_icons.dart';
 import '../widgets/tags_edit_sheet.dart';
 import 'store_edit_page.dart';
 
-/// A3 자동 생성된 가게 페이지(NStorePage / DarkNStorePage), 등록 2/3.
+/// A3 자동 생성된 가게 페이지(NStorePage / DarkNStorePage), 등록 2/2.
 ///
 /// 링크나 직접 입력으로 만든 가게를 크리에이터에게 보이는 모양으로 보여 준다. 항목을 누르면 그 항목을
-/// 고치고, 소개 상자를 누르면 꼬리표·자주 한 말·모집 한 줄을 고친다. 아래 두 버튼은 `AI로 직접 제작`
-/// (A4)과 `크리에이터 모집`(모집 조건 1단계)이다. 가게 이름이나 시·도가 없으면 두 버튼이 그 안내를
-/// 보이고 고치는 화면을 연다. [onboarding]이 false이면 등록이 끝난 뒤 사장님 홈에서 연 `가게 페이지`라
-/// 단계 머리글(`2 / 3`·진행 막대)이 없다.
+/// 고치고, 소개 상자를 누르면 꼬리표·자주 한 말·모집 한 줄을 고친다. 아래 `크리에이터 모집`
+/// 버튼이 모집 조건 1단계(약관)로 간다. AI 초안 단계(A4)는 AI 제작이 폐기돼(2026-12-03) 내렸다. 가게
+/// 이름이나 시·도가 없으면 버튼이 그 안내를 보이고 고치는 화면을 연다. [onboarding]이 false이면 등록이
+/// 끝난 뒤 사장님 홈에서 연 `가게 페이지`라 단계 머리글(`2 / 2`·진행 막대)이 없다.
 class StorePagePreviewPage extends ConsumerStatefulWidget {
   const StorePagePreviewPage({super.key, this.onboarding = true});
 
@@ -46,7 +45,6 @@ class StorePagePreviewPage extends ConsumerStatefulWidget {
   static const share = '공유';
   static const introTitle = '이런 가게가 맞나요? · 탭해서 고치기';
   static const fixIntro = '고치기';
-  static const makeWithAi = 'AI로 직접 제작';
   static const recruit = '크리에이터 모집';
   static const nameMissing = '가게 이름을 넣어 주세요.';
   static const regionMissing = '가게 지역을 골라 주세요.';
@@ -56,8 +54,6 @@ class StorePagePreviewPage extends ConsumerStatefulWidget {
   ConsumerState<StorePagePreviewPage> createState() =>
       _StorePagePreviewPageState();
 }
-
-enum _Next { ai, recruit }
 
 class _StorePagePreviewPageState extends ConsumerState<StorePagePreviewPage> {
   bool _advancing = false;
@@ -96,23 +92,22 @@ class _StorePagePreviewPageState extends ConsumerState<StorePagePreviewPage> {
     }
   }
 
-  Future<void> _go(MyStore store, _Next next) async {
+  Future<void> _go(MyStore store) async {
     if (!store.hasName || !store.hasRegion) {
       setState(() => _pressedIncomplete = true);
       _edit();
       return;
     }
     // 공개된 가게는 등록 단계가 이미 끝났다.
-    final step = next == _Next.ai
-        ? StoreOnboardingStep.drafts
-        : StoreOnboardingStep.terms;
     if (!store.isPublished) {
       setState(() {
         _advancing = true;
         _failed = false;
       });
       try {
-        await ref.read(myStoreViewModelProvider.notifier).advance(step);
+        await ref
+            .read(myStoreViewModelProvider.notifier)
+            .advance(StoreOnboardingStep.terms);
       } on StoreFailure {
         if (mounted) {
           setState(() {
@@ -125,17 +120,7 @@ class _StorePagePreviewPageState extends ConsumerState<StorePagePreviewPage> {
       if (!mounted) return;
       setState(() => _advancing = false);
     }
-    switch (next) {
-      case _Next.ai:
-        widget.onboarding
-            ? context.push(
-                AppRoutes.storeOnboardingDrafts,
-                extra: AppRoutes.stacked,
-              )
-            : context.push(AppRoutes.storeDrafts);
-      case _Next.recruit:
-        context.push(AppRoutes.storeOnboardingTerms, extra: AppRoutes.stacked);
-    }
+    context.push(AppRoutes.storeOnboardingTerms, extra: AppRoutes.stacked);
   }
 
   @override
@@ -153,7 +138,7 @@ class _StorePagePreviewPageState extends ConsumerState<StorePagePreviewPage> {
                   CoraStepHeader(
                     pageLabel: widget.onboarding ? '가게 등록' : '가게 페이지',
                     step: 2,
-                    total: 3,
+                    total: 2,
                     showProgress: widget.onboarding,
                     onBack: _back,
                   ),
@@ -175,26 +160,10 @@ class _StorePagePreviewPageState extends ConsumerState<StorePagePreviewPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _warning(store, c),
-                        // 세로로 쌓는다(M19G5): 위 `크리에이터 모집`, 아래 `AI로 직접 제작`.
-                        Column(
-                          spacing: 8,
-                          children: [
-                            CoraPrimaryButton(
-                              label: StorePagePreviewPage.recruit,
-                              look: CoraPrimaryButtonLook.accent,
-                              onPressed: _advancing
-                                  ? null
-                                  : () => _go(store, _Next.recruit),
-                            ),
-                            CoraSecondaryButton(
-                              label: StorePagePreviewPage.makeWithAi,
-                              tone: CoraSecondaryTone.subtle,
-                              buttonHeight: 52,
-                              onPressed: _advancing
-                                  ? null
-                                  : () => _go(store, _Next.ai),
-                            ),
-                          ],
+                        CoraPrimaryButton(
+                          label: StorePagePreviewPage.recruit,
+                          look: CoraPrimaryButtonLook.accent,
+                          onPressed: _advancing ? null : () => _go(store),
                         ),
                       ],
                     ),

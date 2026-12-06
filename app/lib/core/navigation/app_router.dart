@@ -73,7 +73,6 @@ import '../../features/view_report/presentation/pages/view_report_page.dart';
 import '../../features/trial_compare/presentation/pages/trial_info_page.dart';
 import '../../features/store_result/presentation/pages/store_result_page.dart';
 import '../../features/store_home/presentation/pages/store_me_page.dart';
-import '../../features/store_onboarding/presentation/pages/content_drafts_page.dart';
 import '../../features/store_onboarding/presentation/pages/recruit_terms_page.dart';
 import '../../features/store_onboarding/presentation/pages/store_edit_page.dart';
 import '../../features/store_onboarding/presentation/pages/store_manual_page.dart';
@@ -291,11 +290,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
-        path: AppRoutes.storeOnboardingDrafts,
-        pageBuilder: (context, state) =>
-            _entryPage(state, const ContentDraftsPage()),
-      ),
-      GoRoute(
         path: AppRoutes.storeOnboardingTerms,
         pageBuilder: (context, state) =>
             _entryPage(state, const RecruitTermsPage()),
@@ -339,13 +333,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               state.uri.queryParameters[AppRoutes.tabParam],
             ),
           ),
-          key: state.pageKey,
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.storeDrafts,
-        pageBuilder: (context, state) => CoraTransitions.push(
-          const ContentDraftsPage(onboarding: false),
           key: state.pageKey,
         ),
       ),

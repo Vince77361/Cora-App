@@ -188,7 +188,7 @@ void main() {
         expect(topPath(tester), AppRoutes.storeOnboardingSearch);
         expect(find.byType(StoreNaverSearchPage), findsOneWidget);
         expect(find.bySemanticsLabel(RegExp('^가게 등록')), findsOneWidget);
-        expect(find.text('1 / 3'), findsOneWidget);
+        expect(find.text('1 / 2'), findsOneWidget);
         expect(find.text('네이버에서 내 가게를 찾아요.'), findsOneWidget);
         expect(
           find.text('가게 이름을 넣으면 네이버 지도에 있는 정보로 가게 페이지를 만들어 드려요.'),

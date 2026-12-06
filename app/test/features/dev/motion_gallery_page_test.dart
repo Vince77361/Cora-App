@@ -273,7 +273,6 @@ void main() {
       '아직 없어요',
       '정보 고치기',
       '다시 만들기',
-      'AI 글',
     ]) {
       expect(find.text(text, skipOffstage: false), findsWidgets, reason: text);
     }

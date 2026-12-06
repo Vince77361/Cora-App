@@ -30,7 +30,7 @@ class StoreManualArgs {
   final bool afterFailure;
 }
 
-/// F7 매장 직접 입력(NStoreManual / DarkNStoreManual), 등록 1/3.
+/// F7 매장 직접 입력(NStoreManual / DarkNStoreManual), 등록 1/2.
 ///
 /// 링크가 없거나 읽지 못했을 때 가게 이름만 채우면 A3으로 이어 간다. 같은 이름의 가게가 둘 이상이면
 /// 지점을 고른다.
@@ -110,7 +110,7 @@ class _StoreManualPageState extends ConsumerState<StoreManualPage> {
               CoraStepHeader(
                 pageLabel: '가게 등록',
                 step: 1,
-                total: 3,
+                total: 2,
                 onBack: _back,
               ),
               Expanded(

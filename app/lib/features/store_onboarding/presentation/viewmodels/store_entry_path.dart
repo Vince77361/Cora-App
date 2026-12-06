@@ -19,8 +19,9 @@ Future<String> storeEntryPath(Ref ref) async {
   if (store.isPublished) return AppRoutes.store;
   return switch (store.onboardingStep) {
     StoreOnboardingStep.page => AppRoutes.storeOnboardingPage,
-    StoreOnboardingStep.drafts => AppRoutes.storeOnboardingDrafts,
+    // 초안 단계(DRAFTS)에서 멈춘 옛 가게는 그 화면이 없어졌으므로 다음 단계인 약관으로 이어 간다.
     // 단계가 DONE이면 공개만 남은 것이다. 기본 조건 화면이 공개까지 이어 준다.
+    StoreOnboardingStep.drafts ||
     StoreOnboardingStep.terms ||
     StoreOnboardingStep.done => AppRoutes.storeOnboardingTerms,
   };

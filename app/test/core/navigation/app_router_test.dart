@@ -930,11 +930,9 @@ void main() {
           '/store/onboarding/links',
           '/store/onboarding/page',
           '/store/onboarding/edit',
-          '/store/onboarding/drafts',
           '/store/onboarding/terms',
           '/store',
           '/store/page',
-          '/store/drafts',
           '/store/offers/new/:creatorId',
           '/store/coming-soon/:title',
           '/creator/profile/setup',
@@ -948,6 +946,16 @@ void main() {
           '/creator/interests',
         ]),
       );
+    });
+
+    testWidgets('does not register the removed AI draft routes', (
+      tester,
+    ) async {
+      await pumpCoraApp(tester, auth: FakeAuthRepository());
+      final paths = _paths(routerOf(tester).configuration.routes);
+      // AI 제작 폐기(2026-12-03)로 광고주 AI 초안 화면과 진입 경로를 내렸다.
+      expect(paths, isNot(contains('/store/onboarding/drafts')));
+      expect(paths, isNot(contains('/store/drafts')));
     });
   });
   group('consent', () {
