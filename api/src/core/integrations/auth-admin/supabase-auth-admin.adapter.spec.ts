@@ -17,6 +17,12 @@ const adapterWith = (http: FakeHttpFetch) =>
     http: http.fetch,
   });
 
+const notFound = () =>
+  new Response(
+    '{"code":404,"error_code":"user_not_found","msg":"User not found"}',
+    { status: 404 },
+  );
+
 // 실제 Supabase로 나가지 않는다. 가짜 서버가 처음 지우면 200, 이미 지웠거나 없으면 404를 돌려준다.
 function authServer(): { http: FakeHttpFetch; deleted: Set<string> } {
   const http = new FakeHttpFetch();
@@ -28,7 +34,7 @@ function authServer(): { http: FakeHttpFetch; deleted: Set<string> } {
       deleted.add(id);
       return new Response('{}', { status: 200 });
     }
-    return new Response('{"msg":"User not found"}', { status: 404 });
+    return notFound();
   });
   return { http, deleted };
 }
@@ -107,6 +113,62 @@ describe('SupabaseAuthAdminAdapter', () => {
       expect((error as Error).message).not.toContain(KEY);
     },
   );
+
+  describe('404 handling', () => {
+    const respond = (response: () => Response) =>
+      new FakeHttpFetch().on('DELETE', URL_BASE, response);
+
+    it.each([
+      ['error_code', '{"code":404,"error_code":"user_not_found","msg":"x"}'],
+      ['code', '{"code":"user_not_found","message":"x"}'],
+    ])(
+      'treats 404 with %s user_not_found as already deleted',
+      async (_n, body) => {
+        const http = respond(() => new Response(body, { status: 404 }));
+
+        await expect(
+          adapterWith(http).deleteUser(USER),
+        ).resolves.toBeUndefined();
+      },
+    );
+
+    it.each([
+      ['a bare 404', ''],
+      ['an html 404 page', '<html>Not Found</html>'],
+      ['a 404 with another error code', '{"error_code":"not_found","msg":"x"}'],
+      ['a 404 with a non-object JSON', '"user_not_found"'],
+      [
+        'an oversized body',
+        `{"error_code":"user_not_found","pad":"${'x'.repeat(5000)}"}`,
+      ],
+    ])('rejects %s instead of treating it as deleted', async (_n, body) => {
+      const http = respond(() => new Response(body, { status: 404 }));
+
+      const error = await adapterWith(http)
+        .deleteUser(USER)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ExternalServiceError);
+      expect(error).toMatchObject({ kind: 'REJECTED', status: 404 });
+      expect((error as Error).message).toBe('auth-admin REJECTED 404');
+    });
+  });
+
+  it('maps 429 to a retryable UNAVAILABLE', async () => {
+    const http = new FakeHttpFetch().on(
+      'DELETE',
+      URL_BASE,
+      () =>
+        new Response('{"error_code":"over_request_rate_limit"}', {
+          status: 429,
+        }),
+    );
+
+    await expect(adapterWith(http).deleteUser(USER)).rejects.toMatchObject({
+      kind: 'UNAVAILABLE',
+      status: 429,
+    });
+  });
 
   it('reports a network failure as UNAVAILABLE', async () => {
     const http = new FakeHttpFetch().on('DELETE', URL_BASE, () => {

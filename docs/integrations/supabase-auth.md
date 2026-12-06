@@ -131,7 +131,8 @@ Future<AuthResponse> verifyOTP({String? email, String? phone, String? token, req
 회원 탈퇴의 마지막 단계다. 정리 작업(`account-deletion`)이 모든 참여자의 정리를 마친 뒤 `AuthAdminPort.deleteUser`로 Supabase의 인증 계정을 지운다. 어댑터는 `api/src/core/integrations/auth-admin/`에 있고 `AUTH_ADMIN_ADAPTER=fake|real`로 고른다. 운영에서 fake면 서버가 시작을 거부한다(`assertNoFakesInProduction`).
 
 - 요청: `DELETE {SUPABASE_URL}/auth/v1/admin/users/{user_id}`. 헤더는 `apikey`와 `Authorization: Bearer`에 모두 서비스 역할 키(`SUPABASE_SERVICE_ROLE_KEY`)를 넣는다. 본문은 없다. 확인한 날짜: 2026-12-06(Supabase Auth 관리자 API 문서의 `deleteUser`).
-- 응답: 성공이면 200이다. 어댑터는 응답 본문을 읽지도 남기지도 않는다. 이미 없는 계정(404)은 지운 것으로 본다: 정리 작업이 다시 돌아도 같은 결과여야 해서다. 5xx는 `UNAVAILABLE`, 나머지 4xx는 `REJECTED`로 던지고, 정리 작업이 늘어나는 간격으로 다시 시도한다(최대 5번).
+- 응답: 성공이면 200이다. 어댑터는 응답 본문을 읽지도 남기지도 않는다. 이미 없는 계정은 지운 것으로 본다: 정리 작업이 다시 돌아도 같은 결과여야 해서다. 단 404여도 본문의 오류 코드(`error_code` 또는 `code`)가 `user_not_found`일 때만 그렇게 본다. 주소·프로젝트가 틀린 404까지 성공으로 보면 인증 계정(전화번호)이 남은 채 탈퇴가 끝나기 때문이다. 그 밖의 404는 `REJECTED`다(이때만 오류 본문을 읽고, 크기는 4096자까지, 어디에도 남기지 않는다). 429와 5xx는 `UNAVAILABLE`(다시 시도), 나머지 4xx는 `REJECTED`로 던지고, 정리 작업이 늘어나는 간격으로 다시 시도한다(최대 5번).
+- **[확인 필요]** 공식 오류 코드 문서(https://supabase.com/docs/guides/auth/debugging/error-codes, 확인 2026-12-06)는 `user_not_found`를 "User to which the API request relates no longer exists."로 설명하고 클라이언트 라이브러리의 `error.code`로 식별하라고 적었다. 원시 응답 본문의 필드 이름(`error_code`인지 `code`인지)과 HTTP 상태(404)는 문서에 없어서 둘 다 받아들인다. 스테이징에서 이미 지운 계정을 한 번 더 지워 실제 응답을 보고 하나로 좁힌 뒤 이 표시를 지운다.
 - 서비스 역할 키는 모든 RLS를 우회한다. 이 어댑터만 쓰고 로그·오류·운영자 알림에 넣지 않는다. 사용자 id가 UUID 형식이 아니면 주소를 만들기 전에 거절한다(경로 삽입 방지).
 - 사용자 id는 Supabase Auth의 사용자 id와 같다(`users.id`). 같은 번호로 다시 가입하면 Supabase가 새 id를 주고 서버에는 새 `users` 행이 생긴다. 옛 행은 `deleted_at`이 찍힌 채 남는다(장부·계약·메시지·동의 기록이 가리킨다).
 - 한계: 탈퇴를 요청한 순간부터 인증 계정을 지울 때까지 같은 토큰으로 서버에 들어올 수 없다(401). 이 사이에 다시 로그인해도 마찬가지다. 정리가 끝나면 계정이 사라진다.
