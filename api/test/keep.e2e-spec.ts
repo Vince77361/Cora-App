@@ -502,21 +502,6 @@ describe('keep entries', () => {
       expect(statuses.filter((s) => s === 200)).toHaveLength(10);
       expect(statuses.filter((s) => s === 429)).toHaveLength(4);
     });
-
-    it('answers 409 when the port fails and does not use up a try', async () => {
-      // 가짜 포트는 맥락에 fail이 든 가게 협업에서 장애를 흉내 낸다.
-      const settled = await settledStoreCollaboration(app, prisma, {
-        storeName: 'fail 가게',
-      });
-      const [mine] = await list(authA);
-      const res = await greet(mine.id, authA).expect(409);
-      expect(codeOf(res)).toBe('CONFLICT');
-      expect(messageOf(res)).toBe(
-        '메시지를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.',
-      );
-      expect((await entryOf(USER_A, settled.id)).greetingsOnDay).toBe(0);
-      expect(await prisma.message.count()).toBe(0);
-    });
   });
 
   describe('count', () => {

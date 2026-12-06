@@ -10,8 +10,6 @@ import { FcmPushAdapter } from './push/fcm-push.adapter';
 import { IntegrationsModule } from './integrations.module';
 import { FakePushAdapter } from './push/fake-push.adapter';
 import { PushPort } from './push/push.port';
-import { FakeContentDraftAdapter } from './content-draft/fake-content-draft.adapter';
-import { ContentDraftPort } from './content-draft/content-draft.port';
 import { FakePaymentAdapter } from './payment/fake-payment.adapter';
 import { PaymentPort } from './payment/payment.port';
 import { FakePayoutAdapter } from './payout/fake-payout.adapter';
@@ -103,12 +101,9 @@ describe('IntegrationsModule', () => {
     expect(moduleRef.get(PushPort)).toBeInstanceOf(FakePushAdapter);
   });
 
-  it('provides the fake link analysis and draft adapters when both are fake', async () => {
+  it('provides the fake link analysis adapter when it is fake', async () => {
     const moduleRef = await build();
     expect(moduleRef.get(StoreLinkPort)).toBeInstanceOf(FakeStoreLinkAdapter);
-    expect(moduleRef.get(ContentDraftPort)).toBeInstanceOf(
-      FakeContentDraftAdapter,
-    );
   });
 
   it('provides FcmPushAdapter when PUSH_ADAPTER is real and the service account is valid', async () => {
@@ -165,20 +160,6 @@ describe('IntegrationsModule', () => {
     await expect(build({ STORE_LINK_ADAPTER: 'mock' })).rejects.toMatchObject({
       code: 'INTERNAL',
     } satisfies Partial<AppError>);
-  });
-
-  // AI 제작을 하지 않기로 해서(2026-12-03) 어댑터 키가 없다. 앱의 초안 화면과 보관함 인사 글이 아직 포트를 부르므로 항상 견본 구현이 뜬다.
-  it('always provides the sample content draft adapter, ignoring a leftover CONTENT_DRAFT_ADAPTER', async () => {
-    const cases: Record<string, string>[] = [
-      {},
-      { CONTENT_DRAFT_ADAPTER: 'real' },
-    ];
-    for (const overrides of cases) {
-      const moduleRef = await build(overrides);
-      expect(moduleRef.get(ContentDraftPort)).toBeInstanceOf(
-        FakeContentDraftAdapter,
-      );
-    }
   });
 
   it('provides the fake payment, payout, view count, instagram and alert adapters', async () => {

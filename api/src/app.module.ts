@@ -9,7 +9,6 @@ import { AuthModule } from './core/auth/auth.module';
 import { CollaborationsApiModule } from './collab/collaborations/collaborations-api.module';
 import { CommonModule } from './core/common/common.module';
 import { ConversationsModule } from './collab/conversations/conversations.module';
-import { ContentDraftsModule } from './collab/content-drafts/content-drafts.module';
 import { ConsentsModule } from './accounts/consents/consents.module';
 import { DevicesModule } from './accounts/devices/devices.module';
 import { CreatorsModule } from './accounts/creators/creators.module';
@@ -70,7 +69,6 @@ import { WalletModule } from './money/wallet/wallet.module';
     FeedModule,
     StoresModule,
     SettingsModule,
-    ContentDraftsModule,
     ApplicationsModule,
     InstagramModule,
     BlogImportModule,

@@ -2,7 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Clock } from '../../core/common/clock';
 import { AppError } from '../../core/common/errors/app-error';
 import { kstDateString } from '../../core/common/kst';
-import { ContentDraftPort } from '../../core/integrations/content-draft/content-draft.port';
 import { KeepEntryModel, ReconnectGreetingModel } from './dto/keep-entry.model';
 import { KeepTabQuery } from './dto/keep-entries-query.dto';
 import { UpdateKeepEntryDto } from './dto/update-keep-entry.dto';
@@ -14,7 +13,7 @@ import { KeepEntryWithCollaboration, KeepRepository } from './keep.repository';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // 재협업 인사 글은 사용자당 하루(한국 날짜) 이만큼 만들 수 있다.
 export const DAILY_GREETING_LIMIT = 10;
-// 인사 글의 길이 한도(코드 포인트). 포트가 더 긴 글을 돌려줘도 입력란에 넣을 수 있는 길이로 자른다.
+// 인사 글의 길이 한도(코드 포인트). 상대 이름이나 협업 이름이 아주 길어도 입력란에 넣을 수 있는 길이로 자른다.
 const GREETING_MAX_LENGTH = 300;
 const TABS: Record<KeepTabQuery, KeepTab> = {
   all: 'ALL',
@@ -23,6 +22,18 @@ const TABS: Record<KeepTabQuery, KeepTab> = {
 };
 
 const notFound = () => new AppError('NOT_FOUND', '보관함에서 찾을 수 없어요.');
+
+// 재협업 인사 글의 고정 문안. AI 제작 폐기(2026-12-03)로 글을 새로 쓰는 외부 연동이 없어서, 상대 이름과 협업 이름만 문안 틀에 넣는다.
+// 무산 사유는 입력으로 받지 않는다: 사유가 글에 섞여 상대에게 새지 않게 함수 모양에서 막는다.
+function greetingText(input: {
+  counterpartName: string;
+  outcome: 'COMPLETED' | 'DROPPED';
+  contextLabel: string;
+}): string {
+  return input.outcome === 'COMPLETED'
+    ? `${input.counterpartName}님, 지난번 「${input.contextLabel}」 협업 즐거웠어요. 새로 준비하는 콘텐츠가 있어 다시 이야기 나누고 싶어요.`
+    : `${input.counterpartName}님, 지난번에는 함께하지 못했지만 이번에 다시 이야기 나눠 보고 싶어요.`;
+}
 
 // 내 보관함. 줄은 협업이 끝날 때 서버가 만들고(CollaborationEndingsService), 여기서는 읽고 값을 고치고 인사 글을 만든다.
 // 모든 읽기와 쓰기는 주인 id를 걸어서 한다: 남의 줄은 있는지 없는지도 알 수 없이 404다.
@@ -33,7 +44,6 @@ export class KeepService {
   constructor(
     private readonly repository: KeepRepository,
     private readonly context: KeepContextService,
-    private readonly port: ContentDraftPort,
     private readonly clock: Clock,
   ) {}
 
@@ -85,8 +95,8 @@ export class KeepService {
   }
 
   // 재협업 인사 글. 글만 만들어 돌려주고 메시지는 보내지 않는다.
-  // 닫힌 대화방(차단 등)은 409이고 횟수를 쓰지 않는다. 비용이 드는 글 만들기보다 먼저 하루 횟수를 확보해 동시 요청이 한도를 넘지 못하고,
-  // 포트가 실패하면 확보한 횟수를 돌려준다(못 만든 시도가 횟수를 쓰지 않는다).
+  // 닫힌 대화방(차단 등)은 409이고 횟수를 쓰지 않는다. 글을 만들기 전에 하루 횟수를 먼저 확보해 동시 요청이 한도를 넘지 못한다.
+  // 글은 고정 문안이라 만들다 실패할 일이 없어서 확보한 횟수를 돌려주는 길은 없다.
   async createGreeting(
     userId: string,
     id: string,
@@ -117,29 +127,15 @@ export class KeepService {
     if (!claimed) {
       throw new AppError('RATE_LIMITED', '오늘은 더 만들 수 없어요.');
     }
-    let text: string;
-    try {
-      // 무산 사유는 입력으로 넘기지 않는다: 글에 섞여 상대에게 새지 않게 포트 모양에서 막혀 있다.
-      const written = await this.port.generateGreeting({
-        myName: context.myName,
+    const text = Array.from(
+      greetingText({
         counterpartName: context.counterpart.name,
         outcome: row.kind,
         contextLabel: context.contextLabel,
-      });
-      text = Array.from(written.trim()).slice(0, GREETING_MAX_LENGTH).join('');
-      if (text.length === 0) throw new Error('empty greeting');
-    } catch (error) {
-      this.logger.warn(
-        `재협업 인사 글을 만들지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
-      );
-      await this.repository
-        .releaseGreeting(row.id, userId, today, now)
-        .catch(() => undefined);
-      throw new AppError(
-        'CONFLICT',
-        '메시지를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.',
-      );
-    }
+      }),
+    )
+      .slice(0, GREETING_MAX_LENGTH)
+      .join('');
     return { conversationId: room.id, text };
   }
 

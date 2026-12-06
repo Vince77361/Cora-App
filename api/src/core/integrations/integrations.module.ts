@@ -6,8 +6,6 @@ import { AppError } from '../common/errors/app-error';
 import { AuthAdminPort } from './auth-admin/auth-admin.port';
 import { FakeAuthAdminAdapter } from './auth-admin/fake-auth-admin.adapter';
 import { SupabaseAuthAdminAdapter } from './auth-admin/supabase-auth-admin.adapter';
-import { ContentDraftPort } from './content-draft/content-draft.port';
-import { FakeContentDraftAdapter } from './content-draft/fake-content-draft.adapter';
 import { FakeInstagramAdapter } from './instagram/fake-instagram.adapter';
 import { InstagramPort } from './instagram/instagram.port';
 import { FakeOperatorAlertAdapter } from './operator-alert/fake-operator-alert.adapter';
@@ -140,14 +138,6 @@ import {
           'STORE_LINK_ADAPTER는 fake 또는 real이어야 해요.',
         );
       },
-    },
-    // AI 초안은 어댑터 키가 없다. AI 제작을 하지 않기로 해서(2026-12-03) 실제 연동이 영영 없고, 앱의 광고주 온보딩 초안 화면(/store/drafts)과
-    // 보관함의 재협업 인사 글(POST /keep/:id/greeting)이 아직 이 포트를 부른다. 오류로 바꾸면 초안 화면이 "초안을 불러오지 못했어요"로 바뀐다
-    // (온보딩은 `저장하고 오퍼 만들기`로 계속 갈 수 있어 멈추지는 않는다). 사용자에게 보이는 동작을 바꾸지 않으려고 개발 때와 같은 견본 구현을 항상 쓴다. 외부 호출이 없고, 어댑터 키가 아니라서 운영 가짜 검사에 걸리지 않는다.
-    // 화면을 앱에서 내리면(소유자 결정) 이 배선과 포트를 지운다.
-    {
-      provide: ContentDraftPort,
-      useFactory: () => new FakeContentDraftAdapter(),
     },
     // real 구현은 "실제 연동 교체" 계획에서 만든다. 그 전에 real을 고르면 조용히 가짜로 돌지 않고 시작을 거부한다.
     {
@@ -419,7 +409,6 @@ import {
     PushPort,
     StoragePort,
     StoreLinkPort,
-    ContentDraftPort,
     PaymentPort,
     PayoutPort,
     ViewCountPort,

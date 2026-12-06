@@ -88,8 +88,6 @@ Class | Method | HTTP request | Description
 *CollaborationsApi* | [**listCollaborations**](doc//CollaborationsApi.md#listcollaborations) | **GET** /collaborations | 
 *CollaborationsApi* | [**requestCollaborationCancel**](doc//CollaborationsApi.md#requestcollaborationcancel) | **POST** /collaborations/{id}/cancel-requests | 사장님이 취소를 요청한다. 3일 안에 답이 없으면 사라진다.
 *ConsentsApi* | [**recordConsents**](doc//ConsentsApi.md#recordconsents) | **POST** /me/consents | 
-*ContentDraftsApi* | [**listMyContentDrafts**](doc//ContentDraftsApi.md#listmycontentdrafts) | **GET** /stores/me/content-drafts | 
-*ContentDraftsApi* | [**regenerateMyContentDraft**](doc//ContentDraftsApi.md#regeneratemycontentdraft) | **POST** /stores/me/content-drafts/{kind}/regenerate | 
 *ConversationsApi* | [**getConversation**](doc//ConversationsApi.md#getconversation) | **GET** /conversations/{id} | 방 머리: 상대, 협업 단계, 조건, 내가 할 수 있는 일.
 *ConversationsApi* | [**listConversations**](doc//ConversationsApi.md#listconversations) | **GET** /conversations | 내 대화 목록. 답해야 하는 메시지 요청이 먼저, 다음은 마지막 메시지가 최근인 순. 내가 거절한 요청은 빠진다.
 *ConversationsApi* | [**listMessages**](doc//ConversationsApi.md#listmessages) | **GET** /conversations/{id}/messages | 메시지를 번호 오름차순으로. afterSeq(빠진 번호 받기)나 beforeSeq(위로 넘기기)를 주고, 둘 다 없으면 마지막 50개.
@@ -247,8 +245,6 @@ Class | Method | HTTP request | Description
  - [ConsentReason](doc//ConsentReason.md)
  - [ConsentVia](doc//ConsentVia.md)
  - [ContentCountModel](doc//ContentCountModel.md)
- - [ContentDraftKind](doc//ContentDraftKind.md)
- - [ContentDraftModel](doc//ContentDraftModel.md)
  - [ContentFormat](doc//ContentFormat.md)
  - [ContractProgress](doc//ContractProgress.md)
  - [ConversationCounterpartModel](doc//ConversationCounterpartModel.md)
@@ -279,7 +275,6 @@ Class | Method | HTTP request | Description
  - [DevicePlatform](doc//DevicePlatform.md)
  - [DisputeDeliveryDto](doc//DisputeDeliveryDto.md)
  - [DisputeViewReportDto](doc//DisputeViewReportDto.md)
- - [DraftSceneModel](doc//DraftSceneModel.md)
  - [EndOfferDto](doc//EndOfferDto.md)
  - [EndedOfferModel](doc//EndedOfferModel.md)
  - [ExpectedViewsModel](doc//ExpectedViewsModel.md)

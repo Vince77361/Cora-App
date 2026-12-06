@@ -287,18 +287,4 @@ export class KeepRepository {
       return rows.length === 1;
     });
   }
-
-  // 글을 만들지 못했을 때 확보한 횟수를 돌려준다(오늘 확보한 횟수가 있을 때만).
-  async releaseGreeting(
-    id: string,
-    ownerId: string,
-    today: string,
-    now: Date,
-  ): Promise<void> {
-    await this.prisma.$executeRaw`
-      UPDATE keep_entries
-      SET greetings_on_day = greetings_on_day - 1, updated_at = ${now}::timestamptz
-      WHERE id = ${id}::uuid AND owner_id = ${ownerId}::uuid
-        AND greeting_day = ${today}::date AND greetings_on_day > 0`;
-  }
 }

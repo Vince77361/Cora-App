@@ -1,5 +1,4 @@
 import { AppError } from '../../core/common/errors/app-error';
-import { ContentDraftPort } from '../../core/integrations/content-draft/content-draft.port';
 import { FakeClock } from '../../../test/support/fake-clock';
 import { KeepContextService } from './keep-context.service';
 import { DAILY_GREETING_LIMIT, KeepService } from './keep.service';
@@ -15,15 +14,17 @@ function build(
   opts: {
     claim?: boolean;
     roomStatus?: 'OPEN' | 'CLOSED' | null;
-    port?: () => Promise<string>;
+    kind?: 'COMPLETED' | 'DROPPED';
+    counterpartName?: string;
+    contextLabel?: string;
   } = {},
 ) {
-  const calls = { claims: [] as unknown[][], releases: [] as unknown[][] };
+  const calls = { claims: [] as unknown[][] };
   const row = {
     id: ENTRY,
     ownerId: OWNER,
     collaborationId: COLLAB,
-    kind: 'COMPLETED',
+    kind: opts.kind ?? 'COMPLETED',
     collaboration: { id: COLLAB, kind: 'STORE_OFFER' },
   } as unknown as KeepEntryWithCollaboration;
   const repository = {
@@ -41,10 +42,6 @@ function build(
       calls.claims.push(args);
       return Promise.resolve(opts.claim ?? true);
     },
-    releaseGreeting: (...args: unknown[]) => {
-      calls.releases.push(args);
-      return Promise.resolve();
-    },
   } as unknown as KeepRepository;
   const context = {
     contextsFor: () =>
@@ -54,23 +51,15 @@ function build(
             COLLAB,
             {
               myName: '하루 한 컵',
-              counterpart: { name: '모카' },
-              contextLabel: '여름 룩북',
+              counterpart: { name: opts.counterpartName ?? '모카' },
+              contextLabel: opts.contextLabel ?? '여름 룩북',
               step: null,
             },
           ],
         ]),
       ),
   } as unknown as KeepContextService;
-  const port = {
-    generateGreeting: opts.port ?? (() => Promise.resolve('안녕하세요')),
-  } as unknown as ContentDraftPort;
-  const service = new KeepService(
-    repository,
-    context,
-    port,
-    new FakeClock(NOW),
-  );
+  const service = new KeepService(repository, context, new FakeClock(NOW));
   return { service, calls };
 }
 
@@ -85,27 +74,39 @@ const refusal = async (promise: Promise<unknown>): Promise<AppError> => {
 };
 
 describe('KeepService greeting', () => {
-  it('claims one of the ten daily tries by the Korean date before writing', async () => {
+  it('writes a fixed greeting with the counterpart and collaboration names', async () => {
     const t = build();
     expect(await t.service.createGreeting(OWNER, ENTRY)).toEqual({
       conversationId: ROOM,
-      text: '안녕하세요',
+      text: '모카님, 지난번 「여름 룩북」 협업 즐거웠어요. 새로 준비하는 콘텐츠가 있어 다시 이야기 나누고 싶어요.',
     });
+  });
+
+  it('claims one of the ten daily tries by the Korean date before writing', async () => {
+    const t = build();
+    await t.service.createGreeting(OWNER, ENTRY);
     expect(t.calls.claims).toEqual([
       [OWNER, ENTRY, '2026-11-11', NOW, DAILY_GREETING_LIMIT],
     ]);
-    expect(t.calls.releases).toEqual([]);
   });
 
-  it('cuts a long greeting to 300 characters and trims the ends', async () => {
-    const t = build({ port: () => Promise.resolve(`  ${'가'.repeat(450)}  `) });
+  it('writes a fixed greeting for a dropped entry without any drop reason', async () => {
+    const t = build({ kind: 'DROPPED' });
+    expect(await t.service.createGreeting(OWNER, ENTRY)).toEqual({
+      conversationId: ROOM,
+      text: '모카님, 지난번에는 함께하지 못했지만 이번에 다시 이야기 나눠 보고 싶어요.',
+    });
+  });
+
+  it('cuts a very long greeting to 300 characters', async () => {
+    const t = build({ contextLabel: '가'.repeat(450) });
     const { text } = await t.service.createGreeting(OWNER, ENTRY);
     expect(Array.from(text)).toHaveLength(300);
-    expect(text.startsWith('가')).toBe(true);
+    expect(text.startsWith('모카님')).toBe(true);
   });
 
   it('counts a character outside the basic plane as one', async () => {
-    const t = build({ port: () => Promise.resolve('😀'.repeat(310)) });
+    const t = build({ counterpartName: '😀'.repeat(310) });
     expect(
       Array.from((await t.service.createGreeting(OWNER, ENTRY)).text),
     ).toHaveLength(300);
@@ -116,22 +117,6 @@ describe('KeepService greeting', () => {
     const error = await refusal(t.service.createGreeting(OWNER, ENTRY));
     expect(error.code).toBe('RATE_LIMITED');
     expect(error.message).toBe('오늘은 더 만들 수 없어요.');
-    expect(t.calls.releases).toEqual([]);
-  });
-
-  it('answers 409 and gives the try back when the port fails or writes nothing', async () => {
-    for (const port of [
-      () => Promise.reject(new Error('down')),
-      () => Promise.resolve('   '),
-    ]) {
-      const t = build({ port });
-      const error = await refusal(t.service.createGreeting(OWNER, ENTRY));
-      expect(error.code).toBe('CONFLICT');
-      expect(error.message).toBe(
-        '메시지를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.',
-      );
-      expect(t.calls.releases).toEqual([[ENTRY, OWNER, '2026-11-11', NOW]]);
-    }
   });
 
   it('refuses a closed or missing conversation before using a try', async () => {

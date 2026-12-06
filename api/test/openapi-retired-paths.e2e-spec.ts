@@ -38,6 +38,9 @@ const RETIRED_PATHS = [
   '/discovery/compare',
   '/conversations/{id}/request/accept',
   '/conversations/{id}/request/decline',
+  // 광고주 AI 초안(콘텐츠 초안). AI 제작 폐기(2026-12-03)로 서버와 앱에서 내렸다(2026-12-06).
+  '/stores/me/content-drafts',
+  '/stores/me/content-drafts/{kind}/regenerate',
 ];
 
 // 브랜드 흐름과 이름이 비슷한 가게 오퍼 흐름의 끝점. 지우다가 함께 사라지지 않았는지 본다.
@@ -45,7 +48,6 @@ const STORE_OFFER_PATHS = [
   '/recommendations/campaigns',
   '/discovery/store-interests',
   '/creators/{id}/profile',
-  '/stores/me/content-drafts',
 ];
 
 describe('OpenAPI paths after the advertiser merge', () => {

@@ -55,9 +55,6 @@ doc/ConsentReason.md
 doc/ConsentVia.md
 doc/ConsentsApi.md
 doc/ContentCountModel.md
-doc/ContentDraftKind.md
-doc/ContentDraftModel.md
-doc/ContentDraftsApi.md
 doc/ContentFormat.md
 doc/ContractProgress.md
 doc/ConversationCounterpartModel.md
@@ -93,7 +90,6 @@ doc/DevicesApi.md
 doc/DiscoveryApi.md
 doc/DisputeDeliveryDto.md
 doc/DisputeViewReportDto.md
-doc/DraftSceneModel.md
 doc/EndOfferDto.md
 doc/EndedOfferModel.md
 doc/ExpectedViewsModel.md
@@ -317,7 +313,6 @@ lib/api/blog_import_api.dart
 lib/api/card_details_api.dart
 lib/api/collaborations_api.dart
 lib/api/consents_api.dart
-lib/api/content_drafts_api.dart
 lib/api/conversations_api.dart
 lib/api/creators_api.dart
 lib/api/delivery_api.dart
@@ -403,8 +398,6 @@ lib/model/complete_sns_connect_dto.dart
 lib/model/consent_reason.dart
 lib/model/consent_via.dart
 lib/model/content_count_model.dart
-lib/model/content_draft_kind.dart
-lib/model/content_draft_model.dart
 lib/model/content_format.dart
 lib/model/contract_progress.dart
 lib/model/conversation_counterpart_model.dart
@@ -435,7 +428,6 @@ lib/model/delivery_status.dart
 lib/model/device_platform.dart
 lib/model/dispute_delivery_dto.dart
 lib/model/dispute_view_report_dto.dart
-lib/model/draft_scene_model.dart
 lib/model/end_offer_dto.dart
 lib/model/ended_offer_model.dart
 lib/model/expected_views_model.dart
@@ -677,9 +669,6 @@ test/consent_reason_test.dart
 test/consent_via_test.dart
 test/consents_api_test.dart
 test/content_count_model_test.dart
-test/content_draft_kind_test.dart
-test/content_draft_model_test.dart
-test/content_drafts_api_test.dart
 test/content_format_test.dart
 test/contract_progress_test.dart
 test/conversation_counterpart_model_test.dart
@@ -715,7 +704,6 @@ test/devices_api_test.dart
 test/discovery_api_test.dart
 test/dispute_delivery_dto_test.dart
 test/dispute_view_report_dto_test.dart
-test/draft_scene_model_test.dart
 test/end_offer_dto_test.dart
 test/ended_offer_model_test.dart
 test/expected_views_model_test.dart

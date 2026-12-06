@@ -294,10 +294,6 @@ class ApiClient {
           return ConsentViaTypeTransformer().decode(value);
         case 'ContentCountModel':
           return ContentCountModel.fromJson(value);
-        case 'ContentDraftKind':
-          return ContentDraftKindTypeTransformer().decode(value);
-        case 'ContentDraftModel':
-          return ContentDraftModel.fromJson(value);
         case 'ContentFormat':
           return ContentFormatTypeTransformer().decode(value);
         case 'ContractProgress':
@@ -358,8 +354,6 @@ class ApiClient {
           return DisputeDeliveryDto.fromJson(value);
         case 'DisputeViewReportDto':
           return DisputeViewReportDto.fromJson(value);
-        case 'DraftSceneModel':
-          return DraftSceneModel.fromJson(value);
         case 'EndOfferDto':
           return EndOfferDto.fromJson(value);
         case 'EndedOfferModel':

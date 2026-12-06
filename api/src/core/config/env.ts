@@ -170,9 +170,8 @@ export class Env {
   @IsString()
   STORE_LINK_ALLOWED_HOSTS?: string;
 
-  // AI 초안(CONTENT_DRAFT) 어댑터 키는 없다. AI 제작을 하지 않기로 해서(2026-12-03) 실제 연동이 영영 없으므로, 가짜/진짜 스위치가 아니라
-  // 항상 같은 견본 구현을 쓴다(IntegrationsModule). 이름이 _ADAPTER로 끝나는 키만 운영 가짜 검사(assertNoFakesInProduction)에 걸리므로 일부러 키를 두지 않는다.
-  // 옛 배포 설정에 CONTENT_DRAFT_ADAPTER가 남아 있어도 읽지 않고 무시한다.
+  // AI 초안(CONTENT_DRAFT) 기능은 AI 제작 폐기(2026-12-03)로 서버에서 지웠다(2026-12-06). 어댑터 키도 없다.
+  // 옛 배포 설정에 CONTENT_DRAFT_ADAPTER가 남아 있어도 읽지 않고 무시한다(운영 가짜 검사에 걸리지 않는다).
 
   // 결제·송금·조회수·인스타그램·운영자 알림 어댑터. 개발에서는 값이 없으면 fake다.
   @Expose()
