@@ -22,6 +22,9 @@ import { FakeInstagramAdapter } from './instagram/fake-instagram.adapter';
 import { InstagramPort } from './instagram/instagram.port';
 import { FakeOperatorAlertAdapter } from './operator-alert/fake-operator-alert.adapter';
 import { OperatorAlertPort } from './operator-alert/operator-alert.port';
+import { OPERATOR_ALERT_SENDER } from './operator-alert/operator-alert-sender';
+import { EmailOperatorAlertAdapter } from './operator-alert/email-operator-alert.adapter';
+import { QueuedOperatorAlert } from './operator-alert/queued-operator-alert';
 import { FakeSmsAdapter } from './sms/fake-sms.adapter';
 import { AuthAdminPort } from './auth-admin/auth-admin.port';
 import { FakeAuthAdminAdapter } from './auth-admin/fake-auth-admin.adapter';
@@ -155,6 +158,10 @@ describe('IntegrationsModule', () => {
     expect(moduleRef.get(OperatorAlertPort)).toBeInstanceOf(
       FakeOperatorAlertAdapter,
     );
+    // fake는 실패할 일이 없어 큐를 거치지 않는다: 입구와 발송 구현이 같은 객체다.
+    expect(moduleRef.get(OPERATOR_ALERT_SENDER)).toBe(
+      moduleRef.get(OperatorAlertPort),
+    );
   });
 
   it.each([
@@ -168,6 +175,36 @@ describe('IntegrationsModule', () => {
       code: 'INTERNAL',
     } satisfies Partial<AppError>);
   });
+
+  it('sends operator alerts by mail through the job queue when OPERATOR_ALERT_ADAPTER is real and the settings are set', async () => {
+    const moduleRef = await build({
+      OPERATOR_ALERT_ADAPTER: 'real',
+      RESEND_API_KEY: 're_test_key_0000',
+      OPERATOR_ALERT_FROM: 'Cora <alerts@example.test>',
+      OPERATOR_EMAIL: 'ops@example.test',
+    });
+    expect(moduleRef.get(OperatorAlertPort)).toBeInstanceOf(
+      QueuedOperatorAlert,
+    );
+    expect(moduleRef.get(OPERATOR_ALERT_SENDER)).toBeInstanceOf(
+      EmailOperatorAlertAdapter,
+    );
+  });
+
+  it.each(['RESEND_API_KEY', 'OPERATOR_ALERT_FROM', 'OPERATOR_EMAIL'])(
+    'refuses to start with a real operator alert adapter but without %s',
+    async (missing) => {
+      await expect(
+        build({
+          OPERATOR_ALERT_ADAPTER: 'real',
+          RESEND_API_KEY: 're_test_key_0000',
+          OPERATOR_ALERT_FROM: 'Cora <alerts@example.test>',
+          OPERATOR_EMAIL: 'ops@example.test',
+          [missing]: '',
+        }),
+      ).rejects.toMatchObject({ code: 'INTERNAL' } satisfies Partial<AppError>);
+    },
+  );
 
   it('uses the fake place search adapter by default', async () => {
     const moduleRef = await build();

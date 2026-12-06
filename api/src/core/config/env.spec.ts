@@ -52,6 +52,8 @@ const productionBase = {
   NAVER_SEARCH_CLIENT_SECRET: 'naver-secret',
   REDIS_URL: 'redis://redis.internal:6379',
   OPERATOR_EMAIL: 'ops@example.com',
+  RESEND_API_KEY: 're_test_key_0000',
+  OPERATOR_ALERT_FROM: 'Cora <alerts@example.com>',
   PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
   PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
   TERMS_VERSION: '2026-12-01',
@@ -707,6 +709,41 @@ describe('loadEnv push settings', () => {
         FCM_SERVICE_ACCOUNT_JSON: '{"a":1}',
       }).FCM_SERVICE_ACCOUNT_JSON,
     ).toBe('{"a":1}');
+  });
+});
+
+describe('loadEnv operator alert settings', () => {
+  it.each(['RESEND_API_KEY', 'OPERATOR_ALERT_FROM', 'OPERATOR_EMAIL'])(
+    'requires %s when OPERATOR_ALERT_ADAPTER is real, even outside production, without echoing values',
+    (key) => {
+      const real = {
+        ...valid,
+        OPERATOR_ALERT_ADAPTER: 'real',
+        RESEND_API_KEY: 're_test_key_0000',
+        OPERATOR_ALERT_FROM: 'Cora <alerts@example.com>',
+        OPERATOR_EMAIL: 'ops@example.com',
+      };
+      expect(() => loadEnv(real)).not.toThrow();
+      expect(() => loadEnv({ ...real, [key]: '' })).toThrow(new RegExp(key));
+      expect(() => loadEnv({ ...real, [key]: undefined })).toThrow(
+        new RegExp(key),
+      );
+    },
+  );
+
+  it('starts without the mail settings while OPERATOR_ALERT_ADAPTER is fake', () => {
+    const env = loadEnv(valid);
+    expect(env.RESEND_API_KEY).toBeUndefined();
+    expect(env.OPERATOR_ALERT_FROM).toBeUndefined();
+  });
+
+  it('requires the mail settings in production', () => {
+    expect(() =>
+      loadEnv({ ...productionBase, RESEND_API_KEY: undefined }),
+    ).toThrow(/RESEND_API_KEY/);
+    expect(() =>
+      loadEnv({ ...productionBase, OPERATOR_ALERT_FROM: undefined }),
+    ).toThrow(/OPERATOR_ALERT_FROM/);
   });
 });
 

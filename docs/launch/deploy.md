@@ -74,6 +74,8 @@
 | `PAYOUT_ACCOUNT_KEY`, `PAYMENT_WEBHOOK_SECRET`, `SEND_SMS_HOOK_SECRET`, `ADMIN_TOTP_KEY`, `SNS_TOKEN_KEY` | 비밀 | 운영 필수 여부는 `env.ts`. 키 하나를 환경 둘이 나눠 쓰지 않는다 |
 | `FCM_SERVICE_ACCOUNT_JSON` | 비밀 | `PUSH_ADAPTER=real`일 때 |
 | `NAVER_SEARCH_CLIENT_ID`, `NAVER_SEARCH_CLIENT_SECRET` | 비밀 | 장소 검색이 real일 때 |
+| `RESEND_API_KEY` | 비밀 | `OPERATOR_ALERT_ADAPTER=real`일 때(운영자 알림 메일, `docs/integrations/resend.md`) |
+| `OPERATOR_ALERT_FROM` | 일반 | 같음. 인증된 도메인의 보내는 주소 |
 | `NODE_ENV` | 일반 | **스테이징도 `production`.** `/docs`가 없어야 smoke가 통과하고, 가짜 연동을 거부하는 검사(`assertNoFakesInProduction`)도 같은 값에 달려 있다. 그래서 스테이징은 연동 업체의 테스트 환경에 붙는다 |
 | `*_ADAPTER` | 일반 | 운영·스테이징은 `real`. fake면 서버가 시작을 거부한다 |
 | `TRUST_PROXY_HOPS` | 일반 | 8장 |

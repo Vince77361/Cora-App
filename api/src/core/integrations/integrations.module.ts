@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ModuleRef } from '@nestjs/core';
 import { Clock } from '../common/clock';
 import { AppError } from '../common/errors/app-error';
 import { AuthAdminPort } from './auth-admin/auth-admin.port';
@@ -10,7 +11,11 @@ import { FakeContentDraftAdapter } from './content-draft/fake-content-draft.adap
 import { FakeInstagramAdapter } from './instagram/fake-instagram.adapter';
 import { InstagramPort } from './instagram/instagram.port';
 import { FakeOperatorAlertAdapter } from './operator-alert/fake-operator-alert.adapter';
+import { EmailOperatorAlertAdapter } from './operator-alert/email-operator-alert.adapter';
+import { OPERATOR_ALERT_SENDER } from './operator-alert/operator-alert-sender';
 import { OperatorAlertPort } from './operator-alert/operator-alert.port';
+import { QueuedOperatorAlert } from './operator-alert/queued-operator-alert';
+import { JobScheduler } from '../jobs/job-scheduler';
 import { FakePaymentAdapter } from './payment/fake-payment.adapter';
 import { PaymentPort } from './payment/payment.port';
 import { FakePayoutAdapter } from './payout/fake-payout.adapter';
@@ -180,17 +185,53 @@ import {
         );
       },
     },
+    // 운영자 알림을 실제로 내보내는 구현. fake는 제목만 로그에 남기고, real은 메일(Resend HTTP API)이다.
+    // real인데 키·보내는 주소·받는 주소 중 하나라도 비면 시작을 거부한다(loadEnv도 막지만 모듈을 따로 올리는 곳에서도 조용히 돌지 않게).
     {
-      provide: OperatorAlertPort,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService): OperatorAlertPort => {
+      provide: OPERATOR_ALERT_SENDER,
+      inject: [ConfigService, HTTP_FETCH],
+      useFactory: (
+        config: ConfigService,
+        http: HttpFetch,
+      ): OperatorAlertPort => {
         const adapter = config.get<string>('OPERATOR_ALERT_ADAPTER');
         if (adapter === 'fake') return new FakeOperatorAlertAdapter();
+        if (adapter === 'real') {
+          const apiKey = config.get<string>('RESEND_API_KEY') ?? '';
+          const from = config.get<string>('OPERATOR_ALERT_FROM') ?? '';
+          const to = config.get<string>('OPERATOR_EMAIL') ?? '';
+          if (apiKey === '' || from === '' || to.trim() === '') {
+            throw new AppError(
+              'INTERNAL',
+              'RESEND_API_KEY, OPERATOR_ALERT_FROM, OPERATOR_EMAIL이 필요해요.',
+            );
+          }
+          return new EmailOperatorAlertAdapter({ apiKey, from, to, http });
+        }
         throw new AppError(
           'INTERNAL',
-          '실제 운영자 알림 연동은 아직 구현되지 않았어요.',
+          'OPERATOR_ALERT_ADAPTER는 fake 또는 real이어야 해요.',
         );
       },
+    },
+    // 호출하는 쪽이 쓰는 입구. real이면 메일을 직접 보내지 않고 operator-alert 작업으로 큐에 올려 메일 서비스 장애가 호출자에게 번지지 않게 한다.
+    // fake는 로그만 남기고 실패할 일이 없어 큐를 거치지 않는다(시험이 작업 목록을 어지럽히지 않는다).
+    // JobScheduler는 JobsModule이 내므로(그 모듈이 이 모듈을 import한다) 처음 알릴 때 꺼낸다.
+    {
+      provide: OperatorAlertPort,
+      inject: [ConfigService, OPERATOR_ALERT_SENDER, ModuleRef, Clock],
+      useFactory: (
+        config: ConfigService,
+        sender: OperatorAlertPort,
+        moduleRef: ModuleRef,
+        clock: Clock,
+      ): OperatorAlertPort =>
+        config.get<string>('OPERATOR_ALERT_ADAPTER') === 'real'
+          ? new QueuedOperatorAlert(
+              () => moduleRef.get(JobScheduler, { strict: false }),
+              clock,
+            )
+          : sender,
     },
     // 네이버 지역 검색. real이면 키가 있어야 한다. 운영에서 키가 비면 시작을 거부하고(loadEnv도 막는다),
     // 개발에서는 비어도 시작하되 검색할 때 오류가 난다.
@@ -367,6 +408,7 @@ import {
     ViewCountPort,
     InstagramPort,
     OperatorAlertPort,
+    OPERATOR_ALERT_SENDER,
     PlaceSearchPort,
     PlatformMetricsPort,
     SnsConnectPort,

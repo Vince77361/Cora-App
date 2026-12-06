@@ -22,6 +22,7 @@ export const JOB_NAMES = [
   'instagram-followers-refresh',
   'sns-token-refresh',
   'account-deletion',
+  'operator-alert',
 ] as const;
 
 export type JobName = (typeof JOB_NAMES)[number];

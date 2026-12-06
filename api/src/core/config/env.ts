@@ -274,9 +274,21 @@ export class Env {
   @IsIn(['on', 'off'])
   JOBS_WORKER?: 'on' | 'off';
 
-  // 운영자 알림을 받을 주소. 운영에서만 필수다.
+  // 운영자 알림 메일 서비스(Resend)의 API 키. OPERATOR_ALERT_ADAPTER=real이면 필수라 비면 시작을 거부한다. 로그·응답에 넣지 않는다.
   @Expose()
-  @ValidateIf(isProduction)
+  @RequiredWhenReal('OPERATOR_ALERT_ADAPTER')
+  RESEND_API_KEY?: string;
+
+  // 운영자 알림 메일의 보내는 주소(인증된 도메인의 주소, 예: `Cora <alerts@example.com>`). OPERATOR_ALERT_ADAPTER=real이면 필수.
+  @Expose()
+  @RequiredWhenReal('OPERATOR_ALERT_ADAPTER')
+  OPERATOR_ALERT_FROM?: string;
+
+  // 운영자 알림을 받을 주소(쉼표로 여러 개). 운영에서와 OPERATOR_ALERT_ADAPTER=real일 때 필수다.
+  @Expose()
+  @ValidateIf(
+    (env: Env) => isProduction(env) || env.OPERATOR_ALERT_ADAPTER === 'real',
+  )
   @IsString()
   @IsNotEmpty()
   OPERATOR_EMAIL?: string;

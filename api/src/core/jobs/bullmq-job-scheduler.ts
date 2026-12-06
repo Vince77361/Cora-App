@@ -15,6 +15,12 @@ import { JobPayload, JobScheduler } from './job-scheduler';
 export const JOB_QUEUE_NAME = 'cora-jobs';
 
 const ATTEMPTS = 5;
+// 운영자 알림 메일은 최대 3번 다시 시도한다(처음 한 번 + 다시 시도 3번 = 총 4번). 첫 시도가 실패했을 때 30초·60초·120초 뒤에 다시 한다.
+export const OPERATOR_ALERT_RETRIES = 3;
+const ATTEMPTS_BY_JOB: Partial<Record<JobName, number>> = {
+  'operator-alert': 1 + OPERATOR_ALERT_RETRIES,
+};
+const attemptsOf = (name: JobName): number => ATTEMPTS_BY_JOB[name] ?? ATTEMPTS;
 const BACKOFF_MS = 30_000;
 const KEEP_FAILED_SECONDS = 30 * 24 * 60 * 60;
 const CONNECT_TIMEOUT_MS = 10_000;
@@ -134,7 +140,7 @@ export class BullMqJobScheduler
         jobId,
         // 지연은 Clock 기준으로 계산한다. 개발에서 시계를 앞당겨도 작업이 같이 앞당겨진다.
         delay: Math.max(0, runAt.getTime() - this.deps.clock.now().getTime()),
-        attempts: ATTEMPTS,
+        attempts: attemptsOf(name),
         backoff: { type: 'exponential', delay: BACKOFF_MS },
         removeOnComplete: true,
         removeOnFail: { age: KEEP_FAILED_SECONDS },
@@ -159,7 +165,7 @@ export class BullMqJobScheduler
         name,
         data: { payload: {}, jobKey },
         opts: {
-          attempts: ATTEMPTS,
+          attempts: attemptsOf(name),
           backoff: { type: 'exponential', delay: BACKOFF_MS },
           removeOnComplete: true,
           removeOnFail: { age: KEEP_FAILED_SECONDS },
@@ -237,6 +243,8 @@ export class BullMqJobScheduler
       `작업 실패: ${job?.name ?? '?'} key=${key} ${error.message}`,
     );
     if (!job) return;
+    // 알림 메일 작업 자신이 다 실패했을 때 또 알림 작업을 올리면 끝없이 이어진다. 메일이 안 나가는 상황에서 메일로 알릴 수도 없으니 로그로 남기고 멈춘다.
+    if (job.name === 'operator-alert') return;
     const exhausted =
       job.attemptsMade >= (job.opts?.attempts ?? 1) ||
       error instanceof UnrecoverableError;

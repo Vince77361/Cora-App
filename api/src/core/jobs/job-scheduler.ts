@@ -26,6 +26,13 @@ export type PayoutJobPayload = { payoutId: string };
 export type CancelRequestJobPayload = { cancelRequestId: string };
 // 회원 탈퇴 정리 작업은 사용자에 붙는다(jobKey는 account-deletion:<userId>).
 export type AccountDeletionJobPayload = { userId: string };
+// 운영자 알림 메일 작업. 제목·본문은 올리기 전에 sanitizeAlertBody를 거친 값이다(Redis에 개인정보가 남지 않게).
+// alertId는 알림마다 하나로, 재시도가 같은 메일을 두 번 보내지 않게 하는 멱등 키로 쓰인다.
+export type OperatorAlertJobPayload = {
+  subject: string;
+  body: string;
+  alertId: string;
+};
 // 매일 도는 반복 작업은 가리킬 대상이 없다: 처리기가 때가 되면 스스로 할 일을 찾는다.
 export type RepeatingJobPayload = Record<string, never>;
 export type JobPayload =
@@ -35,7 +42,8 @@ export type JobPayload =
   | PaymentJobPayload
   | PayoutJobPayload
   | CancelRequestJobPayload
-  | AccountDeletionJobPayload;
+  | AccountDeletionJobPayload
+  | OperatorAlertJobPayload;
 
 // 큐가 실행 때 넘기는 정보. finalAttempt는 이 실행이 마지막 시도인지다(실패해도 더 이상 재시도하지 않는다).
 // 재시도마다 운영자에게 알리지 않고 마지막 시도에서만 알리려는 처리기가 쓴다. 안 넘기면 마지막 시도로 본다.

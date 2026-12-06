@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Clock } from '../common/clock';
 import { IntegrationsModule } from '../integrations/integrations.module';
 import { OperatorAlertPort } from '../integrations/operator-alert/operator-alert.port';
+import { OperatorAlertJobHandler } from './operator-alert-job-handler';
 import { BullMqJobScheduler } from './bullmq-job-scheduler';
 import { JobHandlerRegistry } from './job-handler-registry';
 import { JobScheduler } from './job-scheduler';
@@ -42,6 +43,8 @@ export function workerEnabled(
   imports: [IntegrationsModule],
   providers: [
     JobHandlerRegistry,
+    // 운영자 알림 메일 작업의 처리기. 어댑터가 fake여도 등록한다(모든 작업 이름에 처리기가 있어야 한다).
+    OperatorAlertJobHandler,
     {
       provide: JobScheduler,
       inject: [ConfigService, Clock, JobHandlerRegistry, OperatorAlertPort],
