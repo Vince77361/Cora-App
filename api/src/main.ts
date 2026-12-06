@@ -2,6 +2,7 @@ import { config as loadDotenv } from 'dotenv';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { setupApp } from './app.setup';
+import { errorReporterStartupWarnings } from './core/common/observability/error-reporter';
 import { loadEnv } from './core/config/env';
 import { assertNoFakesInProduction } from './core/integrations/assert-no-fakes';
 import { assertWorkerOnInProduction } from './core/jobs/assert-worker';
@@ -20,6 +21,9 @@ async function bootstrap() {
   assertWorkerOnInProduction(env);
   // 납품 확인이 꺼진 채 시작하면 확인 없이 진행되는 옛 동작이라 시작 때 한 줄 남긴다(막지는 않는다: 문제가 생겼을 때 되돌리는 길이다).
   for (const warning of deliveryStartupWarnings(env)) console.warn(warning);
+  // 오류 추적이 꺼진 운영도 막지 않는다(스테이징이 DSN 없이 먼저 떠야 한다). 대신 시작 때 한 줄 남긴다. DSN 값은 싣지 않는다.
+  for (const warning of errorReporterStartupWarnings(env))
+    console.warn(warning);
   // 결제 통지의 서명은 받은 본문 그대로에 대한 것이라 원본 본문(rawBody)을 함께 보관한다.
   const app = await NestFactory.create(AppModule, { rawBody: true });
   setupApp(app, { env });

@@ -22,6 +22,7 @@ class AppConfig {
     required this.authAdapter,
     this.operatorEmail = '',
     this.legalUrl = '',
+    this.sentryDsn = '',
   });
 
   /// `String.fromEnvironment`는 상수로만 평가되므로 const 리터럴로 읽는다.
@@ -39,6 +40,7 @@ class AppConfig {
       ),
       operatorEmail: const String.fromEnvironment('OPERATOR_EMAIL'),
       legalUrl: const String.fromEnvironment('LEGAL_URL'),
+      sentryDsn: const String.fromEnvironment('SENTRY_DSN'),
     );
   }
 
@@ -55,6 +57,9 @@ class AppConfig {
   /// 약관 웹 문서 주소(`--dart-define=LEGAL_URL`). 이용약관과 개인정보 처리방침이 한 페이지에 있고
   /// `#terms`, `#privacy`로 각 부분을 가리킨다. 비어 있으면 약관을 열 수 없다.
   final String legalUrl;
+
+  /// 오류 추적(Sentry)의 DSN(`--dart-define=SENTRY_DSN`). 비어 있으면, 그리고 개발 빌드에서는 오류를 보내지 않는다.
+  final String sentryDsn;
 
   bool get isDev => env == CoraEnv.dev;
 

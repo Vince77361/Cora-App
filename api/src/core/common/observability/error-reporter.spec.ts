@@ -1,0 +1,152 @@
+import { loadEnv } from '../../config/env';
+import {
+  createErrorReporter,
+  errorReporterStartupWarnings,
+  NoopErrorReporter,
+  scrubEvent,
+  type ScrubbableEvent,
+} from './error-reporter';
+
+const baseEnv = {
+  NODE_ENV: 'test',
+  DATABASE_URL: 'postgresql://u:p@localhost:6543/db',
+  DIRECT_URL: 'postgresql://u:p@localhost:5432/db',
+  SUPABASE_URL: 'https://example.supabase.co',
+  PUSH_ADAPTER: 'fake',
+  STORE_LINK_ADAPTER: 'fake',
+  CONTENT_DRAFT_ADAPTER: 'fake',
+};
+
+function dirtyEvent(): ScrubbableEvent {
+  return {
+    message: '문자 발송 실패: 010-0000-1234',
+    request: {
+      method: 'POST',
+      url: 'https://api.example.com/stores/search?q=카페&phone=01000001234',
+      query_string: 'q=카페&phone=01000001234',
+      headers: {
+        Authorization: 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig',
+        cookie: 'sid=abc',
+        'X-Api-Key': 'k',
+        'user-agent': 'cora-app/1.0',
+        'x-request-id': 'req-1',
+      },
+      cookies: { sid: 'abc' },
+      data: { phone: '010-0000-1234', message: '안녕하세요' },
+    },
+    user: {
+      id: 'user-uuid-1',
+      email: 'a@example.com',
+      phone: '01000001234',
+      ip_address: '203.0.113.5',
+      username: '홍길동',
+    },
+    tags: { feature: 'offers' },
+    exception: {
+      values: [{ type: 'Error', value: 'send to a@example.com failed' }],
+    },
+    breadcrumbs: [
+      {
+        message: 'GET /me Bearer abcdefgh12345678',
+        data: { url: '/me?token=zzz' },
+      },
+    ],
+  };
+}
+
+describe('scrubEvent', () => {
+  it('strips authorization headers, query strings and bodies from reported events', () => {
+    const out = scrubEvent(dirtyEvent(), { requestId: 'req-42' });
+
+    const headers = out.request?.headers ?? {};
+    expect(Object.keys(headers).map((k) => k.toLowerCase())).not.toEqual(
+      expect.arrayContaining(['authorization']),
+    );
+    expect(Object.keys(headers).map((k) => k.toLowerCase())).not.toContain(
+      'cookie',
+    );
+    expect(Object.keys(headers).map((k) => k.toLowerCase())).not.toContain(
+      'x-api-key',
+    );
+    expect(headers['user-agent']).toBe('cora-app/1.0');
+    expect(out.request).not.toHaveProperty('query_string');
+    expect(out.request).not.toHaveProperty('data');
+    expect(out.request).not.toHaveProperty('cookies');
+    expect(out.request?.url).toBe('https://api.example.com/stores/search');
+    expect(out.user).toEqual({ id: 'user-uuid-1' });
+    expect(out.tags).toEqual({ feature: 'offers', requestId: 'req-42' });
+    const serialized = JSON.stringify(out);
+    for (const secret of [
+      'Bearer',
+      'eyJ',
+      '01000001234',
+      '010-0000-1234',
+      'a@example.com',
+      '203.0.113.5',
+      'sid=abc',
+      '카페',
+      '안녕하세요',
+    ]) {
+      expect(serialized).not.toContain(secret);
+    }
+  });
+
+  it('does not mutate the event it was given', () => {
+    const event = dirtyEvent();
+    const before = JSON.stringify(event);
+    scrubEvent(event);
+    expect(JSON.stringify(event)).toBe(before);
+  });
+
+  it('keeps an existing requestId tag when none is passed', () => {
+    const out = scrubEvent({ tags: { requestId: 'from-scope' } });
+    expect(out.tags).toEqual({ requestId: 'from-scope' });
+  });
+
+  it('handles an event with nothing to scrub', () => {
+    expect(scrubEvent({})).toEqual({});
+  });
+
+  it('drops the query string even when it is an object', () => {
+    const out = scrubEvent({
+      request: { query_string: { phone: '1' } as unknown as string },
+    });
+    expect(out.request).not.toHaveProperty('query_string');
+  });
+});
+
+describe('createErrorReporter', () => {
+  it('returns a reporter that never throws when no DSN is set', () => {
+    const reporter = createErrorReporter(loadEnv(baseEnv));
+    expect(reporter).toBeInstanceOf(NoopErrorReporter);
+    expect(() =>
+      reporter.report(new Error('x'), { requestId: 'r' }),
+    ).not.toThrow();
+  });
+});
+
+describe('errorReporterStartupWarnings', () => {
+  it('is silent outside production without a DSN', () => {
+    expect(errorReporterStartupWarnings(loadEnv(baseEnv))).toEqual([]);
+  });
+
+  it('warns in production when SENTRY_DSN is empty, without blocking startup', () => {
+    const warnings = errorReporterStartupWarnings({
+      NODE_ENV: 'production',
+      SENTRY_DSN: undefined,
+    });
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('SENTRY_DSN');
+  });
+
+  it('warns that a configured DSN is not used until the SDK is installed, without echoing it', () => {
+    const dsn = 'https://publickey@o1.ingest.sentry.io/123';
+    const warnings = errorReporterStartupWarnings({
+      NODE_ENV: 'production',
+      SENTRY_DSN: dsn,
+    });
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).not.toContain('publickey');
+    expect(warnings[0]).not.toContain(dsn);
+  });
+});

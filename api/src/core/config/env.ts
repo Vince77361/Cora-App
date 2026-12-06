@@ -50,6 +50,8 @@ const BLANK_MEANS_DEFAULT_KEYS = [
   'COLLAB_DISCLAIMER_TEXT',
   'ADMIN_WEB_ENABLED',
   'STORE_LINK_ALLOWED_HOSTS',
+  'SENTRY_DSN',
+  'SENTRY_ENVIRONMENT',
 ] as const;
 const DEV_DEFAULT_REDIS_URL = 'redis://127.0.0.1:6379';
 // 개발·시험에서 버전 이름을 비워도 시작하도록 하는 기본값. 운영에서는 쓰지 않는다(비면 시작을 거부).
@@ -302,6 +304,25 @@ export class Env {
   @IsString()
   @IsNotEmpty()
   OPERATOR_EMAIL?: string;
+
+  // 오류 추적(Sentry)의 DSN. 비어 있으면 오류를 어디에도 보내지 않는다(개발·시험의 기본). 운영에서 비면 시작은 하되 경고를 남긴다
+  // (스테이징도 NODE_ENV=production이라, 소유자가 DSN을 주기 전에도 배포가 떠야 한다). 값에는 프로젝트 공개 키가 들어 있어 로그·응답에 넣지 않는다.
+  // 값을 적었다면 모양을 검사하되 틀린 값은 메시지에 되풀이하지 않는다.
+  @Expose()
+  @IsOptional()
+  @Matches(/^https:\/\/[^\s@/]+@[^\s/]+\/\d+$/, {
+    message:
+      'SENTRY_DSN은 https://<공개키>@<호스트>/<프로젝트 번호> 모양이어야 해요.',
+  })
+  SENTRY_DSN?: string;
+
+  // Sentry에서 환경을 가르는 이름(예: staging, production). 스테이징도 NODE_ENV=production이라 따로 둔다. 비우면 NODE_ENV를 쓴다.
+  @Expose()
+  @IsOptional()
+  @Matches(/^[a-z0-9_-]{1,32}$/, {
+    message: 'SENTRY_ENVIRONMENT는 소문자·숫자·_·-로 32자 이내여야 해요.',
+  })
+  SENTRY_ENVIRONMENT?: string;
 
   // 계좌번호 AES-256-GCM 키(32바이트 base64). 없으면 이 키가 필요한 코드가 쓰이는 순간 오류가 난다.
   @Expose()

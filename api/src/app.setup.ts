@@ -14,6 +14,7 @@ import { isAllowed, parseAllowedIps } from './admin/admin/admin-ip';
 import { AppError } from './core/common/errors/app-error';
 import { AllExceptionsFilter } from './core/common/errors/all-exceptions.filter';
 import { securityLog } from './core/common/logging/security-log';
+import { createErrorReporter } from './core/common/observability/error-reporter';
 import { requestIdMiddleware } from './core/common/request-context/request-id.middleware';
 import { Env } from './core/config/env';
 import { buildOpenApiDocument } from './openapi';
@@ -176,7 +177,7 @@ export function setupApp(app: INestApplication, opts: { env: Env }): void {
         ),
     }),
   );
-  app.useGlobalFilters(new AllExceptionsFilter());
+  app.useGlobalFilters(new AllExceptionsFilter(createErrorReporter(env)));
 
   // helmet 뒤에 붙여 관리자 화면도 기본 CSP(인라인 스크립트 금지)를 그대로 받는다.
   if (env.ADMIN_WEB_ENABLED === 'on') serveAdminWeb(app, env);

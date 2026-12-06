@@ -7,6 +7,10 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { securityLog } from '../logging/security-log';
+import {
+  NoopErrorReporter,
+  type ErrorReporter,
+} from '../observability/error-reporter';
 import { currentRequestId } from '../request-context/request-context';
 import { AppError, ErrorCode, STATUS_BY_CODE } from './app-error';
 
@@ -68,6 +72,11 @@ function messageOf(exception: HttpException): string {
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
 
+  // 오류 추적 창구. 기본은 아무것도 안 하는 구현이라 주지 않아도(시험·DSN 없는 환경) 동작이 같다.
+  constructor(
+    private readonly reporter: ErrorReporter = new NoopErrorReporter(),
+  ) {}
+
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
     const res = http.getResponse<Response>();
@@ -81,6 +90,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
           `[${currentRequestId() ?? '-'}] AppError INTERNAL: ${exception.message}`,
           exception.stack,
         );
+        this.report(exception, req, 500);
       }
       this.send(
         req,
@@ -102,6 +112,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
           `[${currentRequestId() ?? '-'}] ${exception.message}`,
           exception.stack,
         );
+        this.report(exception, req, status >= 500 ? status : 500);
         this.send(
           req,
           res,
@@ -136,7 +147,29 @@ export class AllExceptionsFilter implements ExceptionFilter {
       `[${currentRequestId() ?? '-'}] ${exception instanceof Error ? exception.message : String(exception)}`,
       exception instanceof Error ? exception.stack : undefined,
     );
+    this.report(exception, req, 500);
     this.send(req, res, 500, 'INTERNAL', INTERNAL_MESSAGE, null);
+  }
+
+  // 서버 쪽 장애(5xx)만 보낸다. 4xx는 호출자의 잘못이거나 정상 흐름(로그인 필요, 값 오류)이라 보내면 소음만 는다.
+  // 보고가 실패해도(SDK 오류 등) 사용자에게 가는 응답은 그대로여야 하므로 여기서 삼킨다.
+  private report(
+    error: unknown,
+    req: Request & { user?: { userId: string } },
+    status: number,
+  ): void {
+    try {
+      this.reporter.report(error, {
+        requestId: currentRequestId(),
+        method: req.method,
+        // 쿼리 문자열에는 값이 실릴 수 있어 경로만 쓴다.
+        path: req.path,
+        status,
+        userId: req.user?.userId,
+      });
+    } catch {
+      // 보고 실패는 오류를 또 만들지 않는다(이미 로그에는 원래 오류가 남았다).
+    }
   }
 
   private send(

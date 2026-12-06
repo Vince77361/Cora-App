@@ -840,3 +840,43 @@ describe('loadEnv require age 14', () => {
     );
   });
 });
+
+describe('loadEnv error tracking settings', () => {
+  it('starts without SENTRY_DSN, in production too, so staging can deploy before the DSN exists', () => {
+    expect(loadEnv(valid).SENTRY_DSN).toBeUndefined();
+    expect(() =>
+      loadEnv({ ...productionBase, SENTRY_DSN: undefined }),
+    ).not.toThrow();
+    expect(loadEnv({ ...valid, SENTRY_DSN: '' }).SENTRY_DSN).toBeUndefined();
+  });
+
+  it('accepts a DSN shaped like https://key@host/123', () => {
+    const dsn = 'https://publickey@o1.ingest.sentry.io/4500';
+    expect(loadEnv({ ...valid, SENTRY_DSN: dsn }).SENTRY_DSN).toBe(dsn);
+  });
+
+  it.each([
+    'http://key@host/1',
+    'https://host/1',
+    'not a dsn',
+    'https://k@h/x',
+  ])('rejects a malformed DSN without echoing it (%s)', (bad) => {
+    let message = '';
+    try {
+      loadEnv({ ...valid, SENTRY_DSN: bad });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/SENTRY_DSN/);
+    expect(message).not.toContain(bad);
+  });
+
+  it('accepts a SENTRY_ENVIRONMENT name and rejects odd characters', () => {
+    expect(
+      loadEnv({ ...valid, SENTRY_ENVIRONMENT: 'staging' }).SENTRY_ENVIRONMENT,
+    ).toBe('staging');
+    expect(() => loadEnv({ ...valid, SENTRY_ENVIRONMENT: 'Stag ing' })).toThrow(
+      /SENTRY_ENVIRONMENT/,
+    );
+  });
+});

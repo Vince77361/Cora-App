@@ -5,5 +5,6 @@
   "API_BASE_URL": "http://127.0.0.1:3000",
   "AUTH_ADAPTER": "fake",
   "OPERATOR_EMAIL": "",
-  "LEGAL_URL": ""
+  "LEGAL_URL": "",
+  "SENTRY_DSN": ""
 }
