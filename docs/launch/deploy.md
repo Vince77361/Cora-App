@@ -25,9 +25,24 @@
 1. 프로젝트: 스테이징용과 운영용을 따로 둔다(권장). 한 프로젝트에 둘을 두어도 `deploy.yml`은 환경별 변수만 다르면 같이 돈다.
 2. 켜 둘 API: Cloud Run Admin, Artifact Registry, Secret Manager, IAM Credentials, Security Token Service, (Redis를 Memorystore로 쓰면) Memorystore. **[확인 필요]** 정확한 API 이름은 프로젝트 만들 때 콘솔의 안내를 따른다.
 3. Artifact Registry 저장소: 형식 Docker, 지역 `asia-northeast3`. 이름이 변수 `AR_REPOSITORY`다. 이미지 이름은 워크플로가 `cora-api`로 붙인다.
-4. Cloud Run 서비스(스테이징·운영 각각): 처음 한 번은 워크플로가 만들 수 있다(서비스가 없으면 "첫 배포"로 처리한다). 그 전에 5번 항목의 서비스 계정과 2.3의 비밀값·환경변수를 준비하고, 첫 배포 뒤 아래를 확인한다.
-   - 외부 접속 허용(`--allow-unauthenticated`): 앱이 로그인 전에 `/config`를 읽는다. 허용은 소유자가 한 번 설정한다(워크플로는 IAM 정책을 건드리지 않는다).
-   - 환경변수와 비밀값(아래 2.3)을 서비스에 붙인다. 이후 배포는 이미지·최소 인스턴스·CPU·요청 시간 제한만 바꾸고 나머지 설정은 이전 판에서 이어진다(`gcloud run deploy`의 기본 동작).
+4. Cloud Run 서비스(스테이징·운영 각각): **소유자가 `gcloud`로 한 번 만든다. 워크플로는 서비스를 만들지 않고, 서비스가 없으면 이미지를 올리기 전에 오류로 멈춘다.** 이유: 이 서버는 필수 환경변수와 비밀값이 없으면 시작을 거부하고, 서비스는 외부 접속을 허용해야 smoke가 받을 수 있다. 워크플로가 이것 없이 만든 서비스는 뜨지 못하고 되돌릴 판도 없다. 5번의 서비스 계정, 2.3의 Secret Manager 비밀값, 환경변수 파일을 먼저 준비한 뒤 아래를 한 번 실행한다(값은 적지 않았다. `<>`는 소유자가 채운다).
+   ```bash
+   # env.<환경>.yaml: 일반 환경변수 파일(소유자의 로컬에만 둔다, 커밋하지 않는다).
+   # 키 이름은 api/.env.example와 2.3의 표를 따른다(NODE_ENV, TRUST_PROXY_HOPS, *_ADAPTER, SUPABASE_URL, ...). 쉼표가 든 값(예: ADMIN_WEB_ALLOWED_IPS)이 있어 파일로 준다.
+   gcloud run deploy <서비스> \
+     --project <프로젝트> --region asia-northeast3 \
+     --image us-docker.pkg.dev/cloudrun/container/hello \
+     --service-account <실행용 서비스 계정 이메일> \
+     --env-vars-file env.<환경>.yaml \
+     --set-secrets DATABASE_URL=<비밀 이름>:latest,DIRECT_URL=<비밀 이름>:latest,SUPABASE_SERVICE_ROLE_KEY=<비밀 이름>:latest,REDIS_URL=<비밀 이름>:latest,<2.3 표의 나머지 비밀: 환경변수 이름>=<비밀 이름>:latest \
+     --min-instances 1 --no-cpu-throttling --timeout 3600 --session-affinity \
+     --allow-unauthenticated
+   ```
+   - `--image`의 `hello`는 Cloud Run의 공개 견본 이미지(자리 표시용)다. 서비스가 일단 존재하고 환경변수·비밀값·접속 허용이 붙게 하려는 것이다. **첫 워크플로가 진짜 이미지를 트래픽 0으로 올려 확인한 뒤 옮긴다.** 그 첫 배포가 실패하면 이 견본 판으로 되돌아간다(견본 판은 서버가 아니라서 앱은 못 쓰지만 서비스는 그대로 있다). 견본 이미지 주소는 Cloud Run 공식 문서의 예시(요청 시간 제한 문서의 Terraform 예)에서 가져왔고, 이 서비스 생성 명령 자체는 아직 한 번도 실행해 보지 않았다. **[확인 필요]**
+   - Redis가 사설 주소면 Cloud Run의 VPC 연결 옵션을 이 명령에 더한다(2.2 [확인 필요]).
+   - 외부 접속 허용(`--allow-unauthenticated`): 앱이 로그인 전에 `/config`를 읽는다. 워크플로는 IAM 정책을 건드리지 않는다.
+   - 이후 배포(워크플로)는 이미지·최소 인스턴스·CPU·요청 시간 제한·서비스 계정만 바꾸고 나머지 설정(환경변수·비밀값)은 이전 판에서 이어진다(`gcloud run deploy`의 기본 동작).
+   - 마이그레이션 일회성 작업은 워크플로가 만든다(없으면 생성, 있으면 갱신). 서비스는 그렇지 않다.
 5. 서비스 계정 둘:
    - 실행용(`CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT`): 서비스와 마이그레이션 작업이 쓰는 계정. Secret Manager의 해당 비밀값에 대한 `Secret Manager Secret Accessor`만 준다.
    - 배포용(`GCP_DEPLOY_SERVICE_ACCOUNT`): GitHub Actions가 빌려 쓰는 계정. 필요한 권한: Artifact Registry 쓰기, Cloud Run 서비스·작업 배포·실행·트래픽 변경, 실행용 계정에 대한 `Service Account User`(서비스에 계정을 붙이려면 필요). 키 파일은 만들지 않는다.
@@ -111,14 +126,18 @@ Settings → Environments에서 둘을 만든다. **`production`에는 Required 
 2. 필수 환경 값이 모두 있는지 확인(이름만 출력).
 3. `yarn install`(smoke용). GCP 인증보다 먼저 한다: 서드파티 `postinstall`이 인증 정보를 볼 수 없게.
 4. Workload Identity Federation으로 GCP 인증(키 파일 없음), `gcloud` 설정, `docker`가 Artifact Registry에 push하도록 설정.
-5. 이미지: 같은 커밋 태그(`cora-api:<커밋 SHA>`)의 이미지가 레지스트리에 이미 있으면 그대로 쓴다(운영 태그는 스테이징에서 확인한 바로 그 이미지를 받는다). 없으면 `api/`에서 빌드. 어느 쪽이든 `check-image.sh`로 확인한 뒤 push하고 **digest**를 얻어 이후 단계에 쓴다.
-6. 마이그레이션: `gcloud run jobs deploy`로 일회성 작업을 같은 이미지(digest)로 갱신(`/app/node_modules/.bin/prisma migrate deploy`, 재시도 0, 제한 10분)하고 `execute --wait`. 실패하면 여기서 멈추고 서비스는 그대로다.
-7. 지금 트래픽을 받는 판의 이름을 기억(되돌릴 곳). 서비스가 없으면 첫 배포로 본다(되돌릴 곳 없음).
+5. 서비스 확인: Cloud Run 서비스가 있는지 본다. **없으면 여기서 멈춘다**(2.1 4번). 있으면 지금 트래픽을 받는 판의 이름을 기억한다(되돌릴 곳). 이미지를 올리거나 마이그레이션을 하기 전에 하는 이유는 서비스가 없어 멈출 일을 앞에서 알리려는 것이다.
+6. 이미지: 같은 커밋 태그(`cora-api:<커밋 SHA>`)의 이미지가 레지스트리에 있는지 `gcloud artifacts docker images describe`로 본다. "없음"과 그 밖의 오류(권한·네트워크)를 구별한다.
+   - 있으면: 받아서 그대로 쓴다(다시 만들지 않는다). 운영은 스테이징에서 확인한 바로 그 이미지를 받는다.
+   - 없으면: 스테이징은 `api/`에서 빌드한다. **운영(태그 push)은 멈춘다**(스테이징에 배포된 커밋만 운영으로 간다).
+   - 그 밖의 오류(권한·네트워크): 멈춘다. 같은 태그를 다른 이미지로 덮어쓰지 않기 위해서다.
+   - 어느 쪽이든 `check-image.sh`로 확인하고, 새로 만든 경우에만 push한다. 이후 단계에는 태그가 아니라 **digest**를 쓴다.
+7. 마이그레이션: `gcloud run jobs deploy`로 일회성 작업을 같은 이미지(digest)로 갱신(`/app/node_modules/.bin/prisma migrate deploy`, 재시도 0, 제한 10분)하고 `execute --wait`. 실패하면 여기서 멈추고 서비스는 그대로다.
 8. 새 판을 **트래픽 0**으로 올리고 이름표 `cand`를 붙인다: `--min-instances 1 --no-cpu-throttling --timeout 3600 --session-affinity`. 판 이름은 `<서비스>-<커밋7자>-r<실행번호>-<시도>`.
 9. 1차 smoke: `cand` 주소에 `yarn smoke --base <주소>`. 사용자는 아직 옛 판을 쓴다.
 10. 트래픽 100%를 새 판으로 이동(`update-traffic --to-revisions <새 판>=100`).
 11. 2차 smoke: 공개 주소(`PUBLIC_BASE_URL`, 없으면 서비스 기본 주소).
-12. 7~11 어느 단계에서든 실패하면 이전 판으로 100% 되돌리고 작업은 실패로 끝난다.
+12. 5번 뒤 어느 단계에서든 실패하면 5번에서 기억한 이전 판으로 100% 되돌리고 작업은 실패로 끝난다(트래픽을 옮기기 전이면 아무것도 바뀌지 않는다).
 
 - 트래픽을 `--to-revisions`로 판 이름에 못 박는다. 그래서 "최신 판으로 자동 이동"에 기대지 않는다.
 - 이름표 `cand`는 지우지 않는다(다음 배포가 옮긴다). 트래픽 0일 때의 확인용 주소일 뿐이다.
@@ -131,7 +150,7 @@ Settings → Environments에서 둘을 만든다. **`production`에는 Required 
 - **자동**: 위 12번. 이전 판 이름을 기억해 두었다가 트래픽을 되돌린다.
 - **손으로**: `gcloud run revisions list --service <서비스> --region asia-northeast3`로 판을 보고 `gcloud run services update-traffic <서비스> --region asia-northeast3 --to-revisions <판 이름>=100`. 최신 판으로 되돌아가지 않게 판 이름을 명시한다.
 - **마이그레이션은 되돌리지 않는다.** 이미 적용된 마이그레이션은 이전 판이 돌아와도 남는다. 그래서 한 배포에 넣는 마이그레이션은 **옛 코드와 새 코드가 함께 돌아도 되는 모양**이어야 한다(열 추가는 되고, 쓰던 열을 바로 지우거나 이름 바꾸는 것은 두 번에 나눠서). 이전 판이 새 스키마에서 못 돌면 자동 되돌리기가 서비스를 못 살린다.
-- 마이그레이션이 실패하면 서비스는 바뀌지 않는다(6단계에서 멈춘다). 실패한 마이그레이션은 `_prisma_migrations`에 실패로 남을 수 있어 다음 배포 전에 사람이 상태를 본다(`prisma migrate status`, `migrate resolve`는 소유자 확인 후 일회성 작업으로).
+- 마이그레이션이 실패하면 서비스는 바뀌지 않는다(7단계에서 멈춘다). 실패한 마이그레이션은 `_prisma_migrations`에 실패로 남을 수 있어 다음 배포 전에 사람이 상태를 본다(`prisma migrate status`, `migrate resolve`는 소유자 확인 후 일회성 작업으로).
 
 ## 6. 운영 명령(일회성 작업)
 
@@ -219,7 +238,7 @@ curl -sI -H "Authorization: Bearer $token" \
 Task 8의 Step 0과 Step 3~5는 소유자가 2장을 마친 뒤에 한다. 그 전에는 할 수 없다. 명령마다 소유자 확인을 받는다. 이 이미지는 지금까지 로컬에서도 CI에서도 한 번도 빌드되지 않았다(CI에 `image` 작업이 들어갔고 첫 실행은 push 뒤다).
 
 - **Step 0. 소유자 준비 확인**: 2장 전체, 호스팅·Redis 결정(소유자 결정 7), 도메인, GitHub 환경과 비밀값.
-- **Step 3. 스테이징 배포** (소유자 확인 후): `main`에 push해 CI가 초록이 된 뒤 자동으로 돈다(`Deploy`에는 손으로 켜는 방법이 없다. 먼저 CI가 성공해야 한다). 통과 기준: 모든 단계 초록, 두 번의 smoke 통과(`GET /me`는 `SMOKE_*`를 채운 뒤).
+- **Step 3. 스테이징 배포** (소유자 확인 후): 먼저 소유자가 2.1 4번의 `gcloud run deploy`로 스테이징 서비스를 한 번 만든다. 그다음 `main`에 push해 CI가 초록이 된 뒤 자동으로 돈다(`Deploy`에는 손으로 켜는 방법이 없다. 먼저 CI가 성공해야 한다). 통과 기준: 모든 단계 초록, 두 번의 smoke 통과(`GET /me`는 `SMOKE_*`를 채운 뒤).
 - **Step 4. 종료 확인**: 배포로 판이 바뀌는 동안 다른 터미널에서 `/health`를 반복 호출(예: 0.2초 간격으로 `curl -s -o /dev/null -w '%{http_code}\n' <주소>/health`)해 실패(0, 5xx)가 없는지. 스테이징 WebSocket 연결을 연 채로 새 판을 배포해, 연결이 끊긴 뒤 앱이 다시 연결하는지.
 - **Step 5. 요청 IP 확인(Review Focus 1)**: 스테이징 보안 로그의 `ip`가 요청한 기기의 공인 IP인지 본다. 프록시 주소로 보이면 `TRUST_PROXY_HOPS`를 고쳐 다시 배포한다. 결과와 최종 값을 8장에 적는다.
 

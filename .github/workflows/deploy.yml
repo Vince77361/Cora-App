@@ -120,19 +120,58 @@ jobs:
       - name: Let docker push to Artifact Registry
         run: gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
 
-      # 이미지: 같은 커밋의 이미지가 이미 레지스트리에 있으면(스테이징에서 쓴 것) 그대로 쓴다. 운영에는 스테이징에서 확인한 바로 그 이미지가 간다.
-      # 없으면 만든다. 어느 쪽이든 밀기 전에 내용을 확인한다(.env·seed·test 없음, 비루트).
-      - name: Build or reuse the image, check it, push it
+      # 서비스가 이미 있어야 한다. 서비스는 소유자가 환경변수·비밀값·외부 접속 허용을 붙여 한 번 만든다(docs/launch/deploy.md 2.1 4번).
+      # 워크플로가 서비스를 만들면 필수 환경변수 없이 떠서 시작하지 못하고 되돌릴 판도 없으므로, 없으면 이미지를 올리기 전에 여기서 멈춘다.
+      # 지금 트래픽을 받는 판의 이름도 기억한다(되돌릴 곳).
+      - name: Check the service exists and remember the revision that serves traffic now
+        id: previous
+        run: |
+          if ! gcloud run services describe "$CLOUD_RUN_SERVICE" \
+              --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format=json > service.json 2> service-describe.err; then
+            if grep -qiE 'not[ _]found|cannot find service' service-describe.err; then
+              echo "::error::Cloud Run 서비스($CLOUD_RUN_SERVICE)가 없어요. 소유자가 한 번 만들어야 해요(docs/launch/deploy.md 2.1 4번)."
+            else
+              echo "::error::서비스 정보를 읽지 못했어요(권한이나 설정을 확인하세요)."
+            fi
+            exit 1
+          fi
+          previous="$(jq -r '[.status.traffic[]?] | max_by(.percent) | .revisionName // empty' service.json)"
+          if [ -z "$previous" ]; then
+            echo "::error::지금 트래픽을 받는 판을 찾지 못했어요. 되돌릴 곳이 없어 배포하지 않아요."
+            exit 1
+          fi
+          echo "revision=$previous" >> "$GITHUB_OUTPUT"
+          echo "이전 판: $previous"
+
+      # 이미지: 같은 커밋의 이미지가 레지스트리에 있으면(스테이징에서 쓴 것) 그대로 받아 쓴다. 운영에는 스테이징에서 확인한 바로 그 이미지가 간다.
+      # "없음"과 그 밖의 오류(네트워크·권한)를 구별한다. 없을 때만 만들고, 다른 오류는 실패시킨다(같은 태그를 다른 이미지로 덮어쓰지 않으려는 것이다).
+      # 운영(태그 push)은 이미지가 없으면 멈춘다: 스테이징을 거치지 않은 커밋은 운영으로 가지 않는다.
+      # 어느 쪽이든 내용을 확인한다(.env·seed·test 없음, 비루트).
+      - name: Reuse or build the image, check it, push it
         id: image
         run: |
           image="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPOSITORY}/cora-api:${COMMIT_SHA}"
-          if docker pull "$image" > /dev/null 2>&1; then
+          if gcloud artifacts docker images describe "$image" > /dev/null 2> image-describe.err; then
+            exists=true
+          elif grep -qiE 'not[ _]found' image-describe.err; then
+            exists=false
+          else
+            echo "::error::레지스트리에서 이미지를 확인하지 못했어요(권한이나 네트워크). 다시 만들지 않고 멈춰요."
+            exit 1
+          fi
+          if [ "$exists" = "true" ]; then
             echo "같은 커밋의 이미지가 이미 있어요. 다시 만들지 않아요."
+            docker pull "$image"
+          elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            echo "::error::이 커밋의 이미지가 레지스트리에 없어요. 운영은 스테이징에 배포된 커밋만 올려요. 먼저 main에서 스테이징 배포를 거치세요."
+            exit 1
           else
             docker build --tag "$image" api
           fi
           scripts/check-image.sh "$image"
-          docker push "$image"
+          if [ "$exists" != "true" ]; then
+            docker push "$image"
+          fi
           # 서비스에는 태그가 아니라 digest로 알려 같은 이미지가 보장되게 한다.
           digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")"
           echo "ref=$digest" >> "$GITHUB_OUTPUT"
@@ -154,25 +193,6 @@ jobs:
           gcloud run jobs execute "$CLOUD_RUN_MIGRATE_JOB" \
             --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --wait
 
-      # 되돌릴 이전 판을 기억한다. 서비스가 아직 없으면(첫 배포) 되돌릴 곳이 없다.
-      - name: Remember the revision that serves traffic now
-        id: previous
-        run: |
-          if ! gcloud run services describe "$CLOUD_RUN_SERVICE" \
-              --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format=json > service.json 2> describe.err; then
-            if grep -qiE 'not found|cannot find service' describe.err; then
-              echo "서비스가 아직 없어요. 첫 배포라 되돌릴 이전 판이 없어요."
-              echo "first_deploy=true" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            echo "::error::서비스 정보를 읽지 못했어요(권한이나 설정을 확인하세요)."
-            exit 1
-          fi
-          previous="$(jq -r '[.status.traffic[]?] | max_by(.percent) | .revisionName // empty' service.json)"
-          echo "first_deploy=false" >> "$GITHUB_OUTPUT"
-          echo "revision=$previous" >> "$GITHUB_OUTPUT"
-          echo "이전 판: ${previous:-없음}"
-
       # 새 판을 트래픽 0으로 올리고 이름표(cand)를 붙여 그 주소로 먼저 확인한다. 사용자는 아직 옛 판을 쓴다.
       # 항상 켜 둔 인스턴스 1대, CPU 항상 할당(작업 큐 작업자와 WebSocket이 요청 밖에서도 돌아야 한다).
       # 요청 시간 제한 3600초는 Cloud Run 최대치다(WebSocket 연결이 그 시간까지 이어진다. 넘으면 끊기고 앱이 다시 연결한다).
@@ -181,7 +201,6 @@ jobs:
         id: deploy
         env:
           IMAGE_REF: ${{ steps.image.outputs.ref }}
-          FIRST_DEPLOY: ${{ steps.previous.outputs.first_deploy }}
         run: |
           suffix="${COMMIT_SHA:0:7}-r${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           args=(
@@ -192,20 +211,13 @@ jobs:
             --service-account "$CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT"
             --min-instances 1 --no-cpu-throttling
             --timeout 3600 --session-affinity
+            --no-traffic --tag cand
           )
-          # 첫 배포는 이전 판이 없어 트래픽 0으로 올릴 수 없다(서비스가 곧 이 판이 된다).
-          if [ "$FIRST_DEPLOY" != "true" ]; then
-            args+=(--no-traffic --tag cand)
-          fi
           gcloud "${args[@]}"
           echo "revision=${CLOUD_RUN_SERVICE}-${suffix}" >> "$GITHUB_OUTPUT"
           gcloud run services describe "$CLOUD_RUN_SERVICE" \
             --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format=json > service.json
-          if [ "$FIRST_DEPLOY" = "true" ]; then
-            candidate="$(jq -r '.status.url // empty' service.json)"
-          else
-            candidate="$(jq -r '[.status.traffic[]? | select(.tag == "cand")][0].url // empty' service.json)"
-          fi
+          candidate="$(jq -r '[.status.traffic[]? | select(.tag == "cand")][0].url // empty' service.json)"
           if [ -z "$candidate" ]; then
             echo "::error::새 판의 확인용 주소를 찾지 못했어요."
             exit 1
@@ -224,7 +236,6 @@ jobs:
         run: yarn smoke --base "$CANDIDATE_URL"
 
       - name: Shift all traffic to the new revision
-        if: steps.previous.outputs.first_deploy != 'true'
         env:
           NEW_REVISION: ${{ steps.deploy.outputs.revision }}
         run: |
@@ -237,8 +248,6 @@ jobs:
         working-directory: api
         env:
           PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
-          SERVICE_URL: ${{ steps.deploy.outputs.candidate_url }}
-          FIRST_DEPLOY: ${{ steps.previous.outputs.first_deploy }}
           SMOKE_SUPABASE_URL: ${{ vars.SMOKE_SUPABASE_URL }}
           SMOKE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SMOKE_SUPABASE_PUBLISHABLE_KEY }}
           SMOKE_TEST_PHONE: ${{ secrets.SMOKE_TEST_PHONE }}
@@ -246,11 +255,7 @@ jobs:
         run: |
           base="${PUBLIC_BASE_URL:-}"
           if [ -z "$base" ]; then
-            if [ "$FIRST_DEPLOY" = "true" ]; then
-              base="$SERVICE_URL"
-            else
-              base="$(gcloud run services describe "$CLOUD_RUN_SERVICE" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format='value(status.url)')"
-            fi
+            base="$(gcloud run services describe "$CLOUD_RUN_SERVICE" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format='value(status.url)')"
           fi
           yarn smoke --base "$base"
 
