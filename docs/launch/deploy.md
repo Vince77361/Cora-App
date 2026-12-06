@@ -30,7 +30,7 @@
 4. Cloud Run 서비스(스테이징·운영 각각): **소유자가 `gcloud`로 한 번 만든다. 워크플로는 서비스를 만들지 않고, 서비스가 없으면 이미지를 올리기 전에 오류로 멈춘다.** 이유: 이 서버는 필수 환경변수와 비밀값이 없으면 시작을 거부하고, 서비스는 외부 접속을 허용해야 smoke가 받을 수 있다. 워크플로가 이것 없이 만든 서비스는 뜨지 못하고 되돌릴 판도 없다. 5번의 서비스 계정, 2.3의 Secret Manager 비밀값, 환경변수 파일을 먼저 준비한 뒤 아래를 한 번 실행한다(값은 적지 않았다. `<>`는 소유자가 채운다).
    ```bash
    # env.<환경>.yaml: 일반 환경변수 파일(소유자의 로컬에만 둔다, 커밋하지 않는다).
-   # 키 이름은 api/.env.example와 2.3의 표를 따른다(NODE_ENV, TRUST_PROXY_HOPS, *_ADAPTER, SUPABASE_URL, ...). 쉼표가 든 값(예: ADMIN_WEB_ALLOWED_IPS)이 있어 파일로 준다.
+   # 키 이름은 api/.env.example와 2.3의 표를 따른다(NODE_ENV, DEPLOY_ENV, ALLOW_FAKE_ADAPTERS(스테이징만), TRUST_PROXY_HOPS, *_ADAPTER, SUPABASE_URL, ...). 쉼표가 든 값(예: ADMIN_WEB_ALLOWED_IPS)이 있어 파일로 준다.
    gcloud run deploy <서비스> \
      --project <프로젝트> --region asia-northeast3 \
      --image us-docker.pkg.dev/cloudrun/container/hello \
@@ -76,17 +76,19 @@
 | `NAVER_SEARCH_CLIENT_ID`, `NAVER_SEARCH_CLIENT_SECRET` | 비밀 | 장소 검색이 real일 때 |
 | `RESEND_API_KEY` | 비밀 | `OPERATOR_ALERT_ADAPTER=real`일 때(운영자 알림 메일, `docs/integrations/resend.md`) |
 | `OPERATOR_ALERT_FROM` | 일반 | 같음. 인증된 도메인의 보내는 주소 |
-| `SENTRY_DSN` | 비밀 | 오류 추적(Sentry) 서버용 DSN. 비어도 서버는 시작하지만 오류가 어디에도 모이지 않는다(시작 때 경고). 모양이 틀리면 시작을 거부한다. 앱은 별도 DSN을 릴리스 빌드의 `--dart-define=SENTRY_DSN`으로 준다. 데이터 지역은 `docs/launch/backup-restore.md` 3.2 |
-| `SENTRY_ENVIRONMENT` | 일반 | Sentry에서 환경을 가르는 이름(`staging`, `production`). 스테이징도 `NODE_ENV=production`이라 따로 적는다. 비우면 `NODE_ENV` 값을 쓴다 |
-| `NODE_ENV` | 일반 | **스테이징도 `production`.** `/docs`가 없어야 smoke가 통과하고, 가짜 연동을 거부하는 검사(`assertNoFakesInProduction`)도 같은 값에 달려 있다. 그래서 스테이징은 연동 업체의 테스트 환경에 붙는다 |
-| `*_ADAPTER` | 일반 | 운영·스테이징은 `real`. fake면 서버가 시작을 거부한다. **그런데 지금은 `real`도 안 된다: 아래 "스테이징은 지금 뜰 수 없다"** |
+| `DEPLOY_ENV` | 일반 | **스테이징이면 `staging`, 운영이면 `production`(둘 중 하나, 필수).** 둘 다 `NODE_ENV=production`이라서 이 값으로 가른다. `NODE_ENV=production`인데 비었거나 다른 값이면 서버가 시작을 거부한다(어느 환경인지 모르는 채 뜨지 않게). 개발·시험은 필요 없다. 가짜 연동 허용·`SENTRY_DSN` 필수 여부·Sentry의 `environment` 태그가 모두 이 값 하나로 정해진다 |
+| `ALLOW_FAKE_ADAPTERS` | 일반 | **스테이징 전용.** 가짜(`fake`)로 뜨게 허용할 어댑터 키 이름을 쉼표로 적는다(예: `PAYMENT_ADAPTER,PAYOUT_ADAPTER`). 목록에 있는 키만 `fake`가 허용되고, 목록 밖의 `fake`는 그대로 시작을 거부한다. 어댑터 키가 아닌 이름(오타 포함)이면 시작을 거부한다. **`DEPLOY_ENV=production`이면 값이 있기만 해도 시작을 거부한다**(운영 설정에는 이 변수를 아예 만들지 않는다). 스테이징은 시작 때 허용된 키 이름을 한 줄 경고로 남긴다 |
+| `SENTRY_DSN` | 비밀 | 오류 추적(Sentry) 서버용 DSN. **`DEPLOY_ENV=production`이면 필수:** 비었거나 모양이 틀리면 시작을 거부하고, 모양은 맞는데 Sentry를 시작하지 못해도(SDK 오류) 거부한다. **`DEPLOY_ENV=staging`이면 비어도 시작하고 시작 때 경고만 남긴다.** 값을 적었는데 모양이 틀리면 스테이징도 거부한다. 앱은 별도 DSN을 릴리스 빌드의 `--dart-define=SENTRY_DSN`으로 준다. 데이터 지역은 `docs/launch/backup-restore.md` 3.2 |
+| `NODE_ENV` | 일반 | **스테이징도 `production`.** `/docs`가 없어야 smoke가 통과하고, 가짜 연동을 거부하는 검사(`assertNoFakesInProduction`)도 같은 값에 달려 있다. 스테이징과 운영의 차이는 `DEPLOY_ENV`다. 스테이징은 연동 업체의 테스트 환경에 붙는다 |
+| `*_ADAPTER` | 일반 | 운영은 모두 `real`(fake면 시작 거부). 스테이징도 `real`이 기본이지만 `real` 구현이 아직 없는 키(아래)는 `fake`로 두고 `ALLOW_FAKE_ADAPTERS`에 적는다. `CONTENT_DRAFT_ADAPTER`는 없어졌다(아래) |
 | `TRUST_PROXY_HOPS` | 일반 | 8장 |
 | `TERMS_VERSION`, `PRIVACY_VERSION`, `OPERATOR_EMAIL`, `API_PUBLIC_BASE_URL`, `ADMIN_WEB_ENABLED`, `ADMIN_WEB_ALLOWED_IPS` 등 | 일반 | `.env.example` 참고 |
 
-> **스테이징은 지금 뜰 수 없다.** 스테이징도 `NODE_ENV=production`이라서, 어댑터가 `fake`이면 `assertNoFakesInProduction`이 시작을 거부하고 `real`이면 모듈이 "아직 구현되지 않았어요"로 거부한다. 그래서 어느 값으로도 시작되지 않는다.
-> 막고 있는 어댑터(`real` 구현이 없는 것): `CONTENT_DRAFT_ADAPTER`(AI 제작을 버려(2026-12-03) `real` 어댑터가 영영 없다), `PAYMENT_ADAPTER`, `PAYOUT_ADAPTER`, `VIEW_COUNT_ADAPTER`, `INSTAGRAM_ADAPTER`, `PLATFORM_METRICS_ADAPTER`, `SNS_CONNECT_ADAPTER`(연결·콜백), `POST_PLACE_REF_ADAPTER`, `SMS_ADAPTER`.
-> `real`이 있는 것은 `PUSH`(FCM), `STORE_LINK`, `OPERATOR_ALERT`(Resend), `PLACE_SEARCH`, `BLOG_FEED`, `AUTH_ADMIN`뿐이다. 따라서 9장 Step 3~5(배포·종료·요청 IP)와 Task 11·12·15·16·18의 스테이징 확인은 위 어댑터가 모두 구현되거나 아래 결정이 나기 전에는 시작할 수 없다. `CONTENT_DRAFT_ADAPTER`는 AI 제작을 버려서 구현이 생길 일이 없으므로 운영도 이대로는 끝내 뜨지 못한다.
-> 결정 대기: 조율 세션에 ①`CONTENT_DRAFT` 꺼짐 처리(AI 제작 폐기와 맞춰 검사 대상에서 뺀다) ②`DEPLOY_ENV`+`ALLOW_FAKE_ADAPTERS`로 스테이징에서만 가짜 허용 물음(R26). (코드는 바꾸지 않았다.)
+> **결정됨(소유자 12/6, R26): 스테이징은 `DEPLOY_ENV=staging`과 `ALLOW_FAKE_ADAPTERS`로 뜬다. 운영은 그대로 막혀 있다.**
+> - 스테이징도 `NODE_ENV=production`이라 예전에는 `fake`면 `assertNoFakesInProduction`이, `real`이면 모듈의 "아직 구현되지 않았어요"가 막았다. 이제 스테이징(`DEPLOY_ENV=staging`)은 `ALLOW_FAKE_ADAPTERS`에 적은 키만 `fake`로 뜰 수 있다. `real` 구현이 아직 없는 키: `PAYMENT_ADAPTER`, `PAYOUT_ADAPTER`, `VIEW_COUNT_ADAPTER`, `INSTAGRAM_ADAPTER`, `PLATFORM_METRICS_ADAPTER`, `SNS_CONNECT_ADAPTER`(연결·콜백), `POST_PLACE_REF_ADAPTER`, `SMS_ADAPTER`. 이 키들을 `fake`로 두고 `ALLOW_FAKE_ADAPTERS=PAYMENT_ADAPTER,PAYOUT_ADAPTER,VIEW_COUNT_ADAPTER,INSTAGRAM_ADAPTER,PLATFORM_METRICS_ADAPTER,SNS_CONNECT_ADAPTER,POST_PLACE_REF_ADAPTER,SMS_ADAPTER`처럼 적으면 스테이징이 뜬다(필요한 키만 적는다). `real`이 있는 키는 `PUSH`(FCM), `STORE_LINK`, `OPERATOR_ALERT`(Resend), `PLACE_SEARCH`, `BLOG_FEED`, `AUTH_ADMIN`뿐이라 `real`로 둔다.
+> - **운영(`DEPLOY_ENV=production`)은 아직 뜰 수 없다.** 위 8개 키의 `real` 구현이 없어서, `fake`면 시작 거부이고 `real`이면 "아직 구현되지 않았어요"로 거부된다. 운영 설정에 `ALLOW_FAKE_ADAPTERS`를 적으면 값이 있기만 해도 시작을 거부한다. 운영 출시 조건은 결제·지급(19·20), 조회수·인스타그램(21·22), SMS 업체(11) 등의 `real` 구현이다.
+> - `CONTENT_DRAFT_ADAPTER`는 없어졌다. AI 제작을 하지 않기로 해서(2026-12-03) `real`이 영영 없으므로 가짜/진짜 스위치를 지우고, AI 초안(`ContentDraftPort`)은 어느 환경에서든 외부 호출 없는 견본 구현이 돌려준다. 앱의 광고주 온보딩 초안 화면(`/store/drafts`)과 보관함의 재협업 인사 글이 아직 이 포트를 부르므로 그 화면들의 동작은 그대로다(견본 문구). 배포 설정에 `CONTENT_DRAFT_ADAPTER`가 남아 있어도 읽지 않고 무시한다.
+> - 스테이징에서 `fake`로 두는 키 때문에 막히는 확인: `SMS_ADAPTER=fake`면 인증번호 문자가 나가지 않아 전화번호 로그인을 시험할 수 없다(`SEND_SMS_HOOK_SECRET`도 비면 훅이 모든 요청을 거절한다). 운영 모드(`NODE_ENV=production`)에서는 `/dev/fake-payments/*` 경로가 없어 가짜 결제를 승인할 길이 없다. 이 둘이 필요한 스테이징 확인은 각 어댑터의 `real`이 생길 때까지 할 수 없다.
 - 마이그레이션 작업은 `DATABASE_URL`과 `DIRECT_URL`만 쓴다. 변수 `MIGRATE_JOB_SECRETS`에 `DATABASE_URL=cora-staging-database-url:latest,DIRECT_URL=cora-staging-direct-url:latest`처럼 적는다(비밀 이름이지 값이 아니라 일반 변수다).
 - 이 이미지에는 `.env`가 없다. 서버는 `.env`가 없어도 셸·호스팅의 환경변수를 그대로 읽는다(`main.ts`의 dotenv는 있으면 읽고 셸 값을 덮어쓰지 않는다).
 
@@ -251,10 +253,10 @@ curl -sI -H "Authorization: Bearer $token" \
 
 ## 9. 남은 단계 (대기: 소유자 준비)
 
-Task 8의 Step 0과 Step 3~5는 소유자가 2장을 마친 뒤에 한다. 그 전에는 할 수 없다. **2장을 마쳐도 서버가 뜨지 못하는 막힘이 따로 있다**(2.3의 "스테이징은 지금 뜰 수 없다"). 소유자 준비만 기다리면 되는 단계가 아니다. 명령마다 소유자 확인을 받는다. 이 이미지는 지금까지 로컬에서도 CI에서도 한 번도 빌드되지 않았다(CI에 `image` 작업이 들어갔고 첫 실행은 push 뒤다).
+Task 8의 Step 0과 Step 3~5는 소유자가 2장을 마친 뒤에 한다. 그 전에는 할 수 없다. 스테이징은 2.3 "결정됨(소유자 12/6, R26)"의 `DEPLOY_ENV=staging`과 `ALLOW_FAKE_ADAPTERS`를 환경변수 파일에 넣어야 뜬다. 운영은 `real` 구현이 없는 키가 있어 아직 뜰 수 없다. 명령마다 소유자 확인을 받는다. 이 이미지는 지금까지 로컬에서도 CI에서도 한 번도 빌드되지 않았다(CI에 `image` 작업이 들어갔고 첫 실행은 push 뒤다).
 
 - **Step 0. 소유자 준비 확인**: 2장 전체, 호스팅·Redis 결정(소유자 결정 7), 도메인, GitHub 환경과 비밀값.
-- **Step 3. 스테이징 배포** (소유자 확인 후). **지금은 시작할 수 없다:** 서버가 뜨지 못한다(2.3 "스테이징은 지금 뜰 수 없다", 결정 대기: 조율 세션에 ①`CONTENT_DRAFT` 꺼짐 처리(AI 제작 폐기와 맞춰 검사 대상에서 뺀다) ②`DEPLOY_ENV`+`ALLOW_FAKE_ADAPTERS`로 스테이징에서만 가짜 허용 물음(R26).). 뜰 수 있게 된 뒤: 먼저 소유자가 2.1 4번의 `gcloud run deploy`로 스테이징 서비스를 한 번 만든다. 그다음 `main`에 push해 CI가 초록이 된 뒤 자동으로 돈다(`Deploy`에는 손으로 켜는 방법이 없다. 먼저 CI가 성공해야 한다). 통과 기준: 모든 단계 초록, 두 번의 smoke 통과(`GET /me`는 `SMOKE_*`를 채운 뒤).
+- **Step 3. 스테이징 배포** (소유자 확인 후). 스테이징 환경변수 파일에 `DEPLOY_ENV=staging`과 `ALLOW_FAKE_ADAPTERS=<2.3에서 fake로 둘 키>`가 있어야 서버가 뜬다(2.3 "결정됨(소유자 12/6, R26)"). 먼저 소유자가 2.1 4번의 `gcloud run deploy`로 스테이징 서비스를 한 번 만든다. 그다음 `main`에 push해 CI가 초록이 된 뒤 자동으로 돈다(`Deploy`에는 손으로 켜는 방법이 없다. 먼저 CI가 성공해야 한다). 통과 기준: 모든 단계 초록, 두 번의 smoke 통과(`GET /me`는 `SMOKE_*`를 채운 뒤).
 - **Step 4. 종료 확인**: 배포로 판이 바뀌는 동안 다른 터미널에서 `/health`를 반복 호출(예: 0.2초 간격으로 `curl -s -o /dev/null -w '%{http_code}\n' <주소>/health`)해 실패(0, 5xx)가 없는지. 스테이징 WebSocket 연결을 연 채로 새 판을 배포해, 연결이 끊긴 뒤 앱이 다시 연결하는지.
 - **Step 5. 요청 IP 확인(Review Focus 1)**: 스테이징 보안 로그의 `ip`가 요청한 기기의 공인 IP인지 본다. 프록시 주소로 보이면 `TRUST_PROXY_HOPS`를 고쳐 다시 배포한다. 결과와 최종 값을 8장에 적는다.
 

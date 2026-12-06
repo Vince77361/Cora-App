@@ -96,7 +96,7 @@
 ### 3.2 소유자 준비 (남은 일)
 
 - [ ] Sentry 계정과 DSN 두 개(서버, 앱). 서버는 `SENTRY_DSN`(비밀 값, `docs/launch/deploy.md` 2.3의 비밀 보관 규칙), 앱은 릴리스 빌드의 `--dart-define=SENTRY_DSN`.
-- [ ] 스테이징과 운영을 가르는 `SENTRY_ENVIRONMENT`(staging, production). 스테이징도 `NODE_ENV=production`이라 필요하다. 환경 구분 방식 자체(`DEPLOY_ENV`)는 R26 결정을 기다린다 — 그 결정이 나면 "운영에서만 DSN이 없으면 시작 거부"로 바꿀지 정한다(지금은 시작 경고만, `error-reporter.ts`의 `errorReporterStartupWarnings`).
+- [x] 스테이징과 운영을 가르는 기준은 `DEPLOY_ENV`(staging, production) 하나다(결정됨, 소유자 12/6, R26). Sentry의 `environment` 태그도 이 값을 쓴다(`SENTRY_ENVIRONMENT`는 없앴다). `DEPLOY_ENV=production`이면 `SENTRY_DSN`이 비었거나 SDK를 시작하지 못할 때 서버가 시작을 거부하고, `staging`이면 시작 경고만 남긴다(`error-reporter.ts`의 `errorReporterStartupWarnings`). 운영 DSN은 위 첫 항목과 데이터 지역 확인 뒤에 채운다.
 - [ ] **데이터 지역 확인.** Sentry 조직의 데이터 저장 지역(미국·EU 등)을 정하고, 국외 이전이면 개인정보 처리방침(Task 23)의 처리 위탁·국외 이전 목록에 Sentry를 넣는다. 이 확인 전에는 운영 DSN을 켜지 않는다.
 - [ ] 알림 규칙(5xx가 몇 번 나면 누구에게 메일), 보관 기간, 팀 접근 권한.
 - [ ] **켜고 나서 확인(스테이징):** 일부러 5xx를 내 Sentry 이벤트에 요청 본문·쿼리·헤더(authorization, x-forwarded-for)·이메일·전화번호·토큰·서버 이름이 없는지 눈으로 확인한다. 앱은 릴리스 빌드로 오류를 내 같은 것을 본다.
