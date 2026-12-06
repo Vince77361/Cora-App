@@ -51,9 +51,15 @@ export interface ScrubbableEvent {
   [key: string]: unknown;
 }
 
-// 이름만 보고 지운다: 인증·세션 값, 그리고 이름에 token·secret·key·signature가 든 헤더(웹훅 서명 등).
-const SENSITIVE_HEADER =
-  /^(authorization|proxy-authorization|cookie|set-cookie)$|token|secret|api-?key|signature/i;
+// 헤더는 막는 목록이 아니라 허용 목록이다. 막는 목록은 새 헤더(x-forwarded-for, cf-connecting-ip, referer의 쿼리 등)가
+// 생길 때마다 새는 구멍이 되므로, 디버깅에 필요한 것만 남기고 나머지는 모두 지운다.
+const ALLOWED_HEADERS = new Set([
+  'user-agent',
+  'content-type',
+  'content-length',
+  'accept',
+  'x-request-id',
+]);
 
 const JWT = /eyJ[\w-]{5,}\.[\w-]{5,}(?:\.[\w-]*)?/g;
 const BEARER = /\bBearer\s+[\w.~+/=-]{8,}/gi;
@@ -93,11 +99,13 @@ export function scrubEvent<T extends ScrubbableEvent>(
     delete request.query_string;
     delete request.cookies;
     delete request.data;
+    // Sentry가 REMOTE_ADDR 같은 서버 환경 값(클라이언트 IP)을 싣는 자리.
+    delete request.env;
     if (typeof request.url === 'string') request.url = stripQuery(request.url);
     if (request.headers) {
       request.headers = Object.fromEntries(
-        Object.entries(request.headers).filter(
-          ([name]) => !SENSITIVE_HEADER.test(name),
+        Object.entries(request.headers).filter(([name]) =>
+          ALLOWED_HEADERS.has(name.toLowerCase()),
         ),
       );
     }

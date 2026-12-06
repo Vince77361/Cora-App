@@ -30,7 +30,14 @@ function dirtyEvent(): ScrubbableEvent {
         'X-Api-Key': 'k',
         'user-agent': 'cora-app/1.0',
         'x-request-id': 'req-1',
+        'X-Forwarded-For': '203.0.113.9, 10.0.0.1',
+        Forwarded: 'for=203.0.113.9',
+        'X-Real-IP': '203.0.113.9',
+        'CF-Connecting-IP': '203.0.113.9',
+        'True-Client-IP': '203.0.113.9',
+        Referer: 'https://app.example.com/otp?phone=01000001234',
       },
+      env: { REMOTE_ADDR: '203.0.113.9' },
       cookies: { sid: 'abc' },
       data: { phone: '010-0000-1234', message: '안녕하세요' },
     },
@@ -69,6 +76,10 @@ describe('scrubEvent', () => {
       'x-api-key',
     );
     expect(headers['user-agent']).toBe('cora-app/1.0');
+    expect(headers['x-request-id']).toBe('req-1');
+    // 허용 목록 밖의 헤더(IP가 든 것, referer)는 모두 사라진다.
+    expect(Object.keys(headers).sort()).toEqual(['user-agent', 'x-request-id']);
+    expect(out.request).not.toHaveProperty('env');
     expect(out.request).not.toHaveProperty('query_string');
     expect(out.request).not.toHaveProperty('data');
     expect(out.request).not.toHaveProperty('cookies');
@@ -83,6 +94,8 @@ describe('scrubEvent', () => {
       '010-0000-1234',
       'a@example.com',
       '203.0.113.5',
+      '203.0.113.9',
+      'otp?phone',
       'sid=abc',
       '카페',
       '안녕하세요',
