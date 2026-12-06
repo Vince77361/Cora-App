@@ -11,6 +11,7 @@
 |---|---|---|
 | `api` | Node는 `.nvmrc`(26), `yarn install --frozen-lockfile`, `yarn lint:check`, `yarn test`, `yarn build` | 없음 |
 | `api-db` | Redis 서비스를 띄우고 `yarn test:e2e`, `yarn test:db`. 개발 DB의 `cora_ci` 스키마를 쓴다 | 2장 |
+| `image` | 서버 이미지(`api/Dockerfile`)를 밀지 않고 빌드한 뒤 `scripts/check-image.sh`로 내용 확인: 비루트, `.env`·`seed`·`test` 없음, 네트워크 없이 `prisma` 동작. 설명: `docs/launch/deploy.md` 3장 | 없음 |
 | `app` | Flutter `3.44.5` 고정, `flutter analyze`, `flutter test` | 없음 |
 | `api-contract` | `./scripts/gen-api.sh` 뒤 생성물(`api/openapi.json`, `app/packages/cora_api`)이 커밋된 것과 같은지 확인 | 없음 |
 | `supply-chain` | 서버 운영 의존성 취약점 검사(높음 이상이면 실패), gitleaks 비밀값 검사 | 없음(`GITHUB_TOKEN`은 자동) |
@@ -50,7 +51,7 @@
 ### Step 0. 소유자 준비 확인 (대기)
 
 1. 개발 DB 디스크 여유를 먼저 본다. 개발 DB는 `53100 No space left on device`가 여러 번 났다. CI는 같은 디스크에 마이그레이션과 `TRUNCATE`·`INSERT` 부하를 더한다(`main` push와 PR마다 e2e와 db 묶음 전체). 여유가 부족하면 `api-db`를 켜지 않거나 DB를 먼저 키운다.
-2. GitHub Actions 사용 한도(분)를 정한다. 저장소가 공개인지 비공개인지에 따라 무료 한도가 다르다. 5개 작업이 `main` push와 PR마다 돈다(`api-db`가 가장 길다). `on.push`는 이미 `branches: [main]`로 좁혀 두었다.
+2. GitHub Actions 사용 한도(분)를 정한다. 저장소가 공개인지 비공개인지에 따라 무료 한도가 다르다. 6개 작업이 `main` push와 PR마다 돈다(`api-db`가 가장 길다). `on.push`는 이미 `branches: [main]`로 좁혀 두었다.
 3. 2장의 비밀값 세 개를 넣는다.
 4. **첫 초록 실행에 필요한 push를 허락**한다(Step 2).
 

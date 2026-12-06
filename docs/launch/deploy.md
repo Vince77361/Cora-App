@@ -1,0 +1,243 @@
+# 서버 이미지와 스테이징·운영 배포
+
+- 상태: **파일은 만들었고, 켜는 일은 대기: 소유자 준비.** `api/Dockerfile`, `api/.dockerignore`, `.github/workflows/deploy.yml`, `api/scripts/smoke.ts`(`yarn smoke`), `scripts/check-image.sh`는 커밋됐고, CI에는 이미지 빌드·내용 확인 작업(`image`)이 들어갔다. 아래 9장의 Step 3~5(스테이징 배포, 종료 확인, 요청 IP 확인)는 소유자가 2장을 마치기 전에는 할 수 없다. 원격에 영향을 주는 일이라 소유자 확인이 필요하다.
+- 호스팅 기준: **Google Cloud Run(서울, `asia-northeast3`), 최소 인스턴스 1, CPU 항상 할당, 관리형 Redis.** 계획 소유자 결정 7의 추천안이다. 소유자가 다른 곳을 고르면 `deploy.yml`의 `gcloud` 단계와 이 문서 2·4·8장이 바뀐다(이미지·smoke는 그대로다).
+- 이 문서에는 비밀값을 적지 않는다. 이름만 적는다.
+- 서비스 세부 사양은 공식 문서를 읽고 확인한 것만 적었고, 출처와 확인 날짜(2026-12-06)를 붙였다. 확인하지 못한 것은 **[확인 필요]**로 남겼다(10장에 모았다).
+
+## 1. 한눈에 보는 흐름
+
+| | 스테이징 | 운영 |
+|---|---|---|
+| 시작 | `main`의 CI가 성공하면 자동(`workflow_run`, 성공·`main`·push만) | `v1.2.3` 모양의 태그 push |
+| GitHub 환경 | `staging` | `production`(소유자 승인이 있어야 작업이 시작) |
+| 추가 확인 | - | 태그의 커밋이 `main`에 있고 그 커밋의 CI가 성공했는지 |
+| 서버 주소 | `staging-api.<도메인>` | `api.<도메인>` |
+
+순서(스테이징·운영 같다): 이미지 빌드·확인·push → 같은 이미지로 마이그레이션 일회성 작업 → 새 판을 트래픽 0으로 올림 → 새 판 smoke → 트래픽 100% 이동 → 공개 주소 smoke → 어느 단계든 실패하면 이전 판으로 되돌리고 멈춤.
+
+## 2. 소유자가 준비할 것 (Step 0)
+
+아직 아무것도 만들어지지 않았다. 아래를 만들고 "준비됐다"고 알리면 실행자가 3장 이후를 이어간다.
+
+### 2.1 Google Cloud
+
+1. 프로젝트: 스테이징용과 운영용을 따로 둔다(권장). 한 프로젝트에 둘을 두어도 `deploy.yml`은 환경별 변수만 다르면 같이 돈다.
+2. 켜 둘 API: Cloud Run Admin, Artifact Registry, Secret Manager, IAM Credentials, Security Token Service, (Redis를 Memorystore로 쓰면) Memorystore. **[확인 필요]** 정확한 API 이름은 프로젝트 만들 때 콘솔의 안내를 따른다.
+3. Artifact Registry 저장소: 형식 Docker, 지역 `asia-northeast3`. 이름이 변수 `AR_REPOSITORY`다. 이미지 이름은 워크플로가 `cora-api`로 붙인다.
+4. Cloud Run 서비스(스테이징·운영 각각): 처음 한 번은 워크플로가 만들 수 있다(서비스가 없으면 "첫 배포"로 처리한다). 그 전에 5번 항목의 서비스 계정과 2.3의 비밀값·환경변수를 준비하고, 첫 배포 뒤 아래를 확인한다.
+   - 외부 접속 허용(`--allow-unauthenticated`): 앱이 로그인 전에 `/config`를 읽는다. 허용은 소유자가 한 번 설정한다(워크플로는 IAM 정책을 건드리지 않는다).
+   - 환경변수와 비밀값(아래 2.3)을 서비스에 붙인다. 이후 배포는 이미지·최소 인스턴스·CPU·요청 시간 제한만 바꾸고 나머지 설정은 이전 판에서 이어진다(`gcloud run deploy`의 기본 동작).
+5. 서비스 계정 둘:
+   - 실행용(`CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT`): 서비스와 마이그레이션 작업이 쓰는 계정. Secret Manager의 해당 비밀값에 대한 `Secret Manager Secret Accessor`만 준다.
+   - 배포용(`GCP_DEPLOY_SERVICE_ACCOUNT`): GitHub Actions가 빌려 쓰는 계정. 필요한 권한: Artifact Registry 쓰기, Cloud Run 서비스·작업 배포·실행·트래픽 변경, 실행용 계정에 대한 `Service Account User`(서비스에 계정을 붙이려면 필요). 키 파일은 만들지 않는다.
+6. Workload Identity Federation(키 파일 없는 인증): 풀과 GitHub 제공자를 만들고, 제공자에 **이 저장소만** 허용하는 조건을 건다(속성 조건에 `assertion.repository == '<소유자>/<저장소>'`). 배포용 서비스 계정에 그 주체의 `Workload Identity User` 역할을 준다. 제공자 전체 이름(`projects/<번호>/locations/global/workloadIdentityPools/<풀>/providers/<제공자>`)이 비밀값 `GCP_WORKLOAD_IDENTITY_PROVIDER`다. 방법은 `google-github-actions/auth`의 README(Workload Identity Federation 항목)를 따른다. **[확인 필요]** 풀을 프로젝트마다 둘지 하나만 둘지는 소유자 결정.
+
+### 2.2 Redis
+
+작업 큐(BullMQ)와 실시간(Socket.IO Redis 어댑터)이 쓴다. `REDIS_URL` 하나다.
+
+- 지속성 켬(BullMQ 문서: AOF 권장). 메모리 정책 `noeviction`(BullMQ 문서: 이 값이어야 큐 데이터가 밀려나지 않는다). 출처: https://docs.bullmq.io/guide/going-to-production, 2026-12-06 확인.
+- TLS: 켠다(`REDIS_URL`이 `rediss://`로 시작). 서버는 ioredis로 `REDIS_URL`을 그대로 쓴다. **[확인 필요]** 선택한 관리형 Redis의 TLS가 서버 인증서를 공용 CA가 아니라 자체 CA로 내주면(Memorystore는 TLS 사용 시 CA 인증서를 클라이언트에 설치해야 한다고 한다, https://cloud.google.com/memorystore/docs/redis/about-in-transit-encryption, 2026-12-06) 서버 코드나 이미지에 CA를 넣는 변경이 필요하다. 어느 상품을 쓸지 정해지면 실행자가 확인한다.
+- **[확인 필요]** Memorystore가 지속성(AOF 또는 RDB)과 `noeviction` 설정을 어떤 등급·상품에서 지원하는지는 확인하지 못했다(공식 지속성 문서가 이 확인 때 읽히지 않았다). 상품을 고를 때 소유자와 실행자가 함께 확인한다.
+- **[확인 필요]** Cloud Run에서 사설 주소의 Redis로 가는 연결(Direct VPC egress 또는 서버리스 VPC 커넥터) 설정.
+- 스테이징과 운영은 인스턴스를 나눈다(큐 데이터가 섞이지 않게).
+
+### 2.3 Secret Manager와 환경변수
+
+값은 소유자가 넣고 나는 이름만 안다. 이름은 `cora-<환경>-<키를 소문자·하이픈으로>` 모양을 제안한다(예: `cora-staging-database-url`). 서비스에는 `--set-secrets KEY=이름:latest`로 붙인다. 정확한 필수 여부는 `api/.env.example`와 `api/src/core/config/env.ts`가 정한다.
+
+| 환경변수 | 종류 | 비고 |
+|---|---|---|
+| `DATABASE_URL` | 비밀 | 트랜잭션 풀러(6543), `?pgbouncer=true`. 서비스·마이그레이션 작업 |
+| `DIRECT_URL` | 비밀 | **세션 풀러(5432)**. 서버는 시작할 때 비어 있으면 거부한다. 마이그레이션 작업이 이것으로 `prisma migrate deploy`를 돈다 |
+| `SUPABASE_URL` | 일반 | 그 환경의 Supabase 프로젝트 주소 |
+| `SUPABASE_SERVICE_ROLE_KEY` | 비밀 | 운영에서 비면 시작을 거부한다 |
+| `REDIS_URL` | 비밀 | 2.2 |
+| `PAYOUT_ACCOUNT_KEY`, `PAYMENT_WEBHOOK_SECRET`, `SEND_SMS_HOOK_SECRET`, `ADMIN_TOTP_KEY`, `SNS_TOKEN_KEY` | 비밀 | 운영 필수 여부는 `env.ts`. 키 하나를 환경 둘이 나눠 쓰지 않는다 |
+| `FCM_SERVICE_ACCOUNT_JSON` | 비밀 | `PUSH_ADAPTER=real`일 때 |
+| `NAVER_SEARCH_CLIENT_ID`, `NAVER_SEARCH_CLIENT_SECRET` | 비밀 | 장소 검색이 real일 때 |
+| `NODE_ENV` | 일반 | **스테이징도 `production`.** `/docs`가 없어야 smoke가 통과하고, 가짜 연동을 거부하는 검사(`assertNoFakesInProduction`)도 같은 값에 달려 있다. 그래서 스테이징은 연동 업체의 테스트 환경에 붙는다 |
+| `*_ADAPTER` | 일반 | 운영·스테이징은 `real`. fake면 서버가 시작을 거부한다 |
+| `TRUST_PROXY_HOPS` | 일반 | 8장 |
+| `TERMS_VERSION`, `PRIVACY_VERSION`, `OPERATOR_EMAIL`, `API_PUBLIC_BASE_URL`, `ADMIN_WEB_ENABLED`, `ADMIN_WEB_ALLOWED_IPS` 등 | 일반 | `.env.example` 참고 |
+
+- 마이그레이션 작업은 `DATABASE_URL`과 `DIRECT_URL`만 쓴다. 변수 `MIGRATE_JOB_SECRETS`에 `DATABASE_URL=cora-staging-database-url:latest,DIRECT_URL=cora-staging-direct-url:latest`처럼 적는다(비밀 이름이지 값이 아니라 일반 변수다).
+- 이 이미지에는 `.env`가 없다. 서버는 `.env`가 없어도 셸·호스팅의 환경변수를 그대로 읽는다(`main.ts`의 dotenv는 있으면 읽고 셸 값을 덮어쓰지 않는다).
+
+### 2.4 도메인
+
+- `api.<도메인>`(운영), `staging-api.<도메인>`(스테이징). 소유자가 도메인을 정한다.
+- **[확인 필요]** Cloud Run에 직접 도메인을 연결할지(도메인 매핑), 로드밸런서를 앞에 둘지. 이 선택이 `TRUST_PROXY_HOPS`를 바꾼다(8장). 연결 전에는 서비스 기본 주소(`*.run.app`)로 배포·smoke가 돈다.
+- 앱의 서버 주소(`app/config/*.example.json`의 API 주소)는 도메인이 정해지면 소유자가 환경별 설정 파일에 넣는다.
+
+### 2.5 GitHub 환경 `staging`, `production`
+
+Settings → Environments에서 둘을 만든다. **`production`에는 Required reviewers(소유자)를 켠다.** 같은 이름의 변수·비밀값을 환경마다 따로 넣는다(`deploy.yml`이 이 이름으로 읽는다).
+
+| 이름 | 종류 | 값 |
+|---|---|---|
+| `GCP_PROJECT_ID` | 변수 | 프로젝트 ID |
+| `GCP_REGION` | 변수 | `asia-northeast3` |
+| `AR_REPOSITORY` | 변수 | Artifact Registry 저장소 이름 |
+| `CLOUD_RUN_SERVICE` | 변수 | 서비스 이름(예: `cora-api-staging`, `cora-api`) |
+| `CLOUD_RUN_MIGRATE_JOB` | 변수 | 마이그레이션 작업 이름(예: `cora-api-migrate-staging`). 없으면 워크플로가 만든다 |
+| `CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT` | 변수 | 실행용 서비스 계정 이메일 |
+| `MIGRATE_JOB_SECRETS` | 변수 | 2.3 |
+| `PUBLIC_BASE_URL` | 변수(선택) | `https://staging-api.<도메인>` 같은 공개 주소. 비우면 서비스 기본 주소로 smoke |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | 비밀 | 2.1 6번 |
+| `GCP_DEPLOY_SERVICE_ACCOUNT` | 비밀 | 배포용 서비스 계정 이메일 |
+| `SMOKE_SUPABASE_URL` | 변수(선택) | 그 환경의 Supabase 주소. `GET /me` 확인용 |
+| `SMOKE_SUPABASE_PUBLISHABLE_KEY` | 비밀(선택) | 그 환경의 공개 키(publishable key). 서비스 역할 키가 아니다 |
+| `SMOKE_TEST_PHONE`, `SMOKE_TEST_OTP` | 비밀(선택) | Supabase 테스트 번호(`+82100000XXXX`)와 고정 인증번호 |
+
+- `SMOKE_*` 넷은 **모두 있거나 모두 없어야** 한다. 모두 없으면 `GET /me` 확인은 "건너뜀"으로 남고, 일부만 있으면 smoke가 실패한다(오타로 조용히 빠지는 것을 막으려는 것이다). Supabase 휴대폰 로그인과 테스트 번호 설정(Task 11)이 끝난 뒤 채운다.
+- 운영 Supabase의 테스트 번호는 런칭 전에 제거하거나 만료일을 앞당기라고 Supabase 문서가 경고한다(`docs/integrations/supabase-auth.md` 3·11장). 운영 환경에는 `SMOKE_TEST_*`를 넣지 않는 것을 기본으로 하고, 넣을지는 소유자가 정한다.
+
+## 3. 이미지
+
+- 파일: `api/Dockerfile`, `api/.dockerignore`. **이미지는 CI에서만 만든다**(로컬에서 만들지 않는다 — 소유자 결정, 디스크 절약). 그래서 이 작업을 하는 동안에도 이미지를 한 번도 로컬에서 빌드하지 않았고, 첫 확인은 CI의 `image` 작업이다. 첫 CI에서 실패하면 그 로그를 보고 고친다(미확인 가정은 7·10장).
+- 두 단계: 빌드 단계(`node:26-slim`, `yarn install --frozen-lockfile`, `yarn build`, 개발 의존성을 지우고 `prisma generate`)와 실행 단계(운영 의존성 + `dist` + `prisma/` + `admin-web/` + `package.json`). 기준 이미지는 digest로 고정했다(7장).
+- 비루트: 기준 이미지의 `node` 사용자(uid 1000)로 뜬다. `CMD ["node", "dist/main.js"]`는 셸을 거치지 않아 `SIGTERM`을 node가 직접 받는다.
+- 이미지에 없는 것: `.env*`(`.dockerignore`), `seed/`, `test/`, `scripts/`, `src/`, 개발 의존성, 관리자 웹의 `*.test.mjs`. `.env.example`도 넣지 않는다(이미지에서 키 이름을 볼 일이 없다).
+- 내용 확인: `scripts/check-image.sh <이미지>`가 컨테이너를 **네트워크 없이** 띄워 검사한다: 비루트, 위 항목 없음, 필수 파일(`dist/main.js`, `dist/ops-main.js`, `prisma/migrations`, `admin-web/index.html`) 있음, Prisma 클라이언트가 만들어져 있음, `prisma --version`이 네트워크 없이 동작(엔진이 이미지 안에 있음). 앱은 시작하지 않으므로 환경변수·DB가 필요 없다.
+- 실행 위치 두 곳: CI의 `image` 작업(PR·`main` push마다, 밀지 않음)과 배포 워크플로(밀기 직전). CI에 둔 이유는 깨진 Dockerfile을 배포 날이 아니라 PR에서 알기 위해서다. 배포 워크플로에서도 다시 하는 이유는 레지스트리에 올리는 마지막 관문이기 때문이다.
+- Prisma가 쓰는 시스템 OpenSSL은 `apt-get install openssl ca-certificates`로 넣었다(slim 이미지에는 없다).
+- Node 26 기준 이미지에는 yarn이 없어(`nodejs/docker-node`의 26 Dockerfile에 설치가 없다, 2026-12-06 확인) 빌드 단계에서 `npm install --global yarn@1.22.22`로 설치한다(`yarn.lock` v1과 같은 버전).
+
+## 4. 배포 순서 (`deploy.yml`이 하는 일)
+
+1. (운영만) 태그가 `vX.Y.Z` 모양이고, 그 커밋이 `main`에 있고(`compare` API), 그 커밋의 CI(`ci.yml`, push)가 성공했는지 확인. 아니면 멈춘다.
+2. 필수 환경 값이 모두 있는지 확인(이름만 출력).
+3. `yarn install`(smoke용). GCP 인증보다 먼저 한다: 서드파티 `postinstall`이 인증 정보를 볼 수 없게.
+4. Workload Identity Federation으로 GCP 인증(키 파일 없음), `gcloud` 설정, `docker`가 Artifact Registry에 push하도록 설정.
+5. 이미지: 같은 커밋 태그(`cora-api:<커밋 SHA>`)의 이미지가 레지스트리에 이미 있으면 그대로 쓴다(운영 태그는 스테이징에서 확인한 바로 그 이미지를 받는다). 없으면 `api/`에서 빌드. 어느 쪽이든 `check-image.sh`로 확인한 뒤 push하고 **digest**를 얻어 이후 단계에 쓴다.
+6. 마이그레이션: `gcloud run jobs deploy`로 일회성 작업을 같은 이미지(digest)로 갱신(`/app/node_modules/.bin/prisma migrate deploy`, 재시도 0, 제한 10분)하고 `execute --wait`. 실패하면 여기서 멈추고 서비스는 그대로다.
+7. 지금 트래픽을 받는 판의 이름을 기억(되돌릴 곳). 서비스가 없으면 첫 배포로 본다(되돌릴 곳 없음).
+8. 새 판을 **트래픽 0**으로 올리고 이름표 `cand`를 붙인다: `--min-instances 1 --no-cpu-throttling --timeout 3600 --session-affinity`. 판 이름은 `<서비스>-<커밋7자>-r<실행번호>-<시도>`.
+9. 1차 smoke: `cand` 주소에 `yarn smoke --base <주소>`. 사용자는 아직 옛 판을 쓴다.
+10. 트래픽 100%를 새 판으로 이동(`update-traffic --to-revisions <새 판>=100`).
+11. 2차 smoke: 공개 주소(`PUBLIC_BASE_URL`, 없으면 서비스 기본 주소).
+12. 7~11 어느 단계에서든 실패하면 이전 판으로 100% 되돌리고 작업은 실패로 끝난다.
+
+- 트래픽을 `--to-revisions`로 판 이름에 못 박는다. 그래서 "최신 판으로 자동 이동"에 기대지 않는다.
+- 이름표 `cand`는 지우지 않는다(다음 배포가 옮긴다). 트래픽 0일 때의 확인용 주소일 뿐이다.
+- 같은 환경의 배포는 동시에 하나만 돈다(`concurrency`, 도는 것을 끊지 않음). 마이그레이션 도중에 작업이 끊기면 안 되어서다.
+- 사용한 gcloud 옵션은 공식 gcloud 문서에서 존재를 확인했다(2026-12-06): `run deploy`의 `--no-traffic`, `--tag`, `--revision-suffix`, `--min-instances`, `--no-cpu-throttling`, `--timeout`, `--session-affinity`, `--service-account`; `run jobs deploy`의 `--command`, `--args`, `--set-secrets`, `--max-retries`, `--task-timeout`; `run jobs execute --wait`; `run services update-traffic --to-revisions`. 출처: https://cloud.google.com/sdk/gcloud/reference/run/deploy, .../run/jobs/deploy, .../run/jobs/execute, .../run/services/update-traffic.
+- 시작 확인(startup probe)은 따로 걸지 않았다. 서버는 모든 초기화(DB·Redis·모듈) 뒤에 마지막으로 `listen`하므로 Cloud Run의 기본 포트 확인으로 "뜸"을 알 수 있다. `/health`는 smoke가 본다.
+
+## 5. 되돌리기와 마이그레이션
+
+- **자동**: 위 12번. 이전 판 이름을 기억해 두었다가 트래픽을 되돌린다.
+- **손으로**: `gcloud run revisions list --service <서비스> --region asia-northeast3`로 판을 보고 `gcloud run services update-traffic <서비스> --region asia-northeast3 --to-revisions <판 이름>=100`. 최신 판으로 되돌아가지 않게 판 이름을 명시한다.
+- **마이그레이션은 되돌리지 않는다.** 이미 적용된 마이그레이션은 이전 판이 돌아와도 남는다. 그래서 한 배포에 넣는 마이그레이션은 **옛 코드와 새 코드가 함께 돌아도 되는 모양**이어야 한다(열 추가는 되고, 쓰던 열을 바로 지우거나 이름 바꾸는 것은 두 번에 나눠서). 이전 판이 새 스키마에서 못 돌면 자동 되돌리기가 서비스를 못 살린다.
+- 마이그레이션이 실패하면 서비스는 바뀌지 않는다(6단계에서 멈춘다). 실패한 마이그레이션은 `_prisma_migrations`에 실패로 남을 수 있어 다음 배포 전에 사람이 상태를 본다(`prisma migrate status`, `migrate resolve`는 소유자 확인 후 일회성 작업으로).
+
+## 6. 운영 명령(일회성 작업)
+
+`node dist/ops-main.js <명령>`(3번 계획의 운영 CLI)은 이미지 안에 있다. 서버와 같은 환경변수 검사를 거치고 HTTP를 열지 않으며, 작업 큐 작업자는 스스로 끈다.
+
+1. 서비스와 같은 설정의 Cloud Run 작업을 한 번 만든다(소유자 확인 후): 같은 이미지, 같은 실행용 서비스 계정, 같은 비밀값·환경변수, 같은 Redis 연결. 예(이름은 예시):
+   ```bash
+   gcloud run jobs create cora-api-ops-staging \
+     --project <프로젝트> --region asia-northeast3 \
+     --image <레지스트리>/cora-api@<digest> \
+     --command node --args dist/ops-main.js \
+     --service-account <실행용 서비스 계정> \
+     --set-secrets <서비스와 같은 값> --max-retries 0
+   ```
+2. 명령을 돌릴 때마다 인자를 덮어써서 실행하고 결과를 기다린다:
+   ```bash
+   gcloud run jobs execute cora-api-ops-staging --region asia-northeast3 \
+     --args dist/ops-main.js,<명령>,<인자> --wait
+   ```
+   쉼표가 들어간 인자는 gcloud의 구분자 바꾸기 문법을 쓴다(`gcloud topic escaping`). **[확인 필요]** 실제 명령 목록과 인자 모양은 `node dist/ops-main.js`의 사용법(`api/src/admin/ops/ops-args.ts`)을 따른다.
+3. 결과는 작업 실행 로그에서 본다(Cloud Logging). 로그에는 개인정보를 남기지 않는 규칙이 이미 서버에 있다.
+4. 새 이미지를 배포한 뒤에는 이 작업의 `--image`도 같은 digest로 갱신한다(`gcloud run jobs update <작업> --image <digest>`). 옛 이미지의 명령 모양이 새 서버와 어긋나지 않게.
+5. 운영 DB에는 `yarn test:db`·`yarn test:e2e`·`yarn seed:dev`를 돌리지 않는다(이 일회성 작업으로도).
+
+## 7. 고정한 값과 출처
+
+### 기준 이미지 digest
+
+| 항목 | 값 |
+|---|---|
+| 이미지 | `node:26-slim` (= `26-trixie-slim`, Debian 13) |
+| digest(다중 플랫폼 index) | `sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389` |
+| 출처 | Docker Hub 레지스트리 API(`registry-1.docker.io/v2/library/node/manifests/26-slim`의 `Docker-Content-Digest` 헤더). `26-slim`과 `26-trixie-slim`이 같은 digest |
+| 확인일 | 2026-12-06 |
+| 그 시점 Node | 26.14.0(`nodejs/docker-node`의 `26/trixie-slim/Dockerfile`의 `NODE_VERSION`) |
+| 왜 26 | 저장소 `.nvmrc`와 서버 `engines`(`>=26 <27`)가 26이다. 27도 `docker-node`에 있으나 계획의 LTS 기준은 26 |
+
+올리는 법(읽기 전용): 
+
+```bash
+token=$(curl -s "https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/node:pull" | sed -E 's/.*"token":"([^"]+)".*/\1/')
+curl -sI -H "Authorization: Bearer $token" \
+  -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json" \
+  https://registry-1.docker.io/v2/library/node/manifests/26-slim | grep -i docker-content-digest
+```
+
+`Dockerfile`의 `FROM` 두 줄을 함께 고친다. digest를 올려도 보안 패치가 자동으로 들어오지는 않는다. 정기적으로(소유자가 정한 주기) 올린다.
+
+### 배포 워크플로의 액션 SHA
+
+`ci.yml`의 SHA 방식(`docs/launch/ci.md` 5장)과 같다. 2026-12-06에 GitHub API로 태그가 가리키는 커밋을 읽어 적었다.
+
+| 액션 | 태그 | 커밋 SHA |
+|---|---|---|
+| `actions/checkout` | v7.0.1 | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
+| `actions/setup-node` | v7.2.0 | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce` |
+| `google-github-actions/auth` | v3.0.0 | `7c6bc770dae815cd3e89ee6cdf493a5fab2cc093` |
+| `google-github-actions/setup-gcloud` | v3.0.1 | `aa5489c8933f4cc7a4f7d45035b3b1440c9c10db` |
+
+`google-github-actions/auth`는 최신 릴리스 태그가 `v3`(움직이는 메이저 태그)로 보고되어 `v3.0.0` 고정 태그가 가리키는 커밋을 적었다(`v3`도 같은 커밋). 확인 명령: `gh api repos/<소유자>/<저장소>/git/matching-refs/tags/v3`.
+
+## 8. 호스팅 설정 값
+
+### `TRUST_PROXY_HOPS` (요청 IP)
+
+- 서버는 `X-Forwarded-For`를 이 수만큼만 믿는다(`app.setup.ts`). 보안 로그와 IP별 요청 수 제한이 이 값에 달려 있다. 실제보다 작으면 모든 요청이 호스팅 프록시 한 IP로 보이고(통신사 공용 IP를 쓰는 사용자들이 함께 막힌다), 크면 누구나 IP를 속인다.
+- **[확인 필요]** Cloud Run이 `X-Forwarded-For`에 무엇을 몇 개 붙이는지를 Cloud Run 공식 문서에서 찾지 못했다(컨테이너 계약 문서에 이 헤더 설명이 없었다). 참고로 외부 애플리케이션 로드밸런서는 `X-Forwarded-For: [들어온 값,] 클라이언트 IP, 로드밸런서 IP`를 붙인다고 문서가 말한다(https://cloud.google.com/load-balancing/docs/https, 2026-12-06 확인). 이 근거로 시작 값을 잡는다:
+  - Cloud Run 기본 주소·도메인 매핑으로 직접 받으면 시작 값 **1**(마지막 값이 클라이언트라고 가정).
+  - 외부 로드밸런서를 앞에 두면 시작 값 **2**(클라이언트 IP 뒤에 로드밸런서 IP가 하나 더 붙는다).
+- **스테이징에서 실제로 확인해 정한다(9장 Step 5).** 확인은 스테이징 보안 로그의 `ip`가 호스팅 프록시 주소가 아니라 요청한 기기의 공인 IP인지 본다. 아니면 값을 고친다. 이 값이 정해지기 전에는 운영 `ADMIN_WEB_ALLOWED_IPS`(관리자 웹 허용 IP)를 믿지 않는다.
+
+### WebSocket 연결 시간 한도
+
+- WebSocket도 HTTP 요청이라 Cloud Run의 **요청 시간 제한**을 받는다. 기본 5분, 최대 60분(3600초). 넘으면 서버가 끊고, 클라이언트는 다시 연결해야 한다. Cloud Run 문서는 클라이언트가 재연결을 처리해야 하고 가능하면 세션 유지(session affinity)를 쓰라고 한다. 출처: https://cloud.google.com/run/docs/triggering/websockets, https://cloud.google.com/run/docs/configuring/request-timeout, 2026-12-06 확인.
+- 배포는 `--timeout 3600`(최대)과 `--session-affinity`를 건다. 요청 시간 문서가 "1에서 3600초"와 "60분보다 작아야 한다"를 모두 말하고 있어 **[확인 필요]** 3600이 거절되면 3540 같은 값으로 낮춘다.
+- 앱(5번 계획)은 연결이 끊기면 다시 연결해야 한다. 9장 Step 4에서 스테이징에서 확인한다. 서버의 Socket.IO가 긴 폴링 전송을 쓰면 인스턴스가 여럿일 때 세션 유지가 필요하다. 이 서버는 Redis 어댑터로 인스턴스 간 이벤트를 나누지만, 긴 폴링의 요청 연결 자체는 한 인스턴스에 머물러야 한다. **[확인 필요]** 앱이 WebSocket 전송만 쓰는지 확인하고, 그렇다면 세션 유지는 필요 없다.
+
+### 종료
+
+- 서버는 `SIGTERM`에서 새 요청을 멈추고 DB·큐 작업자를 닫은 뒤 종료 코드 0으로 끝나며, 10초를 넘기면 오류를 남기고 1로 끝난다(`main.ts`의 `SHUTDOWN_TIMEOUT_MS`). **[확인 필요]** Cloud Run이 `SIGTERM`을 보내는지와 종료 유예 시간은 이 확인에서 공식 문서로 읽지 못했다(서버의 10초 상한이 그 유예 시간 안인지 모른다). Step 4가 "교체 중 `/health` 반복 호출에 실패 없음"으로 실측한다.
+- 서버는 최소 인스턴스 1과 CPU 항상 할당이어야 작업 큐 작업자와 WebSocket이 요청이 없을 때도 돈다. 워크플로가 `--min-instances 1 --no-cpu-throttling`을 건다.
+
+## 9. 남은 단계 (대기: 소유자 준비)
+
+Task 8의 Step 0과 Step 3~5는 소유자가 2장을 마친 뒤에 한다. 그 전에는 할 수 없다. 명령마다 소유자 확인을 받는다. 이 이미지는 지금까지 로컬에서도 CI에서도 한 번도 빌드되지 않았다(CI에 `image` 작업이 들어갔고 첫 실행은 push 뒤다).
+
+- **Step 0. 소유자 준비 확인**: 2장 전체, 호스팅·Redis 결정(소유자 결정 7), 도메인, GitHub 환경과 비밀값.
+- **Step 3. 스테이징 배포** (소유자 확인 후): `main`에 push해 CI가 초록이 된 뒤 자동으로 돈다(`Deploy`에는 손으로 켜는 방법이 없다. 먼저 CI가 성공해야 한다). 통과 기준: 모든 단계 초록, 두 번의 smoke 통과(`GET /me`는 `SMOKE_*`를 채운 뒤).
+- **Step 4. 종료 확인**: 배포로 판이 바뀌는 동안 다른 터미널에서 `/health`를 반복 호출(예: 0.2초 간격으로 `curl -s -o /dev/null -w '%{http_code}\n' <주소>/health`)해 실패(0, 5xx)가 없는지. 스테이징 WebSocket 연결을 연 채로 새 판을 배포해, 연결이 끊긴 뒤 앱이 다시 연결하는지.
+- **Step 5. 요청 IP 확인(Review Focus 1)**: 스테이징 보안 로그의 `ip`가 요청한 기기의 공인 IP인지 본다. 프록시 주소로 보이면 `TRUST_PROXY_HOPS`를 고쳐 다시 배포한다. 결과와 최종 값을 8장에 적는다.
+
+| 날짜 | 환경 | 단계 | 결과 |
+|---|---|---|---|
+| (대기) | 스테이징 | Step 3 배포, smoke | 소유자 준비 대기 |
+| (대기) | 스테이징 | Step 4 종료 확인 | 소유자 준비 대기 |
+| (대기) | 스테이징 | Step 5 요청 IP | 소유자 준비 대기 |
+| (대기) | 운영 | 첫 태그 배포 | 소유자 준비 대기 |
+
+## 10. 확인 필요 모음
+
+1. 첫 CI의 `image` 작업 결과(로컬에서 이미지를 빌드하지 않았다). 특히 빌드 단계에서 개발 의존성을 지운 뒤에도 Prisma 엔진이 남는지(`check-image.sh`의 `prisma --version` 확인이 네트워크 없이 통과하는지), `npm install --global yarn@1.22.22`가 되는지.
+2. Cloud Run의 `X-Forwarded-For` 구성(`TRUST_PROXY_HOPS`의 시작 값 1 또는 2). 스테이징 Step 5에서 실측.
+3. 요청 시간 제한 3600초의 허용 여부(문서 모순), 앱의 WebSocket 전송 방식과 세션 유지 필요 여부.
+4. Cloud Run 종료 유예 시간(기본값을 문서에서 읽지 못함).
+5. 관리형 Redis 상품의 TLS 서버 인증서(자체 CA 여부), 지속성(AOF/RDB), `noeviction` 지원, Cloud Run에서의 사설 연결 방법.
+6. Supabase 테스트 번호로 토큰을 받는 REST 호출(`POST /auth/v1/otp`, `POST /auth/v1/verify`의 본문 모양)과 `GET /me`가 처음 로그인한 사용자에 200을 주는지. `smoke.ts`의 두 호출(`otp`로 번호 요청 → `verify`에 `type: sms`, 번호, 고정 인증번호)은 `docs/integrations/supabase-auth.md`의 흐름(`signInWithOtp` → `verifyOTP`)을 REST로 옮긴 것이고, 경로와 본문 이름은 Supabase REST 문서로 따로 확인하지 못했다. 로컬 가짜 서버로만 시험했고 실제 Supabase에는 부른 적이 없다. 스테이징에서 처음 돌릴 때 확인하고 틀리면 고친다.
+7. 소유자가 고를 것: 프로젝트를 환경별로 나눌지, WIF 풀 구성, 도메인 연결 방식, `SMOKE_TEST_*`를 운영에 넣을지.
+8. 운영 명령을 일회성 작업으로 돌릴 때 쉼표가 있는 인자의 gcloud 이스케이프.
+9. CI의 `supply-chain` 작업이 지금 높음 취약점 때문에 실패한다(`docs/launch/ci.md` 6장). 스테이징 배포는 `main`의 CI가 성공해야 시작하므로, 그 의존성을 올리기 전에는 스테이징 자동 배포가 시작하지 않는다.
