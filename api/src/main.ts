@@ -34,7 +34,7 @@ async function bootstrap() {
   assertWorkerOnInProduction(env);
   // 납품 확인이 꺼진 채 시작하면 확인 없이 진행되는 옛 동작이라 시작 때 한 줄 남긴다(막지는 않는다: 문제가 생겼을 때 되돌리는 길이다).
   for (const warning of deliveryStartupWarnings(env)) console.warn(warning);
-  // 오류 추적이 꺼진 운영도 막지 않는다(스테이징이 DSN 없이 먼저 떠야 한다). 대신 시작 때 한 줄 남긴다. DSN 값은 싣지 않는다.
+  // 운영(DEPLOY_ENV=production)은 DSN이 없으면 loadEnv가 이미 거부했다. 여기는 DSN 없이 뜨는 스테이징에 시작 때 한 줄 남기는 경고다. DSN 값은 싣지 않는다.
   for (const warning of errorReporterStartupWarnings(env))
     console.warn(warning);
   // 오류 추적 SDK는 앱을 만들기 전에 시작한다. 시작 중에 나는 오류와 처리되지 않은 예외도 잡히게 하려는 것이다.

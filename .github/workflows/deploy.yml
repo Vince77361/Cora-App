@@ -202,10 +202,16 @@ jobs:
       # 항상 켜 둔 인스턴스 1대, CPU 항상 할당(작업 큐 작업자와 WebSocket이 요청 밖에서도 돌아야 한다).
       # 요청 시간 제한 3600초는 Cloud Run 최대치다(WebSocket 연결이 그 시간까지 이어진다. 넘으면 끊기고 앱이 다시 연결한다).
       # 세션 유지는 Socket.IO 긴 폴링 연결이 한 인스턴스에 머물게 하는 보조 수단이다.
+      #
+      # DEPLOY_ENV는 서비스에 손으로 적어 둔 값을 믿지 않고 여기서 덮어쓴다. 값은 위 `environment`를 고르는 식과 같은 식(github.event_name)에서 나온다:
+      # 태그 push = 운영 승인 환경 = production. 바꿀 수 있는 변수(vars.*)에서 읽지 않는다. 스테이징 설정 파일을 운영 서비스에 잘못 복사해도
+      # 첫 배포에서 DEPLOY_ENV=production으로 덮이고, 운영은 ALLOW_FAKE_ADAPTERS도 지워(둘을 한 명령에 같이 쓸 수 있고 지우기가 먼저 적용된다)
+      # 남아 있던 가짜 허용 때문에 새 판이 시작을 거부해 트래픽을 받기 전에 실패한다.
       - name: Deploy the new revision without traffic
         id: deploy
         env:
           IMAGE_REF: ${{ steps.image.outputs.ref }}
+          DEPLOY_ENV_VALUE: ${{ github.event_name == 'push' && 'production' || 'staging' }}
         run: |
           suffix="${COMMIT_SHA:0:7}-r${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           args=(
@@ -217,7 +223,11 @@ jobs:
             --min-instances 1 --no-cpu-throttling
             --timeout 3600 --session-affinity
             --no-traffic --tag cand
+            --update-env-vars "DEPLOY_ENV=${DEPLOY_ENV_VALUE}"
           )
+          if [ "$DEPLOY_ENV_VALUE" = production ]; then
+            args+=(--remove-env-vars ALLOW_FAKE_ADAPTERS)
+          fi
           gcloud "${args[@]}"
           echo "revision=${CLOUD_RUN_SERVICE}-${suffix}" >> "$GITHUB_OUTPUT"
           gcloud run services describe "$CLOUD_RUN_SERVICE" \

@@ -517,7 +517,14 @@ export function loadEnv(rawInput: Record<string, unknown>): Env {
     lines.push('FAKE_CLOCK_OFFSET_DAYS: 운영에서는 0이어야 해요.');
   }
   // 가짜 연동 허용 목록은 스테이징에서만 받는다. 운영에서는 값이 있기만 해도 거부한다(운영 설정에 실수로 남은 허용이 가짜 결제를 켜지 않게).
-  if (env.ALLOW_FAKE_ADAPTERS.length > 0 && env.DEPLOY_ENV !== 'staging') {
+  // 파싱한 목록이 아니라 받은 값 그대로 본다: 쉼표·공백뿐인 값(" , ")도 운영 설정에 남은 흔적이라 "값이 있기만 해도" 거부한다.
+  // 빈 문자열은 위에서 이미 "없음"으로 지웠다.
+  const allowGiven =
+    raw.ALLOW_FAKE_ADAPTERS !== undefined && raw.ALLOW_FAKE_ADAPTERS !== null;
+  if (
+    (allowGiven || env.ALLOW_FAKE_ADAPTERS.length > 0) &&
+    env.DEPLOY_ENV !== 'staging'
+  ) {
     lines.push(
       env.DEPLOY_ENV === 'production'
         ? 'ALLOW_FAKE_ADAPTERS: DEPLOY_ENV=production에서는 비어 있어야 해요.'

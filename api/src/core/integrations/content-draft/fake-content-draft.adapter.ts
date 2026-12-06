@@ -40,7 +40,7 @@ const SAMPLES: Record<ContentDraftKind, DraftContent> = {
   },
 };
 
-// 실제 AI 초안(9번 계획) 전까지 쓰는 가짜 구현. 입력과 무관하게 견본 문안을 돌려준다.
+// 견본 구현. AI 제작 폐기(2026-12-03)로 실제 구현이 없어 운영·스테이징·개발 어디서나 이것을 쓴다. 입력과 무관하게 견본 문안을 돌려준다.
 // version이 홀수면 장면 2와 3의 순서를 바꿔, "다시 만들기"가 다른 결과를 주는 것처럼 보이게 한다.
 export class FakeContentDraftAdapter extends ContentDraftPort {
   generate(

@@ -878,7 +878,14 @@ describe('loadEnv deploy environment', () => {
   });
 
   it('refuses to start in production when ALLOW_FAKE_ADAPTERS is set', () => {
-    for (const value of ['PAYMENT_ADAPTER', ' , ,PAYMENT_ADAPTER']) {
+    // 쉼표·공백뿐인 값도 "값이 있는" 것이다(파싱하면 빈 목록이어도 운영에는 이 변수가 아예 없어야 한다).
+    for (const value of [
+      'PAYMENT_ADAPTER',
+      ' , ,PAYMENT_ADAPTER',
+      ' , ',
+      ',',
+      ' ',
+    ]) {
       expect(() =>
         loadEnv({
           ...productionBase,

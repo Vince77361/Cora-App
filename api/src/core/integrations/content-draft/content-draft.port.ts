@@ -17,7 +17,7 @@ export class ContentDraftUnavailableError extends Error {
   }
 }
 
-// AI 초안 생성 포트. 구현체는 IntegrationsModule이 CONTENT_DRAFT_ADAPTER 값으로 고른다.
+// AI 초안 생성 포트. AI 제작 폐기(2026-12-03)로 어댑터 키가 없고, IntegrationsModule이 어디서나 견본 구현(FakeContentDraftAdapter)을 연결한다.
 // version은 "다시 만들기" 횟수다. 같은 입력이라도 version이 다르면 다른 초안을 돌려줘야 한다.
 export abstract class ContentDraftPort {
   abstract generate(

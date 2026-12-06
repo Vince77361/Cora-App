@@ -43,7 +43,7 @@
    - `--image`의 `hello`는 Cloud Run의 공개 견본 이미지(자리 표시용)다. 서비스가 일단 존재하고 환경변수·비밀값·접속 허용이 붙게 하려는 것이다. **첫 워크플로가 진짜 이미지를 트래픽 0으로 올려 확인한 뒤 옮긴다.** 그 첫 배포가 실패하면 이 견본 판으로 되돌아간다(견본 판은 서버가 아니라서 앱은 못 쓰지만 서비스는 그대로 있다). 견본 이미지 주소는 Cloud Run 공식 문서의 예시(요청 시간 제한 문서의 Terraform 예)에서 가져왔고, 이 서비스 생성 명령 자체는 아직 한 번도 실행해 보지 않았다. **[확인 필요]**
    - Redis가 사설 주소면 Cloud Run의 VPC 연결 옵션을 이 명령에 더한다(2.2 [확인 필요]).
    - 외부 접속 허용(`--allow-unauthenticated`): 앱이 로그인 전에 `/config`를 읽는다. 워크플로는 IAM 정책을 건드리지 않는다.
-   - 이후 배포(워크플로)는 이미지·최소 인스턴스·CPU·요청 시간 제한·서비스 계정만 바꾸고 나머지 설정(환경변수·비밀값)은 이전 판에서 이어진다(`gcloud run deploy`의 기본 동작).
+   - 이후 배포(워크플로)는 이미지·최소 인스턴스·CPU·요청 시간 제한·서비스 계정, 그리고 **`DEPLOY_ENV`**를 바꾸고 나머지 설정(환경변수·비밀값)은 이전 판에서 이어진다(`gcloud run deploy`의 기본 동작). **워크플로가 `DEPLOY_ENV`를 덮어쓴다:** 값은 GitHub 환경을 고르는 식과 같은 식(`github.event_name`)에서 나온다(태그 push면 `production`, 아니면 `staging`. `vars.*`처럼 바꿀 수 있는 변수에서 읽지 않는다). 운영 배포는 `--update-env-vars DEPLOY_ENV=production`과 `--remove-env-vars ALLOW_FAKE_ADAPTERS`를 함께 넣어(gcloud 문서: 두 플래그는 같이 쓸 수 있고 지우기가 먼저 적용된다) 서비스에 남아 있던 가짜 허용을 지우고, 스테이징 배포는 `--update-env-vars DEPLOY_ENV=staging`만 넣는다. 그래서 스테이징 설정 파일을 운영 서비스에 잘못 복사해도 첫 운영 배포에서 `DEPLOY_ENV=production`이 되고 가짜 허용이 사라져, 가짜 어댑터가 남아 있으면 새 판이 시작을 거부해 트래픽을 받기 전에 실패한다. env 파일에는 그래도 `DEPLOY_ENV`를 적어 둔다(첫 생성 때 서버가 뜨려면 필요하다). **[확인 필요]** 지울 변수가 서비스에 없을 때 `--remove-env-vars`가 오류 없이 지나가는지는 첫 운영 배포에서 확인한다.
    - 마이그레이션 일회성 작업은 워크플로가 만든다(없으면 생성, 있으면 갱신). 서비스는 그렇지 않다.
 5. 서비스 계정 둘:
    - 실행용(`CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT`): 서비스와 마이그레이션 작업이 쓰는 계정. Secret Manager의 해당 비밀값에 대한 `Secret Manager Secret Accessor`만 준다.
@@ -76,8 +76,8 @@
 | `NAVER_SEARCH_CLIENT_ID`, `NAVER_SEARCH_CLIENT_SECRET` | 비밀 | 장소 검색이 real일 때 |
 | `RESEND_API_KEY` | 비밀 | `OPERATOR_ALERT_ADAPTER=real`일 때(운영자 알림 메일, `docs/integrations/resend.md`) |
 | `OPERATOR_ALERT_FROM` | 일반 | 같음. 인증된 도메인의 보내는 주소 |
-| `DEPLOY_ENV` | 일반 | **스테이징이면 `staging`, 운영이면 `production`(둘 중 하나, 필수).** 둘 다 `NODE_ENV=production`이라서 이 값으로 가른다. `NODE_ENV=production`인데 비었거나 다른 값이면 서버가 시작을 거부한다(어느 환경인지 모르는 채 뜨지 않게). 개발·시험은 필요 없다. 가짜 연동 허용·`SENTRY_DSN` 필수 여부·Sentry의 `environment` 태그가 모두 이 값 하나로 정해진다 |
-| `ALLOW_FAKE_ADAPTERS` | 일반 | **스테이징 전용.** 가짜(`fake`)로 뜨게 허용할 어댑터 키 이름을 쉼표로 적는다(예: `PAYMENT_ADAPTER,PAYOUT_ADAPTER`). 목록에 있는 키만 `fake`가 허용되고, 목록 밖의 `fake`는 그대로 시작을 거부한다. 어댑터 키가 아닌 이름(오타 포함)이면 시작을 거부한다. **`DEPLOY_ENV=production`이면 값이 있기만 해도 시작을 거부한다**(운영 설정에는 이 변수를 아예 만들지 않는다). 스테이징은 시작 때 허용된 키 이름을 한 줄 경고로 남긴다 |
+| `DEPLOY_ENV` | 일반 | **스테이징이면 `staging`, 운영이면 `production`(둘 중 하나, 필수). 배포 워크플로가 매 배포마다 덮어쓴다(2.1 4번).** 둘 다 `NODE_ENV=production`이라서 이 값으로 가른다. `NODE_ENV=production`인데 비었거나 다른 값이면 서버가 시작을 거부한다(어느 환경인지 모르는 채 뜨지 않게). 개발·시험은 필요 없다. 가짜 연동 허용·`SENTRY_DSN` 필수 여부·Sentry의 `environment` 태그가 모두 이 값 하나로 정해진다 |
+| `ALLOW_FAKE_ADAPTERS` | 일반 | **스테이징 전용.** 가짜(`fake`)로 뜨게 허용할 어댑터 키 이름을 쉼표로 적는다(예: `PAYMENT_ADAPTER,PAYOUT_ADAPTER`). 목록에 있는 키만 `fake`가 허용되고, 목록 밖의 `fake`는 그대로 시작을 거부한다. 어댑터 키가 아닌 이름(오타 포함)이면 시작을 거부한다. **`DEPLOY_ENV=production`이면 값이 있기만 해도 시작을 거부한다**(쉼표·공백뿐인 값도 거부. 운영 설정에는 이 변수를 아예 만들지 않고, 운영 배포는 워크플로가 이 변수를 지운다). 스테이징은 시작 때 허용된 키 이름을 한 줄 경고로 남긴다 |
 | `SENTRY_DSN` | 비밀 | 오류 추적(Sentry) 서버용 DSN. **`DEPLOY_ENV=production`이면 필수:** 비었거나 모양이 틀리면 시작을 거부하고, 모양은 맞는데 Sentry를 시작하지 못해도(SDK 오류) 거부한다. **`DEPLOY_ENV=staging`이면 비어도 시작하고 시작 때 경고만 남긴다.** 값을 적었는데 모양이 틀리면 스테이징도 거부한다. 앱은 별도 DSN을 릴리스 빌드의 `--dart-define=SENTRY_DSN`으로 준다. 데이터 지역은 `docs/launch/backup-restore.md` 3.2 |
 | `NODE_ENV` | 일반 | **스테이징도 `production`.** `/docs`가 없어야 smoke가 통과하고, 가짜 연동을 거부하는 검사(`assertNoFakesInProduction`)도 같은 값에 달려 있다. 스테이징과 운영의 차이는 `DEPLOY_ENV`다. 스테이징은 연동 업체의 테스트 환경에 붙는다 |
 | `*_ADAPTER` | 일반 | 운영은 모두 `real`(fake면 시작 거부). 스테이징도 `real`이 기본이지만 `real` 구현이 아직 없는 키(아래)는 `fake`로 두고 `ALLOW_FAKE_ADAPTERS`에 적는다. `CONTENT_DRAFT_ADAPTER`는 없어졌다(아래) |
@@ -253,10 +253,10 @@ curl -sI -H "Authorization: Bearer $token" \
 
 ## 9. 남은 단계 (대기: 소유자 준비)
 
-Task 8의 Step 0과 Step 3~5는 소유자가 2장을 마친 뒤에 한다. 그 전에는 할 수 없다. 스테이징은 2.3 "결정됨(소유자 12/6, R26)"의 `DEPLOY_ENV=staging`과 `ALLOW_FAKE_ADAPTERS`를 환경변수 파일에 넣어야 뜬다. 운영은 `real` 구현이 없는 키가 있어 아직 뜰 수 없다. 명령마다 소유자 확인을 받는다. 이 이미지는 지금까지 로컬에서도 CI에서도 한 번도 빌드되지 않았다(CI에 `image` 작업이 들어갔고 첫 실행은 push 뒤다).
+Task 8의 Step 0과 Step 3~5는 소유자가 2장을 마친 뒤에 한다. 그 전에는 할 수 없다. 스테이징은 2.3 "결정됨(소유자 12/6, R26)"의 `ALLOW_FAKE_ADAPTERS`를 환경변수 파일에 넣어야 뜬다(`DEPLOY_ENV`는 워크플로가 배포마다 정한다). 운영은 `real` 구현이 없는 키가 있어 아직 뜰 수 없다. 명령마다 소유자 확인을 받는다. 이 이미지는 지금까지 로컬에서도 CI에서도 한 번도 빌드되지 않았다(CI에 `image` 작업이 들어갔고 첫 실행은 push 뒤다).
 
 - **Step 0. 소유자 준비 확인**: 2장 전체, 호스팅·Redis 결정(소유자 결정 7), 도메인, GitHub 환경과 비밀값.
-- **Step 3. 스테이징 배포** (소유자 확인 후). 스테이징 환경변수 파일에 `DEPLOY_ENV=staging`과 `ALLOW_FAKE_ADAPTERS=<2.3에서 fake로 둘 키>`가 있어야 서버가 뜬다(2.3 "결정됨(소유자 12/6, R26)"). 먼저 소유자가 2.1 4번의 `gcloud run deploy`로 스테이징 서비스를 한 번 만든다. 그다음 `main`에 push해 CI가 초록이 된 뒤 자동으로 돈다(`Deploy`에는 손으로 켜는 방법이 없다. 먼저 CI가 성공해야 한다). 통과 기준: 모든 단계 초록, 두 번의 smoke 통과(`GET /me`는 `SMOKE_*`를 채운 뒤).
+- **Step 3. 스테이징 배포** (소유자 확인 후). 스테이징 환경변수 파일에 `ALLOW_FAKE_ADAPTERS=<2.3에서 fake로 둘 키>`가 있어야 서버가 뜬다(2.3 "결정됨(소유자 12/6, R26)"). `DEPLOY_ENV`는 워크플로가 배포 때 덮어쓴다(운영은 `production`으로 정하고 `ALLOW_FAKE_ADAPTERS`를 지운다). 먼저 소유자가 2.1 4번의 `gcloud run deploy`로 스테이징 서비스를 한 번 만든다. 그다음 `main`에 push해 CI가 초록이 된 뒤 자동으로 돈다(`Deploy`에는 손으로 켜는 방법이 없다. 먼저 CI가 성공해야 한다). 통과 기준: 모든 단계 초록, 두 번의 smoke 통과(`GET /me`는 `SMOKE_*`를 채운 뒤).
 - **Step 4. 종료 확인**: 배포로 판이 바뀌는 동안 다른 터미널에서 `/health`를 반복 호출(예: 0.2초 간격으로 `curl -s -o /dev/null -w '%{http_code}\n' <주소>/health`)해 실패(0, 5xx)가 없는지. 스테이징 WebSocket 연결을 연 채로 새 판을 배포해, 연결이 끊긴 뒤 앱이 다시 연결하는지.
 - **Step 5. 요청 IP 확인(Review Focus 1)**: 스테이징 보안 로그의 `ip`가 요청한 기기의 공인 IP인지 본다. 프록시 주소로 보이면 `TRUST_PROXY_HOPS`를 고쳐 다시 배포한다. 결과와 최종 값을 8장에 적는다.
 
