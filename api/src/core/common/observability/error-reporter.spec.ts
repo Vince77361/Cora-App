@@ -163,6 +163,27 @@ describe('scrubEvent', () => {
     expect(serialized).toContain('send');
   });
 
+  it('masks long opaque path segments in request.url and transaction but keeps UUIDs', () => {
+    // 기기 푸시 토큰이 DELETE /devices/:token의 경로에 실려 나가는 경우.
+    const token = 'dXNlci1kZXZpY2U6QVBBOTFi'.repeat(7);
+    expect(token.length).toBeGreaterThan(150);
+    const uuid = '3f2b8c1e-5d4a-4e6b-9a7c-1b2d3e4f5a6b';
+    const out = scrubEvent({
+      request: { url: `https://api.example.com/devices/${token}?x=1` },
+      transaction: `DELETE /devices/${token}`,
+    });
+    expect(out.request?.url).toBe('https://api.example.com/devices/[id]');
+    expect(out.transaction).toBe('DELETE /devices/[id]');
+    expect(JSON.stringify(out)).not.toContain(token.slice(0, 40));
+
+    const kept = scrubEvent({
+      request: { url: `https://api.example.com/offers/${uuid}` },
+      transaction: `GET /offers/${uuid}`,
+    });
+    expect(kept.request?.url).toContain(uuid);
+    expect(kept.transaction).toContain(uuid);
+  });
+
   it('drops the query string even when it is an object', () => {
     const out = scrubEvent({
       request: { query_string: { phone: '1' } as unknown as string },

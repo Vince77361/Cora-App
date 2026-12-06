@@ -68,6 +68,13 @@ function messageOf(exception: HttpException): string {
   return exception.message;
 }
 
+function routeTemplate(req: Request): string | undefined {
+  const route: unknown = (req as { route?: unknown }).route;
+  if (typeof route !== 'object' || route === null) return undefined;
+  const path = (route as { path?: unknown }).path;
+  return typeof path === 'string' ? path : undefined;
+}
+
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
@@ -162,8 +169,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       this.reporter.report(error, {
         requestId: currentRequestId(),
         method: req.method,
-        // 쿼리 문자열에는 값이 실릴 수 있어 경로만 쓴다.
-        path: req.path,
+        // 쿼리 문자열에는 값이 실릴 수 있어 경로만 쓰고, 경로에 토큰이 실릴 수 있어(DELETE /devices/:token)
+        // 가능하면 실제 경로 대신 경로 틀(/devices/:token)을 쓴다.
+        path: routeTemplate(req) ?? req.path,
         status,
         userId: req.user?.userId,
       });

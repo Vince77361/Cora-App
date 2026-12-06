@@ -76,6 +76,8 @@
 | `NAVER_SEARCH_CLIENT_ID`, `NAVER_SEARCH_CLIENT_SECRET` | 비밀 | 장소 검색이 real일 때 |
 | `RESEND_API_KEY` | 비밀 | `OPERATOR_ALERT_ADAPTER=real`일 때(운영자 알림 메일, `docs/integrations/resend.md`) |
 | `OPERATOR_ALERT_FROM` | 일반 | 같음. 인증된 도메인의 보내는 주소 |
+| `SENTRY_DSN` | 비밀 | 오류 추적(Sentry) 서버용 DSN. 비어도 서버는 시작하지만 오류가 어디에도 모이지 않는다(시작 때 경고). 모양이 틀리면 시작을 거부한다. 앱은 별도 DSN을 릴리스 빌드의 `--dart-define=SENTRY_DSN`으로 준다. 데이터 지역은 `docs/launch/backup-restore.md` 3.2 |
+| `SENTRY_ENVIRONMENT` | 일반 | Sentry에서 환경을 가르는 이름(`staging`, `production`). 스테이징도 `NODE_ENV=production`이라 따로 적는다. 비우면 `NODE_ENV` 값을 쓴다 |
 | `NODE_ENV` | 일반 | **스테이징도 `production`.** `/docs`가 없어야 smoke가 통과하고, 가짜 연동을 거부하는 검사(`assertNoFakesInProduction`)도 같은 값에 달려 있다. 그래서 스테이징은 연동 업체의 테스트 환경에 붙는다 |
 | `*_ADAPTER` | 일반 | 운영·스테이징은 `real`. fake면 서버가 시작을 거부한다. **그런데 지금은 `real`도 안 된다: 아래 "스테이징은 지금 뜰 수 없다"** |
 | `TRUST_PROXY_HOPS` | 일반 | 8장 |

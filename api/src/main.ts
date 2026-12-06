@@ -5,7 +5,9 @@ import { setupApp } from './app.setup';
 import {
   createErrorReporter,
   errorReporterStartupWarnings,
+  type ErrorReporter,
 } from './core/common/observability/error-reporter';
+import { exitOnStartupFailure } from './core/common/observability/startup-failure';
 import { loadEnv } from './core/config/env';
 import { assertNoFakesInProduction } from './core/integrations/assert-no-fakes';
 import { assertWorkerOnInProduction } from './core/jobs/assert-worker';
@@ -13,6 +15,9 @@ import { deliveryStartupWarnings } from './money/settlements/delivery-startup';
 import { RedisIoAdapter } from './core/realtime/redis-io.adapter';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
+
+// 시작 실패 때 보고하려면 보고기가 필요한데 bootstrap 안에서 만들어서 밖으로 꺼내 둔다.
+let startupReporter: ErrorReporter | undefined;
 
 async function bootstrap() {
   // Nest가 .env를 읽기 전에 검사해야 하므로 여기서 먼저 올린다. 셸에 이미 있는 값은 덮어쓰지 않는다.
@@ -29,6 +34,7 @@ async function bootstrap() {
     console.warn(warning);
   // 오류 추적 SDK는 앱을 만들기 전에 시작한다. 시작 중에 나는 오류와 처리되지 않은 예외도 잡히게 하려는 것이다.
   const errorReporter = createErrorReporter(env);
+  startupReporter = errorReporter;
   // 결제 통지의 서명은 받은 본문 그대로에 대한 것이라 원본 본문(rawBody)을 함께 보관한다.
   const app = await NestFactory.create(AppModule, { rawBody: true });
   setupApp(app, { env, errorReporter });
@@ -66,4 +72,8 @@ async function bootstrap() {
   }
   await app.listen(process.env.PORT ?? 3000);
 }
-void bootstrap();
+// 시작 실패는 원인을 남기고 종료 코드 1로 끝낸다. 오류 추적 SDK가 켜진 서버에서는 처리되지 않은 거부가 자동으로 종료되지
+// 않을 수 있어(포트도 없이 살아 남음) 여기서 직접 끝낸다.
+bootstrap().catch((error: unknown) =>
+  exitOnStartupFailure(error, startupReporter),
+);

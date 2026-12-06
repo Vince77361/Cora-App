@@ -2,7 +2,7 @@
 // 나머지는 SentryLike·SentrySdk 모양만 본다. 그래서 시험은 손으로 쓴 가짜를 넣고 네트워크로는 아무것도 나가지 않는다.
 import { currentRequestId } from '../request-context/request-context';
 import type { ErrorReportContext, ErrorReporter } from './error-reporter';
-import { scrubEvent, type ScrubbableEvent } from './scrub-event';
+import { scrubEvent, scrubPath, type ScrubbableEvent } from './scrub-event';
 
 // SDK의 Scope 중 우리가 쓰는 부분.
 export interface SentryScopeLike {
@@ -19,6 +19,8 @@ export interface SentryLike {
 
 export interface SentrySdk extends SentryLike {
   init(options: SentryInitOptions): void;
+  // 처리되지 않은 Promise 거부 통합의 만들기. strict로 만들어 기본(warn) 통합과 바꿔 끼운다.
+  onUnhandledRejectionIntegration(options: { mode: 'strict' }): IntegrationLike;
 }
 
 interface IntegrationLike {
@@ -32,7 +34,7 @@ export interface SentryInitOptions {
   includeServerName: boolean;
   dataCollection: Record<string, unknown>;
   beforeSend: (event: ScrubbableEvent) => ScrubbableEvent;
-  integrations: <T extends IntegrationLike>(defaults: T[]) => T[];
+  integrations: (defaults: IntegrationLike[]) => IntegrationLike[];
 }
 
 // 디버깅에 필요한 요청 헤더만 허용 목록으로 둔다(scrubEvent의 허용 목록과 같다).
@@ -46,11 +48,14 @@ const ALLOWED_REQUEST_HEADERS = [
 
 // SDK 11부터 sendDefaultPii 대신 dataCollection으로 수집 범위를 정한다. 기본값이 대부분 "모두 수집"이라 전부 꺼 둔다.
 // tracesSampleRate·profile* 옵션은 일부러 적지 않는다: 0으로라도 적으면 성능 추적 장치가 켜지고, 적지 않으면 꺼진 상태다.
-export function buildSentryOptions(env: {
-  NODE_ENV: string;
-  SENTRY_DSN?: string;
-  SENTRY_ENVIRONMENT?: string;
-}): SentryInitOptions {
+export function buildSentryOptions(
+  env: {
+    NODE_ENV: string;
+    SENTRY_DSN?: string;
+    SENTRY_ENVIRONMENT?: string;
+  },
+  sdk: Pick<SentrySdk, 'onUnhandledRejectionIntegration'>,
+): SentryInitOptions {
   return {
     dsn: env.SENTRY_DSN ?? '',
     // 스테이징도 NODE_ENV=production이라 구분이 필요하면 SENTRY_ENVIRONMENT를 쓴다. 환경 구분 방식은 R26 결정을 기다린다.
@@ -74,7 +79,16 @@ export function buildSentryOptions(env: {
     // 이 함수가 Sentry로 나가는 마지막 관문이다. 요청 ID는 보내는 순간의 요청 문맥에서 읽는다.
     beforeSend: (event) => scrubEvent(event, { requestId: currentRequestId() }),
     // 콘솔 출력(Nest 로그)이 이동 경로로 쌓이면 로그 한 줄마다 값이 섞여 들어갈 수 있어 뺀다.
-    integrations: (defaults) => defaults.filter((i) => i.name !== 'Console'),
+    // 처리되지 않은 Promise 거부는 strict로 바꿔 끼운다. SDK 기본(warn)은 Node의 "처리 안 된 거부는 예외로 올려 종료"를 꺼서,
+    // 시작에 실패한 서버(Redis 연결, 포트 사용 중)가 포트도 없이 살아 남는다. strict는 보고한 뒤 Node 기본처럼 끝낸다.
+    integrations: (defaults) =>
+      defaults
+        .filter((i) => i.name !== 'Console')
+        .map((i) =>
+          i.name === 'OnUnhandledRejection'
+            ? sdk.onUnhandledRejectionIntegration({ mode: 'strict' })
+            : i,
+        ),
   };
 }
 
@@ -86,7 +100,8 @@ export class SentryErrorReporter implements ErrorReporter {
       this.sentry.withScope((scope) => {
         if (context.requestId) scope.setTag('requestId', context.requestId);
         if (context.method && context.path) {
-          scope.setTag('route', `${context.method} ${context.path}`);
+          // 경로에 기기 토큰 같은 긴 값이 실릴 수 있어(DELETE /devices/:token) 가린 경로를 쓴다.
+          scope.setTag('route', `${context.method} ${scrubPath(context.path)}`);
         }
         if (context.status !== undefined) {
           scope.setTag('status', String(context.status));
@@ -122,6 +137,8 @@ export function loadSentrySdk(): SentrySdk {
       sdk.withScope((scope) => callback(scope));
     },
     captureException: (error) => sdk.captureException(error),
+    onUnhandledRejectionIntegration: (options) =>
+      sdk.onUnhandledRejectionIntegration(options),
     flush: (timeoutMs) => sdk.flush(timeoutMs),
   };
 }

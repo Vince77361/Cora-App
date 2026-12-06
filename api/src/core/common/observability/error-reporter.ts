@@ -55,7 +55,7 @@ export function createErrorReporter(
   if (!env.SENTRY_DSN) return new NoopErrorReporter();
   try {
     const sdk = (deps.loadSdk ?? loadSentrySdk)();
-    sdk.init(buildSentryOptions(env));
+    sdk.init(buildSentryOptions(env, sdk));
     return new SentryErrorReporter(sdk);
   } catch {
     console.warn(

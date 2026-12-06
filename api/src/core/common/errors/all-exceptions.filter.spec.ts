@@ -34,11 +34,14 @@ class FakeResponse {
   }
 }
 
-function hostOf(res: FakeResponse): ArgumentsHost {
+function hostOf(
+  res: FakeResponse,
+  req: Record<string, unknown> = { method: 'GET', path: '/x' },
+): ArgumentsHost {
   return {
     switchToHttp: () => ({
       getResponse: () => res,
-      getRequest: () => ({ method: 'GET', path: '/x' }),
+      getRequest: () => req,
     }),
   } as unknown as ArgumentsHost;
 }
@@ -277,6 +280,30 @@ describe('AllExceptionsFilter', () => {
         method: 'GET',
         path: '/x',
       });
+    });
+
+    it('reports the route template instead of a path that may carry a device token', () => {
+      const reporter = new FakeErrorReporter();
+      const token = 'a'.repeat(150);
+      new AllExceptionsFilter(reporter).catch(
+        new Error('boom'),
+        hostOf(new FakeResponse(), {
+          method: 'DELETE',
+          path: `/devices/${token}`,
+          route: { path: '/devices/:token' },
+        }),
+      );
+      expect(reporter.reports[0].context.path).toBe('/devices/:token');
+      expect(JSON.stringify(reporter.reports)).not.toContain(token);
+    });
+
+    it('falls back to the plain path when there is no matched route', () => {
+      const reporter = new FakeErrorReporter();
+      new AllExceptionsFilter(reporter).catch(
+        new Error('boom'),
+        hostOf(new FakeResponse(), { method: 'GET', path: '/nowhere' }),
+      );
+      expect(reporter.reports[0].context.path).toBe('/nowhere');
     });
 
     it('still answers with the fixed 500 when the reporter throws', () => {

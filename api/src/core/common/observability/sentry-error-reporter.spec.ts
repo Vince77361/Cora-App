@@ -18,8 +18,16 @@ class FakeSentry implements SentrySdk {
     user: { id: string } | null | undefined;
   }> = [];
   flushed: number[] = [];
+  strictRejection = { name: 'OnUnhandledRejection', mode: 'strict' };
   initThrows = false;
   captureThrows = false;
+
+  onUnhandledRejectionIntegration(options: { mode: 'strict' }): {
+    name: string;
+    mode: string;
+  } {
+    return { ...this.strictRejection, mode: options.mode };
+  }
 
   init(options: SentryInitOptions): void {
     if (this.initThrows) throw new Error('bad dsn');
@@ -61,17 +69,22 @@ class FakeSentry implements SentrySdk {
 const DSN = 'https://publickey@o1.ingest.sentry.io/4500';
 
 describe('buildSentryOptions', () => {
-  const options = buildSentryOptions({
-    NODE_ENV: 'production',
-    SENTRY_DSN: DSN,
-    SENTRY_ENVIRONMENT: 'staging',
-  });
+  const options = buildSentryOptions(
+    {
+      NODE_ENV: 'production',
+      SENTRY_DSN: DSN,
+      SENTRY_ENVIRONMENT: 'staging',
+    },
+    new FakeSentry(),
+  );
 
   it('uses SENTRY_ENVIRONMENT as the Sentry environment and falls back to NODE_ENV', () => {
     expect(options.environment).toBe('staging');
     expect(
-      buildSentryOptions({ NODE_ENV: 'production', SENTRY_DSN: DSN })
-        .environment,
+      buildSentryOptions(
+        { NODE_ENV: 'production', SENTRY_DSN: DSN },
+        new FakeSentry(),
+      ).environment,
     ).toBe('production');
   });
 
@@ -131,9 +144,33 @@ describe('buildSentryOptions', () => {
       'OnUncaughtException',
     ]);
   });
+
+  it('swaps the default unhandled-rejection integration for the strict one so Node still exits', () => {
+    // 기본(warn)은 Node의 "처리 안 된 거부는 종료"를 꺼서, 시작에 실패한 서버가 포트도 없이 살아 남는다.
+    const defaults = [
+      { name: 'Http' },
+      { name: 'OnUnhandledRejection', mode: 'warn' },
+    ];
+    const out = options.integrations(defaults) as Array<{
+      name: string;
+      mode?: string;
+    }>;
+    expect(out.map((i) => i.name)).toEqual(['Http', 'OnUnhandledRejection']);
+    expect(out[1].mode).toBe('strict');
+  });
 });
 
 describe('SentryErrorReporter', () => {
+  it('tags the route with opaque path segments masked', () => {
+    const sentry = new FakeSentry();
+    const token = 'f'.repeat(150);
+    new SentryErrorReporter(sentry).report(new Error('x'), {
+      method: 'DELETE',
+      path: `/devices/${token}`,
+    });
+    expect(sentry.captured[0].tags.route).toBe('DELETE /devices/[id]');
+  });
+
   it('captures the error with the request id, route and status as tags and only the user id', () => {
     const sentry = new FakeSentry();
     const error = new Error('boom');

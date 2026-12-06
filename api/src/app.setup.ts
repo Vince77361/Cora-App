@@ -15,7 +15,7 @@ import { AppError } from './core/common/errors/app-error';
 import { AllExceptionsFilter } from './core/common/errors/all-exceptions.filter';
 import { securityLog } from './core/common/logging/security-log';
 import {
-  createErrorReporter,
+  NoopErrorReporter,
   type ErrorReporter,
 } from './core/common/observability/error-reporter';
 import { requestIdMiddleware } from './core/common/request-context/request-id.middleware';
@@ -183,9 +183,10 @@ export function setupApp(
         ),
     }),
   );
-  // 오류 보고기는 main.ts가 SDK를 일찍 시작하려고 미리 만들어 넘긴다. 주지 않으면(시험) 여기서 만든다(DSN이 없으면 아무것도 안 한다).
+  // 오류 보고기는 main.ts가 SDK를 일찍 시작하려고 미리 만들어 넘긴다. 주지 않으면(시험) 아무것도 안 하는 구현이다:
+  // SDK는 main.ts에서만 시작해, 시험 앱이 .env의 DSN으로 진짜 SDK를 켜지 않게 한다.
   app.useGlobalFilters(
-    new AllExceptionsFilter(opts.errorReporter ?? createErrorReporter(env)),
+    new AllExceptionsFilter(opts.errorReporter ?? new NoopErrorReporter()),
   );
 
   // helmet 뒤에 붙여 관리자 화면도 기본 CSP(인라인 스크립트 금지)를 그대로 받는다.

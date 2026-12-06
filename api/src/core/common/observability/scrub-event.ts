@@ -15,6 +15,7 @@ export interface ScrubbableEvent {
   };
   user?: Record<string, unknown>;
   server_name?: string;
+  transaction?: string;
   extra?: unknown;
   contexts?: Record<string, unknown>;
   logentry?: { message?: string; params?: unknown; [key: string]: unknown };
@@ -65,6 +66,20 @@ function scrubText(text: string): string {
     .replace(PHONE, '[phone]');
 }
 
+// 경로 조각이 이보다 길면 값(기기 푸시 토큰 등)으로 보고 가린다. UUID(36자)와 보통의 경로 이름은 그대로 둔다.
+// 40자 이하의 불투명한 값은 이 규칙으로는 못 잡는다(경로에 비밀 값을 싣지 않는 것이 먼저다).
+const MAX_PATH_SEGMENT = 40;
+
+// 경로(또는 `GET /path`, `https://호스트/path` 꼴)에서 긴 불투명 조각을 [id]로 바꾸고 글 가림도 돌린다.
+export function scrubPath(path: string): string {
+  return scrubText(
+    path
+      .split('/')
+      .map((segment) => (segment.length > MAX_PATH_SEGMENT ? '[id]' : segment))
+      .join('/'),
+  );
+}
+
 function stripQuery(url: string): string {
   const cut = url.search(/[?#]/);
   return cut === -1 ? url : url.slice(0, cut);
@@ -83,6 +98,10 @@ export function scrubEvent<T extends ScrubbableEvent>(
   // 서버 이름은 호스트 이름이다. extra는 코드가 임의로 붙이는 자리라 어떤 값이 실릴지 알 수 없어 통째로 지운다
   // (필요해지면 그때 필요한 키만 허용한다).
   delete out.server_name;
+  // 트랜잭션 이름은 `DELETE /devices/<토큰>`처럼 실제 경로로 정해질 수 있다.
+  if (typeof out.transaction === 'string') {
+    out.transaction = scrubPath(stripQuery(out.transaction));
+  }
   delete out.extra;
 
   if (out.contexts) {
@@ -110,7 +129,9 @@ export function scrubEvent<T extends ScrubbableEvent>(
     delete request.data;
     // Sentry가 REMOTE_ADDR 같은 서버 환경 값(클라이언트 IP)을 싣는 자리.
     delete request.env;
-    if (typeof request.url === 'string') request.url = stripQuery(request.url);
+    if (typeof request.url === 'string') {
+      request.url = scrubPath(stripQuery(request.url));
+    }
     if (request.headers) {
       request.headers = Object.fromEntries(
         Object.entries(request.headers).filter(([name]) =>
