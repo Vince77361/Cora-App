@@ -5,7 +5,7 @@
 
 ## 1. 작업표
 
-`push`, `pull_request`, 손으로 켜는 `workflow_dispatch`에서 돈다. 권한은 최상위에서 `contents: read`로 낮췄다.
+`main`으로의 `push`, 모든 `pull_request`, 손으로 켜는 `workflow_dispatch`에서 돈다. 다른 브랜치에 push해도 PR을 열기 전에는 돌지 않는다(같은 커밋이 push와 PR로 두 번 도는 것을 막아, 이미 `53100`이 잦은 원격 개발 DB 부하를 줄이려는 것이다). 권한은 최상위에서 `contents: read`로 낮췄다.
 
 | 작업 | 하는 일 | 쓰는 비밀값 |
 |---|---|---|
@@ -16,6 +16,7 @@
 | `supply-chain` | 서버 운영 의존성 취약점 검사(높음 이상이면 실패), gitleaks 비밀값 검사 | 없음(`GITHUB_TOKEN`은 자동) |
 
 - `yarn lint`는 `--fix`로 파일을 고친다. CI는 고치지 않고 알리기만 하는 `yarn lint:check`를 쓴다(같은 대상 `{src,apps,libs,test,seed,scripts}/**/*.ts`).
+- `api-db`의 비밀값은 job 전체가 아니라 쓰는 단계에만 준다: 스키마 확인과 `yarn test:e2e`에는 `TEST_DIRECT_URL`, `yarn test:db`에는 `TEST_DIRECT_URL`과 `SUPABASE_*`. `yarn install --frozen-lockfile`의 서드파티 `postinstall`(prisma generate 등)이 RLS를 우회하는 `service_role` 키를 볼 수 없게 하려는 것이다. e2e는 `SUPABASE_URL`을 가짜로 덮어쓰고 키를 읽지 않으므로 e2e 단계에는 `SUPABASE_*`를 주지 않는다.
 - `api-db`는 포크에서 온 PR에서는 건너뛴다. 포크 PR에는 GitHub가 비밀값을 주지 않는다.
 - `api-db`에는 `concurrency: cora-ci-db`, `cancel-in-progress: false`가 있다. 두 실행이 같은 스키마의 표를 동시에 비우면 서로의 시험이 깨지고, 실행 도중에 끊으면 `TRUNCATE`를 보낸 세션이 락을 쥔 채 남을 수 있어서다. 새 실행은 앞 실행이 끝나기를 기다린다.
 - `api-db`는 시작할 때 `TEST_DIRECT_URL` 비밀값에 `schema=cora_ci`가 들어 있는지 본다(값은 출력하지 않는다). 실수로 로컬용 `cora_test`를 넣으면 로컬 실행과 서로의 표를 비우므로 거기서 멈춘다.
@@ -48,8 +49,8 @@
 
 ### Step 0. 소유자 준비 확인 (대기)
 
-1. 개발 DB 디스크 여유를 먼저 본다. 개발 DB는 `53100 No space left on device`가 여러 번 났다. CI는 같은 디스크에 마이그레이션과 `TRUNCATE`·`INSERT` 부하를 더한다(push마다 e2e와 db 묶음 전체). 여유가 부족하면 `api-db`를 켜지 않거나 DB를 먼저 키운다.
-2. GitHub Actions 사용 한도(분)를 정한다. 저장소가 공개인지 비공개인지에 따라 무료 한도가 다르다. 5개 작업이 push마다 돈다(`api-db`가 가장 길다). 필요하면 `ci.yml`의 `on.push`를 `branches: [main]`로 좁힌다.
+1. 개발 DB 디스크 여유를 먼저 본다. 개발 DB는 `53100 No space left on device`가 여러 번 났다. CI는 같은 디스크에 마이그레이션과 `TRUNCATE`·`INSERT` 부하를 더한다(`main` push와 PR마다 e2e와 db 묶음 전체). 여유가 부족하면 `api-db`를 켜지 않거나 DB를 먼저 키운다.
+2. GitHub Actions 사용 한도(분)를 정한다. 저장소가 공개인지 비공개인지에 따라 무료 한도가 다르다. 5개 작업이 `main` push와 PR마다 돈다(`api-db`가 가장 길다). `on.push`는 이미 `branches: [main]`로 좁혀 두었다.
 3. 2장의 비밀값 세 개를 넣는다.
 4. **첫 초록 실행에 필요한 push를 허락**한다(Step 2).
 
@@ -60,9 +61,12 @@
 ```bash
 cd api
 export PATH=$HOME/.nvm/versions/node/v26.13.1/bin:$PATH
-TEST_DIRECT_URL="$(node -e "require('dotenv').config({quiet:true});const u=new URL(process.env.TEST_DIRECT_URL);u.searchParams.set('schema','cora_ci');process.stdout.write(u.toString())")" \
-  node scripts/with-test-db.js prisma migrate status
+ci_url="$(node -e "require('dotenv').config({quiet:true});try{const u=new URL(process.env.TEST_DIRECT_URL);u.searchParams.set('schema','cora_ci');process.stdout.write(u.toString())}catch{console.error('TEST_DIRECT_URL이 없거나 올바른 주소가 아니에요.');process.exit(1)}")" \
+  && TEST_DIRECT_URL="$ci_url" node scripts/with-test-db.js prisma migrate status
+unset ci_url
 ```
+
+- 변환이 `try/catch`로 감싸진 이유: 주소가 잘못됐을 때 `new URL()`의 기본 오류는 입력(비밀번호 포함)을 stderr에 찍는다. 이 명령은 고정 문구만 내고 종료 코드 1로 멈추며, `&&` 때문에 뒤의 실행기는 돌지 않는다.
 
 - 통과 기준: `Datasource "db": ... schema "cora_ci"`가 보이고 `Database schema is up to date!`로 끝난다.
 - 같은 셸에서 `yarn test:db`를 한 번 돌려 `cora_ci`로도 시험이 도는지 볼 수도 있다(같은 값을 `TEST_DIRECT_URL`로 넘긴다).

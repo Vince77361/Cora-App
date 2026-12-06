@@ -5,7 +5,9 @@
 name: CI
 
 on:
+  # 같은 커밋이 push와 pull_request로 두 번 도는 것을 막는다. api-db가 이미 53100이 잦은 원격 개발 DB를 쓰기 때문이다.
   push:
+    branches: [main]
   pull_request:
   # gitleaks를 저장소 전체 기록에 한 번 돌릴 때 손으로 켠다(push·PR에서는 그 변경분만 본다).
   workflow_dispatch:
@@ -64,13 +66,10 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
+    # 비밀값은 job 전체가 아니라 쓰는 단계에만 준다. yarn install의 서드파티 postinstall 스크립트가
+    # RLS를 우회하는 service_role 키를 볼 수 없게 하려는 것이다.
     env:
       REDIS_URL: redis://127.0.0.1:6379
-      # 개발 DB의 cora_ci 스키마(세션 풀러 5432). 값은 GitHub 비밀값에서만 온다.
-      TEST_DIRECT_URL: ${{ secrets.TEST_DIRECT_URL }}
-      # storage.db-spec이 개발 Supabase의 drafts 버킷을 실제로 부른다. e2e는 이 값을 가짜로 덮어쓴다.
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,13 +82,26 @@ jobs:
       - run: yarn install --frozen-lockfile
       # 비밀값이 로컬 시험용 cora_test를 가리키면 로컬 실행과 서로의 표를 비운다. 값은 출력하지 않는다.
       - name: Check the test schema is cora_ci
+        env:
+          TEST_DIRECT_URL: ${{ secrets.TEST_DIRECT_URL }}
         run: |
           case "$TEST_DIRECT_URL" in
             *schema=cora_ci*) ;;
             *) echo "::error::TEST_DIRECT_URL 비밀값의 schema가 cora_ci가 아니에요. docs/launch/ci.md를 확인하세요."; exit 1 ;;
           esac
-      - run: yarn test:e2e
-      - run: yarn test:db
+      # 개발 DB의 cora_ci 스키마(세션 풀러 5432). 값은 GitHub 비밀값에서만 온다.
+      # SUPABASE_*는 storage.db-spec이 개발 Supabase의 drafts 버킷을 실제로 부를 때만 필요하다.
+      # e2e는 SUPABASE_URL을 가짜로 덮어쓰고 키를 읽지 않아 e2e 단계에는 주지 않는다.
+      - name: yarn test:e2e
+        run: yarn test:e2e
+        env:
+          TEST_DIRECT_URL: ${{ secrets.TEST_DIRECT_URL }}
+      - name: yarn test:db
+        run: yarn test:db
+        env:
+          TEST_DIRECT_URL: ${{ secrets.TEST_DIRECT_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
 
   app:
     name: app (analyze, test)
