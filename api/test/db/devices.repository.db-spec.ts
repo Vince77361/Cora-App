@@ -18,6 +18,30 @@ describe('devices repository', () => {
     ]);
   });
 
+  it('registers nothing for a user who has deleted the account', async () => {
+    await repo.upsert(USER, 't-1', 'IOS', AT);
+    await prisma.user.update({ where: { id: USER }, data: { deletedAt: AT } });
+    await repo.deleteAllFor(USER);
+
+    // 탈퇴 정리 뒤에 늦게 도착한 등록 요청.
+    await repo.upsert(USER, 't-2', 'IOS', minutesAfter(1));
+
+    expect(await repo.listForUser(USER)).toEqual([]);
+    expect(await prisma.deviceToken.count()).toBe(0);
+  });
+
+  it('does not take a token over for a user who has deleted the account', async () => {
+    await repo.upsert(OTHER, 't-1', 'IOS', AT);
+    await repo.upsert(USER, 't-0', 'IOS', AT);
+    await prisma.user.update({ where: { id: USER }, data: { deletedAt: AT } });
+
+    await repo.upsert(USER, 't-1', 'ANDROID', minutesAfter(1));
+
+    expect(await repo.listForUser(OTHER)).toMatchObject([
+      { token: 't-1', platform: 'IOS' },
+    ]);
+  });
+
   it('moves the row to the new user when the same token comes from another user', async () => {
     await repo.upsert(USER, 't-1', 'IOS', AT);
     await repo.upsert(OTHER, 't-1', 'ANDROID', minutesAfter(1));

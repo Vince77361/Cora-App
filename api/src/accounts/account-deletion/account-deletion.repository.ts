@@ -41,6 +41,10 @@ export class AccountDeletionRepository {
   // 접수 직후의 재확인에서 막는 사유가 나왔을 때 접수를 되돌린다. 아직 작업이 시작되지 않은(attempts 0, REQUESTED) 기록만
   // 지운다: 정리가 시작된 뒤에는 되돌릴 수 없으므로 아무것도 바꾸지 않고 false를 돌려준다.
   // 같은 사용자의 요청이 동시에 두 번 와서 다른 요청이 이미 되돌렸다면 기록이 없다. 그것도 "되돌려졌다"(true)다.
+  //
+  // 되돌리면 행을 `deleted_at`으로 표시하지 않고 물리적으로 지운다. 지우는 대상은 REQUESTED이고 attempts가 0인 행뿐이라
+  // 정리된 것이 아무것도 없는 접수이고, user_id가 유일 키라서 행이 남아 있으면 나중에 다시 탈퇴를 요청할 수 없기 때문이다.
+  // "접수했다가 되돌림"의 흔적은 보안 로그에 남는다.
   cancelRequest(userId: string): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.accountDeletion.deleteMany({

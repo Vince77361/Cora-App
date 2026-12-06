@@ -26,11 +26,15 @@ export class DevicesRepository {
     platform: DevicePlatform,
     at: Date,
   ): Promise<void> {
-    await this.prisma.user.upsert({
+    const user = await this.prisma.user.upsert({
       where: { id: userId },
       create: { id: userId },
       update: {},
+      select: { deletedAt: true },
     });
+    // 탈퇴한 사용자의 기기는 등록하지 않는다. 탈퇴 정리 중에 다른 인스턴스의 게이트가 아직 "탈퇴 안 함"을 기억하고 있으면
+    // 요청이 들어올 수 있고, 그러면 기기 정리(devices 참여자)가 지운 뒤에 토큰이 다시 생겨 버린다.
+    if (user.deletedAt !== null) return;
     await this.prisma.deviceToken.upsert({
       where: { tokenHash: hashDeviceToken(token) },
       create: {
