@@ -1,6 +1,6 @@
 import { FakeHttpFetch } from '../../../../test/support/fake-http-fetch';
 import { ExternalServiceError } from './external-service-error';
-import { forService } from './http-fetch';
+import { defaultHttpFetch, forService } from './http-fetch';
 import { readJson } from './read-json';
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -15,6 +15,90 @@ describe('ExternalServiceError', () => {
     expect(new ExternalServiceError('pg', 'TIMEOUT').message).toBe(
       'pg TIMEOUT',
     );
+  });
+});
+
+describe('defaultHttpFetch', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  // 실제 네트워크로 나가지 않도록 전역 fetch를 가로채 받은 init만 본다.
+  function spyFetch(impl?: (init: RequestInit) => Promise<Response>) {
+    return jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((_url, init) =>
+        impl ? impl(init as RequestInit) : Promise.resolve(Response.json({})),
+      );
+  }
+
+  it('removes timeoutMs from the init passed to fetch and keeps the other options', async () => {
+    const spy = spyFetch();
+    await defaultHttpFetch('https://pg.example/pay', {
+      method: 'POST',
+      body: 'x',
+      timeoutMs: 5_000,
+    });
+    expect(spy).toHaveBeenCalledTimes(1);
+    const init = spy.mock.calls[0][1] as RequestInit & { timeoutMs?: number };
+    expect('timeoutMs' in init).toBe(false);
+    expect(init.method).toBe('POST');
+    expect(init.body).toBe('x');
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(init.signal?.aborted).toBe(false);
+  });
+
+  it('aborts the request when the timeout fires', async () => {
+    spyFetch(
+      (init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () =>
+            reject(init.signal?.reason as Error),
+          );
+        }),
+    );
+    const error = await defaultHttpFetch('https://pg.example/slow', {
+      timeoutMs: 20,
+    }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ name: 'TimeoutError' });
+  });
+
+  it('aborts on the caller signal before the timeout and keeps both in one signal', async () => {
+    const spy = spyFetch();
+    const controller = new AbortController();
+    await defaultHttpFetch('https://pg.example/x', {
+      signal: controller.signal,
+      timeoutMs: 60_000,
+    });
+    const signal = spy.mock.calls[0][1]?.signal as AbortSignal;
+    expect(signal).not.toBe(controller.signal);
+    expect(signal.aborted).toBe(false);
+    controller.abort(new Error('caller gave up'));
+    expect(signal.aborted).toBe(true);
+    expect((signal.reason as Error).message).toBe('caller gave up');
+  });
+
+  it('still times out when a caller signal is given and never aborts', async () => {
+    spyFetch(
+      (init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () =>
+            reject(init.signal?.reason as Error),
+          );
+        }),
+    );
+    const controller = new AbortController();
+    const error = await defaultHttpFetch('https://pg.example/slow', {
+      signal: controller.signal,
+      timeoutMs: 20,
+    }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ name: 'TimeoutError' });
+    expect(controller.signal.aborted).toBe(false);
+  });
+
+  it('applies the 10 second default timeout when timeoutMs is not given', async () => {
+    const timeoutSpy = jest.spyOn(AbortSignal, 'timeout');
+    spyFetch();
+    await defaultHttpFetch('https://pg.example/x');
+    expect(timeoutSpy).toHaveBeenCalledWith(10_000);
   });
 });
 
