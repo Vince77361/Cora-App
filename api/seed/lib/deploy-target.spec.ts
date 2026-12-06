@@ -119,6 +119,101 @@ describe('assertDeployTarget', () => {
     expect(message).not.toContain(STAGING);
   });
 
+  it.each([
+    ['another domain', `https://${STAGING}.attacker.example`],
+    ['http instead of https', `http://${STAGING}.supabase.co`],
+    [
+      'a longer host that only starts like supabase.co',
+      `https://${STAGING}.supabase.co.evil.com`,
+    ],
+    [
+      'userinfo before the real host',
+      `https://${STAGING}.supabase.co@evil.com`,
+    ],
+    ['userinfo with the right host', `https://user:pw@${STAGING}.supabase.co`],
+    ['an explicit port', `https://${STAGING}.supabase.co:8443`],
+    ['an extra label', `https://x.${STAGING}.supabase.co`],
+    ['two trailing dots', `https://${STAGING}.supabase.co..`],
+    ['a path', `https://${STAGING}.supabase.co/rest/v1`],
+    ['a query', `https://${STAGING}.supabase.co/?a=1`],
+  ])(
+    'refuses SUPABASE_URL with %s without echoing it',
+    (_label, supabaseUrl) => {
+      const message = messageOf(() =>
+        assertDeployTarget({ ...ok, supabaseUrl }),
+      );
+      expect(message).not.toContain('attacker');
+      expect(message).not.toContain('evil');
+      expect(message).not.toContain('pw');
+      expect(message).not.toContain(STAGING);
+    },
+  );
+
+  it.each([
+    ['upper case host', `https://${STAGING.toUpperCase()}.SUPABASE.CO`],
+    ['one trailing dot', `https://${STAGING}.supabase.co.`],
+    ['a trailing slash', `https://${STAGING}.supabase.co/`],
+  ])(
+    'accepts SUPABASE_URL with %s (same host after normalizing)',
+    (_l, supabaseUrl) => {
+      expect(assertDeployTarget({ ...ok, supabaseUrl })).toBe('staging');
+    },
+  );
+
+  it('never echoes a raw --env value', () => {
+    const secret = 'sbp_secretsecretsecret9999';
+    const message = messageOf(() =>
+      assertDeployTarget({ ...ok, deployEnv: secret }),
+    );
+    expect(message).not.toContain(secret);
+    expect(message).not.toContain('9999');
+    expect(message).toContain('staging');
+    expect(message).toContain('production');
+  });
+
+  it('refuses when the committed staging and production refs are the same project', () => {
+    for (const deployEnv of ['staging', 'production']) {
+      const message = messageOf(() =>
+        assertDeployTarget({
+          ...ok,
+          deployEnv,
+          deployProjects: {
+            staging: { projectRef: STAGING },
+            production: { projectRef: STAGING },
+          },
+        }),
+      );
+      expect(message).toContain('…1234');
+      expect(message).not.toContain(STAGING);
+    }
+  });
+
+  it('allows both committed refs to be empty or only one to be filled in', () => {
+    expect(
+      assertDeployTarget({
+        ...ok,
+        deployProjects: {
+          staging: { projectRef: STAGING },
+          production: { projectRef: '' },
+        },
+      }),
+    ).toBe('staging');
+  });
+
+  it('refuses when the other environment in the committed file names the dev project', () => {
+    const message = messageOf(() =>
+      assertDeployTarget({
+        ...ok,
+        deployProjects: {
+          staging: { projectRef: STAGING },
+          production: { projectRef: DEV },
+        },
+      }),
+    );
+    expect(message).toContain('개발 프로젝트');
+    expect(message).not.toContain(DEV);
+  });
+
   it('refuses a missing or malformed SUPABASE_URL', () => {
     expect(() => assertDeployTarget({ ...ok, supabaseUrl: undefined })).toThrow(
       SeedError,
