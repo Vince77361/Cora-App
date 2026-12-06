@@ -22,9 +22,11 @@
 
 ### 2.1 Google Cloud
 
-1. 프로젝트: 스테이징용과 운영용을 따로 둔다(권장). 한 프로젝트에 둘을 두어도 `deploy.yml`은 환경별 변수만 다르면 같이 돈다.
+1. 프로젝트: 스테이징용과 운영용을 따로 둔다(권장). Cloud Run, Secret Manager, 데이터베이스, Redis는 프로젝트(환경)별로 나뉜다. **이미지 저장소(Artifact Registry)만 둘이 하나를 같이 쓴다**(3번). 한 프로젝트에 둘을 두어도 `deploy.yml`은 환경별 변수만 다르면 같이 돈다.
 2. 켜 둘 API: Cloud Run Admin, Artifact Registry, Secret Manager, IAM Credentials, Security Token Service, (Redis를 Memorystore로 쓰면) Memorystore. **[확인 필요]** 정확한 API 이름은 프로젝트 만들 때 콘솔의 안내를 따른다.
-3. Artifact Registry 저장소: 형식 Docker, 지역 `asia-northeast3`. 이름이 변수 `AR_REPOSITORY`다. 이미지 이름은 워크플로가 `cora-api`로 붙인다.
+3. Artifact Registry 저장소: **스테이징·운영이 하나를 같이 쓴다.** 형식 Docker, 지역 `asia-northeast3`. 어느 프로젝트에 두어도 되고(권장: 스테이징 프로젝트 또는 별도 공용 프로젝트), 저장소 위치는 **저장소 수준 GitHub 변수** `AR_PROJECT_ID`, `AR_LOCATION`, `AR_REPOSITORY`로 두 환경이 같은 값을 읽는다. 이미지 이름은 워크플로가 `cora-api`로 붙이고 태그는 커밋 SHA다.
+   - 왜 하나인가: "운영에는 스테이징에서 확인한 바로 그 이미지가 간다"는 약속을 지키려는 것이다. 환경마다 저장소를 두면 그 이미지를 운영 저장소로 복사하는 단계가 필요한데, 복사도 다른 프로젝트의 저장소를 읽을 권한이 있어야 하고 복사본의 digest를 다시 확인해야 한다. 하나를 같이 쓰면 운영은 만들지도 복사하지도 않고 같은 digest를 읽기만 한다.
+   - 권한(이 저장소 기준, 자리 표시만): ① 스테이징 배포용 서비스 계정 → 이 저장소의 `Artifact Registry Writer`(`roles/artifactregistry.writer`). ② 운영 배포용 서비스 계정 → 이 저장소의 `Artifact Registry Reader`(`roles/artifactregistry.reader`)**만**(운영은 이미지를 올리지 못한다). ③ 운영 프로젝트의 Cloud Run 서비스 에이전트(`service-<운영 프로젝트 번호>@serverless-robot-prod.iam.gserviceaccount.com`) → 같은 저장소의 `Artifact Registry Reader`: 다른 프로젝트의 이미지를 Cloud Run이 받아 오려면 필요하다. 마이그레이션 일회성 작업도 같은 서비스 에이전트로 받는다. ④ 스테이징 프로젝트의 Cloud Run 서비스 에이전트 → 저장소가 스테이징 프로젝트 밖에 있다면 같은 `Reader`. **[확인 필요]** 서비스 에이전트의 정확한 주소와 필요한 역할은 Cloud Run 공식 문서의 "다른 프로젝트의 Artifact Registry 이미지 배포" 항목으로 처음 배포 전에 확인한다.
 4. Cloud Run 서비스(스테이징·운영 각각): **소유자가 `gcloud`로 한 번 만든다. 워크플로는 서비스를 만들지 않고, 서비스가 없으면 이미지를 올리기 전에 오류로 멈춘다.** 이유: 이 서버는 필수 환경변수와 비밀값이 없으면 시작을 거부하고, 서비스는 외부 접속을 허용해야 smoke가 받을 수 있다. 워크플로가 이것 없이 만든 서비스는 뜨지 못하고 되돌릴 판도 없다. 5번의 서비스 계정, 2.3의 Secret Manager 비밀값, 환경변수 파일을 먼저 준비한 뒤 아래를 한 번 실행한다(값은 적지 않았다. `<>`는 소유자가 채운다).
    ```bash
    # env.<환경>.yaml: 일반 환경변수 파일(소유자의 로컬에만 둔다, 커밋하지 않는다).
@@ -45,7 +47,7 @@
    - 마이그레이션 일회성 작업은 워크플로가 만든다(없으면 생성, 있으면 갱신). 서비스는 그렇지 않다.
 5. 서비스 계정 둘:
    - 실행용(`CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT`): 서비스와 마이그레이션 작업이 쓰는 계정. Secret Manager의 해당 비밀값에 대한 `Secret Manager Secret Accessor`만 준다.
-   - 배포용(`GCP_DEPLOY_SERVICE_ACCOUNT`): GitHub Actions가 빌려 쓰는 계정. 필요한 권한: Artifact Registry 쓰기, Cloud Run 서비스·작업 배포·실행·트래픽 변경, 실행용 계정에 대한 `Service Account User`(서비스에 계정을 붙이려면 필요). 키 파일은 만들지 않는다.
+   - 배포용(`GCP_DEPLOY_SERVICE_ACCOUNT`): GitHub Actions가 빌려 쓰는 계정(환경마다 하나씩). 필요한 권한: 공용 이미지 저장소에 대해 스테이징은 쓰기, **운영은 읽기만**(3번), Cloud Run 서비스·작업 배포·실행·트래픽 변경, 실행용 계정에 대한 `Service Account User`(서비스에 계정을 붙이려면 필요). 키 파일은 만들지 않는다.
 6. Workload Identity Federation(키 파일 없는 인증): 풀과 GitHub 제공자를 만들고, 제공자에 **이 저장소만** 허용하는 조건을 건다(속성 조건에 `assertion.repository == '<소유자>/<저장소>'`). 배포용 서비스 계정에 그 주체의 `Workload Identity User` 역할을 준다. 제공자 전체 이름(`projects/<번호>/locations/global/workloadIdentityPools/<풀>/providers/<제공자>`)이 비밀값 `GCP_WORKLOAD_IDENTITY_PROVIDER`다. 방법은 `google-github-actions/auth`의 README(Workload Identity Federation 항목)를 따른다. **[확인 필요]** 풀을 프로젝트마다 둘지 하나만 둘지는 소유자 결정.
 
 ### 2.2 Redis
@@ -88,13 +90,15 @@
 
 ### 2.5 GitHub 환경 `staging`, `production`
 
+(이미지 저장소 위치 `AR_*` 세 변수만 환경이 아니라 저장소 수준으로 둔다. 나머지는 아래 표대로 환경마다 따로.)
+
 Settings → Environments에서 둘을 만든다. **`production`에는 Required reviewers(소유자)를 켠다.** 같은 이름의 변수·비밀값을 환경마다 따로 넣는다(`deploy.yml`이 이 이름으로 읽는다).
 
 | 이름 | 종류 | 값 |
 |---|---|---|
 | `GCP_PROJECT_ID` | 변수 | 프로젝트 ID |
 | `GCP_REGION` | 변수 | `asia-northeast3` |
-| `AR_REPOSITORY` | 변수 | Artifact Registry 저장소 이름 |
+| `AR_PROJECT_ID`, `AR_LOCATION`, `AR_REPOSITORY` | **저장소 수준 변수**(환경이 아니라 Settings → Secrets and variables → Actions → Variables) | 공용 Artifact Registry의 프로젝트 ID, 지역, 저장소 이름. 스테이징·운영이 같은 값을 읽는다(2.1 3번) |
 | `CLOUD_RUN_SERVICE` | 변수 | 서비스 이름(예: `cora-api-staging`, `cora-api`) |
 | `CLOUD_RUN_MIGRATE_JOB` | 변수 | 마이그레이션 작업 이름(예: `cora-api-migrate-staging`). 없으면 워크플로가 만든다 |
 | `CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT` | 변수 | 실행용 서비스 계정 이메일 |
@@ -127,9 +131,9 @@ Settings → Environments에서 둘을 만든다. **`production`에는 Required 
 3. `yarn install`(smoke용). GCP 인증보다 먼저 한다: 서드파티 `postinstall`이 인증 정보를 볼 수 없게.
 4. Workload Identity Federation으로 GCP 인증(키 파일 없음), `gcloud` 설정, `docker`가 Artifact Registry에 push하도록 설정.
 5. 서비스 확인: Cloud Run 서비스가 있는지 본다. **없으면 여기서 멈춘다**(2.1 4번). 있으면 지금 트래픽을 받는 판의 이름을 기억한다(되돌릴 곳). 이미지를 올리거나 마이그레이션을 하기 전에 하는 이유는 서비스가 없어 멈출 일을 앞에서 알리려는 것이다.
-6. 이미지: 같은 커밋 태그(`cora-api:<커밋 SHA>`)의 이미지가 레지스트리에 있는지 `gcloud artifacts docker images describe`로 본다. "없음"과 그 밖의 오류(권한·네트워크)를 구별한다.
+6. 이미지: 공용 저장소(`AR_PROJECT_ID`/`AR_LOCATION`/`AR_REPOSITORY`, 2.1 3번)에 같은 커밋 태그(`cora-api:<커밋 SHA>`)의 이미지가 있는지 `gcloud artifacts docker images describe`로 본다. "없음"과 그 밖의 오류(권한·네트워크)를 구별한다.
    - 있으면: 받아서 그대로 쓴다(다시 만들지 않는다). 운영은 스테이징에서 확인한 바로 그 이미지를 받는다.
-   - 없으면: 스테이징은 `api/`에서 빌드한다. **운영(태그 push)은 멈춘다**(스테이징에 배포된 커밋만 운영으로 간다).
+   - 없으면: 스테이징은 `api/`에서 빌드하고 같은 저장소에 push한다. **운영(태그 push)은 이미지를 만들지도 push하지도 않고 멈춘다**(스테이징에 배포된 커밋만 운영으로 간다. 운영 배포용 계정은 이 저장소를 읽기만 한다).
    - 그 밖의 오류(권한·네트워크): 멈춘다. 같은 태그를 다른 이미지로 덮어쓰지 않기 위해서다.
    - 어느 쪽이든 `check-image.sh`로 확인하고, 새로 만든 경우에만 push한다. 이후 단계에는 태그가 아니라 **digest**를 쓴다.
 7. 마이그레이션: `gcloud run jobs deploy`로 일회성 작업을 같은 이미지(digest)로 갱신(`/app/node_modules/.bin/prisma migrate deploy`, 재시도 0, 제한 10분)하고 `execute --wait`. 실패하면 여기서 멈추고 서비스는 그대로다.
