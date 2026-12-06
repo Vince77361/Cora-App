@@ -31,6 +31,7 @@ import { FakeAuthAdminAdapter } from './auth-admin/fake-auth-admin.adapter';
 import { SupabaseAuthAdminAdapter } from './auth-admin/supabase-auth-admin.adapter';
 import { SmsPort } from './sms/sms.port';
 import { FakeStoreLinkAdapter } from './store-link/fake-store-link.adapter';
+import { LinkPreviewStoreLinkAdapter } from './store-link/link-preview-store-link.adapter';
 import { StoreLinkPort } from './store-link/store-link.port';
 import { FakePlaceSearchAdapter } from './place-search/fake-place-search.adapter';
 import { NaverPlaceSearchAdapter } from './place-search/naver-place-search.adapter';
@@ -139,15 +140,42 @@ describe('IntegrationsModule', () => {
     },
   );
 
-  // real 구현은 9번 계획에서 만든다. 그 전에 real을 고르면 조용히 가짜로 돌지 않고 시작을 거부한다.
-  it.each(['STORE_LINK_ADAPTER', 'CONTENT_DRAFT_ADAPTER'])(
-    'fails module compilation with INTERNAL when %s is real',
-    async (key) => {
-      await expect(build({ [key]: 'real' })).rejects.toMatchObject({
+  it('provides the link preview adapter when STORE_LINK_ADAPTER is real', async () => {
+    const moduleRef = await build({ STORE_LINK_ADAPTER: 'real' });
+    expect(moduleRef.get(StoreLinkPort)).toBeInstanceOf(
+      LinkPreviewStoreLinkAdapter,
+    );
+  });
+
+  // 허용 호스트가 잘못되면 조용히 기본값으로 돌거나 넓어지지 않고 시작을 거부한다.
+  it.each(['*.naver.com', '10.0.0.1', 'map.naver.com:8443'])(
+    'fails module compilation with INTERNAL when STORE_LINK_ALLOWED_HOSTS is %p',
+    async (hosts) => {
+      await expect(
+        build({
+          STORE_LINK_ADAPTER: 'real',
+          STORE_LINK_ALLOWED_HOSTS: hosts,
+        }),
+      ).rejects.toMatchObject({
         code: 'INTERNAL',
       } satisfies Partial<AppError>);
     },
   );
+
+  it('fails module compilation with INTERNAL when STORE_LINK_ADAPTER is neither fake nor real', async () => {
+    await expect(build({ STORE_LINK_ADAPTER: 'mock' })).rejects.toMatchObject({
+      code: 'INTERNAL',
+    } satisfies Partial<AppError>);
+  });
+
+  // 실제 AI 초안 연동은 하지 않기로 했다(2026-12-03). real을 고르면 조용히 가짜로 돌지 않고 시작을 거부한다.
+  it('fails module compilation with INTERNAL when CONTENT_DRAFT_ADAPTER is real', async () => {
+    await expect(
+      build({ CONTENT_DRAFT_ADAPTER: 'real' }),
+    ).rejects.toMatchObject({
+      code: 'INTERNAL',
+    } satisfies Partial<AppError>);
+  });
 
   it('provides the fake payment, payout, view count, instagram and alert adapters', async () => {
     const moduleRef = await build();

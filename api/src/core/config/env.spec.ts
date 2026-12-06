@@ -119,6 +119,19 @@ describe('loadEnv', () => {
     },
   );
 
+  it('keeps STORE_LINK_ALLOWED_HOSTS and treats a blank value as unset', () => {
+    // @Expose가 빠지면 loadEnv가 이 키를 버려 허용 호스트 설정이 조용히 무시된다.
+    expect(
+      loadEnv({ ...valid, STORE_LINK_ALLOWED_HOSTS: 'map.naver.com,naver.me' })
+        .STORE_LINK_ALLOWED_HOSTS,
+    ).toBe('map.naver.com,naver.me');
+    expect(
+      loadEnv({ ...valid, STORE_LINK_ALLOWED_HOSTS: '' })
+        .STORE_LINK_ALLOWED_HOSTS,
+    ).toBeUndefined();
+    expect(loadEnv(valid).STORE_LINK_ALLOWED_HOSTS).toBeUndefined();
+  });
+
   it('allows a missing SUPABASE_SERVICE_ROLE_KEY outside production', () => {
     expect(loadEnv(valid).SUPABASE_SERVICE_ROLE_KEY).toBeUndefined();
   });

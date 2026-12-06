@@ -49,6 +49,7 @@ const BLANK_MEANS_DEFAULT_KEYS = [
   'DELIVERY_CONFIRMATION_ENABLED',
   'COLLAB_DISCLAIMER_TEXT',
   'ADMIN_WEB_ENABLED',
+  'STORE_LINK_ALLOWED_HOSTS',
 ] as const;
 const DEV_DEFAULT_REDIS_URL = 'redis://127.0.0.1:6379';
 // 개발·시험에서 버전 이름을 비워도 시작하도록 하는 기본값. 운영에서는 쓰지 않는다(비면 시작을 거부).
@@ -134,9 +135,18 @@ export class Env {
   @RequiredWhenReal('PUSH_ADAPTER')
   FCM_SERVICE_ACCOUNT_JSON?: string;
 
+  // 가게 링크 분석 어댑터. real은 공개 페이지의 Open Graph 제목·설명만 읽고 키가 필요 없다(docs/integrations/store-link.md).
+  // 운영에서 fake면 assertNoFakesInProduction이 시작을 거부한다.
   @Expose()
   @IsIn(['fake', 'real'])
   STORE_LINK_ADAPTER!: 'fake' | 'real';
+
+  // real 어댑터가 내려받아도 되는 호스트(쉼표 구분, 정확히 같은 이름만). 비우면 기본 목록이다.
+  // 잘못된 항목(와일드카드·IP·포트)은 IntegrationsModule이 만들 때 시작을 거부한다.
+  @Expose()
+  @IsOptional()
+  @IsString()
+  STORE_LINK_ALLOWED_HOSTS?: string;
 
   @Expose()
   @IsIn(['fake', 'real'])

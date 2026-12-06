@@ -30,6 +30,8 @@ import { PushPort } from './push/push.port';
 import { FakeSmsAdapter } from './sms/fake-sms.adapter';
 import { SmsPort } from './sms/sms.port';
 import { FakeStoreLinkAdapter } from './store-link/fake-store-link.adapter';
+import { LinkPreviewStoreLinkAdapter } from './store-link/link-preview-store-link.adapter';
+import { parseAllowedHosts } from './store-link/store-link-hosts';
 import { StoreLinkPort } from './store-link/store-link.port';
 import { FakePlaceSearchAdapter } from './place-search/fake-place-search.adapter';
 import { NaverPlaceSearchAdapter } from './place-search/naver-place-search.adapter';
@@ -108,15 +110,34 @@ import {
         );
       },
     },
+    // 가게 링크 분석. real은 허용 호스트의 공개 페이지에서 Open Graph 제목·설명만 읽는다(키 없음).
+    // 허용 호스트 설정이 잘못되면 조용히 넓어지지 않고 시작을 거부한다. fake·real이 아닌 값이면 시작을 거부한다.
     {
       provide: StoreLinkPort,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService): StoreLinkPort => {
+      inject: [ConfigService, HTTP_FETCH],
+      useFactory: (config: ConfigService, http: HttpFetch): StoreLinkPort => {
         const adapter = config.get<string>('STORE_LINK_ADAPTER');
         if (adapter === 'fake') return new FakeStoreLinkAdapter();
+        if (adapter === 'real') {
+          try {
+            return new LinkPreviewStoreLinkAdapter({
+              http,
+              allowedHosts: parseAllowedHosts(
+                config.get<string>('STORE_LINK_ALLOWED_HOSTS'),
+              ),
+            });
+          } catch (error) {
+            throw new AppError(
+              'INTERNAL',
+              error instanceof Error
+                ? error.message
+                : 'STORE_LINK_ALLOWED_HOSTS가 올바르지 않아요.',
+            );
+          }
+        }
         throw new AppError(
           'INTERNAL',
-          '실제 링크 분석 연동은 아직 구현되지 않았어요.',
+          'STORE_LINK_ADAPTER는 fake 또는 real이어야 해요.',
         );
       },
     },
