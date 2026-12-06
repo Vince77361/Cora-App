@@ -44,8 +44,14 @@
 1. **마이그레이션.** `DIRECT_URL`은 세션 풀러(포트 5432)이고 `?schema=public`을 명시한다(트랜잭션 풀러 6543은 마이그레이션에 쓰지 않는다). `DATABASE_URL`도 필요하다(Prisma 스키마가 둘 다 읽는다).
    `yarn prisma migrate deploy`
    `migrate dev`는 쓰지 않는다. 새 프로젝트라 `public`은 비어 있고, 마이그레이션 SQL은 `public.`을 직접 쓰지 않으므로 `schema=public`이 기본 스키마가 된다.
-2. **Storage 버킷.** `yarn setup:supabase`
-   **막힘:** 이 스크립트는 `NODE_ENV=development`이고 `SUPABASE_URL`이 `seed/dev-project.json`의 개발 프로젝트일 때만 돈다(`assertDevTarget`). 스테이징·운영에는 그대로 쓸 수 없다. 다음 중 하나를 소유자가 정한다: (가) 스크립트에 스테이징·운영용 대상 확인을 따로 추가(추천: 환경 이름과 프로젝트 ref를 같이 확인), (나) 대시보드에서(이름은 `api/src/core/integrations/storage/storage.port.ts`의 상수에서 읽는다. 문서의 목록이 어긋나면 그 파일이 맞다) 버킷 `photos`, `evidence`, `portfolio`, `drafts`를 손으로 만들고 설정(크기 한도, 허용 형식, 공개 여부)을 `api/scripts/setup-supabase.ts`와 같게 맞춤. 결정 전에는 이 단계를 하지 않는다.
+2. **Storage 버킷.** 결정 (가)(2026-12-06): `yarn setup:supabase`(개발 전용, `assertDevTarget`)와 따로, 환경 이름과 프로젝트 ref를 함께 확인하는 진입점 `yarn setup:supabase:deploy`를 쓴다. 두 진입점은 버킷 네 개(`photos`, `evidence`, `portfolio`, `drafts`)의 설정을 같은 함수(`api/seed/lib/ensure-buckets.ts`)로 맞추므로 환경마다 설정이 달라지지 않는다.
+   - 사전: 프로젝트를 만든 소유자가 그 프로젝트의 ref(주소 `https://<ref>.supabase.co`에 드러나는 공개 값)를 `api/seed/deploy-projects.json`의 `staging.projectRef`·`production.projectRef`에 적어 커밋한다. 비어 있으면 스크립트가 거부한다.
+   - 소유자의 새 셸에서(값을 화면에 출력하지 않는다. 이 스크립트는 `api/.env`를 읽지 않으므로 그 환경의 값이 셸에 있어야 한다):
+     `cd api && set -a && . ./.env.staging && set +a && yarn setup:supabase:deploy --env staging --project-ref <ref>` (운영은 `.env.production`, `--env production`)
+   - 스크립트가 쓰기 전에 확인하는 순서: `--env`가 `staging`·`production` 중 하나, `--project-ref`가 있음, 파일의 그 환경 ref가 비어 있지 않음, 개발 프로젝트(`seed/dev-project.json`)가 아님, `--project-ref`와 파일 ref가 같음, `SUPABASE_URL`의 ref도 같음, 서비스 키가 셸에 있음. 하나라도 어긋나면 아무것도 바꾸지 않고 멈춘다. 오류에는 ref 끝 4자리까지만 나오고 키는 어디에도 출력되지 않는다.
+   - 운영(`production`)은 쓰기 직전에 터미널에서 ref 끝 4자리를 직접 다시 입력해야 한다. 입력이 터미널이 아니면(파이프·자동 실행) 거부한다.
+   - **실행은 매번 소유자 확인을 받는다.** 실행자(에이전트 포함)가 임의로 돌리지 않고, 소유자가 환경과 프로젝트를 확인한 뒤 위 명령을 직접 실행하거나 허락한다. 여러 번 돌려도 안전하다(이미 있는 버킷은 설정만 맞추고 안의 파일은 건드리지 않는다).
+   - 끝난 뒤 출력에 `경고: 전역 업로드 한도가 …`가 있으면 2장 4번(Storage 전역 업로드 한도 300MB 이상)을 먼저 마치고 다시 돌린다.
 3. **RLS 확인(읽기 전용).** 읽기 전용 역할의 세션 풀러 주소를 `DIRECT_URL`로 주고 `yarn check:rls`. 모든 테이블에 RLS가 켜져 있고 정책이 0개여야 통과한다.
 4. **인증 설정 확인.**
    `CHECK_SUPABASE_URL=<프로젝트 URL> CHECK_SUPABASE_PUBLISHABLE_KEY=<공개 키> CHECK_EXPECT=staging yarn check:auth-settings` (운영은 `prod`)
@@ -74,5 +80,5 @@ ALTER ROLE cora_readonly SET default_transaction_read_only = on;
 
 | 날짜 | 프로젝트 | 단계 | 결과 |
 |---|---|---|---|
-| (대기) | 스테이징 | 마이그레이션, 버킷, check:rls, check:auth-settings | 소유자 준비 대기 |
+| (대기) | 스테이징 | 마이그레이션, 버킷(`setup:supabase:deploy`), check:rls, check:auth-settings | 소유자 준비 대기 |
 | (대기) | 운영 | check:rls, check:auth-settings (마이그레이션·버킷 포함) | 소유자 준비 대기 |

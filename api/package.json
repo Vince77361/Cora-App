@@ -34,6 +34,7 @@
     "smoke": "ts-node scripts/smoke.ts",
     "seed:dev": "ts-node scripts/seed-dev.ts",
     "setup:supabase": "ts-node scripts/setup-supabase.ts",
+    "setup:supabase:deploy": "ts-node scripts/setup-supabase-deploy.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {
