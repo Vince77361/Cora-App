@@ -228,7 +228,8 @@ function buildMessage(
 }
 
 // 실패 응답에서 "이 토큰은 더는 쓸 수 없다"만 읽어 낸다. 본문은 이 판단에만 쓰고 어디에도 남기지 않는다.
-//  - 본문의 오류 상태 UNREGISTERED·NOT_FOUND 또는 FcmError 코드 UNREGISTERED: 등록이 풀린 기기. 본문 없는 404는 지우지 않는다.
+//  - FcmError 세부의 코드 UNREGISTERED: 등록이 풀린 기기. 구글 API 공통 상태 NOT_FOUND는 FCM 고유 표시보다 넓어서(프로젝트 ID·경로가 틀려도 같은 상태로 온다)
+//    그것만으로는 지우지 않는다. NOT_FOUND는 FcmError 세부가 함께 있고 그 세부가 코드를 말하지 않을 때만 인정한다. 본문 없는 404도 지우지 않는다.
 //  - 400 INVALID_ARGUMENT: 토큰 때문일 때만(공식 문서: 페이로드 문제일 수도 있으니 확인 뒤에 지운다).
 //    본문이 토큰 자체를 가리키거나(message.token 위반, "registration token" 문구) 다른 필드의 위반이 없을 때가 아니면 지우지 않는다.
 async function readFailure(res: Response): Promise<{ unregistered: boolean }> {
@@ -241,16 +242,24 @@ async function readFailure(res: Response): Promise<{ unregistered: boolean }> {
   const error = recordOf(recordOf(body)?.error);
   const status = typeof error?.status === 'string' ? error.status : '';
   const details = Array.isArray(error?.details) ? error.details : [];
-  const fcmCodes = details
+  const fcmDetails = details
     .map((d) => recordOf(d))
-    .map((d) => d?.errorCode ?? d?.error_code)
+    .filter(
+      (d): d is Record<string, unknown> =>
+        d !== null &&
+        (typeof d.errorCode === 'string' ||
+          typeof d.error_code === 'string' ||
+          (typeof d['@type'] === 'string' && d['@type'].endsWith('.FcmError'))),
+    );
+  const fcmCodes = fcmDetails
+    .map((d) => d.errorCode ?? d.error_code)
     .filter((c): c is string => typeof c === 'string');
 
-  // 본문이 등록이 풀렸다고 말할 때만 지운다. 본문 없는 404(프로젝트 ID 오설정 등)로 모든 사용자의 기기 행을 한꺼번에 지우지 않는다.
+  // 본문이 등록이 풀렸다고 FCM 고유 코드로 말할 때만 지운다. 본문 없는 404나 FcmError 없는 NOT_FOUND(프로젝트 ID 오설정 등)로
+  // 모든 사용자의 기기 행을 한꺼번에 지우지 않는다.
   if (
-    status === 'UNREGISTERED' ||
-    status === 'NOT_FOUND' ||
-    fcmCodes.includes('UNREGISTERED')
+    fcmCodes.includes('UNREGISTERED') ||
+    (status === 'NOT_FOUND' && fcmDetails.length > 0 && fcmCodes.length === 0)
   ) {
     return { unregistered: true };
   }

@@ -46,7 +46,7 @@
 
 | 응답 | 뜻 | 서버가 하는 일 |
 |---|---|---|
-| 404 `UNREGISTERED` (본문에 오류 코드 `UNREGISTERED` 또는 상태 `NOT_FOUND`) | 앱을 지웠거나 토큰이 만료됐다 | 그 기기 행을 지운다. 오류로 올리지 않는다. 본문이 이를 말하지 않는 404(프로젝트 ID 오설정 등)는 지우지 않고 `REJECTED 404`로 올린다. |
+| 404 `UNREGISTERED` (본문 `details[]`의 FcmError 코드 `UNREGISTERED`) | 앱을 지웠거나 토큰이 만료됐다 | 그 기기 행을 지운다. 오류로 올리지 않는다. `NOT_FOUND`는 구글 API 공통 상태라 그것만으로는 지우지 않는다(FcmError 세부가 함께 있고 코드를 말하지 않을 때만 인정). 본문이 이를 말하지 않는 404(프로젝트 ID 오설정 등)는 지우지 않고 `REJECTED 404`로 올린다. |
 | 400 `INVALID_ARGUMENT` | 토큰이 잘못됐거나 페이로드가 잘못됐다 | **토큰 때문일 때만** 행을 지운다(아래). 아니면 `REJECTED`. 재시도하지 않는다. |
 | 403 `SENDER_ID_MISMATCH`, `THIRD_PARTY_PERMISSION_DENIED` | 보낸이 불일치·권한 없음 | `REJECTED`. 재시도하지 않는다(행도 지우지 않는다). |
 | 401 `THIRD_PARTY_AUTH_ERROR`, 또는 액세스 토큰 거절 | APNs 키 문제 또는 우리 액세스 토큰 만료 | 캐시한 액세스 토큰을 버리고 한 번 다시 시도한다. 그래도 401이면 `UNAVAILABLE 401`. |

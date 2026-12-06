@@ -123,6 +123,75 @@ describe('FcmPushAdapter', () => {
     expect(devices.removed).toEqual([]);
   });
 
+  it('keeps the device on a bare google.rpc NOT_FOUND 404 without an FcmError detail', async () => {
+    // 프로젝트 ID나 경로가 틀린 404도 JSON 본문과 함께 올 수 있다. FCM 고유 표시가 없으면 지우지 않는다.
+    const { adapter, devices } = setup({
+      send: () =>
+        errorReply(404, {
+          error: {
+            code: 404,
+            message: 'Requested entity was not found.',
+            status: 'NOT_FOUND',
+          },
+        }),
+    });
+    devices.add('user-1', 'token-1');
+
+    const error = await adapter.send(message).catch((e: unknown) => e);
+
+    expect((error as Error).message).toBe('push REJECTED 404');
+    expect(devices.removed).toEqual([]);
+  });
+
+  it('keeps the device when NOT_FOUND carries an FcmError detail with a different error code', async () => {
+    const { adapter, devices } = setup({
+      send: () =>
+        errorReply(404, {
+          error: {
+            status: 'NOT_FOUND',
+            details: [{ errorCode: 'SENDER_ID_MISMATCH' }],
+          },
+        }),
+    });
+    devices.add('user-1', 'token-1');
+
+    await adapter.send(message).catch(() => undefined);
+
+    expect(devices.removed).toEqual([]);
+  });
+
+  it('keeps the device when a body only names UNREGISTERED as its status', async () => {
+    const { adapter, devices } = setup({
+      send: () => errorReply(404, { error: { status: 'UNREGISTERED' } }),
+    });
+    devices.add('user-1', 'token-1');
+
+    await adapter.send(message).catch(() => undefined);
+
+    expect(devices.removed).toEqual([]);
+  });
+
+  it('deletes a device on a NOT_FOUND 404 with an FcmError detail that carries no code', async () => {
+    const { adapter, devices } = setup({
+      send: () =>
+        errorReply(404, {
+          error: {
+            status: 'NOT_FOUND',
+            details: [
+              {
+                '@type': 'type.googleapis.com/google.firebase.fcm.v1.FcmError',
+              },
+            ],
+          },
+        }),
+    });
+    const device = devices.add('user-1', 'token-1');
+
+    await expect(adapter.send(message)).resolves.toBeUndefined();
+
+    expect(devices.removed).toEqual([device.id]);
+  });
+
   it('deletes a device on a 404 whose body carries the UNREGISTERED error code', async () => {
     const { adapter, devices } = setup({
       send: () =>
