@@ -1,0 +1,186 @@
+# Cora CI. 설명과 켜는 절차: docs/launch/ci.md
+#
+# 서드파티 액션은 모두 커밋 SHA로 고정한다(태그는 옮겨질 수 있어 공급망 공격에 쓰인다).
+# 올릴 때는 docs/launch/ci.md 5장의 절차로 SHA를 다시 확인한다.
+name: CI
+
+on:
+  push:
+  pull_request:
+  # gitleaks를 저장소 전체 기록에 한 번 돌릴 때 손으로 켠다(push·PR에서는 그 변경분만 본다).
+  workflow_dispatch:
+
+# 모든 작업의 기본 권한을 읽기로 낮춘다. 필요한 작업이 있으면 그 작업에서만 올린다.
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: api (lint, unit, build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Node는 저장소 루트의 .nvmrc가 정한다(서버 engines와 같은 26).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+          cache-dependency-path: api/yarn.lock
+      # postinstall이 prisma generate를 돌린다.
+      - run: yarn install --frozen-lockfile
+      # --fix가 없는 검사. 로컬 yarn lint는 파일을 고치므로 CI에서는 쓰지 않는다.
+      - run: yarn lint:check
+      - run: yarn test
+      - run: yarn build
+
+  api-db:
+    name: api-db (e2e, db)
+    # 포크에서 온 PR에는 비밀값이 주어지지 않아 DB에 붙을 수 없다. 그때는 건너뛴다.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    # 두 실행이 같은 cora_ci 스키마의 표를 동시에 비우면 서로의 시험이 깨진다. 한 번에 하나만 돌리고,
+    # 먼저 시작한 실행을 끊지 않는다(끊으면 TRUNCATE 도중 세션이 남아 락을 쥘 수 있다).
+    concurrency:
+      group: cora-ci-db
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: api
+    services:
+      # realtime e2e가 Redis 어댑터(서버 여러 대 시험)를 쓴다. docker-compose.yml과 같은 이미지.
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      REDIS_URL: redis://127.0.0.1:6379
+      # 개발 DB의 cora_ci 스키마(세션 풀러 5432). 값은 GitHub 비밀값에서만 온다.
+      TEST_DIRECT_URL: ${{ secrets.TEST_DIRECT_URL }}
+      # storage.db-spec이 개발 Supabase의 drafts 버킷을 실제로 부른다. e2e는 이 값을 가짜로 덮어쓴다.
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+          cache-dependency-path: api/yarn.lock
+      - run: yarn install --frozen-lockfile
+      # 비밀값이 로컬 시험용 cora_test를 가리키면 로컬 실행과 서로의 표를 비운다. 값은 출력하지 않는다.
+      - name: Check the test schema is cora_ci
+        run: |
+          case "$TEST_DIRECT_URL" in
+            *schema=cora_ci*) ;;
+            *) echo "::error::TEST_DIRECT_URL 비밀값의 schema가 cora_ci가 아니에요. docs/launch/ci.md를 확인하세요."; exit 1 ;;
+          esac
+      - run: yarn test:e2e
+      - run: yarn test:db
+
+  app:
+    name: app (analyze, test)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.44.5
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  api-contract:
+    name: api-contract (openapi, dart client)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+          cache-dependency-path: api/yarn.lock
+      # openapi-generator jar를 돌릴 Java. scripts/gen-api.sh가 jar를 내려받고 체크섬을 검증한다.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      # dart 명령(dart format, dart pub get)은 Flutter SDK에 들어 있다. app 작업과 같은 버전으로 고정한다.
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.44.5
+          cache: true
+      - run: yarn install --frozen-lockfile
+        working-directory: api
+      - run: ./scripts/gen-api.sh
+      # 그냥 git diff는 새로 생긴 파일(추적 안 함)과 지워진 파일을 놓친다. 생성물 경로만 먼저 stage해서
+      # 수정·추가·삭제가 모두 차이로 잡히게 한다(.gitignore에 걸린 pubspec.lock 등은 stage되지 않는다).
+      - name: Fail if the generated files are out of date
+        run: |
+          git add -A -- api/openapi.json app/packages/cora_api
+          git diff --cached --exit-code
+
+  supply-chain:
+    name: supply-chain (audit, gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # gitleaks가 push·PR의 커밋 범위를 보려면 기록이 있어야 한다.
+          fetch-depth: 0
+          persist-credentials: false
+      # yarn 1의 audit 종료 코드는 심각도 비트마스크다: 1 info, 2 low, 4 moderate, 8 high, 16 critical.
+      # 그래서 "0이 아니면 실패"로 쓰면 낮은 등급에도 실패한다. 또 yarn 1.22의 --level은 믿을 수 없다
+      # (critical로 줘도 높음 취약점이 그대로 나오고 종료 코드도 8이다). 그래서 --level을 쓰지 않고
+      # 높음(8)·치명(16) 비트만 직접 본다. 레지스트리 오류도 종료 코드 1(info)로 보이므로
+      # 요약 줄("Packages audited")이 없으면 검사가 안 돈 것으로 보고 실패시킨다.
+      # 운영에 실리는 의존성(dependencies)만 본다. 개발 도구(devDependencies)는 서버 이미지에 들어가지 않는다.
+      - name: Audit server dependencies (fail on high or critical)
+        working-directory: api
+        run: |
+          set +e
+          yarn audit --groups dependencies | tee /tmp/audit.txt
+          code=${PIPESTATUS[0]}
+          set -e
+          if ! grep -q "Packages audited" /tmp/audit.txt; then
+            echo "::error::yarn audit가 끝까지 돌지 않았어요(레지스트리 오류일 수 있어요)."
+            exit 1
+          fi
+          if [ $((code & 24)) -ne 0 ]; then
+            echo "::error::높음 이상의 취약점이 있어요(yarn audit 종료 코드 $code)."
+            exit 1
+          fi
+      # 개인 계정 저장소는 라이선스 키가 필요 없다. 조직으로 옮기면 GITLEAKS_LICENSE 비밀값이 필요하다.
+      # PR 댓글은 pull-requests: write가 있어야 하므로 끄고(권한을 읽기로 유지), 결과는 작업 요약과 로그로 본다.
+      # 보고서 파일(SARIF) 업로드도 꺼서 탐지된 값이 산출물로 남지 않게 한다.
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
