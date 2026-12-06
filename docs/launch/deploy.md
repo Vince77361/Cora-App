@@ -77,10 +77,14 @@
 | `RESEND_API_KEY` | 비밀 | `OPERATOR_ALERT_ADAPTER=real`일 때(운영자 알림 메일, `docs/integrations/resend.md`) |
 | `OPERATOR_ALERT_FROM` | 일반 | 같음. 인증된 도메인의 보내는 주소 |
 | `NODE_ENV` | 일반 | **스테이징도 `production`.** `/docs`가 없어야 smoke가 통과하고, 가짜 연동을 거부하는 검사(`assertNoFakesInProduction`)도 같은 값에 달려 있다. 그래서 스테이징은 연동 업체의 테스트 환경에 붙는다 |
-| `*_ADAPTER` | 일반 | 운영·스테이징은 `real`. fake면 서버가 시작을 거부한다 |
+| `*_ADAPTER` | 일반 | 운영·스테이징은 `real`. fake면 서버가 시작을 거부한다. **그런데 지금은 `real`도 안 된다: 아래 "스테이징은 지금 뜰 수 없다"** |
 | `TRUST_PROXY_HOPS` | 일반 | 8장 |
 | `TERMS_VERSION`, `PRIVACY_VERSION`, `OPERATOR_EMAIL`, `API_PUBLIC_BASE_URL`, `ADMIN_WEB_ENABLED`, `ADMIN_WEB_ALLOWED_IPS` 등 | 일반 | `.env.example` 참고 |
 
+> **스테이징은 지금 뜰 수 없다.** 스테이징도 `NODE_ENV=production`이라서, 어댑터가 `fake`이면 `assertNoFakesInProduction`이 시작을 거부하고 `real`이면 모듈이 "아직 구현되지 않았어요"로 거부한다. 그래서 어느 값으로도 시작되지 않는다.
+> 막고 있는 어댑터(`real` 구현이 없는 것): `CONTENT_DRAFT_ADAPTER`(AI 제작을 버려(2026-12-03) `real` 어댑터가 영영 없다), `PAYMENT_ADAPTER`, `PAYOUT_ADAPTER`, `VIEW_COUNT_ADAPTER`, `INSTAGRAM_ADAPTER`, `PLATFORM_METRICS_ADAPTER`, `SNS_CONNECT_ADAPTER`(연결·콜백), `POST_PLACE_REF_ADAPTER`, `SMS_ADAPTER`.
+> `real`이 있는 것은 `PUSH`(FCM), `STORE_LINK`, `OPERATOR_ALERT`(Resend), `PLACE_SEARCH`, `BLOG_FEED`, `AUTH_ADMIN`뿐이다. 따라서 9장 Step 3~5(배포·종료·요청 IP)와 Task 11·12·15·16·18의 스테이징 확인은 위 어댑터가 모두 구현되거나 아래 결정이 나기 전에는 시작할 수 없다. `CONTENT_DRAFT_ADAPTER`는 AI 제작을 버려서 구현이 생길 일이 없으므로 운영도 이대로는 끝내 뜨지 못한다.
+> 결정 대기: 조율 세션에 ①`CONTENT_DRAFT` 꺼짐 처리(AI 제작 폐기와 맞춰 검사 대상에서 뺀다) ②`DEPLOY_ENV`+`ALLOW_FAKE_ADAPTERS`로 스테이징에서만 가짜 허용 물음(R26). (코드는 바꾸지 않았다.)
 - 마이그레이션 작업은 `DATABASE_URL`과 `DIRECT_URL`만 쓴다. 변수 `MIGRATE_JOB_SECRETS`에 `DATABASE_URL=cora-staging-database-url:latest,DIRECT_URL=cora-staging-direct-url:latest`처럼 적는다(비밀 이름이지 값이 아니라 일반 변수다).
 - 이 이미지에는 `.env`가 없다. 서버는 `.env`가 없어도 셸·호스팅의 환경변수를 그대로 읽는다(`main.ts`의 dotenv는 있으면 읽고 셸 값을 덮어쓰지 않는다).
 
@@ -239,12 +243,16 @@ curl -sI -H "Authorization: Bearer $token" \
 - 서버는 `SIGTERM`에서 새 요청을 멈추고 DB·큐 작업자를 닫은 뒤 종료 코드 0으로 끝나며, 10초를 넘기면 오류를 남기고 1로 끝난다(`main.ts`의 `SHUTDOWN_TIMEOUT_MS`). **[확인 필요]** Cloud Run이 `SIGTERM`을 보내는지와 종료 유예 시간은 이 확인에서 공식 문서로 읽지 못했다(서버의 10초 상한이 그 유예 시간 안인지 모른다). Step 4가 "교체 중 `/health` 반복 호출에 실패 없음"으로 실측한다.
 - 서버는 최소 인스턴스 1과 CPU 항상 할당이어야 작업 큐 작업자와 WebSocket이 요청이 없을 때도 돈다. 워크플로가 `--min-instances 1 --no-cpu-throttling`을 건다.
 
+### 로그에 남는 값
+
+- `DELETE /devices/:token`은 FCM 토큰을 요청 경로에 싣는다. 서버 코드는 토큰을 로그에 넣지 않지만 Cloud Run 요청 로그와 앞단 프록시 로그에는 요청 경로가 그대로 남아 FCM 토큰 원문이 보인다. 토큰만으로는 알림을 보낼 수 없어 위험이 낮다고 보고 받아들인다(최종 검토 M5). 줄이고 싶으면 나중에 `POST /devices/unregister`처럼 본문으로 옮긴다(ConsentGuard 허용 목록·앱·생성 클라이언트를 함께 고친다).
+
 ## 9. 남은 단계 (대기: 소유자 준비)
 
-Task 8의 Step 0과 Step 3~5는 소유자가 2장을 마친 뒤에 한다. 그 전에는 할 수 없다. 명령마다 소유자 확인을 받는다. 이 이미지는 지금까지 로컬에서도 CI에서도 한 번도 빌드되지 않았다(CI에 `image` 작업이 들어갔고 첫 실행은 push 뒤다).
+Task 8의 Step 0과 Step 3~5는 소유자가 2장을 마친 뒤에 한다. 그 전에는 할 수 없다. **2장을 마쳐도 서버가 뜨지 못하는 막힘이 따로 있다**(2.3의 "스테이징은 지금 뜰 수 없다"). 소유자 준비만 기다리면 되는 단계가 아니다. 명령마다 소유자 확인을 받는다. 이 이미지는 지금까지 로컬에서도 CI에서도 한 번도 빌드되지 않았다(CI에 `image` 작업이 들어갔고 첫 실행은 push 뒤다).
 
 - **Step 0. 소유자 준비 확인**: 2장 전체, 호스팅·Redis 결정(소유자 결정 7), 도메인, GitHub 환경과 비밀값.
-- **Step 3. 스테이징 배포** (소유자 확인 후): 먼저 소유자가 2.1 4번의 `gcloud run deploy`로 스테이징 서비스를 한 번 만든다. 그다음 `main`에 push해 CI가 초록이 된 뒤 자동으로 돈다(`Deploy`에는 손으로 켜는 방법이 없다. 먼저 CI가 성공해야 한다). 통과 기준: 모든 단계 초록, 두 번의 smoke 통과(`GET /me`는 `SMOKE_*`를 채운 뒤).
+- **Step 3. 스테이징 배포** (소유자 확인 후). **지금은 시작할 수 없다:** 서버가 뜨지 못한다(2.3 "스테이징은 지금 뜰 수 없다", 결정 대기: 조율 세션에 ①`CONTENT_DRAFT` 꺼짐 처리(AI 제작 폐기와 맞춰 검사 대상에서 뺀다) ②`DEPLOY_ENV`+`ALLOW_FAKE_ADAPTERS`로 스테이징에서만 가짜 허용 물음(R26).). 뜰 수 있게 된 뒤: 먼저 소유자가 2.1 4번의 `gcloud run deploy`로 스테이징 서비스를 한 번 만든다. 그다음 `main`에 push해 CI가 초록이 된 뒤 자동으로 돈다(`Deploy`에는 손으로 켜는 방법이 없다. 먼저 CI가 성공해야 한다). 통과 기준: 모든 단계 초록, 두 번의 smoke 통과(`GET /me`는 `SMOKE_*`를 채운 뒤).
 - **Step 4. 종료 확인**: 배포로 판이 바뀌는 동안 다른 터미널에서 `/health`를 반복 호출(예: 0.2초 간격으로 `curl -s -o /dev/null -w '%{http_code}\n' <주소>/health`)해 실패(0, 5xx)가 없는지. 스테이징 WebSocket 연결을 연 채로 새 판을 배포해, 연결이 끊긴 뒤 앱이 다시 연결하는지.
 - **Step 5. 요청 IP 확인(Review Focus 1)**: 스테이징 보안 로그의 `ip`가 요청한 기기의 공인 IP인지 본다. 프록시 주소로 보이면 `TRUST_PROXY_HOPS`를 고쳐 다시 배포한다. 결과와 최종 값을 8장에 적는다.
 

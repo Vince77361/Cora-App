@@ -45,7 +45,7 @@
    `yarn prisma migrate deploy`
    `migrate dev`는 쓰지 않는다. 새 프로젝트라 `public`은 비어 있고, 마이그레이션 SQL은 `public.`을 직접 쓰지 않으므로 `schema=public`이 기본 스키마가 된다.
 2. **Storage 버킷.** `yarn setup:supabase`
-   **막힘:** 이 스크립트는 `NODE_ENV=development`이고 `SUPABASE_URL`이 `seed/dev-project.json`의 개발 프로젝트일 때만 돈다(`assertDevTarget`). 스테이징·운영에는 그대로 쓸 수 없다. 다음 중 하나를 소유자가 정한다: (가) 스크립트에 스테이징·운영용 대상 확인을 따로 추가(추천: 환경 이름과 프로젝트 ref를 같이 확인), (나) 대시보드에서 버킷 `photos`, `private`, `portfolio`, `drafts`를 손으로 만들고 설정(크기 한도, 허용 형식, 공개 여부)을 `api/scripts/setup-supabase.ts`와 같게 맞춤. 결정 전에는 이 단계를 하지 않는다.
+   **막힘:** 이 스크립트는 `NODE_ENV=development`이고 `SUPABASE_URL`이 `seed/dev-project.json`의 개발 프로젝트일 때만 돈다(`assertDevTarget`). 스테이징·운영에는 그대로 쓸 수 없다. 다음 중 하나를 소유자가 정한다: (가) 스크립트에 스테이징·운영용 대상 확인을 따로 추가(추천: 환경 이름과 프로젝트 ref를 같이 확인), (나) 대시보드에서(이름은 `api/src/core/integrations/storage/storage.port.ts`의 상수에서 읽는다. 문서의 목록이 어긋나면 그 파일이 맞다) 버킷 `photos`, `evidence`, `portfolio`, `drafts`를 손으로 만들고 설정(크기 한도, 허용 형식, 공개 여부)을 `api/scripts/setup-supabase.ts`와 같게 맞춤. 결정 전에는 이 단계를 하지 않는다.
 3. **RLS 확인(읽기 전용).** 읽기 전용 역할의 세션 풀러 주소를 `DIRECT_URL`로 주고 `yarn check:rls`. 모든 테이블에 RLS가 켜져 있고 정책이 0개여야 통과한다.
 4. **인증 설정 확인.**
    `CHECK_SUPABASE_URL=<프로젝트 URL> CHECK_SUPABASE_PUBLISHABLE_KEY=<공개 키> CHECK_EXPECT=staging yarn check:auth-settings` (운영은 `prod`)
