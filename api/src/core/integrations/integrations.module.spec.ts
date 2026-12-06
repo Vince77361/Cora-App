@@ -68,7 +68,6 @@ async function build(overrides: Record<string, string> = {}) {
           () => ({
             PUSH_ADAPTER: 'fake',
             STORE_LINK_ADAPTER: 'fake',
-            CONTENT_DRAFT_ADAPTER: 'fake',
             PAYMENT_ADAPTER: 'fake',
             PAYOUT_ADAPTER: 'fake',
             VIEW_COUNT_ADAPTER: 'fake',
@@ -168,13 +167,18 @@ describe('IntegrationsModule', () => {
     } satisfies Partial<AppError>);
   });
 
-  // 실제 AI 초안 연동은 하지 않기로 했다(2026-12-03). real을 고르면 조용히 가짜로 돌지 않고 시작을 거부한다.
-  it('fails module compilation with INTERNAL when CONTENT_DRAFT_ADAPTER is real', async () => {
-    await expect(
-      build({ CONTENT_DRAFT_ADAPTER: 'real' }),
-    ).rejects.toMatchObject({
-      code: 'INTERNAL',
-    } satisfies Partial<AppError>);
+  // AI 제작을 하지 않기로 해서(2026-12-03) 어댑터 키가 없다. 앱의 초안 화면과 보관함 인사 글이 아직 포트를 부르므로 항상 견본 구현이 뜬다.
+  it('always provides the sample content draft adapter, ignoring a leftover CONTENT_DRAFT_ADAPTER', async () => {
+    const cases: Record<string, string>[] = [
+      {},
+      { CONTENT_DRAFT_ADAPTER: 'real' },
+    ];
+    for (const overrides of cases) {
+      const moduleRef = await build(overrides);
+      expect(moduleRef.get(ContentDraftPort)).toBeInstanceOf(
+        FakeContentDraftAdapter,
+      );
+    }
   });
 
   it('provides the fake payment, payout, view count, instagram and alert adapters', async () => {

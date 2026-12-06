@@ -40,13 +40,14 @@ export { scrubEvent, type ScrubbableEvent } from './scrub-event';
 
 interface ReporterEnv {
   NODE_ENV: string;
+  // 스테이징·운영을 가르는 유일한 기준. Sentry의 environment 태그이기도 하다.
+  DEPLOY_ENV?: string;
   SENTRY_DSN?: string;
-  // Sentry에서 환경을 가르는 이름(staging, production). Sentry의 environment 태그로만 쓴다.
-  SENTRY_ENVIRONMENT?: string;
 }
 
-// DSN이 없으면 SDK를 불러오지도 않고 아무것도 안 하는 구현을 준다(개발·시험). 있으면 SDK를 한 번 시작해 Sentry 구현을 준다.
-// SDK를 시작하다 실패해도(잘못된 DSN 등) 서버를 죽이지 않고 오류 추적만 끈 채 한 줄 남긴다. DSN 값은 싣지 않는다.
+// DSN이 없으면 SDK를 불러오지도 않고 아무것도 안 하는 구현을 준다(개발·시험·스테이징). 있으면 SDK를 한 번 시작해 Sentry 구현을 준다.
+// SDK를 시작하다 실패하면(SDK 오류 등) 운영(DEPLOY_ENV=production)은 오류가 어디에도 모이지 않은 채 뜨지 않도록 시작을 거부한다.
+// 그 밖의 환경은 서버를 죽이지 않고 오류 추적만 끈 채 한 줄 남긴다. DSN 값은 싣지 않는다.
 // 시험은 loadSdk로 손으로 쓴 가짜를 넣는다(네트워크로 나가지 않게).
 export function createErrorReporter(
   env: ReporterEnv,
@@ -58,6 +59,11 @@ export function createErrorReporter(
     sdk.init(buildSentryOptions(env, sdk));
     return new SentryErrorReporter(sdk);
   } catch {
+    if (env.DEPLOY_ENV === 'production') {
+      throw new Error(
+        'Sentry를 시작하지 못해 운영 서버를 시작하지 않아요. SENTRY_DSN을 확인해 주세요.',
+      );
+    }
     console.warn(
       'Sentry를 시작하지 못해 오류를 보내지 않아요. SENTRY_DSN 모양을 확인해 주세요.',
     );
@@ -65,14 +71,14 @@ export function createErrorReporter(
   }
 }
 
-// main.ts가 시작할 때 부른다. 막지는 않는다: 스테이징도 NODE_ENV=production이라, 소유자가 DSN을 주기 전에도 배포가 떠야 한다.
-// 가짜 연동(assertNoFakesInProduction)과 달리 오류 추적이 없어도 서비스는 정상 동작하므로 경고로 둔다. DSN 값은 싣지 않는다.
-// 스테이징과 운영을 구분하는 방식(DEPLOY_ENV 등)은 소유자 결정을 기다리는 중이다(R26, docs/launch/deploy.md 2.3).
-// 그 결정이 나면 "운영(production)에서만 DSN이 없으면 시작을 거부"로 바꾼다. 그 전에는 새 환경 변수를 만들지 않는다.
+// main.ts가 시작할 때 부른다. 운영(DEPLOY_ENV=production)에서 DSN이 비면 loadEnv가 이미 시작을 거부하므로, 여기까지 오는 건 DSN 없이 뜨는 스테이징이다.
+// 스테이징은 소유자가 DSN을 주기 전에도 배포가 떠야 해서 막지 않고 경고만 남긴다. DSN 값은 싣지 않는다.
 export function errorReporterStartupWarnings(env: ReporterEnv): string[] {
   if (env.NODE_ENV === 'production' && !env.SENTRY_DSN) {
     return [
-      'SENTRY_DSN이 비어 있어요: 운영 서버의 오류가 어디에도 모이지 않아요. 출시 전에 채워 주세요.',
+      env.DEPLOY_ENV === 'production'
+        ? 'SENTRY_DSN이 비어 있어요: 운영 서버의 오류가 어디에도 모이지 않아요.'
+        : 'SENTRY_DSN이 비어 있어요: 스테이징의 오류가 어디에도 모이지 않아요. 확인이 필요하면 채워 주세요.',
     ];
   }
   return [];

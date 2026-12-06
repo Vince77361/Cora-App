@@ -22,9 +22,14 @@ let startupReporter: ErrorReporter | undefined;
 async function bootstrap() {
   // Nest가 .env를 읽기 전에 검사해야 하므로 여기서 먼저 올린다. 셸에 이미 있는 값은 덮어쓰지 않는다.
   loadDotenv({ quiet: true });
-  // 운영에서 가짜 연동이 켜진 채로는 앱이 뜨지 않게 listen 전에 막는다.
+  // 운영에서 가짜 연동이 켜진 채로는 앱이 뜨지 않게 listen 전에 막는다. 스테이징이 허용 목록 덕에 가짜로 뜨면 키 이름만 한 줄 남긴다(값·비밀 없이).
   const env = loadEnv(process.env);
-  assertNoFakesInProduction(env);
+  const allowedFakes = assertNoFakesInProduction(env);
+  if (allowedFakes.length > 0) {
+    console.warn(
+      `스테이징에서 가짜 연동을 허용해 시작해요: ${allowedFakes.join(', ')}`,
+    );
+  }
   // 작업자를 끈 운영 서버는 정산·지급·환급이 멈추므로 시작하지 않는다.
   assertWorkerOnInProduction(env);
   // 납품 확인이 꺼진 채 시작하면 확인 없이 진행되는 옛 동작이라 시작 때 한 줄 남긴다(막지는 않는다: 문제가 생겼을 때 되돌리는 길이다).

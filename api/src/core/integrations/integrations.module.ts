@@ -141,17 +141,13 @@ import {
         );
       },
     },
+    // AI 초안은 어댑터 키가 없다. AI 제작을 하지 않기로 해서(2026-12-03) 실제 연동이 영영 없고, 앱의 광고주 온보딩 초안 화면(/store/drafts)과
+    // 보관함의 재협업 인사 글(POST /keep/:id/greeting)이 아직 이 포트를 부른다. 오류로 막으면 새 광고주 온보딩이 이 단계에서 멈추므로
+    // 사용자에게 보이는 동작을 바꾸지 않으려고 개발 때와 같은 견본 구현을 항상 쓴다. 외부 호출이 없고, 어댑터 키가 아니라서 운영 가짜 검사에 걸리지 않는다.
+    // 화면을 앱에서 내리면(소유자 결정) 이 배선과 포트를 지운다.
     {
       provide: ContentDraftPort,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService): ContentDraftPort => {
-        const adapter = config.get<string>('CONTENT_DRAFT_ADAPTER');
-        if (adapter === 'fake') return new FakeContentDraftAdapter();
-        throw new AppError(
-          'INTERNAL',
-          '실제 AI 초안 연동은 아직 구현되지 않았어요.',
-        );
-      },
+      useFactory: () => new FakeContentDraftAdapter(),
     },
     // real 구현은 "실제 연동 교체" 계획에서 만든다. 그 전에 real을 고르면 조용히 가짜로 돌지 않고 시작을 거부한다.
     {

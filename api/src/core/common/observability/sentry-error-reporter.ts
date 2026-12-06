@@ -51,15 +51,15 @@ const ALLOWED_REQUEST_HEADERS = [
 export function buildSentryOptions(
   env: {
     NODE_ENV: string;
+    DEPLOY_ENV?: string;
     SENTRY_DSN?: string;
-    SENTRY_ENVIRONMENT?: string;
   },
   sdk: Pick<SentrySdk, 'onUnhandledRejectionIntegration'>,
 ): SentryInitOptions {
   return {
     dsn: env.SENTRY_DSN ?? '',
-    // 스테이징도 NODE_ENV=production이라 구분이 필요하면 SENTRY_ENVIRONMENT를 쓴다. 환경 구분 방식은 R26 결정을 기다린다.
-    environment: env.SENTRY_ENVIRONMENT ?? env.NODE_ENV,
+    // 스테이징도 NODE_ENV=production이라 환경 이름은 DEPLOY_ENV를 쓴다(없으면 개발·시험이므로 NODE_ENV).
+    environment: env.DEPLOY_ENV ?? env.NODE_ENV,
     includeServerName: false,
     dataCollection: {
       userInfo: false,

@@ -9,7 +9,6 @@ const valid = {
   SUPABASE_URL: 'https://example.supabase.co',
   PUSH_ADAPTER: 'fake',
   STORE_LINK_ADAPTER: 'fake',
-  CONTENT_DRAFT_ADAPTER: 'fake',
 };
 
 const NEW_ADAPTERS = [
@@ -30,10 +29,11 @@ const NEW_ADAPTERS = [
 const productionBase = {
   ...valid,
   NODE_ENV: 'production',
+  DEPLOY_ENV: 'production',
+  SENTRY_DSN: 'https://publickey@o1.ingest.sentry.io/4500',
   PUSH_ADAPTER: 'real',
   FCM_SERVICE_ACCOUNT_JSON: '{"placeholder":true}',
   STORE_LINK_ADAPTER: 'real',
-  CONTENT_DRAFT_ADAPTER: 'real',
   SUPABASE_SERVICE_ROLE_KEY: 'k',
   PAYMENT_ADAPTER: 'real',
   PAYOUT_ADAPTER: 'real',
@@ -103,7 +103,7 @@ describe('loadEnv', () => {
     );
   });
 
-  it.each(['STORE_LINK_ADAPTER', 'CONTENT_DRAFT_ADAPTER'])(
+  it.each(['STORE_LINK_ADAPTER'])(
     'keeps %s and rejects unknown or missing values',
     (key) => {
       // @Expose가 빠지면 loadEnv가 이 키를 버려 검증이 조용히 사라진다.
@@ -118,6 +118,14 @@ describe('loadEnv', () => {
       );
     },
   );
+
+  it('has no CONTENT_DRAFT_ADAPTER key: the disabled AI draft port is not a fake/real switch', () => {
+    // 키가 있으면 운영 가짜 검사(_ADAPTER 스캔)에 걸린다. 옛 설정에 남아 있어도 읽지 않고 무시한다.
+    expect(
+      loadEnv({ ...valid, CONTENT_DRAFT_ADAPTER: 'mock' }),
+    ).not.toHaveProperty('CONTENT_DRAFT_ADAPTER');
+    expect(loadEnv(valid)).not.toHaveProperty('CONTENT_DRAFT_ADAPTER');
+  });
 
   it('keeps STORE_LINK_ALLOWED_HOSTS and treats a blank value as unset', () => {
     // @Expose가 빠지면 loadEnv가 이 키를 버려 허용 호스트 설정이 조용히 무시된다.
@@ -151,6 +159,7 @@ describe('loadEnv', () => {
         loadEnv({
           ...valid,
           NODE_ENV: 'production',
+          DEPLOY_ENV: 'staging',
           PUSH_ADAPTER: 'real',
           SUPABASE_SERVICE_ROLE_KEY: value,
         }),
@@ -841,13 +850,102 @@ describe('loadEnv require age 14', () => {
   });
 });
 
-describe('loadEnv error tracking settings', () => {
-  it('starts without SENTRY_DSN, in production too, so staging can deploy before the DSN exists', () => {
-    expect(loadEnv(valid).SENTRY_DSN).toBeUndefined();
+describe('loadEnv deploy environment', () => {
+  it('refuses to start when NODE_ENV is production and DEPLOY_ENV is missing or odd', () => {
+    for (const value of [undefined, '', 'prod', 'Staging', 'development']) {
+      expect(() => loadEnv({ ...productionBase, DEPLOY_ENV: value })).toThrow(
+        /DEPLOY_ENV/,
+      );
+    }
+  });
+
+  it.each(['staging', 'production'])(
+    'accepts DEPLOY_ENV=%s in production',
+    (value) => {
+      expect(loadEnv({ ...productionBase, DEPLOY_ENV: value }).DEPLOY_ENV).toBe(
+        value,
+      );
+    },
+  );
+
+  it('needs no DEPLOY_ENV in development or test, but rejects a wrong value if given', () => {
+    expect(loadEnv(valid).DEPLOY_ENV).toBeUndefined();
+    expect(loadEnv({ ...valid, DEPLOY_ENV: '' }).DEPLOY_ENV).toBeUndefined();
+    expect(
+      loadEnv({ ...valid, NODE_ENV: 'development' }).DEPLOY_ENV,
+    ).toBeUndefined();
+    expect(() => loadEnv({ ...valid, DEPLOY_ENV: 'qa' })).toThrow(/DEPLOY_ENV/);
+  });
+
+  it('refuses to start in production when ALLOW_FAKE_ADAPTERS is set', () => {
+    for (const value of ['PAYMENT_ADAPTER', ' , ,PAYMENT_ADAPTER']) {
+      expect(() =>
+        loadEnv({
+          ...productionBase,
+          DEPLOY_ENV: 'production',
+          ALLOW_FAKE_ADAPTERS: value,
+        }),
+      ).toThrow(/ALLOW_FAKE_ADAPTERS/);
+    }
+  });
+
+  it('accepts ALLOW_FAKE_ADAPTERS only on staging and parses the list', () => {
+    const staging = { ...productionBase, DEPLOY_ENV: 'staging' };
+    expect(loadEnv(staging).ALLOW_FAKE_ADAPTERS).toEqual([]);
+    expect(
+      loadEnv({ ...staging, ALLOW_FAKE_ADAPTERS: '' }).ALLOW_FAKE_ADAPTERS,
+    ).toEqual([]);
+    expect(
+      loadEnv({
+        ...staging,
+        ALLOW_FAKE_ADAPTERS: 'PAYMENT_ADAPTER, PAYOUT_ADAPTER,,PAYMENT_ADAPTER',
+      }).ALLOW_FAKE_ADAPTERS,
+    ).toEqual(['PAYMENT_ADAPTER', 'PAYOUT_ADAPTER']);
+  });
+
+  it('rejects ALLOW_FAKE_ADAPTERS when DEPLOY_ENV is not staging, even in development', () => {
     expect(() =>
-      loadEnv({ ...productionBase, SENTRY_DSN: undefined }),
-    ).not.toThrow();
+      loadEnv({ ...valid, ALLOW_FAKE_ADAPTERS: 'PAYMENT_ADAPTER' }),
+    ).toThrow(/ALLOW_FAKE_ADAPTERS/);
+  });
+});
+
+describe('loadEnv error tracking settings', () => {
+  it('refuses to start in production without SENTRY_DSN, but only on DEPLOY_ENV=production', () => {
+    for (const value of [undefined, '']) {
+      expect(() =>
+        loadEnv({
+          ...productionBase,
+          DEPLOY_ENV: 'production',
+          SENTRY_DSN: value,
+        }),
+      ).toThrow(/SENTRY_DSN/);
+    }
+    // 스테이징은 DSN 전에도 떠야 한다(시작 때 경고만 남는다).
+    for (const value of [undefined, '']) {
+      expect(
+        loadEnv({
+          ...productionBase,
+          DEPLOY_ENV: 'staging',
+          SENTRY_DSN: value,
+        }).SENTRY_DSN,
+      ).toBeUndefined();
+    }
+    expect(loadEnv(valid).SENTRY_DSN).toBeUndefined();
     expect(loadEnv({ ...valid, SENTRY_DSN: '' }).SENTRY_DSN).toBeUndefined();
+  });
+
+  it('refuses a malformed DSN on production even though staging warns about a missing one', () => {
+    expect(() =>
+      loadEnv({ ...productionBase, SENTRY_DSN: 'not a dsn' }),
+    ).toThrow(/SENTRY_DSN/);
+    expect(() =>
+      loadEnv({
+        ...productionBase,
+        DEPLOY_ENV: 'staging',
+        SENTRY_DSN: 'not a dsn',
+      }),
+    ).toThrow(/SENTRY_DSN/);
   });
 
   it('accepts a DSN shaped like https://key@host/123', () => {
@@ -871,12 +969,9 @@ describe('loadEnv error tracking settings', () => {
     expect(message).not.toContain(bad);
   });
 
-  it('accepts a SENTRY_ENVIRONMENT name and rejects odd characters', () => {
+  it('has no separate SENTRY_ENVIRONMENT key: DEPLOY_ENV is the only environment name', () => {
     expect(
-      loadEnv({ ...valid, SENTRY_ENVIRONMENT: 'staging' }).SENTRY_ENVIRONMENT,
-    ).toBe('staging');
-    expect(() => loadEnv({ ...valid, SENTRY_ENVIRONMENT: 'Stag ing' })).toThrow(
-      /SENTRY_ENVIRONMENT/,
-    );
+      loadEnv({ ...valid, SENTRY_ENVIRONMENT: 'staging' }),
+    ).not.toHaveProperty('SENTRY_ENVIRONMENT');
   });
 });

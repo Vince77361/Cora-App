@@ -73,12 +73,12 @@ describe('buildSentryOptions', () => {
     {
       NODE_ENV: 'production',
       SENTRY_DSN: DSN,
-      SENTRY_ENVIRONMENT: 'staging',
+      DEPLOY_ENV: 'staging',
     },
     new FakeSentry(),
   );
 
-  it('uses SENTRY_ENVIRONMENT as the Sentry environment and falls back to NODE_ENV', () => {
+  it('uses DEPLOY_ENV as the Sentry environment and falls back to NODE_ENV', () => {
     expect(options.environment).toBe('staging');
     expect(
       buildSentryOptions(
@@ -246,16 +246,32 @@ describe('createErrorReporter with the SDK', () => {
     expect(sentry.inits[0].dsn).toBe(DSN);
   });
 
-  it('falls back to a no-op, without echoing the DSN, when the SDK cannot start', () => {
+  it('falls back to a no-op, without echoing the DSN, when the SDK cannot start on staging', () => {
     const sentry = new FakeSentry();
     sentry.initThrows = true;
     const warn = jest.spyOn(console, 'warn').mockImplementation();
     const reporter = createErrorReporter(
-      { NODE_ENV: 'production', SENTRY_DSN: DSN },
+      { NODE_ENV: 'production', DEPLOY_ENV: 'staging', SENTRY_DSN: DSN },
       { loadSdk: () => sentry },
     );
     expect(reporter).toBeInstanceOf(NoopErrorReporter);
     expect(JSON.stringify(warn.mock.calls)).not.toContain('publickey');
     warn.mockRestore();
+  });
+
+  it('refuses to start production when the SDK cannot start, without echoing the DSN', () => {
+    const sentry = new FakeSentry();
+    sentry.initThrows = true;
+    let message = '';
+    try {
+      createErrorReporter(
+        { NODE_ENV: 'production', DEPLOY_ENV: 'production', SENTRY_DSN: DSN },
+        { loadSdk: () => sentry },
+      );
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toContain('SENTRY_DSN');
+    expect(message).not.toContain('publickey');
   });
 });

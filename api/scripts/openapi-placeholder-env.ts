@@ -12,7 +12,6 @@ const PLACEHOLDERS: Record<string, string> = {
   SUPABASE_URL: 'https://placeholder.invalid',
   PUSH_ADAPTER: 'fake',
   STORE_LINK_ADAPTER: 'fake',
-  CONTENT_DRAFT_ADAPTER: 'fake',
 };
 for (const [key, value] of Object.entries(PLACEHOLDERS)) {
   process.env[key] = value;

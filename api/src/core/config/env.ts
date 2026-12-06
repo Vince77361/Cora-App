@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { RequiredWhenReal } from './required-when-real';
+import { parseAllowFakeAdapters } from './allow-fake-adapters';
 import {
   KNOWN_SNS_PLATFORMS,
   parseSnsPlatformsEnabled,
@@ -51,7 +52,8 @@ const BLANK_MEANS_DEFAULT_KEYS = [
   'ADMIN_WEB_ENABLED',
   'STORE_LINK_ALLOWED_HOSTS',
   'SENTRY_DSN',
-  'SENTRY_ENVIRONMENT',
+  'DEPLOY_ENV',
+  'ALLOW_FAKE_ADAPTERS',
 ] as const;
 const DEV_DEFAULT_REDIS_URL = 'redis://127.0.0.1:6379';
 // 개발·시험에서 버전 이름을 비워도 시작하도록 하는 기본값. 운영에서는 쓰지 않는다(비면 시작을 거부).
@@ -60,6 +62,8 @@ const DEV_DEFAULT_PRIVACY_VERSION = 'dev-1';
 const CONSENT_VERSION_PATTERN = /^[A-Za-z0-9._-]{1,32}$/;
 
 const isProduction = (env: Env) => env.NODE_ENV === 'production';
+// 스테이징과 운영은 둘 다 NODE_ENV=production이라 DEPLOY_ENV로 가른다(어느 쪽인지의 유일한 기준).
+const isProductionDeploy = (env: Env) => env.DEPLOY_ENV === 'production';
 // 개발·테스트에서는 비어도 되지만, 값을 적었다면 잘못된 값을 시작할 때 알아야 한다.
 const isProductionOrGiven =
   (key: 'PAYOUT_ACCOUNT_KEY' | 'PAYMENT_WEBHOOK_SECRET') => (env: Env) =>
@@ -83,6 +87,22 @@ export class Env {
   @Expose()
   @IsIn(['development', 'test', 'production'])
   NODE_ENV!: 'development' | 'test' | 'production';
+
+  // 이 서버가 스테이징인지 운영인지. 둘 다 NODE_ENV=production이라 따로 둔다. NODE_ENV=production이면 반드시 적어야 하고
+  // (어느 쪽인지 모르는 채로 뜨지 않게) 개발·시험에서는 비워도 된다. 가짜 연동 허용(ALLOW_FAKE_ADAPTERS)·오류 추적(SENTRY_DSN)의 기준이다.
+  @Expose()
+  @ValidateIf((env: Env) => isProduction(env) || !!env.DEPLOY_ENV)
+  @IsIn(['staging', 'production'], {
+    message:
+      'DEPLOY_ENV는 staging 또는 production이어야 해요(NODE_ENV=production이면 반드시 적어야 해요).',
+  })
+  DEPLOY_ENV?: 'staging' | 'production';
+
+  // 스테이징에서만 가짜(fake) 연동을 허용할 어댑터 키 이름(쉼표 구분, 예: PAYMENT_ADAPTER,PAYOUT_ADAPTER). 목록 밖의 fake는 그대로 거부한다.
+  // DEPLOY_ENV=staging이 아니면 값이 있기만 해도 시작을 거부한다(아래 loadEnv). 모르는 키 이름은 assertNoFakesInProduction이 거부한다.
+  @Expose()
+  @Transform(({ value }: { value: unknown }) => parseAllowFakeAdapters(value))
+  ALLOW_FAKE_ADAPTERS: string[] = [];
 
   @Expose()
   @Type(() => Number)
@@ -150,9 +170,9 @@ export class Env {
   @IsString()
   STORE_LINK_ALLOWED_HOSTS?: string;
 
-  @Expose()
-  @IsIn(['fake', 'real'])
-  CONTENT_DRAFT_ADAPTER!: 'fake' | 'real';
+  // AI 초안(CONTENT_DRAFT) 어댑터 키는 없다. AI 제작을 하지 않기로 해서(2026-12-03) 실제 연동이 영영 없으므로, 가짜/진짜 스위치가 아니라
+  // 항상 같은 견본 구현을 쓴다(IntegrationsModule). 이름이 _ADAPTER로 끝나는 키만 운영 가짜 검사(assertNoFakesInProduction)에 걸리므로 일부러 키를 두지 않는다.
+  // 옛 배포 설정에 CONTENT_DRAFT_ADAPTER가 남아 있어도 읽지 않고 무시한다.
 
   // 결제·송금·조회수·인스타그램·운영자 알림 어댑터. 개발에서는 값이 없으면 fake다.
   @Expose()
@@ -305,24 +325,19 @@ export class Env {
   @IsNotEmpty()
   OPERATOR_EMAIL?: string;
 
-  // 오류 추적(Sentry)의 DSN. 비어 있으면 오류를 어디에도 보내지 않는다(개발·시험의 기본). 운영에서 비면 시작은 하되 경고를 남긴다
-  // (스테이징도 NODE_ENV=production이라, 소유자가 DSN을 주기 전에도 배포가 떠야 한다). 값에는 프로젝트 공개 키가 들어 있어 로그·응답에 넣지 않는다.
-  // 값을 적었다면 모양을 검사하되 틀린 값은 메시지에 되풀이하지 않는다.
+  // 오류 추적(Sentry)의 DSN. 비어 있으면 오류를 어디에도 보내지 않는다(개발·시험·스테이징). DEPLOY_ENV=production이면 필수라 비면 시작을 거부한다.
+  // 스테이징(DEPLOY_ENV=staging)은 DSN 전에도 떠야 하므로 비어도 시작하고 경고만 남긴다(errorReporterStartupWarnings).
+  // 값에는 프로젝트 공개 키가 들어 있어 로그·응답에 넣지 않는다. 값을 적었다면 모양을 검사하되 틀린 값은 메시지에 되풀이하지 않는다.
+  // Sentry의 environment 태그는 DEPLOY_ENV 값을 쓴다(따로 환경 이름 키를 두지 않는다: 기준이 둘이면 어긋난다).
   @Expose()
-  @IsOptional()
+  @ValidateIf((env: Env) => isProductionDeploy(env) || !!env.SENTRY_DSN)
+  @IsString()
+  @IsNotEmpty({ message: 'DEPLOY_ENV=production이면 SENTRY_DSN이 필요해요.' })
   @Matches(/^https:\/\/[^\s@/]+@[^\s/]+\/\d+$/, {
     message:
       'SENTRY_DSN은 https://<공개키>@<호스트>/<프로젝트 번호> 모양이어야 해요.',
   })
   SENTRY_DSN?: string;
-
-  // Sentry에서 환경을 가르는 이름(예: staging, production). 스테이징도 NODE_ENV=production이라 따로 둔다. 비우면 NODE_ENV를 쓴다.
-  @Expose()
-  @IsOptional()
-  @Matches(/^[a-z0-9_-]{1,32}$/, {
-    message: 'SENTRY_ENVIRONMENT는 소문자·숫자·_·-로 32자 이내여야 해요.',
-  })
-  SENTRY_ENVIRONMENT?: string;
 
   // 계좌번호 AES-256-GCM 키(32바이트 base64). 없으면 이 키가 필요한 코드가 쓰이는 순간 오류가 난다.
   @Expose()
@@ -500,6 +515,14 @@ export function loadEnv(rawInput: Record<string, unknown>): Env {
   // 운영에서 시각이 어긋나면 기한과 정산이 틀어지므로, 값이 0이 아니면 시작을 거부한다.
   if (env.NODE_ENV === 'production' && env.FAKE_CLOCK_OFFSET_DAYS !== 0) {
     lines.push('FAKE_CLOCK_OFFSET_DAYS: 운영에서는 0이어야 해요.');
+  }
+  // 가짜 연동 허용 목록은 스테이징에서만 받는다. 운영에서는 값이 있기만 해도 거부한다(운영 설정에 실수로 남은 허용이 가짜 결제를 켜지 않게).
+  if (env.ALLOW_FAKE_ADAPTERS.length > 0 && env.DEPLOY_ENV !== 'staging') {
+    lines.push(
+      env.DEPLOY_ENV === 'production'
+        ? 'ALLOW_FAKE_ADAPTERS: DEPLOY_ENV=production에서는 비어 있어야 해요.'
+        : 'ALLOW_FAKE_ADAPTERS: DEPLOY_ENV=staging일 때만 쓸 수 있어요.',
+    );
   }
   // 키를 나눈 뜻은 한쪽이 새도 다른 쪽 비밀이 안전한 것이다. 운영에서 같은 값이면 그 뜻이 사라지므로 시작을 거부한다.
   if (

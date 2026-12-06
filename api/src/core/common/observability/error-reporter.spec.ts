@@ -14,7 +14,6 @@ const baseEnv = {
   SUPABASE_URL: 'https://example.supabase.co',
   PUSH_ADAPTER: 'fake',
   STORE_LINK_ADAPTER: 'fake',
-  CONTENT_DRAFT_ADAPTER: 'fake',
 };
 
 function dirtyEvent(): ScrubbableEvent {
@@ -207,19 +206,22 @@ describe('errorReporterStartupWarnings', () => {
     expect(errorReporterStartupWarnings(loadEnv(baseEnv))).toEqual([]);
   });
 
-  it('warns in production when SENTRY_DSN is empty, without blocking startup', () => {
+  it('only warns on staging when SENTRY_DSN is empty, without blocking startup', () => {
     const warnings = errorReporterStartupWarnings({
       NODE_ENV: 'production',
+      DEPLOY_ENV: 'staging',
       SENTRY_DSN: undefined,
     });
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain('SENTRY_DSN');
+    expect(warnings[0]).toContain('스테이징');
   });
 
   it('is silent when a DSN is configured', () => {
     expect(
       errorReporterStartupWarnings({
         NODE_ENV: 'production',
+        DEPLOY_ENV: 'production',
         SENTRY_DSN: 'https://publickey@o1.ingest.sentry.io/123',
       }),
     ).toEqual([]);

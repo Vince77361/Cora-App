@@ -10,7 +10,6 @@ const env: Env = {
   PUSH_ADAPTER: 'real',
   FCM_SERVICE_ACCOUNT_JSON: '{}',
   STORE_LINK_ADAPTER: 'real',
-  CONTENT_DRAFT_ADAPTER: 'real',
   PAYMENT_ADAPTER: 'real',
   PAYOUT_ADAPTER: 'real',
   VIEW_COUNT_ADAPTER: 'real',
@@ -24,6 +23,8 @@ const env: Env = {
   SMS_ADAPTER: 'real',
   AUTH_ADMIN_ADAPTER: 'real',
   SNS_PLATFORMS_ENABLED: [],
+  ALLOW_FAKE_ADAPTERS: [],
+  DEPLOY_ENV: 'production',
   NAVER_SEARCH_API: 'openapi',
   REDIS_URL: 'redis://redis.internal:6379',
   FEE_RATE_STORE_OFFER: 10,
@@ -89,16 +90,6 @@ describe('assertNoFakesInProduction', () => {
     ).toThrow(/STORE_LINK_ADAPTER/);
   });
 
-  it('throws in production when CONTENT_DRAFT_ADAPTER is fake', () => {
-    expect(() =>
-      assertNoFakesInProduction({
-        ...env,
-        NODE_ENV: 'production',
-        CONTENT_DRAFT_ADAPTER: 'fake',
-      }),
-    ).toThrow(/CONTENT_DRAFT_ADAPTER/);
-  });
-
   it.each([
     'PAYMENT_ADAPTER',
     'PAYOUT_ADAPTER',
@@ -145,6 +136,7 @@ describe('assertNoFakesInProduction', () => {
   it('rejects fake place search in production', () => {
     const loaded = loadEnv({
       NODE_ENV: 'production',
+      DEPLOY_ENV: 'staging',
       DATABASE_URL: 'postgresql://x',
       DIRECT_URL: 'postgresql://x',
       SUPABASE_URL: 'https://x.supabase.co',
@@ -152,7 +144,6 @@ describe('assertNoFakesInProduction', () => {
       PUSH_ADAPTER: 'real',
       FCM_SERVICE_ACCOUNT_JSON: '{}',
       STORE_LINK_ADAPTER: 'real',
-      CONTENT_DRAFT_ADAPTER: 'real',
       PAYMENT_ADAPTER: 'real',
       PAYOUT_ADAPTER: 'real',
       VIEW_COUNT_ADAPTER: 'real',
@@ -183,6 +174,7 @@ describe('assertNoFakesInProduction', () => {
   it('refuses a production environment that explicitly picks a fake payment adapter', () => {
     const loaded = loadEnv({
       NODE_ENV: 'production',
+      DEPLOY_ENV: 'staging',
       DATABASE_URL: 'postgresql://x',
       DIRECT_URL: 'postgresql://x',
       SUPABASE_URL: 'https://x.supabase.co',
@@ -190,7 +182,6 @@ describe('assertNoFakesInProduction', () => {
       PUSH_ADAPTER: 'real',
       FCM_SERVICE_ACCOUNT_JSON: '{}',
       STORE_LINK_ADAPTER: 'real',
-      CONTENT_DRAFT_ADAPTER: 'real',
       PAYMENT_ADAPTER: 'fake',
       PAYOUT_ADAPTER: 'real',
       VIEW_COUNT_ADAPTER: 'real',
@@ -226,11 +217,14 @@ describe('assertNoFakesInProduction', () => {
       SUPABASE_URL: 'https://x.supabase.co',
       PUSH_ADAPTER: 'fake',
       STORE_LINK_ADAPTER: 'fake',
-      CONTENT_DRAFT_ADAPTER: 'fake',
     });
     expect(loaded.PAYMENT_ADAPTER).toBe('fake');
     expect(() =>
-      assertNoFakesInProduction({ ...loaded, NODE_ENV: 'production' }),
+      assertNoFakesInProduction({
+        ...loaded,
+        NODE_ENV: 'production',
+        DEPLOY_ENV: 'staging',
+      }),
     ).toThrow(/PAYOUT_ADAPTER/);
   });
 
@@ -239,6 +233,7 @@ describe('assertNoFakesInProduction', () => {
     (key) => {
       const loaded = loadEnv({
         NODE_ENV: 'production',
+        DEPLOY_ENV: 'staging',
         DATABASE_URL: 'postgresql://x',
         DIRECT_URL: 'postgresql://x',
         SUPABASE_URL: 'https://x.supabase.co',
@@ -246,7 +241,6 @@ describe('assertNoFakesInProduction', () => {
         PUSH_ADAPTER: 'real',
         FCM_SERVICE_ACCOUNT_JSON: '{}',
         STORE_LINK_ADAPTER: 'real',
-        CONTENT_DRAFT_ADAPTER: 'real',
         PAYMENT_ADAPTER: 'real',
         PAYOUT_ADAPTER: 'real',
         VIEW_COUNT_ADAPTER: 'real',
@@ -284,7 +278,6 @@ describe('assertNoFakesInProduction', () => {
       SUPABASE_URL: 'https://x.supabase.co',
       PUSH_ADAPTER: 'fake',
       STORE_LINK_ADAPTER: 'fake',
-      CONTENT_DRAFT_ADAPTER: 'fake',
     });
     expect(loaded.PLATFORM_METRICS_ADAPTER).toBe('fake');
     expect(loaded.SNS_CONNECT_ADAPTER).toBe('fake');
@@ -293,6 +286,7 @@ describe('assertNoFakesInProduction', () => {
   it('refuses to start in production when BLOG_FEED_ADAPTER is fake', () => {
     const loaded = loadEnv({
       NODE_ENV: 'production',
+      DEPLOY_ENV: 'staging',
       DATABASE_URL: 'postgresql://x',
       DIRECT_URL: 'postgresql://x',
       SUPABASE_URL: 'https://x.supabase.co',
@@ -300,7 +294,6 @@ describe('assertNoFakesInProduction', () => {
       PUSH_ADAPTER: 'real',
       FCM_SERVICE_ACCOUNT_JSON: '{}',
       STORE_LINK_ADAPTER: 'real',
-      CONTENT_DRAFT_ADAPTER: 'real',
       PAYMENT_ADAPTER: 'real',
       PAYOUT_ADAPTER: 'real',
       VIEW_COUNT_ADAPTER: 'real',
@@ -337,7 +330,6 @@ describe('assertNoFakesInProduction', () => {
       PUSH_ADAPTER: 'real',
       FCM_SERVICE_ACCOUNT_JSON: '{}',
       STORE_LINK_ADAPTER: 'real',
-      CONTENT_DRAFT_ADAPTER: 'real',
     });
     expect(dev.BLOG_FEED_ADAPTER).toBe('fake');
   });
@@ -345,6 +337,7 @@ describe('assertNoFakesInProduction', () => {
   it('rejects startup in production when POST_PLACE_REF_ADAPTER is fake', () => {
     const loaded = loadEnv({
       NODE_ENV: 'production',
+      DEPLOY_ENV: 'staging',
       DATABASE_URL: 'postgresql://x',
       DIRECT_URL: 'postgresql://x',
       SUPABASE_URL: 'https://x.supabase.co',
@@ -352,7 +345,6 @@ describe('assertNoFakesInProduction', () => {
       PUSH_ADAPTER: 'real',
       FCM_SERVICE_ACCOUNT_JSON: '{}',
       STORE_LINK_ADAPTER: 'real',
-      CONTENT_DRAFT_ADAPTER: 'real',
       PAYMENT_ADAPTER: 'real',
       PAYOUT_ADAPTER: 'real',
       VIEW_COUNT_ADAPTER: 'real',
@@ -380,5 +372,160 @@ describe('assertNoFakesInProduction', () => {
     expect(() => assertNoFakesInProduction(loaded)).toThrow(
       /POST_PLACE_REF_ADAPTER/,
     );
+  });
+});
+
+// 스테이징과 운영은 둘 다 NODE_ENV=production이고 DEPLOY_ENV로 갈린다(소유자 결정 2026-12-06).
+describe('assertNoFakesInProduction deploy environments', () => {
+  const production = { ...env, NODE_ENV: 'production' as const };
+  const staging = { ...production, DEPLOY_ENV: 'staging' as const };
+
+  // 손으로 쓴 운영 환경 변수 묶음(모두 real). 시험 진입점과 같은 loadEnv를 거친다.
+  const productionRaw = {
+    NODE_ENV: 'production',
+    DEPLOY_ENV: 'production',
+    SENTRY_DSN: 'https://publickey@o1.ingest.sentry.io/123',
+    DATABASE_URL: 'postgresql://x',
+    DIRECT_URL: 'postgresql://x',
+    SUPABASE_URL: 'https://x.supabase.co',
+    SUPABASE_SERVICE_ROLE_KEY: 'k',
+    PUSH_ADAPTER: 'real',
+    FCM_SERVICE_ACCOUNT_JSON: '{}',
+    STORE_LINK_ADAPTER: 'real',
+    PAYMENT_ADAPTER: 'real',
+    PAYOUT_ADAPTER: 'real',
+    VIEW_COUNT_ADAPTER: 'real',
+    INSTAGRAM_ADAPTER: 'real',
+    OPERATOR_ALERT_ADAPTER: 'real',
+    PLACE_SEARCH_ADAPTER: 'real',
+    PLATFORM_METRICS_ADAPTER: 'real',
+    SNS_CONNECT_ADAPTER: 'real',
+    BLOG_FEED_ADAPTER: 'real',
+    POST_PLACE_REF_ADAPTER: 'real',
+    SMS_ADAPTER: 'real',
+    AUTH_ADMIN_ADAPTER: 'real',
+    SEND_SMS_HOOK_SECRET: 'v1,whsec_AAAA',
+    NAVER_SEARCH_CLIENT_ID: 'id',
+    NAVER_SEARCH_CLIENT_SECRET: 'secret',
+    REDIS_URL: 'redis://redis.internal:6379',
+    OPERATOR_EMAIL: 'ops@example.com',
+    RESEND_API_KEY: 're_test_key_0000',
+    OPERATOR_ALERT_FROM: 'Cora <alerts@example.com>',
+    TERMS_VERSION: 'v1',
+    PRIVACY_VERSION: 'v1',
+    PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
+    PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
+  };
+
+  it('refuses to start in production when ALLOW_FAKE_ADAPTERS is set', () => {
+    // 가짜가 하나도 없어도, 목록이 있는 것만으로 거부한다(운영 설정에 허용이 남지 않게).
+    expect(() =>
+      assertNoFakesInProduction({
+        ...production,
+        DEPLOY_ENV: 'production',
+        ALLOW_FAKE_ADAPTERS: ['PAYMENT_ADAPTER'],
+      }),
+    ).toThrow(/ALLOW_FAKE_ADAPTERS/);
+    expect(() =>
+      assertNoFakesInProduction({
+        ...production,
+        DEPLOY_ENV: 'production',
+        PAYMENT_ADAPTER: 'fake',
+        ALLOW_FAKE_ADAPTERS: ['PAYMENT_ADAPTER'],
+      }),
+    ).toThrow(/ALLOW_FAKE_ADAPTERS/);
+  });
+
+  it('allows only the listed fake adapters on staging', () => {
+    const used = assertNoFakesInProduction({
+      ...staging,
+      PAYMENT_ADAPTER: 'fake',
+      PAYOUT_ADAPTER: 'fake',
+      ALLOW_FAKE_ADAPTERS: ['PAYMENT_ADAPTER', 'PAYOUT_ADAPTER'],
+    });
+    // 시작 때 한 줄 경고에 쓸 키 이름만 돌려준다.
+    expect(used).toEqual(['PAYMENT_ADAPTER', 'PAYOUT_ADAPTER']);
+  });
+
+  it('still refuses unlisted fake adapters on staging', () => {
+    let message = '';
+    try {
+      assertNoFakesInProduction({
+        ...staging,
+        PAYMENT_ADAPTER: 'fake',
+        PAYOUT_ADAPTER: 'fake',
+        ALLOW_FAKE_ADAPTERS: ['PAYMENT_ADAPTER'],
+      });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/PAYOUT_ADAPTER/);
+    expect(message).not.toMatch(/PAYMENT_ADAPTER/);
+  });
+
+  it('refuses an unknown adapter name in ALLOW_FAKE_ADAPTERS', () => {
+    expect(() =>
+      assertNoFakesInProduction({
+        ...staging,
+        ALLOW_FAKE_ADAPTERS: ['PAYMNET_ADAPTER'],
+      }),
+    ).toThrow(/PAYMNET_ADAPTER/);
+    // 어댑터 키가 아닌 이름도 거부한다.
+    expect(() =>
+      assertNoFakesInProduction({
+        ...staging,
+        ALLOW_FAKE_ADAPTERS: ['DATABASE_URL'],
+      }),
+    ).toThrow(/DATABASE_URL/);
+  });
+
+  it('refuses to start when NODE_ENV is production and DEPLOY_ENV is missing', () => {
+    expect(() =>
+      assertNoFakesInProduction({ ...production, DEPLOY_ENV: undefined }),
+    ).toThrow(/DEPLOY_ENV/);
+    expect(() =>
+      assertNoFakesInProduction({
+        ...production,
+        DEPLOY_ENV: 'prod' as unknown as 'production',
+      }),
+    ).toThrow(/DEPLOY_ENV/);
+  });
+
+  it('does not need DEPLOY_ENV outside production', () => {
+    expect(
+      assertNoFakesInProduction({
+        ...env,
+        NODE_ENV: 'development',
+        DEPLOY_ENV: undefined,
+        PAYMENT_ADAPTER: 'fake',
+      }),
+    ).toEqual([]);
+  });
+
+  it('does not treat the disabled content draft adapter as a fake in production', () => {
+    // AI 초안은 어댑터 키가 없다. 옛 배포 설정에 CONTENT_DRAFT_ADAPTER=fake가 남아 있어도 읽지 않아 운영이 막히지 않는다.
+    const loaded = loadEnv({ ...productionRaw, CONTENT_DRAFT_ADAPTER: 'fake' });
+    expect(loaded).not.toHaveProperty('CONTENT_DRAFT_ADAPTER');
+    expect(assertNoFakesInProduction(loaded)).toEqual([]);
+  });
+
+  it('keeps a loaded production environment startable with every real adapter', () => {
+    expect(assertNoFakesInProduction(loadEnv(productionRaw))).toEqual([]);
+  });
+
+  it('lets a loaded staging environment start with a listed fake only', () => {
+    const raw = {
+      ...productionRaw,
+      DEPLOY_ENV: 'staging',
+      SENTRY_DSN: undefined,
+      PAYMENT_ADAPTER: 'fake',
+      ALLOW_FAKE_ADAPTERS: ' PAYMENT_ADAPTER , ,PAYMENT_ADAPTER',
+    };
+    expect(assertNoFakesInProduction(loadEnv(raw))).toEqual([
+      'PAYMENT_ADAPTER',
+    ]);
+    expect(() =>
+      assertNoFakesInProduction(loadEnv({ ...raw, PAYOUT_ADAPTER: 'fake' })),
+    ).toThrow(/PAYOUT_ADAPTER/);
   });
 });
