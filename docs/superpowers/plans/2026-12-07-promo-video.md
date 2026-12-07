@@ -48,8 +48,8 @@
 
 설계 6장: Remotion은 npm 패키지를 새로 들이므로 시작 전에 확인받는다.
 
-- [ ] **Step 1:** 소유자에게 묻는다: "`promo/`에 Remotion·React·Vitest를 설치합니다(node_modules 약 300~500MB, Remotion이 렌더용 Chrome Headless Shell을 내려받습니다). 진행할까요?" 답을 받기 전에는 Task 1로 가지 않는다(1분 무응답 진행 금지 대상은 아니지만, 디스크를 쓰는 도구라 답을 기다린다).
-- [ ] **Step 2:** Remotion 사용 조건(개인·직원 3명 이하 무료)을 함께 알린다. 진행 기록 `.superpowers/sdd/2026-12-07-promo-video/progress.md`에 답을 적는다.
+- [x] **Step 1:** 소유자에게 묻는다: "`promo/`에 Remotion·React·Vitest를 설치합니다(node_modules 약 300~500MB, Remotion이 렌더용 Chrome Headless Shell을 내려받습니다). 진행할까요?" 답을 받기 전에는 Task 1로 가지 않는다(1분 무응답 진행 금지 대상은 아니지만, 디스크를 쓰는 도구라 답을 기다린다).
+- [x] **Step 2:** Remotion 사용 조건(개인·직원 3명 이하 무료)을 함께 알린다. 진행 기록 `.superpowers/sdd/2026-12-07-promo-video/progress.md`에 답을 적는다.
 
 ### Task 1: 프로젝트 뼈대와 시간표
 
@@ -72,7 +72,7 @@
   - `type LiveSlotId = 'hook1' | 'hook2' | 'hook3' | 'shoot1'`
   - `yarn studio`, `yarn render`(→ `out/promo.mp4`), `yarn test`. `prestudio`·`prerender`가 `copy-fonts.mjs`를 돌려 `app/assets/fonts/NotoSansKR-{Bold,Black}.otf`와 `OFL.txt`를 `promo/public/fonts/`로 복사한다.
 
-- [ ] **Step 1: 실패하는 테스트 작성** — `promo/src/timeline.test.ts`
+- [x] **Step 1: 실패하는 테스트 작성** — `promo/src/timeline.test.ts`
 
 ```ts
 it('has ten beats of ninety frames that fill thirty seconds', () => {
@@ -112,10 +112,10 @@ it('maps beats to the screens in the spec', () => {
 });
 ```
 
-- [ ] **Step 2: 테스트가 실패하는지 확인** — `cd promo && yarn test` → FAIL(`timeline` 모듈 없음).
-- [ ] **Step 3: 뼈대 설치와 `timeline.ts` 구현.** `yarn add remotion @remotion/cli react react-dom` + `yarn add -D typescript @types/react vitest`, 설치된 버전을 `^` 없이 고정. `Root.tsx`는 `id="Promo"`, 위 상수로 Composition 하나를 등록하고 지금은 흰 화면만 그린다. 비트 9는 `{ kind: 'motion', name: 'end' }` 컷 하나(90프레임). `.gitignore`에 `promo/out/`, `promo/public/recordings/`, `promo/public/live/`, `promo/public/music.*`, `promo/public/fonts/` 추가.
-- [ ] **Step 4: 테스트 통과 확인** — `cd promo && yarn test` → 4 passed. `npx remotion still Promo out/check.png --frame=0` → 1080×1920 흰 PNG가 생긴다.
-- [ ] **Step 5: 커밋** — `chore: 홍보 영상 Remotion 프로젝트와 시간표 추가`
+- [x] **Step 2: 테스트가 실패하는지 확인** — `cd promo && yarn test` → FAIL(`timeline` 모듈 없음).
+- [x] **Step 3: 뼈대 설치와 `timeline.ts` 구현.** `yarn add remotion @remotion/cli react react-dom` + `yarn add -D typescript @types/react vitest`, 설치된 버전을 `^` 없이 고정. `Root.tsx`는 `id="Promo"`, 위 상수로 Composition 하나를 등록하고 지금은 흰 화면만 그린다. 비트 9는 `{ kind: 'motion', name: 'end' }` 컷 하나(90프레임). `.gitignore`에 `promo/out/`, `promo/public/recordings/`, `promo/public/live/`, `promo/public/music.*`, `promo/public/fonts/` 추가.
+- [x] **Step 4: 테스트 통과 확인** — `cd promo && yarn test` → 4 passed. `npx remotion still Promo out/check.png --frame=0` → 1080×1920 흰 PNG가 생긴다.
+- [x] **Step 5: 커밋** — `chore: 홍보 영상 Remotion 프로젝트와 시간표 추가`
 
 ### Task 2: 시연 앱 화면 녹화와 녹화 목록
 
@@ -131,7 +131,7 @@ it('maps beats to the screens in the spec', () => {
   - `RECORDINGS: Record<RecordingId, Recording>`
   - `type Segment = { recording: RecordingId; startSec: number }` — 각 앱 컷이 녹화본의 어디서 시작하는지. `Cut.source`의 `app` 갈래에 `startSec`를 더하지 말고 `CUT_SEGMENTS: Record<string, Segment>`(키 `"<비트>-<컷>"`)로 둔다.
 
-- [ ] **Step 1: 실패하는 테스트 작성** — `promo/src/recordings.test.ts`
+- [x] **Step 1: 실패하는 테스트 작성** — `promo/src/recordings.test.ts`
 
 ```ts
 const BANNED_ROUTES = ['/store-a-i', '/ai-order', '/escrow'];
@@ -156,11 +156,11 @@ it('gives every app cut in the timeline a segment', () => {
 });
 ```
 
-- [ ] **Step 2: 테스트가 실패하는지 확인** — `yarn test` → FAIL.
-- [ ] **Step 3: 녹화.** `xcrun simctl ui A45ED678 appearance light` → `cd app && flutter run -t lib/main_demo.dart -d A45ED678` → 화면마다 `xcrun simctl io A45ED678 recordVideo --codec=h264 --force ../promo/public/recordings/<id>.mp4`로 녹화한다. 화면별로 컷 설명(설계 4장)의 동작을 한다: 검색창 타이핑과 결과 고르기, 가게 페이지 위쪽 스크롤, 예산 조절, 추천 카드 넘기기, 결제 버튼, 보관 상자, 릴스 넘기기, 결과 화면, 조회 자료 화면.
-- [ ] **Step 4: `recordings.ts` 채우기.** 녹화를 보고 `focus`와 `CUT_SEGMENTS`를 정한다. A3는 "AI로 직접 제작" 버튼이 틀 밖으로, G1은 "영상 받기"가 틀 밖으로, A8은 `[수수료]` 줄이 틀 밖으로, F4는 "지급 방식…" 문장이 틀 밖으로 나가게 한다.
-- [ ] **Step 5: 확인** — `yarn test` → passed. `node scripts/check-recordings.mjs` → `9/9 recordings present`.
-- [ ] **Step 6: 커밋** — `feat: 홍보 영상 시연 앱 녹화 목록 추가` (녹화 파일은 커밋되지 않는다)
+- [x] **Step 2: 테스트가 실패하는지 확인** — `yarn test` → FAIL.
+- [x] **Step 3: 녹화.** `xcrun simctl ui A45ED678 appearance light` → `cd app && flutter run -t lib/main_demo.dart -d A45ED678` → 화면마다 `xcrun simctl io A45ED678 recordVideo --codec=h264 --force ../promo/public/recordings/<id>.mp4`로 녹화한다. 화면별로 컷 설명(설계 4장)의 동작을 한다: 검색창 타이핑과 결과 고르기, 가게 페이지 위쪽 스크롤, 예산 조절, 추천 카드 넘기기, 결제 버튼, 보관 상자, 릴스 넘기기, 결과 화면, 조회 자료 화면.
+- [x] **Step 4: `recordings.ts` 채우기.** 녹화를 보고 `focus`와 `CUT_SEGMENTS`를 정한다. A3는 "AI로 직접 제작" 버튼이 틀 밖으로, G1은 "영상 받기"가 틀 밖으로, A8은 `[수수료]` 줄이 틀 밖으로, F4는 "지급 방식…" 문장이 틀 밖으로 나가게 한다.
+- [x] **Step 5: 확인** — `yarn test` → passed. `node scripts/check-recordings.mjs` → `9/9 recordings present`.
+- [x] **Step 6: 커밋** — `feat: 홍보 영상 시연 앱 녹화 목록 추가` (녹화 파일은 커밋되지 않는다)
 
 ### Task 3: 화면 조각
 
@@ -179,7 +179,7 @@ it('gives every app cut in the timeline a segment', () => {
   - `<PhoneFrame recording={Recording} startSec={number} />` — 흰 배경 위 휴대폰 틀, 안의 녹화는 `focus` 기준 확대, 비율 유지
   - `<Subtitle text footnote? />`, `<LiveSlot slot fallback={ReactNode} />`, `<CountUp target={12500} />`, `<EndCard />`(로고 + `지금 사전 등록하세요` + `프로필 링크에서 사전 등록`, 움직임 없음)
 
-- [ ] **Step 1: 실패하는 테스트 작성** — `promo/src/parts/parts.test.ts`
+- [x] **Step 1: 실패하는 테스트 작성** — `promo/src/parts/parts.test.ts`
 
 ```ts
 it('keeps the subtitle inside the reels safe area', () => {
@@ -204,10 +204,10 @@ it('falls back when a live clip file is missing', () => {
 });
 ```
 
-- [ ] **Step 2: 실패 확인** — `yarn test` → FAIL.
-- [ ] **Step 3: 구현.** 순수 함수 셋은 `layout.ts`·`countUp.ts`·`clips.ts`에. `countUpValue`는 ease-out 곡선을 `Math.floor`하고 마지막 프레임에서 `target`으로 고정. 컴포넌트의 서체는 `public/fonts/`의 NotoSansKR(`@font-face`, `staticFile`), 색은 Global Constraints 값만. 컷 안 움직임(살짝 회전·확대·이동으로 "위에서 내려다본" 느낌)은 구현자가 정한다.
-- [ ] **Step 4: 통과 확인** — `yarn test` → 전부 passed.
-- [ ] **Step 5: 커밋** — `feat: 홍보 영상 화면 조각(휴대폰 틀·자막·카운트·로고) 추가`
+- [x] **Step 2: 실패 확인** — `yarn test` → FAIL.
+- [x] **Step 3: 구현.** 순수 함수 셋은 `layout.ts`·`countUp.ts`·`clips.ts`에. `countUpValue`는 ease-out 곡선을 `Math.floor`하고 마지막 프레임에서 `target`으로 고정. 컴포넌트의 서체는 `public/fonts/`의 NotoSansKR(`@font-face`, `staticFile`), 색은 Global Constraints 값만. 컷 안 움직임(살짝 회전·확대·이동으로 "위에서 내려다본" 느낌)은 구현자가 정한다.
+- [x] **Step 4: 통과 확인** — `yarn test` → 전부 passed.
+- [x] **Step 5: 커밋** — `feat: 홍보 영상 화면 조각(휴대폰 틀·자막·카운트·로고) 추가`
 
 ### Task 4: 조립·음악·렌더·확인
 
@@ -221,7 +221,7 @@ it('falls back when a live clip file is missing', () => {
 - Consumes: `BEATS`, `beatStart`(Task 1), `RECORDINGS`, `CUT_SEGMENTS`(Task 2), 모든 조각(Task 3)
 - Produces: `yarn render` → `promo/out/promo.mp4`
 
-- [ ] **Step 1: 실패하는 테스트 작성** — `promo/src/Promo.test.ts`
+- [x] **Step 1: 실패하는 테스트 작성** — `promo/src/Promo.test.ts`
 
 ```ts
 it('has a fallback for every live slot used in the timeline', () => {
@@ -236,10 +236,10 @@ it('plays music only when a music file is present', () => {
 
 (`FALLBACKS: Record<LiveSlotId, () => JSX.Element>`는 `fallbacks.tsx`, `musicFile(available: readonly string[]): string | null`은 `Promo.tsx`에서 export)
 
-- [ ] **Step 2: 실패 확인** — `yarn test` → FAIL.
-- [ ] **Step 3: 구현.** `Promo`는 비트마다 `<Sequence from={beatStart(i)} durationInFrames={90}>`, 그 안에서 컷마다 `<Sequence>`로 `PhoneFrame`/`LiveSlot`/모션을 그리고, 자막은 컷 바깥(비트 단위)에 한 번만 그린다. 비트 7은 `CountUp`이 `result` 녹화 위에서 돈다. 음악은 `public/music.mp3`가 있으면 `<Audio>`, 없으면 무음. 컷 경계는 120BPM 기준 15프레임 배수에 맞춘다(Task 1 시간표가 이미 30프레임 단위면 그대로).
-- [ ] **Step 4: 렌더 확인** — 먼저 `public/live/`와 `public/music.*`가 없는 상태에서 `yarn render` → 성공. `npx remotion ffprobe out/promo.mp4` → `1080x1920`, `30 fps`, duration `00:00:30.00`.
-- [ ] **Step 5: 프레임 확인 (Review Focus 1·5).** 모든 컷의 처음·가운데·끝 프레임을 `npx remotion still`로 `out/stills/`에 뽑아 직접 본다. 금지 요소(Global Constraints 목록)가 한 장에도 없고, 휴대폰 화면이 늘어나 보이지 않고, 자막이 잘리지 않아야 한다. 한 장이라도 걸리면 Task 2의 `focus`를 고친다. 확인 결과를 진행 기록에 적는다.
-- [ ] **Step 6: README 작성.** 소유자가 할 일만: 실사 클립 파일 이름(`public/live/hook1.mp4` 영수증 넘기는 손, `hook2.mp4` 한숨, `hook3.mp4` 빈 전단지, `shoot1.mp4` 음식 찍는 손), 촬영 안내(흰 종이·책상, 위에서 수직, 세로, 1초 남짓, 얼굴 안 나오게), 음악(`public/music.mp3`, 저작권 걱정 없는 곡), 렌더 명령, "시연 앱 사진 출처 확인 전에는 렌더본을 공개하지 않는다"(설계 6장).
-- [ ] **Step 7: 커밋** — `feat: 홍보 영상 30초 조립과 렌더`
+- [x] **Step 2: 실패 확인** — `yarn test` → FAIL.
+- [x] **Step 3: 구현.** `Promo`는 비트마다 `<Sequence from={beatStart(i)} durationInFrames={90}>`, 그 안에서 컷마다 `<Sequence>`로 `PhoneFrame`/`LiveSlot`/모션을 그리고, 자막은 컷 바깥(비트 단위)에 한 번만 그린다. 비트 7은 `CountUp`이 `result` 녹화 위에서 돈다. 음악은 `public/music.mp3`가 있으면 `<Audio>`, 없으면 무음. 컷 경계는 120BPM 기준 15프레임 배수에 맞춘다(Task 1 시간표가 이미 30프레임 단위면 그대로).
+- [x] **Step 4: 렌더 확인** — 먼저 `public/live/`와 `public/music.*`가 없는 상태에서 `yarn render` → 성공. `npx remotion ffprobe out/promo.mp4` → `1080x1920`, `30 fps`, duration `00:00:30.00`.
+- [x] **Step 5: 프레임 확인 (Review Focus 1·5).** 모든 컷의 처음·가운데·끝 프레임을 `npx remotion still`로 `out/stills/`에 뽑아 직접 본다. 금지 요소(Global Constraints 목록)가 한 장에도 없고, 휴대폰 화면이 늘어나 보이지 않고, 자막이 잘리지 않아야 한다. 한 장이라도 걸리면 Task 2의 `focus`를 고친다. 확인 결과를 진행 기록에 적는다.
+- [x] **Step 6: README 작성.** 소유자가 할 일만: 실사 클립 파일 이름(`public/live/hook1.mp4` 영수증 넘기는 손, `hook2.mp4` 한숨, `hook3.mp4` 빈 전단지, `shoot1.mp4` 음식 찍는 손), 촬영 안내(흰 종이·책상, 위에서 수직, 세로, 1초 남짓, 얼굴 안 나오게), 음악(`public/music.mp3`, 저작권 걱정 없는 곡), 렌더 명령, "시연 앱 사진 출처 확인 전에는 렌더본을 공개하지 않는다"(설계 6장).
+- [x] **Step 7: 커밋** — `feat: 홍보 영상 30초 조립과 렌더`
 - [ ] **Step 8: 소유자에게 보여 주기.** `out/promo.mp4`를 보내고(실사·음악 없는 판), 남은 일 셋(실사 촬영, 음악, 사진 출처 확인)을 알린다.
