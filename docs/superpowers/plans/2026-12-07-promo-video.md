@@ -242,4 +242,4 @@ it('plays music only when a music file is present', () => {
 - [x] **Step 5: 프레임 확인 (Review Focus 1·5).** 모든 컷의 처음·가운데·끝 프레임을 `npx remotion still`로 `out/stills/`에 뽑아 직접 본다. 금지 요소(Global Constraints 목록)가 한 장에도 없고, 휴대폰 화면이 늘어나 보이지 않고, 자막이 잘리지 않아야 한다. 한 장이라도 걸리면 Task 2의 `focus`를 고친다. 확인 결과를 진행 기록에 적는다.
 - [x] **Step 6: README 작성.** 소유자가 할 일만: 실사 클립 파일 이름(`public/live/hook1.mp4` 영수증 넘기는 손, `hook2.mp4` 한숨, `hook3.mp4` 빈 전단지, `shoot1.mp4` 음식 찍는 손), 촬영 안내(흰 종이·책상, 위에서 수직, 세로, 1초 남짓, 얼굴 안 나오게), 음악(`public/music.mp3`, 저작권 걱정 없는 곡), 렌더 명령, "시연 앱 사진 출처 확인 전에는 렌더본을 공개하지 않는다"(설계 6장).
 - [x] **Step 7: 커밋** — `feat: 홍보 영상 30초 조립과 렌더`
-- [ ] **Step 8: 소유자에게 보여 주기.** `out/promo.mp4`를 보내고(실사·음악 없는 판), 남은 일 셋(실사 촬영, 음악, 사진 출처 확인)을 알린다.
+- [x] **Step 8: 소유자에게 보여 주기.** `out/promo.mp4`를 보내고(실사·음악 없는 판), 남은 일 셋(실사 촬영, 음악, 사진 출처 확인)을 알린다.
