@@ -1,0 +1,24 @@
+{
+  "name": "cora-promo",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Cora 가게 사장님 모집 30초 홍보 영상 (Remotion)",
+  "dependencies": {
+    "@remotion/cli": "4.0.549",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.549"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "typescript": "7.0.2",
+    "vitest": "3.2.7"
+  },
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts Promo out/promo.mp4",
+    "test": "vitest run",
+    "prestudio": "node scripts/copy-fonts.mjs",
+    "prerender": "node scripts/copy-fonts.mjs"
+  }
+}

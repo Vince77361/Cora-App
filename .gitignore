@@ -20,3 +20,10 @@ coverage/
 
 # macOS
 .DS_Store
+
+# 홍보 영상(promo/): 렌더 결과, 녹화·촬영 원본, 음악, 앱에서 복사한 폰트는 커밋하지 않는다.
+promo/out/
+promo/public/recordings/
+promo/public/live/
+promo/public/music.*
+promo/public/fonts/
