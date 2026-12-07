@@ -70,3 +70,14 @@ export const END_CARD = {
   titleSize: 92,
   noteSize: 44,
 } as const;
+
+// 비트 7의 숫자 올라가기. result 컷(7-0) 위쪽 흰 자리(자막과 휴대폰 사이)에서 돌고, 컷의 마지막 프레임에 12,500회에서 멈춘다.
+// 앱 숫자와 겹치지 않게 휴대폰을 아래로 내려 앱의 12,500회는 캔버스 밖에 둔다(recordings.ts의 result 숨김 띠).
+export const COUNT_UP = {
+  // 비트 안에서 숫자가 도는 컷의 번호.
+  cut: 0,
+  target: 12500,
+  y: 690,
+  height: 280,
+  fontSize: 210,
+} as const;

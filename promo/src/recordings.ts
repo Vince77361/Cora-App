@@ -63,8 +63,10 @@ export const RECORDINGS: Record<RecordingId, Recording> = {
   storeCollab: rec('storeCollab', '/store-collab', 6.03, top()),
   // B1: 릴스 넘기기. 아래 탭 바(0.9 아래)에 "AI 글" 탭이 있어 캔버스 아래로 잘려 나간다.
   reels: rec('reels', '/reels', 5.17, top(), [{ yFrom: 0.895, yTo: 1 }]),
-  // G1: "영상 받기"(약 0.824~0.885)는 캔버스 아래로 잘려 나간다. 12,500회(약 0.37)와 지급·환불 숫자는 보인다.
-  result: rec('result', '/result', 6, top(), [{ yFrom: 0.82, yTo: 0.89 }]),
+  // G1: "영상 받기"(약 0.824~0.885)는 캔버스 아래로 잘려 나간다.
+  // 12,500회(약 0.35~0.41)도 7-0 컷에서는 가린다: 그 컷에서는 숫자 올라가기(CountUp)가 흰 자리에서 돌고,
+  // 앱의 정지된 12,500회가 같이 보이면 숫자가 두 개로 보이기 때문이다. 멈춘 값은 바로 다음 컷(metrics)이 앱 화면 그대로 보여 준다.
+  result: rec('result', '/result', 6, top(), [{ yFrom: 0.82, yTo: 0.89 }, { yFrom: 0.345, yTo: 0.42 }]),
   // F4: "지급 방식… 정하는 중이에요." 문단(약 0.749~0.79)은 캔버스 아래로 잘려 나간다. 조회수·환불 숫자는 보인다.
   metrics: rec('metrics', '/metrics', 5, top(), [{ yFrom: 0.745, yTo: 0.795 }]),
 };
@@ -85,7 +87,8 @@ export const CUT_SEGMENTS: Record<string, Segment> = {
   // 비트 5도 자막이 아래다. 보관 중인 금액 상자까지 보이게 작게 줄여 위로 올린다(전체의 58% 너비).
   '5-1': { recording: 'storeCollab', startSec: 3.6, focus: raised(0.12, 0.58) },
   '6-1': { recording: 'reels', startSec: 1.75 },
-  '7-0': { recording: 'result', startSec: 1.0 },
+  // 휴대폰을 캔버스 아래쪽으로 내려 위쪽(상태 표시줄·제목·사진 윗부분)만 보이게 한다. 비는 위쪽 흰 자리에 숫자가 큼직하게 올라간다.
+  '7-0': { recording: 'result', startSec: 1.0, focus: { x: 0.5, y: 0, scale: 0.88, anchorY: 1260 } },
   '7-1': { recording: 'metrics', startSec: 2.3 },
   '8-0': { recording: 'metrics', startSec: 2.4 },
   // 비트 8은 자막이 위다(metrics는 캔버스 아래로 잘려 나가야 금지 문단이 빠지므로 아래 자막이 불가능하다).
