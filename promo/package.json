@@ -19,6 +19,7 @@
     "render": "remotion render src/index.ts Promo out/promo.mp4",
     "test": "vitest run",
     "prestudio": "node scripts/copy-fonts.mjs",
-    "prerender": "node scripts/copy-fonts.mjs"
+    "prerender": "node scripts/copy-fonts.mjs",
+    "ensure-browser": "node -e \"require('@remotion/renderer').ensureBrowser()\""
   }
 }

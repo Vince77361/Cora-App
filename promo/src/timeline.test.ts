@@ -21,6 +21,21 @@ describe('timeline', () => {
     }
   });
 
+  it('keeps every cut on the 120 BPM grid of fifteen frames', () => {
+    for (const b of BEATS) {
+      for (const c of b.cuts) {
+        expect(c.from % 15).toBe(0);
+        expect(c.duration % 15).toBe(0);
+      }
+    }
+  });
+
+  it('opens with the three live hook slots and closes with the end motion', () => {
+    const slots = BEATS[0].cuts.map((c) => (c.source.kind === 'live' ? c.source.slot : null));
+    expect(slots).toEqual(['hook1', 'hook2', 'hook3']);
+    expect(BEATS[9].cuts.map((c) => c.source)).toEqual([{ kind: 'motion', name: 'end' }]);
+  });
+
   it('uses the exact subtitle copy from the spec', () => {
     expect(BEATS.map((b) => b.subtitle)).toEqual([
       '광고비, 효과 있었나요?', '가게 이름만 검색하면', null, '얼마까지 쓸지 먼저 정하고',
