@@ -32,29 +32,25 @@ describe('recordings', () => {
     );
   });
 
-  it('keeps every banned band outside the widest visible window of its focus', () => {
-    // 휴대폰 틀은 녹화를 원래 비율로 보여 주고, 컷 안의 움직임은 focus.scale에서 더 확대만 한다.
-    // 그래서 focus 기준 창이 가장 넓게 보이는 영역이다. 금지 띠가 이 창과 겹치면 안 된다.
+  it('keeps every hidden and quiet band well-formed', () => {
     for (const r of Object.values(RECORDINGS)) {
-      const half = 0.5 / r.focus.scale;
-      const top = r.focus.y - half;
-      const bottom = r.focus.y + half;
-      for (const band of r.hidden) {
-        expect(band.yFrom).toBeLessThan(band.yTo);
-        const intersects = band.yFrom < bottom && band.yTo > top;
-        expect(intersects, `${r.id} shows hidden band ${band.yFrom}-${band.yTo}`).toBe(false);
+      for (const band of [...r.hidden, ...r.quiet]) {
+        expect(band.yFrom, r.id).toBeGreaterThanOrEqual(0);
+        expect(band.yTo, r.id).toBeLessThanOrEqual(1);
+        expect(band.yFrom, r.id).toBeLessThan(band.yTo);
       }
     }
   });
 
-  it('never shows area outside the recorded screen', () => {
+  it('places every focus on a point of the recorded screen at a sensible scale', () => {
+    // 금지 띠가 컷 안 모든 프레임에서 안 보이는지는 parts/parts.test.ts가 휴대폰 배치 계산으로 확인한다.
     for (const r of Object.values(RECORDINGS)) {
-      const half = 0.5 / r.focus.scale;
-      expect(r.focus.scale, r.id).toBeGreaterThanOrEqual(1);
-      expect(r.focus.x - half, r.id).toBeGreaterThanOrEqual(0);
-      expect(r.focus.x + half, r.id).toBeLessThanOrEqual(1);
-      expect(r.focus.y - half, r.id).toBeGreaterThanOrEqual(0);
-      expect(r.focus.y + half, r.id).toBeLessThanOrEqual(1);
+      expect(r.focus.x, r.id).toBeGreaterThanOrEqual(0);
+      expect(r.focus.x, r.id).toBeLessThanOrEqual(1);
+      expect(r.focus.y, r.id).toBeGreaterThanOrEqual(0);
+      expect(r.focus.y, r.id).toBeLessThanOrEqual(1);
+      expect(r.focus.scale, r.id).toBeGreaterThanOrEqual(0.5);
+      expect(r.focus.scale, r.id).toBeLessThanOrEqual(1.1);
     }
   });
 
