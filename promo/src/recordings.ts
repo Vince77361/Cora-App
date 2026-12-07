@@ -82,7 +82,9 @@ export const CUT_SEGMENTS: Record<string, Segment> = {
   // 비트 3은 자막이 아래라 applicants도 위로 올린다(기본 배치는 캔버스 아래까지 이어져 자막 자리를 덮는다).
   '3-1': { recording: 'applicants', startSec: 1.3, focus: raised(0.43) },
   '4-0': { recording: 'applicants', startSec: 0.95 },
-  '4-1': { recording: 'storeCollab', startSec: 1.8 },
+  // 4-0은 카드 1→2, 4-1은 사진이 막 뜬 카드 3→1이라 카드가 바뀐 것이 보인다. 4.1초 전에는 3번째 카드가 사진 없는 그라데이션이라 그 뒤부터 쓴다.
+  // (storeCollab을 쓰면 비트 5의 보관 화면을 미리 보여 주게 된다.)
+  '4-1': { recording: 'applicants', startSec: 4.15 },
   '5-0': { recording: 'pay', startSec: 1.7 },
   // 비트 5도 자막이 아래다. 보관 중인 금액 상자까지 보이게 작게 줄여 위로 올린다(전체의 58% 너비).
   '5-1': { recording: 'storeCollab', startSec: 3.6, focus: raised(0.12, 0.58) },

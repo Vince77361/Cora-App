@@ -7,7 +7,7 @@ import { useCoraFonts } from './fonts';
 type Props = {
   // 화면에 실제로 찍혀 있는 값(G1은 12500). 마지막 프레임에서 정확히 이 값이 된다.
   target: number;
-  // 앱 화면의 "12,500회" 글자 상자와 같은 자리에 놓으려고 위치·크기·색을 받는다(Task 4가 맞춘다).
+  // 위치·크기·색은 쓰는 쪽이 정한다. 카운트는 휴대폰 밖 흰 자리에서 돈다(layout.ts의 COUNT_UP, Promo.tsx 참고). 앱 화면 위에 덧그리지 않는다.
   x: number;
   y: number;
   fontSize: number;

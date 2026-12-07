@@ -73,7 +73,7 @@ export const BEATS: Beat[] = [
   {
     index: 4,
     subtitle: '크리에이터가 먼저 찾아와요',
-    cuts: tile([[60, app('applicants')], [30, app('storeCollab')]]),
+    cuts: tile([[60, app('applicants')], [30, app('applicants')]]),
   },
   {
     index: 5,

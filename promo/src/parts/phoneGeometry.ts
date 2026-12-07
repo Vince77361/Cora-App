@@ -32,7 +32,8 @@ export type Placement = {
 // 녹화 화면 안의 비율 좌표(0~1). u는 가로, v는 세로.
 export type Region = { uFrom: number; uTo: number; vFrom: number; vTo: number };
 
-// 컷이 짝수/홀수 번째인지에 따라 회전 방향을 번갈아 준다. 같은 방향만 반복되면 단조로워 보인다.
+// 컷 시작 시각(startSec)의 0.1초 자리가 짝수인지 홀수인지로 회전 방향을 정한다(컷 번호가 아니다).
+// 컷마다 방향이 갈려 같은 방향만 반복되는 단조로움을 피한다.
 export const phoneDirection = (startSec: number): 1 | -1 => (Math.round(startSec * 10) % 2 === 0 ? 1 : -1);
 
 export const placementAt = (focus: Focus, frame: number, duration: number, direction: 1 | -1 = 1): Placement => {
