@@ -10,8 +10,7 @@ import type { RecordingId } from './timeline';
 // 금지 띠는 휴대폰이 캔버스 위·아래 가장자리에 잘려 나가게 해서 피한다(앱 화면 위에 가림판을 덮지 않는다).
 export type Focus = { x: number; y: number; scale: number; anchorY: number };
 
-// 세로 방향(0~1)의 띠. hidden은 보이면 안 되는 요소가 있는 띠(가림판은 쓰지 않고 구도가 피한다),
-// quiet는 앱 화면이 비어 있는 띠(자막 글자가 앱 내용을 가리지 않고 그 안에 앉을 수 있는 자리)다.
+// 세로 방향(0~1)으로 보이면 안 되는 요소가 있는 띠. 가림판은 쓰지 않고 구도(휴대폰이 캔버스 가장자리에 잘림)가 피한다.
 export type HiddenBand = { yFrom: number; yTo: number };
 
 // 녹화 시간(초) 중 컷에 쓰면 안 되는 구간. 시연 조건(고정 현금 없이 조회수 수당만)에서 벗어난 화면이 잠깐 지나가는 곳이다.
@@ -24,11 +23,12 @@ export type Recording = {
   durationSec: number;
   focus: Focus;
   hidden: HiddenBand[];
-  quiet: HiddenBand[];
   unusable: UnusableSpan[];
 };
 
-export type Segment = { recording: RecordingId; startSec: number };
+// focus는 이 컷만 녹화 기본 배치와 다르게 놓을 때 쓴다. 자막이 아래에 오는 비트(layout.ts)에서는 휴대폰이 자막 자리에
+// 닿지 않게 위로 올려 끝나도록 컷마다 따로 정해야 하기 때문이다. 쓰는 쪽은 cutFocus(key)로 읽는다.
+export type Segment = { recording: RecordingId; startSec: number; focus?: Focus };
 
 const rec = (
   id: RecordingId,
@@ -37,12 +37,15 @@ const rec = (
   focus: Focus,
   hidden: HiddenBand[] = [],
   unusable: UnusableSpan[] = [],
-  quiet: HiddenBand[] = [],
-): Recording => ({ id, route, file: `recordings/${id}.mp4`, durationSec, focus, hidden, quiet, unusable });
+): Recording => ({ id, route, file: `recordings/${id}.mp4`, durationSec, focus, hidden, unusable });
 
 // 대부분의 화면: 휴대폰 위쪽(상태 표시줄)부터 보이게 틀을 자막 밑에서 시작해 캔버스 아래로 잘려 나가게 한다.
 // 그러면 아래쪽에 있는 금지 요소가 자연히 캔버스 밖으로 나간다.
 const top = (): Focus => ({ x: 0.5, y: 0, scale: 0.88, anchorY: 500 });
+
+// 위로 올린 배치: 휴대폰 위쪽을 캔버스 밖으로 보내고 y부터 아래를 보여 준다. 휴대폰 아래끝이 캔버스 1300px 위에서 끝나
+// 그 밑 흰 자리에 자막(아래 위치)이 앉는다. 위쪽에 있는 금지 요소(pay의 [수수료])도 이렇게 잘려 나간다.
+const raised = (y: number, scale = 0.88): Focus => ({ x: 0.5, y, scale, anchorY: 0 });
 
 export const RECORDINGS: Record<RecordingId, Recording> = {
   // N1: 가게 이름 입력 → 네이버에서 찾기 → 후보 고르기. 가려야 할 요소는 없다.
@@ -50,30 +53,12 @@ export const RECORDINGS: Record<RecordingId, Recording> = {
   // A3: "AI로 직접 제작" 버튼 띠(약 0.896~0.963)는 휴대폰이 캔버스 아래로 잘려 나가며 빠진다(보이는 범위는 위 약 0.7까지).
   storePage: rec('storePage', '/store-page', 4.63, top(), [{ yFrom: 0.89, yTo: 0.975 }]),
   // F1: 고정 현금 "없음", 조회수 수당 켬(최대 현금 부담 60,000원). 3.6~4.6초는 수당을 껐다 켜느라 0원이 보이는 구간이다.
-  // 아래쪽 "최대 현금 부담 · 남으면 환불 60,000원"을 보여 주려고 휴대폰을 위로 올려 위쪽을 캔버스 밖으로 보낸다.
-  // 그러면 자막이 카드와 아래 바 사이 빈 띠(0.699~0.81) 안에 앉는다.
-  budget: rec(
-    'budget',
-    '/budget',
-    8.0,
-    { x: 0.5, y: 0.576, scale: 0.85, anchorY: 0 },
-    [],
-    [{ fromSec: 3.6, toSec: 4.6 }],
-    [{ yFrom: 0.699, yTo: 0.81 }],
-  ),
+  // 아래쪽 "최대 현금 부담 · 남으면 환불 60,000원"을 보여 주려고 위로 올린다.
+  budget: rec('budget', '/budget', 8.0, raised(0.43), [], [{ fromSec: 3.6, toSec: 4.6 }]),
   // G2: 추천 카드 넘기기. 가릴 것 없음.
   applicants: rec('applicants', '/applicants', 6.23, top()),
-  // A8: "서비스 수수료 [수수료]" 줄(약 0.425~0.468)이 캔버스 위로 잘려 나가게 휴대폰을 위로 올린다. 보이는 범위는 약 0.62부터.
-  // 자막은 안내 문구와 아래 작은 글씨 사이 빈 띠(0.738~0.819) 안에 앉는다.
-  pay: rec(
-    'pay',
-    '/pay',
-    6.63,
-    { x: 0.5, y: 0.625, scale: 1, anchorY: 0 },
-    [{ yFrom: 0.425, yTo: 0.468 }],
-    [],
-    [{ yFrom: 0.738, yTo: 0.819 }],
-  ),
+  // A8: "서비스 수수료 [수수료]" 줄(약 0.425~0.468)이 캔버스 위로 잘려 나가게 위로 올린다. 보이는 범위는 약 0.49부터(결제 금액부터).
+  pay: rec('pay', '/pay', 6.63, raised(0.495, 0.95), [{ yFrom: 0.425, yTo: 0.468 }]),
   // S19: 보관 중인 금액(보관 상자)이 위쪽에 있다. 가릴 것 없음.
   storeCollab: rec('storeCollab', '/store-collab', 6.03, top()),
   // B1: 릴스 넘기기. 아래 탭 바(0.9 아래)에 "AI 글" 탭이 있어 캔버스 아래로 잘려 나간다.
@@ -92,14 +77,24 @@ export const CUT_SEGMENTS: Record<string, Segment> = {
   '2-0': { recording: 'storePage', startSec: 0.7 },
   '2-1': { recording: 'budget', startSec: 5.0 },
   '3-0': { recording: 'budget', startSec: 0.5 },
-  '3-1': { recording: 'applicants', startSec: 1.3 },
+  // 비트 3은 자막이 아래라 applicants도 위로 올린다(기본 배치는 캔버스 아래까지 이어져 자막 자리를 덮는다).
+  '3-1': { recording: 'applicants', startSec: 1.3, focus: raised(0.43) },
   '4-0': { recording: 'applicants', startSec: 0.95 },
   '4-1': { recording: 'storeCollab', startSec: 1.8 },
   '5-0': { recording: 'pay', startSec: 1.7 },
-  '5-1': { recording: 'storeCollab', startSec: 3.6 },
+  // 비트 5도 자막이 아래다. 보관 중인 금액 상자까지 보이게 작게 줄여 위로 올린다(전체의 58% 너비).
+  '5-1': { recording: 'storeCollab', startSec: 3.6, focus: raised(0.12, 0.58) },
   '6-1': { recording: 'reels', startSec: 1.75 },
   '7-0': { recording: 'result', startSec: 1.0 },
   '7-1': { recording: 'metrics', startSec: 2.3 },
   '8-0': { recording: 'metrics', startSec: 2.4 },
-  '8-1': { recording: 'budget', startSec: 6.0 },
+  // 비트 8은 자막이 위다(metrics는 캔버스 아래로 잘려 나가야 금지 문단이 빠지므로 아래 자막이 불가능하다).
+  // 예산은 자막 밑에서 시작하는 작은 전체 화면으로 "최대 현금 부담 · 남으면 환불" 바까지 보여 준다.
+  '8-1': { recording: 'budget', startSec: 6.0, focus: { x: 0.5, y: 0, scale: 0.58, anchorY: 500 } },
+};
+
+// 컷이 쓰는 배치: 컷 자체 focus가 있으면 그것, 없으면 녹화 기본 focus.
+export const cutFocus = (key: string): Focus => {
+  const segment = CUT_SEGMENTS[key];
+  return segment.focus ?? RECORDINGS[segment.recording].focus;
 };

@@ -114,3 +114,27 @@ export const phoneOutline = (placement: Placement): Point[] => {
     { x: screen.x - BEZEL, y: screen.y + screen.height + BEZEL },
   ].map((p) => rotate(p, pivot, rotationDeg));
 };
+
+// 베젤을 포함한 휴대폰 테두리(회전한 직사각형)가 캔버스의 한 영역과 겹치는지. 영역을 테두리의 네 변으로 잘라
+// 남는 면적이 있으면 겹친 것이다(margin만큼 영역을 키워서 본다). 모서리 둥글기는 무시하므로 보수적이다.
+export const outlineOverlaps = (placement: Placement, area: Rect, margin = 0): boolean => {
+  const outline = phoneOutline(placement);
+  let poly: Poly = [
+    { x: area.x - margin, y: area.y - margin },
+    { x: area.x + area.width + margin, y: area.y - margin },
+    { x: area.x + area.width + margin, y: area.y + area.height + margin },
+    { x: area.x - margin, y: area.y + area.height + margin },
+  ];
+  // 테두리는 시계 방향 볼록 다각형이라 각 변의 안쪽(오른쪽)만 남긴다.
+  outline.forEach((a, i) => {
+    const b = outline[(i + 1) % outline.length];
+    poly = clip(poly, (p) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x));
+  });
+  if (poly.length < 3) return false;
+  let twiceArea = 0;
+  poly.forEach((p, i) => {
+    const q = poly[(i + 1) % poly.length];
+    twiceArea += p.x * q.y - q.x * p.y;
+  });
+  return Math.abs(twiceArea) > 1e-6;
+};

@@ -1,12 +1,13 @@
-import { COLORS, FONT_FAMILY, SUBTITLE, subtitleBox } from './layout';
+import { COLORS, FONT_FAMILY, SUBTITLE, subtitleBox, type SubtitlePosition } from './layout';
 import { useCoraFonts } from './fonts';
 
-type Props = { text: string; footnote?: string };
+// position은 비트마다 정해진다(layout.ts의 subtitlePosition(beatIndex)). 정하지 않으면 위.
+type Props = { text: string; footnote?: string; position?: SubtitlePosition };
 
-// 자막은 비트 하나 동안 같은 자리에 머문다. 흰 배경(또는 앱 화면의 빈 띠) 위에 글자만 얹고, 앱 화면을 덮는 판은 두지 않는다.
-export const Subtitle = ({ text, footnote }: Props) => {
+// 자막은 비트 하나 동안 같은 자리에 머문다. 흰 배경 위에만 놓고 앱 화면에는 글자를 얹지 않는다.
+export const Subtitle = ({ text, footnote, position = 'top' }: Props) => {
   useCoraFonts();
-  const box = subtitleBox();
+  const box = subtitleBox(position);
   return (
     <div
       style={{

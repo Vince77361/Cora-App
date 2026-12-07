@@ -1,18 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { CUT_SEGMENTS, RECORDINGS, type Focus } from '../recordings';
+import { CUT_SEGMENTS, RECORDINGS, cutFocus } from '../recordings';
 import { BEATS, HEIGHT, WIDTH } from '../timeline';
 import { countUpValue, formatViews } from './countUpValue';
 import { resolveClip } from './clips';
-import { COLORS, LOGO, SAFE, subtitleBox } from './layout';
-import { SCREEN_ASPECT, phoneOutline, placementAt, visibleRegion } from './phoneGeometry';
+import { COLORS, LOGO, SAFE, subtitleBox, subtitlePosition, type SubtitlePosition } from './layout';
+import { SCREEN_ASPECT, outlineOverlaps, placementAt, visibleRegion } from './phoneGeometry';
 
 describe('layout', () => {
   it('keeps the subtitle inside the reels safe area', () => {
-    const b = subtitleBox();
-    expect(b.x).toBeGreaterThanOrEqual(SAFE.side);
-    expect(b.x + b.width).toBeLessThanOrEqual(WIDTH - SAFE.side);
-    expect(b.y).toBeGreaterThanOrEqual(SAFE.top);
-    expect(b.y + b.height).toBeLessThanOrEqual(HEIGHT - SAFE.bottom);
+    for (const position of ['top', 'bottom'] as SubtitlePosition[]) {
+      const b = position === 'top' ? subtitleBox() : subtitleBox(position);
+      expect(b.x).toBeGreaterThanOrEqual(SAFE.side);
+      expect(b.x + b.width).toBeLessThanOrEqual(WIDTH - SAFE.side);
+      expect(b.y).toBeGreaterThanOrEqual(SAFE.top);
+      expect(b.y + b.height).toBeLessThanOrEqual(HEIGHT - SAFE.bottom);
+    }
+  });
+
+  it('defaults the subtitle to the top and puts the bottom one below it', () => {
+    expect(subtitleBox()).toEqual(subtitleBox('top'));
+    expect(subtitleBox('bottom').y).toBeGreaterThan(subtitleBox('top').y + subtitleBox('top').height);
+  });
+
+  it('chooses one subtitle position per beat', () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(subtitlePosition)).toEqual(['top', 'top', 'top', 'bottom', 'top', 'bottom', 'top', 'top', 'top', 'top']);
   });
 
   it('uses only the four brand colors', () => {
@@ -58,7 +69,7 @@ const appCuts = BEATS.flatMap((beat) =>
     if (cut.source.kind !== 'app') return [];
     const key = `${beat.index}-${i}`;
     const segment = CUT_SEGMENTS[key];
-    return [{ key, beat, cut, recording: RECORDINGS[segment.recording], focus: RECORDINGS[segment.recording].focus as Focus }];
+    return [{ key, beat, cut, recording: RECORDINGS[segment.recording], focus: cutFocus(key) }];
   }),
 );
 const frames = (duration: number) => Array.from({ length: duration }, (_, f) => f);
@@ -80,33 +91,31 @@ describe('phone placement', () => {
     }
   });
 
-  it('keeps the subtitle off app content unless it sits in a blank band of the screen', () => {
-    const box = subtitleBox();
-    for (const { key, beat, cut, recording, focus } of appCuts) {
+  it('never lets the phone, bezel included, touch the subtitle in any frame of any cut', () => {
+    // 앱 화면 위에는 글자를 얹지 않는다. 자막이 있는 모든 비트의 모든 앱 컷, 모든 프레임에서 자막 상자가
+    // 휴대폰 테두리와 겹치지 않아야 한다. 16px 여유를 둔다.
+    let checked = 0;
+    for (const { key, beat, cut, focus } of appCuts) {
       if (!beat.subtitle) continue;
+      const box = subtitleBox(subtitlePosition(beat.index));
       for (const direction of [1, -1] as const) {
         for (const f of frames(cut.duration)) {
-          const region = visibleRegion(placementAt(focus, f, cut.duration, direction), box);
-          if (!region) continue;
-          const inQuiet = recording.quiet.some((q) => region.vFrom >= q.yFrom && region.vTo <= q.yTo);
-          expect(inQuiet, `${key} frame ${f} dir ${direction}: subtitle covers ${recording.id} ${region.vFrom.toFixed(3)}-${region.vTo.toFixed(3)}`).toBe(true);
+          const overlaps = outlineOverlaps(placementAt(focus, f, cut.duration, direction), box, 16);
+          expect(overlaps, `${key} frame ${f} dir ${direction}: phone reaches the ${subtitlePosition(beat.index)} subtitle`).toBe(false);
+          checked++;
         }
       }
     }
+    expect(checked).toBeGreaterThan(0);
   });
 
-  it('keeps the phone bezel below the subtitle in cuts that do not hide it behind a blank band', () => {
-    // 자막이 흰 배경 위에 놓이는 컷에서는 베젤이 자막 상자 밑에서 시작해야 글자와 틀이 겹치지 않는다.
+  it('detects a phone that overlaps a subtitle box', () => {
     const box = subtitleBox();
-    for (const { key, beat, cut, recording, focus } of appCuts) {
-      if (!beat.subtitle || recording.quiet.length > 0) continue;
-      for (const direction of [1, -1] as const) {
-        for (const f of frames(cut.duration)) {
-          const top = Math.min(...phoneOutline(placementAt(focus, f, cut.duration, direction)).map((p) => p.y));
-          expect(top, `${key} frame ${f} dir ${direction}`).toBeGreaterThanOrEqual(box.y + box.height);
-        }
-      }
-    }
+    const base = { screen: { x: 100, y: box.y + 20, width: 800, height: 1700 }, pivot: { x: 540, y: 500 }, rotationDeg: 0 };
+    expect(outlineOverlaps(base, box)).toBe(true);
+    expect(outlineOverlaps({ ...base, screen: { ...base.screen, y: box.y + box.height + 60 } }, box)).toBe(false);
+    // 상자 아래 24px 안에 베젤이 들어오면 겹침으로 본다.
+    expect(outlineOverlaps({ ...base, screen: { ...base.screen, y: box.y + box.height + 24 + 10 } }, box, 16)).toBe(true);
   });
 
   it('keeps the rotation within three degrees', () => {

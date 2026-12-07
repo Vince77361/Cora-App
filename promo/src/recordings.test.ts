@@ -32,9 +32,9 @@ describe('recordings', () => {
     );
   });
 
-  it('keeps every hidden and quiet band well-formed', () => {
+  it('keeps every hidden band well-formed', () => {
     for (const r of Object.values(RECORDINGS)) {
-      for (const band of [...r.hidden, ...r.quiet]) {
+      for (const band of r.hidden) {
         expect(band.yFrom, r.id).toBeGreaterThanOrEqual(0);
         expect(band.yTo, r.id).toBeLessThanOrEqual(1);
         expect(band.yFrom, r.id).toBeLessThan(band.yTo);
@@ -44,7 +44,11 @@ describe('recordings', () => {
 
   it('places every focus on a point of the recorded screen at a sensible scale', () => {
     // 금지 띠가 컷 안 모든 프레임에서 안 보이는지는 parts/parts.test.ts가 휴대폰 배치 계산으로 확인한다.
-    for (const r of Object.values(RECORDINGS)) {
+    const focuses = [
+      ...Object.values(RECORDINGS).map((r) => ({ id: r.id, focus: r.focus })),
+      ...Object.entries(CUT_SEGMENTS).flatMap(([key, s]) => (s.focus ? [{ id: key, focus: s.focus }] : [])),
+    ];
+    for (const r of focuses) {
       expect(r.focus.x, r.id).toBeGreaterThanOrEqual(0);
       expect(r.focus.x, r.id).toBeLessThanOrEqual(1);
       expect(r.focus.y, r.id).toBeGreaterThanOrEqual(0);

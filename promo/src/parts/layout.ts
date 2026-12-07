@@ -22,14 +22,28 @@ export const SUBTITLE = {
   letterSpacingEm: -0.02,
 } as const;
 
+export type SubtitlePosition = 'top' | 'bottom';
+
 // 자막 상자. 큰 글씨 한 줄과 그 밑 작은 글씨(수수료 별도)가 들어갈 만큼만 잡는다.
-// 위치는 비트마다 같아서 컷이 바뀌어도 자막이 움직이지 않는다.
-export const subtitleBox = (): { x: number; y: number; width: number; height: number } => ({
-  x: SAFE.side,
-  y: SAFE.top + 40,
-  width: WIDTH - 2 * SAFE.side,
-  height: 140,
-});
+// 앱 화면 위에는 글자를 얹지 않으므로, 자막은 항상 휴대폰 틀 밖의 흰 자리에 놓인다.
+// 위(기본): 휴대폰이 자막 밑에서 시작해 캔버스 아래로 잘려 나가는 비트.
+// 아래: 휴대폰을 위로 올려 아래쪽 흰 자리가 비는 비트.
+export const subtitleBox = (position: SubtitlePosition = 'top'): { x: number; y: number; width: number; height: number } => {
+  const height = 140;
+  return {
+    x: SAFE.side,
+    // 아래 자리는 안전 구역 아래끝(릴스 UI가 덮기 시작하는 곳)에서 80px 위에 둔다.
+    y: position === 'top' ? SAFE.top + 40 : HEIGHT - SAFE.bottom - 80 - height,
+    width: WIDTH - 2 * SAFE.side,
+    height,
+  };
+};
+
+// 한 비트의 자막은 90프레임 내내 같은 자리에 있어야 해서(컷이 바뀌어도 움직이지 않음) 위치는 비트 단위로 정한다.
+// 비트 3(예산)과 5(보관)는 위로 올린 휴대폰이라 아래다. 비트 8은 metrics가 아래로 잘려야 해서 위다.
+export const BOTTOM_SUBTITLE_BEATS: readonly number[] = [3, 5];
+export const subtitlePosition = (beatIndex: number): SubtitlePosition =>
+  BOTTOM_SUBTITLE_BEATS.includes(beatIndex) ? 'bottom' : 'top';
 
 // 로고: app/lib/core/ui/cora_logo.dart. 28짜리 캔버스 기준 그림 크기에 간격 6, 글자 26이 비례해서 커진다.
 export const LOGO = {
