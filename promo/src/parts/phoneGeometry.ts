@@ -18,6 +18,13 @@ export const ROTATION_END_DEG = 1.1;
 export const ZOOM_END = 1.03;
 export const DRIFT_PX = 10;
 
+// 컷 경계 움직임: 컷 끝에서 휴대폰이 옆으로 휙 빠지고, 다음 컷의 휴대폰이 반대쪽에서 휙 들어와 멈춘다.
+// 들어오기는 빠르게 시작해 천천히 멈추고(ease-out, 4제곱), 빠지기는 천천히 시작해 가속한다(ease-in, 3제곱).
+// 이동은 가로뿐이다. 세로 배치는 그대로라서 금지 띠·자막 겹침 검사가 그대로 성립한다.
+export const WHIP_PX = 1000;
+export const WHIP_IN_FRAMES = 6;
+export const WHIP_OUT_FRAMES = 5;
+
 export type Point = { x: number; y: number };
 export type Rect = { x: number; y: number; width: number; height: number };
 
@@ -36,14 +43,38 @@ export type Region = { uFrom: number; uTo: number; vFrom: number; vTo: number };
 // 컷마다 방향이 갈려 같은 방향만 반복되는 단조로움을 피한다.
 export const phoneDirection = (startSec: number): 1 | -1 => (Math.round(startSec * 10) % 2 === 0 ? 1 : -1);
 
-export const placementAt = (focus: Focus, frame: number, duration: number, direction: 1 | -1 = 1): Placement => {
+// 컷 경계의 이동 방향. 경계 하나는 앞 컷이 나가는 방향 = 뒤 컷이 들어오는 방향(둘 다 같은 쪽으로 움직인다)이고,
+// 경계가 하나 지날 때마다 방향이 뒤집힌다. 그래서 컷 번호(timeline의 cutOrdinal)가 짝수인 컷은 왼쪽(-1)으로 빠지고
+// 홀수인 컷은 오른쪽(+1)으로 빠진다. 컷은 바로 앞 경계의 방향(= 반대 부호)으로 움직여 들어오므로, 앞 컷이 나간 쪽의
+// 반대편에서 들어온다. 결과적으로 한 컷은 자기가 빠지는 쪽과 같은 쪽에서 들어온다(예: 오른쪽에서 들어와 오른쪽으로 빠진다).
+// 번호는 실사·끝 화면 컷도 센다. 그러면 앱 컷이 실사 컷 옆에 있어도 번호가 이어져 번갈아 가는 규칙이 깨지지 않는다.
+export const whipExitTravel = (ordinal: number): 1 | -1 => (ordinal % 2 === 0 ? -1 : 1);
+
+// 컷 안 프레임의 가로 이동량(px). exitTravel 쪽(+1이면 오른쪽)으로 빠지고, 같은 쪽에서 들어온다.
+export const whipOffset = (frame: number, duration: number, exitTravel: 1 | -1): number => {
+  // 들어올 때 남은 거리 비율(1에서 0으로). 4제곱이라 첫 프레임에 절반 넘게 들어온다.
+  const enterLeft = Math.max(0, 1 - frame / WHIP_IN_FRAMES) ** 4;
+  // 끝에서 WHIP_OUT_FRAMES 프레임 동안 빠진 비율(0에서 1로). 마지막 프레임이 정확히 1이라 휴대폰이 화면 밖에서 컷이 끊긴다.
+  const exitDone = Math.min(1, Math.max(0, (frame - (duration - WHIP_OUT_FRAMES - 1)) / WHIP_OUT_FRAMES)) ** 3;
+  return exitTravel * WHIP_PX * (exitDone + enterLeft);
+};
+
+export const placementAt = (
+  focus: Focus,
+  frame: number,
+  duration: number,
+  direction: 1 | -1 = 1,
+  // 이 컷이 빠져나가는 쪽(+1 오른쪽, -1 왼쪽). 정하지 않으면 옆으로 움직이지 않는다.
+  whip?: 1 | -1,
+): Placement => {
   const t = duration <= 1 ? 1 : Math.min(1, Math.max(0, frame / (duration - 1)));
   // 처음과 끝이 부드럽게 멈추는 곡선(smoothstep). 컷 경계에서 움직임이 튀지 않는다.
   const e = t * t * (3 - 2 * t);
   const zoom = 1 + (ZOOM_END - 1) * e;
   const width = WIDTH * focus.scale * zoom;
   const height = width * SCREEN_ASPECT;
-  const pivot = { x: WIDTH / 2, y: focus.anchorY };
+  // 휙 이동은 틀 전체를 pivot과 함께 가로로 옮기기만 한다. 회전·확대·흔들림과 세로 위치는 그대로다.
+  const pivot = { x: WIDTH / 2 + (whip === undefined ? 0 : whipOffset(frame, duration, whip)), y: focus.anchorY };
   const drift = direction * (-DRIFT_PX + 2 * DRIFT_PX * e);
   return {
     screen: { x: pivot.x + drift - focus.x * width, y: focus.anchorY - focus.y * height, width, height },

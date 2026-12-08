@@ -104,3 +104,8 @@ export const BEATS: Beat[] = [
 ];
 
 export const beatStart = (index: number): number => index * BEAT_FRAMES;
+
+// 타임라인 전체에서 이 컷이 몇 번째인지(0부터, 비트·컷 순서). 컷 경계마다 휴대폰이 빠지는 방향을 번갈아 정하는 기준이다.
+// 앱 컷이 아닌 컷(실사·끝 화면)도 번호를 차지한다. 그래야 경계 번호가 비트 안의 컷 수와 상관없이 하나씩 이어진다.
+export const cutOrdinal = (beatIndex: number, cutIndex: number): number =>
+  BEATS.slice(0, beatIndex).reduce((n, b) => n + b.cuts.length, 0) + cutIndex;

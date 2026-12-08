@@ -11,16 +11,18 @@ type Props = {
   startSec: number;
   // 컷 안 회전 방향. 정하지 않으면 시작 시각으로 번갈아 정한다.
   direction?: 1 | -1;
+  // 이 컷이 빠져나가는 쪽(+1 오른쪽, -1 왼쪽). 들어오는 쪽은 그 반대다. 정하지 않으면 옆으로 움직이지 않는다.
+  whip?: 1 | -1;
   // 이 컷만 다른 배치를 쓰고 싶을 때. 기본은 recording.focus.
   focus?: Focus;
 };
 
 // 흰 배경 위에 놓인 휴대폰. 배치 계산은 phoneGeometry 하나만 쓴다(테스트가 같은 계산으로 금지 요소를 검사한다).
 // 휴대폰이 캔버스 밖으로 잘려 나가는 것은 의도다. 금지 요소는 가림판이 아니라 구도로 뺀다.
-export const PhoneFrame = ({ recording, startSec, direction, focus }: Props) => {
+export const PhoneFrame = ({ recording, startSec, direction, whip, focus }: Props) => {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
-  const p = placementAt(focus ?? recording.focus, frame, durationInFrames, direction ?? phoneDirection(startSec));
+  const p = placementAt(focus ?? recording.focus, frame, durationInFrames, direction ?? phoneDirection(startSec), whip);
 
   const outerW = p.screen.width + 2 * BEZEL;
   const outerH = p.screen.height + 2 * BEZEL;

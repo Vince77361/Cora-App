@@ -30,6 +30,8 @@ describe('beat 7 count', () => {
   const countCutIndex = COUNT_UP.cut;
   const cut = beat.cuts[countCutIndex];
   const key = `7-${countCutIndex}`;
+  // 회전 방향 x 휙 빠지는 방향. 옆으로 움직여도 세로 배치가 같아 숫자 자리·앱 숫자 가림이 그대로여야 한다.
+  const motions = ([1, -1] as const).flatMap((d) => ([undefined, 1, -1] as const).map((w): [1 | -1, 1 | -1 | undefined] => [d, w]));
 
   it('runs in the result cut and stops exactly on the on-screen value at the cut end', () => {
     expect(cut.source).toEqual({ kind: 'app', recording: 'result' });
@@ -41,9 +43,9 @@ describe('beat 7 count', () => {
   it('keeps the app own number out of frame while the count runs, so two numbers never show together', () => {
     const counted = RECORDINGS.result.hidden.find((b) => b.yFrom < 0.38 && b.yTo > 0.4);
     expect(counted).toBeDefined();
-    for (const direction of [1, -1] as const) {
+    for (const [direction, whip] of motions) {
       for (let f = 0; f < cut.duration; f++) {
-        const region = visibleRegion(placementAt(cutFocus(key), f, cut.duration, direction));
+        const region = visibleRegion(placementAt(cutFocus(key), f, cut.duration, direction, whip));
         if (region) expect(region.vTo, `frame ${f}`).toBeLessThanOrEqual(counted!.yFrom);
       }
     }
@@ -53,9 +55,9 @@ describe('beat 7 count', () => {
     const sub = subtitleBox(subtitlePosition(beat.index));
     expect(COUNT_UP.y).toBeGreaterThanOrEqual(sub.y + sub.height);
     const box = { x: 0, y: COUNT_UP.y, width: 1080, height: COUNT_UP.height };
-    for (const direction of [1, -1] as const) {
+    for (const [direction, whip] of motions) {
       for (let f = 0; f < cut.duration; f++) {
-        expect(outlineOverlaps(placementAt(cutFocus(key), f, cut.duration, direction), box, 16), `frame ${f}`).toBe(false);
+        expect(outlineOverlaps(placementAt(cutFocus(key), f, cut.duration, direction, whip), box, 16), `frame ${f}`).toBe(false);
       }
     }
   });

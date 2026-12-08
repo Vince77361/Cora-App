@@ -4,10 +4,11 @@ import { CountUp } from './parts/CountUp';
 import { EndCard } from './parts/EndCard';
 import { LiveSlot } from './parts/LiveSlot';
 import { PhoneFrame } from './parts/PhoneFrame';
+import { whipExitTravel } from './parts/phoneGeometry';
 import { Subtitle } from './parts/Subtitle';
 import { COLORS, COUNT_UP, subtitlePosition } from './parts/layout';
 import { CUT_SEGMENTS, RECORDINGS, cutFocus } from './recordings';
-import { BEATS, BEAT_FRAMES, beatStart, type Beat, type Cut } from './timeline';
+import { BEATS, BEAT_FRAMES, beatStart, cutOrdinal, type Beat, type Cut } from './timeline';
 
 // 음악은 public/music.mp3가 있을 때만 깐다. 없으면 무음으로 렌더가 끝나야 촬영·음악 준비 전에도 완성본을 볼 수 있다.
 export const musicFile = (available: readonly string[]): string | null =>
@@ -20,7 +21,13 @@ const CutView = ({ beat, cut, index }: { beat: Beat; cut: Cut; index: number }) 
       const segment = CUT_SEGMENTS[key];
       return (
         <>
-          <PhoneFrame recording={RECORDINGS[cut.source.recording]} startSec={segment.startSec} focus={cutFocus(key)} />
+          <PhoneFrame
+            recording={RECORDINGS[cut.source.recording]}
+            startSec={segment.startSec}
+            focus={cutFocus(key)}
+            // 컷 경계마다 휴대폰이 옆으로 휙 빠지고 들어온다. 방향은 컷 번호로 정해 경계마다 번갈아 간다. 자막·끝 화면은 움직이지 않는다.
+            whip={whipExitTravel(cutOrdinal(beat.index, index))}
+          />
           {beat.index === 7 && index === COUNT_UP.cut ? (
             // 숫자는 휴대폰 밖 흰 자리에서 돈다. 앱 화면 위에는 얹지 않는다.
             <CountUp
