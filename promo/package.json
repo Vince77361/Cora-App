@@ -17,10 +17,12 @@
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "render": "remotion render src/index.ts Promo out/promo.mp4",
+    "postrender": "node scripts/fit-audio-duration.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "prestudio": "node scripts/copy-fonts.mjs",
-    "prerender": "node scripts/copy-fonts.mjs",
+    "music": "node scripts/make-music.mjs",
+    "prestudio": "node scripts/copy-fonts.mjs && node scripts/make-music.mjs --if-missing",
+    "prerender": "node scripts/copy-fonts.mjs && node scripts/make-music.mjs --if-missing",
     "ensure-browser": "node -e \"require('@remotion/renderer').ensureBrowser()\""
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FALLBACKS } from './fallbacks';
-import { musicFile } from './Promo';
+import { MUSIC_FADE_IN_FRAMES, MUSIC_FADE_OUT_FRAMES, MUSIC_START_VOLUME, musicFile, musicVolume } from './Promo';
 import { CUT_SEGMENTS, RECORDINGS, cutFocus } from './recordings';
 import { BEATS, BEAT_FRAMES, FPS, TOTAL_FRAMES, beatStart } from './timeline';
 import { countUpValue, formatViews } from './parts/countUpValue';
@@ -17,6 +17,20 @@ describe('promo assembly', () => {
     expect(musicFile([])).toBeNull();
     expect(musicFile(['music.mp3'])).toBe('music.mp3');
     expect(musicFile(['live/hook1.mp4', 'fonts/NotoSansKR-Bold.otf'])).toBeNull();
+  });
+
+  it('eases the music in over the first frame and out to silence over the end card', () => {
+    expect(musicVolume(0)).toBe(MUSIC_START_VOLUME);
+    expect(musicVolume(0)).toBeGreaterThan(0);
+    expect(musicVolume(0)).toBeLessThan(1);
+    expect(musicVolume(MUSIC_FADE_IN_FRAMES)).toBe(1);
+    expect(musicVolume(TOTAL_FRAMES - MUSIC_FADE_OUT_FRAMES - 1)).toBe(1);
+    expect(musicVolume(TOTAL_FRAMES)).toBe(0);
+    for (let f = TOTAL_FRAMES - MUSIC_FADE_OUT_FRAMES; f < TOTAL_FRAMES; f++) {
+      expect(musicVolume(f + 1), `frame ${f}`).toBeLessThan(musicVolume(f));
+    }
+    // 끝 화면(비트 9)이 시작하기 전에는 줄이지 않는다.
+    expect(TOTAL_FRAMES - MUSIC_FADE_OUT_FRAMES).toBeGreaterThanOrEqual(beatStart(9));
   });
 
   it('fills thirty seconds at thirty frames per second', () => {
