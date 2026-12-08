@@ -232,9 +232,19 @@ describe('phone whip', () => {
     }
   });
 
-  it('is identical to the old motion when no whip is given', () => {
-    const p = placementAt(focus, 0, 30, 1);
-    expect(p.pivot.x).toBe(WIDTH / 2);
+  it('keeps the whole placement identical to the old motion when no whip is given or the phone is holding', () => {
+    for (const { cut, focus: f0 } of appCuts) {
+      for (const direction of [1, -1] as const) {
+        for (const f of frames(cut.duration)) {
+          const plain = placementAt(f0, f, cut.duration, direction);
+          expect(plain.pivot.x, `${f}`).toBe(WIDTH / 2);
+          // 정지 구간에서는 휙 방향이 어느 쪽이든 화면 사각형·pivot·회전이 휙 없는 경로와 완전히 같다.
+          if (f >= WHIP_IN_FRAMES && f < cut.duration - WHIP_OUT_FRAMES) {
+            for (const whip of [1, -1] as const) expect(placementAt(f0, f, cut.duration, direction, whip), `${f} whip ${whip}`).toEqual(plain);
+          }
+        }
+      }
+    }
   });
 
   // 경계 방향 규칙: 컷 번호(타임라인 전체에서 몇 번째 컷인지)가 짝수면 왼쪽, 홀수면 오른쪽으로 빠진다.
