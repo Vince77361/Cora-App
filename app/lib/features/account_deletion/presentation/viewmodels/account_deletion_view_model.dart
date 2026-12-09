@@ -36,8 +36,9 @@ class AccountDeletionViewModel extends AsyncNotifier<AccountDeletionState> {
     try {
       await ref.read(accountDeletionRepositoryProvider).request();
     } on AccountDeletionRefused catch (e) {
-      if (ref.mounted)
+      if (ref.mounted) {
         state = AsyncData(AccountDeletionState(error: e.message));
+      }
       return false;
     } on AccountDeletionFailure {
       if (ref.mounted) {

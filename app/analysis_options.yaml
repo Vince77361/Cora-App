@@ -9,6 +9,14 @@
 # packages, and plugins designed to encourage good coding practices.
 include: package:flutter_lints/flutter.yaml
 
+analyzer:
+  exclude:
+    # packages/cora_api는 openapi-generator가 만든 생성 클라이언트다. CI에서 이것을 따로 분석하는 작업은 없다
+    # (api-contract 작업은 scripts/gen-api.sh로 다시 생성해 dart format 한 뒤 git diff로 생성물이 최신인지만 본다).
+    # 생성 코드는 손으로 고치지 않으므로 lint를 걸 수 없고, 그 test/ 폴더는 .dart_tool이 git에 무시되어
+    # CI에는 없는 package:test를 못 찾아 analyze가 1657건 실패했다. 제외 패턴은 폴더 아래 전부(lib, test, doc)를 덮는다.
+    - packages/**
+
 linter:
   # The lint rules applied to this project can be customized in the
   # section below to disable rules from the `package:flutter_lints/flutter.yaml`
