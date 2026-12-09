@@ -25,6 +25,7 @@ import 'features/account_deletion/domain/account_deletion_repository.dart';
 import 'features/applicant_picks/data/api_applicant_picks_repository.dart';
 import 'features/applicant_picks/domain/applicant_picks_repository.dart';
 import 'features/auth/data/first_run_marker.dart';
+import 'features/auth/data/login_callback_link.dart';
 import 'features/auth/data/secure_key_value_store.dart';
 import 'features/auth/data/fake_sign_in_adapter.dart';
 import 'features/auth/data/secure_session_storage.dart';
@@ -143,6 +144,8 @@ Future<void> main() async {
     httpClient: TimeoutHttpClient(http.Client()),
     // 세션(리프레시 토큰 포함)을 일반 설정 파일이 아니라 Keychain/Keystore에 둔다.
     authOptions: FlutterAuthClientOptions(
+      // 기본 판단은 아무 `cora://` 링크의 access_token으로도 세션을 바꿔 넣게 한다. 로그인 콜백만 받는다.
+      detectSessionInUriPredicate: isLoginCallbackLink,
       localStorage: SecureSessionStorage(
         store: secureStore,
         persistSessionKey: sessionKey,

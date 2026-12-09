@@ -12,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
         User;
 
 import '../domain/auth_repository.dart';
+import 'login_callback_link.dart';
 import 'oauth_launcher.dart';
 import 'sign_in_adapter.dart';
 import 'supabase_failures.dart';
@@ -51,7 +52,8 @@ class SupabaseSignInAdapter implements SignInAdapter {
   final Duration maxOAuthWait;
 
   /// Supabase 대시보드의 Redirect URLs 허용 목록과 두 플랫폼의 URL 스킴 설정에 같은 값이 있어야 한다.
-  static const loginCallback = 'cora://login-callback';
+  /// 돌아오는 링크를 받는 술어(`isLoginCallbackLink`)도 같은 주소만 받는다.
+  static const loginCallback = loginCallbackUri;
 
   // 앱이 받는 번호는 010 휴대폰뿐이다(E2가 010을 미리 채운다). 다른 모양이 SDK까지 가면 엉뚱한 번호로 문자가 나간다.
   static final _phonePattern = RegExp(r'^010\d{8}$');
