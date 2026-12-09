@@ -511,6 +511,14 @@ export function loadEnv(rawInput: Record<string, unknown>): Env {
   const lines = errors.map(
     (e) => `${e.property}: ${Object.values(e.constraints ?? {}).join(', ')}`,
   );
+  // DEPLOY_ENV가 있는데 NODE_ENV가 production이 아니면 시작을 거부한다. 배포 환경(스테이징·운영)이라고 밝힌 서버가
+  // 운영 안전장치(가짜 어댑터 거부, 개발용 결제 승인 라우트 닫기, /docs 끄기 등)를 모두 끈 채 뜨는 길을 막는다.
+  // 운영 env 파일을 .env.example에서 복사해 NODE_ENV=development가 남는 실수가 대표적이다. 배포 워크플로가 NODE_ENV도 직접 고정한다.
+  if (!!env.DEPLOY_ENV && env.NODE_ENV !== 'production') {
+    lines.push(
+      'NODE_ENV: DEPLOY_ENV가 있으면 NODE_ENV는 production이어야 해요(배포 환경에서는 운영 안전장치가 꺼지지 않게).',
+    );
+  }
   // 운영에서 시각이 어긋나면 기한과 정산이 틀어지므로, 값이 0이 아니면 시작을 거부한다.
   if (env.NODE_ENV === 'production' && env.FAKE_CLOCK_OFFSET_DAYS !== 0) {
     lines.push('FAKE_CLOCK_OFFSET_DAYS: 운영에서는 0이어야 해요.');

@@ -877,6 +877,22 @@ describe('loadEnv deploy environment', () => {
     expect(() => loadEnv({ ...valid, DEPLOY_ENV: 'qa' })).toThrow(/DEPLOY_ENV/);
   });
 
+  it('refuses to start when DEPLOY_ENV is set but NODE_ENV is not production', () => {
+    for (const nodeEnv of ['development', 'test']) {
+      for (const deployEnv of ['staging', 'production']) {
+        expect(() =>
+          loadEnv({ ...valid, NODE_ENV: nodeEnv, DEPLOY_ENV: deployEnv }),
+        ).toThrow(/NODE_ENV: DEPLOY_ENV가 있으면/);
+      }
+    }
+    // 운영 env 파일에 .env.example의 NODE_ENV=development가 남은 경우.
+    expect(() =>
+      loadEnv({ ...productionBase, NODE_ENV: 'development' }),
+    ).toThrow(/NODE_ENV/);
+    // DEPLOY_ENV가 비어 있으면 없는 값으로 본다(개발·시험은 그대로 뜬다).
+    expect(() => loadEnv({ ...valid, DEPLOY_ENV: '' })).not.toThrow();
+  });
+
   it('refuses to start in production when ALLOW_FAKE_ADAPTERS is set', () => {
     // 쉼표·공백뿐인 값도 "값이 있는" 것이다(파싱하면 빈 목록이어도 운영에는 이 변수가 아예 없어야 한다).
     for (const value of [

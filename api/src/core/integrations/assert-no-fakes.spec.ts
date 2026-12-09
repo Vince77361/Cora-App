@@ -57,6 +57,7 @@ describe('assertNoFakesInProduction', () => {
       assertNoFakesInProduction({
         ...env,
         NODE_ENV: 'development',
+        DEPLOY_ENV: undefined,
         PUSH_ADAPTER: 'fake',
       }),
     ).not.toThrow();
@@ -64,6 +65,7 @@ describe('assertNoFakesInProduction', () => {
       assertNoFakesInProduction({
         ...env,
         NODE_ENV: 'test',
+        DEPLOY_ENV: undefined,
         PUSH_ADAPTER: 'fake',
       }),
     ).not.toThrow();
@@ -416,6 +418,49 @@ describe('assertNoFakesInProduction deploy environments', () => {
     PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
     PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
   };
+
+  it('checks fakes whenever DEPLOY_ENV is set', () => {
+    // NODE_ENV가 production이 아니어도 DEPLOY_ENV가 있으면 검사를 건너뛰지 않는다(운영 안전장치가 통째로 꺼지는 길).
+    for (const nodeEnv of ['development', 'test'] as const) {
+      expect(() =>
+        assertNoFakesInProduction({
+          ...env,
+          NODE_ENV: nodeEnv,
+          DEPLOY_ENV: 'production',
+          PAYMENT_ADAPTER: 'fake',
+        }),
+      ).toThrow(/PAYMENT_ADAPTER/);
+    }
+    // 스테이징의 ALLOW_FAKE_ADAPTERS 허용 동작은 그대로다.
+    expect(
+      assertNoFakesInProduction({
+        ...env,
+        NODE_ENV: 'development',
+        DEPLOY_ENV: 'staging',
+        PAYMENT_ADAPTER: 'fake',
+        ALLOW_FAKE_ADAPTERS: ['PAYMENT_ADAPTER'],
+      }),
+    ).toEqual(['PAYMENT_ADAPTER']);
+    expect(() =>
+      assertNoFakesInProduction({
+        ...env,
+        NODE_ENV: 'development',
+        DEPLOY_ENV: 'staging',
+        PAYOUT_ADAPTER: 'fake',
+        ALLOW_FAKE_ADAPTERS: ['PAYMENT_ADAPTER'],
+      }),
+    ).toThrow(/PAYOUT_ADAPTER/);
+  });
+
+  it('keeps allowing a listed fake on staging when NODE_ENV is production', () => {
+    expect(
+      assertNoFakesInProduction({
+        ...staging,
+        PAYMENT_ADAPTER: 'fake',
+        ALLOW_FAKE_ADAPTERS: ['PAYMENT_ADAPTER'],
+      }),
+    ).toEqual(['PAYMENT_ADAPTER']);
+  });
 
   it('refuses to start in production when ALLOW_FAKE_ADAPTERS is set', () => {
     // 가짜가 하나도 없어도, 목록이 있는 것만으로 거부한다(운영 설정에 허용이 남지 않게).

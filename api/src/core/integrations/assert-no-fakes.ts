@@ -4,7 +4,9 @@ import type { Env } from '../config/env';
 // 이름이 _ADAPTER로 끝나는 키를 전부 검사한다. 새 연동은 Env에 키만 추가하면 자동으로 걸린다.
 // 돌려주는 값은 허용 목록 덕에 가짜로 뜨는 어댑터 키 이름이다(시작 때 한 줄 경고용). 값·비밀은 싣지 않는다.
 export function assertNoFakesInProduction(env: Env): string[] {
-  if (env.NODE_ENV !== 'production') return [];
+  // DEPLOY_ENV가 있으면 NODE_ENV와 무관하게 검사한다. NODE_ENV가 production이 아닌 채 배포 환경으로 뜨는 실수(loadEnv가 먼저 막지만
+  // 다른 진입점·시험에서 Env가 직접 들어와도)가 검사를 통째로 건너뛰지 않게 한다.
+  if (env.NODE_ENV !== 'production' && !env.DEPLOY_ENV) return [];
   // 스테이징과 운영은 둘 다 NODE_ENV=production이다. 어느 쪽인지 모르는 채로는 가짜 허용 여부를 정할 수 없어 뜨지 않는다.
   if (env.DEPLOY_ENV !== 'staging' && env.DEPLOY_ENV !== 'production') {
     throw new Error(

@@ -6,6 +6,9 @@ if (process.env.CORA_TEST_DB !== '1') {
   );
 }
 process.env.NODE_ENV = 'test';
+// 개발자 셸에 배포 환경 값이 있어도 시험이 흔들리지 않게 지운다(DEPLOY_ENV가 있으면 NODE_ENV=production을 요구해 시작을 거부한다).
+delete process.env.DEPLOY_ENV;
+delete process.env.ALLOW_FAKE_ADAPTERS;
 process.env.SUPABASE_URL = 'https://fake.supabase.co';
 process.env.PUSH_ADAPTER = 'fake';
 process.env.STORE_LINK_ADAPTER = 'fake';
