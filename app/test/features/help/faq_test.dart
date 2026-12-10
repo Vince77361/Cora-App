@@ -14,14 +14,15 @@ void main() {
 
   test('settlement answer names the delivery and data confirmation steps', () {
     final answer = faqs[0].answer;
-    for (final word in ['납품', '48시간', '7일', '조회 자료', '수요일']) {
+    expect(answer, isNot(contains('유지되면')));
+    for (final word in ['납품', '48시간', '링크를 낸 때부터', '7일', '조회 자료', '수요일']) {
       expect(answer, contains(word));
     }
   });
 
   test('terms answer points to the proposal box and not the chat room', () {
     final answer = faqs[2].answer;
-    for (final word in ['제안함', '고쳐서 다시 보내기', '내 방식으로 제안', '판본']) {
+    for (final word in ['제안함', '내가 응답할 차례', '고쳐서 다시 보내기', '내 방식으로 제안', '판본']) {
       expect(answer, contains(word));
     }
     expect(answer, isNot(contains('조건 수정 제안')));
