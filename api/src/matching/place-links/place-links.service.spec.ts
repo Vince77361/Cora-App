@@ -863,6 +863,22 @@ describe('PlaceLinksService', () => {
     expect(other.status).toBe('LINKED');
   });
 
+  it('revokes the rows of the store owned by the withdrawing user and leaves other stores alone', async () => {
+    const linked = repo.seed({ externalId: 'd1', status: 'LINKED' });
+    const pending = repo.seed({ externalId: 'd2', status: 'PENDING' });
+    const other = repo.seed({ storeId: OTHER_STORE, externalId: 'd3' });
+    await service.revokeAllForDeletedOwner(OWNER);
+    expect(linked.status).toBe('REVOKED');
+    expect(pending.status).toBe('REVOKED');
+    expect(other.status).toBe('LINKED');
+  });
+
+  it('does nothing for a withdrawing user who has no store', async () => {
+    const linked = repo.seed({ externalId: 'd4', status: 'LINKED' });
+    await service.revokeAllForDeletedOwner(randomUUID());
+    expect(linked.status).toBe('LINKED');
+  });
+
   describe('operator commands', () => {
     it('revokes a linked or pending row by id', async () => {
       const linked = repo.seed({ externalId: 'o1', status: 'LINKED' });

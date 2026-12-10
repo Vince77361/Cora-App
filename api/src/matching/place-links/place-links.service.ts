@@ -314,6 +314,16 @@ export class PlaceLinksService {
     return this.links.revokeAllForStore(storeId);
   }
 
+  // 탈퇴하는 사용자의 가게를 찾아 연결을 푼다(탈퇴 참여자가 쓴다). 가게가 없으면(크리에이터, 가게를 만들기 전) 할 일이 없다.
+  // 이 모듈은 가게 모듈을 import하지 않으므로 같은 모듈의 findMyStore로 가게 id를 찾는다. 탈퇴 정리는 가게 행의
+  // deleted_at을 채우지 않아 익명화 뒤에도 찾아지지만, 그래도 가게 정리(stores)보다 앞에서 부른다.
+  // 알림·감사 기록은 만들지 않는다(행의 상태만 바꾼다): 탈퇴자에게 새 알림이 생기면 안 된다.
+  async revokeAllForDeletedOwner(ownerId: string): Promise<void> {
+    const store = await this.links.findMyStore(ownerId);
+    if (!store) return;
+    await this.links.revokeAllForStore(store.id);
+  }
+
   // 운영자가 잘못 붙은 줄을 해제한다(7.4). 연결됨·대기만 해제하고, 거절·해제된 줄이나 없는 id는 거절한다.
   // tx는 운영 명령이 감사 기록과 같은 트랜잭션으로 묶으려고 넘긴다. 거절은 AppError이고 운영 명령이 운영자 문구로 바꾼다.
   async revokeByOperator(

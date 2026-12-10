@@ -102,6 +102,7 @@ describe('account deletion', () => {
       'devices',
       'notifications',
       'featured-posts',
+      'place-links',
       'creator-profile',
       'stores',
       'collaborations',
@@ -620,6 +621,92 @@ describe('account deletion', () => {
     expect(await prisma.collaboration.count({ where: { id: collab.id } })).toBe(
       1,
     );
+  });
+
+  it('releases the naver place of a deleted owner so another store can link it', async () => {
+    const collab = await settledStoreCollaboration(app, prisma, {
+      storeName: '하루 한 컵',
+    });
+    const place = {
+      source: 'NAVER_PLACE' as const,
+      method: 'OWNER_LINK' as const,
+      score: null,
+    };
+    await prisma.storePlaceLink.createMany({
+      data: [
+        {
+          storeId: collab.storeId,
+          externalId: '7001',
+          status: 'LINKED',
+          ...place,
+        },
+        {
+          storeId: collab.storeId,
+          externalId: '7002',
+          status: 'PENDING',
+          ...place,
+        },
+        {
+          storeId: collab.storeId,
+          externalId: '7003',
+          status: 'REJECTED',
+          ...place,
+        },
+      ],
+    });
+    // 다른 사장님의 가게는 건드리지 않는다.
+    const otherOwner = randomUUID();
+    await prisma.user.create({ data: { id: otherOwner, role: 'STORE' } });
+    const otherStore = await prisma.store.create({
+      data: {
+        ownerId: otherOwner,
+        status: 'PUBLISHED',
+        onboardingStep: 'DONE',
+        name: '다른 가게',
+        ...REGION,
+        defaultFormat: 'REELS',
+        publishedAt: new Date(),
+      },
+    });
+    await prisma.storePlaceLink.create({
+      data: {
+        storeId: otherStore.id,
+        externalId: '7009',
+        status: 'LINKED',
+        ...place,
+      },
+    });
+
+    await withdraw(OWNER).expect(202);
+    await runJobs();
+
+    const rows = await prisma.storePlaceLink.findMany({
+      where: { storeId: collab.storeId },
+      orderBy: { externalId: 'asc' },
+    });
+    expect(rows.map((r) => [r.externalId, r.status])).toEqual([
+      ['7001', 'REVOKED'],
+      ['7002', 'REVOKED'],
+      ['7003', 'REJECTED'],
+    ]);
+    expect(
+      (
+        await prisma.storePlaceLink.findFirstOrThrow({
+          where: { storeId: otherStore.id },
+        })
+      ).status,
+    ).toBe('LINKED');
+    // 같은 장소를 다른 가게가 LINKED로 잡을 수 있다(부분 유일 인덱스에 걸리지 않는다).
+    await expect(
+      prisma.storePlaceLink.create({
+        data: {
+          storeId: otherStore.id,
+          externalId: '7001',
+          status: 'LINKED',
+          ...place,
+        },
+      }),
+    ).resolves.toMatchObject({ status: 'LINKED' });
   });
 
   it('lets the same phone sign up again as a new user', async () => {

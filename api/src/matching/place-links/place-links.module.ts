@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { UsersModule } from '../../accounts/users/users.module';
 import { PlaceLinksController } from './place-links.controller';
+import { PlaceLinksDeletionParticipant } from './place-links-deletion.participant';
 import { PlaceLinksRepository } from './place-links.repository';
 import { PlaceLinksService } from './place-links.service';
 
@@ -8,7 +9,12 @@ import { PlaceLinksService } from './place-links.service';
 @Module({
   imports: [UsersModule],
   controllers: [PlaceLinksController],
-  providers: [PlaceLinksService, PlaceLinksRepository],
+  // 탈퇴 참여자는 아무도 주입하지 않는다. 탈퇴 모듈이 @DeletionParticipant()로 찾아 쓴다.
+  providers: [
+    PlaceLinksService,
+    PlaceLinksRepository,
+    PlaceLinksDeletionParticipant,
+  ],
   exports: [PlaceLinksService],
 })
 export class PlaceLinksModule {}
