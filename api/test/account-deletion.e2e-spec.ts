@@ -238,6 +238,15 @@ describe('account deletion', () => {
         consentedAt: clock.now(),
       },
     });
+    await prisma.payoutAccount.create({
+      data: {
+        creatorId: userId,
+        bankCode: '004',
+        accountNumberEnc: 'sealed',
+        accountLast4: '6789',
+        holderName: '김민지',
+      },
+    });
     await withdraw(bearerOf(userId)).expect(202);
     await runJobs();
 
@@ -246,6 +255,18 @@ describe('account deletion', () => {
     expect(row.doneAt).not.toBeNull();
     expect(row.attempts).toBe(1);
     expect(authAdmin.deleted).toEqual([userId]);
+    // 지급 계좌는 실명과 암호화한 번호를 비우고 은행·뒤 4자리만 남긴다.
+    expect(
+      await prisma.payoutAccount.findUniqueOrThrow({
+        where: { creatorId: userId },
+      }),
+    ).toMatchObject({
+      holderName: '',
+      accountNumberEnc: '',
+      accountLast4: '6789',
+      bankCode: '004',
+      deletedAt: expect.any(Date) as Date,
+    });
     expect(
       (await prisma.creatorProfile.findUniqueOrThrow({ where: { userId } }))
         .displayName,

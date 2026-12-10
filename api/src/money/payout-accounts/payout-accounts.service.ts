@@ -98,6 +98,12 @@ export class PayoutAccountsService {
     };
   }
 
+  // 탈퇴 참여자가 부른다. 역할을 확인하지 않는다: 탈퇴하는 사람의 계좌 행이 있으면 비우고 없으면 아무것도 하지 않는다.
+  // 비운 행은 deleted_at이 차 있어 findByCreatorId가 없는 것으로 보므로 지급·화면·협업 조회가 모두 "계좌 없음"으로 읽는다.
+  async eraseForDeletion(creatorId: string, now: Date): Promise<void> {
+    await this.accounts.erase(creatorId, now);
+  }
+
   // 키가 없으면 저장하지 않고 멈춘다. 평문으로 두는 것보다 등록을 못 하는 편이 낫다.
   // 클라이언트에는 설정 이름을 알리지 않고, 서버 로그에만 어떤 키가 필요한지 남긴다.
   private seal(userId: string, accountNumber: string): string {

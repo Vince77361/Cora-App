@@ -22,7 +22,8 @@ class FakeRepository extends PayoutAccountsRepository {
     super(null as never);
   }
   findByCreatorId(creatorId: string) {
-    return Promise.resolve(this.rows.get(creatorId) ?? null);
+    const row = this.rows.get(creatorId);
+    return Promise.resolve(row && !row.deletedAt ? row : null);
   }
   upsert(creatorId: string, data: PayoutAccountData) {
     const row = {
@@ -35,6 +36,17 @@ class FakeRepository extends PayoutAccountsRepository {
     } as PayoutAccount;
     this.rows.set(creatorId, row);
     return Promise.resolve(row);
+  }
+  erase(creatorId: string, now: Date) {
+    const row = this.rows.get(creatorId);
+    if (!row || row.deletedAt) return Promise.resolve(0);
+    this.rows.set(creatorId, {
+      ...row,
+      holderName: '',
+      accountNumberEnc: '',
+      deletedAt: now,
+    });
+    return Promise.resolve(1);
   }
 }
 
@@ -182,5 +194,32 @@ describe('PayoutAccountsService', () => {
     });
     await errorOf(noKey.upsert(CREATOR, dto));
     expect(calls).toEqual([]);
+  });
+
+  it('wipes the holder name and sealed number on deletion but keeps bank and last four', async () => {
+    await service.upsert(CREATOR, dto);
+    await service.eraseForDeletion(CREATOR, NOW);
+    const row = repo.rows.get(CREATOR)!;
+    expect(row).toMatchObject({
+      holderName: '',
+      accountNumberEnc: '',
+      deletedAt: NOW,
+      bankCode: '004',
+      accountLast4: '6789',
+    });
+    // 비운 행은 없는 계좌로 읽혀 지급이 PENDING으로 남고 열기에서 터지지 않는다.
+    expect(await service.hasAccount(CREATOR)).toBe(false);
+    expect(await service.getForPayout(CREATOR)).toBeNull();
+    expect(await service.findMine(CREATOR)).toBeNull();
+  });
+
+  it('does nothing on deletion for a user without an account and on repeated calls', async () => {
+    await service.eraseForDeletion(CREATOR, NOW);
+    expect(repo.rows.size).toBe(0);
+    await service.upsert(CREATOR, dto);
+    await service.eraseForDeletion(CREATOR, NOW);
+    const later = new Date('2026-12-02T00:00:00.000Z');
+    await service.eraseForDeletion(CREATOR, later);
+    expect(repo.rows.get(CREATOR)!.deletedAt).toEqual(NOW);
   });
 });

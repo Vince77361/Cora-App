@@ -11,7 +11,8 @@ import { upcomingPayday } from './payday';
 import { SettlementsRepository } from './settlements.repository';
 
 // 받을 돈이 남아 있으면 탈퇴할 수 없다(공통 모델 20장): 계좌가 없어 지급되지 않은 정산, 수요일 송금을 기다리는 지급.
-// 정리할 것은 없다: 지급·정산 행은 장부와 같이 남는다.
+// 정리하는 것은 지급 계좌의 실명과 암호화한 계좌번호뿐이다(목적이 끝난 개인정보 파기). 지급·정산 행은 장부와 같이 남는다.
+// 계좌를 비우는 시점에는 받을 돈이 남은 사람이 오지 않는다: blockers가 요청 때와 작업 시작 때 PAYOUT_PENDING으로 먼저 막는다.
 @DeletionParticipant()
 @Injectable()
 export class PayoutsDeletionParticipant implements AccountDeletionParticipant {
@@ -51,7 +52,8 @@ export class PayoutsDeletionParticipant implements AccountDeletionParticipant {
     ];
   }
 
-  cleanup(): Promise<void> {
-    return Promise.resolve();
+  // 은행 코드와 뒤 4자리는 남긴다(지급 대조용, 법정 보관 여부는 소유자 확인). 몇 번 불려도 결과가 같다.
+  async cleanup(userId: string): Promise<void> {
+    await this.accounts.eraseForDeletion(userId, this.clock.now());
   }
 }
