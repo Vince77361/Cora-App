@@ -449,6 +449,8 @@ class FakeApplications extends ApplicationsService {
 }
 
 class FakeCreators extends CreatorsService {
+  // 프로필은 남았지만 계정이 탈퇴한 크리에이터. getSummary는 그래도 읽히고 getReachableSummary만 null이다.
+  readonly deletedAccounts = new Set<string>();
   constructor() {
     super(
       null as never,
@@ -466,6 +468,11 @@ class FakeCreators extends CreatorsService {
         ? { userId, name: '하루 한 컵', photoPath: 'creators/haru.jpg' }
         : null,
     );
+  }
+  getReachableSummary(userId: string): Promise<CreatorSummaryModel | null> {
+    return this.deletedAccounts.has(userId)
+      ? Promise.resolve(null)
+      : this.getSummary(userId);
   }
   getSummary(userId: string): Promise<CreatorSummaryModel | null> {
     return Promise.resolve(
@@ -636,6 +643,16 @@ describe('OffersService', () => {
       code: 'NOT_FOUND',
     });
     expect(repo.rows).toHaveLength(0);
+  });
+
+  it('refuses an offer to a deleted creator with the same 404 and leaves no row, room or notice', async () => {
+    creators.deletedAccounts.add(CREATOR);
+    await expect(service.send(OWNER, { ...REELS })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      message: '크리에이터를 찾을 수 없어요.',
+    });
+    expect(repo.rows).toHaveLength(0);
+    expect(push.sent).toHaveLength(0);
   });
 
   it('checks the terms before looking for an open offer', async () => {

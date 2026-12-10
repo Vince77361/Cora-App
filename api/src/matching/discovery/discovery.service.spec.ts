@@ -125,11 +125,19 @@ function build(options: { role?: string | null } = {}) {
     } | null,
   };
   const summaryExists = { current: true };
+  // 프로필은 남았지만 계정이 탈퇴한 크리에이터. getSummary는 그래도 읽히고 getReachableSummary만 null이다.
+  const accountDeleted = { current: false };
   const service = new DiscoveryService(
     { getRole: () => Promise.resolve(role.current) } as unknown as UsersService,
     {
       getSummary: () =>
         Promise.resolve(summaryExists.current ? { userId: CREATOR } : null),
+      getReachableSummary: () =>
+        Promise.resolve(
+          summaryExists.current && !accountDeleted.current
+            ? { userId: CREATOR }
+            : null,
+        ),
       getCardCopy: () => Promise.resolve(cardCopy.current),
     } as unknown as CreatorsService,
     {
@@ -158,6 +166,7 @@ function build(options: { role?: string | null } = {}) {
     role,
     cardCopy,
     summaryExists,
+    accountDeleted,
   };
 }
 
@@ -324,6 +333,16 @@ describe('DiscoveryService for a store owner', () => {
     await expect(service.decide(OWNER, heart)).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
+  });
+
+  it('refuses a store heart on a creator whose account was deleted with 404', async () => {
+    const { service, repository, accountDeleted } = build();
+    accountDeleted.current = true;
+
+    await expect(service.decide(OWNER, heart)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    expect(repository.rows).toEqual([]);
   });
 
   // 조건 제안(proposal) 칸은 요청 모양에서 없어져 전역 ValidationPipe가 400으로 막는다(store-discovery e2e).

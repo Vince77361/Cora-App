@@ -37,6 +37,15 @@ class FakeCreatorsRepository extends CreatorsRepository {
     super(null as never);
   }
 
+  // 프로필 행은 남았지만 계정(users.deleted_at)이 탈퇴한 사용자.
+  readonly deletedAccounts = new Set<string>();
+
+  findReachableByUserId(userId: string): Promise<CreatorProfileRow | null> {
+    return this.deletedAccounts.has(userId)
+      ? Promise.resolve(null)
+      : this.findActiveByUserId(userId);
+  }
+
   findActiveByUserId(userId: string): Promise<CreatorProfileRow | null> {
     const row = this.rows.get(userId);
     return Promise.resolve(
@@ -239,6 +248,18 @@ describe('CreatorsService', () => {
     await service.upsertMine(USER, input);
     repo.rows.set(USER, { ...repo.rows.get(USER)!, deletedAt: new Date() });
     expect(await service.getSummary(USER)).toBeNull();
+  });
+
+  it('still reads the summary of a creator whose account was deleted but hides them from the reachable read', async () => {
+    await service.upsertMine(USER, input);
+    expect(await service.getReachableSummary(USER)).toMatchObject({
+      userId: USER,
+    });
+
+    repo.deletedAccounts.add(USER);
+    // 상대 화면 읽기는 탈퇴한 사람도 그대로 읽고, 새 오퍼·입찰·하트의 받는 사람 확인만 null이다.
+    expect(await service.getSummary(USER)).not.toBeNull();
+    expect(await service.getReachableSummary(USER)).toBeNull();
   });
 
   it('reads many summaries in one read and leaves out missing and deleted profiles', async () => {

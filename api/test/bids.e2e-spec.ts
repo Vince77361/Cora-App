@@ -828,6 +828,12 @@ describe('bids', () => {
       const noPost = await creator({ name: '게시물 없음', posts: [] });
       const passed = await creator({ name: '이번 주 넘김' });
       await pass(passed).expect(204);
+      // 탈퇴한 계정(정리 중이든 끝났든 users.deleted_at이 채워져 있다)은 프로필이 남아 있어도 후보가 아니다.
+      const left = await creator({ name: '탈퇴한 크리에이터' });
+      await prisma.user.update({
+        where: { id: left },
+        data: { deletedAt: T0 },
+      });
       // 결제를 마친 협업이 끝나지 않았다(오퍼는 닫혔지만 협업 중이다).
       const working = await creator({ name: '협업 중' });
       const funded = await seedBidOffer(prisma, {
@@ -852,6 +858,7 @@ describe('bids', () => {
         noInstagram,
         noPost,
         passed,
+        left,
         working,
         randomUUID(),
         // 광고주 본인은 크리에이터 프로필이 없다.

@@ -628,6 +628,22 @@ describe('offers', () => {
       await send({ creatorId: randomUUID(), ...REELS_VOUCHER }).expect(404);
     });
 
+    it('returns 404 and leaves no offer, room or notification when the recipient deleted the account', async () => {
+      const creatorId = await seedCreator();
+      // 탈퇴는 접수 때 users.deleted_at을 먼저 채우므로(정리 작업 중에도) 정리가 끝났든 아니든 같다.
+      await prisma.user.update({
+        where: { id: creatorId },
+        data: { deletedAt: T0 },
+      });
+      const res = await send({ creatorId, ...REELS_VOUCHER }).expect(404);
+      expect(codeOf(res)).toBe('NOT_FOUND');
+      expect(await prisma.offer.count({ where: { creatorId } })).toBe(0);
+      expect(await prisma.conversation.count()).toBe(0);
+      expect(
+        await prisma.notification.count({ where: { userId: creatorId } }),
+      ).toBe(0);
+    });
+
     it('only lets one of two concurrent sends to the same creator win', async () => {
       const creatorId = await seedCreator();
       const applicationId = await seedApplication(storeId, creatorId);

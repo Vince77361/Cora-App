@@ -369,6 +369,19 @@ describe('store discovery (전체 둘러보기)', () => {
       expect(await prisma.swipeDecision.count()).toBe(0);
     });
 
+    it('answers 404 and saves nothing for a heart on a creator whose account was deleted', async () => {
+      await makeStore('FOOD_CAFE');
+      const left = await seedCreator('탈퇴한 사람');
+      await prisma.user.update({
+        where: { id: left },
+        data: { deletedAt: new Date() },
+      });
+
+      const res = await decide(left, 'LIKE').expect(404);
+      expect(codeOf(res)).toBe('NOT_FOUND');
+      expect(await prisma.swipeDecision.count()).toBe(0);
+    });
+
     it('lets the store pick a pass reason only on a passed creator', async () => {
       await makeStore();
       const creator = await seedCreator('넘김 이유');

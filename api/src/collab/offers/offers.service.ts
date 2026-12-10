@@ -140,8 +140,9 @@ export class OffersService {
     if (input.creatorId === userId) {
       throw new AppError('CONFLICT', '나에게는 오퍼를 보낼 수 없어요.');
     }
-    const creator = await this.creators.getSummary(input.creatorId);
-    // 그 업종을 피하는 크리에이터는 없는 크리에이터와 같게 404다.
+    // 탈퇴한 크리에이터(정리 중 포함)에게는 새 오퍼·방·알림을 만들지 않는다. getSummary는 탈퇴를 보지 않는다(상대 화면 읽기용).
+    const creator = await this.creators.getReachableSummary(input.creatorId);
+    // 그 업종을 피하는 크리에이터와 탈퇴한 크리에이터는 없는 크리에이터와 같게 404다.
     if (
       !creator ||
       !(await this.visibility.commissionerVisibleTo(store, creator.userId))

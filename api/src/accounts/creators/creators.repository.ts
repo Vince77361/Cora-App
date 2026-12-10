@@ -89,6 +89,20 @@ export class CreatorsRepository {
     return row ? withInstagram(row) : null;
   }
 
+  // 지금 새 오퍼·입찰·하트를 받을 수 있는 크리에이터의 프로필. findActiveByUserId에 "계정이 탈퇴하지 않았다"를 더한 것이다.
+  // 탈퇴는 users.deleted_at을 접수 때 먼저 채우고(정리 작업은 그 뒤) 프로필 행은 이름만 바꿔 남기므로, 프로필의 deletedAt만 보면
+  // 탈퇴가 끝난 사람과 정리 중인 사람이 모두 살아 있는 것으로 읽힌다. 상대 화면 읽기(보낸 오퍼 목록 등)는 탈퇴한 사람도
+  // "탈퇴한 사용자"로 보여 줘야 해서 findActiveByUserId는 그대로 두고, 새 행을 만드는 쪽만 이 함수를 쓴다.
+  async findReachableByUserId(
+    userId: string,
+  ): Promise<CreatorProfileRow | null> {
+    const row = await this.prisma.creatorProfile.findFirst({
+      where: { userId, deletedAt: null, user: { deletedAt: null } },
+      include: PROFILE_INCLUDE,
+    });
+    return row ? withInstagram(row) : null;
+  }
+
   // 여러 크리에이터의 프로필을 한 번에(목록이 줄마다 읽지 않게). 프로필이 없거나 지워진 사람은 결과에 없다.
   async findActiveByUserIds(userIds: string[]): Promise<CreatorProfileRow[]> {
     if (userIds.length === 0) return [];

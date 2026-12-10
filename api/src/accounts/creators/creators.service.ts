@@ -241,6 +241,16 @@ export class CreatorsService {
     return row ? this.toSummary(row) : null;
   }
 
+  // 새 오퍼·입찰·하트처럼 그 크리에이터 앞으로 새 행(방·알림)을 만드는 쪽이 받는 사람을 확인할 때 쓴다.
+  // getSummary와 달리 계정이 탈퇴한 사람(정리 중 포함)도 null이다. 부르는 쪽은 없는 크리에이터와 같은 404로 답해
+  // 탈퇴 여부를 드러내지 않는다. 이미 있는 행을 읽어 보여 주는 쪽은 계속 getSummary를 쓴다(상대 화면에 '탈퇴한 사용자'로 남아야 한다).
+  async getReachableSummary(
+    userId: string,
+  ): Promise<CreatorSummaryModel | null> {
+    const row = await this.creators.findReachableByUserId(userId);
+    return row ? this.toSummary(row) : null;
+  }
+
   // getSummary를 여러 명에게 한 번의 읽기로(제안함처럼 줄마다 상대 프로필이 필요한 목록). 프로필이 없거나 지워진 사람은 맵에 없다.
   async getSummaries(
     userIds: string[],

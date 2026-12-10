@@ -171,7 +171,7 @@ export class DiscoveryService {
     const creatorId = input.targetId;
     // 보이지 않는 크리에이터(피하는 업종, 차단, 탈퇴)는 없는 것과 같다.
     const visible =
-      (await this.creators.getSummary(creatorId)) !== null &&
+      (await this.creators.getReachableSummary(creatorId)) !== null &&
       (await this.visibility.creatorVisibleTo(creatorId, {
         userId: store.ownerId,
         kind: 'STORE',
