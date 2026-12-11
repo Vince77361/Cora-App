@@ -50,7 +50,12 @@
 5. 서비스 계정 둘:
    - 실행용(`CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT`): 서비스와 마이그레이션 작업이 쓰는 계정. Secret Manager의 해당 비밀값에 대한 `Secret Manager Secret Accessor`만 준다.
    - 배포용(`GCP_DEPLOY_SERVICE_ACCOUNT`): GitHub Actions가 빌려 쓰는 계정(환경마다 하나씩). 필요한 권한: 공용 이미지 저장소에 대해 스테이징은 쓰기, **운영은 읽기만**(3번), Cloud Run 서비스·작업 배포·실행·트래픽 변경, 실행용 계정에 대한 `Service Account User`(서비스에 계정을 붙이려면 필요). 키 파일은 만들지 않는다.
-6. Workload Identity Federation(키 파일 없는 인증): 풀과 GitHub 제공자를 만들고, 제공자에 **이 저장소만** 허용하는 조건을 건다(속성 조건에 `assertion.repository == '<소유자>/<저장소>'`). 배포용 서비스 계정에 그 주체의 `Workload Identity User` 역할을 준다. 제공자 전체 이름(`projects/<번호>/locations/global/workloadIdentityPools/<풀>/providers/<제공자>`)이 비밀값 `GCP_WORKLOAD_IDENTITY_PROVIDER`다. 방법은 `google-github-actions/auth`의 README(Workload Identity Federation 항목)를 따른다. **[확인 필요]** 풀을 프로젝트마다 둘지 하나만 둘지는 소유자 결정.
+6. Workload Identity Federation(키 파일 없는 인증): 풀과 GitHub 제공자를 만든다. **저장소만 보면 부족하다. 계정을 환경별로 나눠 빌려 준다.** 이유: 저장소 조건만 걸면 이 저장소의 아무 브랜치·아무 워크플로(`id-token: write`가 있는 것)가 스테이징 배포 계정을 빌릴 수 있고, 그 계정은 이미지 저장소 Writer라서 smoke를 거치지 않은 이미지에 `staged-<SHA>` 표시를 붙일 수 있다. 그러면 운영의 "스테이징을 통과한 커밋만" 관문이 뚫린다(운영 배포 계정도 승인 없이 빌릴 수 있게 된다). `deploy.yml`의 "관문을 우회하지 못한다"는 이 설정이 전제다.
+   1. 제공자(`https://token.actions.githubusercontent.com`): 속성 조건은 저장소만 거른다(`assertion.repository == '<소유자>/<저장소>'`). 속성 매핑에 **`attribute.environment=assertion.environment`**를 더한다(기본 `google.subject=assertion.sub`, `attribute.repository=assertion.repository`는 유지). 필요하면 `attribute.ref=assertion.ref`도 더한다. GitHub의 OIDC 토큰에는 잡이 환경을 쓰면 `environment` 클레임이 실리고, 이 워크플로의 잡은 항상 환경(`staging` 또는 `production`)을 쓴다. 매핑은 `--attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.environment=assertion.environment"` 꼴이다. 이미 만든 제공자는 `gcloud iam workload-identity-pools providers update-oidc`의 같은 플래그로 고친다. **[확인 필요]** `update-oidc`의 `--attribute-mapping`이 기존 매핑을 통째로 바꾸는지 더하는지는 문서에 없다. 통째로 바꾼다고 보고, 기존 매핑 전부와 새 것을 함께 적는다(`describe`로 먼저 본다).
+   2. 배포용 서비스 계정에 `Workload Identity User`(`roles/iam.workloadIdentityUser`)를 **환경별 `principalSet`으로만** 준다: 스테이징 계정에는 `principalSet://iam.googleapis.com/<풀 전체 이름>/attribute.environment/staging`, 운영 계정에는 `.../attribute.environment/production`. 저장소 전체(`attribute.repository/...`)나 `principal://...subject/...` 하나로 주지 않는다. 명령은 `gcloud iam service-accounts add-iam-policy-binding <배포용 계정> --role roles/iam.workloadIdentityUser --member "principalSet://..."`이다.
+   3. 이렇게 하면 스테이징 계정은 `environment: staging`을 쓰는 실행만, 운영 계정은 `environment: production`을 쓰는 실행만 빌린다. 환경은 2.5의 배포 브랜치 제한(스테이징은 `main`, 운영은 태그 `v*`)으로 해당 ref에서만 쓸 수 있다. 다른 브랜치에서 돌린 실험 워크플로는 환경을 쓸 수 없어(쓰려 해도 제한에 걸린다) 두 계정 어느 쪽도 못 빌린다.
+   4. `ref` 매핑을 더하는 선택: `workflow_run`으로 시작한 스테이징 실행의 `ref`가 기본 브랜치(`refs/heads/main`)라는 것은 GitHub 문서에서 읽지 못했다. **[확인 필요]** 확인되기 전에는 `attribute.ref`를 조건으로 쓰지 않고, 환경 + 2.5의 배포 브랜치 제한을 방어선으로 한다.
+   5. 제공자 전체 이름(`projects/<번호>/locations/global/workloadIdentityPools/<풀>/providers/<제공자>`)이 비밀값 `GCP_WORKLOAD_IDENTITY_PROVIDER`다. 풀·제공자 만들기와 `principalSet` 명령의 기본형은 `google-github-actions/auth`의 README(Workload Identity Federation 항목, https://github.com/google-github-actions/auth)가 `attribute.repository` 기준으로 보여 준다. 환경 기준으로 바꾸는 것은 위 매핑 한 줄과 `attribute.repository` → `attribute.environment` 한 단어다. 플래그 출처: https://docs.cloud.google.com/sdk/gcloud/reference/iam/workload-identity-pools/providers/create-oidc (`--attribute-mapping=[KEY=VALUE,…]`, `--attribute-condition`), `.../providers/update-oidc`(같은 플래그), 환경 클레임: https://docs.github.com/en/actions/reference/security/oidc (`environment` 클레임, 2026-12-12 확인). **[확인 필요]** 풀을 프로젝트마다 둘지 하나만 둘지는 소유자 결정. 매핑·바인딩은 원격 설정이라 실행자가 하지 않고 소유자가 한다(`launch-checklist.md`의 배포 환경 줄).
 
 ### 2.2 Redis
 
@@ -104,7 +109,7 @@
 
 (이미지 저장소 위치 `AR_*` 세 변수만 환경이 아니라 저장소 수준으로 둔다. 나머지는 아래 표대로 환경마다 따로.)
 
-Settings → Environments에서 둘을 만든다. **`production`에는 Required reviewers(소유자)를 켠다.** 같은 이름의 변수·비밀값을 환경마다 따로 넣는다(`deploy.yml`이 이 이름으로 읽는다).
+Settings → Environments에서 둘을 만든다. **`production`에는 Required reviewers(소유자)를 켠다.** 그리고 **배포 브랜치·태그 제한(Deployment branches and tags → Selected branches and tags → Add deployment branch or tag rule)을 건다: `staging`은 브랜치 `main`만, `production`은 태그(Ref type: Tag) `v*`만.** 이유: 2.1 6번의 환경별 WIF 바인딩이 "환경을 쓰는 실행만 계정을 빌린다"인데, 환경을 아무 ref에서나 쓸 수 있으면 다른 브랜치의 워크플로가 `environment: staging`을 적어 스테이징 계정을 빌릴 수 있다. 브랜치 규칙과 태그 규칙은 따로 더한다(브랜치 규칙이 태그를 덮지 않는다). 출처: https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments (2026-12-12 확인). **[확인 필요]** 태그 규칙 `v*`가 와일드카드로 맞는지는 그 문서에 없다. 규칙 입력 화면의 설명이나 첫 운영 태그 배포가 환경 제한에 걸리지 않는지로 확인하고, 안 맞으면 패턴을 고친다. 이 제한은 `deploy.yml`이 이미 확인하는 "태그가 `vX.Y.Z`·main에 있음·CI 성공"을 대신하지 않고 겹쳐 막는 것이다. 같은 이름의 변수·비밀값을 환경마다 따로 넣는다(`deploy.yml`이 이 이름으로 읽는다).
 
 | 이름 | 종류 | 값 |
 |---|---|---|
@@ -145,7 +150,7 @@ Settings → Environments에서 둘을 만든다. **`production`에는 Required 
 5. 서비스 확인: Cloud Run 서비스가 있는지 본다. **없으면 여기서 멈춘다**(2.1 4번). 있으면 서비스에 적힌 `DEPLOY_ENV`가 이 배포의 기대값(스테이징 `staging`, 운영 `production`)과 같은지 본다. **다르면 서비스에는 아무 명령도 보내지 않고 멈춘다**(덮어쓰지 않는다. 배포 대상이 잘못 가리킨 것일 수 있다). 같으면 지금 트래픽을 받는 판의 이름을 기억한다(되돌릴 곳). 이미지를 올리거나 마이그레이션을 하기 전에 하는 이유는 서비스가 없어 멈출 일을 앞에서 알리려는 것이다.
 6. 이미지: 공용 저장소(`AR_PROJECT_ID`/`AR_LOCATION`/`AR_REPOSITORY`, 2.1 3번)에서 `gcloud artifacts docker images describe`로 찾는다. "없음"과 그 밖의 오류(권한·네트워크)를 구별한다.
    - **스테이징**: `cora-api:<커밋 SHA>`가 있으면 받아서 그대로 쓰고(다시 만들지 않는다), 없으면 `api/`에서 빌드해 push한다. 이 이미지는 마이그레이션·smoke보다 **먼저** push되므로 스테이징에서 실패하고 되돌린 커밋의 이미지도 레지스트리에 남는다.
-   - **운영(태그 push)**: `cora-api:staged-<커밋 SHA>`만 찾는다. 이 표시는 11번(스테이징 smoke 두 번 통과 뒤)에서만 붙는다. 있으면 받아서 그대로 쓰고, **없으면 이미지를 만들지도 push하지도 않고 멈춘다**(스테이징을 끝까지 통과한 커밋만 운영으로 간다. 레지스트리에 이미지가 있다는 것만으로는 부족하다. 운영 배포용 계정은 이 저장소를 읽기만 한다).
+   - **운영(태그 push)**: `cora-api:staged-<커밋 SHA>`만 찾는다. 이 표시는 12번(스테이징 smoke 두 번 통과 뒤)에서만 붙는다. 있으면 받아서 그대로 쓰고, **없으면 이미지를 만들지도 push하지도 않고 멈춘다**(스테이징을 끝까지 통과한 커밋만 운영으로 간다. 레지스트리에 이미지가 있다는 것만으로는 부족하다. 운영 배포용 계정은 이 저장소를 읽기만 한다).
    - 그 밖의 오류(권한·네트워크): 멈춘다. 같은 태그를 다른 이미지로 덮어쓰지 않기 위해서다.
    - 어느 쪽이든 `check-image.sh`로 확인하고, 새로 만든 경우에만 push한다. 이후 단계에는 태그가 아니라 **digest**를 쓴다.
 7. 마이그레이션: `gcloud run jobs deploy`로 일회성 작업을 같은 이미지(digest)로 갱신(`/app/node_modules/.bin/prisma migrate deploy`, 재시도 0, 제한 10분)하고 `execute --wait`. 실패하면 여기서 멈추고 서비스는 그대로다.
@@ -259,7 +264,7 @@ curl -sI -H "Authorization: Bearer $token" \
 Task 8의 Step 0과 Step 3~5는 소유자가 2장을 마친 뒤에 한다. 그 전에는 할 수 없다. 스테이징은 2.3 "결정됨(소유자 12/6, R26)"의 `ALLOW_FAKE_ADAPTERS`를 환경변수 파일에 넣어야 뜬다(`DEPLOY_ENV=staging`도 같은 파일에 적는다. 워크플로는 맞는지만 확인한다). 운영은 `real` 구현이 없는 키가 있어 아직 뜰 수 없다. 명령마다 소유자 확인을 받는다. 이 이미지는 지금까지 로컬에서도 CI에서도 한 번도 빌드되지 않았다(CI에 `image` 작업이 들어갔고 첫 실행은 push 뒤다).
 
 - **Step 0. 소유자 준비 확인**: 2장 전체, 호스팅·Redis 결정(소유자 결정 7), 도메인, GitHub 환경과 비밀값.
-- **Step 3. 스테이징 배포** (소유자 확인 후). 스테이징 환경변수 파일에 `ALLOW_FAKE_ADAPTERS=<2.3에서 fake로 둘 키>`가 있어야 서버가 뜬다(2.3 "결정됨(소유자 12/6, R26)"). `DEPLOY_ENV=staging`도 env 파일에 적는다(워크플로가 덮어쓰지 않고 맞는지만 본다. 운영은 `DEPLOY_ENV=production`이어야 하고 워크플로가 `ALLOW_FAKE_ADAPTERS`를 지운다). 먼저 소유자가 2.1 4번의 `gcloud run deploy`로 스테이징 서비스를 한 번 만든다. 그다음 `main`에 push해 CI가 초록이 된 뒤 자동으로 돈다(`Deploy`에는 손으로 켜는 방법이 없다. 먼저 CI가 성공해야 한다). 통과 기준: 모든 단계 초록(마지막의 "표시 붙이기" 포함), 두 번의 smoke 통과(`GET /me`는 `SMOKE_*`를 채운 뒤). 그 뒤 레지스트리에 `cora-api:staged-<SHA>` 태그가 생겼는지 본다. 이것이 운영 배포의 전제다.
+- **Step 3. 스테이징 배포** (소유자 확인 후). 스테이징 환경변수 파일에 `ALLOW_FAKE_ADAPTERS=<2.3에서 fake로 둘 키>`가 있어야 서버가 뜬다(2.3 "결정됨(소유자 12/6, R26)"). `DEPLOY_ENV=staging`도 env 파일에 적는다(워크플로가 덮어쓰지 않고 맞는지만 본다. 운영은 `DEPLOY_ENV=production`이어야 하고 워크플로가 `ALLOW_FAKE_ADAPTERS`를 지운다). 먼저 소유자가 2.1 4번의 `gcloud run deploy`로 스테이징 서비스를 한 번 만든다. 그다음 `main`에 push해 CI가 초록이 된 뒤 자동으로 돈다(`Deploy`에는 손으로 켜는 방법이 없다. 먼저 CI가 성공해야 한다). 통과 기준: 모든 단계 초록(마지막의 "표시 붙이기" 포함), 두 번의 smoke 통과(`GET /me`는 `SMOKE_*`를 채운 뒤). 그 뒤 레지스트리에 `cora-api:staged-<SHA>` 태그가 생겼는지 본다. 이것이 운영 배포의 전제다. 운영 태그는 스테이징 Deploy가 초록인 가장 최근 `main` 커밋에 단다. 대기 중 취소된 옛 커밋의 스테이징 실행을 다시 돌려 표시를 얻지 않는다(스테이징이 더 새 마이그레이션 위에서 옛 코드로 돈다).
 - **Step 4. 종료 확인**: 배포로 판이 바뀌는 동안 다른 터미널에서 `/health`를 반복 호출(예: 0.2초 간격으로 `curl -s -o /dev/null -w '%{http_code}\n' <주소>/health`)해 실패(0, 5xx)가 없는지. 스테이징 WebSocket 연결을 연 채로 새 판을 배포해, 연결이 끊긴 뒤 앱이 다시 연결하는지.
 - **Step 5. 요청 IP 확인(Review Focus 1)**: 스테이징 보안 로그의 `ip`가 요청한 기기의 공인 IP인지 본다. 프록시 주소로 보이면 `TRUST_PROXY_HOPS`를 고쳐 다시 배포한다. 결과와 최종 값을 8장에 적는다.
 
@@ -283,4 +288,5 @@ Task 8의 Step 0과 Step 3~5는 소유자가 2장을 마친 뒤에 한다. 그 �
 9. CI의 `supply-chain` 작업이 지금 높음 취약점 때문에 실패한다(`docs/launch/ci.md` 6장). 스테이징 배포는 `main`의 CI가 성공해야 시작하므로, 그 의존성을 올리기 전에는 스테이징 자동 배포가 시작하지 않는다.
 10. 스테이징의 `staged-<SHA>` 태그 붙이기가 스테이징 배포용 계정의 Writer 권한으로 되는지(2.1 3번 ①). 첫 스테이징 배포에서 확인한다.
 11. 실패한 판의 인스턴스가 이름표를 지운 뒤 실제로 내려가는지, 없는 이름표에 `--remove-tags cand`가 오류인지(4장). 첫 실패 실행에서 판 목록으로 확인한다. 의도적으로 실패를 만들어 확인하는 일은 소유자 확인 후에만 한다.
-12. 소유자가 고를 것(P2-13): **작업자를 트래픽이 새 판으로 옮겨진 뒤에만 켜는 방식**(지금은 새 판이 트래픽 0일 때도 작업 큐 작업자가 돈다), Artifact Registry 저장소의 태그 변경 불가(immutable tags) 설정으로 `staged-` 표시를 한 번 붙으면 옮길 수 없게 할지.
+12. 소유자가 고를 것(P2-13): **작업자를 트래픽이 새 판으로 옮겨진 뒤에만 켜는 방식**(지금은 새 판이 트래픽 0일 때도 작업 큐 작업자가 돈다. 실패한 판이 이름표를 지운 뒤에도 유휴 인스턴스가 내려갈 때까지 작업자가 돌 수 있다. 확실히 멈춰야 하면 소유자 확인 후 손으로 실패한 판을 삭제한다: `gcloud run revisions delete <판>`. 되돌리기 어려워 워크플로에는 넣지 않았다), Artifact Registry 저장소의 태그 변경 불가(immutable tags) 설정으로 `staged-` 표시를 한 번 붙으면 옮길 수 없게 할지(켜면 이미 표시된 커밋의 스테이징을 재실행할 때 `tags add`가 같은 태그를 다시 붙이다 오류가 날 수 있다. 같은 digest에 같은 태그를 다시 붙일 때의 동작은 문서에서 확인하지 못했다. 그 경우 표시 단계에서 "이미 같은 digest를 가리키면 건너뛰기"를 더해야 한다).
+13. 소유자가 할 것(P2-13 수정 1회차): 2.1 6번의 WIF 속성 매핑과 환경별 `principalSet` 바인딩, 2.5의 배포 브랜치·태그 제한. 둘 다 원격 설정이고 `launch-checklist.md`의 배포 환경 줄에 올렸다.

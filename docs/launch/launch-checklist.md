@@ -96,7 +96,7 @@
 | SMS 업체와 발신번호 | 벤더 `SmsPort` 어댑터와 Supabase 휴대폰 로그인 스테이징 확인. 소유자 확인: 문자 문구 `[Cora] 인증번호 {code}`, 010 번호만 발송, 만료 안내 문구. 훅 경로 IP 제한(Task 11 minor) | 대기: SMS 업체, 발신번호 등록, 스테이징 Supabase |  |
 | 카카오 OAuth 스테이징 확인 | 카카오 개발자 앱, Supabase 카카오 제공자, Redirect URLs `cora://login-callback`, 실기기 두 대. iOS UIScene에서 `cora://` 수신, 제공자 화면 취소 시 쿼리 [확인 필요] | 대기: 소유자 준비(Task 12) | |
 | 네이버 로그인(Task 13) | 네이버 앱 준비 뒤 개발 프로젝트에서 A안(OIDC) 시험, 안 되면 B안(서버 중계). 지금 보류 | 대기: 네이버 개발자 앱, 방식 확정(R8) | |
-| 배포 환경 | GCP 프로젝트(스테이징·운영), 공유 Artifact Registry, WIF, Secret Manager, 관리형 Redis, 도메인, GitHub 환경, 첫 서비스 수동 생성, 스테이징 배포·종료 확인·요청 IP 실측(Task 8 Step 3~5). 첫 CI `image` 작업이 이미지 첫 빌드를 검증 | 대기: 소유자 준비 | |
+| 배포 환경 | GCP 프로젝트(스테이징·운영), 공유 Artifact Registry, WIF(**환경별**: 제공자 속성 매핑 `attribute.environment=assertion.environment`, 배포 계정마다 `attribute.environment/staging`·`/production`의 `principalSet`만 바인딩. `deploy.md` 2.1 6번), Secret Manager, 관리형 Redis, 도메인, GitHub 환경(`staging`은 브랜치 `main`만, `production`은 태그 `v*`만 배포 가능하게 제한, `deploy.md` 2.5), 첫 서비스 수동 생성, 스테이징 배포·종료 확인·요청 IP 실측(Task 8 Step 3~5). 첫 CI `image` 작업이 이미지 첫 빌드를 검증 | 대기: 소유자 준비 | |
 | GitHub 비밀값·CI 첫 실행 | GitHub 비밀값 3개, Actions 한도, `cora_ci` 스키마 생성(조율 세션), push·첫 실행(소유자) | 대기: 소유자 | |
 | 스테이징·운영 Supabase 프로젝트 | 프로젝트 생성, Pro 요금제와 일일 백업, 인증 설정, 버킷(`yarn setup:supabase:deploy`: 진입점은 만들어 뒀고 실행은 프로젝트 생성 뒤 매번 소유자 확인) | 대기: 소유자 준비(Task 6 Step 0·5) | |
 | 가동 확인 | 운영 `/health` 1분 감시, 알림 수신 확인(`docs/launch/backup-restore.md` 2장) | 대기: 감시 서비스 선택, 계정 | |
