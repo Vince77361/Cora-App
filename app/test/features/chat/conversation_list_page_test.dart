@@ -132,7 +132,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('아직 대화가 없어요.'), findsOneWidget);
-    expect(find.text('서로 관심이 닿거나 오퍼가 수락되면 대화가 열려요.'), findsOneWidget);
+    expect(find.text('제안을 보내거나 받으면 대화가 열려요.'), findsOneWidget);
   });
 
   testWidgets('refreshes the list when a message arrives over the socket', (

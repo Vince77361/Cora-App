@@ -13,7 +13,9 @@ abstract final class ChatTexts {
   static const noMessages = '아직 메시지가 없어요.';
 
   static const emptyTitle = '아직 대화가 없어요.';
-  static const emptyDescription = '서로 관심이 닿거나 오퍼가 수락되면 대화가 열려요.';
+  // 방은 제안(오퍼)을 보내는 순간 열린다(서버 offers.service의 openOfferRoom). 서로 관심이나 수락은 방을 열지 않는다.
+  // 광고주가 크리에이터에게 보내도, 크리에이터가 가게에 보내도 열려서 두 역할이 같은 문구를 쓴다.
+  static const emptyDescription = '제안을 보내거나 받으면 대화가 열려요.';
   static const loadFailedTitle = '대화를 불러오지 못했어요';
   static const loadFailedDescription = '연결이 불안정해요. 잠시 뒤 다시 시도해 주세요.';
   static const mutedLabel = '알림 꺼짐';
