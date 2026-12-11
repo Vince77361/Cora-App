@@ -2,6 +2,9 @@
 #
 # - 스테이징: main의 CI가 성공한 뒤 자동(workflow_run). 환경 staging.
 # - 운영: v1.2.3 모양의 태그 push. 환경 production(소유자 승인이 있어야 작업이 시작된다).
+#   운영은 스테이징 smoke 두 번을 모두 통과해 `staged-<커밋 SHA>` 태그가 붙은 이미지만 배포한다(아래 이미지·표시 단계).
+# - 수동 실행(workflow_dispatch)은 일부러 두지 않았다. 이 `on:`에 없는 이벤트는 아래 `if`에서도 걸러진다.
+#   나중에 수동 실행을 더하더라도 운영은 push 태그 경로뿐이고, 운영의 이미지 단계가 `staged-` 태그를 요구하므로 관문을 우회하지 못한다.
 # 이 파일은 소유자가 GCP 계정과 GitHub 환경(staging, production)을 준비하기 전에는 돌지 않는다.
 #
 # 서드파티 액션은 모두 커밋 SHA로 고정한다(docs/launch/ci.md 5장 절차로 확인). 올릴 때 SHA와 주석을 함께 고친다.
@@ -127,8 +130,11 @@ jobs:
       # 서비스가 이미 있어야 한다. 서비스는 소유자가 환경변수·비밀값·외부 접속 허용을 붙여 한 번 만든다(docs/launch/deploy.md 2.1 4번).
       # 워크플로가 서비스를 만들면 필수 환경변수 없이 떠서 시작하지 못하고 되돌릴 판도 없으므로, 없으면 이미지를 올리기 전에 여기서 멈춘다.
       # 지금 트래픽을 받는 판의 이름도 기억한다(되돌릴 곳).
-      - name: Check the service exists and remember the revision that serves traffic now
+      - name: Check the service exists and is this environment's, and remember the revision that serves traffic now
         id: previous
+        env:
+          # 환경을 고르는 식과 같은 식(github.event_name)에서 나온 기대값. 바꿀 수 있는 변수(vars.*)에서 읽지 않는다.
+          DEPLOY_ENV_EXPECTED: ${{ github.event_name == 'push' && 'production' || 'staging' }}
         run: |
           if ! gcloud run services describe "$CLOUD_RUN_SERVICE" \
               --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format=json > service.json 2> service-describe.err; then
@@ -139,6 +145,15 @@ jobs:
             fi
             exit 1
           fi
+          # 이 서비스가 지금 가는 환경의 서비스인지 확인한다. GCP_PROJECT_ID·CLOUD_RUN_SERVICE를 저장소 수준 변수로 잘못 두면
+          # 스테이징 실행이 운영 서비스를 가리킬 수 있다. 서비스에 적힌 DEPLOY_ENV가 기대값과 같아야만 통과한다(덮어쓰지 않는다).
+          # 이미지를 올리거나 마이그레이션을 하기 전, 되돌리기 대상(previous 출력)을 정하기 전에 멈춘다: 엉뚱한 서비스에는 아무 명령도 보내지 않는다.
+          expected_env="${DEPLOY_ENV_EXPECTED}"
+          actual_env="$(jq -r '[.spec.template.spec.containers[]?.env[]? | select(.name == "DEPLOY_ENV") | .value] | first // empty' service.json)"
+          if [ "$actual_env" != "$expected_env" ]; then
+            echo "::error::서비스($CLOUD_RUN_SERVICE)의 DEPLOY_ENV가 '${actual_env:-비어 있음}'이고 이 배포의 기대값은 '${expected_env}'예요. 배포 대상이 다른 환경이거나 서비스 설정이 잘못됐어요. 아무것도 바꾸지 않고 멈춰요(docs/launch/deploy.md 2.1 4번)."
+            exit 1
+          fi
           previous="$(jq -r '[.status.traffic[]?] | max_by(.percent) | .revisionName // empty' service.json)"
           if [ -z "$previous" ]; then
             echo "::error::지금 트래픽을 받는 판을 찾지 못했어요. 되돌릴 곳이 없어 배포하지 않아요."
@@ -147,15 +162,22 @@ jobs:
           echo "revision=$previous" >> "$GITHUB_OUTPUT"
           echo "이전 판: $previous"
 
-      # 이미지: 같은 커밋의 이미지가 레지스트리에 있으면(스테이징에서 쓴 것) 그대로 받아 쓴다. 운영에는 스테이징에서 확인한 바로 그 이미지가 간다.
-      # "없음"과 그 밖의 오류(네트워크·권한)를 구별한다. 없을 때만 만들고, 다른 오류는 실패시킨다(같은 태그를 다른 이미지로 덮어쓰지 않으려는 것이다).
-      # 운영(태그 push)은 이미지를 만들거나 push하지 않는다: 스테이징이 같은 저장소에 올린 이미지를 찾아 digest로 배포하고, 없으면 멈춘다.
-      # 스테이징을 거치지 않은 커밋은 운영으로 가지 않는다.
+      # 이미지:
+      # - 스테이징: 같은 커밋의 이미지(`cora-api:<SHA>`)가 레지스트리에 있으면 그대로 받아 쓰고, 없으면 만들어 push한다.
+      #   "없음"과 그 밖의 오류(네트워크·권한)를 구별한다. 없을 때만 만들고, 다른 오류는 실패시킨다(같은 태그를 다른 이미지로 덮어쓰지 않으려는 것이다).
+      # - 운영(태그 push): 이미지를 만들거나 push하지 않는다. 스테이징 smoke 두 번을 모두 통과한 뒤에만 붙는 `cora-api:staged-<SHA>`만 받는다.
+      #   `<SHA>` 태그는 스테이징이 마이그레이션·smoke보다 먼저 push하므로, 스테이징에서 실패하고 되돌린 커밋의 이미지도 레지스트리에 남는다.
+      #   그래서 "이미지가 있다"가 아니라 "통과했다는 표시(staged-)가 있다"를 본다. 표시가 없으면 멈춘다.
       # 어느 쪽이든 내용을 확인한다(.env·seed·test 없음, 비루트).
-      - name: Reuse or build the image, check it, push it
+      - name: Reuse or build the image (staging), or take the staged image (production), check it, push it
         id: image
         run: |
-          image="${AR_LOCATION}-docker.pkg.dev/${AR_PROJECT_ID}/${AR_REPOSITORY}/cora-api:${COMMIT_SHA}"
+          repo="${AR_LOCATION}-docker.pkg.dev/${AR_PROJECT_ID}/${AR_REPOSITORY}/cora-api"
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            image="${repo}:staged-${COMMIT_SHA}"
+          else
+            image="${repo}:${COMMIT_SHA}"
+          fi
           if gcloud artifacts docker images describe "$image" > /dev/null 2> image-describe.err; then
             exists=true
           elif grep -qiE 'not[ _]found' image-describe.err; then
@@ -165,10 +187,10 @@ jobs:
             exit 1
           fi
           if [ "$exists" = "true" ]; then
-            echo "같은 커밋의 이미지가 이미 있어요. 다시 만들지 않아요."
+            echo "이미 있는 이미지를 써요: ${image##*/}. 다시 만들지 않아요."
             docker pull "$image"
           elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            echo "::error::이 커밋의 이미지가 레지스트리에 없어요. 운영은 스테이징에 배포된 커밋만 올려요. 먼저 main에서 스테이징 배포를 거치세요."
+            echo "::error::이 커밋은 스테이징 smoke를 통과한 기록(staged-${COMMIT_SHA:0:7})이 없어요. 운영은 스테이징 배포가 끝까지 통과한 커밋만 올려요. main에서 스테이징 배포가 초록이 된 뒤에 태그를 다세요."
             exit 1
           else
             docker build --tag "$image" api
@@ -206,15 +228,14 @@ jobs:
       # NODE_ENV도 같은 이유로 여기서 production으로 고정한다(스테이징·운영 둘 다). 이미지의 ENV는 서비스 환경변수가 덮으므로, env 파일에
       # NODE_ENV=development가 남으면 가짜 어댑터 거부·개발용 결제 승인 라우트 닫기·/docs 끄기가 모두 꺼진 판이 뜬다. 서버는 DEPLOY_ENV가 있는데
       # NODE_ENV가 production이 아니면 시작을 거부하기도 한다(loadEnv).
-      # DEPLOY_ENV는 서비스에 손으로 적어 둔 값을 믿지 않고 여기서 덮어쓴다. 값은 위 `environment`를 고르는 식과 같은 식(github.event_name)에서 나온다:
-      # 태그 push = 운영 승인 환경 = production. 바꿀 수 있는 변수(vars.*)에서 읽지 않는다. 스테이징 설정 파일을 운영 서비스에 잘못 복사해도
-      # 첫 배포에서 DEPLOY_ENV=production으로 덮이고, 운영은 ALLOW_FAKE_ADAPTERS도 지워(둘을 한 명령에 같이 쓸 수 있고 지우기가 먼저 적용된다)
-      # 남아 있던 가짜 허용 때문에 새 판이 시작을 거부해 트래픽을 받기 전에 실패한다.
+      # DEPLOY_ENV는 덮어쓰지 않는다. 서비스에 손으로 적어 둔 값이 이 배포의 기대값(github.event_name에서 나온 값)과 같은지 위 서비스 확인 단계가
+      # 이미 확인했고, 다르면 거기서 멈췄다. 덮어쓰면 스테이징 실행이 잘못 가리킨 운영 서비스를 staging으로 바꿔 Sentry 필수·가짜 금지를 풀 수 있다.
+      # 운영은 ALLOW_FAKE_ADAPTERS만 지운다(DEPLOY_ENV가 production이면 이 변수는 있기만 해도 서버가 시작을 거부한다. 지우는 쪽이 안전한 방향이다).
       - name: Deploy the new revision without traffic
         id: deploy
         env:
           IMAGE_REF: ${{ steps.image.outputs.ref }}
-          DEPLOY_ENV_VALUE: ${{ github.event_name == 'push' && 'production' || 'staging' }}
+          IS_PRODUCTION: ${{ github.event_name == 'push' }}
         run: |
           suffix="${COMMIT_SHA:0:7}-r${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           args=(
@@ -226,9 +247,9 @@ jobs:
             --min-instances 1 --no-cpu-throttling
             --timeout 3600 --session-affinity
             --no-traffic --tag cand
-            --update-env-vars "NODE_ENV=production,DEPLOY_ENV=${DEPLOY_ENV_VALUE}"
+            --update-env-vars "NODE_ENV=production"
           )
-          if [ "$DEPLOY_ENV_VALUE" = production ]; then
+          if [ "$IS_PRODUCTION" = true ]; then
             args+=(--remove-env-vars ALLOW_FAKE_ADAPTERS)
           fi
           gcloud "${args[@]}"
@@ -277,15 +298,41 @@ jobs:
           fi
           yarn smoke --base "$base"
 
+      # 스테이징 관문 표시: 두 번의 smoke가 모두 통과한 뒤에만 이 이미지(digest)에 `staged-<SHA>` 태그를 붙인다. 운영은 이 태그의 이미지만 배포한다.
+      # 이 단계는 스테이징에서만 돈다(운영 배포용 계정은 저장소 읽기 권한뿐이라 붙일 수도 없다). 실패하면 아래 되돌리기가 돌고
+      # 표시는 없으므로 운영으로 갈 수 없다(표시 없이 초록이 되는 길을 만들지 않으려고 실패를 무시하지 않는다).
+      - name: Mark the image as passed staging
+        if: github.event_name != 'push'
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.ref }}
+        run: |
+          gcloud artifacts docker tags add "$IMAGE_REF" \
+            "${AR_LOCATION}-docker.pkg.dev/${AR_PROJECT_ID}/${AR_REPOSITORY}/cora-api:staged-${COMMIT_SHA}"
+
       # 어느 단계에서든 실패하면 이전 판으로 100% 되돌리고 멈춘다(작업은 실패로 끝난다).
       # 트래픽을 아직 옮기기 전에 실패했어도 같은 명령은 아무것도 바꾸지 않아 안전하다.
+      # 이름표(cand)도 지운다. Cloud Run 문서: 판 단위 최소 인스턴스는 "트래픽 분배에 들어 있거나 트래픽 이름표가 붙은" 판을 계속 켜 둔다
+      # (https://docs.cloud.google.com/run/docs/configuring/min-instances). 실패한 판이 이름표를 단 채 남으면 트래픽이 0이어도 인스턴스 1대가 살아 있어
+      # 작업 큐 작업자가 계속 돈다. 트래픽이 이전 판으로 돌아가고 이름표도 없으면 그 판은 어느 쪽에도 속하지 않아 인스턴스가 내려간다.
+      # [확인 필요] 인스턴스가 실제로 몇 분 안에 0이 되는지, 그 사이 도는 작업의 마무리 방식은 첫 실패 실행에서 Cloud Run 판 목록으로 확인한다.
+      # 판 하나만 최소 인스턴스를 0으로 바꾸는 gcloud 플래그는 찾지 못했다(최소 인스턴스는 새 판을 만드는 설정이다). 그래서 판을 새로 만들지 않고 이름표를 지운다.
+      # 이름표 지우기는 트래픽 되돌리기와 별도 명령이다: 이름표가 없어서(판을 올리기 전에 실패) 오류가 나도 트래픽 되돌리기를 막지 않으려는 것이다.
+      # [확인 필요] 없는 이름표를 `--remove-tags`로 지울 때 gcloud가 오류를 내는지는 확인하지 못했다. 그래서 오류여도 경고만 남긴다.
       # 데이터베이스 마이그레이션은 되돌리지 않는다(docs/launch/deploy.md 5장).
       - name: Roll back to the previous revision
         if: failure() && steps.previous.outputs.revision != ''
         env:
           PREVIOUS_REVISION: ${{ steps.previous.outputs.revision }}
         run: |
+          rolled_back=true
           gcloud run services update-traffic "$CLOUD_RUN_SERVICE" \
             --project "$GCP_PROJECT_ID" --region "$GCP_REGION" \
-            --to-revisions "${PREVIOUS_REVISION}=100"
+            --to-revisions "${PREVIOUS_REVISION}=100" || rolled_back=false
+          gcloud run services update-traffic "$CLOUD_RUN_SERVICE" \
+            --project "$GCP_PROJECT_ID" --region "$GCP_REGION" \
+            --remove-tags cand || echo "::warning::cand 이름표를 지우지 못했어요(이름표가 없었거나 권한 문제). 판 목록에서 직접 확인하세요."
+          if [ "$rolled_back" != true ]; then
+            echo "::error::이전 판($PREVIOUS_REVISION)으로 되돌리지 못했어요. 지금 바로 손으로 되돌리세요(docs/launch/deploy.md 5장)."
+            exit 1
+          fi
           echo "::error::배포가 실패해 이전 판($PREVIOUS_REVISION)으로 되돌렸어요."

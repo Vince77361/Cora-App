@@ -11,10 +11,10 @@
 |---|---|---|
 | 시작 | `main`의 CI가 성공하면 자동(`workflow_run`, 성공·`main`·push만) | `v1.2.3` 모양의 태그 push |
 | GitHub 환경 | `staging` | `production`(소유자 승인이 있어야 작업이 시작) |
-| 추가 확인 | - | 태그의 커밋이 `main`에 있고 그 커밋의 CI가 성공했는지 |
+| 추가 확인 | 서비스의 `DEPLOY_ENV`가 `staging`인지 | 태그의 커밋이 `main`에 있고 그 커밋의 CI가 성공했는지, 서비스의 `DEPLOY_ENV`가 `production`인지, **스테이징 smoke 두 번을 통과해 `staged-<커밋 SHA>` 표시가 붙은 이미지인지** |
 | 서버 주소 | `staging-api.<도메인>` | `api.<도메인>` |
 
-순서(스테이징·운영 같다): 이미지 빌드·확인·push → 같은 이미지로 마이그레이션 일회성 작업 → 새 판을 트래픽 0으로 올림 → 새 판 smoke → 트래픽 100% 이동 → 공개 주소 smoke → 어느 단계든 실패하면 이전 판으로 되돌리고 멈춤.
+순서(스테이징·운영 같다. 단 운영은 이미지를 만들지 않고 `staged-` 표시가 붙은 이미지를 받는다): 서비스 확인 → 이미지 빌드·확인·push → 같은 이미지로 마이그레이션 일회성 작업 → 새 판을 트래픽 0으로 올림 → 새 판 smoke → 트래픽 100% 이동 → 공개 주소 smoke → (스테이징만) 이미지에 `staged-<SHA>` 표시 → 어느 단계든 실패하면 이전 판으로 되돌리고 `cand` 이름표를 지우고 멈춤.
 
 ## 2. 소유자가 준비할 것 (Step 0)
 
@@ -26,7 +26,7 @@
 2. 켜 둘 API: Cloud Run Admin, Artifact Registry, Secret Manager, IAM Credentials, Security Token Service, (Redis를 Memorystore로 쓰면) Memorystore. **[확인 필요]** 정확한 API 이름은 프로젝트 만들 때 콘솔의 안내를 따른다.
 3. Artifact Registry 저장소: **스테이징·운영이 하나를 같이 쓴다.** 형식 Docker, 지역 `asia-northeast3`. 어느 프로젝트에 두어도 되고(권장: 스테이징 프로젝트 또는 별도 공용 프로젝트), 저장소 위치는 **저장소 수준 GitHub 변수** `AR_PROJECT_ID`, `AR_LOCATION`, `AR_REPOSITORY`로 두 환경이 같은 값을 읽는다. 이미지 이름은 워크플로가 `cora-api`로 붙이고 태그는 커밋 SHA다.
    - 왜 하나인가: "운영에는 스테이징에서 확인한 바로 그 이미지가 간다"는 약속을 지키려는 것이다. 환경마다 저장소를 두면 그 이미지를 운영 저장소로 복사하는 단계가 필요한데, 복사도 다른 프로젝트의 저장소를 읽을 권한이 있어야 하고 복사본의 digest를 다시 확인해야 한다. 하나를 같이 쓰면 운영은 만들지도 복사하지도 않고 같은 digest를 읽기만 한다.
-   - 권한(이 저장소 기준, 자리 표시만): ① 스테이징 배포용 서비스 계정 → 이 저장소의 `Artifact Registry Writer`(`roles/artifactregistry.writer`). ② 운영 배포용 서비스 계정 → 이 저장소의 `Artifact Registry Reader`(`roles/artifactregistry.reader`)**만**(운영은 이미지를 올리지 못한다). ③ 운영 프로젝트의 Cloud Run 서비스 에이전트(`service-<운영 프로젝트 번호>@serverless-robot-prod.iam.gserviceaccount.com`) → 같은 저장소의 `Artifact Registry Reader`: 다른 프로젝트의 이미지를 Cloud Run이 받아 오려면 필요하다. 마이그레이션 일회성 작업도 같은 서비스 에이전트로 받는다. ④ 스테이징 프로젝트의 Cloud Run 서비스 에이전트 → 저장소가 스테이징 프로젝트 밖에 있다면 같은 `Reader`. **[확인 필요]** 서비스 에이전트의 정확한 주소와 필요한 역할은 Cloud Run 공식 문서의 "다른 프로젝트의 Artifact Registry 이미지 배포" 항목으로 처음 배포 전에 확인한다.
+   - 권한(이 저장소 기준, 자리 표시만): ① 스테이징 배포용 서비스 계정 → 이 저장소의 `Artifact Registry Writer`(`roles/artifactregistry.writer`). 이 계정이 smoke 통과 뒤 `staged-<SHA>` 태그도 붙인다. **[확인 필요]** Writer 역할에 태그 추가 권한이 들어 있는지는 문서로 확인하지 못했다. 첫 스테이징 배포의 "표시 붙이기" 단계가 권한 오류로 실패하면 태그 권한이 있는 역할을 더한다. ② 운영 배포용 서비스 계정 → 이 저장소의 `Artifact Registry Reader`(`roles/artifactregistry.reader`)**만**(운영은 이미지를 올리지도, `staged-` 표시를 붙이지도 못한다). ③ 운영 프로젝트의 Cloud Run 서비스 에이전트(`service-<운영 프로젝트 번호>@serverless-robot-prod.iam.gserviceaccount.com`) → 같은 저장소의 `Artifact Registry Reader`: 다른 프로젝트의 이미지를 Cloud Run이 받아 오려면 필요하다. 마이그레이션 일회성 작업도 같은 서비스 에이전트로 받는다. ④ 스테이징 프로젝트의 Cloud Run 서비스 에이전트 → 저장소가 스테이징 프로젝트 밖에 있다면 같은 `Reader`. **[확인 필요]** 서비스 에이전트의 정확한 주소와 필요한 역할은 Cloud Run 공식 문서의 "다른 프로젝트의 Artifact Registry 이미지 배포" 항목으로 처음 배포 전에 확인한다.
 4. Cloud Run 서비스(스테이징·운영 각각): **소유자가 `gcloud`로 한 번 만든다. 워크플로는 서비스를 만들지 않고, 서비스가 없으면 이미지를 올리기 전에 오류로 멈춘다.** 이유: 이 서버는 필수 환경변수와 비밀값이 없으면 시작을 거부하고, 서비스는 외부 접속을 허용해야 smoke가 받을 수 있다. 워크플로가 이것 없이 만든 서비스는 뜨지 못하고 되돌릴 판도 없다. 5번의 서비스 계정, 2.3의 Secret Manager 비밀값, 환경변수 파일을 먼저 준비한 뒤 아래를 한 번 실행한다(값은 적지 않았다. `<>`는 소유자가 채운다).
    ```bash
    # env.<환경>.yaml: 일반 환경변수 파일(소유자의 로컬에만 둔다, 커밋하지 않는다).
@@ -43,7 +43,9 @@
    - `--image`의 `hello`는 Cloud Run의 공개 견본 이미지(자리 표시용)다. 서비스가 일단 존재하고 환경변수·비밀값·접속 허용이 붙게 하려는 것이다. **첫 워크플로가 진짜 이미지를 트래픽 0으로 올려 확인한 뒤 옮긴다.** 그 첫 배포가 실패하면 이 견본 판으로 되돌아간다(견본 판은 서버가 아니라서 앱은 못 쓰지만 서비스는 그대로 있다). 견본 이미지 주소는 Cloud Run 공식 문서의 예시(요청 시간 제한 문서의 Terraform 예)에서 가져왔고, 이 서비스 생성 명령 자체는 아직 한 번도 실행해 보지 않았다. **[확인 필요]**
    - Redis가 사설 주소면 Cloud Run의 VPC 연결 옵션을 이 명령에 더한다(2.2 [확인 필요]).
    - 외부 접속 허용(`--allow-unauthenticated`): 앱이 로그인 전에 `/config`를 읽는다. 워크플로는 IAM 정책을 건드리지 않는다.
-   - 이후 배포(워크플로)는 이미지·최소 인스턴스·CPU·요청 시간 제한·서비스 계정, 그리고 **`NODE_ENV`·`DEPLOY_ENV`**를 바꾸고 나머지 설정(환경변수·비밀값)은 이전 판에서 이어진다(`gcloud run deploy`의 기본 동작). **워크플로가 `NODE_ENV`와 `DEPLOY_ENV`를 덮어쓴다:** `NODE_ENV`는 스테이징·운영 둘 다 `production`으로 고정한다(이미지의 `ENV`는 서비스 환경변수가 덮으므로, env 파일에 `NODE_ENV=development`가 남아도 안전장치가 꺼진 채 뜨지 않게). `DEPLOY_ENV` 값은 GitHub 환경을 고르는 식과 같은 식(`github.event_name`)에서 나온다(태그 push면 `production`, 아니면 `staging`. `vars.*`처럼 바꿀 수 있는 변수에서 읽지 않는다). 운영 배포는 `--update-env-vars NODE_ENV=production,DEPLOY_ENV=production`과 `--remove-env-vars ALLOW_FAKE_ADAPTERS`를 함께 넣어(gcloud 문서: 두 플래그는 같이 쓸 수 있고 지우기가 먼저 적용된다) 서비스에 남아 있던 가짜 허용을 지우고, 스테이징 배포는 `--update-env-vars NODE_ENV=production,DEPLOY_ENV=staging`만 넣는다. 그래서 스테이징 설정 파일을 운영 서비스에 잘못 복사해도 첫 운영 배포에서 `DEPLOY_ENV=production`이 되고 가짜 허용이 사라져, 가짜 어댑터가 남아 있으면 새 판이 시작을 거부해 트래픽을 받기 전에 실패한다. env 파일에는 그래도 `DEPLOY_ENV`를 적어 둔다(첫 생성 때 서버가 뜨려면 필요하다). **[확인 필요]** 지울 변수가 서비스에 없을 때 `--remove-env-vars`가 오류 없이 지나가는지는 첫 운영 배포에서 확인한다.
+   - 이후 배포(워크플로)는 이미지·최소 인스턴스·CPU·요청 시간 제한·서비스 계정, 그리고 **`NODE_ENV`**를 바꾸고 나머지 설정(환경변수·비밀값)은 이전 판에서 이어진다(`gcloud run deploy`의 기본 동작). **워크플로가 `NODE_ENV`를 덮어쓴다:** `production`으로 고정한다(스테이징·운영 둘 다. 이미지의 `ENV`는 서비스 환경변수가 덮으므로, env 파일에 `NODE_ENV=development`가 남아도 안전장치가 꺼진 채 뜨지 않게).
+   - **워크플로는 `DEPLOY_ENV`를 덮어쓰지 않는다. 같아야 통과한다.** 서비스 확인 단계가 서비스에 적힌 `DEPLOY_ENV`를 읽어, 이 배포의 기대값(`github.event_name`에서 나온 값: 태그 push면 `production`, 아니면 `staging`. `vars.*`처럼 바꿀 수 있는 변수에서 읽지 않는다)과 다르면 **이미지를 올리거나 마이그레이션을 하기 전에, 서비스에는 아무 명령도 보내지 않고 멈춘다.** 이유: `GCP_PROJECT_ID`·`CLOUD_RUN_SERVICE`를 환경이 아니라 저장소 수준 변수로 잘못 두면 승인 없는 `main` push가 운영 서비스를 가리킬 수 있는데, 예전처럼 덮어쓰면 그 운영 서비스가 `staging`으로 바뀌어 Sentry 필수와 가짜 금지가 풀린다. 그래서 **첫 생성 때 env 파일에 `DEPLOY_ENV`를 환경에 맞게 반드시 적는다**(스테이징 `staging`, 운영 `production`). 틀린 값이 들어갔으면 워크플로가 고치지 않으니 소유자가 `gcloud run services update <서비스> --update-env-vars DEPLOY_ENV=<값>`로 손으로 고친다.
+   - 운영 배포는 `--remove-env-vars ALLOW_FAKE_ADAPTERS`를 함께 넣어(gcloud 문서: `--update-env-vars`와 같이 쓸 수 있고 지우기가 먼저 적용된다) 서비스에 남아 있던 가짜 허용을 지운다(`DEPLOY_ENV=production`이면 이 변수는 있기만 해도 서버가 시작을 거부한다). 스테이징은 `--update-env-vars NODE_ENV=production`만 넣는다. **[확인 필요]** 지울 변수가 서비스에 없을 때 `--remove-env-vars`가 오류 없이 지나가는지는 첫 운영 배포에서 확인한다.
    - 마이그레이션 일회성 작업은 워크플로가 만든다(없으면 생성, 있으면 갱신). 서비스는 그렇지 않다.
 5. 서비스 계정 둘:
    - 실행용(`CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT`): 서비스와 마이그레이션 작업이 쓰는 계정. Secret Manager의 해당 비밀값에 대한 `Secret Manager Secret Accessor`만 준다.
@@ -76,7 +78,7 @@
 | `NAVER_SEARCH_CLIENT_ID`, `NAVER_SEARCH_CLIENT_SECRET` | 비밀 | 장소 검색이 real일 때 |
 | `RESEND_API_KEY` | 비밀 | `OPERATOR_ALERT_ADAPTER=real`일 때(운영자 알림 메일, `docs/integrations/resend.md`) |
 | `OPERATOR_ALERT_FROM` | 일반 | 같음. 인증된 도메인의 보내는 주소 |
-| `DEPLOY_ENV` | 일반 | **스테이징이면 `staging`, 운영이면 `production`(둘 중 하나, 필수). 배포 워크플로가 매 배포마다 덮어쓴다(2.1 4번).** 둘 다 `NODE_ENV=production`이라서 이 값으로 가른다. `NODE_ENV=production`인데 비었거나 다른 값이면 서버가 시작을 거부한다(어느 환경인지 모르는 채 뜨지 않게). 개발·시험은 필요 없다. 가짜 연동 허용·`SENTRY_DSN` 필수 여부·Sentry의 `environment` 태그가 모두 이 값 하나로 정해진다 |
+| `DEPLOY_ENV` | 일반 | **스테이징이면 `staging`, 운영이면 `production`(둘 중 하나, 필수). 서비스를 처음 만들 때 소유자가 적는다. 배포 워크플로는 덮어쓰지 않고, 기대값과 다르면 멈춘다(2.1 4번).** 둘 다 `NODE_ENV=production`이라서 이 값으로 가른다. `NODE_ENV=production`인데 비었거나 다른 값이면 서버가 시작을 거부한다(어느 환경인지 모르는 채 뜨지 않게). 개발·시험은 필요 없다. 가짜 연동 허용·`SENTRY_DSN` 필수 여부·Sentry의 `environment` 태그가 모두 이 값 하나로 정해진다 |
 | `ALLOW_FAKE_ADAPTERS` | 일반 | **스테이징 전용.** 가짜(`fake`)로 뜨게 허용할 어댑터 키 이름을 쉼표로 적는다(예: `PAYMENT_ADAPTER,PAYOUT_ADAPTER`). 목록에 있는 키만 `fake`가 허용되고, 목록 밖의 `fake`는 그대로 시작을 거부한다. 어댑터 키가 아닌 이름(오타 포함)이면 시작을 거부한다. **`DEPLOY_ENV=production`이면 값이 있기만 해도 시작을 거부한다**(쉼표·공백뿐인 값도 거부. 운영 설정에는 이 변수를 아예 만들지 않고, 운영 배포는 워크플로가 이 변수를 지운다). 스테이징은 시작 때 허용된 키 이름을 한 줄 경고로 남긴다 |
 | `SENTRY_DSN` | 비밀 | 오류 추적(Sentry) 서버용 DSN. **`DEPLOY_ENV=production`이면 필수:** 비었거나 모양이 틀리면 시작을 거부하고, 모양은 맞는데 Sentry를 시작하지 못해도(SDK 오류) 거부한다. **`DEPLOY_ENV=staging`이면 비어도 시작하고 시작 때 경고만 남긴다.** 값을 적었는데 모양이 틀리면 스테이징도 거부한다. 앱은 별도 DSN을 릴리스 빌드의 `--dart-define=SENTRY_DSN`으로 준다. 데이터 지역은 `docs/launch/backup-restore.md` 3.2 |
 | `NODE_ENV` | 일반 | **스테이징도 `production`. 배포 워크플로가 매 배포마다 `production`으로 덮어쓴다(2.1 4번).** 서버도 `DEPLOY_ENV`가 있는데 `NODE_ENV`가 `production`이 아니면 시작을 거부한다. `/docs`가 없어야 smoke가 통과하고, 가짜 연동을 거부하는 검사(`assertNoFakesInProduction`)도 같은 값에 달려 있다. 스테이징과 운영의 차이는 `DEPLOY_ENV`다. 스테이징은 연동 업체의 테스트 환경에 붙는다 |
@@ -140,10 +142,10 @@ Settings → Environments에서 둘을 만든다. **`production`에는 Required 
 2. 필수 환경 값이 모두 있는지 확인(이름만 출력).
 3. `yarn install`(smoke용). GCP 인증보다 먼저 한다: 서드파티 `postinstall`이 인증 정보를 볼 수 없게.
 4. Workload Identity Federation으로 GCP 인증(키 파일 없음), `gcloud` 설정, `docker`가 Artifact Registry에 push하도록 설정.
-5. 서비스 확인: Cloud Run 서비스가 있는지 본다. **없으면 여기서 멈춘다**(2.1 4번). 있으면 지금 트래픽을 받는 판의 이름을 기억한다(되돌릴 곳). 이미지를 올리거나 마이그레이션을 하기 전에 하는 이유는 서비스가 없어 멈출 일을 앞에서 알리려는 것이다.
-6. 이미지: 공용 저장소(`AR_PROJECT_ID`/`AR_LOCATION`/`AR_REPOSITORY`, 2.1 3번)에 같은 커밋 태그(`cora-api:<커밋 SHA>`)의 이미지가 있는지 `gcloud artifacts docker images describe`로 본다. "없음"과 그 밖의 오류(권한·네트워크)를 구별한다.
-   - 있으면: 받아서 그대로 쓴다(다시 만들지 않는다). 운영은 스테이징에서 확인한 바로 그 이미지를 받는다.
-   - 없으면: 스테이징은 `api/`에서 빌드하고 같은 저장소에 push한다. **운영(태그 push)은 이미지를 만들지도 push하지도 않고 멈춘다**(스테이징에 배포된 커밋만 운영으로 간다. 운영 배포용 계정은 이 저장소를 읽기만 한다).
+5. 서비스 확인: Cloud Run 서비스가 있는지 본다. **없으면 여기서 멈춘다**(2.1 4번). 있으면 서비스에 적힌 `DEPLOY_ENV`가 이 배포의 기대값(스테이징 `staging`, 운영 `production`)과 같은지 본다. **다르면 서비스에는 아무 명령도 보내지 않고 멈춘다**(덮어쓰지 않는다. 배포 대상이 잘못 가리킨 것일 수 있다). 같으면 지금 트래픽을 받는 판의 이름을 기억한다(되돌릴 곳). 이미지를 올리거나 마이그레이션을 하기 전에 하는 이유는 서비스가 없어 멈출 일을 앞에서 알리려는 것이다.
+6. 이미지: 공용 저장소(`AR_PROJECT_ID`/`AR_LOCATION`/`AR_REPOSITORY`, 2.1 3번)에서 `gcloud artifacts docker images describe`로 찾는다. "없음"과 그 밖의 오류(권한·네트워크)를 구별한다.
+   - **스테이징**: `cora-api:<커밋 SHA>`가 있으면 받아서 그대로 쓰고(다시 만들지 않는다), 없으면 `api/`에서 빌드해 push한다. 이 이미지는 마이그레이션·smoke보다 **먼저** push되므로 스테이징에서 실패하고 되돌린 커밋의 이미지도 레지스트리에 남는다.
+   - **운영(태그 push)**: `cora-api:staged-<커밋 SHA>`만 찾는다. 이 표시는 11번(스테이징 smoke 두 번 통과 뒤)에서만 붙는다. 있으면 받아서 그대로 쓰고, **없으면 이미지를 만들지도 push하지도 않고 멈춘다**(스테이징을 끝까지 통과한 커밋만 운영으로 간다. 레지스트리에 이미지가 있다는 것만으로는 부족하다. 운영 배포용 계정은 이 저장소를 읽기만 한다).
    - 그 밖의 오류(권한·네트워크): 멈춘다. 같은 태그를 다른 이미지로 덮어쓰지 않기 위해서다.
    - 어느 쪽이든 `check-image.sh`로 확인하고, 새로 만든 경우에만 push한다. 이후 단계에는 태그가 아니라 **digest**를 쓴다.
 7. 마이그레이션: `gcloud run jobs deploy`로 일회성 작업을 같은 이미지(digest)로 갱신(`/app/node_modules/.bin/prisma migrate deploy`, 재시도 0, 제한 10분)하고 `execute --wait`. 실패하면 여기서 멈추고 서비스는 그대로다.
@@ -151,17 +153,18 @@ Settings → Environments에서 둘을 만든다. **`production`에는 Required 
 9. 1차 smoke: `cand` 주소에 `yarn smoke --base <주소>`. 사용자는 아직 옛 판을 쓴다.
 10. 트래픽 100%를 새 판으로 이동(`update-traffic --to-revisions <새 판>=100`).
 11. 2차 smoke: 공개 주소(`PUBLIC_BASE_URL`, 없으면 서비스 기본 주소).
-12. 5번 뒤 어느 단계에서든 실패하면 5번에서 기억한 이전 판으로 100% 되돌리고 작업은 실패로 끝난다(트래픽을 옮기기 전이면 아무것도 바뀌지 않는다).
+12. (스테이징만) 이 이미지(digest)에 `gcloud artifacts docker tags add`로 `cora-api:staged-<커밋 SHA>`를 붙인다. 10·11번의 smoke가 모두 통과한 뒤에만 도달한다. 이 단계가 실패하면 표시가 없으므로 운영으로 갈 수 없고, 13번으로 되돌린다.
+13. 5번 뒤 어느 단계에서든 실패하면 5번에서 기억한 이전 판으로 100% 되돌리고, 이어서 `cand` 이름표를 지운 뒤 작업은 실패로 끝난다(트래픽을 옮기기 전이면 트래픽은 바뀌지 않는다). 5번에서 `DEPLOY_ENV` 불일치로 멈춘 경우는 이전 판을 기억하기 전이라 이 단계가 돌지 않는다.
 
 - 트래픽을 `--to-revisions`로 판 이름에 못 박는다. 그래서 "최신 판으로 자동 이동"에 기대지 않는다.
-- 이름표 `cand`는 지우지 않는다(다음 배포가 옮긴다). 트래픽 0일 때의 확인용 주소일 뿐이다.
+- 이름표 `cand`는 성공한 배포에서는 지우지 않는다(트래픽을 받는 판에 붙어 있어 무해하고 다음 배포가 옮긴다). **실패해 되돌릴 때는 지운다**: Cloud Run 문서에 따르면 판 단위 최소 인스턴스는 트래픽 분배에 들어 있거나 트래픽 이름표가 붙은 판을 계속 켜 둔다(https://docs.cloud.google.com/run/docs/configuring/min-instances, 2026-12-11 확인). 실패한 판이 이름표를 단 채 남으면 트래픽이 0이어도 인스턴스 1대가 살아 있고, 작업 큐 작업자(서버와 같은 프로세스)가 운영 작업을 계속 처리한다. 이름표를 지우고 트래픽이 이전 판으로 돌아가면 그 판은 어느 쪽에도 들지 않아 인스턴스가 내려간다. 판 하나만 최소 인스턴스를 0으로 바꾸는 gcloud 플래그는 찾지 못했다(최소 인스턴스는 새 판을 만드는 설정이다). **[확인 필요]** 인스턴스가 실제로 얼마 만에 0이 되는지, 이름표가 없을 때 `--remove-tags cand`가 오류를 내는지는 실행해 보지 못했다(워크플로는 오류여도 경고만 남기고 계속한다).
 - 같은 환경의 배포는 동시에 하나만 돈다(`concurrency`, 도는 것을 끊지 않음). 마이그레이션 도중에 작업이 끊기면 안 되어서다.
-- 사용한 gcloud 옵션은 공식 gcloud 문서에서 존재를 확인했다(2026-12-06): `run deploy`의 `--no-traffic`, `--tag`, `--revision-suffix`, `--min-instances`, `--no-cpu-throttling`, `--timeout`, `--session-affinity`, `--service-account`; `run jobs deploy`의 `--command`, `--args`, `--set-secrets`, `--max-retries`, `--task-timeout`; `run jobs execute --wait`; `run services update-traffic --to-revisions`. 출처: https://cloud.google.com/sdk/gcloud/reference/run/deploy, .../run/jobs/deploy, .../run/jobs/execute, .../run/services/update-traffic.
+- 사용한 gcloud 옵션은 공식 gcloud 문서에서 존재를 확인했다(2026-12-06): `run deploy`의 `--no-traffic`, `--tag`, `--revision-suffix`, `--min-instances`, `--no-cpu-throttling`, `--timeout`, `--session-affinity`, `--service-account`; `run jobs deploy`의 `--command`, `--args`, `--set-secrets`, `--max-retries`, `--task-timeout`; `run jobs execute --wait`; `run services update-traffic --to-revisions`. `run services update-traffic --remove-tags=[TAG,…]`("List of tags to be removed", https://docs.cloud.google.com/sdk/gcloud/reference/run/services/update-traffic), `artifacts docker tags add DOCKER_IMAGE DOCKER_TAG`(`DOCKER_IMAGE`는 태그나 digest로 지정, 별도 플래그 없음, https://docs.cloud.google.com/sdk/gcloud/reference/artifacts/docker/tags/add)는 2026-12-11에 확인했다. 앞의 목록의 출처: https://cloud.google.com/sdk/gcloud/reference/run/deploy, .../run/jobs/deploy, .../run/jobs/execute, .../run/services/update-traffic.
 - 시작 확인(startup probe)은 따로 걸지 않았다. 서버는 모든 초기화(DB·Redis·모듈) 뒤에 마지막으로 `listen`하므로 Cloud Run의 기본 포트 확인으로 "뜸"을 알 수 있다. `/health`는 smoke가 본다.
 
 ## 5. 되돌리기와 마이그레이션
 
-- **자동**: 위 12번. 이전 판 이름을 기억해 두었다가 트래픽을 되돌린다.
+- **자동**: 위 13번. 이전 판 이름을 기억해 두었다가 트래픽을 되돌리고 `cand` 이름표를 지운다.
 - **손으로**: `gcloud run revisions list --service <서비스> --region asia-northeast3`로 판을 보고 `gcloud run services update-traffic <서비스> --region asia-northeast3 --to-revisions <판 이름>=100`. 최신 판으로 되돌아가지 않게 판 이름을 명시한다.
 - **마이그레이션은 되돌리지 않는다.** 이미 적용된 마이그레이션은 이전 판이 돌아와도 남는다. 그래서 한 배포에 넣는 마이그레이션은 **옛 코드와 새 코드가 함께 돌아도 되는 모양**이어야 한다(열 추가는 되고, 쓰던 열을 바로 지우거나 이름 바꾸는 것은 두 번에 나눠서). 이전 판이 새 스키마에서 못 돌면 자동 되돌리기가 서비스를 못 살린다.
 - 마이그레이션이 실패하면 서비스는 바뀌지 않는다(7단계에서 멈춘다). 실패한 마이그레이션은 `_prisma_migrations`에 실패로 남을 수 있어 다음 배포 전에 사람이 상태를 본다(`prisma migrate status`, `migrate resolve`는 소유자 확인 후 일회성 작업으로).
@@ -253,10 +256,10 @@ curl -sI -H "Authorization: Bearer $token" \
 
 ## 9. 남은 단계 (대기: 소유자 준비)
 
-Task 8의 Step 0과 Step 3~5는 소유자가 2장을 마친 뒤에 한다. 그 전에는 할 수 없다. 스테이징은 2.3 "결정됨(소유자 12/6, R26)"의 `ALLOW_FAKE_ADAPTERS`를 환경변수 파일에 넣어야 뜬다(`DEPLOY_ENV`는 워크플로가 배포마다 정한다). 운영은 `real` 구현이 없는 키가 있어 아직 뜰 수 없다. 명령마다 소유자 확인을 받는다. 이 이미지는 지금까지 로컬에서도 CI에서도 한 번도 빌드되지 않았다(CI에 `image` 작업이 들어갔고 첫 실행은 push 뒤다).
+Task 8의 Step 0과 Step 3~5는 소유자가 2장을 마친 뒤에 한다. 그 전에는 할 수 없다. 스테이징은 2.3 "결정됨(소유자 12/6, R26)"의 `ALLOW_FAKE_ADAPTERS`를 환경변수 파일에 넣어야 뜬다(`DEPLOY_ENV=staging`도 같은 파일에 적는다. 워크플로는 맞는지만 확인한다). 운영은 `real` 구현이 없는 키가 있어 아직 뜰 수 없다. 명령마다 소유자 확인을 받는다. 이 이미지는 지금까지 로컬에서도 CI에서도 한 번도 빌드되지 않았다(CI에 `image` 작업이 들어갔고 첫 실행은 push 뒤다).
 
 - **Step 0. 소유자 준비 확인**: 2장 전체, 호스팅·Redis 결정(소유자 결정 7), 도메인, GitHub 환경과 비밀값.
-- **Step 3. 스테이징 배포** (소유자 확인 후). 스테이징 환경변수 파일에 `ALLOW_FAKE_ADAPTERS=<2.3에서 fake로 둘 키>`가 있어야 서버가 뜬다(2.3 "결정됨(소유자 12/6, R26)"). `DEPLOY_ENV`는 워크플로가 배포 때 덮어쓴다(운영은 `production`으로 정하고 `ALLOW_FAKE_ADAPTERS`를 지운다). 먼저 소유자가 2.1 4번의 `gcloud run deploy`로 스테이징 서비스를 한 번 만든다. 그다음 `main`에 push해 CI가 초록이 된 뒤 자동으로 돈다(`Deploy`에는 손으로 켜는 방법이 없다. 먼저 CI가 성공해야 한다). 통과 기준: 모든 단계 초록, 두 번의 smoke 통과(`GET /me`는 `SMOKE_*`를 채운 뒤).
+- **Step 3. 스테이징 배포** (소유자 확인 후). 스테이징 환경변수 파일에 `ALLOW_FAKE_ADAPTERS=<2.3에서 fake로 둘 키>`가 있어야 서버가 뜬다(2.3 "결정됨(소유자 12/6, R26)"). `DEPLOY_ENV=staging`도 env 파일에 적는다(워크플로가 덮어쓰지 않고 맞는지만 본다. 운영은 `DEPLOY_ENV=production`이어야 하고 워크플로가 `ALLOW_FAKE_ADAPTERS`를 지운다). 먼저 소유자가 2.1 4번의 `gcloud run deploy`로 스테이징 서비스를 한 번 만든다. 그다음 `main`에 push해 CI가 초록이 된 뒤 자동으로 돈다(`Deploy`에는 손으로 켜는 방법이 없다. 먼저 CI가 성공해야 한다). 통과 기준: 모든 단계 초록(마지막의 "표시 붙이기" 포함), 두 번의 smoke 통과(`GET /me`는 `SMOKE_*`를 채운 뒤). 그 뒤 레지스트리에 `cora-api:staged-<SHA>` 태그가 생겼는지 본다. 이것이 운영 배포의 전제다.
 - **Step 4. 종료 확인**: 배포로 판이 바뀌는 동안 다른 터미널에서 `/health`를 반복 호출(예: 0.2초 간격으로 `curl -s -o /dev/null -w '%{http_code}\n' <주소>/health`)해 실패(0, 5xx)가 없는지. 스테이징 WebSocket 연결을 연 채로 새 판을 배포해, 연결이 끊긴 뒤 앱이 다시 연결하는지.
 - **Step 5. 요청 IP 확인(Review Focus 1)**: 스테이징 보안 로그의 `ip`가 요청한 기기의 공인 IP인지 본다. 프록시 주소로 보이면 `TRUST_PROXY_HOPS`를 고쳐 다시 배포한다. 결과와 최종 값을 8장에 적는다.
 
@@ -278,3 +281,6 @@ Task 8의 Step 0과 Step 3~5는 소유자가 2장을 마친 뒤에 한다. 그 �
 7. 소유자가 고를 것: 프로젝트를 환경별로 나눌지, WIF 풀 구성, 도메인 연결 방식, `SMOKE_TEST_*`를 운영에 넣을지.
 8. 운영 명령을 일회성 작업으로 돌릴 때 쉼표가 있는 인자의 gcloud 이스케이프.
 9. CI의 `supply-chain` 작업이 지금 높음 취약점 때문에 실패한다(`docs/launch/ci.md` 6장). 스테이징 배포는 `main`의 CI가 성공해야 시작하므로, 그 의존성을 올리기 전에는 스테이징 자동 배포가 시작하지 않는다.
+10. 스테이징의 `staged-<SHA>` 태그 붙이기가 스테이징 배포용 계정의 Writer 권한으로 되는지(2.1 3번 ①). 첫 스테이징 배포에서 확인한다.
+11. 실패한 판의 인스턴스가 이름표를 지운 뒤 실제로 내려가는지, 없는 이름표에 `--remove-tags cand`가 오류인지(4장). 첫 실패 실행에서 판 목록으로 확인한다. 의도적으로 실패를 만들어 확인하는 일은 소유자 확인 후에만 한다.
+12. 소유자가 고를 것(P2-13): **작업자를 트래픽이 새 판으로 옮겨진 뒤에만 켜는 방식**(지금은 새 판이 트래픽 0일 때도 작업 큐 작업자가 돈다), Artifact Registry 저장소의 태그 변경 불가(immutable tags) 설정으로 `staged-` 표시를 한 번 붙으면 옮길 수 없게 할지.
