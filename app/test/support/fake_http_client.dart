@@ -7,6 +7,14 @@ import 'package:http/http.dart' as http;
 const unauthenticatedBody =
     '{"error":{"code":"UNAUTHENTICATED","message":"로그인이 필요해요.","details":null}}';
 
+/// 서버 ConsentGuard가 약관 미동의 사용자에게 보내는 403 본문(`api/src/accounts/consents/consent.guard.ts`).
+const consentRequiredBody =
+    '{"error":{"code":"FORBIDDEN","message":"약관에 동의해 주세요.","details":{"reason":"CONSENT_REQUIRED"}}}';
+
+/// 약관과 상관없는 403 본문(권한이 없는 요청).
+const forbiddenBody =
+    '{"error":{"code":"FORBIDDEN","message":"권한이 없어요.","details":null}}';
+
 /// 손으로 쓴 가짜 HTTP 클라이언트. 받은 요청을 모으고 정해 둔 상태 코드로 답한다.
 class FakeHttpClient extends http.BaseClient {
   int statusCode = 200;

@@ -1,5 +1,7 @@
 import 'package:cora/core/config/app_config.dart';
 import 'package:cora/core/navigation/app_routes.dart';
+import 'package:cora/core/time/clock.dart';
+import '../../support/fake_clock.dart';
 import 'package:cora/core/navigation/cora_transitions.dart';
 import 'package:cora/core/navigation/role_entry.dart';
 import 'package:cora/core/ui/cora_coming_soon_page.dart';
@@ -20,6 +22,7 @@ import 'package:cora/features/onboarding/data/api_me_repository.dart';
 import 'package:cora/features/onboarding/domain/me_repository_provider.dart';
 import 'package:cora/features/onboarding/domain/me.dart' as domain;
 import 'package:cora/features/onboarding/domain/user_role.dart';
+import 'package:cora/features/onboarding/presentation/viewmodels/me_view_model.dart';
 import 'package:cora/features/onboarding/presentation/pages/role_select_page.dart';
 import 'package:cora/core/network/api_client_provider.dart';
 import 'package:cora_api/api.dart' hide UserRole;
@@ -42,6 +45,24 @@ List<String> _paths(List<RouteBase> routes) => [
     ..._paths(route.routes),
   ],
 ];
+
+/// 앱을 뒤로 보냈다가 앞으로 가져온다. 실제 기기처럼 inactive, hidden을 거친다.
+Future<void> _backgroundAndBack(WidgetTester tester) async {
+  const away = [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+  ];
+  const back = [
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ];
+  for (final state in [...away, ...back]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+  await tester.pumpAndSettle();
+}
 
 Future<void> _openGallery(WidgetTester tester) async {
   // 개발 빌드에서 E1의 로고를 길게 누르면 열린다(E1 모양은 바뀌지 않는다).
@@ -984,6 +1005,67 @@ void main() {
           await tester.pumpAndSettle();
           expect(currentPath(tester), AppRoutes.consent, reason: path);
         }
+      },
+    );
+
+    testWidgets(
+      'sends a running app to /consent when the API answers 403 CONSENT_REQUIRED',
+      (tester) async {
+        final fakeHttp = FakeHttpClient();
+        final me = FakeMeRepository(role: UserRole.store);
+        await pumpCoraApp(
+          tester,
+          auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
+          me: me,
+          overrides: [httpClientProvider.overrideWithValue(fakeHttp)],
+        );
+        expect(currentPath(tester), isNot(AppRoutes.consent));
+
+        // 켜 둔 사이 약관 버전이 올라가 서버가 기능 요청을 막는다.
+        me
+          ..consentRequired = true
+          ..consentReason = domain.ConsentReason.versionChanged;
+        fakeHttp
+          ..statusCode = 403
+          ..body = consentRequiredBody;
+        await expectLater(
+          UsersApi(containerOf(tester).read(apiClientProvider)).getMe(),
+          throwsA(isA<ApiException>().having((e) => e.code, 'code', 403)),
+        );
+        await tester.pumpAndSettle();
+
+        expect(currentPath(tester), AppRoutes.consent);
+      },
+    );
+
+    testWidgets(
+      'sends a running app to /consent when it comes back after a long time away',
+      (tester) async {
+        final clock = FakeClock();
+        final me = FakeMeRepository(role: UserRole.store);
+        await pumpCoraApp(
+          tester,
+          auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
+          me: me,
+          overrides: [clockProvider.overrideWithValue(clock)],
+        );
+        final screen = currentPath(tester);
+        expect(screen, isNot(AppRoutes.consent));
+        expect(me.fetchCalls, 1);
+
+        // 잠깐 나갔다 오면 다시 읽지 않는다.
+        me.consentRequired = true;
+        clock.advance(meStaleAfter - const Duration(seconds: 1));
+        await _backgroundAndBack(tester);
+        expect(me.fetchCalls, 1);
+        expect(currentPath(tester), screen);
+
+        // 오래 나갔다 오면 다시 읽고, 그 사이 약관이 바뀌었으면 동의 화면이다.
+        clock.advance(const Duration(seconds: 1));
+        await _backgroundAndBack(tester);
+
+        expect(me.fetchCalls, 2);
+        expect(currentPath(tester), AppRoutes.consent);
       },
     );
 

@@ -4,21 +4,28 @@ import 'package:cora/core/config/app_config.dart';
 import 'package:cora/core/config/app_config_provider.dart';
 import 'package:cora/core/network/api_client_provider.dart';
 import 'package:cora/core/network/timeout_http_client.dart';
+import 'package:cora/core/network/api_error.dart';
 import 'package:cora/features/auth/domain/auth_session.dart';
+import 'package:cora/features/auth/domain/current_user_provider.dart';
+import 'package:cora/features/onboarding/domain/me_repository_provider.dart';
+import 'package:cora/features/onboarding/presentation/viewmodels/me_view_model.dart';
 import 'package:cora/features/auth/domain/auth_repository_provider.dart';
 import 'package:cora_api/api.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../features/auth/fake_auth_repository.dart';
+import '../../features/onboarding/fake_me_repository.dart';
 import '../../support/fake_http_client.dart';
 
 void main() {
   late FakeAuthRepository auth;
   late FakeHttpClient fakeHttp;
+  late FakeMeRepository fakeMe;
   late ProviderContainer container;
 
   setUp(() {
+    fakeMe = FakeMeRepository();
     auth = FakeAuthRepository(session: FakeAuthRepository.signedInSession);
     fakeHttp = FakeHttpClient();
     container = ProviderContainer.test(
@@ -34,9 +41,19 @@ void main() {
           ),
         ),
         httpClientProvider.overrideWithValue(fakeHttp),
+        meRepositoryProvider.overrideWithValue(fakeMe),
       ],
     );
   });
+
+  /// 라우터처럼 내 정보를 계속 구독해 두고 첫 읽기가 끝난 뒤 돌려준다.
+  Future<void> loadMe() async {
+    container.listen(meViewModelProvider, (_, _) {});
+    container.listen(authSessionProvider, (_, _) {});
+    await container.read(authSessionProvider.future);
+    await container.read(meViewModelProvider.future);
+    expect(container.read(currentUserIdProvider), 'user-1');
+  }
 
   UsersApi users() => UsersApi(container.read(apiClientProvider));
 
@@ -177,6 +194,90 @@ void main() {
     }
 
     expect(auth.signOutCalls, 0);
+  });
+
+  group('when the server answers 403 CONSENT_REQUIRED', () {
+    test(
+      'reads /me again so the router can send the user to consent',
+      () async {
+        await loadMe();
+        expect(fakeMe.fetchCalls, 1);
+        // 켜 둔 사이 약관 버전이 올라갔다.
+        fakeMe.consentRequired = true;
+        fakeHttp
+          ..statusCode = 403
+          ..body = consentRequiredBody;
+
+        await expectLater(users().getMe(), throwsA(isA<ApiException>()));
+        await pumpEventQueue();
+
+        expect(fakeMe.fetchCalls, 2);
+        expect(
+          container.read(meViewModelProvider).value?.consentRequired,
+          true,
+        );
+        expect(auth.signOutCalls, 0);
+      },
+    );
+
+    test('still hands the caller the same error body', () async {
+      await loadMe();
+      fakeHttp
+        ..statusCode = 403
+        ..body = consentRequiredBody;
+
+      Object? caught;
+      try {
+        await users().getMe();
+      } catch (e) {
+        caught = e;
+      }
+
+      expect(ApiError.from(caught!).isConsentRequired, isTrue);
+      expect(ApiError.from(caught).message, '약관에 동의해 주세요.');
+    });
+
+    test('reads /me only once when several requests get it together', () async {
+      await loadMe();
+      fakeMe
+        ..consentRequired = true
+        ..holdFetch = Completer<void>();
+      fakeHttp
+        ..statusCode = 403
+        ..body = consentRequiredBody;
+
+      final calls = [
+        for (var i = 0; i < 4; i++)
+          users().getMe().then<Object?>((v) => v, onError: (Object e) => e),
+      ];
+      await Future.wait(calls);
+      await pumpEventQueue();
+      // 다시 읽기가 끝나기 전에 403이 여러 번 왔다.
+      fakeMe.holdFetch!.complete();
+      await pumpEventQueue();
+
+      expect(fakeMe.fetchCalls, 2);
+      expect(container.read(meViewModelProvider).value?.consentRequired, true);
+    });
+
+    test('does not read /me again for another kind of 403', () async {
+      await loadMe();
+      fakeHttp
+        ..statusCode = 403
+        ..body = forbiddenBody;
+      await expectLater(users().getMe(), throwsA(isA<ApiException>()));
+      // 본문이 서버 형식이 아닌 403(게이트웨이 등)도 마찬가지다.
+      fakeHttp.body = 'Forbidden';
+      await expectLater(users().getMe(), throwsA(isA<ApiException>()));
+      // 같은 이유 표지라도 403이 아니면 약관 문제로 읽지 않는다.
+      fakeHttp
+        ..statusCode = 409
+        ..body = consentRequiredBody;
+      await expectLater(users().getMe(), throwsA(isA<ApiException>()));
+      await pumpEventQueue();
+
+      expect(fakeMe.fetchCalls, 1);
+    });
   });
 
   testWidgets(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,13 +8,39 @@ import 'core/navigation/app_router.dart';
 import 'core/push/push_lifecycle.dart';
 import 'core/theme/cora_theme.dart';
 import 'features/chat/domain/realtime_lifecycle.dart';
+import 'features/onboarding/presentation/viewmodels/me_view_model.dart';
 
 /// 앱의 뿌리. 화면은 [appRouterProvider]가 로그인 상태를 보고 고른다.
-class CoraApp extends ConsumerWidget {
+class CoraApp extends ConsumerStatefulWidget {
   const CoraApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CoraApp> createState() => _CoraAppState();
+}
+
+class _CoraAppState extends ConsumerState<CoraApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// 앱이 다시 앞으로 오면, 오래 떠나 있었을 때만 내 정보를 다시 읽는다. 그 사이 약관 버전이
+  /// 올랐다면 라우터가 동의 화면으로 보낸다.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    unawaited(ref.read(meViewModelProvider.notifier).reloadIfStale());
+  }
+
+  @override
+  Widget build(BuildContext context) {
     // 로그인 세션이 있는 동안 실시간 연결을 유지한다.
     ref.watch(realtimeLifecycleProvider);
     // 푸시 토큰 등록과 알림 탭 이동. 푸시 구현이 가짜인 동안에는 아무 일도 하지 않는다.

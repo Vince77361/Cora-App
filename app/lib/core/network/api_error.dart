@@ -43,6 +43,9 @@ abstract final class ApiErrorReason {
   static const paymentInProgress = 'PAYMENT_IN_PROGRESS';
   static const budgetExceeded = 'BUDGET_EXCEEDED';
   static const budgetMissing = 'BUDGET_MISSING';
+
+  /// 현재 버전의 약관에 동의하지 않아 서버가 막은 403(`api/src/accounts/consents/consent.guard.ts`).
+  static const consentRequired = 'CONSENT_REQUIRED';
 }
 
 /// 서버 오류 응답(또는 연결 실패)을 화면이 분기하기 쉬운 값으로 푼 것.
@@ -60,6 +63,11 @@ class ApiError {
     this.remaining,
     this.requestId,
   });
+
+  /// 응답의 상태 코드와 본문만으로 오류를 해석한다. HTTP 계층(ApiException이 만들어지기 전)에서
+  /// 응답을 미리 살필 때 쓴다.
+  factory ApiError.fromResponse(int status, String body) =>
+      _fromApiException(ApiException(status, body));
 
   /// 오류를 해석한다. 던져진 값이 무엇이든 던지지 않고 [ApiError]를 돌려준다.
   factory ApiError.from(Object error) {
@@ -102,6 +110,13 @@ class ApiError {
   /// 결제가 이미 진행 중이라 새 결제를 만들 수 없다(409). 결제창을 연 지 60분 안이다.
   bool get isPaymentInProgress =>
       isConflict && reason == ApiErrorReason.paymentInProgress;
+
+  /// 약관·방침의 현재 버전에 동의하지 않아 서버가 기능 요청을 막았다(403 `FORBIDDEN`, `details.reason`).
+  /// 상태와 코드와 이유를 모두 본다: 다른 까닭의 403을 약관 문제로 읽어 동의 화면으로 보내지 않게.
+  bool get isConsentRequired =>
+      status == 403 &&
+      code == ApiErrorCode.forbidden &&
+      reason == ApiErrorReason.consentRequired;
 
   /// 입찰 금액이 이번 주 남은 예산을 넘는다(409). 남은 예산은 [remaining]에 있다.
   bool get isBudgetExceeded =>
