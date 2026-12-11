@@ -767,10 +767,17 @@ export class OffersService {
         // 요청과 작업 시작의 확인 뒤에 상대가 수락·결제했을 수 있다. endForBlock은 결제 단계를 지난 협업을 "부르는 쪽이
         // 걸러 냈다"고 보고 건너뛰므로, 여기서 걸러 멈추지 않으면 돈이 보관된 채 정리와 인증 계정 삭제까지 간다.
         // 던지면 이 쌍의 트랜잭션이 되돌아가 오퍼·방은 그대로 남고, 탈퇴 작업이 BLOCKED로 멈춘다.
-        if (between.some((c) => isMoneyHeld(c.kind, c.stage))) {
+        const held = (): never => {
           throw new DeletionBlockedError([
             { blocker: 'MONEY_HELD', message: MONEY_HELD_MESSAGE },
           ]);
+        };
+        if (between.some((c) => isMoneyHeld(c.kind, c.stage))) held();
+        // 결제창이 열려 있으면(60분 안의 대기 결제) 돈이 곧 들어올 수 있다. 차단(safety.block)과 같은 기준으로 막는다.
+        // 막지 않으면 협업을 CANCELLED로 닫고 익명화한 뒤에 PG 승인이 와서, 운영자가 손으로 환급해야 한다.
+        const now = this.clock.now();
+        for (const c of between) {
+          if (await this.collaborations.hasOpenPayment(c.id, now, tx)) held();
         }
         return this.endForBlock(userId, otherId, tx, 'DELETION');
       });

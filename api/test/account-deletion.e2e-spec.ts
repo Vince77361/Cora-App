@@ -543,6 +543,61 @@ describe('account deletion', () => {
     expect(alert).toHaveBeenCalledTimes(1);
   });
 
+  it('stops as BLOCKED and leaves the offer and room alone when the offer cleanup meets an open payment window', async () => {
+    // 확인(요청·작업 시작) 뒤에 광고주가 결제창을 열었다: 단계는 아직 결제 전이지만 PG 승인이 곧 올 수 있다.
+    const collab = await settledStoreCollaboration(app, prisma, {
+      stage: 'COUNTING',
+    });
+    await prisma.collaboration.update({
+      where: { id: collab.id },
+      data: { stage: 'AWAITING_PAYMENT', fundedAt: null },
+    });
+    await prisma.offer.updateMany({ data: { closedAt: null } });
+    await prisma.payment.create({
+      data: {
+        collaborationId: collab.id,
+        amountEscrow: 100000,
+        amountFee: 10000,
+        feeRate: 10,
+        method: 'CARD',
+        status: 'PENDING',
+        requestedAt: clock.now(),
+      },
+    });
+    const collaborations = app.get(CollaborationsDeletionParticipant);
+    jest.spyOn(collaborations, 'blockers').mockResolvedValue([]);
+
+    await withdraw(ME).expect(202);
+    await runJobs();
+
+    expect(await rowOf(USER_A)).toMatchObject({
+      status: 'BLOCKED',
+      lastErrorCode: 'BLOCKED:MONEY_HELD',
+    });
+    expect(authAdmin.deleted).toEqual([]);
+    expect(
+      (
+        await prisma.collaboration.findUniqueOrThrow({
+          where: { id: collab.id },
+        })
+      ).stage,
+    ).toBe('AWAITING_PAYMENT');
+    expect(
+      (
+        await prisma.conversation.findUniqueOrThrow({
+          where: { id: collab.conversationId },
+        })
+      ).status,
+    ).toBe('OPEN');
+    expect(
+      (
+        await prisma.creatorProfile.findUniqueOrThrow({
+          where: { userId: USER_A },
+        })
+      ).displayName,
+    ).not.toBe(DELETED_NAME);
+  });
+
   it('keeps ledger, contracts and messages and shows the counterpart as 탈퇴한 사용자', async () => {
     const collab = await settledStoreCollaboration(app, prisma);
     await prisma.message.create({

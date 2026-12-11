@@ -212,6 +212,17 @@ class FakeOffersRepository extends OffersRepository {
     }
     return true;
   }
+  // 회원 탈퇴 정리용: 상대 목록과 쌍 잠금·트랜잭션은 껍데기다(잠금 순서는 e2e가 본다).
+  counterparts: string[] = [];
+  listOpenCounterparts() {
+    return Promise.resolve(this.counterparts);
+  }
+  lockPair() {
+    return Promise.resolve();
+  }
+  transaction<T>(run: (tx: never) => Promise<T>): Promise<T> {
+    return run(null as never);
+  }
   async expire(
     id: string,
     from: OfferRow['status'],
@@ -278,6 +289,14 @@ class FakeCollaborations extends CollaborationsRepository {
     if (row?.stage !== from) return Promise.resolve(false);
     row.stage = to;
     return Promise.resolve(true);
+  }
+  // 결제창이 열린 협업의 id. 실제 기준(60분 안의 대기 결제)은 e2e가 본다.
+  readonly openPayments = new Set<string>();
+  lockAndListBetween() {
+    return Promise.resolve(this.rows);
+  }
+  hasOpenPayment(collaborationId: string) {
+    return Promise.resolve(this.openPayments.has(collaborationId));
   }
   countForStore(storeId: string, stages: Collaboration['stage'][]) {
     return Promise.resolve(
@@ -610,6 +629,35 @@ describe('OffersService', () => {
       snsConnections as unknown as SnsConnectionsService,
       SnsPlatformGate.of(['TIKTOK', 'THREADS']),
     );
+  });
+
+  it('refuses to close an offer during deletion while a payment window is open', async () => {
+    const { id: offerId } = await service.send(OWNER, { ...REELS });
+    repo.rows.find((r) => r.id === offerId)!.status = 'ACCEPTED';
+    const collaboration = await collaborations.create({
+      kind: 'STORE_OFFER',
+      stage: 'AWAITING_PAYMENT',
+      offerId,
+      commissionerId: OWNER,
+      creatorId: CREATOR,
+      storeId: stores.store.id,
+      terms: {},
+      settlementMethod: 'FIXED',
+    } as Parameters<CollaborationsRepository['create']>[0]);
+    repo.counterparts = [OWNER];
+    // 결제창이 열려 있다: 단계는 아직 결제 전이라 돈 보관 기준(isMoneyHeld)으로는 걸리지 않는다.
+    collaborations.openPayments.add(collaboration.id);
+    const cancelOpen = jest.spyOn(repo, 'cancelOpen');
+
+    await expect(service.endOpenForDeletedUser(CREATOR)).rejects.toMatchObject({
+      findings: [{ blocker: 'MONEY_HELD' }],
+    });
+
+    // 오퍼·협업·방은 그대로다.
+    expect(cancelOpen).not.toHaveBeenCalled();
+    expect(repo.rows.find((r) => r.id === offerId)?.status).toBe('ACCEPTED');
+    expect(collaborations.rows[0].stage).toBe('AWAITING_PAYMENT');
+    expect(conversations.closed).toHaveLength(0);
   });
 
   it('checks the role before anything else', async () => {
