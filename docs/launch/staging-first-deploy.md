@@ -3,6 +3,7 @@
 Meta 제출용 APK가 붙을 스테이징 서버를 소유자가 처음 한 번 손으로 띄우는 순서다. 위에서부터 따라 한다. 설명이 더 필요하면 `docs/launch/deploy.md`(2장 준비물, 3장 이미지, 8장 `TRUST_PROXY_HOPS`)를 본다.
 
 - 결정(소유자 12/12): Supabase는 개발 프로젝트(`api/seed/dev-project.json`의 `projectRef`)를 같이 쓴다. Redis는 Upstash. 첫 배포는 `gcloud`로 손으로 한다. GitHub 자동 배포(WIF, GitHub 환경)는 Meta 제출 뒤로 미룬다. 외부 계정은 교수님 계정이고 가입·설정은 소유자가 직접 한다. 지역은 `asia-northeast3`.
+- 추가 결정(소유자 12/12): 심사 로그인은 Supabase 테스트 번호와 고정 인증번호(`AUTH_ADAPTER=real`)로 한다(10장). 앱은 `CORA_ENV=prod`로 빌드한다(11장). `PAYOUT_ACCOUNT_KEY`는 스테이징용 새 키를 쓴다(4장). 심사에서는 인스타그램 연결도 실제로 동작해야 하는데 실제 어댑터가 아직 없어 별도 작업으로 만든다(5장 끝의 자리).
 - 이 문서에는 비밀값을 적지 않는다. 이름과 값의 출처만 적는다. 명령은 아직 한 번도 실행해 보지 않았다.
 - **[확인 필요]**는 공식 문서로 확인하지 못한 곳이다. 확인한 명령과 수치의 출처는 맨 아래 "출처"에 모았다(확인일 2026-12-12).
 - 여기서 만드는 파일(`env.staging.yaml`, `gcloudignore`)은 저장소 밖 `~/cora-staging/`에 둔다. 커밋하지 않는다.
@@ -10,9 +11,18 @@ Meta 제출용 APK가 붙을 스테이징 서버를 소유자가 처음 한 번 
 
 ## 0. 먼저 알아 둘 것
 
-1. 스테이징 서버는 개발 DB를 그대로 쓴다. `yarn seed:dev`를 돌리면 스테이징 서버의 데이터(심사 계정이 만든 것 포함)도 지워질 수 있다(`api/seed/README.md`: 시드를 돌릴 때마다 0001·0003~0007 계정의 지원·제안·시리즈를 지운다). Meta 심사 기간에는 시드를 돌리지 않는다.
-2. 스테이징도 `NODE_ENV=production`이라 `DEPLOY_ENV=staging`과 `ALLOW_FAKE_ADAPTERS`가 있어야 뜬다(`api/src/core/config/env.ts`, `api/src/core/integrations/assert-no-fakes.ts`). 결제·송금·조회수·인스타그램·SMS의 `real` 구현은 아직 없으므로 이 서버에서는 가짜로 돈다. **심사 계정이 결제나 인스타그램 연결을 실제로 해 볼 수는 없다.** 11장에서 자세히 적는다.
-3. 아래 셸 변수를 한 터미널에서 계속 쓴다. 값은 소유자가 채운다.
+1. 스테이징 서버는 개발 DB를 그대로 쓴다. `yarn seed:dev`를 돌리면 스테이징 서버의 데이터(심사 계정이 만든 것 포함)도 지워질 수 있다(`api/seed/README.md`: 시드를 돌릴 때마다 0001·0003~0007 계정의 지원·제안·시리즈를 지운다). Meta 심사 기간에는 시드를 돌리지 않는다. 같은 이유로 **로컬 개발 서버를 개발 DB에 붙여 켜지 않는다.** 로컬 서버와 스테이징 서버가 각자 작업 큐 작업자를 돌려(로컬 Redis, Upstash) 하루 반복 작업(`instagram-followers-refresh`, `sns-token-refresh`)이 같은 행에 두 번 돈다.
+2. 스테이징도 `NODE_ENV=production`이라 `DEPLOY_ENV=staging`과 `ALLOW_FAKE_ADAPTERS`가 있어야 뜬다(`api/src/core/config/env.ts`, `api/src/core/integrations/assert-no-fakes.ts`). 결제·송금·조회수·인스타그램·SMS의 `real` 구현은 아직 없으므로 **이 문서대로 띄운 서버는 이 기능들이 가짜로 돈다.** 심사에서는 인스타그램 연결이 실제로 동작해야 하므로 실제 어댑터를 따로 만든 뒤 5장 끝의 자리에 따라 바꾼다. 결제는 심사 범위가 아니라면 가짜로 둔다(소유자 확인).
+3. 이 문서의 모든 gcloud·Upstash·Supabase 설정은 소유자가 직접 한다.
+4. **gcloud 설치(소유자 승인 필요).** 이 Mac에는 gcloud가 없다(`/opt/homebrew/bin`, `/usr/local/bin`, `~/google-cloud-sdk` 확인). 설치는 디스크를 쓰는 도구라 **설치 전에 소유자 승인을 받는다**(CLAUDE.md의 "디스크를 많이 쓰는 도구는 소유자에게 묻는다"). 승인하면 소유자가 설치하고 확인한다.
+
+```bash
+brew install --cask google-cloud-sdk   # 설치 방법은 Homebrew 기준 [확인 필요: 공식 설치 안내와 같은지, 차지하는 디스크 용량]
+gcloud --version
+```
+
+   설치 방법은 공식 안내(https://docs.cloud.google.com/sdk/docs/install)를 따라도 된다. 이 문서는 그 페이지를 읽지 못했다 **[확인 필요]**.
+5. 아래 셸 변수를 한 터미널에서 계속 쓴다. 값은 소유자가 채운다.
 
 ```bash
 export PROJECT=<GCP 프로젝트 ID>
@@ -25,7 +35,7 @@ mkdir -p ~/cora-staging
 
 ## 1. GCP 프로젝트와 켤 API
 
-1. 교수님 계정의 GCP 콘솔에서 프로젝트를 하나 만든다(결제 계정을 연결한다). 이미 있으면 그것을 쓴다. 프로젝트 ID를 위 `PROJECT`에 넣는다.
+1. 교수님 계정의 GCP 콘솔에서 프로젝트를 하나 만든다(결제 계정을 연결한다). 이미 있으면 그것을 쓴다. 프로젝트 ID를 위 `PROJECT`에 넣는다. **이 프로젝트가 개인 계정인지 학교·기관(조직) 계정에 속하는지 먼저 확인한다.** 조직에 속하면 빌드 계정 권한(2장)과 공개 접근(7장)이 조직 정책에 막힐 수 있다.
 2. `gcloud`에 로그인하고 프로젝트를 고른다.
 
 ```bash
@@ -33,14 +43,14 @@ gcloud auth login
 gcloud config set project "$PROJECT"
 ```
 
-3. 켤 API 넷: Cloud Run(`run.googleapis.com`), Artifact Registry(`artifactregistry.googleapis.com`), Cloud Build(`cloudbuild.googleapis.com`), Secret Manager(`secretmanager.googleapis.com`). 이미지는 Cloud Build가 만들므로 로컬 Docker는 쓰지 않는다.
+3. 켤 API 다섯: Cloud Run(`run.googleapis.com`), Artifact Registry(`artifactregistry.googleapis.com`), Cloud Build(`cloudbuild.googleapis.com`), Secret Manager(`secretmanager.googleapis.com`), Compute Engine(`compute.googleapis.com`). 이미지는 Cloud Build가 만들므로 로컬 Docker는 쓰지 않는다. Compute Engine을 켜는 이유: 새 프로젝트의 Cloud Build는 Compute Engine 기본 서비스 계정으로 빌드한다(공식 문서). 이 API가 꺼져 있으면 그 계정이 없을 수 있다 **[확인 필요: 꼭 필요한지]**.
 
 ```bash
 gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
-  cloudbuild.googleapis.com secretmanager.googleapis.com
+  cloudbuild.googleapis.com secretmanager.googleapis.com compute.googleapis.com
 ```
 
-`gcloud services enable`은 공식 문서에서 확인했다. 서비스 이름 네 개는 문서에 목록이 없어 **[확인 필요]**다. 틀리면 명령이 오류로 알려 준다.
+`gcloud services enable`은 공식 문서에서 확인했다. 서비스 이름 다섯 개는 문서에 목록이 없어 **[확인 필요]**다. 틀리면 명령이 오류로 알려 준다.
 
 ## 2. Artifact Registry 저장소와 실행용 서비스 계정
 
@@ -57,7 +67,10 @@ gcloud iam service-accounts create "$RUNTIME_SA" \
 
 - `repositories create`의 플래그는 공식 문서로 확인했다. `iam service-accounts create`는 문서를 따로 읽지 않았다 **[확인 필요]**.
 - 실행용 계정에는 **비밀값 접근 권한(`Secret Manager Secret Accessor`)만** 준다(4장). 프로젝트 전체 역할은 주지 않는다. 같은 프로젝트의 Artifact Registry 이미지는 Cloud Run이 받아 오므로 이 계정에 저장소 권한을 줄 필요가 없다 **[확인 필요: 같은 프로젝트면 추가 권한이 필요 없는지]**.
-- 6장에서 Cloud Build가 이미지를 올릴 때 "권한 없음"으로 실패하면, 빌드가 쓰는 계정(`gcloud builds get-default-service-account`로 확인)에 저장소 쓰기 권한을 준다. 공식 문서(빌드와 push 안내)는 필요한 역할로 `Artifact Registry Administrator`, `Logs Writer` 등을 든다. 최소 권한인 `roles/artifactregistry.writer`로 되는지는 **[확인 필요]**다.
+- **Cloud Build 빌드 계정 권한(6장 전에 소유자가 확인).** 새 프로젝트의 Cloud Build는 Compute Engine 기본 서비스 계정으로 빌드하고, 조직 정책(`iam.automaticIamGrantsForDefaultServiceAccounts`)이 있으면 이 계정에 Editor 역할이 붙지 않는다(공식: https://docs.cloud.google.com/build/docs/cloud-build-service-account-updates). 그러면 이미지를 올리기 전, 소스 읽기나 로그 쓰기에서 먼저 막힐 수 있다.
+  1. 빌드 계정을 확인한다: `gcloud builds get-default-service-account`.
+  2. 6장 빌드가 "권한 없음"이나 "서비스 계정이 없음"으로 실패하면 그 계정에 `roles/cloudbuild.builds.builder`(빌드 소스 읽기, 로그, Artifact Registry 올리기를 포함하는 역할)를 준다. 프로젝트에 한 번 준다: `gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:<위 계정>" --role=roles/cloudbuild.builds.builder`. 이 역할이 필요한 권한을 모두 포함하는지, 최소 권한인 `roles/artifactregistry.writer`만으로 되는지는 **[확인 필요]**다. 공식 빌드 안내는 `Artifact Registry Administrator`, `Logs Writer`, `Storage Object User` 등을 든다.
+  3. 같은 계정이 없다는 오류가 나면 1장의 `compute.googleapis.com`이 켜졌는지 본다.
 
 ## 3. Upstash Redis
 
@@ -123,8 +136,8 @@ done
 - `secrets create --data-file=-`(표준입력), `secrets add-iam-policy-binding --member --role`, `secretmanager.secretAccessor`는 공식 문서로 확인했다. 읽기 전용 입력 `read -rs`는 zsh·bash에서 같다 **[확인 필요: 소유자 셸에서 값이 안 보이는지 한 번 확인]**.
 - **개발 키를 개발 `api/.env`에서 옮길 때**: 소유자가 직접 열어 복사한다(에이전트는 `.env`를 읽지 않는다). 따옴표는 빼고 값만 붙여 넣는다.
 - 스테이징과 개발이 같은 DB를 쓰므로 서비스 역할 키와 DB 주소는 개발과 같은 값이다. 스테이징 서버가 개발 프로젝트의 서비스 역할 키(모든 RLS 우회)를 갖게 된다는 뜻이다. 소유자 결정(12/12)에 따른 것이다.
-- `PAYOUT_ACCOUNT_KEY`를 새 값으로 두면, 개발 서버가 개발 DB에 암호화해 저장한 계좌번호를 스테이징 서버는 풀지 못한다(반대도 같다). 어느 쪽이 맞는지는 소유자가 정한다(맨 아래 "소유자가 정할 것"). 이 문서는 서로 다른 키(`deploy.md` 2.3의 "키 하나를 환경 둘이 나눠 쓰지 않는다")를 기본으로 한다.
-- 값 중 틀린 것을 고칠 때는 `gcloud secrets versions add <이름> --data-file=-`로 새 버전을 올리고 서비스를 다시 배포한다(`:latest`는 새 판이 시작할 때 읽는다 **[확인 필요: 이미 떠 있는 판이 새 버전을 읽는 시점]**).
+- **`PAYOUT_ACCOUNT_KEY`는 스테이징용 새 키를 쓴다**(소유자 결정 12/12). 위 `openssl` 명령이 새 키를 만든다. 개발 `api/.env`의 키를 복사하지 않는다(`deploy.md` 2.3의 "키 하나를 환경 둘이 나눠 쓰지 않는다"). 결과: 개발 서버가 개발 DB에 암호화해 저장한 계좌번호는 스테이징 서버가 풀지 못하고, 스테이징이 저장한 계좌번호도 개발 서버가 풀지 못한다(같은 DB를 쓰기 때문). 결제·송금이 가짜라 심사에는 영향이 없다.
+- 값 중 틀린 것을 고칠 때는 `gcloud secrets versions add <이름> --data-file=-`로 새 버전을 올리고 서비스를 다시 배포한다. 환경변수로 붙인 비밀은 인스턴스가 시작할 때 읽으므로(공식: https://docs.cloud.google.com/run/docs/configuring/services/secrets) 이미 떠 있는 판은 새 버전을 읽지 않는다. 또 `:latest`는 다시 배포할 때마다 그 시점의 최신 버전을 읽는다. 공식 문서는 버전 번호를 고정하라고 권하므로, 첫 배포 뒤 안정되면 `:latest` 대신 번호를 쓰는 것을 고려한다.
 
 ## 5. `env.staging.yaml` 견본
 
@@ -176,8 +189,18 @@ ALLOW_FAKE_ADAPTERS: "PAYMENT_ADAPTER,PAYOUT_ADAPTER,VIEW_COUNT_ADAPTER,INSTAGRA
 - 어댑터 키 열두 개 + `PUSH_ADAPTER`, `STORE_LINK_ADAPTER`는 `NODE_ENV=production`에서 값이 없으면 시작을 거부하므로 모두 적었다(`env.ts`의 `DEV_DEFAULT_ADAPTER_KEYS`는 운영이 아닐 때만 기본값을 채운다. `PUSH_ADAPTER`·`STORE_LINK_ADAPTER`는 개발에도 기본값이 없다).
 - real 구현이 없는 키 여덟 개의 근거: `api/src/core/integrations/integrations.module.ts`에서 `real`이 "아직 구현되지 않았어요"로 끝나는 곳(결제, 송금, 조회수, 인스타그램, SNS 지표, SNS 연결, 게시글 장소, SMS).
 - 장소 검색·푸시·운영자 알림을 `real`로 바꾸려면 해당 계정과 비밀값을 4장에 더하고 그 키를 `ALLOW_FAKE_ADAPTERS`에서 뺀다(`deploy.md` 2.3 표).
+- `TERMS_VERSION`·`PRIVACY_VERSION`: 서버는 동의 기록이 현재 버전과 정확히 같아야 동의로 본다. 개발 서버(비면 `dev-1`)와 값이 다르면 두 서버를 오가는 계정은 서로 다시 동의를 요구받는다. 심사 계정은 새 계정이라 영향이 없다. 개발과 맞출지는 소유자가 정한다.
 - 선택 값: `API_PUBLIC_BASE_URL`(Meta 데이터 삭제 콜백 주소의 앞부분)은 비어도 뜬다. 서비스 주소를 안 뒤에 채운다.
 - 이 파일을 `.env`처럼 커밋하지 않는다. 저장소 밖 `~/cora-staging/`에 둔다.
+
+### 인스타그램 실제 연결 (별도 작업 뒤에 바꿀 자리)
+
+심사에서는 인스타그램 연결이 실제로 동작해야 한다(소유자 결정 12/12). 지금은 실제 어댑터가 없어 위 견본처럼 `fake`다. **인스타그램 실제 연결은 별도 작업 뒤, 이 파일의 `SNS_CONNECT_ADAPTER`, `INSTAGRAM_ADAPTER`, `PLATFORM_METRICS_ADAPTER` 등을 `real`로 바꾼다.** 그때 할 일(별도 작업이 정한다. 아래는 자리만이다):
+
+- 바꾼 키를 `ALLOW_FAKE_ADAPTERS`에서 뺀다. `real`인 키는 허용 목록에 없어야 한다.
+- 켜 둘 플랫폼 `SNS_PLATFORMS_ENABLED`와, 비어 있지 않으면 필요한 `SNS_TOKEN_KEY`(새 키, `PAYOUT_ACCOUNT_KEY`와 다른 값), Meta 앱 키(`META_APP_ID` 등), `SNS_OAUTH_REDIRECT_BASE_URL`, `API_PUBLIC_BASE_URL`을 4장·5장에 더한다(키 이름은 `api/.env.example`).
+- 새 이미지를 6장으로 다시 빌드해 7장 명령(비밀 추가는 `--update-secrets`)으로 배포한다.
+- 어느 키가 어떤 값이 되는지는 그 작업의 문서를 따른다 **[확인 필요]**.
 
 ## 6. 이미지 빌드 (Cloud Build)
 
@@ -215,12 +238,12 @@ gcloud builds submit api \
   --timeout=20m
 ```
 
-- 시작할 때 `Creating temporary archive of N file(s) totalling X`가 나온다. **X가 수 MB(수십 MB 미만)인지 본다.** 수백 MB면 거르기가 안 된 것이니 Ctrl-C로 멈추고 `gcloudignore`를 고친다.
-- `--tag`는 소스에 Dockerfile이 있어야 하고(있다), `--region`은 Cloud Build 지역이다. `asia-northeast3`은 Cloud Build 지원 지역 목록에 있다. 빌드 안에서 `node:26-slim`(digest 고정)을 Docker Hub에서 받고 `yarn install`, `yarn build`를 한다(`api/Dockerfile`).
+- 시작할 때 `Creating temporary archive of N file(s) totalling X`가 나온다. **X가 수 MB(수십 MB 미만)인지 본다.** 수백 MB면 거르기가 안 된 것이니 Ctrl-C로 멈추고 `gcloudignore`를 고친다. `--ignore-file`이 경로를 무엇에 대한 상대 경로로 읽는지는 공식 문서에 없다(절대 경로로 적었다) **[확인 필요]**. **거르기가 안 된 채 올라갔다면 `api/.env`가 소스 임시 버킷(`gs://<프로젝트>_cloudbuild/source`)에 올라갔을 수 있다.** 그 압축 파일을 소유자가 콘솔에서 지우고, 개발 `api/.env`의 비밀(서비스 역할 키, DB 비밀번호)을 바꾸는 것을 고려한다 **[확인 필요: 버킷 이름은 `--gcs-source-staging-dir` 기본값에서 가져왔다]**.
+- `--tag`는 소스에 Dockerfile이 있어야 하고(있다), `--region`은 Cloud Build 지역이다. `asia-northeast3`은 Cloud Build 지원 지역 목록에 있다. **새 프로젝트에서 이 지역 빌드가 `FAILED_PRECONDITION: due to quota restrictions, Cloud Build cannot run builds in this region`으로 거절됐다는 사용자 보고가 있다**(공식 설명은 찾지 못했다). 그 오류가 나면 `--region="$REGION"` 줄만 빼고(global) 다시 실행한다. 이미지는 그대로 서울 Artifact Registry에 올라간다(`--tag`의 주소가 정한다). 빌드 안에서 `node:26-slim`(digest 고정)을 Docker Hub에서 받고 `yarn install`, `yarn build`를 한다(`api/Dockerfile`).
 - 끝나면 `STATUS: SUCCESS`가 나와야 한다. 실패하면 로그를 보고 고친다. 같은 실패가 2~3번 반복되면 멈추고 알린다.
 - 이미지 확인: `gcloud artifacts docker images list "$REGION-docker.pkg.dev/$PROJECT/$REPO"` **[확인 필요: 명령과 출력은 공식 문서로 읽지 않았다]**.
 - `scripts/check-image.sh`(비루트, 비밀 파일 없음 등 내용 확인)는 로컬 Docker가 필요해 여기서 돌리지 않는다. CI의 `image` 작업이 같은 확인을 한다.
-- 빌드 계정이 Artifact Registry에 올리지 못하면 2장 끝의 안내를 따른다.
+- 빌드가 권한 오류로 실패하면 2장의 "Cloud Build 빌드 계정 권한"을 따른다.
 
 ## 7. 서비스 만들기 (`gcloud run deploy`)
 
@@ -238,7 +261,7 @@ gcloud run deploy "$SERVICE" \
 ```
 
 - 플래그는 모두 `gcloud run deploy` 공식 문서로 확인했다. 두 가지는 이 명령이 **통째로 바꾼다**는 점에 주의한다: `--env-vars-file`은 기존 환경변수를 모두 지우고 파일 내용으로 채우고, `--set-secrets`는 기존 비밀 목록을 모두 바꾼다. 나중에 비밀 하나를 더할 때는 `--update-secrets`를 쓴다.
-- `--allow-unauthenticated`: 앱이 로그인 전에 `/config`를 읽는다. 조직 정책이 공개 접근을 막으면 거부될 수 있다 **[확인 필요: 교수님 조직의 정책]**. 그러면 소유자가 조직 관리자에게 묻는다.
+- `--allow-unauthenticated`: 앱이 로그인 전에 `/config`를 읽는다. 조직 정책(도메인 제한 공유)이 공개 접근을 막으면 거부될 수 있다 **[확인 필요: 교수님 조직의 정책]**. 그러면 소유자가 조직 관리자에게 묻고, 대안으로 호출자 IAM 검사를 끄는 공식 플래그 `--no-invoker-iam-check`를 `--allow-unauthenticated` 대신 쓸 수 있다(조직 정책이 이것도 막는지는 **[확인 필요]**).
 - `--timeout 3600`이 거절되면 `3540`으로 낮춘다(`deploy.md` 8장의 [확인 필요]).
 - 서버가 시작하지 못하면 배포가 "컨테이너가 시작되지 않았다"로 실패한다. 로그의 한국어 오류(예: `환경변수가 올바르지 않아요.` 다음 줄에 키 이름)를 보고 5장 파일이나 4장 비밀값을 고쳐 같은 명령을 다시 실행한다. 로그는 콘솔의 Cloud Run → 서비스 → 로그 탭에서 본다. 명령줄로는 `gcloud run services logs read "$SERVICE" --region "$REGION" --limit 50`을 쓸 수 있다 **[확인 필요: 이 명령이 GA인지]**.
 - 메모리를 정하지 않았다(기본값). 로그에 메모리 부족이 보이면 `--memory 1Gi`를 더한다 **[확인 필요: Prisma와 NestJS가 기본 메모리에서 도는지는 실행해 보지 못했다]**.
@@ -268,13 +291,13 @@ cd /Users/vincelee/Desktop/Cora-App/api
 yarn smoke --base "$URL"
 ```
 
-- `GET /me 200` 확인은 `SMOKE_SUPABASE_URL`, `SMOKE_SUPABASE_PUBLISHABLE_KEY`, `SMOKE_TEST_PHONE`(`+82100000XXXX`), `SMOKE_TEST_OTP`(6자리) 네 개를 모두 셸에 넣었을 때만 돈다(일부만 있으면 실패, 모두 없으면 "건너뜀"). 10장의 테스트 번호를 만든 뒤 한 번 돌려 본다. 이 확인의 Supabase 호출 모양은 아직 실제 Supabase로 시험하지 못했다 **[확인 필요]**(`deploy.md` 10장 6번).
+- `GET /me 200` 확인은 `SMOKE_SUPABASE_URL`, `SMOKE_SUPABASE_PUBLISHABLE_KEY`, `SMOKE_TEST_PHONE`(`+82100000XXXX`), `SMOKE_TEST_OTP`(6자리) 네 개를 모두 셸에 넣었을 때만 돈다(일부만 있으면 실패, 모두 없으면 "건너뜀"). 인증번호는 명령줄에 치지 않고(셸 기록에 남는다) 숨겨서 입력받는다: `read -rs SMOKE_TEST_OTP; export SMOKE_TEST_OTP`. 번호와 키도 같은 방법으로 넣고, 끝나면 `unset SMOKE_TEST_OTP SMOKE_TEST_PHONE SMOKE_SUPABASE_PUBLISHABLE_KEY SMOKE_SUPABASE_URL`. 10장의 테스트 번호를 만든 뒤 한 번 돌려 본다. 이 확인의 Supabase 호출 모양은 아직 실제 Supabase로 시험하지 못했다 **[확인 필요]**(`deploy.md` 10장 6번).
 - Redis 연결이 안 되면 서버가 시작하지 못하고 로그에 `Redis에 연결하지 못했어요`가 남는다.
 - 요청 IP: 보안 로그의 `ip`가 호스팅 프록시 주소가 아니라 요청한 기기의 공인 IP인지 한 번 본다. 프록시 주소로 보이면 `TRUST_PROXY_HOPS`를 고쳐 `gcloud run services update "$SERVICE" --region "$REGION" --update-env-vars TRUST_PROXY_HOPS=<값>`으로 다시 배포한다. Cloud Run이 `X-Forwarded-For`를 몇 개 붙이는지는 공식 문서로 확인하지 못했다 **[확인 필요]**(`deploy.md` 8장).
 
 ## 10. 로그인: Meta 검토자용 테스트 번호
 
-검토자는 문자를 받을 수 없으므로, Supabase의 **테스트 번호와 고정 인증번호**로 로그인하게 한다. 개발 Supabase 프로젝트에서 소유자가 대시보드로 설정한다(원격 설정).
+검토자는 문자를 받을 수 없으므로, Supabase의 **테스트 번호와 고정 인증번호**로 로그인하게 한다(소유자 결정 12/12, 앱은 `AUTH_ADAPTER=real`). 순서는 **개발 Supabase에서 휴대폰 로그인을 켠다 → 테스트 번호를 등록한다 → 로그인을 확인한다 → 심사가 끝나면 지운다.** Supabase 콘솔 설정은 **소유자가 직접** 한다(원격 설정, 에이전트는 하지 않는다).
 
 1. Authentication → Sign In / Providers → **Phone을 켠다.**
    - 개발 프로젝트는 지금 휴대폰 로그인이 꺼져 있고 이메일이 켜져 있다(`docs/launch/supabase-projects.md` 1장). 이메일은 그대로 둔다(개발 가짜 로그인과 시드 계정이 이메일 계정이다). 휴대폰만 더 켠다.
@@ -300,10 +323,23 @@ gcloud run services update "$SERVICE" --region "$REGION" \
 5. 로그인 확인: 9장 `yarn smoke`에 `SMOKE_*` 넷을 넣어 돌리고, 11장 APK로도 한 번 로그인해 본다.
 6. 이 번호로 로그인하면 **시드 데이터가 없는 새 사용자**가 생긴다. 시드 계정(010-0000-0001 등)은 이메일 계정이라 휴대폰 로그인과 이어지지 않는다. 검토자가 가게 데이터를 보게 하려면 역할을 고르고 직접 만들게 한다.
 7. 개발 프로젝트의 휴대폰을 켜면 `CHECK_EXPECT=dev yarn check:auth-settings`가 실패한다(개발 기대값이 휴대폰 꺼짐). 돌릴 때 `CHECK_EXPECT_PHONE=true`를 함께 준다(`docs/integrations/supabase-auth.md` 13.3).
+8. **심사가 끝나면 지운다**(소유자, 순서대로): (a) Test Phone Numbers and OTPs에서 번호를 지우거나 만료일을 지금으로 당긴다. (b) 휴대폰 로그인 제공자를 다시 끈다(개발 기대값으로 돌아간다). (c) 심사 번호로 만들어진 사용자(Authentication → Users)와 그 앱 데이터를 정리할지 정한다. (d) `CHECK_EXPECT=dev yarn check:auth-settings`가 `CHECK_EXPECT_PHONE` 없이 통과하는지 본다.
 
 ## 11. 앱 APK
 
 서명은 `docs/launch/android-release.md`의 1~3장(키 만들기, `key.properties`)을 먼저 마친 상태여야 한다.
+
+### 11.0 소유자 준비 항목 (앱 `CORA_ENV=prod`의 시작 조건)
+
+앱은 `CORA_ENV=prod`로 빌드한다(소유자 결정 12/12). 이때 앱은 아래가 모두 맞아야 시작한다(`assertProductionConfig`). 빌드 전에 소유자가 각각 무엇으로 채울지 정해 둔다. **아직 정해지지 않은 것은 정해질 때까지 빌드하지 않는다**(`launch-checklist.md` 10번: `LEGAL_URL`과 문의 메일은 "대기: 도메인·문서 주소 소유자 준비").
+
+| 시작 조건 | 채울 값 | 정할 사람 | 상태 |
+|---|---|---|---|
+| `API_BASE_URL`이 `https://` | 9장의 Cloud Run 기본 주소(`https://...run.app`). 첫 배포 뒤에 알 수 있다 | 자동(7·9장) | 배포 뒤 |
+| `SUPABASE_URL`이 `https://` | 개발 프로젝트 주소(5장과 같은 값) | 정해져 있음 | 준비됨 |
+| `SUPABASE_ANON_KEY`가 있음 | 개발 프로젝트의 공개 키 | 소유자(대시보드 또는 `app/config/dev.json`) | 소유자 준비 |
+| `LEGAL_URL`이 `https://` | 이용약관·처리방침을 한 페이지에 두고 `#terms`, `#privacy`로 가리키는 웹 문서의 주소. 어디에 올릴지(도메인, 호스팅)를 소유자가 정한다 | 소유자 | **미정** |
+| `OPERATOR_EMAIL`이 비지 않음 | 문의하기가 쓸 운영자 메일 주소. 서버 5장 `OPERATOR_EMAIL`과 같게 해도 된다 | 소유자 | **미정** |
 
 ### 11.1 설정 파일
 
@@ -330,17 +366,15 @@ cp app/config/staging.example.json app/config/staging.json
 - `AUTH_ADAPTER`는 `fake` 또는 `real`이다. 개발(`dev`)에서만 비워 두면 `fake`가 되고, 운영(`prod`)에서 비어 있으면 던진다. **운영(`prod`) 빌드에서 `fake`는 시작을 거부한다**(`assertAuthAdapterStartable`). `real`은 Supabase 휴대폰 인증번호 로그인이다.
 - `CORA_ENV=prod`일 때 시작 전에 검사한다(`assertProductionConfig`): `SUPABASE_URL`과 `API_BASE_URL`이 `https://`, `SUPABASE_ANON_KEY` 있음, `LEGAL_URL`이 `https://`, `OPERATOR_EMAIL` 있음. **하나라도 어긋나면 앱이 시작하지 않는다.** 그래서 스테이징 서버가 `https`(Cloud Run 기본 주소)이어야 하고, 약관 주소와 문의 메일을 미리 정해 두어야 한다.
 - `CORA_ENV=prod`는 컴파일 시점에 가짜 로그인, 모션 갤러리, 가짜 결제창, 가짜 인스타그램 연결 화면을 앱에서 뺀다(`kDevScreensCompiledIn`). Meta에 내는 APK에 개발용 화면이 없어야 해서 **`prod`를 권한다.** `prod`에서도 서버는 스테이징이므로 이름이 헷갈릴 수 있다. 앱의 `prod`는 "출시용 빌드 규칙"이고, 서버의 `DEPLOY_ENV=staging`과는 별개다.
-- 선택지:
-  - **A. `CORA_ENV=prod` + `AUTH_ADAPTER=real` (권장)**: 위 이유. 단 `LEGAL_URL`과 `OPERATOR_EMAIL`이 먼저 있어야 한다. 가짜 결제창이 없고 서버도 `/dev/fake-payments/*`를 닫아 두어서(운영 모드) **앱에서 결제를 끝낼 수 없다.**
-  - **B. `CORA_ENV=dev` + `AUTH_ADAPTER=real`**: `LEGAL_URL`·`OPERATOR_EMAIL`과 `https`를 요구하지 않는다. 대신 개발용 화면이 앱에 남고(로고 길게 누르면 모션 갤러리, 인스타그램 연결이 가짜 화면으로 간다), Sentry가 꺼지며, `http` 주소도 받아 준다. Meta 제출용으로는 권하지 않는다. 가짜 결제창은 서버에 그 경로가 없어 여기서도 결제가 안 된다.
-  - **C. `CORA_ENV=dev` + `AUTH_ADAPTER=fake`**: 개발 가짜 로그인(010-0000-XXXX와 000000, 시드 계정)으로 시드 데이터를 바로 보여 준다. 가짜 로그인이 앱에 들어 있는 APK를 외부에 내는 것이라 권하지 않는다. 10장의 테스트 번호가 필요 없다는 장점만 있다.
-- 결제와 인스타그램 연결은 어느 선택지에서도 서버가 가짜이므로 **심사 화면에서 실제로 동작하지 않는다.** Meta 심사에 인스타그램 연결 흐름을 보여야 하는지는 소유자가 정한다. `prod` 빌드에서 인스타그램 연결 단추가 서버의 가짜 연결 어댑터에서 어떤 응답을 받는지는 확인하지 못했다 **[확인 필요]**.
+- 결정: **`CORA_ENV=prod` + `AUTH_ADAPTER=real`**(소유자 12/12). 11.0의 조건이 모두 채워져야 한다. 가짜 결제창이 없고 서버도 `/dev/fake-payments/*`를 닫아 두어서(운영 모드) **앱에서 결제를 끝낼 수 없다.** 참고로 `dev`를 고르면 개발용 화면과 가짜 로그인이 앱에 남아 Meta 제출용으로 맞지 않는다.
+- 인스타그램 연결: `prod` 앱은 가짜 연결 화면이 아니라 서버를 부른다(`instagram_connect_page.dart`의 `vm.begin()`). 서버가 지금은 가짜 어댑터라 실제 연결이 되지 않는다. 심사에서 실제로 동작하게 하려면 **별도 작업으로 실제 어댑터를 만든 뒤 5장 끝의 자리에 따라 `SNS_CONNECT_ADAPTER`·`INSTAGRAM_ADAPTER` 등을 `real`로 바꾼다.** 그때까지 가짜 어댑터가 `prod` 앱에 어떤 응답을 주는지는 확인하지 못했다 **[확인 필요]**.
 
 ### 11.3 빌드와 서명 확인
 
 ```bash
-cd /Users/vincelee/Desktop/Cora-App/app
+cd /Users/vincelee/Desktop/Cora-App/app     # 이 명령은 app/에서 실행한다
 CORA_REQUIRE_RELEASE_KEY=true flutter build apk --release --dart-define-from-file=config/staging.json
+cd ..                                        # 아래 서명 확인은 저장소 루트에서 실행한다
 ```
 
 결과물은 `app/build/app/outputs/flutter-apk/app-release.apk`다. `key.properties`가 없으면 엄격 모드가 빌드를 멈춘다(`docs/launch/android-release.md` 5장). 이 빌드는 아직 한 번도 실행해 보지 않았다 **[확인 필요]**.
@@ -351,7 +385,7 @@ CORA_REQUIRE_RELEASE_KEY=true flutter build apk --release --dart-define-from-fil
 $ANDROID_HOME/build-tools/<버전>/apksigner verify --print-certs app/build/app/outputs/flutter-apk/app-release.apk
 ```
 
-(저장소 루트에서 실행하는 형태다. 업로드 키의 인증서가 보여야 한다.)
+(위 `cd ..`로 저장소 루트에 있어야 경로가 맞는다. 업로드 키의 인증서가 보여야 한다.)
 
 선택 확인: 운영 규칙으로 컴파일됐는지 `scripts/check-release-binary.sh`가 가짜 구현 이름을 찾는다. 이 스크립트는 난독화하지 않은 빌드에서만 의미가 있고 APK 안의 `libapp.so`에 쓸 수 있는지는 확인하지 못했다 **[확인 필요]**.
 
