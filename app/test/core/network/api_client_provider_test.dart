@@ -5,6 +5,7 @@ import 'package:cora/core/config/app_config_provider.dart';
 import 'package:cora/core/network/api_client_provider.dart';
 import 'package:cora/core/network/timeout_http_client.dart';
 import 'package:cora/core/network/api_error.dart';
+import 'package:cora/features/auth/domain/account_suspended_provider.dart';
 import 'package:cora/features/auth/domain/auth_session.dart';
 import 'package:cora/features/auth/domain/current_user_provider.dart';
 import 'package:cora/features/onboarding/domain/me_repository_provider.dart';
@@ -277,6 +278,58 @@ void main() {
       await pumpEventQueue();
 
       expect(fakeMe.fetchCalls, 1);
+    });
+  });
+
+  group('when the server answers 403 ACCOUNT_SUSPENDED', () {
+    test('marks the account as suspended without signing out', () async {
+      await loadMe();
+      container.listen(accountSuspendedProvider, (_, _) {});
+      expect(container.read(accountSuspendedProvider), isFalse);
+      fakeHttp
+        ..statusCode = 403
+        ..body = accountSuspendedBody;
+
+      await expectLater(users().getMe(), throwsA(isA<ApiException>()));
+
+      expect(container.read(accountSuspendedProvider), isTrue);
+      // 로그아웃은 사용자가 정지 안내 화면에서 직접 한다. 서버가 /me를 다시 읽게 하지도 않는다.
+      expect(auth.signOutCalls, 0);
+      expect(fakeMe.fetchCalls, 1);
+    });
+
+    test('still hands the caller the same error body', () async {
+      await loadMe();
+      fakeHttp
+        ..statusCode = 403
+        ..body = accountSuspendedBody;
+
+      Object? caught;
+      try {
+        await users().getMe();
+      } catch (e) {
+        caught = e;
+      }
+
+      expect(ApiError.from(caught!).isAccountSuspended, isTrue);
+    });
+
+    test('does not mark the account for another kind of 403', () async {
+      await loadMe();
+      container.listen(accountSuspendedProvider, (_, _) {});
+      fakeHttp
+        ..statusCode = 403
+        ..body = forbiddenBody;
+      await expectLater(users().getMe(), throwsA(isA<ApiException>()));
+      fakeHttp.body = consentRequiredBody;
+      await expectLater(users().getMe(), throwsA(isA<ApiException>()));
+      // 같은 이유 표지라도 403이 아니면 정지로 읽지 않는다.
+      fakeHttp
+        ..statusCode = 409
+        ..body = accountSuspendedBody;
+      await expectLater(users().getMe(), throwsA(isA<ApiException>()));
+
+      expect(container.read(accountSuspendedProvider), isFalse);
     });
   });
 

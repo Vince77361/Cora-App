@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import type { Namespace, Socket } from 'socket.io';
 import { FakeClock } from '../../../test/support/fake-clock';
 import { DeletedUserGate } from '../auth/deleted-user.gate';
+import { SuspendedUserGate } from '../auth/suspended-user.gate';
 import { TokenRejectedError, TokenVerifier } from '../auth/token-verifier';
 import { AppError } from '../common/errors/app-error';
 import { ConnectionLimiter } from './connection-limiter';
@@ -71,6 +72,17 @@ class StubDeletedUsers extends DeletedUserGate {
   }
 }
 
+// 이용 정지된 사용자 목록을 손으로 정하는 가짜.
+class StubSuspendedUsers extends SuspendedUserGate {
+  readonly suspended = new Set<string>();
+  constructor() {
+    super(null as never, null as never);
+  }
+  isSuspended(userId: string): Promise<boolean> {
+    return Promise.resolve(this.suspended.has(userId));
+  }
+}
+
 class StubLimiter extends ConnectionLimiter {
   allowed = true;
   constructor() {
@@ -90,6 +102,7 @@ describe('RealtimeGateway', () => {
   const clock = new FakeClock(T0);
   let limiter: StubLimiter;
   let deletedUsers: StubDeletedUsers;
+  let suspendedUsers: StubSuspendedUsers;
   let warn: jest.SpyInstance;
 
   beforeEach(() => {
@@ -97,6 +110,7 @@ describe('RealtimeGateway', () => {
     clock.set(T0);
     limiter = new StubLimiter();
     deletedUsers = new StubDeletedUsers();
+    suspendedUsers = new StubSuspendedUsers();
     warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
   });
   afterEach(() => {
@@ -105,7 +119,7 @@ describe('RealtimeGateway', () => {
   });
 
   const gatewayWith = (verifier: TokenVerifier) =>
-    new RealtimeGateway(verifier, deletedUsers, clock, limiter);
+    new RealtimeGateway(verifier, deletedUsers, clock, limiter, suspendedUsers);
   const okVerifier = (ttlMs = 60_000) =>
     new StubVerifier(() =>
       Promise.resolve({
@@ -188,6 +202,18 @@ describe('RealtimeGateway', () => {
     const lines = warn.mock.calls.map((call: unknown[]) => String(call[0]));
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain('"reason":"DELETED_USER"');
+    expect(lines[0]).toContain(USER);
+  });
+
+  it('disconnects the socket of a suspended user and logs only the reason and the user id', async () => {
+    suspendedUsers.suspended.add(USER);
+    const socket = new FakeSocket();
+    await connect(gatewayWith(okVerifier()), socket);
+    expect(socket.disconnected).toBe(true);
+    expect(socket.joined).toEqual([]);
+    const lines = warn.mock.calls.map((call: unknown[]) => String(call[0]));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('"reason":"ACCOUNT_SUSPENDED"');
     expect(lines[0]).toContain(USER);
   });
 

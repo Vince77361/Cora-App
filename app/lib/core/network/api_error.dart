@@ -46,6 +46,9 @@ abstract final class ApiErrorReason {
 
   /// 현재 버전의 약관에 동의하지 않아 서버가 막은 403(`api/src/accounts/consents/consent.guard.ts`).
   static const consentRequired = 'CONSENT_REQUIRED';
+
+  /// 운영자가 이용을 정지한 계정이라 서버가 막은 403(`api/src/core/auth/auth.guard.ts`).
+  static const accountSuspended = 'ACCOUNT_SUSPENDED';
 }
 
 /// 서버 오류 응답(또는 연결 실패)을 화면이 분기하기 쉬운 값으로 푼 것.
@@ -125,6 +128,13 @@ class ApiError {
   /// 이번 주 입찰 예산을 아직 정하지 않았다(409).
   bool get isBudgetMissing =>
       isConflict && reason == ApiErrorReason.budgetMissing;
+
+  /// 운영자가 이용을 정지한 계정이다(403 `FORBIDDEN`, `details.reason`). 로그아웃과 회원 탈퇴 말고는 모든 요청이 이 응답을 받는다.
+  /// [isConsentRequired]처럼 상태와 코드와 이유를 모두 본다.
+  bool get isAccountSuspended =>
+      status == 403 &&
+      code == ApiErrorCode.forbidden &&
+      reason == ApiErrorReason.accountSuspended;
 
   /// 수락하려는 판본이 최신이 아니다(409). 최신 번호는 [latestVersion]에 있다.
   bool get isStaleVersion => code == ApiErrorCode.staleVersion;

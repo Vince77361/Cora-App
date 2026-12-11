@@ -7,6 +7,7 @@ import {
 } from '@nestjs/websockets';
 import type { Namespace, Socket } from 'socket.io';
 import { DeletedUserGate } from '../auth/deleted-user.gate';
+import { SuspendedUserGate } from '../auth/suspended-user.gate';
 import { TokenRejectedError, TokenVerifier } from '../auth/token-verifier';
 import { Clock } from '../common/clock';
 import { AppError } from '../common/errors/app-error';
@@ -24,7 +25,12 @@ interface SocketAuth {
 }
 
 type FailReason =
-  'MISSING' | 'EXPIRED' | 'INVALID' | 'ANONYMOUS' | 'DELETED_USER';
+  | 'MISSING'
+  | 'EXPIRED'
+  | 'INVALID'
+  | 'ANONYMOUS'
+  | 'DELETED_USER'
+  | 'ACCOUNT_SUSPENDED';
 
 // setTimeout이 받는 가장 긴 시간(약 24.8일). 넘으면 바로 실행되어 버린다.
 const MAX_TIMER_MS = 2_147_483_647;
@@ -56,6 +62,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     private readonly deletedUsers: DeletedUserGate,
     private readonly clock: Clock,
     private readonly limiter: ConnectionLimiter,
+    private readonly suspendedUsers: SuspendedUserGate,
   ) {}
 
   // 순서: IP별 연결 시도 제한 → 인증(방 넣기). 방에 넣는 일을 연결이 확정되기 전(미들웨어)에 끝낸다:
@@ -123,6 +130,11 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
       // 탈퇴한 사용자는 토큰이 살아 있어도 소켓을 붙일 수 없다(HTTP의 AuthGuard와 같다).
       if (await this.deletedUsers.isDeleted(verified.userId)) {
         this.reject(auth, 'DELETED_USER', verified.userId);
+        return;
+      }
+      // 이용이 정지된 사용자도 새로 붙지 못한다. 이미 붙어 있던 연결은 토큰이 만료되는 시각까지 남는다(밀어 주기만 하는 연결이다).
+      if (await this.suspendedUsers.isSuspended(verified.userId)) {
+        this.reject(auth, 'ACCOUNT_SUSPENDED', verified.userId);
         return;
       }
       auth.userId = verified.userId;

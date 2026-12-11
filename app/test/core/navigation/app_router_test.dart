@@ -6,6 +6,8 @@ import 'package:cora/core/navigation/cora_transitions.dart';
 import 'package:cora/core/navigation/role_entry.dart';
 import 'package:cora/core/ui/cora_coming_soon_page.dart';
 import 'package:cora/features/account_deletion/presentation/pages/account_deletion_page.dart';
+import 'package:cora/features/auth/domain/auth_session.dart';
+import 'package:cora/features/auth/presentation/pages/account_suspended_page.dart';
 import 'package:cora/features/settings/presentation/pages/settings_page.dart';
 import 'package:cora/features/store_onboarding/presentation/pages/store_links_page.dart';
 import 'package:cora/features/store_onboarding/presentation/pages/store_naver_search_page.dart';
@@ -1013,6 +1015,128 @@ void main() {
       expect(paths, isNot(contains('/store/drafts')));
     });
   });
+  group('account suspended', () {
+    testWidgets(
+      'sends a running app to the suspension screen when the API answers 403 ACCOUNT_SUSPENDED',
+      (tester) async {
+        final fakeHttp = FakeHttpClient();
+        await pumpCoraApp(
+          tester,
+          auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
+          me: FakeMeRepository(role: UserRole.store),
+          overrides: [httpClientProvider.overrideWithValue(fakeHttp)],
+        );
+        expect(currentPath(tester), isNot(AppRoutes.accountSuspended));
+
+        // 켜 둔 사이 운영자가 이용을 정지했다.
+        fakeHttp
+          ..statusCode = 403
+          ..body = accountSuspendedBody;
+        await expectLater(
+          UsersApi(containerOf(tester).read(apiClientProvider)).getMe(),
+          throwsA(isA<ApiException>().having((e) => e.code, 'code', 403)),
+        );
+        await tester.pumpAndSettle();
+
+        expect(currentPath(tester), AppRoutes.accountSuspended);
+        expect(find.byType(AccountSuspendedPage), findsOneWidget);
+        expect(find.text(AccountSuspendedPage.title), findsOneWidget);
+        expect(find.text(AccountSuspendedPage.description), findsOneWidget);
+        expect(find.text(AccountSuspendedPage.signOutLabel), findsOneWidget);
+      },
+    );
+
+    testWidgets('keeps a suspended user on the suspension screen', (
+      tester,
+    ) async {
+      final fakeHttp = FakeHttpClient();
+      await pumpCoraApp(
+        tester,
+        auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
+        me: FakeMeRepository(role: UserRole.store),
+        overrides: [httpClientProvider.overrideWithValue(fakeHttp)],
+      );
+      fakeHttp
+        ..statusCode = 403
+        ..body = accountSuspendedBody;
+      await expectLater(
+        UsersApi(containerOf(tester).read(apiClientProvider)).getMe(),
+        throwsA(isA<ApiException>()),
+      );
+      await tester.pumpAndSettle();
+
+      for (final path in [
+        AppRoutes.store,
+        AppRoutes.creator,
+        AppRoutes.settings,
+        AppRoutes.role,
+        AppRoutes.consent,
+        AppRoutes.accountDeletion,
+      ]) {
+        routerOf(tester).go(path);
+        await tester.pumpAndSettle();
+        expect(currentPath(tester), AppRoutes.accountSuspended, reason: path);
+      }
+    });
+
+    testWidgets(
+      'signs out from the suspension screen and lets another account in',
+      (tester) async {
+        final fakeHttp = FakeHttpClient();
+        final auth = FakeAuthRepository(
+          session: FakeAuthRepository.signedInSession,
+        );
+        await pumpCoraApp(
+          tester,
+          auth: auth,
+          me: FakeMeRepository(role: UserRole.store),
+          overrides: [httpClientProvider.overrideWithValue(fakeHttp)],
+        );
+        fakeHttp
+          ..statusCode = 403
+          ..body = accountSuspendedBody;
+        await expectLater(
+          UsersApi(containerOf(tester).read(apiClientProvider)).getMe(),
+          throwsA(isA<ApiException>()),
+        );
+        await tester.pumpAndSettle();
+        expect(currentPath(tester), AppRoutes.accountSuspended);
+
+        await tester.tap(find.text(AccountSuspendedPage.signOutLabel));
+        await tester.pumpAndSettle();
+
+        expect(auth.signOutCalls, 1);
+        expect(currentPath(tester), AppRoutes.login);
+        expect(find.byType(LoginPage), findsOneWidget);
+
+        // 정지는 계정에 붙은 것이라 다른 계정으로 들어오면 안내 화면에 갇히지 않는다.
+        fakeHttp.statusCode = 200;
+        auth.setSession(
+          const AuthSession(userId: 'user-2', accessToken: 'token-2'),
+        );
+        await tester.pumpAndSettle();
+        expect(currentPath(tester), isNot(AppRoutes.accountSuspended));
+        expect(currentPath(tester), isNot(AppRoutes.login));
+      },
+    );
+
+    testWidgets(
+      'never opens the suspension screen for a user who is not suspended',
+      (tester) async {
+        await pumpCoraApp(
+          tester,
+          auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
+          me: FakeMeRepository(role: UserRole.store),
+        );
+
+        routerOf(tester).go(AppRoutes.accountSuspended);
+        await tester.pumpAndSettle();
+
+        expect(currentPath(tester), isNot(AppRoutes.accountSuspended));
+      },
+    );
+  });
+
   group('consent', () {
     testWidgets(
       'sends a user who has not consented to /consent before role selection',

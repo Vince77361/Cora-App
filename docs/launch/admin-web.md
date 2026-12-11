@@ -61,6 +61,7 @@
 | `halt`, `resume`, `resolve-report`(신고 "처리 완료") | | O | O |
 | `unhide-content`, `delete-content`, `resolve-content-reports`(대표 게시물 신고) | | O | O |
 | `clear-creator-text` | | O | O |
+| `suspend-user`, `unsuspend-user`(사용자 이용 정지·해제) | | O | O |
 | 대화 보기, 운영팀 메시지 | | O | O |
 | `retry-payout`, `retry-refund` | | O | O |
 | 돈 명령 7개(`force-refund`, `force-payout`, `refund-payment`, `resume-settlement`, `confirm-evidence`, `resolve-dispute`, `resolve-delivery`) | | | O |
@@ -88,6 +89,8 @@
 | `delete-content` | 대표 게시물을 지우고 그 크리에이터의 남은 게시물 순서를 1번부터 다시 매기며, 사진·첫 화면 그림·영상 파일을 지우고(실패해도 게시물은 지워진 채) 열린 신고를 모두 처리 완료로 표시한다. 감사 기록(ops_audit_logs)에 대상 게시물과 처리한 신고 수가 남는다. |
 | `resolve-content-reports` | 대표 게시물의 열린 신고만 처리 완료로 표시한다(게시물을 숨기거나 지우거나 숨김을 풀지 않는다). 감사 기록(ops_audit_logs)에 대상 게시물과 처리한 신고 수가 남는다. |
 | `clear-creator-text` | 크리에이터가 프로필에 쓴 소개(bio) 또는 네이버 블로그 아이디(blog)를 지운다(신고로 확인한 연락처·남의 블로그 등). 다른 칸은 건드리지 않고, 감사 기록(ops_audit_logs)에 누구의 어느 칸을 지웠는지만 남긴다(지운 글은 남기지 않는다). |
+| `suspend-user` | 사용자의 이용을 정지한다. 정지된 사용자는 앱의 모든 요청과 실시간 연결이 막히고(로그아웃과 회원 탈퇴만 된다), 새 사람에게 가게·크리에이터 카드로 보이지 않는다. 진행 중인 협업과 보관 중인 돈, 정산·지급·환급 작업은 그대로 간다(멈추려면 halt를 따로 쓴다). 이미 정지돼 있으면 아무것도 바꾸지 않는다. 정지 사유는 --reason으로 감사 기록(ops_audit_logs)에만 남고 사용자에게는 보이지 않는다. |
+| `unsuspend-user` | 사용자의 이용 정지를 푼다(최대 5초 안에 다시 쓸 수 있다). 정지돼 있지 않으면 아무것도 바꾸지 않는다. 감사 기록(ops_audit_logs)에 남는다. |
 | `show-conversation` | 신고를 확인하려고 대화방의 최근 메시지를 출력한다(기본 50개, 최대 200개). 대화를 읽은 사실이 감사 기록(ops_audit_logs)에 남는다. |
 | `post-note` | 열린(OPEN) 대화방에 "Cora 운영팀: …" 안내 줄을 남기고 두 사람 모두에게 푸시한다(방별 알림 끄기와 상관없이). 글은 앞뒤 공백을 지운 뒤 1~500자, 제어 문자는 쓸 수 없다. 감사 기록에는 대화방 id와 글자 수만 남는다(글은 메시지에만 있다). |
 | `retry-payout` | FAILED·지급일이 지난 PENDING 지급을 같은 중복 방지 키로 다시 보낸다. |
@@ -96,6 +99,7 @@
 - `resolve-report`는 협업 상세가 아니라 "신고" 화면의 "처리 완료" 버튼으로 실행한다.
 - `show-conversation`과 `post-note`는 버튼이 아니라 "대화 보기" 화면으로 쓴다(1.9).
 - `clear-creator-text`는 웹에 버튼이 없다. 협업이 아니라 크리에이터의 사용자 id를 받는 명령인데, 웹에는 그 id 전체가 보이지 않기 때문이다. 필요하면 소유자에게 명령줄 실행을 부탁한다.
+- `suspend-user`·`unsuspend-user`도 웹에 버튼이 없다(`clear-creator-text`와 같은 까닭: 사용자 id 전체가 웹에 보이지 않는다). 명령줄에서 `yarn ops suspend-user --user <사용자 id> --operator <이름> --reason <사유>`로 실행하고, 감사 기록은 웹의 감사 기록 화면에서 본다.
 - `retry-payout`·`retry-refund`에 넣을 지급 id·환급 id는 "상태(show)"에 나온다.
 
 **돈 명령** (관리자만, 화면의 "돈 명령" 묶음. 1.8의 확인 단계를 거친다)

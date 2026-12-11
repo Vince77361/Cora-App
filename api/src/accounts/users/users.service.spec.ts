@@ -27,6 +27,7 @@ class FakeUsersRepository extends UsersRepository {
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
+      suspendedAt: null,
     };
     this.rows.set(id, user);
     return Promise.resolve(user);

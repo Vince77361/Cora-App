@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/domain/auth_session.dart';
+import '../../features/auth/domain/account_suspended_provider.dart';
+import '../../features/auth/presentation/pages/account_suspended_page.dart';
 import '../../features/consent/presentation/pages/consent_page.dart';
 import '../../features/server_config/presentation/pages/update_required_page.dart';
 import '../../features/server_config/presentation/viewmodels/server_config_recovery.dart';
@@ -106,6 +108,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final refresh = _RouterRefresh();
   ref.listen(authViewModelProvider, (_, _) => refresh.notify());
   ref.listen(meViewModelProvider, (_, _) => refresh.notify());
+  // 서버가 이용 정지를 알려 오면(403 ACCOUNT_SUSPENDED) 정지 안내 화면으로 보낸다.
+  ref.listen(accountSuspendedProvider, (_, _) => refresh.notify());
   // 서버가 지원하는 최소 앱 버전을 알면 알림이 온다. 이 listen이 앱을 켠 직후 서버 설정 읽기를 시작시키기도 한다.
   ref.listen(updateRequirementProvider, (_, _) => refresh.notify());
   // 시작 화면이 설정을 기다리는 동안과 그 기다림이 끝나는 순간에도 리다이렉트를 다시 돌린다.
@@ -126,6 +130,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ref.read(authViewModelProvider),
       ref.read(meViewModelProvider),
       state.uri,
+      suspended: ref.read(accountSuspendedProvider),
       devScreens: devScreens,
       updateRequired: ref.read(updateRequirementProvider) != null,
       configPending: ref.read(startupConfigPendingProvider),
@@ -187,6 +192,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.consent,
         pageBuilder: (context, state) =>
             CoraTransitions.fade(const ConsentPage(), key: state.pageKey),
+      ),
+      GoRoute(
+        path: AppRoutes.accountSuspended,
+        pageBuilder: (context, state) => CoraTransitions.fade(
+          const AccountSuspendedPage(),
+          key: state.pageKey,
+        ),
       ),
       GoRoute(
         path: AppRoutes.updateRequired,
@@ -754,6 +766,9 @@ class _RouterRefresh extends ChangeNotifier {
 ///   설정이 아직 오지 않았으면 시작 화면에서 최대 3초 기다린다(`startupConfigPendingProvider`). 지나면 설정 없이 지나가고,
 ///   설정을 못 읽어도 다시 읽는다(`serverConfigRecoveryProvider`).
 ///   반대로 낮지 않은데 이 경로에 있으면(설정이 바뀌었거나 읽는 중 잘못 열렸을 때) 첫 화면으로 보내 아래 규칙대로 가게 한다.
+/// - 로그인했는데 서버가 이용 정지(403 `ACCOUNT_SUSPENDED`)를 알려 왔으면 `/account-suspended`에만 머문다(동의·역할·홈보다 먼저).
+///   정지된 계정은 서버가 모든 요청을 막으므로 내 정보를 불러오지 못해 역할 화면의 오류로 가는 것도 이 규칙이 먼저 막는다.
+///   반대로 정지가 아닌데 이 경로에 있으면(로그아웃·다른 계정) 첫 화면으로 보내 아래 규칙대로 가게 한다.
 /// - 첫 세션 값을 받기 전(앱을 켠 직후 한 프레임)에는 빈 첫 화면에 머문다. 여기서 로그인
 ///   화면을 먼저 띄우면 저장된 세션이 있는 사람에게 로그인 화면이 깜빡인다.
 /// - 세션이 없으면 로그인(`/login`, `/login/verify`) 말고는 어디서든 `/login`.
@@ -775,6 +790,7 @@ Future<String?> _redirect(
   AsyncValue<AuthSession?> auth,
   AsyncValue<Me?> me,
   Uri uri, {
+  required bool suspended,
   required bool devScreens,
   required bool updateRequired,
   required bool configPending,
@@ -795,6 +811,13 @@ Future<String?> _redirect(
   final onLoginScreen =
       path == AppRoutes.login || path == AppRoutes.loginVerify;
   if (!signedIn) return onLoginScreen ? null : AppRoutes.login;
+
+  if (suspended) {
+    return path == AppRoutes.accountSuspended
+        ? null
+        : AppRoutes.accountSuspended;
+  }
+  if (path == AppRoutes.accountSuspended) return AppRoutes.splash;
 
   // 불러오는 중에는 이전 값(옛 사용자나 이전 오류)이 남아 있을 수 있어서 isLoading을 먼저 본다.
   if (me.isLoading) return path == AppRoutes.splash ? null : AppRoutes.splash;

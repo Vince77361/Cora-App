@@ -24,7 +24,15 @@ const DELIVERY_BUTTONS = [
 // - resolve-report: 신고 목록(W6)의 "처리 완료"가 연다. 협업 상세의 대상이 아니다.
 // - clear-creator-text: 협업과 무관하고(크리에이터 사용자 id를 받는다) 그 id 전체가 웹 어디에도 보이지 않아 쓸 길이 없다
 //   (Ruling A13). 서버 역할 표·명령 경로는 그대로라 CLI에서는 쓴다.
-const NOT_GENERAL = new Set([RESOLVE_DELIVERY, 'resolve-report', 'clear-creator-text']);
+// - suspend-user·unsuspend-user: clear-creator-text와 같은 까닭(사용자 id 전체가 웹에 보이지 않는다). 협업 상세마다
+//   "사용자 id를 직접 적는 버튼"이 그려지면 잘못 누르기 쉬워 CLI로만 쓴다(P2-7).
+const NOT_GENERAL = new Set([
+  RESOLVE_DELIVERY,
+  'resolve-report',
+  'clear-creator-text',
+  'suspend-user',
+  'unsuspend-user',
+]);
 
 // 설계 3.8 [제안] 문구 그대로.
 export const MONEY_DIALOG = {

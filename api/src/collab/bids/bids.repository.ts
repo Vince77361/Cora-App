@@ -254,6 +254,7 @@ export class BidsRepository {
       WHERE cp.deleted_at IS NULL
         AND u.role = 'CREATOR'
         AND u.deleted_at IS NULL
+        AND u.suspended_at IS NULL
         AND cp.user_id <> ${ownerId}::uuid
         ${onlyCreator}
         ${noOpenOffer}

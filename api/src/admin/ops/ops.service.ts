@@ -13,6 +13,7 @@ import {
 import { canTransition } from '../../collab/collaborations/collaboration-stage';
 import { CollaborationsRepository } from '../../collab/collaborations/collaborations.repository';
 import { AccountDeletionService } from '../../accounts/account-deletion/account-deletion.service';
+import { UsersService } from '../../accounts/users/users.service';
 import { FeaturedPostsService } from '../../accounts/creators/featured-posts.service';
 import { Clock } from '../../core/common/clock';
 import { hasUnsafeControlChars } from '../../core/common/text-validation';
@@ -126,6 +127,7 @@ export class OpsService {
     private readonly placeLinks: PlaceLinksService,
     private readonly featuredPosts: FeaturedPostsService,
     private readonly accountDeletion: AccountDeletionService,
+    private readonly users: UsersService,
   ) {}
 
   // 돈을 보관 중인 협업을 멈춘다. 등록된 정산·집계·제출 기한 작업을 취소한다.
@@ -1164,6 +1166,79 @@ export class OpsService {
         hadValue
           ? `크리에이터의 ${label}을(를) 지웠어요. (사용자: ${userId})`
           : `크리에이터의 ${label}이(가) 이미 비어 있어요. (사용자: ${userId})`,
+      ],
+      warnings: [],
+    };
+  }
+
+  // 사용자의 이용을 정지한다(공통 모델 19장). 사용자 행의 표시 하나만 바꾸고 협업·돈·작업 큐는 건드리지 않으므로 협업을 잠그지 않는다.
+  // 이미 정지돼 있으면 시각을 바꾸지 않고 같은 성공으로 답한다(멱등). 어느 쪽이든 감사 기록을 남긴다: 누가 언제 다시 시도했는지도 기록이다.
+  // 사유(--reason)는 감사 기록에만 있고 사용자에게 보이지 않는다.
+  async suspendUser(userId: string, actor: OpsActor): Promise<OpsResult> {
+    this.assertActor(actor);
+    this.assertUuid(userId, '사용자');
+    const outcome = await this.repository.transaction(async (tx) => {
+      const result = await this.users.suspend(userId, this.clock.now(), tx);
+      if (result === 'NOT_FOUND') {
+        throw new OpsError(
+          '사용자를 찾을 수 없어요. 탈퇴한 사용자는 정지할 수 없어요.',
+        );
+      }
+      await this.repository.writeAudit(
+        {
+          command: 'suspend-user',
+          collaborationId: null,
+          operator: actor.operator.trim(),
+          operatorId: actor.operatorId ?? null,
+          reason: actor.reason.trim(),
+          detail: { userId, changed: result === 'SUSPENDED' },
+          createdAt: this.clock.now(),
+        },
+        tx,
+      );
+      return result;
+    });
+    return {
+      lines: [
+        outcome === 'SUSPENDED'
+          ? `이용을 정지했어요. (사용자: ${userId}) 최대 5초 안에 요청이 막혀요.`
+          : `이미 이용이 정지돼 있어요. 바꾼 것이 없어요. (사용자: ${userId})`,
+        '진행 중인 협업과 보관 중인 돈, 정산·지급·환급은 그대로 가요. 멈추려면 halt를 따로 쓰세요.',
+      ],
+      warnings: [],
+    };
+  }
+
+  // 이용 정지를 푼다. 정지돼 있지 않으면 아무것도 바꾸지 않고(멱등) 감사 기록만 남긴다.
+  async unsuspendUser(userId: string, actor: OpsActor): Promise<OpsResult> {
+    this.assertActor(actor);
+    this.assertUuid(userId, '사용자');
+    const outcome = await this.repository.transaction(async (tx) => {
+      const result = await this.users.unsuspend(userId, tx);
+      if (result === 'NOT_FOUND') {
+        throw new OpsError(
+          '사용자를 찾을 수 없어요. 탈퇴한 사용자는 정지를 풀 수 없어요.',
+        );
+      }
+      await this.repository.writeAudit(
+        {
+          command: 'unsuspend-user',
+          collaborationId: null,
+          operator: actor.operator.trim(),
+          operatorId: actor.operatorId ?? null,
+          reason: actor.reason.trim(),
+          detail: { userId, changed: result === 'RESUMED' },
+          createdAt: this.clock.now(),
+        },
+        tx,
+      );
+      return result;
+    });
+    return {
+      lines: [
+        outcome === 'RESUMED'
+          ? `이용 정지를 풀었어요. (사용자: ${userId}) 최대 5초 안에 다시 쓸 수 있어요.`
+          : `정지돼 있지 않아요. 바꾼 것이 없어요. (사용자: ${userId})`,
       ],
       warnings: [],
     };

@@ -17,6 +17,9 @@ const OPERATOR_COMMANDS = [
   'resolve-content-reports',
   // (나) 묶음 Ruling 17. 돈을 움직이지 않는다.
   'clear-creator-text',
+  // 사용자 이용 정지와 해제(공통 모델 19장). 돈을 움직이지 않고 되돌릴 수 있어 halt·resume과 같은 역할이다.
+  'suspend-user',
+  'unsuspend-user',
   'show-conversation',
   'post-note',
   // 같은 중복 방지 키로 다시 보내기만 한다(금액을 정하지 않는다).

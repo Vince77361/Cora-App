@@ -97,7 +97,12 @@ export class CreatorsRepository {
     userId: string,
   ): Promise<CreatorProfileRow | null> {
     const row = await this.prisma.creatorProfile.findFirst({
-      where: { userId, deletedAt: null, user: { deletedAt: null } },
+      // 이용이 정지된 크리에이터도 새 오퍼·입찰·하트를 받을 수 없다(받아도 답할 수 없다). 이미 있는 행은 getSummary 쪽이라 그대로 읽힌다.
+      where: {
+        userId,
+        deletedAt: null,
+        user: { deletedAt: null, suspendedAt: null },
+      },
       include: PROFILE_INCLUDE,
     });
     return row ? withInstagram(row) : null;
@@ -121,7 +126,8 @@ export class CreatorsRepository {
       where: {
         deletedAt: null,
         ...(ids ? { userId: { in: ids } } : {}),
-        user: { role: 'CREATOR', deletedAt: null },
+        // 이용이 정지된 사람은 카드(추천·둘러보기)에 나오지 않는다(브랜드 탐색 설계 "둘러보기").
+        user: { role: 'CREATOR', deletedAt: null, suspendedAt: null },
       },
       include: { user: { select: { createdAt: true } } },
       orderBy: [{ user: { createdAt: 'desc' } }, { userId: 'asc' }],

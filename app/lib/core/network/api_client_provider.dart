@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../../features/auth/domain/auth_repository.dart';
+import '../../features/auth/domain/account_suspended_provider.dart';
 import '../../features/auth/domain/auth_repository_provider.dart';
 import '../../features/onboarding/presentation/viewmodels/me_view_model.dart';
 import '../config/app_config_provider.dart';
@@ -28,6 +29,8 @@ final httpClientProvider = Provider<http.Client>((ref) {
 ///   화면으로 보낸다.
 /// - 서버가 403 CONSENT_REQUIRED로 답하면(앱을 켠 채로 약관 버전이 올랐다) 내 정보를 다시 읽는다.
 ///   라우터가 `consentRequired`를 보고 동의 화면으로 보낸다.
+/// - 서버가 403 ACCOUNT_SUSPENDED로 답하면(운영자가 이용을 정지했다) 정지 표시를 켠다.
+///   라우터가 정지 안내 화면으로 보낸다(로그아웃 말고는 할 수 있는 것이 없다).
 final apiClientProvider = Provider<ApiClient>((ref) {
   final config = ref.watch(appConfigProvider);
   final auth = ref.watch(authRepositoryProvider);
@@ -46,6 +49,10 @@ final apiClientProvider = Provider<ApiClient>((ref) {
         unawaited(
           ref.read(meViewModelProvider.notifier).reloadAfterConsentRequired(),
         );
+      },
+      onAccountSuspended: () {
+        if (!ref.mounted) return;
+        ref.read(accountSuspendedProvider.notifier).markSuspended();
       },
     );
 });
@@ -76,17 +83,19 @@ class _SessionBearerAuth implements Authentication {
 }
 
 /// 응답을 보고 세션을 지키는 HTTP 클라이언트 감싸개: 401이면 로그아웃하고, 403 CONSENT_REQUIRED면
-/// [onConsentRequired]를 부른다.
+/// [onConsentRequired]를, 403 ACCOUNT_SUSPENDED면 [onAccountSuspended]를 부른다.
 class _SessionGuardClient extends http.BaseClient {
   _SessionGuardClient(
     this._inner,
     this._auth, {
     required this.onConsentRequired,
+    required this.onAccountSuspended,
   });
 
   final http.Client _inner;
   final AuthRepository _auth;
   final void Function() onConsentRequired;
+  final void Function() onAccountSuspended;
 
   /// 진행 중인 로그아웃. 동시에 온 401이 로그아웃을 여러 번 부르지 않게 한다.
   Future<void>? _signingOut;
@@ -100,20 +109,23 @@ class _SessionGuardClient extends http.BaseClient {
       // 다루는 동안 세션은 이미 정리되어 있고, 느린 네트워크가 오류 표시를 붙잡지도 않는다.
       _signOutIfCurrent(request.headers['Authorization']);
     }
-    if (response.statusCode == 403) return _checkConsentRequired(response);
+    if (response.statusCode == 403) return _inspectForbidden(response);
     return response;
   }
 
-  /// 403의 본문이 약관 동의 요구인지 본다. 본문은 한 번만 읽히는 스트림이라 읽은 뒤 같은 내용으로
+  /// 403의 본문이 약관 동의 요구나 이용 정지인지 본다. 본문은 한 번만 읽히는 스트림이라 읽은 뒤 같은 내용으로
   /// 다시 감싸 호출한 쪽(생성된 클라이언트의 오류 처리)이 그대로 받게 한다. 403 본문은 작다.
   /// 중복 호출은 내 정보 쪽이 막는다(진행 중인 읽기가 있으면 합친다).
-  Future<http.StreamedResponse> _checkConsentRequired(
+  Future<http.StreamedResponse> _inspectForbidden(
     http.StreamedResponse response,
   ) async {
     final bytes = await response.stream.toBytes();
     final body = utf8.decode(bytes, allowMalformed: true);
-    if (ApiError.fromResponse(response.statusCode, body).isConsentRequired) {
+    final error = ApiError.fromResponse(response.statusCode, body);
+    if (error.isConsentRequired) {
       onConsentRequired();
+    } else if (error.isAccountSuspended) {
+      onAccountSuspended();
     }
     return http.StreamedResponse(
       Stream.value(bytes),

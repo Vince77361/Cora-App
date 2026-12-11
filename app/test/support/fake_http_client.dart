@@ -11,6 +11,10 @@ const unauthenticatedBody =
 const consentRequiredBody =
     '{"error":{"code":"FORBIDDEN","message":"약관에 동의해 주세요.","details":{"reason":"CONSENT_REQUIRED"}}}';
 
+/// 서버 AuthGuard가 이용이 정지된 사용자에게 보내는 403 본문(`api/src/core/auth/auth.guard.ts`).
+const accountSuspendedBody =
+    '{"error":{"code":"FORBIDDEN","message":"이용이 정지된 계정이에요.","details":{"reason":"ACCOUNT_SUSPENDED"}}}';
+
 /// 약관과 상관없는 403 본문(권한이 없는 요청).
 const forbiddenBody =
     '{"error":{"code":"FORBIDDEN","message":"권한이 없어요.","details":null}}';

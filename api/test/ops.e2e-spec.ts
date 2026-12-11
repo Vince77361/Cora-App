@@ -8,6 +8,9 @@ import {
 } from '@prisma/client';
 import request from 'supertest';
 import { scheduleSubmissionDeadlineJobs } from '../src/collab/collaborations/collaboration-jobs';
+import { CreatorsRepository } from '../src/accounts/creators/creators.repository';
+import { StoresRepository } from '../src/accounts/stores/stores.repository';
+import { SuspendedUserGate } from '../src/core/auth/suspended-user.gate';
 import { Clock } from '../src/core/common/clock';
 import { FakePaymentAdapter } from '../src/core/integrations/payment/fake-payment.adapter';
 import { PaymentPort } from '../src/core/integrations/payment/payment.port';
@@ -2365,6 +2368,149 @@ describe('ops commands', () => {
         naverBlogId: 'moca_blog',
       });
       expect(await audits()).toHaveLength(0);
+    });
+  });
+
+  describe('suspend-user and unsuspend-user', () => {
+    const me = () => request(httpOf(app)).get('/me').set(auth);
+    // 정지 여부는 짧게(5초) 기억된다. 시험이 서로 섞이지 않게, 그리고 DB만으로 막는지 보려고 비운다.
+    const forgetSuspensions = () => {
+      const gate = app.get<SuspendedUserGate>(SuspendedUserGate) as unknown as {
+        known: Map<string, unknown>;
+      };
+      gate.known.clear();
+    };
+    const userOf = (id: string) =>
+      prisma.user.findUniqueOrThrow({ where: { id } });
+
+    it('blocks the suspended user on every path but sign-out and withdrawal, and lifts it again', async () => {
+      const s = await seed('COUNTING');
+      await me().expect(200);
+
+      const r = await withWho('suspend-user', '--user', USER_A);
+
+      expect(r.exitCode).toBe(0);
+      const suspended = await userOf(USER_A);
+      expect(suspended.suspendedAt).toEqual(T0);
+      forgetSuspensions();
+      const blocked = await me().expect(403);
+      expect(blocked.body).toMatchObject({
+        error: {
+          code: 'FORBIDDEN',
+          details: { reason: 'ACCOUNT_SUSPENDED' },
+        },
+      });
+      await request(httpOf(app)).get('/offers/received').set(auth).expect(403);
+      // 로그아웃(푸시 기기 등록 해제)과 회원 탈퇴 요청은 열려 있다.
+      await request(httpOf(app))
+        .delete('/devices/never-registered')
+        .set(auth)
+        .expect(204);
+      // 다른 사용자는 영향이 없다.
+      await request(httpOf(app))
+        .get('/me')
+        .set({ Authorization: 'Bearer user-b' })
+        .expect(200);
+
+      const lifted = await withWho('unsuspend-user', '--user', USER_A);
+
+      expect(lifted.exitCode).toBe(0);
+      expect((await userOf(USER_A)).suspendedAt).toBeNull();
+      forgetSuspensions();
+      await me().expect(200);
+      expect(await collaborationOf(s.collaborationId)).toMatchObject({
+        stage: 'COUNTING',
+      });
+    });
+
+    it('leaves the collaboration, the ledger and the queued jobs exactly as they were', async () => {
+      const s = await seed('COUNTING');
+      const stageBefore = await collaborationOf(s.collaborationId);
+      const ledgerBefore = await ledgerOf(s.collaborationId);
+      const jobsBefore = jobKeys();
+
+      // 크리에이터와 광고주(가게 사장님) 모두를 정지한다.
+      expect((await withWho('suspend-user', '--user', USER_A)).exitCode).toBe(
+        0,
+      );
+      expect(
+        (await withWho('suspend-user', '--user', s.ownerId)).exitCode,
+      ).toBe(0);
+
+      expect(await collaborationOf(s.collaborationId)).toEqual(stageBefore);
+      expect(await ledgerOf(s.collaborationId)).toEqual(ledgerBefore);
+      expect(jobKeys()).toEqual(jobsBefore);
+      expect(push.sent).toHaveLength(0);
+    });
+
+    it('is idempotent and writes an audit row with the reason each time', async () => {
+      await seed('COUNTING');
+      await withWho('suspend-user', '--user', USER_A);
+      clock.advance(60_000);
+      const again = await withWho('suspend-user', '--user', USER_A);
+
+      expect(again.exitCode).toBe(0);
+      expect(text(again)).toContain('이미 이용이 정지돼 있어요');
+      expect((await userOf(USER_A)).suspendedAt).toEqual(T0);
+      const rows = await audits();
+      expect(rows.map((r) => [r.command, r.reason, r.detail])).toEqual([
+        [
+          'suspend-user',
+          '운영 확인 후 처리',
+          { userId: USER_A, changed: true },
+        ],
+        [
+          'suspend-user',
+          '운영 확인 후 처리',
+          { userId: USER_A, changed: false },
+        ],
+      ]);
+    });
+
+    it('refuses a withdrawn user, an unknown user and a call without operator and reason', async () => {
+      const gone = randomUUID();
+      await prisma.user.create({
+        data: { id: gone, role: 'CREATOR', deletedAt: T0 },
+      });
+
+      const withdrawn = await withWho('suspend-user', '--user', gone);
+      const unknown = await withWho('suspend-user', '--user', randomUUID());
+      const noWho = await ops('suspend-user', '--user', randomUUID());
+
+      expect(withdrawn.exitCode).toBe(1);
+      expect(unknown.exitCode).toBe(1);
+      expect(noWho.exitCode).toBe(1);
+      expect((await userOf(gone)).suspendedAt).toBeNull();
+      expect(await audits()).toHaveLength(0);
+    });
+
+    it('keeps a suspended user out of the cards, the store list and new offers', async () => {
+      const s = await seed('COUNTING');
+      const creators = app.get(CreatorsRepository);
+      const stores = app.get(StoresRepository);
+      expect((await creators.listForCards()).map((c) => c.userId)).toContain(
+        USER_A,
+      );
+      expect(await creators.findReachableByUserId(USER_A)).not.toBeNull();
+      expect((await stores.listPublished(randomUUID())).length).toBe(1);
+
+      await withWho('suspend-user', '--user', USER_A);
+      await withWho('suspend-user', '--user', s.ownerId);
+
+      expect(
+        (await creators.listForCards()).map((c) => c.userId),
+      ).not.toContain(USER_A);
+      expect(await creators.findReachableByUserId(USER_A)).toBeNull();
+      // 이미 있는 행을 읽는 길(상대 화면의 프로필)은 그대로다.
+      expect(await creators.findActiveByUserId(USER_A)).not.toBeNull();
+      expect(await stores.listPublished(randomUUID())).toEqual([]);
+
+      await withWho('unsuspend-user', '--user', USER_A);
+      await withWho('unsuspend-user', '--user', s.ownerId);
+      expect((await creators.listForCards()).map((c) => c.userId)).toContain(
+        USER_A,
+      );
+      expect((await stores.listPublished(randomUUID())).length).toBe(1);
     });
   });
 

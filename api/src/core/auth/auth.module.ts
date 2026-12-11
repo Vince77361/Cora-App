@@ -10,6 +10,8 @@ import { RateLimitModule } from '../common/rate-limit/rate-limit.module';
 import { AuthGuard } from './auth.guard';
 import { DeletedUserGate } from './deleted-user.gate';
 import { DeletedUsersRepository } from './deleted-users.repository';
+import { SuspendedUserGate } from './suspended-user.gate';
+import { SuspendedUsersRepository } from './suspended-users.repository';
 import { supabaseTokenVerifierFactory } from './supabase-token-verifier';
 import { TokenVerifier } from './token-verifier';
 
@@ -18,6 +20,8 @@ import { TokenVerifier } from './token-verifier';
   providers: [
     DeletedUsersRepository,
     DeletedUserGate,
+    SuspendedUsersRepository,
+    SuspendedUserGate,
     {
       provide: TokenVerifier,
       useFactory: supabaseTokenVerifierFactory,
@@ -29,7 +33,7 @@ import { TokenVerifier } from './token-verifier';
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: UserRateLimitGuard },
   ],
-  // DeletedUserGate는 실시간 연결의 인증과 탈퇴 요청이 쓴다.
-  exports: [TokenVerifier, DeletedUserGate],
+  // DeletedUserGate는 실시간 연결의 인증과 탈퇴 요청이 쓴다. SuspendedUserGate는 실시간 연결의 인증이 쓴다.
+  exports: [TokenVerifier, DeletedUserGate, SuspendedUserGate],
 })
 export class AuthModule {}

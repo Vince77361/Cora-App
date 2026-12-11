@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { User, UserRole } from '@prisma/client';
+import { Prisma, User, UserRole } from '@prisma/client';
 import { securityLog } from '../../core/common/logging/security-log';
 import { MeModel } from './dto/me.model';
 import { UsersRepository } from './users.repository';
@@ -36,5 +36,22 @@ export class UsersService {
       reason: `${before.role ?? 'NONE'}→${role}`,
     });
     return toMe(updated);
+  }
+
+  // 운영 명령(suspend-user·unsuspend-user)이 감사 기록과 같은 트랜잭션에서 부른다. 정지는 사용자 행의 표시 하나만 바꾸고
+  // 협업·돈·알림·작업 큐는 건드리지 않는다. 막는 일은 인증 가드(SuspendedUserGate)가 한다.
+  suspend(
+    userId: string,
+    now: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<'SUSPENDED' | 'ALREADY' | 'NOT_FOUND'> {
+    return this.users.suspend(userId, now, tx);
+  }
+
+  unsuspend(
+    userId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<'RESUMED' | 'NOT_SUSPENDED' | 'NOT_FOUND'> {
+    return this.users.unsuspend(userId, tx);
   }
 }

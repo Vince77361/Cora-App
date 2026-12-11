@@ -121,6 +121,11 @@ const PUBLISHED = {
   defaultFormat: { not: null },
 } as const;
 
+// 크리에이터에게 보여 주는 가게(목록·저장된 오늘 목록·상세)는 사장님의 이용이 정지되지 않은 것만이다(브랜드 탐색 설계 "둘러보기").
+// PUBLISHED에 넣지 않은 까닭: 그 조건은 이미 있는 오퍼·결제·납품 화면의 가게 카드(findPublishedById)도 쓰는데,
+// 정지가 진행 중인 협업을 건드리면 안 된다(정지는 새 노출만 막는다).
+const NOT_SUSPENDED_OWNER = { owner: { suspendedAt: null } } as const;
+
 // 가게 조회는 모두 여기를 거친다.
 @Injectable()
 export class StoresRepository {
@@ -176,7 +181,7 @@ export class StoresRepository {
   findPublishedByIds(ids: string[]): Promise<Store[]> {
     if (ids.length === 0) return Promise.resolve([]);
     return this.prisma.store.findMany({
-      where: { ...PUBLISHED, id: { in: ids } },
+      where: { ...PUBLISHED, ...NOT_SUSPENDED_OWNER, id: { in: ids } },
       orderBy: [
         { publishedAt: { sort: 'desc', nulls: 'last' } },
         { id: 'asc' },
@@ -196,7 +201,7 @@ export class StoresRepository {
       now.getTime() - PROPOSAL_POLICY.declineUndoSeconds * 1000,
     );
     return this.prisma.store.findFirst({
-      where: { id: storeId, ...PUBLISHED },
+      where: { id: storeId, ...PUBLISHED, ...NOT_SUSPENDED_OWNER },
       include: {
         applications: {
           where: {
@@ -231,7 +236,11 @@ export class StoresRepository {
   // 최근 공개 순. 지역 순서는 서비스가 이 순서를 지키며 묶는다.
   listPublished(excludeOwnerId: string): Promise<Store[]> {
     return this.prisma.store.findMany({
-      where: { ...PUBLISHED, ownerId: { not: excludeOwnerId } },
+      where: {
+        ...PUBLISHED,
+        ...NOT_SUSPENDED_OWNER,
+        ownerId: { not: excludeOwnerId },
+      },
       orderBy: [
         { publishedAt: { sort: 'desc', nulls: 'last' } },
         { id: 'asc' },

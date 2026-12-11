@@ -34,6 +34,7 @@ const service = new OpsService(
   trap as never,
   trap as never,
   trap as never,
+  trap as never,
 );
 
 describe('OpsService input checks', () => {
@@ -237,6 +238,7 @@ describe('OpsService forced endings on a collaboration that is not a store offer
       trap as never,
       trap as never,
       trap as never,
+      trap as never,
     );
     return { ops, moneyMoves };
   }
@@ -327,6 +329,7 @@ describe('OpsService place link commands', () => {
       trap as never,
       trap as never,
       placeLinks as unknown as PlaceLinksService,
+      trap as never,
       trap as never,
       trap as never,
     );

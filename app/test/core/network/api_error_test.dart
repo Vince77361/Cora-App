@@ -408,4 +408,48 @@ void main() {
       expect(error.toString(), isNot(contains('010-0000-0001')));
     });
   });
+
+  group('account suspension', () {
+    test('reads a 403 FORBIDDEN with the ACCOUNT_SUSPENDED reason', () {
+      final error = ApiError.from(
+        ApiException(
+          403,
+          _body(
+            'FORBIDDEN',
+            '이용이 정지된 계정이에요.',
+            details: '{"reason":"ACCOUNT_SUSPENDED"}',
+          ),
+        ),
+      );
+
+      expect(error.isAccountSuspended, isTrue);
+      expect(error.isConsentRequired, isFalse);
+    });
+
+    test('does not read another 403, or the same reason on another status', () {
+      final other = ApiError.from(
+        ApiException(403, _body('FORBIDDEN', '권한이 없어요.')),
+      );
+      final consent = ApiError.from(
+        ApiException(
+          403,
+          _body(
+            'FORBIDDEN',
+            '약관에 동의해 주세요.',
+            details: '{"reason":"CONSENT_REQUIRED"}',
+          ),
+        ),
+      );
+      final wrongStatus = ApiError.from(
+        ApiException(
+          409,
+          _body('CONFLICT', '충돌', details: '{"reason":"ACCOUNT_SUSPENDED"}'),
+        ),
+      );
+
+      expect(other.isAccountSuspended, isFalse);
+      expect(consent.isAccountSuspended, isFalse);
+      expect(wrongStatus.isAccountSuspended, isFalse);
+    });
+  });
 }

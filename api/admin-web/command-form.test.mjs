@@ -58,8 +58,15 @@ const CLEAR_CREATOR_TEXT = spec('clear-creator-text', [
   { name: 'field', kind: 'text', help: 'bio(소개) 또는 blog(블로그 아이디)', optional: false, choices: ['bio', 'blog'] },
 ]);
 
-const ADMIN_LIST = [HALT, RESUME, CLEAR_CREATOR_TEXT, FORCE_REFUND, FORCE_PAYOUT, RESOLVE_DELIVERY, RESOLVE_REPORT, SHOW];
-const OPERATOR_LIST = [SHOW, HALT, RESUME, CLEAR_CREATOR_TEXT, RESOLVE_REPORT];
+const SUSPEND_USER = spec('suspend-user', [
+  { name: 'user', kind: 'uuid', help: '정지할 사용자 id', optional: false, choices: null },
+]);
+const UNSUSPEND_USER = spec('unsuspend-user', [
+  { name: 'user', kind: 'uuid', help: '정지를 풀 사용자 id', optional: false, choices: null },
+]);
+
+const ADMIN_LIST = [HALT, RESUME, CLEAR_CREATOR_TEXT, SUSPEND_USER, UNSUSPEND_USER, FORCE_REFUND, FORCE_PAYOUT, RESOLVE_DELIVERY, RESOLVE_REPORT, SHOW];
+const OPERATOR_LIST = [SHOW, HALT, RESUME, CLEAR_CREATOR_TEXT, SUSPEND_USER, UNSUSPEND_USER, RESOLVE_REPORT];
 
 describe('decideCommandButtons', () => {
   it('draws the delivery dispute buttons only when the reason is DELIVERY_DISPUTED and the command is listed', () => {
@@ -88,7 +95,7 @@ describe('decideCommandButtons', () => {
     );
   });
 
-  it('draws only the listed write commands in the listed order, leaving out show, resolve-report and clear-creator-text', () => {
+  it('draws only the listed write commands in the listed order, leaving out show, resolve-report, clear-creator-text and the user suspension commands', () => {
     assert.deepEqual(
       decideCommandButtons(ADMIN_LIST, null).general.map((c) => c.name),
       ['halt', 'resume', 'force-refund', 'force-payout'],

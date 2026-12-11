@@ -102,6 +102,7 @@ function setup() {
     trap as never,
     trap as never,
     trap as never,
+    trap as never,
   );
   return { repository, operators, runner: new OpsRunner(service) };
 }

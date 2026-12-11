@@ -28,6 +28,9 @@ abstract final class AppRoutes {
   /// 업데이트 안내. 앱 버전이 서버가 지원하는 최소 버전보다 낮으면 로그인 여부와 상관없이 이 경로에만 머문다(리다이렉트 중 가장 먼저).
   static const updateRequired = '/update-required';
 
+  /// 이용 정지 안내. 서버가 403 `ACCOUNT_SUSPENDED`로 답한 로그인 사용자는 이 경로에만 머문다(로그아웃 말고는 할 수 있는 것이 없다).
+  static const accountSuspended = '/account-suspended';
+
   /// 약관·개인정보 동의. 서버가 `consentRequired`라고 하는 동안 로그인한 사용자는 이 경로에만 머문다(역할 선택·홈보다 먼저).
   static const consent = '/consent';
 

@@ -11,6 +11,7 @@ import { PaymentsModule } from '../../money/payments/payments.module';
 import { SafetyModule } from '../../collab/safety/safety.module';
 import { PlaceLinksModule } from '../../matching/place-links/place-links.module';
 import { SettlementsModule } from '../../money/settlements/settlements.module';
+import { UsersModule } from '../../accounts/users/users.module';
 import { OpsRepository } from './ops.repository';
 import { OpsRunner } from './ops.runner';
 import { OpsService } from './ops.service';
@@ -36,6 +37,8 @@ import { OpsService } from './ops.service';
     PlaceLinksModule,
     SafetyModule,
     SettlementsModule,
+    // 이용 정지·해제 명령(suspend-user 등). 사용자 모듈은 OpsModule을 모르므로 순환이 없다.
+    UsersModule,
   ],
   providers: [OpsService, OpsRepository, OpsRunner],
   exports: [OpsRunner],

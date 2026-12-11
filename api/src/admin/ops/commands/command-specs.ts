@@ -168,6 +168,18 @@ export const COMMAND_SPECS: CommandSpec[] = [
     flags: [{ name: 'user', kind: 'uuid', help: '탈퇴를 요청한 사용자 id' }],
   },
   {
+    name: 'suspend-user',
+    summary:
+      '사용자의 이용을 정지한다. 정지된 사용자는 앱의 모든 요청과 실시간 연결이 막히고(로그아웃과 회원 탈퇴만 된다), 새 사람에게 가게·크리에이터 카드로 보이지 않는다. 진행 중인 협업과 보관 중인 돈, 정산·지급·환급 작업은 그대로 간다(멈추려면 halt를 따로 쓴다). 이미 정지돼 있으면 아무것도 바꾸지 않는다. 정지 사유는 --reason으로 감사 기록(ops_audit_logs)에만 남고 사용자에게는 보이지 않는다.',
+    flags: [{ name: 'user', kind: 'uuid', help: '정지할 사용자 id' }],
+  },
+  {
+    name: 'unsuspend-user',
+    summary:
+      '사용자의 이용 정지를 푼다(최대 5초 안에 다시 쓸 수 있다). 정지돼 있지 않으면 아무것도 바꾸지 않는다. 감사 기록(ops_audit_logs)에 남는다.',
+    flags: [{ name: 'user', kind: 'uuid', help: '정지를 풀 사용자 id' }],
+  },
+  {
     name: 'show',
     summary:
       '협업의 단계, 장부 계정별 잔액, 결제·지급·환급 상태, 정산 상태·자료 출처·캡처·이의 사유를 보여 준다(읽기 전용).',
