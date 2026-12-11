@@ -7,7 +7,11 @@ import {
   NotificationSettingsRow,
   NotificationsRepository,
 } from './notifications.repository';
-import { NotificationsService } from './notifications.service';
+import { NotificationsService, PushSendFailed } from './notifications.service';
+import type {
+  ErrorReportContext,
+  ErrorReporter,
+} from '../common/observability/error-reporter';
 
 const OWNER = '11111111-1111-4111-8111-111111111111';
 const CREATOR = '22222222-2222-4222-8222-222222222222';
@@ -246,6 +250,57 @@ describe('NotificationsService', () => {
     expect(warn).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(warn.mock.calls)).not.toContain('한그릇');
     warn.mockRestore();
+  });
+
+  it('reports a failed push to the error reporter with the kind and error name only', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const reports: { error: unknown; context: ErrorReportContext }[] = [];
+    const reporter: ErrorReporter = {
+      report: (error, context) => reports.push({ error, context }),
+    };
+    const reported = new NotificationsService(repo, push, clock, reporter);
+    push.send = () =>
+      Promise.reject(new TypeError('token=secret-device-token 한그릇 라멘'));
+    await reported.notify(offerEvent);
+    await reported.flush();
+    expect(reports).toHaveLength(1);
+    expect(reports[0].error).toBeInstanceOf(PushSendFailed);
+    const text = JSON.stringify(reports.map((r) => (r.error as Error).message));
+    expect(text).toContain('OFFER_RECEIVED');
+    expect(text).toContain('TypeError');
+    expect(text).not.toContain('secret-device-token');
+    expect(text).not.toContain('한그릇');
+    expect(reports[0].context).toEqual({});
+    warn.mockRestore();
+  });
+
+  it('does not report a push that succeeds', async () => {
+    const reports: unknown[] = [];
+    const reported = new NotificationsService(repo, push, clock, {
+      report: (error) => reports.push(error),
+    });
+    await reported.notify(offerEvent);
+    await reported.flush();
+    expect(reports).toEqual([]);
+  });
+
+  it('returns from the shutdown hook within the limit while a push never finishes', async () => {
+    jest.useFakeTimers();
+    try {
+      push.send = () => new Promise<void>(() => undefined);
+      await service.notify(offerEvent);
+      let done = false;
+      const closing = service.onApplicationShutdown().then(() => {
+        done = true;
+      });
+      await jest.advanceTimersByTimeAsync(2_900);
+      expect(done).toBe(false);
+      await jest.advanceTimersByTimeAsync(200);
+      await closing;
+      expect(done).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('keeps a push that throws synchronously from failing the notify', async () => {

@@ -1,7 +1,7 @@
 import {
   Injectable,
   Logger,
-  OnModuleDestroy,
+  OnApplicationShutdown,
   OnModuleInit,
 } from '@nestjs/common';
 import { NotificationsService } from '../../core/notifications/notifications.service';
@@ -25,7 +25,7 @@ export const OPERATOR_NOTE_PUSH_PREVIEW = 'Cora 운영팀이 메시지를 보냈
 // 예외: 운영팀 메시지(OPERATOR_NOTE) 안내 줄은 두 사람 모두에게 푸시한다(운영팀 연락은 놓치면 안 된다, 관리자 웹 설계 6.2).
 // 제안 단계 방은 협업이 없으므로 협업 id가 아니라 안내 줄의 코드만 보고 가른다.
 @Injectable()
-export class MessageNotifier implements OnModuleInit, OnModuleDestroy {
+export class MessageNotifier implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(MessageNotifier.name);
   // 아직 끝나지 않은 전달. 서버가 닫힐 때와 테스트가 기다릴 수 있게 모아 둔다.
   private readonly pending = new Set<Promise<void>>();
@@ -55,7 +55,9 @@ export class MessageNotifier implements OnModuleInit, OnModuleDestroy {
   }
 
   // 서버를 닫을 때 끝나지 않은 전달을 잠깐 기다린다. 외부 호출이 멈춰 있어도 종료를 붙잡지 않게 시간 상한을 둔다.
-  async onModuleDestroy(): Promise<void> {
+  // onModuleDestroy가 아니라 이 훅인 이유: 작업자와 처리 중 요청이 끝난 뒤에 와야 그 사이 시작된 전달도 기다린다.
+  // 대화 모듈이 알림 모듈을 import하므로 이 훅이 먼저 돌고, 이 전달이 만든 푸시는 알림 서비스의 같은 훅이 이어서 기다린다.
+  async onApplicationShutdown(): Promise<void> {
     let timer: NodeJS.Timeout | undefined;
     const limit = new Promise<void>((resolve) => {
       timer = setTimeout(resolve, SHUTDOWN_WAIT_MS);

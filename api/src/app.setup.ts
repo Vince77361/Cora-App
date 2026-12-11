@@ -14,6 +14,7 @@ import { isAllowed, parseAllowedIps } from './admin/admin/admin-ip';
 import { AppError } from './core/common/errors/app-error';
 import { AllExceptionsFilter } from './core/common/errors/all-exceptions.filter';
 import { securityLog } from './core/common/logging/security-log';
+import { ErrorReporterHolder } from './core/common/observability/error-reporter-holder';
 import {
   NoopErrorReporter,
   type ErrorReporter,
@@ -188,6 +189,10 @@ export function setupApp(
   app.useGlobalFilters(
     new AllExceptionsFilter(opts.errorReporter ?? new NoopErrorReporter()),
   );
+  // 요청 밖에서 난 오류(백그라운드 푸시 실패 등)도 같은 보고기로 간다.
+  if (opts.errorReporter) {
+    app.get(ErrorReporterHolder, { strict: false }).use(opts.errorReporter);
+  }
 
   // helmet 뒤에 붙여 관리자 화면도 기본 CSP(인라인 스크립트 금지)를 그대로 받는다.
   if (env.ADMIN_WEB_ENABLED === 'on') serveAdminWeb(app, env);

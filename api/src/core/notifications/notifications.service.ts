@@ -1,6 +1,14 @@
-import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  Optional,
+  OnApplicationShutdown,
+} from '@nestjs/common';
 import { NotificationSwitch, UserRole } from '@prisma/client';
 import { Clock } from '../common/clock';
+import { ErrorReporter } from '../common/observability/error-reporter';
+import { ErrorReporterHolder } from '../common/observability/error-reporter-holder';
 import { PushPort } from '../integrations/push/push.port';
 import {
   NOTIFICATION_CATALOG,
@@ -38,6 +46,15 @@ export class InvalidNotificationInput extends Error {
       `알림에 필요한 값이 빠졌어요: kind=${kind} missing=${missing.join(', ')}`,
     );
     this.name = 'InvalidNotificationInput';
+  }
+}
+
+// 백그라운드 푸시 실패를 오류 보고기에 알리는 오류. 원래 오류의 메시지·스택에는 기기 토큰이나 응답 내용이 있을 수 있어
+// 그대로 넘기지 않고 알림 종류와 원래 오류의 이름만 담는다.
+export class PushSendFailed extends Error {
+  constructor(kind: string, cause: string) {
+    super(`푸시를 보내지 못했어요: kind=${kind} cause=${cause}`);
+    this.name = 'PushSendFailed';
   }
 }
 
@@ -81,7 +98,7 @@ const SHUTDOWN_WAIT_MS = 3_000;
 // 모든 알림이 지나는 하나의 길. 기능 모듈은 PushPort를 직접 부르지 않고 이것만 부른다.
 // 트랜잭션이 끝난 뒤에 부른다: 알림이 실패해도 이미 저장된 변경은 유효해야 하기 때문이다.
 @Injectable()
-export class NotificationsService implements OnModuleDestroy {
+export class NotificationsService implements OnApplicationShutdown {
   private readonly logger = new Logger(NotificationsService.name);
   // 아직 끝나지 않은 푸시 전송. 서버가 닫힐 때와 테스트가 기다릴 수 있게 모아 둔다.
   private readonly pending = new Set<Promise<void>>();
@@ -90,6 +107,10 @@ export class NotificationsService implements OnModuleDestroy {
     private readonly notifications: NotificationsRepository,
     private readonly push: PushPort,
     private readonly clock: Clock,
+    // 시험은 손으로 쓴 가짜를 넣는다. 주지 않으면 보고 없이 로그만 남는다.
+    @Optional()
+    @Inject(ErrorReporterHolder)
+    private readonly reporter: ErrorReporter | null = null,
   ) {}
 
   // 줄을 만드는 데 실패하면 던진다(작업 큐가 다시 시도하고, 중복 방지 키가 두 번째 줄을 막는다).
@@ -179,9 +200,12 @@ export class NotificationsService implements OnModuleDestroy {
     const run: Promise<void> = started
       .catch((error: unknown) => {
         // 이름과 내용에는 개인정보가 들어갈 수 있어 종류와 오류 이름만 남긴다.
+        const errorName = error instanceof Error ? error.name : 'unknown';
         this.logger.warn(
-          `푸시를 보내지 못했어요: kind=${input.kind} ${error instanceof Error ? error.name : 'unknown'}`,
+          `푸시를 보내지 못했어요: kind=${input.kind} ${errorName}`,
         );
+        // 로그만으로는 FCM 인증이 깨져 모든 푸시가 실패해도 아무도 모른다. 종류와 오류 이름만 보내고 문구·이름은 싣지 않는다.
+        this.reporter?.report(new PushSendFailed(input.kind, errorName), {});
       })
       .finally(() => {
         this.pending.delete(run);
@@ -196,7 +220,10 @@ export class NotificationsService implements OnModuleDestroy {
     }
   }
 
-  async onModuleDestroy(): Promise<void> {
+  // 서버를 닫을 때 보내는 중인 푸시를 잠깐 기다린다. onModuleDestroy가 아니라 이 훅인 이유: 종료 순서가
+  // 작업자 닫기(진행 중 작업이 푸시를 만든다, beforeApplicationShutdown) → HTTP 서버 정리(처리 중 요청이 푸시를 만든다) → 여기이고,
+  // 전역 모듈인 PrismaModule은 맨 뒤라 기기 조회용 DB가 아직 열려 있다. 순서는 notifications.shutdown.spec.ts가 고정한다.
+  async onApplicationShutdown(): Promise<void> {
     let timer: NodeJS.Timeout | undefined;
     const limit = new Promise<void>((resolve) => {
       timer = setTimeout(resolve, SHUTDOWN_WAIT_MS);

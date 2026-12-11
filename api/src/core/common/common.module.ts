@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Clock, SystemClock } from './clock';
 import { SecretBox } from './crypto/secret-box';
+import { ErrorReporterHolder } from './observability/error-reporter-holder';
 import { SnsPlatformGate } from './sns-platform-gate.service';
 
 // 모든 모듈이 import 없이 Clock을 주입받도록 전역으로 둔다.
@@ -9,6 +10,8 @@ import { SnsPlatformGate } from './sns-platform-gate.service';
 @Global()
 @Module({
   providers: [
+    // 요청 밖(백그라운드 푸시 등)에서 난 오류를 Sentry로 보내는 창구. 필터가 못 보는 오류용이다.
+    ErrorReporterHolder,
     {
       provide: Clock,
       inject: [{ token: ConfigService, optional: true }],
@@ -36,6 +39,6 @@ import { SnsPlatformGate } from './sns-platform-gate.service';
         new SnsPlatformGate(config),
     },
   ],
-  exports: [Clock, SecretBox, SnsPlatformGate],
+  exports: [Clock, SecretBox, SnsPlatformGate, ErrorReporterHolder],
 })
 export class CommonModule {}
