@@ -796,7 +796,9 @@ void main() {
         ],
       );
 
-      expect(calls, [UserRole.store]);
+      // 시작 화면이 서버 설정을 기다리다 끝나는 순간에도 리다이렉트가 한 번 더 돌 수 있어, 부른 횟수가 아니라 부른 역할을 본다.
+      expect(calls, isNotEmpty);
+      expect(calls, everyElement(UserRole.store));
       expect(currentPath(tester), AppRoutes.storeOnboardingLinks);
       expect(find.byType(StoreLinksPage), findsOneWidget);
     });

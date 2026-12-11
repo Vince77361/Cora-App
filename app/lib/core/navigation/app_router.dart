@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/domain/auth_session.dart';
 import '../../features/consent/presentation/pages/consent_page.dart';
 import '../../features/server_config/presentation/pages/update_required_page.dart';
+import '../../features/server_config/presentation/viewmodels/server_config_recovery.dart';
+import '../../features/server_config/presentation/viewmodels/startup_config_wait.dart';
 import '../../features/server_config/presentation/viewmodels/update_required_view_model.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/phone_verify_page.dart';
@@ -106,6 +108,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   ref.listen(meViewModelProvider, (_, _) => refresh.notify());
   // 서버가 지원하는 최소 앱 버전을 알면 알림이 온다. 이 listen이 앱을 켠 직후 서버 설정 읽기를 시작시키기도 한다.
   ref.listen(updateRequirementProvider, (_, _) => refresh.notify());
+  // 시작 화면이 설정을 기다리는 동안과 그 기다림이 끝나는 순간에도 리다이렉트를 다시 돌린다.
+  ref.listen(startupConfigPendingProvider, (_, _) => refresh.notify());
+  // 설정 읽기가 실패해도 다시 읽게 하는 감시를 켠다(앱이 켜져 있는 동안 하나).
+  ref.read(serverConfigRecoveryProvider);
 
   final router = GoRouter(
     initialLocation: AppRoutes.splash,
@@ -122,6 +128,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       state.uri,
       devScreens: devScreens,
       updateRequired: ref.read(updateRequirementProvider) != null,
+      configPending: ref.read(startupConfigPendingProvider),
     ),
     // 없는 경로(예: 운영 빌드의 /dev/motion)는 오류 화면 대신 첫 화면에서 다시 고른다.
     onException: (context, state, router) => router.go(AppRoutes.splash),
@@ -744,6 +751,8 @@ class _RouterRefresh extends ChangeNotifier {
 ///
 /// - 앱 버전이 서버가 지원하는 최소 버전보다 낮으면(`updateRequired`) 무엇보다 먼저 `/update-required`에만 머문다.
 ///   로그인·동의·탈퇴·개발 화면 규칙보다 앞이다(낡은 앱은 서버와 맞지 않아 어느 화면도 믿을 수 없다).
+///   설정이 아직 오지 않았으면 시작 화면에서 최대 3초 기다린다(`startupConfigPendingProvider`). 지나면 설정 없이 지나가고,
+///   설정을 못 읽어도 다시 읽는다(`serverConfigRecoveryProvider`).
 ///   반대로 낮지 않은데 이 경로에 있으면(설정이 바뀌었거나 읽는 중 잘못 열렸을 때) 첫 화면으로 보내 아래 규칙대로 가게 한다.
 /// - 첫 세션 값을 받기 전(앱을 켠 직후 한 프레임)에는 빈 첫 화면에 머문다. 여기서 로그인
 ///   화면을 먼저 띄우면 저장된 세션이 있는 사람에게 로그인 화면이 깜빡인다.
@@ -768,12 +777,16 @@ Future<String?> _redirect(
   Uri uri, {
   required bool devScreens,
   required bool updateRequired,
+  required bool configPending,
 }) async {
   final path = uri.path;
   if (updateRequired) {
     return path == AppRoutes.updateRequired ? null : AppRoutes.updateRequired;
   }
   if (path == AppRoutes.updateRequired) return AppRoutes.splash;
+  // 앱을 켠 직후 서버 설정이 오기를 짧게 기다린다(시간이 지나면 설정 없이 지나간다). 시작 화면에서만 기다리고,
+  // 이미 다른 화면에 있는 사용자를 시작 화면으로 되돌리지 않는다.
+  if (configPending && path == AppRoutes.splash) return null;
   if (devScreens && path.startsWith(AppRoutes.devPrefix)) return null;
   if (!auth.hasValue && !auth.hasError) {
     return path == AppRoutes.splash ? null : AppRoutes.splash;

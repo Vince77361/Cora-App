@@ -9,6 +9,7 @@ import 'core/push/push_lifecycle.dart';
 import 'core/theme/cora_theme.dart';
 import 'features/chat/domain/realtime_lifecycle.dart';
 import 'features/onboarding/presentation/viewmodels/me_view_model.dart';
+import 'features/server_config/presentation/viewmodels/server_config_recovery.dart';
 
 /// 앱의 뿌리. 화면은 [appRouterProvider]가 로그인 상태를 보고 고른다.
 class CoraApp extends ConsumerStatefulWidget {
@@ -37,6 +38,8 @@ class _CoraAppState extends ConsumerState<CoraApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
     unawaited(ref.read(meViewModelProvider.notifier).reloadIfStale());
+    // 서버 설정을 읽지 못한 채였다면 다시 읽는다(최소 앱 버전을 모른 채 계속 쓰지 않게).
+    ref.read(serverConfigRecoveryProvider).retryIfFailed();
   }
 
   @override
