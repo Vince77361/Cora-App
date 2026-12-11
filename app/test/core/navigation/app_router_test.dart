@@ -1,3 +1,4 @@
+import 'package:cora/core/config/app_config_provider.dart';
 import 'package:cora/core/config/app_config.dart';
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/time/clock.dart';
@@ -7,6 +8,12 @@ import 'package:cora/core/navigation/role_entry.dart';
 import 'package:cora/core/ui/cora_coming_soon_page.dart';
 import 'package:cora/features/account_deletion/presentation/pages/account_deletion_page.dart';
 import 'package:cora/features/auth/domain/auth_session.dart';
+import 'package:cora/core/browser/mail_launcher.dart';
+import 'package:cora/features/help/presentation/help_text.dart';
+import '../../features/collaboration/collaboration_harness.dart'
+    show FakeMailLauncher;
+import '../../features/help/help_harness.dart'
+    show helpConfig, testOperatorEmail;
 import 'package:cora/features/auth/presentation/pages/account_suspended_page.dart';
 import 'package:cora/features/settings/presentation/pages/settings_page.dart';
 import 'package:cora/features/store_onboarding/presentation/pages/store_links_page.dart';
@@ -1119,6 +1126,78 @@ void main() {
         expect(currentPath(tester), isNot(AppRoutes.login));
       },
     );
+
+    // 정지된 상태로 안내 화면까지 간 앱을 만든다.
+    Future<FakeHttpClient> pumpSuspended(
+      WidgetTester tester, {
+      FakeMeRepository? me,
+      FakeMailLauncher? mail,
+    }) async {
+      final fakeHttp = FakeHttpClient();
+      await pumpCoraApp(
+        tester,
+        auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
+        me: me ?? FakeMeRepository(role: UserRole.store),
+        overrides: [
+          httpClientProvider.overrideWithValue(fakeHttp),
+          appConfigProvider.overrideWithValue(helpConfig()),
+          mailLauncherProvider.overrideWithValue(mail ?? FakeMailLauncher()),
+        ],
+      );
+      fakeHttp
+        ..statusCode = 403
+        ..body = accountSuspendedBody;
+      await expectLater(
+        UsersApi(containerOf(tester).read(apiClientProvider)).getMe(),
+        throwsA(isA<ApiException>()),
+      );
+      await tester.pumpAndSettle();
+      expect(currentPath(tester), AppRoutes.accountSuspended);
+      return fakeHttp;
+    }
+
+    testWidgets('opens the mail composer from the suspension screen', (
+      tester,
+    ) async {
+      final mail = FakeMailLauncher();
+      await pumpSuspended(tester, mail: mail);
+
+      await tester.tap(find.text(HelpTexts.inquire));
+      await tester.pumpAndSettle();
+
+      expect(mail.composed.single.to, testOperatorEmail);
+      expect(mail.composed.single.subject, HelpTexts.inquirySubject);
+      expect(currentPath(tester), AppRoutes.accountSuspended);
+    });
+
+    testWidgets(
+      'stays on the suspension screen and says so when it is still suspended',
+      (tester) async {
+        final me = FakeMeRepository(role: UserRole.store);
+        await pumpSuspended(tester, me: me);
+        me.failFetch = true;
+
+        await tester.tap(find.text(AccountSuspendedPage.recheckLabel));
+        await tester.pumpAndSettle();
+
+        expect(currentPath(tester), AppRoutes.accountSuspended);
+        expect(find.text(AccountSuspendedPage.stillSuspended), findsOneWidget);
+      },
+    );
+
+    testWidgets('leaves the suspension screen when the suspension is lifted', (
+      tester,
+    ) async {
+      final me = FakeMeRepository(role: UserRole.store);
+      final fakeHttp = await pumpSuspended(tester, me: me);
+      fakeHttp.statusCode = 200;
+
+      await tester.tap(find.text(AccountSuspendedPage.recheckLabel));
+      await tester.pumpAndSettle();
+
+      expect(currentPath(tester), isNot(AppRoutes.accountSuspended));
+      expect(find.byType(AccountSuspendedPage), findsNothing);
+    });
 
     testWidgets(
       'never opens the suspension screen for a user who is not suspended',

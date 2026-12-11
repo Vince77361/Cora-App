@@ -4,6 +4,7 @@ import {
   Prisma,
   Report,
   ReportReason,
+  ReportTargetKind,
   UserRole,
 } from '@prisma/client';
 import { isMoneyHeld } from '../collaborations/collaboration-stage';
@@ -288,6 +289,17 @@ export class SafetyService {
   // 운영 명령 resolve-report: 처리 완료로 표시한다. 감사 기록과 같은 트랜잭션이라 tx를 받는다.
   resolveReport(id: string, operator: string, tx: Prisma.TransactionClient) {
     return this.repository.resolveReport(id, operator, this.clock.now(), tx);
+  }
+
+  // 운영 명령 suspend-reported-user: 신고 한 건(대상 종류와 id)을 읽는다. 없으면 null.
+  async findReportTarget(
+    id: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<{ targetKind: ReportTargetKind; targetId: string } | null> {
+    const report = await this.repository.findReportById(id, tx);
+    return report
+      ? { targetKind: report.targetKind, targetId: report.targetId }
+      : null;
   }
 
   // 운영 명령 unhide-content·delete-content·resolve-content-reports: 대표 게시물의 열린 신고를 모두 처리 완료로 표시하고 그 수를 돌려준다.

@@ -918,9 +918,10 @@ export class OffersService {
   ): Promise<{ offerId: string; version: number }> {
     await this.assertRole(userId, 'CREATOR', '크리에이터 계정만 쓸 수 있어요.');
     const card = UUID.test(storeId) ? await this.card(storeId) : null;
-    // 내가 피하는 업종의 가게는 없는 가게와 같게 404다.
+    // 내가 피하는 업종의 가게와 사장님의 이용이 정지된 가게는 없는 가게와 같게 404다.
     if (
       !card ||
+      !(await this.stores.isReachable(storeId)) ||
       !(await this.visibility.commissionerVisibleTo(
         { ownerId: card.ownerId, industry: card.summary.industry },
         userId,

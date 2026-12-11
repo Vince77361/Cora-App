@@ -19,6 +19,7 @@ const OPERATOR_COMMANDS = [
   'clear-creator-text',
   // 사용자 이용 정지와 해제(공통 모델 19장). 돈을 움직이지 않고 되돌릴 수 있어 halt·resume과 같은 역할이다.
   'suspend-user',
+  'suspend-reported-user',
   'unsuspend-user',
   'show-conversation',
   'post-note',

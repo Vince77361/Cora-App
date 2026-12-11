@@ -65,8 +65,12 @@ const UNSUSPEND_USER = spec('unsuspend-user', [
   { name: 'user', kind: 'uuid', help: '정지를 풀 사용자 id', optional: false, choices: null },
 ]);
 
-const ADMIN_LIST = [HALT, RESUME, CLEAR_CREATOR_TEXT, SUSPEND_USER, UNSUSPEND_USER, FORCE_REFUND, FORCE_PAYOUT, RESOLVE_DELIVERY, RESOLVE_REPORT, SHOW];
-const OPERATOR_LIST = [SHOW, HALT, RESUME, CLEAR_CREATOR_TEXT, SUSPEND_USER, UNSUSPEND_USER, RESOLVE_REPORT];
+const SUSPEND_REPORTED_USER = spec('suspend-reported-user', [
+  { name: 'report', kind: 'uuid', help: '사용자 신고 id', optional: false, choices: null },
+]);
+
+const ADMIN_LIST = [HALT, RESUME, CLEAR_CREATOR_TEXT, SUSPEND_USER, SUSPEND_REPORTED_USER, UNSUSPEND_USER, FORCE_REFUND, FORCE_PAYOUT, RESOLVE_DELIVERY, RESOLVE_REPORT, SHOW];
+const OPERATOR_LIST = [SHOW, HALT, RESUME, CLEAR_CREATOR_TEXT, SUSPEND_USER, SUSPEND_REPORTED_USER, UNSUSPEND_USER, RESOLVE_REPORT];
 
 describe('decideCommandButtons', () => {
   it('draws the delivery dispute buttons only when the reason is DELIVERY_DISPUTED and the command is listed', () => {

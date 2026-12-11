@@ -17,6 +17,7 @@ const OPERATOR_ONLY = [
   'resolve-content-reports',
   'clear-creator-text',
   'suspend-user',
+  'suspend-reported-user',
   'unsuspend-user',
   'show-conversation',
   'post-note',

@@ -208,6 +208,41 @@ describe('visibility', () => {
         .expect(201);
     });
 
+    it('returns 404 for a new application or proposal to a store whose owner is suspended', async () => {
+      const cafe = await seedStore('FOOD_CAFE');
+      await prisma.user.update({
+        where: { id: cafe.ownerId },
+        data: { suspendedAt: new Date() },
+      });
+
+      const applied = await request(server)
+        .post(`/stores/${cafe.id}/applications`)
+        .set(auth)
+        .send()
+        .expect(404);
+      const proposed = await request(server)
+        .post(`/stores/${cafe.id}/proposals`)
+        .set(auth)
+        .send(OFFER_BODY)
+        .expect(404);
+
+      expect(codeOf(applied)).toBe('NOT_FOUND');
+      expect(codeOf(proposed)).toBe('NOT_FOUND');
+      expect(await prisma.application.count()).toBe(0);
+      expect(await prisma.offer.count()).toBe(0);
+
+      // 정지를 풀면 다시 받을 수 있다.
+      await prisma.user.update({
+        where: { id: cafe.ownerId },
+        data: { suspendedAt: null },
+      });
+      await request(server)
+        .post(`/stores/${cafe.id}/proposals`)
+        .set(auth)
+        .send(OFFER_BODY)
+        .expect(201);
+    });
+
     it('keeps an offer received before the creator started avoiding the industry', async () => {
       const alcohol = await seedStore('ALCOHOL');
       const creatorId = USER_A;

@@ -14,6 +14,8 @@ import { canTransition } from '../../collab/collaborations/collaboration-stage';
 import { CollaborationsRepository } from '../../collab/collaborations/collaborations.repository';
 import { AccountDeletionService } from '../../accounts/account-deletion/account-deletion.service';
 import { UsersService } from '../../accounts/users/users.service';
+import { SuspendedUserGate } from '../../core/auth/suspended-user.gate';
+import { RealtimePublisher } from '../../core/realtime/realtime-publisher';
 import { FeaturedPostsService } from '../../accounts/creators/featured-posts.service';
 import { Clock } from '../../core/common/clock';
 import { hasUnsafeControlChars } from '../../core/common/text-validation';
@@ -128,6 +130,8 @@ export class OpsService {
     private readonly featuredPosts: FeaturedPostsService,
     private readonly accountDeletion: AccountDeletionService,
     private readonly users: UsersService,
+    private readonly suspendedUsers: SuspendedUserGate,
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   // 돈을 보관 중인 협업을 멈춘다. 등록된 정산·집계·제출 기한 작업을 취소한다.
@@ -1174,36 +1178,83 @@ export class OpsService {
   // 사용자의 이용을 정지한다(공통 모델 19장). 사용자 행의 표시 하나만 바꾸고 협업·돈·작업 큐는 건드리지 않으므로 협업을 잠그지 않는다.
   // 이미 정지돼 있으면 시각을 바꾸지 않고 같은 성공으로 답한다(멱등). 어느 쪽이든 감사 기록을 남긴다: 누가 언제 다시 시도했는지도 기록이다.
   // 사유(--reason)는 감사 기록에만 있고 사용자에게 보이지 않는다.
-  async suspendUser(userId: string, actor: OpsActor): Promise<OpsResult> {
+  suspendUser(userId: string, actor: OpsActor): Promise<OpsResult> {
     this.assertActor(actor);
     this.assertUuid(userId, '사용자');
-    const outcome = await this.repository.transaction(async (tx) => {
-      const result = await this.users.suspend(userId, this.clock.now(), tx);
-      if (result === 'NOT_FOUND') {
-        throw new OpsError(
-          '사용자를 찾을 수 없어요. 탈퇴한 사용자는 정지할 수 없어요.',
+    return this.suspend(() => Promise.resolve(userId), actor, null);
+  }
+
+  // 신고(사용자 신고)가 가리키는 사용자의 이용을 정지한다. 관리자 웹은 사용자 id를 보여 주지 않아서 신고 id로 대상을 찾는다.
+  // 사용자 신고가 아니면(대화방·게시물) 거절한다: 그 신고의 대상은 사용자 한 사람이 아니다. 신고를 처리 완료로 표시하지는 않는다(resolve-report가 따로 한다).
+  suspendReportedUser(reportId: string, actor: OpsActor): Promise<OpsResult> {
+    this.assertActor(actor);
+    this.assertUuid(reportId, '신고');
+    return this.suspend(
+      async (tx) => {
+        const target = await this.safety.findReportTarget(reportId, tx);
+        if (!target) throw new OpsError('신고를 찾을 수 없어요.');
+        if (target.targetKind !== 'USER') {
+          throw new OpsError(
+            '사용자 신고만 이용 정지할 수 있어요. 대화방·게시물 신고는 그 대상에 맞는 명령을 쓰세요.',
+          );
+        }
+        return target.targetId;
+      },
+      actor,
+      reportId,
+    );
+  }
+
+  private async suspend(
+    findUserId: (tx: Prisma.TransactionClient) => Promise<string>,
+    actor: OpsActor,
+    reportId: string | null,
+  ): Promise<OpsResult> {
+    const { userId, outcome } = await this.repository.transaction(
+      async (tx) => {
+        const target = await findUserId(tx);
+        const result = await this.users.suspend(target, this.clock.now(), tx);
+        if (result === 'NOT_FOUND') {
+          throw new OpsError(
+            '사용자를 찾을 수 없어요. 탈퇴한 사용자는 정지할 수 없어요.',
+          );
+        }
+        await this.repository.writeAudit(
+          {
+            command: 'suspend-user',
+            collaborationId: null,
+            operator: actor.operator.trim(),
+            operatorId: actor.operatorId ?? null,
+            reason: actor.reason.trim(),
+            detail: {
+              userId: target,
+              changed: result === 'SUSPENDED',
+              ...(reportId ? { reportId } : {}),
+            },
+            createdAt: this.clock.now(),
+          },
+          tx,
         );
-      }
-      await this.repository.writeAudit(
-        {
-          command: 'suspend-user',
-          collaborationId: null,
-          operator: actor.operator.trim(),
-          operatorId: actor.operatorId ?? null,
-          reason: actor.reason.trim(),
-          detail: { userId, changed: result === 'SUSPENDED' },
-          createdAt: this.clock.now(),
-        },
-        tx,
+        return { userId: target, outcome: result };
+      },
+    );
+    // 커밋 뒤: 이 프로세스의 기억을 지워 바로 막고, 이미 붙어 있던 소켓을 끊는다(새 연결은 정지 확인에서 거절된다).
+    // 이미 정지돼 있던 경우에도 다시 한다(앞의 정지가 소켓을 끊지 못했을 수 있다). 끊지 못해도 정지는 이미 커밋됐다.
+    this.suspendedUsers.forget(userId);
+    try {
+      await this.realtime.disconnectUsers([userId]);
+    } catch (error) {
+      this.logger.warn(
+        `정지한 사용자의 소켓을 끊지 못했어요: ${error instanceof Error ? error.name : 'unknown'}`,
       );
-      return result;
-    });
+    }
     return {
       lines: [
         outcome === 'SUSPENDED'
           ? `이용을 정지했어요. (사용자: ${userId}) 최대 5초 안에 요청이 막혀요.`
           : `이미 이용이 정지돼 있어요. 바꾼 것이 없어요. (사용자: ${userId})`,
         '진행 중인 협업과 보관 중인 돈, 정산·지급·환급은 그대로 가요. 멈추려면 halt를 따로 쓰세요.',
+        '이미 붙어 있던 실시간 연결은 웹에서 실행하면 바로 끊기고, 명령줄(yarn ops)에서 실행하면 토큰이 만료될 때 끊겨요.',
       ],
       warnings: [],
     };
@@ -1234,6 +1285,7 @@ export class OpsService {
       );
       return result;
     });
+    this.suspendedUsers.forget(userId);
     return {
       lines: [
         outcome === 'RESUMED'

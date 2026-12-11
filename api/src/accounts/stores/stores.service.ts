@@ -627,11 +627,18 @@ export class StoresService {
 
   // uuid 모양이 아닌 값은 DB에 보내지 않고 없는 가게로 본다(500이 되지 않게).
   async requirePublished(storeId: string): Promise<Store> {
+    // 지원처럼 새 행을 만드는 길만 쓴다. 사장님의 이용이 정지된 가게는 없는 가게와 같게 404다.
     const store = UUID.test(storeId)
-      ? await this.stores.findPublishedById(storeId)
+      ? await this.stores.findReachablePublishedById(storeId)
       : null;
     if (!store) throw new AppError('NOT_FOUND', '가게를 찾을 수 없어요.');
     return store;
+  }
+
+  // 새 제안을 받을 수 있는 가게인지(공개이고 사장님의 이용이 정지되지 않음). 이미 있는 오퍼 카드(getOfferCard)와 따로 본다.
+  async isReachable(storeId: string): Promise<boolean> {
+    if (!UUID.test(storeId)) return false;
+    return (await this.stores.findReachablePublishedById(storeId)) !== null;
   }
 
   // 오퍼 모듈이 받은 오퍼 카드와 알림 대상을 만들 때 쓴다. 공개된 가게가 아니면 null.

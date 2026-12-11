@@ -126,6 +126,11 @@ class FakeStoresRepository extends StoresRepository {
     return Promise.resolve(store ?? null);
   }
 
+  // 사장님의 이용 정지는 이 가짜가 모른다(실제 저장소의 조건은 ops e2e가 DB로 본다). 공개 조건만 같다.
+  findReachablePublishedById(storeId: string): Promise<Store | null> {
+    return this.findPublishedById(storeId);
+  }
+
   listPublished(excludeOwnerId: string): Promise<Store[]> {
     return Promise.resolve(
       this.stores

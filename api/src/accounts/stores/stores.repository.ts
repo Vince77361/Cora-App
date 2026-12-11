@@ -177,6 +177,14 @@ export class StoresRepository {
     });
   }
 
+  // 새 지원·제안처럼 그 가게 앞으로 새 행을 만드는 쪽이 쓴다: 공개된 가게이고 사장님의 이용이 정지되지 않았다.
+  // 이미 있는 오퍼·협업이 읽는 findPublishedById는 정지와 상관없이 그대로 둔다(정지는 진행 중인 협업을 건드리지 않는다).
+  findReachablePublishedById(storeId: string): Promise<Store | null> {
+    return this.prisma.store.findFirst({
+      where: { id: storeId, ...PUBLISHED, ...NOT_SUSPENDED_OWNER },
+    });
+  }
+
   // 저장된 오늘 목록의 가게를 다시 읽는다. 공개가 내려갔거나 지워진 가게는 빠진다. 최근 공개 순.
   findPublishedByIds(ids: string[]): Promise<Store[]> {
     if (ids.length === 0) return Promise.resolve([]);

@@ -174,6 +174,12 @@ export const COMMAND_SPECS: CommandSpec[] = [
     flags: [{ name: 'user', kind: 'uuid', help: '정지할 사용자 id' }],
   },
   {
+    name: 'suspend-reported-user',
+    summary:
+      '사용자 신고가 가리키는 사용자의 이용을 정지한다(관리자 웹 신고 화면의 "이용 정지"). 사용자 id 대신 신고 id를 받는다. 대화방·게시물 신고는 거절한다. 정지의 효과와 감사 기록은 suspend-user와 같고, 감사 기록에 신고 id도 남는다. 신고를 처리 완료로 표시하지는 않는다(resolve-report가 따로 한다).',
+    flags: [{ name: 'report', kind: 'uuid', help: '사용자 신고 id' }],
+  },
+  {
     name: 'unsuspend-user',
     summary:
       '사용자의 이용 정지를 푼다(최대 5초 안에 다시 쓸 수 있다). 정지돼 있지 않으면 아무것도 바꾸지 않는다. 감사 기록(ops_audit_logs)에 남는다.',

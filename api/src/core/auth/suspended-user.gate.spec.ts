@@ -42,6 +42,14 @@ describe('SuspendedUserGate', () => {
     expect(repo.reads).toBe(2);
   });
 
+  it('reads the database again right after forget', async () => {
+    await gate.isSuspended(USER);
+    repo.suspended.add(USER);
+    gate.forget(USER);
+    await expect(gate.isSuspended(USER)).resolves.toBe(true);
+    expect(repo.reads).toBe(2);
+  });
+
   it('lets a user in again after the live window once the suspension was lifted', async () => {
     repo.suspended.add(USER);
     await expect(gate.isSuspended(USER)).resolves.toBe(true);

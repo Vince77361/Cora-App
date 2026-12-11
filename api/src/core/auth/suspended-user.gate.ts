@@ -23,6 +23,12 @@ export class SuspendedUserGate {
     private readonly clock: Clock,
   ) {}
 
+  // 정지·해제가 커밋된 직후 같은 프로세스에서 부른다: 기억해 둔 답을 버려 다음 요청이 DB에서 바로 읽게 한다.
+  // 다른 서버 프로세스는 기억이 끝나는 최대 5초 뒤에 알게 된다.
+  forget(userId: string): void {
+    this.known.delete(userId);
+  }
+
   async isSuspended(userId: string): Promise<boolean> {
     const now = this.clock.now().getTime();
     const hit = this.known.get(userId);

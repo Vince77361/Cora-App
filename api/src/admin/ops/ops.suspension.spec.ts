@@ -55,9 +55,40 @@ function untouchable(): never {
 }
 const trap = new Proxy({}, { get: untouchable });
 
+// 신고 한 줄만 메모리에 둔 안전 서비스.
+class FakeSafety {
+  readonly reports = new Map<
+    string,
+    { targetKind: string; targetId: string }
+  >();
+  findReportTarget(id: string) {
+    return Promise.resolve(this.reports.get(id) ?? null);
+  }
+}
+
+class FakeGate {
+  readonly forgotten: string[] = [];
+  forget(userId: string) {
+    this.forgotten.push(userId);
+  }
+}
+
+class FakeRealtime {
+  readonly disconnected: string[][] = [];
+  fail = false;
+  disconnectUsers(userIds: string[]) {
+    if (this.fail) return Promise.reject(new Error('redis down'));
+    this.disconnected.push(userIds);
+    return Promise.resolve();
+  }
+}
+
 function setup() {
   const repository = new FakeOpsRepository();
   const users = new FakeUsers();
+  const safety = new FakeSafety();
+  const gate = new FakeGate();
+  const realtime = new FakeRealtime();
   const clock = new FakeClock(NOW);
   const t = trap as never;
   const service = new OpsService(
@@ -72,7 +103,7 @@ function setup() {
     t,
     clock,
     t,
-    t,
+    safety as never,
     t,
     t,
     t,
@@ -81,8 +112,18 @@ function setup() {
     t,
     t,
     users as unknown as UsersService,
+    gate as never,
+    realtime as never,
   );
-  return { repository, users, runner: new OpsRunner(service), clock };
+  return {
+    repository,
+    users,
+    safety,
+    gate,
+    realtime,
+    runner: new OpsRunner(service),
+    clock,
+  };
 }
 
 function run(runner: OpsRunner, name: string, ...args: string[]) {
@@ -158,5 +199,95 @@ describe('suspend-user and unsuspend-user', () => {
     expect(parseOpsArgs(['unsuspend-user', '--user', USER, ...WHO]).ok).toBe(
       true,
     );
+  });
+
+  it('forgets the cached answer and disconnects the sockets of a suspended user, even when it was already suspended', async () => {
+    const { users, gate, realtime, runner } = setup();
+    await run(runner, 'suspend-user', '--user', USER, ...WHO);
+    await run(runner, 'suspend-user', '--user', USER, ...WHO);
+    expect(gate.forgotten).toEqual([USER, USER]);
+    expect(realtime.disconnected).toEqual([[USER], [USER]]);
+    await run(runner, 'unsuspend-user', '--user', USER, ...WHO);
+    expect(gate.forgotten).toEqual([USER, USER, USER]);
+    // 해제는 소켓을 끊지 않는다.
+    expect(realtime.disconnected).toHaveLength(2);
+    expect(users.suspendedAt.get(USER)).toBeNull();
+  });
+
+  it('still reports the suspension when the sockets cannot be disconnected', async () => {
+    const { users, realtime, runner } = setup();
+    realtime.fail = true;
+    const result = await run(runner, 'suspend-user', '--user', USER, ...WHO);
+    expect(result.exitCode).toBe(0);
+    expect(users.suspendedAt.get(USER)).toEqual(NOW);
+  });
+
+  describe('suspend-reported-user', () => {
+    const REPORT = '33333333-3333-4333-8333-333333333333';
+    const ROOM_REPORT = '44444444-4444-4444-8444-444444444444';
+    const MISSING = '55555555-5555-4555-8555-555555555555';
+
+    it('suspends the user a user report points at and records the report id', async () => {
+      const { repository, safety, users, runner } = setup();
+      safety.reports.set(REPORT, { targetKind: 'USER', targetId: USER });
+
+      const result = await run(
+        runner,
+        'suspend-reported-user',
+        '--report',
+        REPORT,
+        ...WHO,
+      );
+
+      expect(result.exitCode).toBe(0);
+      expect(users.suspendedAt.get(USER)).toEqual(NOW);
+      expect(repository.audits).toHaveLength(1);
+      expect(repository.audits[0]).toMatchObject({
+        command: 'suspend-user',
+        detail: { userId: USER, changed: true, reportId: REPORT },
+      });
+    });
+
+    it('refuses a report about a room or a post, and a missing report, without an audit row', async () => {
+      const { repository, safety, users, runner } = setup();
+      safety.reports.set(ROOM_REPORT, {
+        targetKind: 'CONVERSATION',
+        targetId: USER,
+      });
+      const room = await run(
+        runner,
+        'suspend-reported-user',
+        '--report',
+        ROOM_REPORT,
+        ...WHO,
+      );
+      const missing = await run(
+        runner,
+        'suspend-reported-user',
+        '--report',
+        MISSING,
+        ...WHO,
+      );
+      expect(room.exitCode).toBe(1);
+      expect(room.output[0]).toContain('사용자 신고만');
+      expect(missing.exitCode).toBe(1);
+      expect(missing.output[0]).toContain('신고를 찾을 수 없어요');
+      expect(users.suspendedAt.get(USER)).toBeNull();
+      expect(repository.audits).toEqual([]);
+    });
+
+    it('refuses a report whose user has withdrawn', async () => {
+      const { repository, safety, runner } = setup();
+      safety.reports.set(REPORT, { targetKind: 'USER', targetId: GONE });
+      const result = await run(
+        runner,
+        'suspend-reported-user',
+        '--report',
+        REPORT,
+        ...WHO,
+      );
+      expect(result.exitCode).toBe(1);
+      expect(repository.audits).toEqual([]);
+    });
   });
 });

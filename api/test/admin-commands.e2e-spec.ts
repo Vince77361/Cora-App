@@ -608,6 +608,59 @@ describe('admin web commands (e2e)', () => {
     ]);
   });
 
+  it('lets an operator suspend the user of a user report by report id, and forbids a viewer', async () => {
+    const viewer = await sessionOf('VIEWER');
+    const operator = await sessionOf('OPERATOR');
+    const { creatorId } = await seedFunded();
+    const reporter = randomUUID();
+    await prisma.user.create({ data: { id: reporter, role: 'STORE' } });
+    const report = await prisma.report.create({
+      data: {
+        reporterId: reporter,
+        targetKind: 'USER',
+        targetId: creatorId,
+        reason: 'ABUSE',
+      },
+    });
+    const body = { values: { report: report.id }, reason: REASON };
+
+    // 보기 역할은 목록에도 없고 실행도 403이다. 웹은 사용자 id를 받지 않는다(신고 id만).
+    const viewerList = (await list(viewer).expect(200)).body as {
+      name: string;
+    }[];
+    expect(viewerList.map((c) => c.name)).not.toContain(
+      'suspend-reported-user',
+    );
+    await run(viewer, 'suspend-reported-user', body).expect(403);
+    expect(
+      (await prisma.user.findUniqueOrThrow({ where: { id: creatorId } }))
+        .suspendedAt,
+    ).toBeNull();
+    await run(operator, 'suspend-reported-user', {
+      values: { user: creatorId },
+      reason: REASON,
+    }).expect(400);
+
+    const operatorList = (await list(operator).expect(200)).body as {
+      name: string;
+    }[];
+    expect(operatorList.map((c) => c.name)).toContain('suspend-reported-user');
+    const res = await run(operator, 'suspend-reported-user', body).expect(200);
+    expect(resultOf(res).exitCode).toBe(0);
+    expect(
+      (await prisma.user.findUniqueOrThrow({ where: { id: creatorId } }))
+        .suspendedAt,
+    ).not.toBeNull();
+    expect(await prisma.opsAuditLog.findMany()).toEqual([
+      expect.objectContaining({
+        command: 'suspend-user',
+        operator: `web:${operator.login}`,
+        operatorId: operator.operatorId,
+        detail: { userId: creatorId, changed: true, reportId: report.id },
+      }),
+    ]);
+  });
+
   it('does not list a role-table command that is not in the command specs yet', async () => {
     const s = await sessionOf('ADMIN');
     const res = await list(s).expect(200);

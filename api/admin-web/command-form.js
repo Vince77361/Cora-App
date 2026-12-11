@@ -26,11 +26,13 @@ const DELIVERY_BUTTONS = [
 //   (Ruling A13). 서버 역할 표·명령 경로는 그대로라 CLI에서는 쓴다.
 // - suspend-user·unsuspend-user: clear-creator-text와 같은 까닭(사용자 id 전체가 웹에 보이지 않는다). 협업 상세마다
 //   "사용자 id를 직접 적는 버튼"이 그려지면 잘못 누르기 쉬워 CLI로만 쓴다(P2-7).
+// - suspend-reported-user: 신고 목록(W6)의 사용자 신고 줄 "이용 정지"가 연다(신고 id를 받는다). 협업 상세의 대상이 아니다.
 const NOT_GENERAL = new Set([
   RESOLVE_DELIVERY,
   'resolve-report',
   'clear-creator-text',
   'suspend-user',
+  'suspend-reported-user',
   'unsuspend-user',
 ]);
 

@@ -12,6 +12,8 @@ import { SafetyModule } from '../../collab/safety/safety.module';
 import { PlaceLinksModule } from '../../matching/place-links/place-links.module';
 import { SettlementsModule } from '../../money/settlements/settlements.module';
 import { UsersModule } from '../../accounts/users/users.module';
+import { AuthModule } from '../../core/auth/auth.module';
+import { RealtimeModule } from '../../core/realtime/realtime.module';
 import { OpsRepository } from './ops.repository';
 import { OpsRunner } from './ops.runner';
 import { OpsService } from './ops.service';
@@ -39,6 +41,9 @@ import { OpsService } from './ops.service';
     SettlementsModule,
     // 이용 정지·해제 명령(suspend-user 등). 사용자 모듈은 OpsModule을 모르므로 순환이 없다.
     UsersModule,
+    // 정지·해제 뒤 이 프로세스의 정지 기억을 지우고(AuthModule) 이미 붙은 소켓을 끊는다(RealtimeModule). 둘 다 OpsModule을 모른다.
+    AuthModule,
+    RealtimeModule,
   ],
   providers: [OpsService, OpsRepository, OpsRunner],
   exports: [OpsRunner],

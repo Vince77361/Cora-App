@@ -10,7 +10,7 @@ import request from 'supertest';
 import { scheduleSubmissionDeadlineJobs } from '../src/collab/collaborations/collaboration-jobs';
 import { CreatorsRepository } from '../src/accounts/creators/creators.repository';
 import { StoresRepository } from '../src/accounts/stores/stores.repository';
-import { SuspendedUserGate } from '../src/core/auth/suspended-user.gate';
+import { StoresService } from '../src/accounts/stores/stores.service';
 import { Clock } from '../src/core/common/clock';
 import { FakePaymentAdapter } from '../src/core/integrations/payment/fake-payment.adapter';
 import { PaymentPort } from '../src/core/integrations/payment/payment.port';
@@ -2373,13 +2373,6 @@ describe('ops commands', () => {
 
   describe('suspend-user and unsuspend-user', () => {
     const me = () => request(httpOf(app)).get('/me').set(auth);
-    // 정지 여부는 짧게(5초) 기억된다. 시험이 서로 섞이지 않게, 그리고 DB만으로 막는지 보려고 비운다.
-    const forgetSuspensions = () => {
-      const gate = app.get<SuspendedUserGate>(SuspendedUserGate) as unknown as {
-        known: Map<string, unknown>;
-      };
-      gate.known.clear();
-    };
     const userOf = (id: string) =>
       prisma.user.findUniqueOrThrow({ where: { id } });
 
@@ -2392,7 +2385,6 @@ describe('ops commands', () => {
       expect(r.exitCode).toBe(0);
       const suspended = await userOf(USER_A);
       expect(suspended.suspendedAt).toEqual(T0);
-      forgetSuspensions();
       const blocked = await me().expect(403);
       expect(blocked.body).toMatchObject({
         error: {
@@ -2416,7 +2408,6 @@ describe('ops commands', () => {
 
       expect(lifted.exitCode).toBe(0);
       expect((await userOf(USER_A)).suspendedAt).toBeNull();
-      forgetSuspensions();
       await me().expect(200);
       expect(await collaborationOf(s.collaborationId)).toMatchObject({
         stage: 'COUNTING',
@@ -2504,6 +2495,16 @@ describe('ops commands', () => {
       // 이미 있는 행을 읽는 길(상대 화면의 프로필)은 그대로다.
       expect(await creators.findActiveByUserId(USER_A)).not.toBeNull();
       expect(await stores.listPublished(randomUUID())).toEqual([]);
+      // 새 지원·제안이 만들어지는 길은 정지된 사장님의 가게를 없는 가게로 본다. 이미 있는 오퍼 카드는 그대로 읽힌다.
+      const storesService = app.get(StoresService);
+      const store = await prisma.store.findFirstOrThrow({
+        where: { ownerId: s.ownerId },
+      });
+      expect(await storesService.isReachable(store.id)).toBe(false);
+      await expect(storesService.requirePublished(store.id)).rejects.toThrow(
+        '가게를 찾을 수 없어요.',
+      );
+      expect(await storesService.getOfferCard(store.id)).not.toBeNull();
 
       await withWho('unsuspend-user', '--user', USER_A);
       await withWho('unsuspend-user', '--user', s.ownerId);
@@ -2511,6 +2512,54 @@ describe('ops commands', () => {
         USER_A,
       );
       expect((await stores.listPublished(randomUUID())).length).toBe(1);
+      expect(await storesService.isReachable(store.id)).toBe(true);
+    });
+
+    it('suspends the user a user report points at, from the report id alone', async () => {
+      await seed('COUNTING');
+      const reporter = randomUUID();
+      await prisma.user.create({ data: { id: reporter, role: 'STORE' } });
+      const report = await prisma.report.create({
+        data: {
+          reporterId: reporter,
+          targetKind: 'USER',
+          targetId: USER_A,
+          reason: 'ABUSE',
+        },
+      });
+      const roomReport = await prisma.report.create({
+        data: {
+          reporterId: reporter,
+          targetKind: 'CONVERSATION',
+          targetId: randomUUID(),
+          reason: 'ABUSE',
+        },
+      });
+
+      const wrongKind = await withWho(
+        'suspend-reported-user',
+        '--report',
+        roomReport.id,
+      );
+      expect(wrongKind.exitCode).toBe(1);
+      expect((await userOf(USER_A)).suspendedAt).toBeNull();
+
+      const r = await withWho('suspend-reported-user', '--report', report.id);
+
+      expect(r.exitCode).toBe(0);
+      expect((await userOf(USER_A)).suspendedAt).toEqual(T0);
+      await me().expect(403);
+      const rows = await audits();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        command: 'suspend-user',
+        detail: { userId: USER_A, changed: true, reportId: report.id },
+      });
+      // 신고를 처리 완료로 표시하지는 않는다.
+      expect(
+        (await prisma.report.findUniqueOrThrow({ where: { id: report.id } }))
+          .resolvedAt,
+      ).toBeNull();
     });
   });
 

@@ -148,6 +148,8 @@ export class OpsRunner {
         );
       case 'suspend-user':
         return this.service.suspendUser(v.user as string, actor);
+      case 'suspend-reported-user':
+        return this.service.suspendReportedUser(v.report as string, actor);
       case 'unsuspend-user':
         return this.service.unsuspendUser(v.user as string, actor);
       case 'resume-deletion':

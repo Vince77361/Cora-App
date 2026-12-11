@@ -14,6 +14,8 @@ import {
   readLimit,
   resolveReportSpec,
   roomErrorText,
+  suspendReportedUserSpec,
+  canSuspendFromReport,
   writerLabel,
 } from './mediation.js';
 
@@ -116,6 +118,24 @@ describe('resolveReportSpec', () => {
     assert.equal(resolveReportSpec([{ name: 'show' }, spec]), spec);
     assert.equal(resolveReportSpec([{ name: 'show' }]), null);
     assert.equal(resolveReportSpec(undefined), null);
+  });
+});
+
+describe('suspendReportedUserSpec', () => {
+  const spec = { name: 'suspend-reported-user', flags: [{ name: 'report', kind: 'uuid', help: '사용자 신고 id' }] };
+
+  it('draws the suspend button only when suspend-reported-user is listed', () => {
+    assert.equal(suspendReportedUserSpec([{ name: 'show' }, spec]), spec);
+    assert.equal(suspendReportedUserSpec([{ name: 'resolve-report' }]), null);
+    assert.equal(suspendReportedUserSpec(undefined), null);
+  });
+
+  it('offers the button on user reports only, and never without the command', () => {
+    assert.equal(canSuspendFromReport(spec, { targetKind: 'USER' }), true);
+    assert.equal(canSuspendFromReport(spec, { targetKind: 'CONVERSATION' }), false);
+    assert.equal(canSuspendFromReport(spec, { targetKind: 'FEATURED_POST' }), false);
+    assert.equal(canSuspendFromReport(null, { targetKind: 'USER' }), false);
+    assert.equal(canSuspendFromReport(spec, undefined), false);
   });
 });
 

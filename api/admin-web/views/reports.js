@@ -6,7 +6,13 @@
 import { ApiError } from '../api.js';
 import { openCommandForm } from '../command-form.js';
 import { h, setNotice } from '../dom.js';
-import { TARGET_LABELS, conversationHashOf, resolveReportSpec } from '../mediation.js';
+import {
+  TARGET_LABELS,
+  canSuspendFromReport,
+  conversationHashOf,
+  resolveReportSpec,
+  suspendReportedUserSpec,
+} from '../mediation.js';
 import { collaborationHash, collaborationLink, empty, formatTime, linkRow, table } from './common.js';
 
 const TABS = [
@@ -14,6 +20,7 @@ const TABS = [
   { resolved: true, label: '처리됨', hash: '#/reports?resolved=true' },
 ];
 const DONE_LABEL = '처리 완료';
+const SUSPEND_LABEL = '이용 정지';
 
 function messageOf(error) {
   return error instanceof ApiError ? error.displayMessage : String(error?.message ?? error);
@@ -24,6 +31,8 @@ export async function render(container, ctx) {
   const commands = await ctx.api.get('/admin/api/commands', { signal: ctx.signal });
   // 처리된 신고에는 "처리 완료"가 뜻이 없다(서버도 "이미 처리 완료로 표시한 신고예요."로 거절한다).
   const resolveSpec = resolved ? null : resolveReportSpec(commands);
+  // "이용 정지"는 사용자 신고 줄에만, 처리 여부와 상관없이 둔다(정지는 신고를 처리 완료로 표시하지 않는다). 서버가 역할을 다시 검사한다.
+  const suspendSpec = suspendReportedUserSpec(commands);
   // 신고자 글은 OPERATOR 이상만(서버가 VIEWER에게는 null을 준다). 칸도 그 역할에만 그린다.
   const withDetail = ctx.can('OPERATOR');
   // 대화 보기(W7)는 OPERATOR 이상만 연다(설계 3.7). 링크도 그 역할에만 그린다(서버가 역할·열람 조건을 다시 검사한다).
@@ -67,12 +76,22 @@ export async function render(container, ctx) {
     '사유',
     '대상의 협업',
     ...(withDetail ? ['신고자 글'] : []),
-    ...(resolveSpec ? ['처리'] : []),
+    ...(resolveSpec || suspendSpec ? ['처리'] : []),
   ];
 
   function doneButton(report) {
     const button = h('button', { type: 'button', class: 'report-done', disabled: busy }, DONE_LABEL);
-    button.addEventListener('click', () => openForm(report));
+    button.addEventListener('click', () =>
+      openForm(report, resolveSpec, `${DONE_LABEL} (${resolveSpec.name})`),
+    );
+    return button;
+  }
+
+  function suspendButton(report) {
+    const button = h('button', { type: 'button', class: 'report-done', disabled: busy }, SUSPEND_LABEL);
+    button.addEventListener('click', () =>
+      openForm(report, suspendSpec, `${SUSPEND_LABEL} (${suspendSpec.name})`),
+    );
     return button;
   }
 
@@ -90,7 +109,15 @@ export async function render(container, ctx) {
       h('td', {}, report.reason),
       h('td', {}, collaborationLink(report.collaborationId)),
       withDetail ? h('td', { class: 'report-detail' }, report.detail ?? '—') : null,
-      resolveSpec ? h('td', { class: 'nowrap' }, doneButton(report)) : null,
+      resolveSpec || suspendSpec
+        ? h(
+            'td',
+            { class: 'nowrap' },
+            resolveSpec ? doneButton(report) : null,
+            resolveSpec && canSuspendFromReport(suspendSpec, report) ? ' ' : null,
+            canSuspendFromReport(suspendSpec, report) ? suspendButton(report) : null,
+          )
+        : null,
     );
     return report.collaborationId ? linkRow(tr, collaborationHash(report.collaborationId), ctx) : tr;
   }
@@ -99,13 +126,13 @@ export async function render(container, ctx) {
     for (const b of listHost.querySelectorAll('button.report-done')) b.disabled = disabled;
   }
 
-  function openForm(report) {
-    if (busy || !resolveSpec) return;
+  function openForm(report, spec, title) {
+    if (busy || !spec) return;
     form?.close();
     form = openCommandForm({
       host: formHost,
-      spec: resolveSpec,
-      title: `${DONE_LABEL} (${resolveSpec.name})`,
+      spec,
+      title,
       fixed: { report: report.id },
       api: ctx.api,
       // 쓰기 요청은 화면을 떠나도 끊지 않는다(서버는 이미 처리했을 수 있고, 끊으면 결과를 잃는다).

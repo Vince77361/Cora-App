@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AccountDeletion, Prisma } from '@prisma/client';
 import { DeletedUserGate } from '../../core/auth/deleted-user.gate';
+import { SuspendedUserGate } from '../../core/auth/suspended-user.gate';
 import {
   DeletionBlockedError,
   DeletionBlocker,
@@ -35,6 +36,7 @@ export class AccountDeletionService {
     private readonly deletedUsers: DeletedUserGate,
     private readonly realtime: RealtimePublisher,
     private readonly clock: Clock,
+    private readonly suspendedUsers: SuspendedUserGate,
   ) {}
 
   // 탈퇴를 요청한다. 막는 사유가 있으면 409(문구는 참여자가 만든다). 없으면 한 트랜잭션에서 탈퇴 시각과 진행 기록을 남기고,
@@ -60,10 +62,15 @@ export class AccountDeletionService {
       }
     }
     this.deletedUsers.markDeleted(userId);
+    // 이용이 정지된 사용자의 탈퇴는 열려 있다(탈퇴권). 다만 탈퇴로 정지를 벗어나는 길이라 운영자가 알아볼 수 있게 표시를 남긴다.
+    // 확인이 실패해도 탈퇴 접수는 이미 커밋됐으므로 표시만 빼고 이어 간다.
+    const suspended = await this.suspendedUsers
+      .isSuspended(userId)
+      .catch(() => false);
     securityLog('ACCOUNT_DELETION_REQUESTED', {
       userId,
       result: 'ALLOWED',
-      reason: row.status,
+      reason: suspended ? `${row.status}:WHILE_SUSPENDED` : row.status,
     });
     try {
       await this.realtime.disconnectUsers([userId]);

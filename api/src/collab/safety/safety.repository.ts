@@ -88,6 +88,14 @@ export class SafetyRepository {
     });
   }
 
+  // 운영 명령(suspend-reported-user)이 신고에서 대상을 찾는다. 지운 신고는 없는 것이다.
+  findReportById(
+    id: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<Report | null> {
+    return tx.report.findFirst({ where: { id, deletedAt: null } });
+  }
+
   // 같은 신고자·대상의 두 번째는 유일 제약에 걸려 null이다(동시에 두 번 눌러도 하나만 남는다).
   async createReport(
     input: NewReport,

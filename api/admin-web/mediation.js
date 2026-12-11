@@ -82,6 +82,18 @@ export function resolveReportSpec(commands) {
   return list.find((c) => c && c.name === 'resolve-report') ?? null;
 }
 
+// 사용자 신고 줄의 "이용 정지" 버튼에 쓸 명령. 목록에 suspend-reported-user가 있을 때만(OPERATOR 이상) 돌려준다.
+// 사용자 id는 웹에 보이지 않아서 이 명령은 신고 id를 받는다(서버가 신고에서 대상 사용자를 찾는다).
+export function suspendReportedUserSpec(commands) {
+  const list = Array.isArray(commands) ? commands : [];
+  return list.find((c) => c && c.name === 'suspend-reported-user') ?? null;
+}
+
+// 이 신고 줄에 "이용 정지" 버튼을 둘지: 명령이 목록에 있고 사용자 신고일 때만.
+export function canSuspendFromReport(spec, report) {
+  return Boolean(spec) && report?.targetKind === 'USER';
+}
+
 // 신고 줄의 "대화 보기" 링크 주소. 대화방 신고이고 방 id가 uuid 모양일 때만(주소 조작 없이 W7 경로 하나로만 간다).
 // 제안 단계 방은 협업이 없어 이 링크로만 W7에 닿는다(Ruling A11 개정). 역할 확인(OPERATOR 이상)은 부르는 쪽이 한다.
 const ROOM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

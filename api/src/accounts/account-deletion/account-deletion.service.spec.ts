@@ -7,6 +7,7 @@ import {
 import { DeletionParticipantRegistry } from '../../core/account-deletion/deletion-participant.registry';
 import { DeletedUserGate } from '../../core/auth/deleted-user.gate';
 import { DeletedUsersRepository } from '../../core/auth/deleted-users.repository';
+import { SuspendedUserGate } from '../../core/auth/suspended-user.gate';
 import { AppError } from '../../core/common/errors/app-error';
 import { FakeAuthAdminAdapter } from '../../core/integrations/auth-admin/fake-auth-admin.adapter';
 import { OperatorAlertPort } from '../../core/integrations/operator-alert/operator-alert.port';
@@ -14,6 +15,7 @@ import { FakeClock } from '../../../test/support/fake-clock';
 import { FakeJobScheduler } from '../../../test/support/fake-job-scheduler';
 import { FakeRealtimePublisher } from '../../../test/support/fake-realtime-publisher';
 import { JobHandlerRegistry } from '../../core/jobs/job-handler-registry';
+import { Logger } from '@nestjs/common';
 import { AccountDeletionRepository } from './account-deletion.repository';
 import { AccountDeletionService } from './account-deletion.service';
 
@@ -120,6 +122,7 @@ describe('AccountDeletionService', () => {
   let jobs: FakeJobScheduler;
   let realtime: FakeRealtimePublisher;
   let gate: DeletedUserGate;
+  let suspended: boolean;
   let service: AccountDeletionService;
 
   beforeEach(() => {
@@ -130,6 +133,7 @@ describe('AccountDeletionService', () => {
     alert = new RecordingAlert();
     jobs = new FakeJobScheduler(new JobHandlerRegistry());
     realtime = new FakeRealtimePublisher();
+    suspended = false;
     const clock = new FakeClock();
     gate = new DeletedUserGate(
       {
@@ -146,6 +150,9 @@ describe('AccountDeletionService', () => {
       gate,
       realtime,
       clock,
+      {
+        isSuspended: () => Promise.resolve(suspended),
+      } as unknown as SuspendedUserGate,
     );
   });
 
@@ -172,6 +179,31 @@ describe('AccountDeletionService', () => {
     expect(jobs.pending().map((j) => j.jobKey)).toEqual([
       `account-deletion:${USER}`,
     ]);
+  });
+
+  it('marks the request log when a suspended user withdraws, and still accepts it', async () => {
+    suspended = true;
+    const log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    await expect(service.request(USER)).resolves.toEqual({
+      status: 'REQUESTED',
+    });
+    const lines = log.mock.calls.map((call: unknown[]) => String(call[0]));
+    log.mockRestore();
+    expect(
+      lines.some(
+        (line) =>
+          line.includes('ACCOUNT_DELETION_REQUESTED') &&
+          line.includes('REQUESTED:WHILE_SUSPENDED'),
+      ),
+    ).toBe(true);
+  });
+
+  it('leaves the plain status in the request log for a user who is not suspended', async () => {
+    const log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    await service.request(USER);
+    const lines = log.mock.calls.map((call: unknown[]) => String(call[0]));
+    log.mockRestore();
+    expect(lines.join('\n')).not.toContain('WHILE_SUSPENDED');
   });
 
   it('still accepts the request when the job cannot be scheduled and alerts the operator', async () => {
