@@ -303,16 +303,29 @@ jobs:
       # 스테이징 관문 표시: 두 번의 smoke가 모두 통과한 뒤에만 이 이미지(digest)에 `staged-<SHA>` 태그를 붙인다. 운영은 이 태그의 이미지만 배포한다.
       # 이 단계는 스테이징에서만 돈다(운영 배포용 계정은 저장소 읽기 권한뿐이라 붙일 수도 없다). 실패하면 아래 되돌리기가 돌고
       # 표시는 없으므로 운영으로 갈 수 없다(표시 없이 초록이 되는 길을 만들지 않으려고 실패를 무시하지 않는다).
+      # 같은 커밋의 스테이징을 다시 돌릴 때(이미 표시가 있다), 이 태그가 이미 같은 digest를 가리키면 다시 붙이지 않고 넘어간다.
+      # Artifact Registry에 태그 변경 불가(immutable tags)를 켜면 같은 태그를 다시 붙이려다 오류가 날 수 있어서(같은 digest에 같은 태그를
+      # 다시 붙일 때의 동작은 문서에서 확인하지 못했다), 이미 표시된 커밋의 재실행이 이 단계에서 되돌려지지 않게 한다.
+      # [확인 필요] `images describe --format='value(image_summary.digest)'`의 필드 이름은 첫 재실행에서 확인한다. 값을 못 읽으면(빈 값, 오류)
+      # 건너뛰지 않고 원래대로 `tags add`를 한다(관문을 느슨하게 만들지 않는 쪽).
       - name: Mark the image as passed staging
         if: github.event_name != 'push'
         env:
           IMAGE_REF: ${{ steps.image.outputs.ref }}
         run: |
-          gcloud artifacts docker tags add "$IMAGE_REF" \
-            "${AR_LOCATION}-docker.pkg.dev/${AR_PROJECT_ID}/${AR_REPOSITORY}/cora-api:staged-${COMMIT_SHA}"
+          marker="${AR_LOCATION}-docker.pkg.dev/${AR_PROJECT_ID}/${AR_REPOSITORY}/cora-api:staged-${COMMIT_SHA}"
+          marked_digest="$(gcloud artifacts docker images describe "$marker" --format='value(image_summary.digest)' 2> /dev/null || true)"
+          if [ -n "$marked_digest" ] && [ "$marked_digest" = "${IMAGE_REF##*@}" ]; then
+            echo "이미 같은 이미지에 표시가 있어요(${marker##*:}). 다시 붙이지 않아요."
+            exit 0
+          fi
+          gcloud artifacts docker tags add "$IMAGE_REF" "$marker"
 
-      # 어느 단계에서든 실패하면 이전 판으로 100% 되돌리고 멈춘다(작업은 실패로 끝난다).
-      # 트래픽을 아직 옮기기 전에 실패했어도 같은 명령은 아무것도 바꾸지 않아 안전하다.
+      # 새 판을 올리기 시작한 뒤(배포 단계가 돌았다) 실패하면 이전 판으로 100% 되돌리고 멈춘다(작업은 실패로 끝난다).
+      # 배포 단계에 닿기 전에 관문에서 멈춘 실행(운영의 `staged-` 표시 없음, 마이그레이션 실패, 서비스 확인 실패)은 이 단계를 건너뛴다:
+      # 올린 판도 이름표도 없는데 운영 서비스에 쓰기를 보내면, 소유자가 손으로 나눠 둔 트래픽(예: 90/10)을 100%로 합치고
+      # 지금 트래픽을 받는 판의 `cand` 이름표를 지우며 "되돌렸어요"라는 잘못된 안내를 남기기 때문이다.
+      # 배포 단계가 돈 뒤에는 트래픽을 아직 옮기기 전에 실패했어도 같은 명령이 트래픽을 바꾸지 않아 안전하다(이름표는 지워야 한다).
       # 이름표(cand)도 지운다. Cloud Run 문서: 판 단위 최소 인스턴스는 "트래픽 분배에 들어 있거나 트래픽 이름표가 붙은" 판을 계속 켜 둔다
       # (https://docs.cloud.google.com/run/docs/configuring/min-instances). 실패한 판이 이름표를 단 채 남으면 트래픽이 0이어도 인스턴스 1대가 살아 있어
       # 작업 큐 작업자가 계속 돈다. 트래픽이 이전 판으로 돌아가고 이름표도 없으면 그 판은 어느 쪽에도 속하지 않아 인스턴스가 내려간다.
@@ -322,7 +335,7 @@ jobs:
       # [확인 필요] 없는 이름표를 `--remove-tags`로 지울 때 gcloud가 오류를 내는지는 확인하지 못했다. 그래서 오류여도 경고만 남긴다.
       # 데이터베이스 마이그레이션은 되돌리지 않는다(docs/launch/deploy.md 5장).
       - name: Roll back to the previous revision
-        if: failure() && steps.previous.outputs.revision != ''
+        if: failure() && steps.previous.outputs.revision != '' && steps.deploy.outcome != 'skipped'
         env:
           PREVIOUS_REVISION: ${{ steps.previous.outputs.revision }}
         run: |
