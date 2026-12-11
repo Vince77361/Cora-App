@@ -5,6 +5,9 @@ import { WindowCounterStore } from '../redis/window-counter-store';
 export const UPLOAD_URL_LIMIT = 30;
 export const UPLOAD_URL_WINDOW_MS = 60 * 60 * 1000;
 
+// Redis가 안 될 때의 경고 로그는 이 간격에 한 번만 남긴다. 장애 중에는 요청마다 같은 줄이 나가 로그만 불어난다.
+export const FAIL_OPEN_WARN_INTERVAL_MS = 60 * 1000;
+
 // 같은 Redis를 쓰는 다른 키와 섞이지 않게 앞에 이름을 붙인다.
 export const uploadUrlKey = (userId: string): string =>
   `cora:upload-url:${userId}`;
@@ -15,10 +18,12 @@ export const uploadUrlKey = (userId: string): string =>
 // Redis에 닿지 못하면 통과시킨다(fail-open). 이 한도는 저장소 비용·남용을 막는 장치이고 보안 경계가 아니다:
 // 경로는 서버가 만들고(남의 경로·임의 경로 불가), 크기·형식·역할 검증은 이 한도 앞에서 끝나며,
 // 요청 수 제한(IP·사용자 분당)은 그대로 걸린다. Redis가 잠깐 흔들린다고 모든 사진·영상 올리기를 막는 쪽이 더 큰 피해다.
-// 통과시킨 경우는 경고 로그를 남겨 알아챌 수 있게 한다.
+// 통과시킨 경우는 경고 로그를 남겨 알아챌 수 있게 하되, 1분에 한 번만 남긴다.
 @Injectable()
 export class UploadRateLimiter {
   private readonly logger = new Logger(UploadRateLimiter.name);
+  // 경고를 마지막으로 남긴 시각(ms). 확인 실패와 되돌리기 실패가 하나의 간격을 나눠 쓴다.
+  private lastWarnAtMs: number | undefined;
 
   constructor(
     private readonly store: WindowCounterStore,
@@ -35,7 +40,7 @@ export class UploadRateLimiter {
         UPLOAD_URL_WINDOW_MS,
       );
     } catch (error) {
-      this.logger.warn(
+      this.warnThrottled(
         `업로드 발급 한도를 확인하지 못해 통과시켰어요: ${errorName(error)}`,
       );
       return true;
@@ -48,10 +53,22 @@ export class UploadRateLimiter {
     try {
       await this.store.release(uploadUrlKey(userId));
     } catch (error) {
-      this.logger.warn(
+      this.warnThrottled(
         `업로드 발급 한도를 되돌리지 못했어요: ${errorName(error)}`,
       );
     }
+  }
+
+  private warnThrottled(message: string): void {
+    const nowMs = this.clock.now().getTime();
+    if (
+      this.lastWarnAtMs !== undefined &&
+      nowMs - this.lastWarnAtMs < FAIL_OPEN_WARN_INTERVAL_MS
+    ) {
+      return;
+    }
+    this.lastWarnAtMs = nowMs;
+    this.logger.warn(message);
   }
 }
 

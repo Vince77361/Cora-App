@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { FakeClock } from '../../../test/support/fake-clock';
 import { FakeWindowCounterStore } from '../../../test/support/fake-window-counter-store';
 import {
+  FAIL_OPEN_WARN_INTERVAL_MS,
   UPLOAD_URL_LIMIT,
   UPLOAD_URL_WINDOW_MS,
   UploadRateLimiter,
@@ -85,6 +86,25 @@ describe('UploadRateLimiter', () => {
     it('release does not throw', async () => {
       await expect(limiter.release('a')).resolves.toBeUndefined();
       expect(warn).toHaveBeenCalledTimes(1);
+    });
+
+    it('logs the warning only once a minute however many requests come', async () => {
+      for (let i = 0; i < 5; i++) {
+        expect(await limiter.tryAcquire('a')).toBe(true);
+      }
+      await limiter.release('a');
+      expect(warn).toHaveBeenCalledTimes(1);
+    });
+
+    it('logs again once the minute has passed', async () => {
+      await limiter.tryAcquire('a');
+      clock.advance(FAIL_OPEN_WARN_INTERVAL_MS - 1);
+      await limiter.tryAcquire('a');
+      expect(warn).toHaveBeenCalledTimes(1);
+
+      clock.advance(1);
+      await limiter.tryAcquire('a');
+      expect(warn).toHaveBeenCalledTimes(2);
     });
   });
 });

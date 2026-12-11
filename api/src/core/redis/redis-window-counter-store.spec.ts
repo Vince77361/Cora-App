@@ -1,4 +1,6 @@
 import {
+  ClosableRedis,
+  closeRedisConnection,
   RedisScriptRunner,
   RedisWindowCounterStore,
 } from './redis-window-counter-store';
@@ -77,5 +79,39 @@ describe('RedisWindowCounterStore', () => {
     const close = jest.fn(() => Promise.resolve());
     await new RedisWindowCounterStore(redis, close).onModuleDestroy();
     expect(close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('closeRedisConnection', () => {
+  function fakeConnection(status: string, quitError?: Error) {
+    const quit = jest.fn(() =>
+      quitError ? Promise.reject(quitError) : Promise.resolve('OK'),
+    );
+    const disconnect = jest.fn();
+    const redis: ClosableRedis = { status, quit, disconnect };
+    return { redis, quit, disconnect };
+  }
+
+  it('only disconnects a connection that was never used so it does not connect just to close', async () => {
+    const { redis, quit, disconnect } = fakeConnection('wait');
+    await closeRedisConnection(redis);
+    expect(quit).not.toHaveBeenCalled();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('quits a connection that is in use', async () => {
+    const { redis, quit, disconnect } = fakeConnection('ready');
+    await closeRedisConnection(redis);
+    expect(quit).toHaveBeenCalledTimes(1);
+    expect(disconnect).not.toHaveBeenCalled();
+  });
+
+  it('disconnects by force when quit fails', async () => {
+    const { redis, disconnect } = fakeConnection(
+      'ready',
+      new Error('Command timed out'),
+    );
+    await expect(closeRedisConnection(redis)).resolves.toBeUndefined();
+    expect(disconnect).toHaveBeenCalledTimes(1);
   });
 });

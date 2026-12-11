@@ -1,7 +1,10 @@
 import { Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
-import { RedisWindowCounterStore } from './redis-window-counter-store';
+import {
+  closeRedisConnection,
+  RedisWindowCounterStore,
+} from './redis-window-counter-store';
 import { WindowCounterStore } from './window-counter-store';
 
 // Redis가 멈췄을 때 요청이 오래 매달리지 않게 한다. 업로드 주소 발급 같은 사용자 요청 경로에서 쓰는 명령이라 짧게 둔다.
@@ -25,6 +28,7 @@ class UnconfiguredWindowCounterStore extends WindowCounterStore {
 
 // 서버 여러 대가 함께 지켜야 하는 횟수 제한(업로드 주소 발급 등)이 쓰는 Redis 저장소.
 // 연결은 첫 명령이 나갈 때 맺는다(lazyConnect): 운영 명령(yarn ops)처럼 한도를 쓰지 않는 프로세스는 Redis에 닿지 않는다.
+// 닫을 때도 한 번도 쓰지 않았으면 연결을 새로 맺지 않고 그냥 끊는다(`closeRedisConnection`).
 // BullMQ와 소켓 어댑터는 각자 연결을 가지고 DI 밖에 있어서 공유할 수 없다. 이 모듈이 한도용 연결 하나를 맡는다.
 @Module({
   providers: [
@@ -48,13 +52,9 @@ class UnconfiguredWindowCounterStore extends WindowCounterStore {
         redis.on('error', (error: Error) => {
           logger.warn(`Redis 연결 오류: ${error.name}`);
         });
-        return new RedisWindowCounterStore(redis, async () => {
-          try {
-            await redis.quit();
-          } catch {
-            redis.disconnect();
-          }
-        });
+        return new RedisWindowCounterStore(redis, () =>
+          closeRedisConnection(redis),
+        );
       },
     },
   ],

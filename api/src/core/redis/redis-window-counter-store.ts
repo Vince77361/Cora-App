@@ -24,6 +24,30 @@ redis.call('ZPOPMAX', KEYS[1])
 return 1
 `;
 
+// ioredis 연결에서 닫을 때 쓰는 부분만 좁혀 둔다.
+export interface ClosableRedis {
+  status: string;
+  quit(): Promise<unknown>;
+  disconnect(): void;
+}
+
+// 한 번도 쓰지 않은 연결(lazyConnect라 status가 'wait')에 quit()를 보내면 ioredis가 연결을 새로 맺었다가 닫는다.
+// 닫으려고 서버에 닿는 일(그리고 Redis가 안 되면 명령 시간 초과만큼 종료가 늦는 일)이 없도록 그냥 끊는다.
+// 쓴 연결은 quit()로 보낸 명령이 끝나기를 기다렸다가 닫고, 그게 실패하면 강제로 끊는다.
+export async function closeRedisConnection(
+  redis: ClosableRedis,
+): Promise<void> {
+  if (redis.status === 'wait') {
+    redis.disconnect();
+    return;
+  }
+  try {
+    await redis.quit();
+  } catch {
+    redis.disconnect();
+  }
+}
+
 // 키 하나가 사용자 한 명의 한도다(예: cora:upload-url:<userId>). 만료는 창 길이만큼이라 안 쓰는 키가 쌓이지 않는다.
 export class RedisWindowCounterStore
   extends WindowCounterStore
