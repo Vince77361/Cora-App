@@ -17,6 +17,8 @@ const _configJson = {
   'termsVersion': 'terms-1',
   'privacyVersion': 'privacy-1',
   'requireAge14': true,
+  'minAppVersion': null,
+  'storeUrls': {'ios': null, 'android': null},
   'notices': {'collaborationDisclaimer': '면책 문구'},
   'feeRates': {'storeOffer': 10, 'brandContract': 12, 'bid': 8},
   'reward': {
@@ -112,6 +114,59 @@ void main() {
 
       expect((await _repo(on).fetch()).deliveryConfirmationEnabled, isTrue);
       expect((await _repo(off).fetch()).deliveryConfirmationEnabled, isFalse);
+    });
+
+    test(
+      'reads no minimum version and no store urls when the server has none',
+      () async {
+        final fake = FakeHttpClient()..body = jsonEncode(_configJson);
+
+        final config = await _repo(fake).fetch();
+
+        expect(config.minAppVersion, isNull);
+        expect(config.storeUrls.ios, isNull);
+        expect(config.storeUrls.android, isNull);
+      },
+    );
+
+    test('reads the minimum app version and the store urls', () async {
+      final fake = FakeHttpClient()
+        ..body = jsonEncode({
+          ..._configJson,
+          'minAppVersion': '1.2.0',
+          'storeUrls': {
+            'ios': 'https://apps.apple.com/kr/app/cora/id0000000000',
+            'android': 'https://play.google.com/store/apps/details?id=kr.cora',
+          },
+        });
+
+      final config = await _repo(fake).fetch();
+
+      expect(config.minAppVersion, '1.2.0');
+      expect(
+        config.storeUrls.ios,
+        Uri.parse('https://apps.apple.com/kr/app/cora/id0000000000'),
+      );
+      expect(
+        config.storeUrls.android,
+        Uri.parse('https://play.google.com/store/apps/details?id=kr.cora'),
+      );
+    });
+
+    test('drops store urls that are not https so they never open', () async {
+      final fake = FakeHttpClient()
+        ..body = jsonEncode({
+          ..._configJson,
+          'storeUrls': {
+            'ios': 'itms-apps://apps.apple.com/app/id0000000000',
+            'android': 'http://play.google.com/store/apps/details?id=kr.cora',
+          },
+        });
+
+      final config = await _repo(fake).fetch();
+
+      expect(config.storeUrls.ios, isNull);
+      expect(config.storeUrls.android, isNull);
     });
 
     test('reads the document versions and the age requirement', () async {

@@ -102,6 +102,11 @@
           "feeRates": {
             "$ref": "#/components/schemas/FeeRatesModel"
           },
+          "minAppVersion": {
+            "description": "지원하는 최소 앱 버전(x.y.z). 앱이 이보다 낮으면 업데이트 안내 화면만 보인다. 서버가 정하지 않았으면 null(강제 업데이트 없음).",
+            "nullable": true,
+            "type": "string"
+          },
           "notices": {
             "$ref": "#/components/schemas/NoticesModel"
           },
@@ -116,6 +121,9 @@
           "reward": {
             "$ref": "#/components/schemas/RewardConfigModel"
           },
+          "storeUrls": {
+            "$ref": "#/components/schemas/StoreUrlsModel"
+          },
           "termsVersion": {
             "description": "이용약관의 현재 버전 이름. /me/consents에 그대로 보낸다(다르면 409).",
             "type": "string"
@@ -128,7 +136,9 @@
           "notices",
           "termsVersion",
           "privacyVersion",
-          "requireAge14"
+          "requireAge14",
+          "minAppVersion",
+          "storeUrls"
         ],
         "type": "object"
       },
@@ -6594,6 +6604,25 @@
           "regionSigungu",
           "coverPhotoUrl",
           "defaultTerms"
+        ],
+        "type": "object"
+      },
+      "StoreUrlsModel": {
+        "properties": {
+          "android": {
+            "description": "Google Play 주소(https). 없으면 null.",
+            "nullable": true,
+            "type": "string"
+          },
+          "ios": {
+            "description": "App Store 주소(https). 없으면 null.",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "ios",
+          "android"
         ],
         "type": "object"
       },

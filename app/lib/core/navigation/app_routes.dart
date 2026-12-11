@@ -25,6 +25,9 @@ abstract final class AppRoutes {
   /// 고객센터(E8). 두 역할이 함께 쓰는 로그인 필요 경로다. 설정(E4)이 `push`로 연다.
   static const help = '/help';
 
+  /// 업데이트 안내. 앱 버전이 서버가 지원하는 최소 버전보다 낮으면 로그인 여부와 상관없이 이 경로에만 머문다(리다이렉트 중 가장 먼저).
+  static const updateRequired = '/update-required';
+
   /// 약관·개인정보 동의. 서버가 `consentRequired`라고 하는 동안 로그인한 사용자는 이 경로에만 머문다(역할 선택·홈보다 먼저).
   static const consent = '/consent';
 

@@ -429,6 +429,7 @@ Class | Method | HTTP request | Description
  - [StoreSourceLinkModel](doc//StoreSourceLinkModel.md)
  - [StoreStatus](doc//StoreStatus.md)
  - [StoreSummaryModel](doc//StoreSummaryModel.md)
+ - [StoreUrlsModel](doc//StoreUrlsModel.md)
  - [SubmitContentDto](doc//SubmitContentDto.md)
  - [SubmitViewEvidenceDto](doc//SubmitViewEvidenceDto.md)
  - [SwipeDecisionKind](doc//SwipeDecisionKind.md)

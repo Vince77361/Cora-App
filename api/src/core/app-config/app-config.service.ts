@@ -47,7 +47,23 @@ export class AppConfigService {
       termsVersion: this.config.getOrThrow<string>('TERMS_VERSION'),
       privacyVersion: this.config.getOrThrow<string>('PRIVACY_VERSION'),
       requireAge14: this.config.get<boolean>('REQUIRE_AGE_14') !== false,
+      // 환경 검증이 모양을 보장한다. 비어 있으면 null(강제 업데이트 없음)이다.
+      minAppVersion: this.optionalText('MIN_APP_VERSION'),
+      storeUrls: {
+        ios: this.optionalText('APP_STORE_URL'),
+        android: this.optionalText('PLAY_STORE_URL'),
+      },
     };
+  }
+
+  // 값이 없거나 공백뿐이면 null이다. 앱에 빈 문자열을 보내지 않는다(빈 값을 "아주 낮은 버전"이나 "빈 주소"로 읽지 않게).
+  private optionalText(
+    key: 'MIN_APP_VERSION' | 'APP_STORE_URL' | 'PLAY_STORE_URL',
+  ): string | null {
+    const value = this.config.get<unknown>(key);
+    return typeof value === 'string' && value.trim() !== ''
+      ? value.trim()
+      : null;
   }
 
   // 환경 검증(loadEnv)이 이미 빈 값을 기본 문구로 바꾼다. 그래도 값을 읽지 못하면 빈 줄 대신 기본 문구를 보낸다.

@@ -27,6 +27,12 @@ void main() {
       // TODO
     });
 
+    // 지원하는 최소 앱 버전(x.y.z). 앱이 이보다 낮으면 업데이트 안내 화면만 보인다. 서버가 정하지 않았으면 null(강제 업데이트 없음).
+    // String minAppVersion
+    test('to test the property `minAppVersion`', () async {
+      // TODO
+    });
+
     // NoticesModel notices
     test('to test the property `notices`', () async {
       // TODO
@@ -46,6 +52,11 @@ void main() {
 
     // RewardConfigModel reward
     test('to test the property `reward`', () async {
+      // TODO
+    });
+
+    // StoreUrlsModel storeUrls
+    test('to test the property `storeUrls`', () async {
       // TODO
     });
 

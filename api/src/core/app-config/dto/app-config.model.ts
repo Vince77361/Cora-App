@@ -92,6 +92,23 @@ export class NoticesModel {
   collaborationDisclaimer!: string;
 }
 
+// 업데이트 화면의 버튼이 여는 스토어 주소. 스토어에 올리기 전에는 null이고, 앱은 단추 없이 안내만 보인다.
+export class StoreUrlsModel {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'App Store 주소(https). 없으면 null.',
+  })
+  ios!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Google Play 주소(https). 없으면 null.',
+  })
+  android!: string | null;
+}
+
 export class AppConfigModel {
   @ApiProperty({ type: RewardConfigModel })
   reward!: RewardConfigModel;
@@ -125,4 +142,15 @@ export class AppConfigModel {
       '가입 때 만 14세 이상 확인을 받는다. 문서 주소는 서버가 내려 주지 않고 앱의 LEGAL_URL을 쓴다.',
   })
   requireAge14!: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      '지원하는 최소 앱 버전(x.y.z). 앱이 이보다 낮으면 업데이트 안내 화면만 보인다. 서버가 정하지 않았으면 null(강제 업데이트 없음).',
+  })
+  minAppVersion!: string | null;
+
+  @ApiProperty({ type: StoreUrlsModel })
+  storeUrls!: StoreUrlsModel;
 }

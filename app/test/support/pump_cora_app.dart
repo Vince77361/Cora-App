@@ -20,6 +20,7 @@ import 'package:cora/features/place_links/domain/place_link_repository.dart';
 import 'package:cora/features/principles/domain/principles_repository.dart';
 import 'package:cora/features/onboarding/domain/me_repository_provider.dart';
 import 'package:cora/features/proposals/domain/proposal_repository.dart';
+import 'package:cora/features/server_config/domain/app_version_reader.dart';
 import 'package:cora/features/server_config/domain/server_config_repository.dart';
 import 'package:cora/features/settings/domain/settings_repository.dart';
 import 'package:cora/features/store_discover/domain/store_discover_repository.dart';
@@ -50,6 +51,7 @@ import '../features/onboarding/fake_me_repository.dart';
 import '../features/place_links/fake_place_link_repository.dart';
 import '../features/principles/fake_principles_repository.dart';
 import '../features/proposals/fake_proposal_repository.dart';
+import '../features/server_config/fake_app_version_reader.dart';
 import '../features/server_config/fake_server_config_repository.dart';
 import '../features/settings/fake_settings_repository.dart';
 import '../features/store_discover/fake_store_discover_repository.dart';
@@ -135,6 +137,9 @@ Widget coraAppWith(
         serverConfigRepositoryProvider.overrideWithValue(
           FakeServerConfigRepository(),
         ),
+      // 지금 앱 버전. 서버 설정의 최소 버전과 비교한다(기본 설정은 최소 버전이 없어 항상 지나간다).
+      if (!_overrides(overrides, appVersionReaderProvider))
+        appVersionReaderProvider.overrideWithValue(FakeAppVersionReader()),
       // 제안함(F3)과 받은 오퍼의 `제안함` 줄이 읽는다. 기본은 제안이 없는 계정이다.
       if (!_overrides(overrides, proposalRepositoryProvider))
         proposalRepositoryProvider.overrideWithValue(FakeProposalRepository()),

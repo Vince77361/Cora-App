@@ -59,6 +59,8 @@ dependencies:
   # (7번 계획 P6). 플랫폼 내장 인코더(iOS AVFoundation, Android MediaCodec)만 쓰고 ffmpeg는 들이지 않는다.
   light_compressor_v2: ^1.13.0
   sentry_flutter: 10.7.0
+  # 지금 앱 버전(x.y.z)을 읽어 서버가 지원하는 최소 버전과 비교한다(강제 업데이트 안내). share_plus가 이미 끌어오던 패키지라 새로 받는 것은 없다.
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:

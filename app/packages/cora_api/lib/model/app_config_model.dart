@@ -15,10 +15,12 @@ class AppConfigModel {
   AppConfigModel({
     required this.deliveryConfirmationEnabled,
     required this.feeRates,
+    required this.minAppVersion,
     required this.notices,
     required this.privacyVersion,
     required this.requireAge14,
     required this.reward,
+    required this.storeUrls,
     required this.termsVersion,
   });
 
@@ -26,6 +28,9 @@ class AppConfigModel {
   bool deliveryConfirmationEnabled;
 
   FeeRatesModel feeRates;
+
+  /// 지원하는 최소 앱 버전(x.y.z). 앱이 이보다 낮으면 업데이트 안내 화면만 보인다. 서버가 정하지 않았으면 null(강제 업데이트 없음).
+  String? minAppVersion;
 
   NoticesModel notices;
 
@@ -37,6 +42,8 @@ class AppConfigModel {
 
   RewardConfigModel reward;
 
+  StoreUrlsModel storeUrls;
+
   /// 이용약관의 현재 버전 이름. /me/consents에 그대로 보낸다(다르면 409).
   String termsVersion;
 
@@ -46,10 +53,12 @@ class AppConfigModel {
       other is AppConfigModel &&
           other.deliveryConfirmationEnabled == deliveryConfirmationEnabled &&
           other.feeRates == feeRates &&
+          other.minAppVersion == minAppVersion &&
           other.notices == notices &&
           other.privacyVersion == privacyVersion &&
           other.requireAge14 == requireAge14 &&
           other.reward == reward &&
+          other.storeUrls == storeUrls &&
           other.termsVersion == termsVersion;
 
   @override
@@ -57,24 +66,32 @@ class AppConfigModel {
       // ignore: unnecessary_parenthesis
       (deliveryConfirmationEnabled.hashCode) +
       (feeRates.hashCode) +
+      (minAppVersion == null ? 0 : minAppVersion!.hashCode) +
       (notices.hashCode) +
       (privacyVersion.hashCode) +
       (requireAge14.hashCode) +
       (reward.hashCode) +
+      (storeUrls.hashCode) +
       (termsVersion.hashCode);
 
   @override
   String toString() =>
-      'AppConfigModel[deliveryConfirmationEnabled=$deliveryConfirmationEnabled, feeRates=$feeRates, notices=$notices, privacyVersion=$privacyVersion, requireAge14=$requireAge14, reward=$reward, termsVersion=$termsVersion]';
+      'AppConfigModel[deliveryConfirmationEnabled=$deliveryConfirmationEnabled, feeRates=$feeRates, minAppVersion=$minAppVersion, notices=$notices, privacyVersion=$privacyVersion, requireAge14=$requireAge14, reward=$reward, storeUrls=$storeUrls, termsVersion=$termsVersion]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
     json[r'deliveryConfirmationEnabled'] = this.deliveryConfirmationEnabled;
     json[r'feeRates'] = this.feeRates;
+    if (this.minAppVersion != null) {
+      json[r'minAppVersion'] = this.minAppVersion;
+    } else {
+      json[r'minAppVersion'] = null;
+    }
     json[r'notices'] = this.notices;
     json[r'privacyVersion'] = this.privacyVersion;
     json[r'requireAge14'] = this.requireAge14;
     json[r'reward'] = this.reward;
+    json[r'storeUrls'] = this.storeUrls;
     json[r'termsVersion'] = this.termsVersion;
     return json;
   }
@@ -98,6 +115,8 @@ class AppConfigModel {
             'Required key "AppConfigModel[feeRates]" is missing from JSON.');
         assert(json[r'feeRates'] != null,
             'Required key "AppConfigModel[feeRates]" has a null value in JSON.');
+        assert(json.containsKey(r'minAppVersion'),
+            'Required key "AppConfigModel[minAppVersion]" is missing from JSON.');
         assert(json.containsKey(r'notices'),
             'Required key "AppConfigModel[notices]" is missing from JSON.');
         assert(json[r'notices'] != null,
@@ -114,6 +133,10 @@ class AppConfigModel {
             'Required key "AppConfigModel[reward]" is missing from JSON.');
         assert(json[r'reward'] != null,
             'Required key "AppConfigModel[reward]" has a null value in JSON.');
+        assert(json.containsKey(r'storeUrls'),
+            'Required key "AppConfigModel[storeUrls]" is missing from JSON.');
+        assert(json[r'storeUrls'] != null,
+            'Required key "AppConfigModel[storeUrls]" has a null value in JSON.');
         assert(json.containsKey(r'termsVersion'),
             'Required key "AppConfigModel[termsVersion]" is missing from JSON.');
         assert(json[r'termsVersion'] != null,
@@ -125,10 +148,12 @@ class AppConfigModel {
         deliveryConfirmationEnabled:
             mapValueOfType<bool>(json, r'deliveryConfirmationEnabled')!,
         feeRates: FeeRatesModel.fromJson(json[r'feeRates'])!,
+        minAppVersion: mapValueOfType<String>(json, r'minAppVersion'),
         notices: NoticesModel.fromJson(json[r'notices'])!,
         privacyVersion: mapValueOfType<String>(json, r'privacyVersion')!,
         requireAge14: mapValueOfType<bool>(json, r'requireAge14')!,
         reward: RewardConfigModel.fromJson(json[r'reward'])!,
+        storeUrls: StoreUrlsModel.fromJson(json[r'storeUrls'])!,
         termsVersion: mapValueOfType<String>(json, r'termsVersion')!,
       );
     }
@@ -188,10 +213,12 @@ class AppConfigModel {
   static const requiredKeys = <String>{
     'deliveryConfirmationEnabled',
     'feeRates',
+    'minAppVersion',
     'notices',
     'privacyVersion',
     'requireAge14',
     'reward',
+    'storeUrls',
     'termsVersion',
   };
 }

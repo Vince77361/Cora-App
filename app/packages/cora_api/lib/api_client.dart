@@ -662,6 +662,8 @@ class ApiClient {
           return StoreStatusTypeTransformer().decode(value);
         case 'StoreSummaryModel':
           return StoreSummaryModel.fromJson(value);
+        case 'StoreUrlsModel':
+          return StoreUrlsModel.fromJson(value);
         case 'SubmitContentDto':
           return SubmitContentDto.fromJson(value);
         case 'SubmitViewEvidenceDto':

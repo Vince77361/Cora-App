@@ -998,3 +998,63 @@ describe('loadEnv error tracking settings', () => {
     ).not.toHaveProperty('SENTRY_ENVIRONMENT');
   });
 });
+
+describe('loadEnv minimum app version and store urls', () => {
+  it('treats them as optional, in production too', () => {
+    const env = loadEnv(valid);
+    expect(env.MIN_APP_VERSION).toBeUndefined();
+    expect(env.APP_STORE_URL).toBeUndefined();
+    const prod = loadEnv({
+      ...productionBase,
+      MIN_APP_VERSION: '',
+      APP_STORE_URL: '',
+      PLAY_STORE_URL: '',
+    });
+    expect(prod.MIN_APP_VERSION).toBe('');
+  });
+
+  it('accepts a three-part numeric version', () => {
+    expect(
+      loadEnv({ ...valid, MIN_APP_VERSION: '1.0.0' }).MIN_APP_VERSION,
+    ).toBe('1.0.0');
+    expect(
+      loadEnv({ ...valid, MIN_APP_VERSION: '12.340.5' }).MIN_APP_VERSION,
+    ).toBe('12.340.5');
+  });
+
+  it.each([
+    '1.0',
+    '1',
+    'v1.0.0',
+    '1.0.0+1',
+    '1.0.0-beta',
+    ' 1.0.0',
+    '1.0.x',
+    '1.0.0.0',
+    '9999999.0.0',
+  ])('rejects the malformed version %j', (value) => {
+    expect(() => loadEnv({ ...valid, MIN_APP_VERSION: value })).toThrow(
+      /MIN_APP_VERSION/,
+    );
+  });
+
+  it('accepts https store urls and rejects other schemes and spaces', () => {
+    const env = loadEnv({
+      ...valid,
+      APP_STORE_URL: 'https://apps.apple.com/kr/app/cora/id0000000000',
+      PLAY_STORE_URL: 'https://play.google.com/store/apps/details?id=kr.cora',
+    });
+    expect(env.APP_STORE_URL).toBe(
+      'https://apps.apple.com/kr/app/cora/id0000000000',
+    );
+    expect(() =>
+      loadEnv({ ...valid, APP_STORE_URL: 'http://apps.apple.com/x' }),
+    ).toThrow(/APP_STORE_URL/);
+    expect(() =>
+      loadEnv({ ...valid, PLAY_STORE_URL: 'itms-apps://apps.apple.com/x' }),
+    ).toThrow(/PLAY_STORE_URL/);
+    expect(() =>
+      loadEnv({ ...valid, PLAY_STORE_URL: 'https://play.google.com/a b' }),
+    ).toThrow(/PLAY_STORE_URL/);
+  });
+});

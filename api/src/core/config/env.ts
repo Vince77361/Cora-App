@@ -60,6 +60,10 @@ const DEV_DEFAULT_REDIS_URL = 'redis://127.0.0.1:6379';
 const DEV_DEFAULT_TERMS_VERSION = 'dev-1';
 const DEV_DEFAULT_PRIVACY_VERSION = 'dev-1';
 const CONSENT_VERSION_PATTERN = /^[A-Za-z0-9._-]{1,32}$/;
+// 앱 버전(`x.y.z`). 마디마다 6자리까지만 받는다(앱의 정수 비교가 넘치지 않게).
+const MIN_APP_VERSION_PATTERN = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
+// 스토어 주소: https, 공백 없음, 2048자 이하.
+const STORE_URL_PATTERN = /^https:\/\/\S{1,2040}$/;
 
 const isProduction = (env: Env) => env.NODE_ENV === 'production';
 // 스테이징과 운영은 둘 다 NODE_ENV=production이라 DEPLOY_ENV로 가른다(어느 쪽인지의 유일한 기준).
@@ -438,6 +442,35 @@ export class Env {
   })
   @IsBoolean()
   REQUIRE_AGE_14: boolean = true;
+
+  // 지원하는 최소 앱 버전(`x.y.z`). 앱이 이보다 낮으면 "업데이트가 필요해요" 화면만 보인다(공통 모델 18장, 출시 설계 4장).
+  // 비우면 강제 업데이트가 없다. 개발·시험·운영 모두 선택이다(소유자가 출시 때 정한다: docs/launch/launch-checklist.md 11번).
+  // 숫자 세 마디만 받는다. 빌드 번호(`+1`)나 접미사(`-beta`)를 허용하면 앱과 서버가 서로 다르게 읽어 모두를 잠그거나 아무도 안 잠글 수 있다.
+  @Expose()
+  @ValidateIf((env: Env) => !!env.MIN_APP_VERSION)
+  @IsString()
+  @Matches(MIN_APP_VERSION_PATTERN, {
+    message: 'MIN_APP_VERSION은 1.2.3처럼 숫자 세 마디여야 해요.',
+  })
+  MIN_APP_VERSION?: string;
+
+  // 업데이트 화면의 "업데이트하기" 버튼이 여는 스토어 주소. 스토어에 앱을 올린 뒤 값을 채운다.
+  // 비우면 앱은 단추 없이 안내만 보인다. 외부 앱으로 열리는 주소라 https만 받는다.
+  @Expose()
+  @ValidateIf((env: Env) => !!env.APP_STORE_URL)
+  @IsString()
+  @Matches(STORE_URL_PATTERN, {
+    message: 'APP_STORE_URL은 https로 시작하는 주소여야 해요.',
+  })
+  APP_STORE_URL?: string;
+
+  @Expose()
+  @ValidateIf((env: Env) => !!env.PLAY_STORE_URL)
+  @IsString()
+  @Matches(STORE_URL_PATTERN, {
+    message: 'PLAY_STORE_URL은 https로 시작하는 주소여야 해요.',
+  })
+  PLAY_STORE_URL?: string;
 
   // 요청 수 제한(분당). 값은 소유자가 정했다(결정 16). 통신사 공용 IP(CGNAT)에서 여러 사용자가 한 IP를 쓰므로 IP 기준은 넉넉하다.
   // 로그인한 요청은 IP가 아니라 사용자 ID로 따로 센다.

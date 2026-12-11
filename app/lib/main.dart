@@ -84,10 +84,12 @@ import 'features/payment/domain/payment_repository.dart';
 import 'features/place_links/data/api_place_link_repository.dart';
 import 'features/place_links/domain/place_link_repository.dart';
 import 'features/server_config/data/api_server_config_repository.dart';
+import 'features/server_config/data/package_info_app_version_reader.dart';
 import 'features/settings/data/api_settings_repository.dart';
 import 'features/settings/domain/settings_repository.dart';
 import 'features/trial_compare/data/api_trial_compare_repository.dart';
 import 'features/trial_compare/domain/trial_compare_repository.dart';
+import 'features/server_config/domain/app_version_reader.dart';
 import 'features/server_config/domain/server_config_repository.dart';
 import 'features/proposals/data/api_counter_proposal_repository.dart';
 import 'features/proposals/data/api_proposal_repository.dart';
@@ -192,6 +194,9 @@ Future<void> main() async {
         ),
         serverConfigRepositoryProvider.overrideWith(
           (ref) => ApiServerConfigRepository(ref.watch(apiClientProvider)),
+        ),
+        appVersionReaderProvider.overrideWithValue(
+          const PackageInfoAppVersionReader(),
         ),
         storeRepositoryProvider.overrideWith(
           (ref) => ApiStoreRepository(ref.watch(apiClientProvider)),

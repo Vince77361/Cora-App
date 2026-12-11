@@ -89,6 +89,14 @@ class FeeRates {
   final int bid;
 }
 
+/// 업데이트 화면의 버튼이 여는 스토어 주소. 서버가 정하지 않았거나 https가 아니면 null이고, 그 플랫폼은 단추 없이 안내만 보인다.
+class StoreUrls {
+  const StoreUrls({this.ios, this.android});
+
+  final Uri? ios;
+  final Uri? android;
+}
+
 /// 서버가 내려 주는 범위와 수수료율. 앱에 숫자를 따로 적지 않고 여기서 읽는다.
 class ServerConfig {
   const ServerConfig({
@@ -99,6 +107,8 @@ class ServerConfig {
     this.termsVersion = '',
     this.privacyVersion = '',
     this.requireAge14 = true,
+    this.minAppVersion,
+    this.storeUrls = const StoreUrls(),
   });
 
   final RewardLimits reward;
@@ -118,6 +128,10 @@ class ServerConfig {
 
   /// 가입 때 만 14세 이상 확인을 받는가(서버 `REQUIRE_AGE_14`).
   final bool requireAge14;
+
+  /// 서버가 지원하는 최소 앱 버전(`x.y.z`). 앱이 이보다 낮으면 업데이트 안내 화면만 보인다. 정하지 않았으면 null(강제 없음).
+  final String? minAppVersion;
+  final StoreUrls storeUrls;
 
   /// 가게가 모집 조건을 아직 정하지 않았을 때 F1이 시작하는 값: 릴스, 기본 식사권, 고정 현금 없음,
   /// 기본 단가와 상한의 조회수 수당, 기본 사용권.

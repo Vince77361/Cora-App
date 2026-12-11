@@ -63,5 +63,17 @@ ServerConfig serverConfigFromWire(api.AppConfigModel m) {
     termsVersion: m.termsVersion,
     privacyVersion: m.privacyVersion,
     requireAge14: m.requireAge14,
+    minAppVersion: m.minAppVersion,
+    storeUrls: StoreUrls(
+      ios: _httpsUri(m.storeUrls.ios),
+      android: _httpsUri(m.storeUrls.android),
+    ),
   );
+}
+
+/// 외부 앱으로 여는 주소라 https이고 호스트가 있는 것만 믿는다. 아니면 null(단추 없이 안내만).
+Uri? _httpsUri(String? value) {
+  final uri = Uri.tryParse(value?.trim() ?? '');
+  if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
+  return uri;
 }

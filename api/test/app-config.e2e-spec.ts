@@ -44,6 +44,9 @@ describe('app config', () => {
       termsVersion: 'dev-1',
       privacyVersion: 'dev-1',
       requireAge14: true,
+      // 환경에 MIN_APP_VERSION·스토어 주소가 없으면 강제 업데이트도 단추도 없다.
+      minAppVersion: null,
+      storeUrls: { ios: null, android: null },
     });
   });
 
@@ -120,6 +123,54 @@ describe('app config', () => {
     } finally {
       jest.restoreAllMocks();
     }
+  });
+
+  // 환경 값을 config.get 한 곳에서만 바꿔 끼운다(여러 키를 한 번에).
+  const withSettings = async (
+    values: Record<string, unknown>,
+  ): Promise<{
+    minAppVersion: string | null;
+    storeUrls: { ios: string | null; android: string | null };
+  }> => {
+    const config = app.get(ConfigService);
+    const read = config.get.bind(config);
+    jest
+      .spyOn(config, 'get')
+      .mockImplementation((key: string) =>
+        key in values ? values[key] : read(key),
+      );
+    try {
+      const res = await request(httpOf(app)).get('/config').expect(200);
+      return res.body as {
+        minAppVersion: string | null;
+        storeUrls: { ios: string | null; android: string | null };
+      };
+    } finally {
+      jest.restoreAllMocks();
+    }
+  };
+
+  it('tells the app the minimum supported version and the store urls', async () => {
+    const body = await withSettings({
+      MIN_APP_VERSION: '1.2.0',
+      APP_STORE_URL: 'https://apps.apple.com/kr/app/cora/id0000000000',
+      PLAY_STORE_URL: ' https://play.google.com/store/apps/details?id=kr.cora ',
+    });
+    expect(body.minAppVersion).toBe('1.2.0');
+    expect(body.storeUrls).toEqual({
+      ios: 'https://apps.apple.com/kr/app/cora/id0000000000',
+      android: 'https://play.google.com/store/apps/details?id=kr.cora',
+    });
+  });
+
+  it('sends null instead of an empty string when the version or a store url is blank', async () => {
+    const body = await withSettings({
+      MIN_APP_VERSION: '',
+      APP_STORE_URL: '   ',
+      PLAY_STORE_URL: undefined,
+    });
+    expect(body.minAppVersion).toBeNull();
+    expect(body.storeUrls).toEqual({ ios: null, android: null });
   });
 
   it('lists the config in the OpenAPI document', async () => {

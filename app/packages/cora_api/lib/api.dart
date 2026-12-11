@@ -299,6 +299,7 @@ part 'model/store_result_model.dart';
 part 'model/store_source_link_model.dart';
 part 'model/store_status.dart';
 part 'model/store_summary_model.dart';
+part 'model/store_urls_model.dart';
 part 'model/submit_content_dto.dart';
 part 'model/submit_view_evidence_dto.dart';
 part 'model/swipe_decision_kind.dart';
