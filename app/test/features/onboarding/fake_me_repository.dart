@@ -44,6 +44,9 @@ class FakeMeRepository implements MeRepository {
   /// 설정하면 [fetchMe]가 읽기 전에 이 함수를 부른다(같은 요청이 403으로 응답돼 앱이 정지 표시를 켜는 일을 흉내 낸다).
   void Function()? onFetch;
 
+  /// 서버가 돌려주는 내 ID. 다른 계정으로 바뀐 상황을 흉내 낼 때 바꾼다.
+  String userId = 'user-1';
+
   int fetchCalls = 0;
   int updateCalls = 0;
 
@@ -53,12 +56,14 @@ class FakeMeRepository implements MeRepository {
   @override
   Future<Me> fetchMe() async {
     fetchCalls++;
+    // 요청을 보낸 시점의 계정으로 답한다(느린 응답이 돌아올 때 계정이 바뀌었어도 옛 계정의 값이다).
+    final id = userId;
     onFetch?.call();
     final hold = holdFetch;
     if (hold != null) await hold.future;
     if (failFetch) throw const MeFailure();
     return Me(
-      id: 'user-1',
+      id: id,
       role: role,
       consentRequired: consentRequired,
       consentReason: consentReason,
