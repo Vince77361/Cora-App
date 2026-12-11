@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { NotificationSwitch, UserRole } from '@prisma/client';
 import { Clock } from '../common/clock';
 import { PushPort } from '../integrations/push/push.port';
@@ -75,11 +75,16 @@ const SWITCH_FIELD: Record<
   RECOMMENDATIONS: 'recommendations',
 };
 
+// 서버를 닫을 때 보내는 중인 푸시를 이만큼만 기다린다. 외부 서비스가 멈춰 있어도 종료를 붙잡지 않게 한다.
+const SHUTDOWN_WAIT_MS = 3_000;
+
 // 모든 알림이 지나는 하나의 길. 기능 모듈은 PushPort를 직접 부르지 않고 이것만 부른다.
 // 트랜잭션이 끝난 뒤에 부른다: 알림이 실패해도 이미 저장된 변경은 유효해야 하기 때문이다.
 @Injectable()
-export class NotificationsService {
+export class NotificationsService implements OnModuleDestroy {
   private readonly logger = new Logger(NotificationsService.name);
+  // 아직 끝나지 않은 푸시 전송. 서버가 닫힐 때와 테스트가 기다릴 수 있게 모아 둔다.
+  private readonly pending = new Set<Promise<void>>();
 
   constructor(
     private readonly notifications: NotificationsRepository,
@@ -88,7 +93,8 @@ export class NotificationsService {
   ) {}
 
   // 줄을 만드는 데 실패하면 던진다(작업 큐가 다시 시도하고, 중복 방지 키가 두 번째 줄을 막는다).
-  // 줄을 만든 뒤의 푸시 단계(설정 읽기, 푸시 전송)가 실패하면 던지지 않고 개인정보 없이 로그만 남긴다.
+  // 줄을 만든 뒤의 푸시 단계는 던지지 않는다: 설정 읽기 실패와 전송 실패는 개인정보 없이 로그만 남기고,
+  // 전송은 기다리지 않고 돌아온다(sendDetached).
   async notify(input: NotifyInput): Promise<void> {
     const entry = NOTIFICATION_CATALOG[input.kind];
     const params = input.params ?? {};
@@ -131,7 +137,28 @@ export class NotificationsService {
       if (!this.switchIsOn(entry.switch, settings)) return;
       // 방해 금지 시간에는 끌 수 없는 알림도 알림함에만 남긴다.
       if (isQuietAt(this.clock.now(), settings.quietHours)) return;
-      await this.push.send({
+      // 전송은 기다리지 않는다: 외부 푸시 서비스(FCM)가 느리면 요청이 수십 초 붙잡히고, 이미 저장된 변경을 사용자가
+      // 시간 초과로 보고 다시 시도하면 CONFLICT가 난다. 실패하면 기존대로 개인정보 없이 로그만 남는다.
+      this.sendDetached(input, entry, params, notificationId);
+    } catch (error) {
+      // 이름과 내용에는 개인정보가 들어갈 수 있어 종류와 오류 이름만 남긴다.
+      this.logger.warn(
+        `푸시를 보내지 못했어요: kind=${input.kind} ${error instanceof Error ? error.name : 'unknown'}`,
+      );
+    }
+  }
+
+  // 푸시를 요청 경로 밖에서 보낸다. send 호출은 바로 시작하고(그 안의 기기 조회·토큰 발급·발송이 요청을 붙잡지 않는다)
+  // 실패는 여기서 삼킨다. 재시도와 등록이 풀린 기기 정리는 어댑터가 그대로 맡는다.
+  private sendDetached(
+    input: NotifyInput,
+    entry: (typeof NOTIFICATION_CATALOG)[keyof typeof NOTIFICATION_CATALOG],
+    params: NotificationParams,
+    notificationId: string | null,
+  ): void {
+    let started: Promise<void>;
+    try {
+      started = this.push.send({
         userId: input.userId,
         title: entry.pushTitle?.(input.actor?.name ?? null) ?? '',
         body: entry.render({
@@ -146,10 +173,38 @@ export class NotificationsService {
         },
       });
     } catch (error) {
-      // 이름과 내용에는 개인정보가 들어갈 수 있어 종류와 오류 이름만 남긴다.
-      this.logger.warn(
-        `푸시를 보내지 못했어요: kind=${input.kind} ${error instanceof Error ? error.name : 'unknown'}`,
-      );
+      // 동기로 던지는 구현이 있어도 알림 호출이 실패하지 않게 한다.
+      started = Promise.reject(error instanceof Error ? error : new Error());
+    }
+    const run: Promise<void> = started
+      .catch((error: unknown) => {
+        // 이름과 내용에는 개인정보가 들어갈 수 있어 종류와 오류 이름만 남긴다.
+        this.logger.warn(
+          `푸시를 보내지 못했어요: kind=${input.kind} ${error instanceof Error ? error.name : 'unknown'}`,
+        );
+      })
+      .finally(() => {
+        this.pending.delete(run);
+      });
+    this.pending.add(run);
+  }
+
+  // 보내는 중인 푸시가 모두 끝날 때까지 기다린다(서버 종료와 테스트용).
+  async flush(): Promise<void> {
+    while (this.pending.size > 0) {
+      await Promise.allSettled([...this.pending]);
+    }
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
+    const limit = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, SHUTDOWN_WAIT_MS);
+    });
+    try {
+      await Promise.race([this.flush(), limit]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 

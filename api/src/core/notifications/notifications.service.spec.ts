@@ -200,11 +200,63 @@ describe('NotificationsService', () => {
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
     push.fail = true;
     await expect(service.notify(offerEvent)).resolves.toBeUndefined();
+    await service.flush();
     expect(repo.rows).toHaveLength(1);
     expect(warn).toHaveBeenCalledTimes(1);
     const logged = JSON.stringify(warn.mock.calls);
     expect(logged).not.toContain('push down');
     expect(logged).not.toContain('한그릇');
+    warn.mockRestore();
+  });
+
+  it('does not wait for the push provider before returning', async () => {
+    let finish!: () => void;
+    const sends: string[] = [];
+    // 끝나지 않는 푸시 서비스: 응답이 오기 전에도 notify가 돌아와야 한다.
+    push.send = (input) => {
+      sends.push(input.userId);
+      return new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+    };
+    await expect(service.notify(offerEvent)).resolves.toBeUndefined();
+    expect(sends).toEqual([CREATOR]);
+    let flushed = false;
+    const waiting = service.flush().then(() => {
+      flushed = true;
+    });
+    await Promise.resolve();
+    expect(flushed).toBe(false);
+    finish();
+    await waiting;
+    expect(flushed).toBe(true);
+  });
+
+  it('logs a push that fails after notify has returned, without personal data', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    let fail!: (error: Error) => void;
+    push.send = () =>
+      new Promise<void>((_resolve, reject) => {
+        fail = reject;
+      });
+    await service.notify(offerEvent);
+    expect(warn).not.toHaveBeenCalled();
+    fail(new Error('push down'));
+    await service.flush();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('한그릇');
+    warn.mockRestore();
+  });
+
+  it('keeps a push that throws synchronously from failing the notify', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    push.send = () => {
+      throw new Error('push down');
+    };
+    await expect(service.notify(offerEvent)).resolves.toBeUndefined();
+    await service.flush();
+    expect(repo.rows).toHaveLength(1);
+    expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
 
