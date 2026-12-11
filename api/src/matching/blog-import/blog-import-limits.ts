@@ -50,7 +50,7 @@ class WindowCounter {
 
 // 블로그 가져오기의 사용자별 횟수 제한과 블로그별 목록 캐시.
 // 서버 메모리에 둔다: 서버가 지금 한 대라서 맞고, 재시작하면 비워지며 서버를 여러 대로 늘리면 대수만큼 한도가 늘어난다
-// (업로드 주소 제한·장소 검색 하루 예산과 같은 한계 — 출시 전에 Redis 기반으로 옮길 때 함께 옮긴다).
+// (장소 검색 하루 예산과 같은 한계 — 출시 전에 Redis 기반으로 옮길 때 함께 옮긴다. 업로드 주소 제한은 이미 Redis로 옮겼다: core/redis의 WindowCounterStore).
 @Injectable()
 export class BlogImportLimits {
   private readonly rssReads = new WindowCounter(

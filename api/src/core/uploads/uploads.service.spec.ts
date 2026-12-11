@@ -2,6 +2,7 @@ import { UserRole } from '@prisma/client';
 import { AppError } from '../common/errors/app-error';
 import { UsersService } from '../../accounts/users/users.service';
 import { FakeClock } from '../../../test/support/fake-clock';
+import { FakeWindowCounterStore } from '../../../test/support/fake-window-counter-store';
 import { FakeStoragePort } from '../../../test/support/fake-storage.port';
 import { UploadRateLimiter } from './upload-rate-limiter';
 import { UploadsService } from './uploads.service';
@@ -58,7 +59,11 @@ describe('UploadsService', () => {
     users = new FakeUsersService();
     storage = new FakeStoragePort();
     clock = new FakeClock();
-    service = new UploadsService(users, storage, new UploadRateLimiter(clock));
+    service = new UploadsService(
+      users,
+      storage,
+      new UploadRateLimiter(new FakeWindowCounterStore(), clock),
+    );
   });
 
   describe('createPhotoUpload', () => {

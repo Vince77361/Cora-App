@@ -14,6 +14,7 @@ import { PushPort } from '../../src/core/integrations/push/push.port';
 import { SmsPort } from '../../src/core/integrations/sms/sms.port';
 import { StoragePort } from '../../src/core/integrations/storage/storage.port';
 import { PresenceService } from '../../src/core/realtime/presence.service';
+import { WindowCounterStore } from '../../src/core/redis/window-counter-store';
 import { RealtimePublisher } from '../../src/core/realtime/realtime-publisher';
 import { FakeAllConsentedRepository } from '../support/fake-consents.repository';
 import { FakeClock } from '../support/fake-clock';
@@ -23,6 +24,7 @@ import { FakePushPort } from '../support/fake-push.port';
 import { FakeSmsPort } from '../support/fake-sms.port';
 import { FakeRealtimePublisher } from '../support/fake-realtime-publisher';
 import { FakeStoragePort } from '../support/fake-storage.port';
+import { FakeWindowCounterStore } from '../support/fake-window-counter-store';
 import { FakeTokenVerifier } from '../support/fake-token-verifier';
 
 // 모든 e2e 테스트가 main.ts와 같은 setupApp을 거치도록 한 곳에서 앱을 만든다.
@@ -67,6 +69,9 @@ export async function createTestApp(
     // 인증번호 문자도 기록만 한다: app.get<FakeSmsPort>(SmsPort).sent로 확인한다.
     .overrideProvider(SmsPort)
     .useValue(new FakeSmsPort())
+    // 업로드 발급 한도의 Redis 저장소도 메모리 가짜로 바꾼다(시각은 위 FakeClock을 따른다): app.get<FakeWindowCounterStore>(WindowCounterStore).
+    .overrideProvider(WindowCounterStore)
+    .useValue(new FakeWindowCounterStore())
     .overrideProvider(JobScheduler)
     .useFactory({
       factory: (registry: JobHandlerRegistry) => new FakeJobScheduler(registry),

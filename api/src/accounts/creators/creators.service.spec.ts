@@ -6,6 +6,7 @@ import { UploadsService } from '../../core/uploads/uploads.service';
 import { PrinciplesService } from '../principles/principles.service';
 import { UsersService } from '../users/users.service';
 import { FakeClock } from '../../../test/support/fake-clock';
+import { FakeWindowCounterStore } from '../../../test/support/fake-window-counter-store';
 import { FakeFeaturedPostsRepository } from '../../../test/support/fake-featured-posts.repository';
 import { FakeStoragePort } from '../../../test/support/fake-storage.port';
 import type { UpsertCreatorProfileDto } from './dto/upsert-creator-profile.dto';
@@ -220,7 +221,7 @@ describe('CreatorsService', () => {
     const uploads = new UploadsService(
       users,
       storage,
-      new UploadRateLimiter(new FakeClock()),
+      new UploadRateLimiter(new FakeWindowCounterStore(), new FakeClock()),
     );
     featuredRepo = new FakeFeaturedPostsRepository();
     featured = new FeaturedPostsService(

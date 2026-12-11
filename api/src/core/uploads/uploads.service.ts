@@ -90,7 +90,7 @@ export class UploadsService {
     // 사용자 입력은 경로에 들어가지 않는다. 사용자 ID는 토큰에서, 파일 이름은 서버가 만든다.
     const path = `${rule.dir}/${userId}/${randomUUID()}.${extension}`;
     // 역할·형식·크기 검증을 통과한 요청만 센다. 발급이 실패하면 되돌린다.
-    if (!this.limiter.tryAcquire(userId)) {
+    if (!(await this.limiter.tryAcquire(userId))) {
       throw new AppError('RATE_LIMITED', '잠시 후 다시 시도해 주세요.');
     }
     try {
@@ -99,7 +99,7 @@ export class UploadsService {
         path,
       };
     } catch (error) {
-      this.limiter.release(userId);
+      await this.limiter.release(userId);
       throw error;
     }
   }
@@ -133,7 +133,7 @@ export class UploadsService {
     }
     // 사용자 입력은 경로에 들어가지 않는다. 사용자 ID는 토큰에서, 파일 이름은 서버가 만든다.
     const path = `${FEATURED_VIDEO_DIR}/${userId}/${randomUUID()}.${FEATURED_VIDEO_EXTENSION}`;
-    if (!this.limiter.tryAcquire(userId)) {
+    if (!(await this.limiter.tryAcquire(userId))) {
       throw new AppError('RATE_LIMITED', '잠시 후 다시 시도해 주세요.');
     }
     try {
@@ -149,7 +149,7 @@ export class UploadsService {
         expiresAt: target.expiresAt.toISOString(),
       };
     } catch (error) {
-      this.limiter.release(userId);
+      await this.limiter.release(userId);
       throw error;
     }
   }

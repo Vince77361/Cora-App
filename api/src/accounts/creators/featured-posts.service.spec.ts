@@ -6,6 +6,7 @@ import { UploadRateLimiter } from '../../core/uploads/upload-rate-limiter';
 import { UploadsService } from '../../core/uploads/uploads.service';
 import { UsersService } from '../users/users.service';
 import { FakeClock } from '../../../test/support/fake-clock';
+import { FakeWindowCounterStore } from '../../../test/support/fake-window-counter-store';
 import { FakeFeaturedPostsRepository } from '../../../test/support/fake-featured-posts.repository';
 import { FakeStoragePort } from '../../../test/support/fake-storage.port';
 import type { ReplaceFeaturedPostsDto } from './dto/replace-featured-posts.dto';
@@ -75,7 +76,11 @@ describe('FeaturedPostsService', () => {
     service = new FeaturedPostsService(
       repo,
       users,
-      new UploadsService(users, storage, new UploadRateLimiter(clock)),
+      new UploadsService(
+        users,
+        storage,
+        new UploadRateLimiter(new FakeWindowCounterStore(), clock),
+      ),
       storage,
       clock,
     );

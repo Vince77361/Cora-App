@@ -1,52 +1,90 @@
+import { Logger } from '@nestjs/common';
 import { FakeClock } from '../../../test/support/fake-clock';
+import { FakeWindowCounterStore } from '../../../test/support/fake-window-counter-store';
 import {
   UPLOAD_URL_LIMIT,
   UPLOAD_URL_WINDOW_MS,
   UploadRateLimiter,
+  uploadUrlKey,
 } from './upload-rate-limiter';
 
 describe('UploadRateLimiter', () => {
   let clock: FakeClock;
+  let store: FakeWindowCounterStore;
   let limiter: UploadRateLimiter;
-  // 내부 맵 크기를 보려고 타입을 좁혀 읽는다(메모리가 무한히 늘지 않는지 확인).
-  const sizeOf = () =>
-    (limiter as unknown as { issued: Map<string, number[]> }).issued.size;
+  let warn: jest.SpyInstance<
+    void,
+    [message: unknown, ...optionalParams: unknown[]]
+  >;
 
   beforeEach(() => {
     clock = new FakeClock();
-    limiter = new UploadRateLimiter(clock);
+    store = new FakeWindowCounterStore();
+    limiter = new UploadRateLimiter(store, clock);
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
   });
+  afterEach(() => warn.mockRestore());
 
-  it('allows up to the limit and then refuses', () => {
+  it('allows up to the limit and then refuses', async () => {
     for (let i = 0; i < UPLOAD_URL_LIMIT; i++) {
-      expect(limiter.tryAcquire('a')).toBe(true);
+      expect(await limiter.tryAcquire('a')).toBe(true);
     }
-    expect(limiter.tryAcquire('a')).toBe(false);
+    expect(await limiter.tryAcquire('a')).toBe(false);
   });
 
-  it('does not count a refused attempt', () => {
-    for (let i = 0; i < UPLOAD_URL_LIMIT; i++) limiter.tryAcquire('a');
-    for (let i = 0; i < 5; i++) limiter.tryAcquire('a');
+  it('counts each user separately', async () => {
+    for (let i = 0; i < UPLOAD_URL_LIMIT; i++) await limiter.tryAcquire('a');
+    expect(await limiter.tryAcquire('b')).toBe(true);
+  });
+
+  it('does not count a refused attempt', async () => {
+    for (let i = 0; i < UPLOAD_URL_LIMIT; i++) await limiter.tryAcquire('a');
+    for (let i = 0; i < 5; i++) await limiter.tryAcquire('a');
     clock.advance(UPLOAD_URL_WINDOW_MS + 1);
-    expect(limiter.tryAcquire('a')).toBe(true);
+    expect(await limiter.tryAcquire('a')).toBe(true);
   });
 
-  it('release gives one slot back', () => {
-    for (let i = 0; i < UPLOAD_URL_LIMIT; i++) limiter.tryAcquire('a');
-    limiter.release('a');
-    expect(limiter.tryAcquire('a')).toBe(true);
-    expect(limiter.tryAcquire('a')).toBe(false);
+  it('keeps counting inside the window and frees slots after it', async () => {
+    for (let i = 0; i < UPLOAD_URL_LIMIT; i++) await limiter.tryAcquire('a');
+    clock.advance(UPLOAD_URL_WINDOW_MS - 1);
+    expect(await limiter.tryAcquire('a')).toBe(false);
+    clock.advance(2);
+    expect(await limiter.tryAcquire('a')).toBe(true);
   });
 
-  it('release for an unknown user does nothing', () => {
-    expect(() => limiter.release('nobody')).not.toThrow();
+  it('release gives one slot back', async () => {
+    for (let i = 0; i < UPLOAD_URL_LIMIT; i++) await limiter.tryAcquire('a');
+    await limiter.release('a');
+    expect(await limiter.tryAcquire('a')).toBe(true);
+    expect(await limiter.tryAcquire('a')).toBe(false);
   });
 
-  it('drops users with no recent timestamps so memory does not grow', () => {
-    for (let i = 0; i < 100; i++) limiter.tryAcquire(`user-${i}`);
-    expect(sizeOf()).toBe(100);
-    clock.advance(UPLOAD_URL_WINDOW_MS + 1);
-    limiter.tryAcquire('someone-new');
-    expect(sizeOf()).toBe(1);
+  it('release for an unknown user does nothing', async () => {
+    await expect(limiter.release('nobody')).resolves.toBeUndefined();
+  });
+
+  it('keys the count by user under the cora:upload-url prefix', async () => {
+    await limiter.tryAcquire('user-1');
+    expect(uploadUrlKey('user-1')).toBe('cora:upload-url:user-1');
+    expect(store.count(uploadUrlKey('user-1'))).toBe(1);
+  });
+
+  describe('when the store is unreachable', () => {
+    beforeEach(() => {
+      store.fail = true;
+    });
+
+    it('lets the request through and logs only the error name', async () => {
+      expect(await limiter.tryAcquire('a')).toBe(true);
+      expect(warn).toHaveBeenCalledTimes(1);
+      const message = String(warn.mock.calls[0]?.[0]);
+      expect(message).toContain('Error');
+      expect(message).not.toContain('redis down');
+    });
+
+    it('release does not throw', async () => {
+      await expect(limiter.release('a')).resolves.toBeUndefined();
+      expect(warn).toHaveBeenCalledTimes(1);
+    });
   });
 });
