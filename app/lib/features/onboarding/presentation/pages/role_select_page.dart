@@ -14,6 +14,7 @@ import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_select_card.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../account_deletion/presentation/widgets/withdraw_link.dart';
 import '../../../auth/domain/auth_repository_provider.dart';
 import '../../../discovery/presentation/widgets/discovery_toast.dart';
 import '../../domain/user_role.dart';
@@ -255,6 +256,8 @@ class _ContentState extends ConsumerState<_Content> {
                   ),
                 ),
               ),
+              // 역할을 고르기 전에는 설정에 갈 수 없어서 여기서도 탈퇴할 수 있게 한다(공통 모델 20장).
+              const WithdrawLink(),
             ],
           ),
         ),

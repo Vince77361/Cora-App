@@ -735,9 +735,11 @@ class _RouterRefresh extends ChangeNotifier {
 /// - 세션이 없으면 로그인(`/login`, `/login/verify`) 말고는 어디서든 `/login`.
 /// - 세션이 있고 내 정보를 불러오는 중이면 빈 첫 화면에서 기다린다. 역할을 알기 전에
 ///   역할 선택이나 홈을 먼저 띄우면 잘못된 화면이 깜빡인다.
-/// - 동의가 필요하면(`consentRequired`) 역할이 있든 없든 `/consent`에만 머문다. 동의가 끝나면 아래 규칙대로 간다.
+/// - 동의가 필요하면(`consentRequired`) 역할이 있든 없든 `/consent`에만 머문다(회원 탈퇴 확인 `/settings/withdraw`만 예외).
+///   동의가 끝나면 아래 규칙대로 간다.
 /// - 내 정보를 불러오지 못하면 `/role`로 보낸다. 거기서 오류와 "다시 시도"를 보여 준다.
-/// - 역할이 없으면 `/role`. 다만 `/browse`(등록 없이 먼저 둘러보기)는 역할이 없는 사용자가 머문다.
+/// - 역할이 없으면 `/role`. 다만 `/browse`(등록 없이 먼저 둘러보기)와 회원 탈퇴 확인 `/settings/withdraw`는 역할이 없는
+///   사용자가 머문다.
 ///   `/role`은 역할이 있어도 열린다(홈의 "역할 다시 고르기").
 /// - 역할이 있으면 진입 경로([RoleEntryResolver])로 보낸다. 로그인 화면·첫 화면·자기 역할의
 ///   홈·다른 역할의 화면을 열었을 때다. 이미 그 안쪽 화면에 있으면 그대로 둔다.
@@ -771,13 +773,19 @@ Future<String?> _redirect(
   }
 
   // 서버는 동의 전에 기능 요청을 403으로 막는다. 화면도 동의 화면에만 머물게 해서 막힌 요청이 나가지 않게 한다.
+  // 탈퇴 확인 화면(`/settings/withdraw`)만 예외다. 동의하지 않은 사용자도 탈퇴할 수 있어야 하고(공통 모델 20장), 서버의
+  // `DELETE /me`도 동의 없이 열려 있다. 경로 전체가 같을 때만 열어서(`startsWith`가 아니다) `/settings` 같은 다른 길은 막힌다.
   if (profile.consentRequired) {
-    return path == AppRoutes.consent ? null : AppRoutes.consent;
+    return path == AppRoutes.consent || path == AppRoutes.accountDeletion
+        ? null
+        : AppRoutes.consent;
   }
 
   final role = profile.role;
   if (role == null) {
-    return path == AppRoutes.role || path == AppRoutes.browse
+    return path == AppRoutes.role ||
+            path == AppRoutes.browse ||
+            path == AppRoutes.accountDeletion
         ? null
         : AppRoutes.role;
   }

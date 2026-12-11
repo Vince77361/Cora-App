@@ -9,6 +9,7 @@ import '../../../../core/ui/cora_icon_painters.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../account_deletion/presentation/widgets/withdraw_link.dart';
 import '../../../auth/domain/auth_repository_provider.dart';
 import '../../../help/presentation/legal_links.dart';
 import '../../../onboarding/domain/me.dart';
@@ -155,6 +156,8 @@ class _AgeConfirm extends ConsumerWidget {
               ),
               const SizedBox(height: 6),
               const _SignOutButton(),
+              // 동의하지 않고 나가는 길은 로그아웃 말고 탈퇴도 있다(공통 모델 20장). 설정에 갈 수 없는 상태라 여기 둔다.
+              const WithdrawLink(),
             ],
           ),
         ),
@@ -255,6 +258,8 @@ class _ConsentFormState extends ConsumerState<_ConsentForm> {
               ),
               const SizedBox(height: 6),
               const _SignOutButton(),
+              // 동의하지 않고 나가는 길은 로그아웃 말고 탈퇴도 있다(공통 모델 20장). 설정에 갈 수 없는 상태라 여기 둔다.
+              const WithdrawLink(),
             ],
           ),
         ),

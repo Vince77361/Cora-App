@@ -7,6 +7,9 @@ import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/core/ui/cora_logo.dart';
 import 'package:cora/core/ui/cora_primary_button.dart';
 import 'package:cora/core/ui/cora_select_card.dart';
+import 'package:cora/features/account_deletion/domain/account_deletion_repository.dart';
+import 'package:cora/features/account_deletion/presentation/pages/account_deletion_page.dart';
+import 'package:cora/features/account_deletion/presentation/widgets/withdraw_link.dart';
 import 'package:cora/features/auth/presentation/pages/login_page.dart';
 import 'package:cora/features/creator_profile/domain/creator_profile_repository.dart';
 import 'package:cora/features/creator_profile/presentation/pages/creator_profile_setup_page.dart';
@@ -22,6 +25,8 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/fake_http_client.dart';
 import '../../support/load_app_fonts.dart';
 import '../../support/pump_cora_app.dart';
+import '../account_deletion/fake_account_deletion_repository.dart';
+import '../store_browse/creator_app_harness.dart' show topPath;
 import '../auth/fake_auth_repository.dart';
 import '../creator_profile/fake_creator_profile_repository.dart';
 import 'fake_me_repository.dart';
@@ -76,6 +81,9 @@ Color? _dotColor(WidgetTester tester, String title) {
 
 TextStyle _styleOf(WidgetTester tester, Finder text) =>
     tester.renderObject<RenderParagraph>(text).text.style!;
+
+/// 역할 고르기 맨 아래 `회원 탈퇴` 줄의 높이: 글자 13의 줄 19 + 안쪽 위아래 10씩. 둘러보기 줄 아래에 붙는다.
+const _withdrawRow = 39.0;
 
 Color? _buttonColor(WidgetTester tester) {
   final box = tester.widget<DecoratedBox>(
@@ -148,6 +156,36 @@ void main() {
     expect(row.top - button.bottom, 6);
     // 역할 선택은 그대로다(둘러보기가 역할을 바꾸지 않는다).
     expect(find.text('가게 링크로 시작하기'), findsOneWidget);
+  });
+
+  testWidgets('shows a withdraw line under the browse-first link and opens the '
+      'withdrawal screen', (tester) async {
+    await _pumpA1(tester);
+
+    final link = find.byKey(WithdrawLink.linkKey);
+    expect(link, findsOneWidget);
+    expect(find.text('회원 탈퇴'), findsOneWidget);
+    // 설정의 `회원 탈퇴`와 같은 모양: 13, 라이트 보조 글자색. 둘러보기 줄 아래에 온다.
+    final style = _styleOf(tester, find.text('회원 탈퇴'));
+    expect(style.fontSize, 13);
+    expect(style.color, CoraColors.light.textSecondary);
+    expect(
+      tester.getTopLeft(link).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(find.text('등록 없이 먼저 둘러보기')).dy),
+    );
+
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    expect(topPath(tester), AppRoutes.accountDeletion);
+    expect(find.byType(AccountDeletionPage), findsOneWidget);
+
+    final repo =
+        containerOf(tester).read(accountDeletionRepositoryProvider)
+            as FakeAccountDeletionRepository;
+    await tester.tap(find.byKey(AccountDeletionPage.confirmKey));
+    await tester.pumpAndSettle();
+    expect(repo.requests, 1);
+    expect(currentPath(tester), AppRoutes.login);
   });
 
   testWidgets('starts with the advertiser card selected and its button', (
@@ -435,8 +473,11 @@ void main() {
     final lastCard = tester.getRect(_card(_creatorTitle));
     final button = tester.getRect(find.byType(CoraPrimaryButton));
     expect(lastCard.bottom, lessThanOrEqualTo(button.top));
-    // 버튼 아래에 `등록 없이 먼저 둘러보기` 줄(6 + 44)이 있다.
-    expect(button.bottom, 640 - 32 - 50);
+    // 버튼 아래에 `등록 없이 먼저 둘러보기` 줄(6 + 44)과 `회원 탈퇴` 줄이 있다.
+    // 글자가 1.3배라 `회원 탈퇴` 줄도 그만큼 커서, 그려진 높이로 잰다.
+    final withdraw = tester.getRect(find.byKey(WithdrawLink.linkKey));
+    expect(withdraw.bottom, 640 - 32);
+    expect(button.bottom, 640 - 32 - 50 - withdraw.height);
     expect(button.left, 16);
     expect(tester.takeException(), isNull);
 
@@ -485,8 +526,8 @@ void main() {
 
     final button = tester.getRect(find.byType(CoraPrimaryButton));
     // 화면은 393 x 852다. 홈 표시줄 34가 32보다 크므로 34를 비운다(E1과 같은 규칙). 버튼 아래에
-    // 둘러보기 줄(6 + 44)이 있다.
-    expect(button.bottom, closeTo(852 - 34 - 50, 0.5));
+    // 둘러보기 줄(6 + 44)과 `회원 탈퇴` 줄이 있다.
+    expect(button.bottom, closeTo(852 - 34 - 50 - _withdrawRow, 0.5));
     final link = tester.getRect(find.text('등록 없이 먼저 둘러보기'));
     expect(link.bottom, lessThanOrEqualTo(852 - 34));
     expect(tester.takeException(), isNull);
@@ -533,13 +574,14 @@ void main() {
     for (final card in [store, creator]) {
       expect(card.height, closeTo(107.5, 1));
     }
-    // 아래 버튼: 좌우 16, 높이 58. 그 아래에 둘러보기 줄(6 + 높이 44)이 있고 줄의 맨 아래가 화면 아래에서
-    // 32다(2026-11-12 캔버스. 줄이 생기기 전에는 버튼이 754였다).
+    // 아래 버튼: 좌우 16, 높이 58. 그 아래에 둘러보기 줄(6 + 높이 44)이 있다(2026-11-12 캔버스. 줄이 생기기 전에는
+    // 버튼이 754였다). 캔버스에는 없는 `회원 탈퇴` 줄(2026-12-11 G17, 소유자 확인 전)이 그 아래에 붙어 맨 아래가
+    // 화면 아래에서 32다. 버튼과 둘러보기 줄은 그만큼 위로 올라간다.
     final button = tester.getRect(find.byType(CoraPrimaryButton));
     expect([button.left, button.right], [16, 374]);
     expect(button.height, 58);
-    expect(button.bottom, 844 - 32 - 50);
-    expect(button.top, 704);
+    expect(button.bottom, 844 - 32 - 50 - _withdrawRow);
+    expect(button.top, 704 - _withdrawRow);
     final browseRow = tester.getRect(
       find
           .ancestor(
@@ -549,7 +591,7 @@ void main() {
           .first,
     );
     expect([browseRow.left, browseRow.right], [16, 374]);
-    expect(browseRow.bottom, 844 - 32);
+    expect(browseRow.bottom, 844 - 32 - _withdrawRow);
     expect(creator.bottom, lessThan(button.top));
 
     // 카드 안: 안쪽 여백 18·20, 원 24가 오른쪽 끝에서 20.

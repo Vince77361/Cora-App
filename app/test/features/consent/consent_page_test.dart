@@ -1,6 +1,9 @@
 import 'package:cora/core/browser/in_app_browser.dart';
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/ui/cora_primary_button.dart';
+import 'package:cora/features/account_deletion/domain/account_deletion_repository.dart';
+import 'package:cora/features/account_deletion/presentation/pages/account_deletion_page.dart';
+import 'package:cora/features/account_deletion/presentation/widgets/withdraw_link.dart';
 import 'package:cora/features/consent/domain/consent_repository.dart';
 import 'package:cora/features/consent/presentation/pages/consent_page.dart';
 import 'package:cora/features/onboarding/domain/me.dart';
@@ -12,6 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/fake_in_app_browser.dart';
 import '../../support/load_app_fonts.dart';
 import '../../support/pump_cora_app.dart';
+import '../account_deletion/fake_account_deletion_repository.dart';
+import '../store_browse/creator_app_harness.dart' show topPath;
 import '../auth/fake_auth_repository.dart';
 import '../onboarding/fake_me_repository.dart';
 import 'fake_consent_repository.dart';
@@ -208,6 +213,66 @@ void main() {
     expect(currentPath(tester), AppRoutes.login);
     // 나가기만 했을 뿐 동의는 기록하지 않는다.
     expect(repo.calls, 0);
+  });
+
+  testWidgets('offers withdrawal on the consent screen and withdraws', (
+    tester,
+  ) async {
+    final auth = _signedIn();
+    await pumpCoraApp(tester, auth: auth, me: _versionChanged());
+    final repo =
+        containerOf(tester).read(accountDeletionRepositoryProvider)
+            as FakeAccountDeletionRepository;
+
+    // 로그아웃 아래에 설정과 같은 문구의 줄이 있다.
+    expect(find.byKey(WithdrawLink.linkKey), findsOneWidget);
+    expect(find.text('회원 탈퇴'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byKey(WithdrawLink.linkKey)).dy,
+      greaterThan(tester.getBottomLeft(find.text('로그아웃')).dy),
+    );
+
+    await tester.tap(find.byKey(WithdrawLink.linkKey));
+    await tester.pumpAndSettle();
+    expect(topPath(tester), AppRoutes.accountDeletion);
+    expect(find.byType(AccountDeletionPage), findsOneWidget);
+    // 탈퇴 확인에 들어갔을 뿐 동의는 기록하지 않았다.
+    final consent =
+        containerOf(tester).read(consentRepositoryProvider)
+            as FakeConsentRepository;
+    expect(consent.calls, 0);
+
+    await tester.tap(find.byKey(AccountDeletionPage.confirmKey));
+    await tester.pumpAndSettle();
+    expect(repo.requests, 1);
+    expect(currentPath(tester), AppRoutes.login);
+  });
+
+  testWidgets('goes back to the consent screen when withdrawal is cancelled', (
+    tester,
+  ) async {
+    await pumpCoraApp(tester, auth: _signedIn(), me: _versionChanged());
+
+    await tester.tap(find.byKey(WithdrawLink.linkKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(AccountDeletionPage.cancelKey));
+    await tester.pumpAndSettle();
+
+    expect(currentPath(tester), AppRoutes.consent);
+    expect(find.text('약관이 바뀌었어요'), findsOneWidget);
+  });
+
+  testWidgets('offers withdrawal on the age confirmation screen too', (
+    tester,
+  ) async {
+    await pumpCoraApp(tester, auth: _signedIn(), me: _first(age: true));
+
+    expect(find.byKey(ConsentPage.ageConfirmKey), findsOneWidget);
+    expect(find.byKey(WithdrawLink.linkKey), findsOneWidget);
+    await tester.tap(find.byKey(WithdrawLink.linkKey));
+    await tester.pumpAndSettle();
+
+    expect(topPath(tester), AppRoutes.accountDeletion);
   });
 
   testWidgets(

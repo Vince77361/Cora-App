@@ -5,6 +5,7 @@ import '../../support/fake_clock.dart';
 import 'package:cora/core/navigation/cora_transitions.dart';
 import 'package:cora/core/navigation/role_entry.dart';
 import 'package:cora/core/ui/cora_coming_soon_page.dart';
+import 'package:cora/features/account_deletion/presentation/pages/account_deletion_page.dart';
 import 'package:cora/features/settings/presentation/pages/settings_page.dart';
 import 'package:cora/features/store_onboarding/presentation/pages/store_links_page.dart';
 import 'package:cora/features/store_onboarding/presentation/pages/store_naver_search_page.dart';
@@ -33,6 +34,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/fake_auth_repository.dart';
+import '../../features/store_browse/creator_app_harness.dart' show topPath;
 import '../../features/creator_profile/fake_creator_profile_repository.dart';
 import '../../features/store_browse/fake_store_browse_repository.dart';
 import '../../features/onboarding/fake_me_repository.dart';
@@ -138,6 +140,36 @@ void main() {
     expect(find.byType(LoginPage), findsNothing);
     expect(currentPath(tester), AppRoutes.role);
   });
+
+  testWidgets(
+    'lets a user without a role open the withdrawal screen and nothing else of settings',
+    (tester) async {
+      await pumpCoraApp(
+        tester,
+        auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
+      );
+      expect(currentPath(tester), AppRoutes.role);
+
+      // 역할 고르기의 `회원 탈퇴`가 여는 길.
+      unawaited(routerOf(tester).push(AppRoutes.accountDeletion));
+      await tester.pumpAndSettle();
+      expect(topPath(tester), AppRoutes.accountDeletion);
+      expect(find.byType(AccountDeletionPage), findsOneWidget);
+
+      for (final path in [
+        AppRoutes.settings,
+        AppRoutes.settingsPhone,
+        AppRoutes.help,
+        AppRoutes.store,
+        AppRoutes.creator,
+        '${AppRoutes.accountDeletion}/other',
+      ]) {
+        routerOf(tester).go(path);
+        await tester.pumpAndSettle();
+        expect(currentPath(tester), AppRoutes.role, reason: path);
+      }
+    },
+  );
 
   testWidgets('returns to /login when the API answers 401', (tester) async {
     final fakeHttp = FakeHttpClient()
@@ -1065,6 +1097,68 @@ void main() {
         await _backgroundAndBack(tester);
 
         expect(me.fetchCalls, 2);
+        expect(currentPath(tester), AppRoutes.consent);
+      },
+    );
+
+    testWidgets(
+      'lets a user who has not consented open only the withdrawal screen besides /consent',
+      (tester) async {
+        await pumpCoraApp(
+          tester,
+          auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
+          me: FakeMeRepository(
+            consentRequired: true,
+            consentReason: domain.ConsentReason.versionChanged,
+          ),
+        );
+        expect(currentPath(tester), AppRoutes.consent);
+
+        // 동의 화면의 `회원 탈퇴`가 여는 길: 동의 화면 위에 탈퇴 확인이 올라온다.
+        unawaited(routerOf(tester).push(AppRoutes.accountDeletion));
+        await tester.pumpAndSettle();
+        expect(topPath(tester), AppRoutes.accountDeletion);
+        expect(find.byType(AccountDeletionPage), findsOneWidget);
+
+        // 탈퇴 확인을 열었다고 다른 길이 열리지는 않는다.
+        for (final path in [
+          AppRoutes.settings,
+          AppRoutes.settingsPhone,
+          AppRoutes.help,
+          AppRoutes.role,
+          AppRoutes.browse,
+          AppRoutes.store,
+          AppRoutes.creator,
+          // 탈퇴 경로를 앞에 둔 다른 주소(접두사로 우회하려는 경우)도 막힌다.
+          '${AppRoutes.accountDeletion}/other',
+        ]) {
+          routerOf(tester).go(path);
+          await tester.pumpAndSettle();
+          expect(currentPath(tester), AppRoutes.consent, reason: path);
+        }
+      },
+    );
+
+    testWidgets(
+      'lets a user who has not consented but has a role open the withdrawal screen',
+      (tester) async {
+        await pumpCoraApp(
+          tester,
+          auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
+          me: FakeMeRepository(
+            role: UserRole.creator,
+            consentRequired: true,
+            consentReason: domain.ConsentReason.versionChanged,
+          ),
+        );
+        expect(currentPath(tester), AppRoutes.consent);
+
+        routerOf(tester).go(AppRoutes.accountDeletion);
+        await tester.pumpAndSettle();
+        expect(currentPath(tester), AppRoutes.accountDeletion);
+
+        routerOf(tester).go(AppRoutes.settings);
+        await tester.pumpAndSettle();
         expect(currentPath(tester), AppRoutes.consent);
       },
     );
