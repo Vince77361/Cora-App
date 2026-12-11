@@ -19,5 +19,7 @@ import { StoreInterestsService } from './store-interests.service';
   ],
   controllers: [DiscoveryController],
   providers: [DiscoveryService, StoreInterestsService, DiscoveryRepository],
+  // 추천이 사장님의 하트를 읽는다(크리에이터 08 카드 순서).
+  exports: [DiscoveryService],
 })
 export class DiscoveryModule {}

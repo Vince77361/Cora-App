@@ -15,6 +15,7 @@ import { StoreCardSource } from '../../accounts/stores/dto/store-card-source';
 import { StoresService } from '../../accounts/stores/stores.service';
 import { UsersService } from '../../accounts/users/users.service';
 import { VisibilityService } from '../../accounts/visibility/visibility.service';
+import { DiscoveryService } from '../discovery/discovery.service';
 import { toStoreCreatorCard } from './card-models';
 import { storeHeadline, storeRewardLine } from './card-text';
 import {
@@ -63,6 +64,7 @@ export class RecommendationsService {
     private readonly visibility: VisibilityService,
     private readonly collaborations: CollaborationsRepository,
     private readonly applications: ApplicationsService,
+    private readonly discovery: DiscoveryService,
     private readonly repository: RecommendationsRepository,
     private readonly clock: Clock,
   ) {}
@@ -260,7 +262,9 @@ export class RecommendationsService {
   }
 
   // 크리에이터의 오늘 가게 후보: 넘기거나 지원한 가게, 끝나지 않은 협업·열린 오퍼가 있는 가게는 빼고,
-  // 기한이 지나 닫힌 오퍼의 가게는 앞에 올린다.
+  // 기한이 지나 닫힌 오퍼의 가게와 사장님이 나에게 하트를 보낸 가게는 앞에 올린다(설계 5.4).
+  // 앞에 올리는 것뿐이라 응답에는 하트 표시가 없다: 크리에이터에게는 미리 알리지 않는다.
+  // 이 목록은 그날 처음 열 때 만들어 저장하므로(하루 고정), 그 뒤에 온 하트는 다음 날 목록부터 반영된다.
   private async buildStoreList(
     userId: string,
     mine: CreatorSummary | null,
@@ -273,6 +277,7 @@ export class RecommendationsService {
       openCommissioners,
       offerStates,
       liveApplicationStores,
+      heartingOwners,
     ] = await Promise.all([
       this.repository.listDecisions(userId, 'STORE'),
       this.collaborations.listOpenCommissionerIds(
@@ -281,6 +286,7 @@ export class RecommendationsService {
       ),
       this.repository.listOfferStates(userId),
       this.repository.listLiveApplicationStoreIds(userId),
+      this.discovery.listOwnersWhoHearted(userId),
     ]);
     const settledStores = settledTargetIds(storeDecisions);
     const openOfferStores = openOfferStoreIds(offerStates, now);
@@ -300,7 +306,9 @@ export class RecommendationsService {
       candidates.push({
         kind: 'STORE',
         id: store.id,
-        boosted: lapsedOfferStores.has(store.id),
+        // 후보는 공개된 가게이고 사장님의 이용이 정지되지 않은 것만이라(listPublishedCards), 정지된 사장님의 하트는 올리지 않는다.
+        boosted:
+          lapsedOfferStores.has(store.id) || heartingOwners.has(source.ownerId),
         score: storeScore(
           principles,
           store,

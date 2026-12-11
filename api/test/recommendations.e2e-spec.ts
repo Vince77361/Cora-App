@@ -474,6 +474,88 @@ describe('recommendations', () => {
       expect(list.cards[0].store?.id).toBe(lapsed.id);
     });
 
+    // 사장님이 크리에이터에게 보낸 결정(캠페인 없음). 크리에이터에게는 미리 알리지 않고 08 카드 순서만 바꾼다(설계 5.4).
+    const ownerDecision = (
+      ownerId: string,
+      creatorId: string,
+      decision: 'LIKE' | 'PASS' | 'HOLD',
+    ) =>
+      prisma.swipeDecision.create({
+        data: {
+          actorId: ownerId,
+          targetKind: 'CREATOR',
+          targetId: creatorId,
+          campaignId: null,
+          decision,
+          ...(decision === 'PASS' ? { passReason: 'MOOD' as const } : {}),
+        },
+      });
+
+    it('lifts a store card when its owner sent the creator a heart', async () => {
+      // 크리에이터는 성동구라 기본 가게가 더 가깝다. 하트를 보낸 가게는 멀어도 앞에 온다.
+      const hearted = await seedStore('하트를 보낸 가게', {
+        sigungu: '마포구',
+      });
+      await seedStore('가까운 가게');
+      await ownerDecision(hearted.ownerId, OTHER, 'LIKE');
+      const res = await request(server)
+        .get('/recommendations/campaigns')
+        .set(authB)
+        .expect(200);
+      const list = res.body as MixedList;
+      expect(list.cards[0].store?.id).toBe(hearted.id);
+      // 미리 알리지 않는다: 응답에 하트 표시가 없다.
+      expect(res.text).not.toMatch(/heart|liked|boost/i);
+    });
+
+    it('does not lift a store card when its owner only passed or saved the creator, or hearted someone else', async () => {
+      const passed = await seedStore('넘긴 가게', { sigungu: '마포구' });
+      const saved = await seedStore('저장한 가게', { sigungu: '마포구' });
+      const other = await seedStore('다른 사람에게 하트', {
+        sigungu: '마포구',
+      });
+      const near = await seedStore('가까운 가게');
+      const someoneElse = await seedCreator('다른 크리에이터');
+      await ownerDecision(passed.ownerId, OTHER, 'PASS');
+      await ownerDecision(saved.ownerId, OTHER, 'HOLD');
+      await ownerDecision(other.ownerId, someoneElse, 'LIKE');
+      const list = await campaignList();
+      expect(list.cards[0].store?.id).toBe(near.id);
+    });
+
+    it('does not show a hearted store whose owner is suspended or whose store is not public', async () => {
+      const suspended = await seedStore('정지된 사장님의 가게');
+      const hidden = await seedStore('비공개로 돌린 가게');
+      const kept = await seedStore('남는 가게');
+      await ownerDecision(suspended.ownerId, OTHER, 'LIKE');
+      await ownerDecision(hidden.ownerId, OTHER, 'LIKE');
+      await prisma.user.update({
+        where: { id: suspended.ownerId },
+        data: { suspendedAt: new Date('2026-11-10T00:00:00Z') },
+      });
+      await prisma.store.update({
+        where: { id: hidden.id },
+        data: { status: 'DRAFT' },
+      });
+      expect((await campaignList()).cards.map((c) => c.store?.id)).toEqual([
+        kept.id,
+      ]);
+    });
+
+    it('applies a heart sent after today list was saved from the next day', async () => {
+      const late = await seedStore('늦게 하트를 보낸 가게', {
+        sigungu: '마포구',
+      });
+      const near = await seedStore('가까운 가게');
+      expect((await campaignList()).cards[0].store?.id).toBe(near.id);
+      await ownerDecision(late.ownerId, OTHER, 'LIKE');
+      // 같은 날: 저장된 목록 그대로.
+      expect((await campaignList()).cards[0].store?.id).toBe(near.id);
+      // 다음 날(한국 시간 자정 뒤): 새 목록에서 앞.
+      clock.set(new Date('2026-11-12T03:00:00.000Z'));
+      expect((await campaignList()).cards[0].store?.id).toBe(late.id);
+    });
+
     it('drops a store from the list once I block its industry', async () => {
       const alcoholStore = await seedStore('술집', { industry: 'ALCOHOL' });
       const plainStore = await seedStore('일반 가게');

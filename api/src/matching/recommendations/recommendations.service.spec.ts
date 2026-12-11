@@ -11,6 +11,7 @@ import { PrinciplesModel } from '../../accounts/principles/dto/principles.model'
 import { PrinciplesService } from '../../accounts/principles/principles.service';
 import { StoresService } from '../../accounts/stores/stores.service';
 import { UsersService } from '../../accounts/users/users.service';
+import { DiscoveryService } from '../discovery/discovery.service';
 import { DecisionRow } from './candidate-rules';
 import {
   RecommendationsRepository,
@@ -218,6 +219,10 @@ function buildWorld(): World {
     {
       listLiveCreatorIds: () => Promise.resolve(applicants),
     } as unknown as ApplicationsService,
+    // 이 파일은 사장님의 오늘 목록만 본다. 하트 순서는 recommendations.campaigns.spec.ts가 본다.
+    {
+      listOwnersWhoHearted: () => Promise.resolve(new Set<string>()),
+    } as unknown as DiscoveryService,
     repository,
     clock,
   );

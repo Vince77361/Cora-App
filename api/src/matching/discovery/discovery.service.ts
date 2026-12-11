@@ -151,6 +151,13 @@ export class DiscoveryService {
     });
   }
 
+  // 이 크리에이터에게 하트를 보낸 사장님들(사용자 id). 추천이 크리에이터의 08에서 그 가게 카드를 앞으로 올리는 데 쓴다(설계 5.4).
+  // 하트를 보냈다는 사실은 이 목록 밖으로 내보내지 않는다: 크리에이터에게는 미리 알리지 않고 카드 순서만 바뀐다.
+  // 사장님이 되돌리거나 저장·넘김으로 바꾸면 하트가 없어져 바로 빠진다. 기간 제한은 없다(설계가 정하지 않음).
+  async listOwnersWhoHearted(creatorId: string): Promise<Set<string>> {
+    return new Set(await this.repository.listHeartActorIds(creatorId));
+  }
+
   // 사장님이 전체 둘러보기에서 크리에이터에게 내리는 결정. 캠페인이 없는 결정이고(campaign_id = null),
   // 서로 관심(하트 + 그 크리에이터의 지원)도 협업을 만들지 않는다: 저장함이 두 기록의 교집합으로 계산한다(설계 5.4).
   // 크리에이터에게는 미리 알리지 않으므로 글(note)은 받지 않는다. 하트에는 글이 없어도 1번 게시물 사본을 남긴다.

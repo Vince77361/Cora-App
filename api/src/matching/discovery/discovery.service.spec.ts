@@ -92,6 +92,21 @@ class FakeDiscoveryRepository extends DiscoveryRepository {
     return Promise.resolve();
   }
 
+  listHeartActorIds(creatorId: string): Promise<string[]> {
+    return Promise.resolve(
+      this.rows
+        .filter(
+          (r) =>
+            !r.deletedAt &&
+            r.targetKind === 'CREATOR' &&
+            r.targetId === creatorId &&
+            r.campaignId === null &&
+            r.decision === 'LIKE',
+        )
+        .map((r) => r.actorId),
+    );
+  }
+
   setPassReason(id: string, reason: PassReason): Promise<boolean> {
     const row = this.rows.find((r) => r.id === id && r.decision === 'PASS');
     if (!row) return Promise.resolve(false);
@@ -177,6 +192,38 @@ const heart = {
 };
 
 describe('DiscoveryService for a store owner', () => {
+  it('lists the owners who hearted a creator and drops saves, passes and undone hearts', async () => {
+    const { service } = build();
+    const heartedOwner = OWNER;
+    await service.decide(heartedOwner, heart);
+    // 저장·넘김은 하트가 아니다.
+    const { service: other, repository } = build();
+    await other.decide(OTHER_OWNER, { ...heart, decision: 'HOLD' });
+    expect(await other.listOwnersWhoHearted(CREATOR)).toEqual(new Set());
+    await other.decide(OTHER_OWNER, { ...heart, decision: 'PASS' });
+    expect(await other.listOwnersWhoHearted(CREATOR)).toEqual(new Set());
+    // 되돌리면(행이 지워지면) 빠진다.
+    await other.decide(OTHER_OWNER, heart);
+    expect(await other.listOwnersWhoHearted(CREATOR)).toEqual(
+      new Set([OTHER_OWNER]),
+    );
+    repository.rows.length = 0;
+    expect(await other.listOwnersWhoHearted(CREATOR)).toEqual(new Set());
+    expect(await service.listOwnersWhoHearted(CREATOR)).toEqual(
+      new Set([heartedOwner]),
+    );
+  });
+
+  it('does not list hearts that were sent to another creator', async () => {
+    const { service } = build();
+    await service.decide(OWNER, heart);
+    expect(
+      await service.listOwnersWhoHearted(
+        '00000000-0000-4000-8000-0000000000c2',
+      ),
+    ).toEqual(new Set());
+  });
+
   it('records a store heart with campaign null and the first post copy', async () => {
     const { service, repository } = build();
 

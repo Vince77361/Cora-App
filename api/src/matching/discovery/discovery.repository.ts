@@ -105,6 +105,22 @@ export class DiscoveryRepository {
     await tx.swipeDecision.deleteMany({ where: { id } });
   }
 
+  // 이 크리에이터에게 하트(LIKE)를 보낸 사장님들의 사용자 id. 사장님의 결정은 캠페인이 없다(campaign_id = null).
+  // 넘김·저장은 읽지 않는다. 지워진(되돌린) 하트도 읽지 않는다.
+  async listHeartActorIds(creatorId: string): Promise<string[]> {
+    const rows = await this.prisma.swipeDecision.findMany({
+      where: {
+        targetKind: 'CREATOR',
+        targetId: creatorId,
+        campaignId: null,
+        decision: 'LIKE',
+        deletedAt: null,
+      },
+      select: { actorId: true },
+    });
+    return rows.map((row) => row.actorId);
+  }
+
   // 내가 저장한(관심 + 보류) 결정, 최근 결정이 앞이다. 넘긴 것은 읽지 않는다.
   listSavedDecisions(
     actorId: string,
