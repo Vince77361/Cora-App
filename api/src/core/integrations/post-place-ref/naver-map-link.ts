@@ -6,8 +6,12 @@ const PLACE_HOSTS: ReadonlySet<string> = new Set([
   'pcmap.place.naver.com',
 ]);
 
-// map.naver.com: /p/entry/place/{id} 꼴만. 검색 주소 끝의 숫자를 ID로 오인하지 않게 `place` 마디를 요구한다.
-const MAP_PLACE_PATH = /(?:^|\/)place\/(\d{1,20})(?:\/|$)/;
+// map.naver.com: 실제로 복사되는 두 꼴만 받는다. 아무 경로나 받으면 `.../place/숫자`꼴의 엉뚱한 주소에서 ID를 믿게 된다.
+//   /p/entry/place/{id}              공유·단축 주소가 가리키는 장소 상세
+//   /p/search/{검색어}/place/{id}     검색 결과에서 장소를 연 채로 복사한 주소
+// 예전 /v5/ 꼴(지금도 새 주소로 넘겨 주는 옛 링크)도 같은 모양이라 함께 받는다. 검색 주소 끝의 숫자(/p/search/12345)는 ID가 아니다.
+const MAP_PLACE_PATH =
+  /^\/(?:p|v5)\/(?:entry|search\/[^/]+)\/place\/(\d{1,20})(?:\/|$)/;
 // m.place·pcmap.place: /{업종}/{id}(/home 등)
 const PLACE_PATH = /^\/[A-Za-z]+\/(\d{1,20})(?:\/|$)/;
 

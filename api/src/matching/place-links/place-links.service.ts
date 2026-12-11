@@ -22,6 +22,8 @@ export type PlaceMatchResult = {
   linkId: string | null;
 };
 
+export type OwnerMapLinkResult = 'LINKED' | 'CLEARED' | 'CONFLICT';
+
 export type PlaceLinkAnswer = 'confirm' | 'reject' | 'unlink';
 
 const PENDING_LIMIT = 20;
@@ -215,13 +217,15 @@ export class PlaceLinksService {
   }
 
   // A2의 네이버 지도 링크가 바뀌거나 지워졌을 때 가게 서비스가 부른다(4.1).
+  // 결과: CLEARED는 연결할 ID가 없어 옛 연결만 해제한 것, LINKED는 연결한 것, CONFLICT는 그 ID가 다른 가게에 이미 연결돼 있어 저장하지 않은 것이다.
+  // 부르는 쪽은 CONFLICT면 그 지도 장소의 주소·좌표·전화로 가게 칸을 채우지 않는다(남의 장소 값이 들어오지 않게).
   async setOwnerMapLink(
     storeId: string,
     userId: string,
     naverPlaceId: string | null,
-  ): Promise<void> {
+  ): Promise<OwnerMapLinkResult> {
     await this.links.revokeOwnerMapLinks(storeId);
-    if (naverPlaceId === null) return;
+    if (naverPlaceId === null) return 'CLEARED';
     const source: PlaceLinkSource = 'NAVER_PLACE';
     // 사장님이 직접 넣은 링크는 사람이 하는 경로라 거절·해제된 줄도 되살린다(P15).
     const saved = await this.links.upsert({
@@ -239,7 +243,9 @@ export class PlaceLinksService {
     if (saved === 'LINKED_ELSEWHERE') {
       // 누가 진짜 주인인지는 가리지 않고 저장만 건너뛴다. 운영자가 정리한다. 주소는 남기지 않는다.
       this.logger.warn('place_link_conflict', { storeId, source });
+      return 'CONFLICT';
     }
+    return 'LINKED';
   }
 
   async listPending(userId: string): Promise<PendingPlaceLinksModel> {

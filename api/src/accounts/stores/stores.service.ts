@@ -763,18 +763,27 @@ export class StoresService {
       saved.sourceLinks.find((link) => link.kind === kind)?.url ?? null;
     const mapUrl = urlOf('NAVER_MAP');
 
+    // 지도 링크가 다른 가게에 이미 연결돼 있으면(CONFLICT) 그 장소의 값으로 우리 가게 칸을 채우지 않는다.
+    let mapLinkConflict = false;
     try {
       // 링크를 빼면 예전 OWNER_LINK 줄을 해제한다. 꼴이 다른 링크(검색 주소 등)는 ID가 없어 같은 결과다.
       const placeId =
         mapUrl === null ? null : await this.postRefs.naverPlaceIdOf(mapUrl);
-      await this.placeLinks.setOwnerMapLink(saved.id, userId, placeId);
+      const linked = await this.placeLinks.setOwnerMapLink(
+        saved.id,
+        userId,
+        placeId,
+      );
+      mapLinkConflict = linked === 'CONFLICT';
     } catch (error) {
       this.skipPlaceLink('map_link', saved.id, error);
     }
 
     // 후기 글 판정의 앵커가 채운 값으로 만들어지도록 먼저 채운다.
     const store =
-      mapUrl === null ? saved : await this.fillLocationFromMap(saved, mapUrl);
+      mapUrl === null || mapLinkConflict
+        ? saved
+        : await this.fillLocationFromMap(saved, mapUrl);
     return { store, card: await this.matchReviewPost(store, urlOf) };
   }
 

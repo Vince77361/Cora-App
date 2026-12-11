@@ -29,6 +29,7 @@ import {
 } from '../../core/integrations/post-place-ref/post-place-ref.port';
 import { UploadsService } from '../../core/uploads/uploads.service';
 import {
+  OwnerMapLinkResult,
   PlaceAnchor,
   PlaceLinkCardModel,
   PlaceLinksService,
@@ -482,6 +483,7 @@ class FakePlaceLinksService extends PlaceLinksService {
   matchResult: PlaceMatchResult = { result: 'NONE', linkId: null };
   card: PlaceLinkCardModel | null = null;
   ownerFails: Error | null = null;
+  ownerResult: OwnerMapLinkResult = 'LINKED';
   matchFails: Error | null = null;
 
   constructor() {
@@ -492,11 +494,11 @@ class FakePlaceLinksService extends PlaceLinksService {
     storeId: string,
     userId: string,
     naverPlaceId: string | null,
-  ): Promise<void> {
+  ): Promise<OwnerMapLinkResult> {
     this.ownerCalls.push({ storeId, userId, naverPlaceId });
     return this.ownerFails
       ? Promise.reject(this.ownerFails)
-      : Promise.resolve();
+      : Promise.resolve(this.ownerResult);
   }
 
   matchPost(input: {
@@ -852,6 +854,21 @@ describe('StoresService', () => {
           await service.analyze(OWNER, LINKS);
           expect(postRefs.placeCalls).toEqual([]);
           expect(repo.stores[0].latitude).toBe(37.1);
+        });
+
+        it('skips filling from the map place when the map link belongs to another store', async () => {
+          postRefs.place = SEONGSU;
+          placeLinks.ownerResult = 'CONFLICT';
+          const { store } = await service.analyze(OWNER, withPost());
+          expect(postRefs.placeCalls).toEqual([]);
+          expect(store.address).toBeNull();
+          expect(repo.stores[0]).toMatchObject({
+            latitude: null,
+            longitude: null,
+            placePhone: null,
+          });
+          // 후기 글 판정은 그대로 이어진다.
+          expect(placeLinks.matchCalls).toHaveLength(1);
         });
 
         it('leaves the store as it is when the map link gives no place', async () => {

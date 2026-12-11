@@ -639,15 +639,15 @@ describe('PlaceLinksService', () => {
   });
 
   it('revokes the previous owner map link when the owner changes or clears it', async () => {
-    await service.setOwnerMapLink(STORE, OWNER, '8101');
-    await service.setOwnerMapLink(STORE, OWNER, '8102');
+    expect(await service.setOwnerMapLink(STORE, OWNER, '8101')).toBe('LINKED');
+    expect(await service.setOwnerMapLink(STORE, OWNER, '8102')).toBe('LINKED');
     expect(repo.rows.find((r) => r.externalId === '8101')?.status).toBe(
       'REVOKED',
     );
     expect(repo.rows.find((r) => r.externalId === '8102')?.status).toBe(
       'LINKED',
     );
-    await service.setOwnerMapLink(STORE, OWNER, null);
+    expect(await service.setOwnerMapLink(STORE, OWNER, null)).toBe('CLEARED');
     expect(repo.rows.find((r) => r.externalId === '8102')?.status).toBe(
       'REVOKED',
     );
@@ -658,7 +658,9 @@ describe('PlaceLinksService', () => {
     repo.seed({ storeId: OTHER_STORE, externalId: '9001' });
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
     try {
-      await service.setOwnerMapLink(STORE, OWNER, '9001');
+      expect(await service.setOwnerMapLink(STORE, OWNER, '9001')).toBe(
+        'CONFLICT',
+      );
       expect(warn).toHaveBeenCalledWith('place_link_conflict', {
         storeId: STORE,
         source: 'NAVER_PLACE',
