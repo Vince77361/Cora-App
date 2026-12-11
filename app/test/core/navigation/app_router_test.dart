@@ -8,6 +8,7 @@ import 'package:cora/core/navigation/role_entry.dart';
 import 'package:cora/core/ui/cora_coming_soon_page.dart';
 import 'package:cora/features/account_deletion/presentation/pages/account_deletion_page.dart';
 import 'package:cora/features/auth/domain/auth_session.dart';
+import 'package:cora/features/auth/domain/account_suspended_provider.dart';
 import 'package:cora/core/browser/mail_launcher.dart';
 import 'package:cora/features/help/presentation/help_text.dart';
 import '../../features/collaboration/collaboration_harness.dart'
@@ -1175,13 +1176,34 @@ void main() {
       (tester) async {
         final me = FakeMeRepository(role: UserRole.store);
         await pumpSuspended(tester, me: me);
-        me.failFetch = true;
+        // 확인 요청도 같은 403을 받는다: 앱의 요청 감시가 정지 표시를 다시 켠다.
+        me
+          ..failFetch = true
+          ..onFetch = containerOf(
+            tester,
+          ).read(accountSuspendedProvider.notifier).markSuspended;
 
         await tester.tap(find.text(AccountSuspendedPage.recheckLabel));
         await tester.pumpAndSettle();
 
         expect(currentPath(tester), AppRoutes.accountSuspended);
         expect(find.text(AccountSuspendedPage.stillSuspended), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'says the server could not be reached, not that it is still suspended, when the check fails to connect',
+      (tester) async {
+        final me = FakeMeRepository(role: UserRole.store);
+        await pumpSuspended(tester, me: me);
+        me.failFetch = true;
+
+        await tester.tap(find.text(AccountSuspendedPage.recheckLabel));
+        await tester.pumpAndSettle();
+
+        expect(currentPath(tester), AppRoutes.accountSuspended);
+        expect(find.text(AccountSuspendedPage.unreachable), findsOneWidget);
+        expect(find.text(AccountSuspendedPage.stillSuspended), findsNothing);
       },
     );
 

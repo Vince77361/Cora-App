@@ -647,6 +647,17 @@ describe('admin web commands (e2e)', () => {
     expect(operatorList.map((c) => c.name)).toContain('suspend-reported-user');
     const res = await run(operator, 'suspend-reported-user', body).expect(200);
     expect(resultOf(res).exitCode).toBe(0);
+    // 웹 응답에 대상 사용자 id 전체가 없다(앞 8자만). 감사 기록 화면의 응답에도 detail(사용자 id)이 없다.
+    expect(resultOf(res).lines.join('\n')).not.toContain(creatorId);
+    expect(resultOf(res).lines.join('\n')).toContain(
+      `${creatorId.slice(0, 8)}…`,
+    );
+    const auditPage = await http()
+      .get('/admin/api/audit-logs')
+      .set('Host', HOST)
+      .set('Cookie', operator.cookie)
+      .expect(200);
+    expect(JSON.stringify(auditPage.body)).not.toContain(creatorId);
     expect(
       (await prisma.user.findUniqueOrThrow({ where: { id: creatorId } }))
         .suspendedAt,

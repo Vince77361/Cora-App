@@ -26,6 +26,9 @@ class AccountSuspendedPage extends ConsumerStatefulWidget {
   static const signOutLabel = '로그아웃';
   static const stillSuspended = '아직 이용이 정지돼 있어요. 잠시 뒤 다시 확인해 주세요.';
 
+  /// 서버에 닿지 못해 풀렸는지 모를 때(기존 연결 실패 문구).
+  static const unreachable = '서버에 연결하지 못했어요.';
+
   /// 문의 단추의 키(시험이 찾는다).
   static const inquiryButtonKey = ValueKey('account-suspended-inquiry');
 
@@ -40,15 +43,23 @@ class _AccountSuspendedPageState extends ConsumerState<AccountSuspendedPage> {
   Future<void> _recheck() async {
     if (_checking) return;
     setState(() => _checking = true);
-    final lifted = await ref.read(accountSuspendedProvider.notifier).recheck();
-    if (lifted) {
-      // 풀렸으면 내 정보를 처음부터 다시 읽어 라우터가 역할에 맞는 첫 화면으로 보내게 한다.
+    final notifier = ref.read(accountSuspendedProvider.notifier);
+    final result = await notifier.recheck();
+    if (!mounted) return;
+    if (result == SuspensionRecheck.lifted) {
+      // 풀렸으면 내 정보를 처음부터 다시 읽게 하고 나서 정지 표시를 끈다. 순서가 반대면 앞선 403 오류가 남은 내 정보를
+      // 라우터가 먼저 보고 역할 화면의 오류로 보낸다.
       ref.invalidate(meViewModelProvider);
+      notifier.clear();
       return;
     }
-    if (!mounted) return;
     setState(() => _checking = false);
-    showKeepToast(context, AccountSuspendedPage.stillSuspended);
+    showKeepToast(
+      context,
+      result == SuspensionRecheck.stillSuspended
+          ? AccountSuspendedPage.stillSuspended
+          : AccountSuspendedPage.unreachable,
+    );
   }
 
   @override

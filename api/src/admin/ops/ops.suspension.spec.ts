@@ -248,6 +248,33 @@ describe('suspend-user and unsuspend-user', () => {
       });
     });
 
+    it('does not print the whole user id back when suspended by report id, but does for a direct user id', async () => {
+      const { safety, runner } = setup();
+      safety.reports.set(REPORT, { targetKind: 'USER', targetId: USER });
+
+      const byReport = await run(
+        runner,
+        'suspend-reported-user',
+        '--report',
+        REPORT,
+        ...WHO,
+      );
+      const again = await run(
+        runner,
+        'suspend-reported-user',
+        '--report',
+        REPORT,
+        ...WHO,
+      );
+      const direct = await run(runner, 'suspend-user', '--user', USER, ...WHO);
+
+      for (const result of [byReport, again]) {
+        expect(result.output.join('\n')).not.toContain(USER);
+        expect(result.output.join('\n')).toContain(`${USER.slice(0, 8)}…`);
+      }
+      expect(direct.output.join('\n')).toContain(USER);
+    });
+
     it('refuses a report about a room or a post, and a missing report, without an audit row', async () => {
       const { repository, safety, users, runner } = setup();
       safety.reports.set(ROOM_REPORT, {

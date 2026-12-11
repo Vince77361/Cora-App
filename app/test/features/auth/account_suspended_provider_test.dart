@@ -70,18 +70,29 @@ void main() {
     await pumpEventQueue();
     expect(container.read(accountSuspendedProvider), isFalse);
   });
-  test('recheck turns the flag off only when /me can be read again', () async {
+  test('recheck tells lifted, still suspended and unreachable apart', () async {
     await signedIn();
     final notifier = container.read(accountSuspendedProvider.notifier)
       ..markSuspended();
 
+    // 서버에 닿지 못함: 403이 다시 오지 않았으니 풀렸는지 모른다.
     me.failFetch = true;
-    expect(await notifier.recheck(), isFalse);
+    expect(await notifier.recheck(), SuspensionRecheck.unreachable);
     expect(container.read(accountSuspendedProvider), isTrue);
 
-    me.failFetch = false;
-    expect(await notifier.recheck(), isTrue);
+    // 읽는 사이 같은 403이 다시 와서 표시가 다시 켜졌다: 아직 정지다.
+    me.onFetch = notifier.markSuspended;
+    expect(await notifier.recheck(), SuspensionRecheck.stillSuspended);
+    expect(container.read(accountSuspendedProvider), isTrue);
+
+    // 읽을 수 있다: 풀렸다. 표시는 부르는 쪽이 clear로 끈다.
+    me
+      ..onFetch = null
+      ..failFetch = false;
+    expect(await notifier.recheck(), SuspensionRecheck.lifted);
+    expect(container.read(accountSuspendedProvider), isTrue);
+    notifier.clear();
     expect(container.read(accountSuspendedProvider), isFalse);
-    expect(me.fetchCalls, 2);
+    expect(me.fetchCalls, 3);
   });
 }

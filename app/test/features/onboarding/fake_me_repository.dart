@@ -41,6 +41,9 @@ class FakeMeRepository implements MeRepository {
   /// 설정하면 [updateRole]이 이 Completer가 끝날 때까지 기다린다(저장 중 상태 확인용).
   Completer<void>? holdSave;
 
+  /// 설정하면 [fetchMe]가 읽기 전에 이 함수를 부른다(같은 요청이 403으로 응답돼 앱이 정지 표시를 켜는 일을 흉내 낸다).
+  void Function()? onFetch;
+
   int fetchCalls = 0;
   int updateCalls = 0;
 
@@ -50,6 +53,7 @@ class FakeMeRepository implements MeRepository {
   @override
   Future<Me> fetchMe() async {
     fetchCalls++;
+    onFetch?.call();
     final hold = holdFetch;
     if (hold != null) await hold.future;
     if (failFetch) throw const MeFailure();
