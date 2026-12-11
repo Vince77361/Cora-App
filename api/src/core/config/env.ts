@@ -62,6 +62,9 @@ const DEV_DEFAULT_PRIVACY_VERSION = 'dev-1';
 const CONSENT_VERSION_PATTERN = /^[A-Za-z0-9._-]{1,32}$/;
 // 앱 버전(`x.y.z`). 마디마다 6자리까지만 받는다(앱의 정수 비교가 넘치지 않게).
 const MIN_APP_VERSION_PATTERN = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
+// 배포 환경의 Supabase 주소: https://로 시작하고 호스트가 있으며 공백이 없다(대소문자 무관).
+const SUPABASE_HTTPS_URL = /^https:\/\/[^\s/?#]+\S*$/i;
+
 // 스토어 주소: https, 공백 없음, 2048자 이하.
 const STORE_URL_PATTERN = /^https:\/\/\S{1,2040}$/;
 
@@ -550,6 +553,19 @@ export function loadEnv(rawInput: Record<string, unknown>): Env {
   if (!!env.DEPLOY_ENV && env.NODE_ENV !== 'production') {
     lines.push(
       'NODE_ENV: DEPLOY_ENV가 있으면 NODE_ENV는 production이어야 해요(배포 환경에서는 운영 안전장치가 꺼지지 않게).',
+    );
+  }
+  // 배포 환경(스테이징·운영)의 Supabase 주소는 https여야 한다. http면 토큰 검증용 키 묶음(JWKS)과 서비스 키를 실은 Storage 호출이
+  // 평문으로 나가고, 중간에서 바꿔치기한 키로 가짜 토큰이 통과할 수 있다. 개발·시험(DEPLOY_ENV 없음)은 로컬 주소를 쓸 수 있어 검사하지 않는다.
+  // 값에는 프로젝트 주소가 들어 있어 틀린 값은 메시지에 되풀이하지 않는다. 빈 값은 위의 IsNotEmpty가 이미 거부했다.
+  if (
+    !!env.DEPLOY_ENV &&
+    typeof env.SUPABASE_URL === 'string' &&
+    env.SUPABASE_URL !== '' &&
+    !SUPABASE_HTTPS_URL.test(env.SUPABASE_URL)
+  ) {
+    lines.push(
+      'SUPABASE_URL: DEPLOY_ENV가 있으면 https://로 시작하는 주소여야 해요.',
     );
   }
   // 운영에서 시각이 어긋나면 기한과 정산이 틀어지므로, 값이 0이 아니면 시작을 거부한다.

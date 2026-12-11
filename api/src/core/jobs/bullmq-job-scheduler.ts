@@ -7,6 +7,7 @@ import {
 import { Queue, UnrecoverableError, Worker } from 'bullmq';
 import type { ConnectionOptions } from 'bullmq';
 import { Clock } from '../common/clock';
+import type { ErrorReporter } from '../common/observability/error-reporter';
 import { OperatorAlertPort } from '../integrations/operator-alert/operator-alert.port';
 import { JobHandlerRegistry, NoJobHandlerError } from './job-handler-registry';
 import type { JobName } from './job-names';
@@ -65,6 +66,8 @@ export type BullMqJobSchedulerDeps = {
   registry: JobHandlerRegistry;
   // 시도를 다 쓰고 실패한 작업을 운영자에게 알린다(없으면 로그만 남긴다).
   operatorAlert?: OperatorAlertPort;
+  // 운영자 알림 작업 자신이 재시도를 다 쓰고 실패했을 때 알릴 곳(오류 추적). 메일로는 알릴 수 없는 실패의 마지막 길이다.
+  errorReporter?: ErrorReporter;
 };
 
 // 작업자가 실패를 알릴 때 보는 작업의 모습(Job에서 쓰는 부분만).
@@ -103,13 +106,23 @@ export class BullMqJobScheduler
     clock: Clock,
     registry: JobHandlerRegistry,
     operatorAlert?: OperatorAlertPort,
-    options: { worker?: boolean; queueName?: string } = {},
+    options: {
+      worker?: boolean;
+      queueName?: string;
+      errorReporter?: ErrorReporter;
+    } = {},
   ): BullMqJobScheduler {
     const queueName = options.queueName ?? JOB_QUEUE_NAME;
     const queue = new Queue(queueName, { connection });
     queue.on('error', (e) => this.logError('큐', e));
     return new BullMqJobScheduler(
-      { queue: queue, clock, registry, operatorAlert },
+      {
+        queue: queue,
+        clock,
+        registry,
+        operatorAlert,
+        errorReporter: options.errorReporter,
+      },
       { queue, connection, queueName, worker: options.worker ?? true },
     );
   }
@@ -243,11 +256,15 @@ export class BullMqJobScheduler
       `작업 실패: ${job?.name ?? '?'} key=${key} ${error.message}`,
     );
     if (!job) return;
-    // 알림 메일 작업 자신이 다 실패했을 때 또 알림 작업을 올리면 끝없이 이어진다. 메일이 안 나가는 상황에서 메일로 알릴 수도 없으니 로그로 남기고 멈춘다.
-    if (job.name === 'operator-alert') return;
     const exhausted =
       job.attemptsMade >= (job.opts?.attempts ?? 1) ||
       error instanceof UnrecoverableError;
+    // 알림 메일 작업 자신이 다 실패했을 때 또 알림 작업을 올리면 끝없이 이어진다. 메일이 안 나가는 상황에서 메일로 알릴 수도 없으니
+    // 로그를 남기고, 재시도를 다 쓴 실패는 오류 추적(Sentry)으로 보낸다: 로그 알림 설정 전에도 알림이 사라진 것을 알 수 있게 한다.
+    if (job.name === 'operator-alert') {
+      if (exhausted) this.reportExhaustedAlertJob(job);
+      return;
+    }
     if (!exhausted || !this.deps.operatorAlert) return;
     try {
       await this.deps.operatorAlert.alert({
@@ -258,6 +275,21 @@ export class BullMqJobScheduler
       this.logger.error(
         `운영자 알림을 보내지 못했어요: ${alertError instanceof Error ? alertError.name : 'unknown'}`,
       );
+    }
+  }
+
+  // 본문(신고 내용 등)과 원래 오류 메시지(메일 서비스의 응답 조각이 섞일 수 있다)는 보내지 않고 작업 이름과 시도 횟수만 보낸다.
+  // 잡으려는 것은 "알림이 사라졌다"는 사실뿐이고, 내용은 큐에 남은 실패 작업(30일 보관)에서 운영자가 본다.
+  private reportExhaustedAlertJob(job: FailedJobLike): void {
+    try {
+      this.deps.errorReporter?.report(
+        new Error(
+          `운영자 알림 작업이 재시도를 다 쓰고 실패했어요: ${job.name} (${job.attemptsMade}/${job.opts?.attempts ?? 1}회)`,
+        ),
+        { method: 'JOB', path: job.name },
+      );
+    } catch {
+      // 보고가 실패해도 작업자의 실패 처리는 그대로 끝나야 한다(이미 로그에는 남았다).
     }
   }
 

@@ -11,6 +11,8 @@ export type SecurityEvent =
   | 'PAYOUT_RESULT'
   | 'REFUND_RESULT'
   | 'WEBHOOK_REJECTED'
+  // 요청 수 제한(429). target은 `메서드 경로틀`, reason은 제한 이름(ip | user). 사용자 ID와 IP는 싣지 않는다(omitIp).
+  | 'RATE_LIMITED'
   | 'CONSENT_RECORDED'
   | 'ACCOUNT_DELETION_REQUESTED'
   // 탈퇴 정리 작업의 결과. reason: DONE | BLOCKED | FAILED | RESUMED
@@ -35,6 +37,8 @@ export interface SecurityLogFields {
   // 돈이 오간 사건의 금액(원). 계좌·카드 정보는 어떤 필드에도 넣지 않는다.
   amount?: number;
   result: 'ALLOWED' | 'DENIED' | 'FAILED';
+  // true면 요청 문맥의 IP를 싣지 않는다. 429처럼 한 줄이 공격자 수만큼 늘 수 있는 사건에서, 로그만으로 IP 목록이 쌓이지 않게 한다.
+  omitIp?: boolean;
   // 분류 코드만 쓴다(EXPIRED, INVALID 같은 것). 토큰·전화번호·메시지 본문을 넣지 않는다.
   reason?: string;
 }
@@ -65,7 +69,7 @@ export function securityLog(
     level,
     event,
     requestId: clean(context?.requestId),
-    ip: clean(context?.ip),
+    ip: fields.omitIp ? undefined : clean(context?.ip),
     userId: clean(fields.userId),
     target: clean(fields.target),
     ref: clean(fields.ref),

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Clock } from '../common/clock';
+import { ErrorReporterHolder } from '../common/observability/error-reporter-holder';
 import { IntegrationsModule } from '../integrations/integrations.module';
 import { OperatorAlertPort } from '../integrations/operator-alert/operator-alert.port';
 import { OperatorAlertJobHandler } from './operator-alert-job-handler';
@@ -47,12 +48,19 @@ export function workerEnabled(
     OperatorAlertJobHandler,
     {
       provide: JobScheduler,
-      inject: [ConfigService, Clock, JobHandlerRegistry, OperatorAlertPort],
+      inject: [
+        ConfigService,
+        Clock,
+        JobHandlerRegistry,
+        OperatorAlertPort,
+        ErrorReporterHolder,
+      ],
       useFactory: (
         config: ConfigService,
         clock: Clock,
         registry: JobHandlerRegistry,
         operatorAlert: OperatorAlertPort,
+        errorReporter: ErrorReporterHolder,
       ): JobScheduler => {
         if (config.get<string>('NODE_ENV') === 'test') {
           return new UnconfiguredJobScheduler();
@@ -70,6 +78,7 @@ export function workerEnabled(
               config.get<string>('JOBS_WORKER'),
               process.env.JOBS_WORKER,
             ),
+            errorReporter,
           },
         );
       },

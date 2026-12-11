@@ -89,6 +89,78 @@ describe('loadEnv', () => {
     expect(env.SUPABASE_URL).toBe('https://example.supabase.co');
   });
 
+  describe('SUPABASE_URL scheme in deployed environments', () => {
+    it.each(['staging', 'production'] as const)(
+      'refuses an http SUPABASE_URL when DEPLOY_ENV=%s without echoing the value',
+      (deployEnv) => {
+        const secretHost = 'http://abcdefghijklmnop.supabase.co';
+        let message = '';
+        try {
+          loadEnv({
+            ...productionBase,
+            DEPLOY_ENV: deployEnv,
+            SUPABASE_URL: secretHost,
+          });
+        } catch (e) {
+          message = (e as Error).message;
+        }
+        expect(message).toMatch(/SUPABASE_URL: DEPLOY_ENV가 있으면 https/);
+        expect(message).not.toContain('abcdefghijklmnop');
+      },
+    );
+
+    it.each([
+      'ftp://example.supabase.co',
+      'example.supabase.co',
+      'https://',
+      '//example.supabase.co',
+      'http://localhost:54321',
+    ])('refuses the non-https form %s in production', (url) => {
+      expect(() => loadEnv({ ...productionBase, SUPABASE_URL: url })).toThrow(
+        /SUPABASE_URL/,
+      );
+    });
+
+    it('accepts an https SUPABASE_URL (even uppercase scheme) in production and staging', () => {
+      expect(
+        loadEnv({ ...productionBase, SUPABASE_URL: 'https://abc.supabase.co/' })
+          .SUPABASE_URL,
+      ).toBe('https://abc.supabase.co');
+      expect(
+        loadEnv({
+          ...productionBase,
+          DEPLOY_ENV: 'staging',
+          SUPABASE_URL: 'HTTPS://abc.supabase.co',
+        }).SUPABASE_URL,
+      ).toBe('HTTPS://abc.supabase.co');
+    });
+
+    it('keeps today behavior when DEPLOY_ENV is absent: http and local addresses still load in development and test', () => {
+      for (const nodeEnv of ['development', 'test'] as const) {
+        for (const url of ['http://localhost:54321', 'http://127.0.0.1:8000']) {
+          const env = loadEnv({
+            ...valid,
+            NODE_ENV: nodeEnv,
+            SUPABASE_URL: url,
+          });
+          expect(env.SUPABASE_URL).toBe(url);
+          expect(env.DEPLOY_ENV).toBeUndefined();
+        }
+      }
+    });
+
+    it('still reports a missing SUPABASE_URL once, not as an https error too', () => {
+      let message = '';
+      try {
+        loadEnv({ ...productionBase, SUPABASE_URL: '' });
+      } catch (e) {
+        message = (e as Error).message;
+      }
+      expect(message).toMatch(/SUPABASE_URL/);
+      expect(message).not.toMatch(/DEPLOY_ENV가 있으면 https/);
+    });
+  });
+
   it('defaults PORT to 3000', () => {
     expect(loadEnv({ ...valid, PORT: undefined }).PORT).toBe(3000);
   });

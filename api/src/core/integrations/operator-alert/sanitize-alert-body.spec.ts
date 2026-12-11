@@ -51,6 +51,12 @@ describe('sanitizeAlertBody', () => {
     '+82100000001',
     '+82 (0)2-123-4567',
     '+82 2 1234 5678',
+    // 공용 함수(phone-mask)가 가리는 변형. 알림 본문에서도 새지 않아야 한다.
+    '010 - 0000 - 0001',
+    '010 -0000- 0001',
+    '(010) 0000-0001',
+    '+82 10 0000 0001',
+    '+82 (0)10-0000-0001',
   ])('masks the phone form %s', (phone) => {
     expect(sanitizeAlertBody(`연락처: ${phone} 입니다`)).toBe(
       '연락처: [전화번호 가림] 입니다',
@@ -61,6 +67,12 @@ describe('sanitizeAlertBody', () => {
     expect(sanitizeAlertBody('전화010-0000-0001로')).toBe(
       '전화[전화번호 가림]로',
     );
+  });
+
+  it('keeps dates, amounts and long numeric ids that only look a little like phone numbers', () => {
+    const body =
+      '2026-12-11 10:30 결제 1,234,567원 / 12000원 / 번호 1765000000000';
+    expect(sanitizeAlertBody(body)).toBe(body);
   });
 
   it('keeps UUIDs, ISO times, operator commands and short ids so operators can still find the case', () => {

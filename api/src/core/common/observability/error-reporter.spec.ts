@@ -103,6 +103,21 @@ describe('scrubEvent', () => {
     }
   });
 
+  it('masks phone number variants in the message and exception text the same way as operator alerts', () => {
+    const out = scrubEvent({
+      message:
+        '문자 실패 010 - 0000 - 0001 / (010) 0000-0002 / +82 10 0000 0003',
+      exception: { values: [{ type: 'Error', value: 'to 02 - 123 - 4567' }] },
+    });
+    expect(out.message).toBe('문자 실패 [phone] / [phone] / [phone]');
+    expect(out.exception?.values?.[0].value).toBe('to [phone]');
+  });
+
+  it('keeps dates and amounts in the message', () => {
+    const message = '2026-12-11 결제 1,234,567원 실패';
+    expect(scrubEvent({ message }).message).toBe(message);
+  });
+
   it('does not mutate the event it was given', () => {
     const event = dirtyEvent();
     const before = JSON.stringify(event);

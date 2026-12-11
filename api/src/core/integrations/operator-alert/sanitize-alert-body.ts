@@ -1,3 +1,5 @@
+import { maskPhoneNumbers } from '../../common/phone-mask';
+
 // 운영자 알림은 메일로 나가고(받는 쪽 메일함·전달·백업에 오래 남는다) 작업 큐의 Redis에도 잠시 머문다.
 // 알림 본문에는 사용자가 쓴 글(신고 설명, 이의 사유)이 그대로 들어가므로, 어느 길로 나가든 이 함수를 지나게 한다.
 // 가리는 것: 전화번호, 이메일, 주민등록번호, 토큰 꼴(JWT·Bearer·긴 무작위 문자열·"token=…" 같은 값), 인증번호.
@@ -10,21 +12,11 @@ const ID_NUMBER_MASK = '[주민등록번호 가림]';
 const TOKEN_MASK = '[토큰 가림]';
 const SECRET_VALUE_MASK = '[가림]';
 
-// 앞뒤가 영문·숫자·밑줄·하이픈이면 더 긴 식별자(UUID 조각 등)의 일부이므로 건드리지 않는다.
+// 앞뒤가 영문·숫자·밑줄·하이픈이면 더 긴 식별자(UUID 조각 등)의 일부이므로 건드리지 않는다(주민등록번호 규칙용).
+// 전화번호는 앞뒤 규칙과 변형(공백·점·괄호·+82)까지 core/common/phone-mask.ts 한곳에서 가린다(Sentry 거르기와 같은 규칙).
 const BEFORE = String.raw`(?<![\w-])`;
 const AFTER = String.raw`(?![\w-])`;
-const SEP = String.raw`[-.\s]?`;
 
-// 국내 휴대폰(010 등), 서울·지역(02, 031~064), 인터넷전화(070), 수신자부담(080), 안심번호(050x).
-const KOREAN_PHONE = new RegExp(
-  `${BEFORE}(?:01[016789]|02|0[3-6][1-5]|070|080|050\\d?)${SEP}\\d{3,4}${SEP}\\d{4}${AFTER}`,
-  'g',
-);
-// +82 10-0000-0001, +82 (0)2 123 4567, +82100000XXXX
-const INTERNATIONAL_PHONE = new RegExp(
-  `(?<![\\w])\\+82${SEP}(?:\\(0\\))?0?\\d{1,2}${SEP}\\d{3,4}${SEP}\\d{4}${AFTER}`,
-  'g',
-);
 const EMAIL =
   /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
 // 앞 여섯 자리가 실제 생년월일 꼴일 때만 잡는다(13자리 숫자 ID·밀리초 시각을 지우지 않게).
@@ -53,19 +45,21 @@ function maskOpaque(match: string): string {
 }
 
 export function sanitizeAlertBody(text: string): string {
-  const masked = text
-    // JWT와 Bearer를 먼저: 이어지는 긴 덩어리 규칙이 조각만 지우지 않게.
-    .replace(JWT, TOKEN_MASK)
-    .replace(BEARER, `Bearer ${TOKEN_MASK}`)
-    .replace(
-      NAMED_SECRET,
-      (_all, name: string, sep: string) => `${name}${sep}${SECRET_VALUE_MASK}`,
-    )
-    .replace(EMAIL, EMAIL_MASK)
-    .replace(ID_NUMBER, ID_NUMBER_MASK)
-    .replace(INTERNATIONAL_PHONE, PHONE_MASK)
-    .replace(KOREAN_PHONE, PHONE_MASK)
-    .replace(OPAQUE_RUN, maskOpaque);
+  const masked = maskPhoneNumbers(
+    text
+      // JWT와 Bearer를 먼저: 이어지는 긴 덩어리 규칙이 조각만 지우지 않게.
+      .replace(JWT, TOKEN_MASK)
+      .replace(BEARER, `Bearer ${TOKEN_MASK}`)
+      .replace(
+        NAMED_SECRET,
+        (_all, name: string, sep: string) =>
+          `${name}${sep}${SECRET_VALUE_MASK}`,
+      )
+      .replace(EMAIL, EMAIL_MASK)
+      // 주민등록번호를 전화번호보다 먼저: 앞 여섯 자리가 번호 꼴과 겹쳐도 한 덩어리로 가려지게.
+      .replace(ID_NUMBER, ID_NUMBER_MASK),
+    PHONE_MASK,
+  ).replace(OPAQUE_RUN, maskOpaque);
   return masked.length > MAX_BODY_LENGTH
     ? `${masked.slice(0, MAX_BODY_LENGTH)}…`
     : masked;

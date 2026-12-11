@@ -141,6 +141,40 @@ describe('hardening: request rate limits', () => {
     }
   });
 
+  it('writes one RATE_LIMITED security log per limited key without the user id or ip', async () => {
+    const app = await createLimitedApp({ ip: 1000, user: 2 });
+    // createLimitedApp이 모듈 레지스트리를 비우고 앱을 만들었으므로, 앱이 쓰는 Logger는 지금 레지스트리의 것이다.
+    const { Logger: AppLogger } =
+      jest.requireActual<typeof import('@nestjs/common')>('@nestjs/common');
+    const warn = jest.spyOn(AppLogger.prototype, 'warn').mockImplementation();
+    try {
+      const get = () =>
+        request(httpOf(app)).get('/me').set('authorization', 'Bearer user-a');
+      for (let i = 0; i < 2; i++) await get();
+      // 한도를 넘긴 요청이 여러 번이어도 같은 키는 한 줄만 남긴다.
+      await get().expect(429);
+      await get().expect(429);
+      const lines = (warn.mock.calls as unknown[][])
+        .map((c) => String(c[0]))
+        .filter((l) => l.includes('RATE_LIMITED'));
+      expect(lines).toHaveLength(1);
+      const out = JSON.parse(lines[0]) as Record<string, unknown>;
+      expect(out).toMatchObject({
+        event: 'RATE_LIMITED',
+        reason: 'user',
+        result: 'DENIED',
+        target: 'GET /me',
+      });
+      expect(out.requestId).toEqual(expect.any(String));
+      expect(out.ip).toBeUndefined();
+      expect(out.userId).toBeUndefined();
+      expect(lines[0]).not.toContain('user-a');
+    } finally {
+      warn.mockRestore();
+      await app.close();
+    }
+  });
+
   it('shares one user limit across different routes', async () => {
     const app = await createLimitedApp({ ip: 1000, user: 3 });
     try {

@@ -6,6 +6,10 @@ import {
   operatorAlertContract,
   type OperatorAlertHarness,
 } from '../../../test/support/port-contracts/operator-alert.contract';
+import type {
+  ErrorReportContext,
+  ErrorReporter,
+} from '../common/observability/error-reporter';
 import { EmailOperatorAlertAdapter } from '../integrations/operator-alert/email-operator-alert.adapter';
 import { QueuedOperatorAlert } from '../integrations/operator-alert/queued-operator-alert';
 import {
@@ -82,6 +86,14 @@ async function drain(scheduler: BullMqJobScheduler, job: AddedJob) {
   }
 }
 
+// 손으로 쓴 가짜 오류 보고기: 받은 보고를 모아 둔다.
+class FakeErrorReporter implements ErrorReporter {
+  readonly reports: { error: unknown; context: ErrorReportContext }[] = [];
+  report(error: unknown, context: ErrorReportContext): void {
+    this.reports.push({ error, context });
+  }
+}
+
 describe('operator-alert job', () => {
   afterEach(() => jest.restoreAllMocks());
 
@@ -141,6 +153,98 @@ describe('operator-alert job', () => {
     const logged = error.mock.calls.map((c) => String(c[0])).join('\n');
     expect(logged).toContain('작업 실패: operator-alert');
     expect(logged).not.toContain('must not alert');
+  });
+
+  it('reports to the error reporter once, with only the job name and attempt counts, when the alert job uses up its retries', async () => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const { http, registry, clock } = build();
+    http.on('POST', SEND_URL, down);
+    const { queue, added } = bullQueue();
+    const reporter = new FakeErrorReporter();
+    const scheduler = new BullMqJobScheduler({
+      queue,
+      clock,
+      registry,
+      errorReporter: reporter,
+    });
+    const alerts = new QueuedOperatorAlert(() => scheduler, clock);
+
+    await alerts.alert({
+      subject: '신고 접수',
+      body: '신고자 010-0000-0001 협업 abc-secret-case',
+    });
+    await drain(scheduler, added[0]);
+
+    expect(http.requests).toHaveLength(4);
+    // 다시 시도 중에는 보내지 않고 마지막 실패에 한 번만 보낸다.
+    expect(reporter.reports).toHaveLength(1);
+    const { error, context } = reporter.reports[0];
+    expect(error).toBeInstanceOf(Error);
+    const message = (error as Error).message;
+    expect(message).toContain('operator-alert');
+    expect(message).toContain('4/4');
+    // 본문·제목·작업 키·원래 오류(메일 서비스 응답)는 싣지 않는다.
+    for (const leaked of [
+      '신고',
+      '010-0000',
+      'abc-secret-case',
+      added[0].data.jobKey,
+      '503',
+    ]) {
+      expect(message).not.toContain(leaked);
+    }
+    expect(JSON.stringify(context)).not.toContain('abc-secret-case');
+    expect(context).toEqual({ method: 'JOB', path: 'operator-alert' });
+  });
+
+  it('does not report when the alert job succeeds after a retry', async () => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const { http, registry, clock } = build();
+    let calls = 0;
+    http.on('POST', SEND_URL, () => (++calls <= 2 ? down() : sent()));
+    const { queue, added } = bullQueue();
+    const reporter = new FakeErrorReporter();
+    const scheduler = new BullMqJobScheduler({
+      queue,
+      clock,
+      registry,
+      errorReporter: reporter,
+    });
+    const alerts = new QueuedOperatorAlert(() => scheduler, clock);
+
+    await alerts.alert({ subject: 's', body: 'b' });
+    await drain(scheduler, added[0]);
+
+    expect(http.requests).toHaveLength(3);
+    expect(reporter.reports).toEqual([]);
+  });
+
+  it('still finishes the failure handling when the error reporter throws', async () => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const { registry, clock } = build();
+    const scheduler = new BullMqJobScheduler({
+      queue: bullQueue().queue,
+      clock,
+      registry,
+      errorReporter: {
+        report: () => {
+          throw new Error('sentry down');
+        },
+      },
+    });
+    await expect(
+      scheduler.handleFailure(
+        {
+          name: 'operator-alert',
+          attemptsMade: 4,
+          opts: { attempts: 4 },
+          data: { jobKey: 'operator-alert:x' },
+        },
+        new Error('mail down'),
+      ),
+    ).resolves.toBeUndefined();
   });
 
   it('lets the caller finish even when the mail service is down', async () => {

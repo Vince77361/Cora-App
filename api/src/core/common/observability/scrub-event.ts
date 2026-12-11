@@ -1,6 +1,8 @@
 // Sentry로 나가는 이벤트에서 개인정보와 토큰을 거르는 순수 함수. SDK를 몰라도 되게 이벤트 모양만 본뜬 타입을 쓴다.
 // (error-reporter.ts가 다시 내보낸다. SDK 어댑터가 이 파일만 불러 순환을 피하려고 따로 뒀다.)
 
+import { maskPhoneNumbers } from '../phone-mask';
+
 // Sentry 이벤트 중 우리가 만지는 부분만 본뜬 모양. 실제 Event 타입은 SDK를 설치할 때 이 모양에 맞춘다.
 export interface ScrubbableEvent {
   message?: string;
@@ -52,18 +54,17 @@ const JWT = /eyJ[\w-]{5,}\.[\w-]{5,}(?:\.[\w-]*)?/g;
 const BEARER = /\bBearer\s+[\w.~+/=-]{8,}/gi;
 const EMAIL =
   /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
-// 010-0000-0000, 01000000000, +82 10-0000-0000 꼴. 앞뒤가 숫자인 더 긴 숫자열의 일부는 건드리지 않는다.
-const PHONE =
-  /(?<![\w-])(?:\+82[-.\s]?0?1[016789]|01[016789])[-.\s]?\d{3,4}[-.\s]?\d{4}(?![\w-])/g;
-
 // 오류 메시지와 이동 경로 글에는 DB 값·전화번호·토큰이 섞여 들어올 수 있어 한 번 더 가린다.
 // 운영자 알림의 sanitizeAlertBody와 비슷하지만, 공용 층(core/common)이 연동 쪽 파일을 부르지 않도록 필요한 만큼만 따로 둔다.
+// 전화번호 규칙만은 따로 두면 한쪽만 고쳐져 새므로 공용 함수(phone-mask)를 같이 쓴다.
 function scrubText(text: string): string {
-  return text
-    .replace(JWT, '[token]')
-    .replace(BEARER, '[token]')
-    .replace(EMAIL, '[email]')
-    .replace(PHONE, '[phone]');
+  return maskPhoneNumbers(
+    text
+      .replace(JWT, '[token]')
+      .replace(BEARER, '[token]')
+      .replace(EMAIL, '[email]'),
+    '[phone]',
+  );
 }
 
 // 경로 조각이 이보다 길면 값(기기 푸시 토큰 등)으로 보고 가린다. UUID(36자)와 보통의 경로 이름은 그대로 둔다.
