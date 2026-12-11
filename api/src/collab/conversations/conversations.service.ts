@@ -560,8 +560,11 @@ export class ConversationsService {
       ),
       this.repository.hasBlocked(userId, header.counterpart.userId),
     ]);
-    const viewer: SystemViewer = { userId, role: header.role };
     const last = lastMessages[0] ?? null;
+    // 목록·메시지 목록과 같이, 마지막 줄이 안내 줄이면 탈퇴한 사람의 이름을 가린다(글이면 조회를 더하지 않는다).
+    const deleted =
+      last?.kind === 'SYSTEM' ? await this.deletedPartiesOf([room]) : undefined;
+    const viewer = this.viewerOf(room, userId, deleted);
     const isCreator = header.role === 'CREATOR';
     const open = room.status === 'OPEN';
     const card = isCreator ? await this.creators.getCardCopy(userId) : null;

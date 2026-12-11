@@ -721,6 +721,16 @@ describe('account deletion', () => {
     expect(
       rooms.find((r) => r.id === collab.conversationId)?.lastMessage?.preview,
     ).toBe('탈퇴한 사용자님이 오퍼를 수락했어요.');
+    // 방 상세의 마지막 줄 미리보기도 같다.
+    const detail = (
+      await request(server)
+        .get(`/conversations/${collab.conversationId}`)
+        .set(OWNER)
+        .expect(200)
+    ).body as { lastMessage: { preview: string } | null };
+    expect(detail.lastMessage?.preview).toBe(
+      '탈퇴한 사용자님이 오퍼를 수락했어요.',
+    );
     // 저장된 기록은 지우거나 바꾸지 않는다(법정 보관).
     expect(
       (

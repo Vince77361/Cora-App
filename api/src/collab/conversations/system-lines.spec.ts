@@ -235,6 +235,24 @@ describe('renderSystemLine', () => {
       ).toBe(
         '탈퇴한 사용자님과 서로 관심이 닿았어요. 조건 버전 1이 만들어졌어요.',
       );
+      // id가 담긴 옛 줄(byId, proposerId)과 크리에이터 줄도 가린다.
+      expect(
+        renderSystemLine(
+          'REQUEST_ACCEPTED',
+          { name: '하루 한 컵', byId: 'creator-1' },
+          viewer,
+        ),
+      ).toBe('탈퇴한 사용자님이 대화를 수락했어요.');
+      expect(
+        renderSystemLine(
+          'TERMS_PROPOSED',
+          { name: '하루 한 컵', version: 2, proposerId: 'creator-1' },
+          viewer,
+        ),
+      ).toBe('탈퇴한 사용자님이 조건 버전 2를 제안했어요.');
+      expect(
+        renderSystemLine('CREATOR_CONSENTED', { name: '하루 한 컵' }, viewer),
+      ).toBe('탈퇴한 사용자님이 계약에 동의했어요.');
       // 누구의 이름인지 줄에서 알 수 없는 옛 줄은 가리지 않는다(엉뚱한 사람의 이름을 가리지 않으려고).
       expect(
         renderSystemLine('OFFER_SENT', { name: '한그릇 라멘' }, viewer),
