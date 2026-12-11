@@ -453,11 +453,16 @@ export class ConversationsService {
       })();
       return lookups;
     };
+    // 안내 줄만 이름을 품고 있다: 글·카드는 탈퇴 여부를 읽지 않는다.
+    const deleted =
+      event.message.kind === 'SYSTEM'
+        ? await this.deletedPartiesOf([room])
+        : undefined;
     return {
       conversationId: room.id,
       status: room.status,
       deliveries: room.members.map((member) => {
-        const viewer = this.viewerOf(room, member.userId);
+        const viewer = this.viewerOf(room, member.userId, deleted);
         return {
           userId: member.userId,
           role: this.roleOf(room, member.userId),
@@ -478,6 +483,7 @@ export class ConversationsService {
     if (rooms.length === 0) return [];
     const lookups = this.newLookups();
     await this.preload(rooms, lookups);
+    const deleted = await this.deletedPartiesOf(rooms);
     const [lastMessages, unread] = await Promise.all([
       this.repository.lastMessages(rooms),
       this.repository.unreadCounts(
@@ -504,10 +510,10 @@ export class ConversationsService {
         lastMessage: last
           ? {
               kind: last.kind,
-              preview: this.previewOfMessage(last, {
-                userId,
-                role: header.role,
-              }),
+              preview: this.previewOfMessage(
+                last,
+                this.viewerOf(room, userId, deleted),
+              ),
               at: last.createdAt.toISOString(),
             }
           : null,
@@ -612,7 +618,11 @@ export class ConversationsService {
       beforeSeq: query.beforeSeq,
       limit: query.limit ?? MESSAGES_PAGE_MAX,
     });
-    const viewer = this.viewerOf(room, userId);
+    // 안내 줄이 하나라도 있을 때만 탈퇴 여부를 읽는다(글만 있는 쪽은 조회를 더하지 않는다).
+    const deleted = rows.some((row) => row.kind === 'SYSTEM')
+      ? await this.deletedPartiesOf([room])
+      : undefined;
+    const viewer = this.viewerOf(room, userId, deleted);
     return rows.map((row) => this.toMessage(row, viewer));
   }
 
@@ -746,12 +756,34 @@ export class ConversationsService {
     return member;
   }
 
-  private viewerOf(room: Room, userId: string): SystemViewer {
+  // deleted를 주면 안내 줄에서 탈퇴한 사람의 이름을 가린다(안 주면 가리지 않는다: 내 글만 다루는 길).
+  private viewerOf(
+    room: Room,
+    userId: string,
+    deleted?: ReadonlySet<string>,
+  ): SystemViewer {
+    const parties = this.partiesOf(room);
     return {
       userId,
-      role:
-        this.partiesOf(room).creatorId === userId ? 'CREATOR' : 'COMMISSIONER',
+      role: parties.creatorId === userId ? 'CREATOR' : 'COMMISSIONER',
+      deletedUserIds: deleted,
+      partyIds: {
+        COMMISSIONER: parties.commissionerId,
+        CREATOR: parties.creatorId,
+      },
     };
+  }
+
+  // 방의 두 사람 중 탈퇴한 사람. 안내 줄의 이름은 쓴 때의 사본이라 읽을 때마다 이 답으로 가린다.
+  // 탈퇴 접수를 되돌리면(막는 사유가 뒤늦게 나온 경우) 저장된 글을 건드리지 않았으니 이름도 저절로 돌아온다.
+  private async deletedPartiesOf(rooms: Room[]): Promise<Set<string>> {
+    const ids = new Set<string>();
+    for (const room of rooms) {
+      const parties = this.partiesOf(room);
+      ids.add(parties.commissionerId);
+      ids.add(parties.creatorId);
+    }
+    return this.repository.findDeletedUserIds([...ids]);
   }
 
   // 목록에서 이름 옆에 붙는 꼬리. 협업 없이 오퍼만 가진 방(제안 단계)이 열려 있을 때만 "제안 중"이다. 제안이 끝나

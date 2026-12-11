@@ -1565,7 +1565,7 @@ describe('offers', () => {
       expect(room.messages[1]).toMatchObject({
         kind: 'SYSTEM',
         systemCode: 'OFFER_ACCEPTED',
-        systemParams: { by: 'COMMISSIONER' },
+        systemParams: { by: 'COMMISSIONER', actorUserId: USER_A },
       });
       // 크리에이터에게는 수락한 가게 이름으로 보이고, 방 머리의 보상은 수락된 판본의 값이다.
       const lines = (
@@ -2518,7 +2518,11 @@ describe('offers', () => {
         seq: 1,
         kind: 'SYSTEM',
         systemCode: 'OFFER_ACCEPTED',
-        systemParams: { by: 'CREATOR', name: PROFILE.displayName },
+        systemParams: {
+          by: 'CREATOR',
+          name: PROFILE.displayName,
+          actorUserId: USER_A,
+        },
       });
       const lines = (
         await request(server)

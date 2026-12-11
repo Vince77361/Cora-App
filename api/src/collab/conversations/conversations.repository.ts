@@ -253,6 +253,16 @@ export class ConversationsRepository {
     });
   }
 
+  // 이 사용자들 중 탈퇴한 사람의 id. 안내 줄에 복사된 이름을 읽을 때 가리는 데 쓴다(기본 키 목록 조회 한 번).
+  async findDeletedUserIds(userIds: string[]): Promise<Set<string>> {
+    if (userIds.length === 0) return new Set();
+    const rows = await this.prisma.user.findMany({
+      where: { id: { in: userIds }, deletedAt: { not: null } },
+      select: { id: true },
+    });
+    return new Set(rows.map((row) => row.id));
+  }
+
   // 내가 참가한 방에 이 사용자도 참가자인가(신고 대상인 "내 방의 상대"인지 본다).
   async sharesRoom(userId: string, otherId: string): Promise<boolean> {
     const count = await this.prisma.conversation.count({

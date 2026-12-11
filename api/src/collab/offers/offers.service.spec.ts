@@ -1052,6 +1052,7 @@ describe('OffersService', () => {
       expect(conversations.lines[0].params).toEqual({
         by: 'CREATOR',
         name: '크리에이터',
+        actorUserId: CREATOR,
       });
       expect(push.sent).toHaveLength(1);
       expect(push.sent[0].actor).toEqual({
@@ -1072,7 +1073,7 @@ describe('OffersService', () => {
       expect(conversations.lines).toEqual([
         {
           code: 'OFFER_ACCEPTED',
-          params: { by: 'CREATOR', name: '하루 한 컵' },
+          params: { by: 'CREATOR', name: '하루 한 컵', actorUserId: CREATOR },
         },
       ]);
     });

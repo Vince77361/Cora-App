@@ -188,8 +188,12 @@ export class OffersService {
           ),
         },
         async (tx, offerId) => {
-          opened.line = await this.openOfferRoom(offerId, senderName, tx, () =>
-            this.creatorNotFound(),
+          opened.line = await this.openOfferRoom(
+            offerId,
+            userId,
+            senderName,
+            tx,
+            () => this.creatorNotFound(),
           );
         },
       );
@@ -284,6 +288,7 @@ export class OffersService {
         async (inner, offerId) => {
           opened.line = await this.openOfferRoom(
             offerId,
+            userId,
             store.name || '가게',
             inner,
             () => this.creatorNotFound(),
@@ -552,6 +557,8 @@ export class OffersService {
           {
             by: party === 'CREATOR' ? 'CREATOR' : 'COMMISSIONER',
             name: acceptedByName,
+            // 읽을 때 수락한 사람이 탈퇴했으면 이름을 가리는 데 쓴다(이름은 수락 때의 사본).
+            actorUserId: userId,
           },
           tx,
         );
@@ -857,7 +864,11 @@ export class OffersService {
         versionLine.line = await this.conversations.postToOfferRoom(
           row.id,
           'OFFER_VERSION',
-          { name: authorName, version: row.latestVersion + 1 },
+          {
+            name: authorName,
+            actorUserId: userId,
+            version: row.latestVersion + 1,
+          },
           tx,
         );
       },
@@ -977,8 +988,12 @@ export class OffersService {
       // 지원이 있으면 오퍼 받음으로 잇고 없으면 만든다. 오퍼 만들기와 한 트랜잭션이라 둘이 함께 되돌아간다.
       (tx) => this.applications.linkForProposal(card.summary.id, userId, tx),
       async (tx, offerId) => {
-        opened.line = await this.openOfferRoom(offerId, senderName, tx, () =>
-          this.storeNotFound(),
+        opened.line = await this.openOfferRoom(
+          offerId,
+          userId,
+          senderName,
+          tx,
+          () => this.storeNotFound(),
         );
       },
     );
@@ -1264,6 +1279,7 @@ export class OffersService {
   // 새 오퍼의 방이 처음부터 닫히는 까닭은 차단뿐이다.
   private async openOfferRoom(
     offerId: string,
+    senderUserId: string,
     senderName: string,
     tx: Prisma.TransactionClient,
     hidden: () => AppError,
@@ -1275,7 +1291,8 @@ export class OffersService {
     const line = await this.conversations.postSystem(
       room.id,
       'OFFER_SENT',
-      { name: senderName },
+      // 이름은 보낼 때의 사본이다. actorUserId는 읽을 때 그 사람이 탈퇴했으면 이름을 가리려고 함께 남긴다(공통 모델 20장).
+      { name: senderName, actorUserId: senderUserId },
       tx,
     );
     return { roomId: room.id, messageId: line.id, statusChanged: true };

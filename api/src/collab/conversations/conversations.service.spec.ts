@@ -18,6 +18,8 @@ const CREATOR = '22222222-2222-4222-8222-222222222222';
 const STRANGER = '33333333-3333-4333-8333-333333333333';
 const ROOM = '44444444-4444-4444-8444-444444444444';
 const T0 = new Date('2026-12-01T00:00:00.000Z');
+// 트랜잭션 안에서 남기는 줄은 이벤트를 내지 않는다. 손 구현 저장소는 tx를 쓰지 않는다.
+const TX = {} as never;
 
 // 서비스 규칙만 보려고 메모리에 두는 손 구현. 번호 부여(SQL)와 동시성은 e2e가 확인한다.
 class FakeRepository extends ConversationsRepository {
@@ -79,6 +81,15 @@ class FakeRepository extends ConversationsRepository {
 
   findWithMembers() {
     return Promise.resolve(this.room);
+  }
+
+  // 탈퇴한 사람의 id를 시험이 정한다(실제 조회는 e2e가 확인한다).
+  deleted = new Set<string>();
+
+  findDeletedUserIds(userIds: string[]) {
+    return Promise.resolve(
+      new Set(userIds.filter((id) => this.deleted.has(id))),
+    );
   }
 
   markRead() {
@@ -363,5 +374,65 @@ describe('ConversationsService', () => {
     expect(
       service.systemTextForOperator(system('NOT_A_CODE', { a: 1 })),
     ).toBeNull();
+  });
+
+  it('masks the name of a deleted user in a stored system line but keeps it for everyone else', async () => {
+    const actorLine = (actorUserId: string, name: string) => ({
+      name,
+      actorUserId,
+      version: 2,
+    });
+    await service.postSystem(
+      ROOM,
+      'OFFER_VERSION',
+      actorLine(CREATOR, '하루 한 컵'),
+      TX,
+    );
+    await service.postSystem(
+      ROOM,
+      'OFFER_VERSION',
+      actorLine(OWNER, '한그릇 라멘'),
+      TX,
+    );
+    const read = async (viewer: string) =>
+      (await service.listMessages(viewer, ROOM, {})).map((m) => m.text);
+
+    // 탈퇴 전에는 쓴 때의 이름 그대로다.
+    expect(await read(OWNER)).toEqual([
+      '하루 한 컵님이 판본 2를 보냈어요.',
+      '한그릇 라멘님이 판본 2를 보냈어요.',
+    ]);
+
+    // 탈퇴한 사람의 줄만 `탈퇴한 사용자`로 읽히고, 저장된 글은 그대로다.
+    repo.deleted.add(CREATOR);
+    expect(await read(OWNER)).toEqual([
+      '탈퇴한 사용자님이 판본 2를 보냈어요.',
+      '한그릇 라멘님이 판본 2를 보냈어요.',
+    ]);
+    expect(repo.messages[0].systemParams).toMatchObject({ name: '하루 한 컵' });
+
+    // 탈퇴 접수를 되돌리면 이름도 저절로 돌아온다.
+    repo.deleted.clear();
+    expect(await read(OWNER)).toContain('하루 한 컵님이 판본 2를 보냈어요.');
+  });
+
+  it('masks a deleted user in the push delivery of a system line', async () => {
+    repo.deleted.add(OWNER);
+    const line = await service.postSystem(
+      ROOM,
+      'OFFER_SENT',
+      {
+        name: '한그릇 라멘',
+        actorUserId: OWNER,
+      },
+      TX,
+    );
+    const delivered = await service.deliveriesOf({
+      conversationId: ROOM,
+      message: repo.messages.find((m) => m.id === line.id) as Message,
+    } as MessageCreated);
+    const forCreator = delivered?.deliveries.find((d) => d.userId === CREATOR);
+    expect(forCreator?.message.text).toBe('탈퇴한 사용자님이 제안을 보냈어요.');
+    expect(forCreator?.preview).toBe('탈퇴한 사용자님이 제안을 보냈어요.');
   });
 });

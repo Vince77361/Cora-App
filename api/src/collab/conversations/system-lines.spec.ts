@@ -164,4 +164,81 @@ describe('renderSystemLine', () => {
       '이번에는 함께하기 어렵대요.',
     );
   });
+
+  describe('a deleted user', () => {
+    const DELETED = new Set(['deleted-1']);
+    const view = (role: 'COMMISSIONER' | 'CREATOR', deleted = DELETED) => ({
+      userId: role === 'CREATOR' ? 'creator-1' : 'brand-1',
+      role,
+      deletedUserIds: deleted,
+      partyIds: { COMMISSIONER: 'brand-1', CREATOR: 'creator-1' },
+    });
+
+    it('hides the copied name on lines that carry the actor id', () => {
+      const viewer = view('COMMISSIONER');
+      expect(
+        renderSystemLine(
+          'OFFER_SENT',
+          { name: '하루 한 컵', actorUserId: 'deleted-1' },
+          viewer,
+        ),
+      ).toBe('탈퇴한 사용자님이 제안을 보냈어요.');
+      expect(
+        renderSystemLine(
+          'OFFER_VERSION',
+          { name: '하루 한 컵', actorUserId: 'deleted-1', version: 2 },
+          viewer,
+        ),
+      ).toBe('탈퇴한 사용자님이 판본 2를 보냈어요.');
+      expect(
+        renderSystemLine(
+          'OFFER_ACCEPTED',
+          { by: 'CREATOR', name: '하루 한 컵', actorUserId: 'deleted-1' },
+          viewer,
+        ),
+      ).toBe('탈퇴한 사용자님이 오퍼를 수락했어요.');
+    });
+
+    it('keeps the name when the actor is someone else or nobody is deleted', () => {
+      const params = { name: '하루 한 컵', actorUserId: 'creator-1' };
+      expect(renderSystemLine('OFFER_SENT', params, view('COMMISSIONER'))).toBe(
+        '하루 한 컵님이 제안을 보냈어요.',
+      );
+      expect(
+        renderSystemLine(
+          'OFFER_SENT',
+          { name: '하루 한 컵', actorUserId: 'deleted-1' },
+          COMMISSIONER,
+        ),
+      ).toBe('하루 한 컵님이 제안을 보냈어요.');
+    });
+
+    it('hides the name on old lines when the line itself says who it was', () => {
+      // 옛 줄은 actorUserId가 없다: 수락한 쪽(by)과 id가 담긴 줄은 방의 두 사람으로 알 수 있다.
+      const viewer = {
+        ...view('COMMISSIONER'),
+        deletedUserIds: new Set(['creator-1']),
+      };
+      expect(
+        renderSystemLine(
+          'OFFER_ACCEPTED',
+          { by: 'CREATOR', name: '하루 한 컵' },
+          viewer,
+        ),
+      ).toBe('탈퇴한 사용자님이 오퍼를 수락했어요.');
+      expect(
+        renderSystemLine(
+          'MATCHED',
+          { commissionerName: '느린결', creatorName: '하루 한 컵' },
+          viewer,
+        ),
+      ).toBe(
+        '탈퇴한 사용자님과 서로 관심이 닿았어요. 조건 버전 1이 만들어졌어요.',
+      );
+      // 누구의 이름인지 줄에서 알 수 없는 옛 줄은 가리지 않는다(엉뚱한 사람의 이름을 가리지 않으려고).
+      expect(
+        renderSystemLine('OFFER_SENT', { name: '한그릇 라멘' }, viewer),
+      ).toBe('한그릇 라멘님이 제안을 보냈어요.');
+    });
+  });
 });

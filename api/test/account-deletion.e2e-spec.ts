@@ -660,6 +660,77 @@ describe('account deletion', () => {
       .expect((res) => expect(res.status).toBeGreaterThanOrEqual(400));
   });
 
+  it('hides the copied name of a deleted user on system lines of the room but keeps the stored text', async () => {
+    const collab = await settledStoreCollaboration(app, prisma);
+    const line = (
+      seq: number,
+      systemCode: string,
+      systemParams: Record<string, string | number>,
+    ) =>
+      prisma.message.create({
+        data: {
+          conversationId: collab.conversationId,
+          seq,
+          kind: 'SYSTEM',
+          systemCode,
+          systemParams,
+        },
+      });
+    // USER_A는 크리에이터, OTHER는 광고주다. 새 줄(actorUserId 있음)과 옛 줄(by만 있음)을 둘 다 둔다.
+    await line(1, 'OFFER_SENT', { name: '한그릇 라멘', actorUserId: OTHER });
+    await line(2, 'OFFER_VERSION', {
+      name: '모카 활동명',
+      actorUserId: USER_A,
+      version: 2,
+    });
+    await line(3, 'OFFER_ACCEPTED', { by: 'CREATOR', name: '모카 활동명' });
+    await prisma.conversation.update({
+      where: { id: collab.conversationId },
+      data: { lastSeq: 3, lastMessageAt: clock.now() },
+    });
+    const read = async () =>
+      (
+        (
+          await request(server)
+            .get(`/conversations/${collab.conversationId}/messages`)
+            .set(OWNER)
+            .expect(200)
+        ).body as { text: string }[]
+      ).map((m) => m.text);
+    // 탈퇴 전에는 쓴 때의 이름 그대로 보인다.
+    expect(await read()).toEqual([
+      '한그릇 라멘님이 제안을 보냈어요.',
+      '모카 활동명님이 판본 2를 보냈어요.',
+      '모카 활동명님이 오퍼를 수락했어요.',
+    ]);
+
+    await withdraw(ME).expect(202);
+    await runJobs();
+    expect((await rowOf(USER_A)).status).toBe('DONE');
+
+    // 탈퇴한 크리에이터의 이름은 새 줄도 옛 줄도 가려지고, 남은 광고주의 이름은 그대로다.
+    expect(await read()).toEqual([
+      '한그릇 라멘님이 제안을 보냈어요.',
+      '탈퇴한 사용자님이 판본 2를 보냈어요.',
+      '탈퇴한 사용자님이 오퍼를 수락했어요.',
+    ]);
+    // 목록의 마지막 줄 미리보기도 같다.
+    const rooms = (
+      await request(server).get('/conversations').set(OWNER).expect(200)
+    ).body as { id: string; lastMessage: { preview: string } | null }[];
+    expect(
+      rooms.find((r) => r.id === collab.conversationId)?.lastMessage?.preview,
+    ).toBe('탈퇴한 사용자님이 오퍼를 수락했어요.');
+    // 저장된 기록은 지우거나 바꾸지 않는다(법정 보관).
+    expect(
+      (
+        await prisma.message.findFirstOrThrow({
+          where: { conversationId: collab.conversationId, seq: 2 },
+        })
+      ).systemParams,
+    ).toMatchObject({ name: '모카 활동명' });
+  });
+
   it('anonymizes and unpublishes the store of a deleted owner', async () => {
     const collab = await settledStoreCollaboration(app, prisma, {
       storeName: '하루 한 컵',
