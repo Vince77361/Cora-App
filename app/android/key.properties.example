@@ -1,0 +1,7 @@
+# 이 파일을 key.properties로 복사해서 값을 채운다. key.properties는 .gitignore에 들어 있어 커밋되지 않는다.
+# 값은 keytool로 키를 만들 때 직접 정한 것을 쓴다. 이 예시 파일에는 실제 비밀번호를 적지 않는다.
+storePassword=<키스토어 비밀번호>
+keyPassword=<키 비밀번호>
+keyAlias=upload
+# 키스토어 파일은 레포 밖에 둔다. 예: ~/cora-keys/upload-keystore.jks
+storeFile=<레포 밖 경로, 예: ~/cora-keys/upload-keystore.jks>
