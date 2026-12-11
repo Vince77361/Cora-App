@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:cora/core/media/photo_picker.dart';
+import 'package:cora/features/settings/domain/settings_repository.dart';
+import 'package:cora/features/settings/presentation/viewmodels/settings_view_model.dart';
 import 'package:cora/features/store_onboarding/domain/my_store.dart';
 import 'package:cora/features/store_onboarding/presentation/viewmodels/my_store_view_model.dart';
 import 'package:cora/features/store_onboarding/presentation/viewmodels/store_edit_view_model.dart';
@@ -8,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_photos.dart';
+import '../settings/fake_settings_repository.dart';
 import 'fake_store_repository.dart';
 import 'store_view_model_support.dart';
 
@@ -70,6 +73,54 @@ void main() {
     expect(edit.industry, IndustryCategory.beauty);
     expect(edit.regionSido, '부산광역시');
     expect(c.read(myStoreViewModelProvider).value?.name, '두그릇 라멘');
+  });
+
+  test('save reloads the settings card right away', () async {
+    final settings = FakeSettingsRepository(summary: storeSummary);
+    final container = storeContainer(
+      stores: FakeStoreRepository(store: sampleStore()),
+      overrides: [settingsRepositoryProvider.overrideWithValue(settings)],
+    );
+    await container.read(myStoreViewModelProvider.future);
+    container.listen(settingsViewModelProvider, (_, _) {});
+    await container.read(settingsViewModelProvider.future);
+    container.listen(storeEditViewModelProvider, (_, _) {});
+    await container.read(storeEditViewModelProvider.future);
+    expect(settings.fetchCalls, 1);
+
+    container
+        .read(storeEditViewModelProvider.notifier)
+        .setText(StoreTextField.name, '두그릇 라멘');
+    expect(
+      await container.read(storeEditViewModelProvider.notifier).save(),
+      isTrue,
+    );
+    await container.read(settingsViewModelProvider.future);
+
+    expect(settings.fetchCalls, 2);
+  });
+
+  test('a failed save does not reload the settings card', () async {
+    final settings = FakeSettingsRepository(summary: storeSummary);
+    final container = storeContainer(
+      stores: FakeStoreRepository(store: sampleStore())..failUpdate = true,
+      overrides: [settingsRepositoryProvider.overrideWithValue(settings)],
+    );
+    await container.read(myStoreViewModelProvider.future);
+    container.listen(settingsViewModelProvider, (_, _) {});
+    await container.read(settingsViewModelProvider.future);
+    container.listen(storeEditViewModelProvider, (_, _) {});
+    await container.read(storeEditViewModelProvider.future);
+
+    container
+        .read(storeEditViewModelProvider.notifier)
+        .setText(StoreTextField.name, '두그릇 라멘');
+    expect(
+      await container.read(storeEditViewModelProvider.notifier).save(),
+      isFalse,
+    );
+
+    expect(settings.fetchCalls, 1);
   });
 
   test('a failed save keeps the values and flags the failure', () async {

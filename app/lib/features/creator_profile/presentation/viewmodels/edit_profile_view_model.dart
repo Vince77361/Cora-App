@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/media/photo_picker.dart';
 import '../../../../core/network/photo_uploader.dart';
 import '../../../principles/domain/principles.dart' show FeeBand;
+import '../../../settings/presentation/viewmodels/settings_view_model.dart';
 import '../../domain/creator_profile.dart';
 import '../../domain/creator_profile_repository.dart';
 import '../edit_profile_text.dart';
@@ -235,7 +236,12 @@ class EditProfileViewModel extends AsyncNotifier<EditProfileState> {
         );
       }
       await ref.read(creatorProfileRepositoryProvider).patch(patch);
-      if (ref.mounted) state = AsyncData(current.copyWith(saving: false));
+      // 설정의 프로필 카드(사진·이름)가 저장 직후 서버 값으로 바뀌게 한다. 돌아간 뒤에 다시 읽으면 그동안 옛 카드가
+      // 보인다. 설정이 열려 있지 않으면 아무 일도 하지 않는다. 저장 도중 화면을 떠났으면 ref가 이미 없다.
+      if (ref.mounted) {
+        ref.invalidate(settingsViewModelProvider);
+        state = AsyncData(current.copyWith(saving: false));
+      }
       return (result: EditProfileResult.saved, message: null);
     } catch (error) {
       if (ref.mounted) state = AsyncData(current.copyWith(saving: false));

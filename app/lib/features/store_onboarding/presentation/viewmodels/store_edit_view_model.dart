@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/media/photo_picker.dart';
 import '../../../../core/network/photo_uploader.dart';
+import '../../../settings/presentation/viewmodels/settings_view_model.dart';
 import '../../domain/my_store.dart';
 import '../../domain/store_repository.dart';
 import 'my_store_view_model.dart';
@@ -272,6 +273,9 @@ class StoreEditViewModel extends AsyncNotifier<StoreEditState> {
     state = AsyncData(current.copyWith(saving: true, saveFailed: false));
     try {
       await ref.read(myStoreViewModelProvider.notifier).saveEdit(edit);
+      // 설정의 프로필 카드(대표 사진·가게 이름)가 저장 직후 서버 값으로 바뀌게 한다. 설정이 열려 있지 않으면 아무 일도
+      // 하지 않는다.
+      if (ref.mounted) ref.invalidate(settingsViewModelProvider);
       // 화면이 남아 있으면 방금 저장한 값이 새 기준이다. 그래야 다시 원래 값으로 바꾼 칸도 보내진다.
       if (ref.mounted) {
         state = AsyncData((state.value ?? current).savedAsBaseline());
