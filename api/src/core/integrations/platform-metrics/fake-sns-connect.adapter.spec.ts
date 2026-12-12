@@ -61,6 +61,7 @@ describe('FakeSnsConnectAdapter', () => {
       });
       expect(result.externalAccountId).toBe('fake-instagram-haru_cup');
       expect(result.handle).toBe('haru_cup');
+      expect(result.followers).toBe(0);
       expect(result.token).toEqual({
         accessToken: 'fake:haru_cup',
         refreshToken: null,
@@ -78,6 +79,7 @@ describe('FakeSnsConnectAdapter', () => {
         code: 'haru_cup',
       });
       expect(result.externalAccountId).toBe('fake-threads-haru_cup');
+      expect(result.followers).toBeNull();
       expect(result.token).toEqual({
         accessToken: 'fake:haru_cup',
         refreshToken: null,
@@ -95,6 +97,7 @@ describe('FakeSnsConnectAdapter', () => {
         code: 'haru_cup',
       });
       expect(result.externalAccountId).toBe('fake-tiktok-haru_cup');
+      expect(result.followers).toBeNull();
       expect(result.handle).toBe('haru_cup');
       expect(result.token).toEqual({
         accessToken: 'fake:haru_cup',

@@ -53,6 +53,7 @@ export class FakeSnsConnectAdapter extends SnsConnectPort {
   ): Promise<{
     externalAccountId: string;
     handle: string;
+    followers: number | null;
     token: SnsTokenSet;
     scopes: string[];
   }> {
@@ -63,6 +64,8 @@ export class FakeSnsConnectAdapter extends SnsConnectPort {
     return Promise.resolve({
       externalAccountId: `fake-${platform.toLowerCase()}-${code}`,
       handle: code,
+      // 가짜 인스타그램의 팔로워 수는 0이다(실제는 /me의 followers_count).
+      followers: platform === 'INSTAGRAM' ? 0 : null,
       token: this.issue(
         platform,
         `${ACCESS_PREFIX}${code}`,

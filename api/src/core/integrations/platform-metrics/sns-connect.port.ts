@@ -26,6 +26,8 @@ export abstract class SnsConnectPort {
   ): Promise<{
     externalAccountId: string;
     handle: string;
+    // 팔로워 수는 인스타그램만 값이 있고(거울 표에 쓴다), 그 밖의 플랫폼은 null이다.
+    followers: number | null;
     token: SnsTokenSet;
     scopes: string[];
   }>;

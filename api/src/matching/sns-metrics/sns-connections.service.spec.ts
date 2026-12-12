@@ -1551,6 +1551,7 @@ describe('SnsConnectionsService', () => {
           Promise.resolve({
             externalAccountId: 'ext-1',
             handle: 'haru',
+            followers: null,
             token: {
               accessToken: leaky,
               refreshToken: 'fakerefresh:secret-token',
