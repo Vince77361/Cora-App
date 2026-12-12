@@ -13,7 +13,7 @@ import '../../../../core/ui/cora_primary_button.dart';
 import '../viewmodels/instagram_connect_view_model.dart';
 
 /// 개발 전용 가짜 인스타그램 연결 화면(캔버스에 없다). 실제 승인 화면 자리에서 연결할 계정 아이디를
-/// 직접 입력한다. 서버의 가짜 어댑터가 입력한 값을 아이디로 받아 연결한다. 개발 환경에서만 라우트에
+/// 직접 입력한다. 서버의 가짜 어댑터가 입력한 값을 아이디로 받아 연결한다(서버가 요구하는 `state`는 연결 시작으로 먼저 받는다). 개발 환경에서만 라우트에
 /// 등록된다(`kDevScreensCompiledIn && config.isDev`).
 class FakeInstagramConnectPage extends ConsumerStatefulWidget {
   const FakeInstagramConnectPage({super.key});
@@ -48,7 +48,7 @@ class _FakeInstagramConnectPageState
   Future<void> _connect() async {
     final ok = await ref
         .read(instagramConnectViewModelProvider.notifier)
-        .complete(_controller.text);
+        .completeDev(_controller.text);
     if (mounted && ok) _leave();
   }
 

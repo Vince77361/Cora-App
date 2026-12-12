@@ -8,6 +8,7 @@ import 'core/navigation/app_router.dart';
 import 'core/push/push_lifecycle.dart';
 import 'core/theme/cora_theme.dart';
 import 'features/chat/domain/realtime_lifecycle.dart';
+import 'features/instagram_connect/presentation/viewmodels/sns_callback_inbox.dart';
 import 'features/onboarding/presentation/viewmodels/me_view_model.dart';
 import 'features/server_config/presentation/viewmodels/server_config_recovery.dart';
 
@@ -48,6 +49,8 @@ class _CoraAppState extends ConsumerState<CoraApp> with WidgetsBindingObserver {
     ref.watch(realtimeLifecycleProvider);
     // 푸시 토큰 등록과 알림 탭 이동. 푸시 구현이 가짜인 동안에는 아무 일도 하지 않는다.
     ref.watch(pushLifecycleProvider);
+    // 인스타그램 승인을 마치고 돌아오는 딥링크를 받아 연결 화면에 건넨다.
+    ref.watch(snsCallbackListenerProvider);
     return MaterialApp.router(
       title: 'Cora',
       locale: coraLocale,

@@ -284,8 +284,6 @@ class ApiClient {
           return CollaborationTermsModel.fromJson(value);
         case 'CollaborationViewReportStatus':
           return CollaborationViewReportStatusTypeTransformer().decode(value);
-        case 'CompleteInstagramConnectDto':
-          return CompleteInstagramConnectDto.fromJson(value);
         case 'CompleteSnsConnectDto':
           return CompleteSnsConnectDto.fromJson(value);
         case 'ConsentReason':
@@ -392,8 +390,6 @@ class ApiClient {
           return ImportInstagramPostsDto.fromJson(value);
         case 'IndustryCategory':
           return IndustryCategoryTypeTransformer().decode(value);
-        case 'InstagramConnectUrlModel':
-          return InstagramConnectUrlModel.fromJson(value);
         case 'InstagramConnectionModel':
           return InstagramConnectionModel.fromJson(value);
         case 'InstagramPostModel':

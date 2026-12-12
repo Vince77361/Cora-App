@@ -49,7 +49,6 @@ doc/CollaborationStoreModel.md
 doc/CollaborationTermsModel.md
 doc/CollaborationViewReportStatus.md
 doc/CollaborationsApi.md
-doc/CompleteInstagramConnectDto.md
 doc/CompleteSnsConnectDto.md
 doc/ConsentReason.md
 doc/ConsentVia.md
@@ -113,7 +112,6 @@ doc/ImportBlogPhotosDto.md
 doc/ImportInstagramPostsDto.md
 doc/IndustryCategory.md
 doc/InstagramApi.md
-doc/InstagramConnectUrlModel.md
 doc/InstagramConnectionModel.md
 doc/InstagramPostModel.md
 doc/KeepApi.md
@@ -394,7 +392,6 @@ lib/model/collaboration_step_state.dart
 lib/model/collaboration_store_model.dart
 lib/model/collaboration_terms_model.dart
 lib/model/collaboration_view_report_status.dart
-lib/model/complete_instagram_connect_dto.dart
 lib/model/complete_sns_connect_dto.dart
 lib/model/consent_reason.dart
 lib/model/consent_via.dart
@@ -448,7 +445,6 @@ lib/model/health_model.dart
 lib/model/import_blog_photos_dto.dart
 lib/model/import_instagram_posts_dto.dart
 lib/model/industry_category.dart
-lib/model/instagram_connect_url_model.dart
 lib/model/instagram_connection_model.dart
 lib/model/instagram_post_model.dart
 lib/model/keep_counterpart_kind.dart
@@ -665,7 +661,6 @@ test/collaboration_store_model_test.dart
 test/collaboration_terms_model_test.dart
 test/collaboration_view_report_status_test.dart
 test/collaborations_api_test.dart
-test/complete_instagram_connect_dto_test.dart
 test/complete_sns_connect_dto_test.dart
 test/consent_reason_test.dart
 test/consent_via_test.dart
@@ -729,7 +724,6 @@ test/import_blog_photos_dto_test.dart
 test/import_instagram_posts_dto_test.dart
 test/industry_category_test.dart
 test/instagram_api_test.dart
-test/instagram_connect_url_model_test.dart
 test/instagram_connection_model_test.dart
 test/instagram_post_model_test.dart
 test/keep_api_test.dart

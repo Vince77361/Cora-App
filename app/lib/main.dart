@@ -1,3 +1,4 @@
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,6 +63,7 @@ import 'features/interests/domain/creator_interests_repository.dart';
 import 'features/principles/data/api_principles_repository.dart';
 import 'features/principles/domain/principles_repository.dart';
 import 'features/instagram_connect/data/api_instagram_repository.dart';
+import 'features/instagram_connect/data/sns_callback_link.dart';
 import 'features/instagram_connect/domain/instagram_repository.dart';
 import 'features/keep/data/api_keep_repository.dart';
 import 'features/keep/domain/keep_repository.dart';
@@ -275,6 +277,8 @@ Future<void> main() async {
           (ref) =>
               ApiNotificationSettingsRepository(ref.watch(apiClientProvider)),
         ),
+        // 인스타그램 승인을 마친 브라우저가 여는 딥링크. 앱이 꺼진 사이 온 첫 링크도 받는다.
+        snsCallbackLinksProvider.overrideWithValue(_appLinks()),
         instagramRepositoryProvider.overrideWith(
           (ref) => ApiInstagramRepository(ref.watch(apiClientProvider)),
         ),
@@ -338,4 +342,17 @@ Future<void> main() async {
       child: const CoraApp(),
     ),
   );
+}
+
+/// 앱이 받는 딥링크의 흐름. `uriLinkStream`은 앱이 켜진 뒤의 링크만 주므로 앱을 깨운 첫 링크를 먼저 읽어 앞에
+/// 붙인다. Supabase도 같은 플러그인을 쓰지만 서로 가로채지 않고 각자 같은 링크를 받는다(우리는 `sns-callback`만 본다).
+Stream<Uri> _appLinks() async* {
+  final links = AppLinks();
+  try {
+    final initial = await links.getInitialLink();
+    if (initial != null) yield initial;
+  } catch (_) {
+    // 첫 링크를 읽지 못해도 이후의 링크는 받는다.
+  }
+  yield* links.uriLinkStream;
 }

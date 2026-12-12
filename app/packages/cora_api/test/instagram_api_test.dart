@@ -18,27 +18,6 @@ void main() {
   group('tests for InstagramApi', () {
     //
     //
-    //Future<InstagramConnectUrlModel> beginInstagramConnect() async
-    test('test beginInstagramConnect', () async {
-      // TODO
-    });
-
-    //
-    //
-    //Future<InstagramConnectionModel> completeInstagramConnect(CompleteInstagramConnectDto completeInstagramConnectDto) async
-    test('test completeInstagramConnect', () async {
-      // TODO
-    });
-
-    //
-    //
-    //Future disconnectInstagram() async
-    test('test disconnectInstagram', () async {
-      // TODO
-    });
-
-    //
-    //
     //Future<InstagramConnectionModel> getInstagramConnection() async
     test('test getInstagramConnection', () async {
       // TODO

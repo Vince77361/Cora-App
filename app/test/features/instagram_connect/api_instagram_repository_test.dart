@@ -23,7 +23,7 @@ void main() {
         },
       });
     await expectLater(
-      _repo(fake).complete('personal_x'),
+      _repo(fake).complete(code: 'personal_x', state: 's'),
       throwsA(
         isA<InstagramFailure>()
             .having((e) => e.personalAccount, 'personalAccount', isTrue)
@@ -42,7 +42,7 @@ void main() {
         },
       });
     await expectLater(
-      _repo(taken).complete('taken'),
+      _repo(taken).complete(code: 'taken', state: 's'),
       throwsA(
         isA<InstagramFailure>().having(
           (e) => e.personalAccount,
@@ -72,23 +72,55 @@ void main() {
     expect(await _repo(none).fetch(), isNull);
   });
 
-  test('begin returns the address to open', () async {
-    final fake = FakeHttpClient()
-      ..body = jsonEncode({'connectUrl': 'https://api.instagram.test/x'});
+  test(
+    'begin posts to the sns connect route and reads state from the url',
+    () async {
+      final fake = FakeHttpClient()
+        ..body = jsonEncode({
+          'connectUrl':
+              'https://www.instagram.com/oauth/authorize?client_id=1&state=sig.nature&scope=a%2Cb',
+        });
 
-    expect(await _repo(fake).begin(), 'https://api.instagram.test/x');
-    expect(fake.requests.single.url.path, '/instagram/connect');
+      final start = await _repo(fake).begin();
+
+      expect(
+        start.connectUrl,
+        'https://www.instagram.com/oauth/authorize?client_id=1&state=sig.nature&scope=a%2Cb',
+      );
+      expect(start.state, 'sig.nature');
+      final request = fake.requests.single;
+      expect(request.method, 'POST');
+      expect(request.url.path, '/sns/connections/instagram/connect');
+    },
+  );
+
+  test('begin fails when the connect url carries no state', () async {
+    final fake = FakeHttpClient()
+      ..body = jsonEncode({'connectUrl': 'https://www.instagram.com/oauth'});
+
+    await expectLater(_repo(fake).begin(), throwsA(isA<InstagramFailure>()));
   });
 
-  test('complete sends the code (the handle in a dev build)', () async {
+  test('complete sends the code and state to the sns connect route', () async {
     final fake = FakeHttpClient()
-      ..body = jsonEncode({'handle': 'haru_cup', 'followers': null});
+      ..body = jsonEncode({
+        'platform': 'INSTAGRAM',
+        'status': 'ACTIVE',
+        'handle': 'haru_cup',
+        'connectedAt': '2026-12-12T00:00:00.000Z',
+      });
 
-    final connection = await _repo(fake).complete('haru_cup');
+    final connection = await _repo(
+      fake,
+    ).complete(code: 'haru_cup', state: 'sig.nature');
 
     final request = fake.requests.single as dynamic;
-    expect(request.url.path, '/instagram/connect/complete');
-    expect(jsonDecode(request.body as String), {'code': 'haru_cup'});
+    expect(request.method, 'POST');
+    expect(request.url.path, '/sns/connections/instagram/connect/complete');
+    expect(jsonDecode(request.body as String), {
+      'code': 'haru_cup',
+      'state': 'sig.nature',
+    });
     expect(connection.handle, 'haru_cup');
     expect(connection.followers, isNull);
   });
@@ -104,7 +136,7 @@ void main() {
         },
       });
     await expectLater(
-      _repo(rejected).complete('taken'),
+      _repo(rejected).complete(code: 'taken', state: 's'),
       throwsA(
         isA<InstagramFailure>().having(
           (e) => e.message,
@@ -120,7 +152,7 @@ void main() {
         'error': {'code': 'INTERNAL', 'message': 'boom', 'details': null},
       });
     await expectLater(
-      _repo(broken).complete('x'),
+      _repo(broken).complete(code: 'x', state: 's'),
       throwsA(
         isA<InstagramFailure>().having((e) => e.message, 'message', isNull),
       ),

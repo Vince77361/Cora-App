@@ -8,9 +8,15 @@ import '../domain/instagram_repository.dart';
 /// 내보내지 않는다.
 class ApiInstagramRepository implements InstagramRepository {
   ApiInstagramRepository(api.ApiClient client)
-    : _instagram = api.InstagramApi(client);
+    : _instagram = api.InstagramApi(client),
+      _sns = api.SnsConnectionsApi(client);
 
   final api.InstagramApi _instagram;
+
+  /// 연결·해제는 플랫폼 공통 길(`/sns/connections/{platform}`)로 한다. 조회만 인스타그램 전용 길이 남는다.
+  final api.SnsConnectionsApi _sns;
+
+  static const _platform = 'instagram';
 
   @override
   Future<InstagramConnection?> fetch() async {
@@ -25,11 +31,14 @@ class ApiInstagramRepository implements InstagramRepository {
   }
 
   @override
-  Future<String> begin() async {
+  Future<InstagramConnectStart> begin() async {
     try {
-      final m = await _instagram.beginInstagramConnect();
+      final m = await _sns.beginSnsConnect(_platform);
       if (m == null) throw const InstagramFailure();
-      return m.connectUrl;
+      // 서버가 state를 승인 주소의 쿼리에 실어 보낸다. 별도 필드가 없어서 거기서 읽는다.
+      final state = Uri.tryParse(m.connectUrl)?.queryParameters['state'];
+      if (state == null || state.isEmpty) throw const InstagramFailure();
+      return InstagramConnectStart(connectUrl: m.connectUrl, state: state);
     } on InstagramFailure {
       rethrow;
     } catch (error) {
@@ -38,13 +47,17 @@ class ApiInstagramRepository implements InstagramRepository {
   }
 
   @override
-  Future<InstagramConnection> complete(String code) async {
+  Future<InstagramConnection> complete({
+    required String code,
+    required String state,
+  }) async {
     try {
-      final m = await _instagram.completeInstagramConnect(
-        api.CompleteInstagramConnectDto(code: code),
+      final m = await _sns.completeSnsConnect(
+        _platform,
+        api.CompleteSnsConnectDto(code: code, state: state),
       );
       if (m == null) throw const InstagramFailure();
-      return _fromModel(m);
+      return InstagramConnection(handle: m.handle);
     } on InstagramFailure {
       rethrow;
     } catch (error) {

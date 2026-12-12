@@ -23,7 +23,7 @@ class SnsConnectionsApi {
   /// Parameters:
   ///
   /// * [String] platform (required):
-  ///   `tiktok` 또는 `threads`. 그 밖은 404.
+  ///   `instagram`, `tiktok` 또는 `threads`. 그 밖은 404.
   Future<Response> beginSnsConnectWithHttpInfo(
     String platform, {
     Future<void>? abortTrigger,
@@ -58,7 +58,7 @@ class SnsConnectionsApi {
   /// Parameters:
   ///
   /// * [String] platform (required):
-  ///   `tiktok` 또는 `threads`. 그 밖은 404.
+  ///   `instagram`, `tiktok` 또는 `threads`. 그 밖은 404.
   Future<SnsConnectUrlModel?> beginSnsConnect(
     String platform, {
     Future<void>? abortTrigger,
@@ -90,7 +90,7 @@ class SnsConnectionsApi {
   /// Parameters:
   ///
   /// * [String] platform (required):
-  ///   `tiktok` 또는 `threads`. 그 밖은 404.
+  ///   `instagram`, `tiktok` 또는 `threads`. 그 밖은 404.
   ///
   /// * [CompleteSnsConnectDto] completeSnsConnectDto (required):
   Future<Response> completeSnsConnectWithHttpInfo(
@@ -128,7 +128,7 @@ class SnsConnectionsApi {
   /// Parameters:
   ///
   /// * [String] platform (required):
-  ///   `tiktok` 또는 `threads`. 그 밖은 404.
+  ///   `instagram`, `tiktok` 또는 `threads`. 그 밖은 404.
   ///
   /// * [CompleteSnsConnectDto] completeSnsConnectDto (required):
   Future<SnsConnectionModel?> completeSnsConnect(
@@ -164,7 +164,7 @@ class SnsConnectionsApi {
   /// Parameters:
   ///
   /// * [String] platform (required):
-  ///   `tiktok` 또는 `threads`. 그 밖은 404.
+  ///   `instagram`, `tiktok` 또는 `threads`. 그 밖은 404.
   Future<Response> disconnectSnsWithHttpInfo(
     String platform, {
     Future<void>? abortTrigger,
@@ -199,7 +199,7 @@ class SnsConnectionsApi {
   /// Parameters:
   ///
   /// * [String] platform (required):
-  ///   `tiktok` 또는 `threads`. 그 밖은 404.
+  ///   `instagram`, `tiktok` 또는 `threads`. 그 밖은 404.
   Future<void> disconnectSns(
     String platform, {
     Future<void>? abortTrigger,
@@ -213,7 +213,7 @@ class SnsConnectionsApi {
     }
   }
 
-  /// 내 틱톡·스레드 연결 목록(해제된 연결은 빠진다)
+  /// 내 인스타그램·틱톡·스레드 연결 목록(해제된 연결은 빠진다)
   ///
   /// Note: This method returns the HTTP [Response].
   Future<Response> listSnsConnectionsWithHttpInfo({
@@ -243,7 +243,7 @@ class SnsConnectionsApi {
     );
   }
 
-  /// 내 틱톡·스레드 연결 목록(해제된 연결은 빠진다)
+  /// 내 인스타그램·틱톡·스레드 연결 목록(해제된 연결은 빠진다)
   Future<List<SnsConnectionModel>?> listSnsConnections({
     Future<void>? abortTrigger,
   }) async {

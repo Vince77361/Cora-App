@@ -12,7 +12,7 @@ Method | HTTP request | Description
 [**beginSnsConnect**](SnsConnectionsApi.md#beginsnsconnect) | **POST** /sns/connections/{platform}/connect | 
 [**completeSnsConnect**](SnsConnectionsApi.md#completesnsconnect) | **POST** /sns/connections/{platform}/connect/complete | 
 [**disconnectSns**](SnsConnectionsApi.md#disconnectsns) | **DELETE** /sns/connections/{platform} | 
-[**listSnsConnections**](SnsConnectionsApi.md#listsnsconnections) | **GET** /sns/connections | 내 틱톡·스레드 연결 목록(해제된 연결은 빠진다)
+[**listSnsConnections**](SnsConnectionsApi.md#listsnsconnections) | **GET** /sns/connections | 내 인스타그램·틱톡·스레드 연결 목록(해제된 연결은 빠진다)
 
 
 # **beginSnsConnect**
@@ -31,7 +31,7 @@ import 'package:cora_api/api.dart';
 //defaultApiClient.getAuthentication<HttpBearerAuth>('bearer').setAccessToken(yourTokenGeneratorFunction);
 
 final api_instance = SnsConnectionsApi();
-final platform = platform_example; // String | `tiktok` 또는 `threads`. 그 밖은 404.
+final platform = platform_example; // String | `instagram`, `tiktok` 또는 `threads`. 그 밖은 404.
 
 try {
     final result = api_instance.beginSnsConnect(platform);
@@ -45,7 +45,7 @@ try {
 
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
- **platform** | **String**| `tiktok` 또는 `threads`. 그 밖은 404. | 
+ **platform** | **String**| `instagram`, `tiktok` 또는 `threads`. 그 밖은 404. | 
 
 ### Return type
 
@@ -78,7 +78,7 @@ import 'package:cora_api/api.dart';
 //defaultApiClient.getAuthentication<HttpBearerAuth>('bearer').setAccessToken(yourTokenGeneratorFunction);
 
 final api_instance = SnsConnectionsApi();
-final platform = platform_example; // String | `tiktok` 또는 `threads`. 그 밖은 404.
+final platform = platform_example; // String | `instagram`, `tiktok` 또는 `threads`. 그 밖은 404.
 final completeSnsConnectDto = CompleteSnsConnectDto(); // CompleteSnsConnectDto | 
 
 try {
@@ -93,7 +93,7 @@ try {
 
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
- **platform** | **String**| `tiktok` 또는 `threads`. 그 밖은 404. | 
+ **platform** | **String**| `instagram`, `tiktok` 또는 `threads`. 그 밖은 404. | 
  **completeSnsConnectDto** | [**CompleteSnsConnectDto**](CompleteSnsConnectDto.md)|  | 
 
 ### Return type
@@ -127,7 +127,7 @@ import 'package:cora_api/api.dart';
 //defaultApiClient.getAuthentication<HttpBearerAuth>('bearer').setAccessToken(yourTokenGeneratorFunction);
 
 final api_instance = SnsConnectionsApi();
-final platform = platform_example; // String | `tiktok` 또는 `threads`. 그 밖은 404.
+final platform = platform_example; // String | `instagram`, `tiktok` 또는 `threads`. 그 밖은 404.
 
 try {
     api_instance.disconnectSns(platform);
@@ -140,7 +140,7 @@ try {
 
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
- **platform** | **String**| `tiktok` 또는 `threads`. 그 밖은 404. | 
+ **platform** | **String**| `instagram`, `tiktok` 또는 `threads`. 그 밖은 404. | 
 
 ### Return type
 
@@ -160,7 +160,7 @@ void (empty response body)
 # **listSnsConnections**
 > List<SnsConnectionModel> listSnsConnections()
 
-내 틱톡·스레드 연결 목록(해제된 연결은 빠진다)
+내 인스타그램·틱톡·스레드 연결 목록(해제된 연결은 빠진다)
 
 ### Example
 ```dart

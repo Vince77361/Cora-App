@@ -37,7 +37,7 @@ void main() {
       // TODO
     });
 
-    // 내 틱톡·스레드 연결 목록(해제된 연결은 빠진다)
+    // 내 인스타그램·틱톡·스레드 연결 목록(해제된 연결은 빠진다)
     //
     //Future<List<SnsConnectionModel>> listSnsConnections() async
     test('test listSnsConnections', () async {

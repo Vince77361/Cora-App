@@ -114,9 +114,6 @@ Class | Method | HTTP request | Description
 *FeedApi* | [**listReels**](doc//FeedApi.md#listreels) | **GET** /feed/reels | 광고주의 릴스 피드(대표 게시물 10개씩). 광고주 계정만(크리에이터 403, 가게 없으면 404). 이 순환에서 본 것은 빼고, 다 봤으면 순환 번호를 올려 처음부터. 끝이면 nextCursor가 null. 틀린 커서는 400.
 *FeedApi* | [**recordReelView**](doc//FeedApi.md#recordreelview) | **POST** /feed/reels/views | 릴스 한 칸에 1초 이상 머문 것을 본 기록으로 남긴다(지금 순환 번호, 이미 있으면 무시). 지금 보이지 않는 게시물이면 404.
 *HealthApi* | [**getHealth**](doc//HealthApi.md#gethealth) | **GET** /health | 
-*InstagramApi* | [**beginInstagramConnect**](doc//InstagramApi.md#begininstagramconnect) | **POST** /instagram/connect | 
-*InstagramApi* | [**completeInstagramConnect**](doc//InstagramApi.md#completeinstagramconnect) | **POST** /instagram/connect/complete | 
-*InstagramApi* | [**disconnectInstagram**](doc//InstagramApi.md#disconnectinstagram) | **DELETE** /instagram/connection | 
 *InstagramApi* | [**getInstagramConnection**](doc//InstagramApi.md#getinstagramconnection) | **GET** /instagram/connection | 
 *InstagramApi* | [**importInstagramPosts**](doc//InstagramApi.md#importinstagramposts) | **POST** /instagram/posts/import | 고른 게시물의 파일을 서버로 복사하고 대표 게시물 초안을 돌려준다(저장은 PUT /creators/me/featured-posts)
 *InstagramApi* | [**listInstagramPosts**](doc//InstagramApi.md#listinstagramposts) | **GET** /instagram/posts | 연동한 인스타그램 계정의 게시물 목록(연동이 없으면 404)
@@ -167,7 +164,7 @@ Class | Method | HTTP request | Description
 *SnsConnectionsApi* | [**beginSnsConnect**](doc//SnsConnectionsApi.md#beginsnsconnect) | **POST** /sns/connections/{platform}/connect | 
 *SnsConnectionsApi* | [**completeSnsConnect**](doc//SnsConnectionsApi.md#completesnsconnect) | **POST** /sns/connections/{platform}/connect/complete | 
 *SnsConnectionsApi* | [**disconnectSns**](doc//SnsConnectionsApi.md#disconnectsns) | **DELETE** /sns/connections/{platform} | 
-*SnsConnectionsApi* | [**listSnsConnections**](doc//SnsConnectionsApi.md#listsnsconnections) | **GET** /sns/connections | 내 틱톡·스레드 연결 목록(해제된 연결은 빠진다)
+*SnsConnectionsApi* | [**listSnsConnections**](doc//SnsConnectionsApi.md#listsnsconnections) | **GET** /sns/connections | 내 인스타그램·틱톡·스레드 연결 목록(해제된 연결은 빠진다)
 *StoreInsightsApi* | [**getMyStoreTrialComparison**](doc//StoreInsightsApi.md#getmystoretrialcomparison) | **GET** /stores/me/trial-comparison | 체험단 재계약 전 비교(G3). 체험단 계약 정보가 없으면 404다.
 *StoreResultApi* | [**getStoreResult**](doc//StoreResultApi.md#getstoreresult) | **GET** /collaborations/{id}/result | 사장님의 7일 결과(G1). 끝난 협업의 지급·환불과 평소 조회수 대비 배수를 돌려준다.
 *StoresApi* | [**advanceMyStoreOnboarding**](doc//StoresApi.md#advancemystoreonboarding) | **POST** /stores/me/onboarding-step | 
@@ -240,7 +237,6 @@ Class | Method | HTTP request | Description
  - [CollaborationStoreModel](doc//CollaborationStoreModel.md)
  - [CollaborationTermsModel](doc//CollaborationTermsModel.md)
  - [CollaborationViewReportStatus](doc//CollaborationViewReportStatus.md)
- - [CompleteInstagramConnectDto](doc//CompleteInstagramConnectDto.md)
  - [CompleteSnsConnectDto](doc//CompleteSnsConnectDto.md)
  - [ConsentReason](doc//ConsentReason.md)
  - [ConsentVia](doc//ConsentVia.md)
@@ -294,7 +290,6 @@ Class | Method | HTTP request | Description
  - [ImportBlogPhotosDto](doc//ImportBlogPhotosDto.md)
  - [ImportInstagramPostsDto](doc//ImportInstagramPostsDto.md)
  - [IndustryCategory](doc//IndustryCategory.md)
- - [InstagramConnectUrlModel](doc//InstagramConnectUrlModel.md)
  - [InstagramConnectionModel](doc//InstagramConnectionModel.md)
  - [InstagramPostModel](doc//InstagramPostModel.md)
  - [KeepCounterpartKind](doc//KeepCounterpartKind.md)

@@ -123,8 +123,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     // 소셜 로그인을 마친 브라우저가 앱을 여는 링크(`cora://login-callback?code=…`)다. 코드 교환은
     // supabase_flutter가 링크를 직접 받아 하므로 라우터는 이 링크로 이동하지 않고 그 자리에서 끝낸다.
     // 없는 경로로 보면 `onException`이 첫 화면으로 되돌려 쌓인 화면이 사라진다.
+    // 인스타그램 승인을 마친 브라우저가 앱을 여는 링크(`cora://sns-callback?…`)도 같다. 값은 딥링크 구독이 따로 받아
+    // 연결 화면에 건넨다.
     onEnter: (context, current, next, router) =>
-        _isLoginCallback(next.uri) ? const Block.stop() : const Allow(),
+        _isLoginCallback(next.uri) || _isSnsCallback(next.uri)
+        ? const Block.stop()
+        : const Allow(),
     redirect: (context, state) => _redirect(
       ref,
       ref.read(authViewModelProvider),
@@ -874,3 +878,7 @@ Future<String?> _redirect(
 /// 앱이 받는 주소의 호스트가 `login-callback`이고 스킴이 `cora`다.
 bool _isLoginCallback(Uri uri) =>
     uri.scheme == 'cora' && uri.host == 'login-callback';
+
+/// 인스타그램 연결 콜백 링크인가(`cora://sns-callback`). 로그인 콜백처럼 라우터가 이동하지 않는다.
+bool _isSnsCallback(Uri uri) =>
+    uri.scheme == 'cora' && uri.host == 'sns-callback';

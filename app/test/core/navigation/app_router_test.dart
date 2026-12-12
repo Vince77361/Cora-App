@@ -631,6 +631,54 @@ void main() {
     },
   );
 
+  testWidgets('sns-callback link is blocked in place, not routed', (
+    tester,
+  ) async {
+    await pumpCoraApp(
+      tester,
+      auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
+      me: FakeMeRepository(role: UserRole.creator),
+      overrides: [_creatorWithProfile(), _publishedStores()],
+    );
+    String top() => routerOf(
+      tester,
+    ).routerDelegate.currentConfiguration.last.matchedLocation;
+    routerOf(tester).push(AppRoutes.settings);
+    await tester.pumpAndSettle();
+
+    // 인스타그램 승인을 마친 브라우저가 앱을 여는 링크. 값은 딥링크 구독이 따로 받으므로 라우터는 그 자리에 둔다.
+    for (final link in [
+      'cora://sns-callback?platform=instagram&code=abc&state=s.t',
+      'cora://sns-callback?platform=instagram&error=denied',
+    ]) {
+      routerOf(tester).go(link);
+      await tester.pumpAndSettle();
+
+      expect(top(), AppRoutes.settings, reason: link);
+      expect(find.byType(SettingsPage), findsOneWidget, reason: link);
+      expect(tester.takeException(), isNull, reason: link);
+    }
+  });
+
+  testWidgets(
+    'a cold start from cora://sns-callback lands on the start route',
+    (tester) async {
+      tester.platformDispatcher.defaultRouteNameTestValue =
+          'cora://sns-callback?platform=instagram&code=abc&state=s.t';
+      addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+
+      await pumpCoraApp(
+        tester,
+        auth: FakeAuthRepository(session: FakeAuthRepository.signedInSession),
+        me: FakeMeRepository(role: UserRole.creator),
+        overrides: [_creatorWithProfile(), _publishedStores()],
+      );
+
+      expect(currentPath(tester), AppRoutes.creator);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('sends a signed-in user away from /login/verify', (tester) async {
     await pumpCoraApp(
       tester,

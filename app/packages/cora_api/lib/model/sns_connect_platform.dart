@@ -11,6 +11,7 @@
 part of cora_api;
 
 enum SnsConnectPlatform {
+  INSTAGRAM._(r'INSTAGRAM'),
   TIKTOK._(r'TIKTOK'),
   THREADS._(r'THREADS'),
   ;
@@ -77,6 +78,8 @@ class SnsConnectPlatformTypeTransformer {
     }
     if (data != null) {
       switch (data) {
+        case r'INSTAGRAM':
+          return SnsConnectPlatform.INSTAGRAM;
         case r'TIKTOK':
           return SnsConnectPlatform.TIKTOK;
         case r'THREADS':
