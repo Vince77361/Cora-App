@@ -1,5 +1,4 @@
 import { instagramContract } from '../../../../test/support/port-contracts/instagram.contract';
-import { InstagramPersonalAccountError, InstagramPort } from './instagram.port';
 import { FakeInstagramAdapter } from './fake-instagram.adapter';
 
 // 손으로 쓴 fetcher: 부른 주소를 적어 두고 정한 응답을 돌려준다.
@@ -18,27 +17,10 @@ function fakeFetcher(
 }
 
 describe('FakeInstagramAdapter', () => {
-  it('begins connect with the fake deep link', async () => {
-    await expect(
-      (new FakeInstagramAdapter() as InstagramPort).beginConnect('c1'),
-    ).resolves.toEqual({
-      connectUrl: 'cora-dev://fake-instagram',
-    });
-  });
-
-  it('uses the typed handle as the connected instagram account', async () => {
-    const adapter: InstagramPort = new FakeInstagramAdapter();
-    const result = await adapter.completeConnect('c1', 'cora_creator');
-    expect(result.handle).toBe('cora_creator');
-    expect(result.followers).toBe(2100);
-    await expect(adapter.fetchFollowers(result.token)).resolves.toBe(2100);
-  });
-
-  it('rejects a personal account code', async () => {
-    const adapter: InstagramPort = new FakeInstagramAdapter();
-    await expect(
-      adapter.completeConnect('c1', 'personal_minji'),
-    ).rejects.toBeInstanceOf(InstagramPersonalAccountError);
+  it('reads the fixed sample followers', async () => {
+    await expect(new FakeInstagramAdapter().fetchFollowers()).resolves.toBe(
+      2100,
+    );
   });
 
   it('lists twelve sample posts', async () => {
@@ -110,13 +92,8 @@ describe('FakeInstagramAdapter port contract', () => {
   instagramContract(() =>
     Promise.resolve({
       port: new FakeInstagramAdapter(fakeFetcher().fetcher),
-      professionalAccount: () =>
-        Promise.resolve({
-          code: 'cora_creator',
-          handle: 'cora_creator',
-          followers: 2100,
-        }),
-      personalAccountCode: () => Promise.resolve('personal_minji'),
+      token: null,
+      followers: 2100,
     }),
   );
 });

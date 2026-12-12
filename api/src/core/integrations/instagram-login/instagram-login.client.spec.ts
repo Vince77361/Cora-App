@@ -3,6 +3,7 @@ import {
   FakeHttpFetch,
   type FakeHttpRequest,
 } from '../../../../test/support/fake-http-fetch';
+import { SafeGetError, type safeGet } from '../blog-feed/safe-get';
 import { ExternalServiceError } from '../http/external-service-error';
 import {
   SnsPersonalAccountError,
@@ -408,6 +409,336 @@ describe('InstagramLoginClient', () => {
       expect(error).toBeInstanceOf(ExternalServiceError);
       expect(error).toMatchObject({ kind: 'UNAVAILABLE' });
       expect(String(error)).not.toContain('EAAC-TOKEN-123');
+    });
+  });
+
+  describe('listMedia', () => {
+    const MEDIA_URL = `${GRAPH}/17841400000000000/media`;
+
+    it('asks for the fields and limit, sends the token in the header and maps media types', async () => {
+      const { http, client } = setup();
+      http.on('GET', MEDIA_URL, () =>
+        json({
+          data: [
+            {
+              id: '1',
+              media_type: 'IMAGE',
+              caption: 'photo',
+              media_url: 'https://scontent.cdninstagram.com/a.jpg?sig=1',
+              timestamp: '2026-12-01T00:00:00+0000',
+            },
+            {
+              id: '2',
+              media_type: 'VIDEO',
+              media_url: 'https://scontent.cdninstagram.com/b.mp4?sig=2',
+              thumbnail_url: 'https://scontent.cdninstagram.com/b.jpg?sig=3',
+            },
+          ],
+        }),
+      );
+
+      const items = await client.listMedia(
+        'TOKEN-XYZ',
+        '17841400000000000',
+        30,
+      );
+
+      expect(items).toEqual([
+        {
+          id: '1',
+          kind: 'PHOTO',
+          caption: 'photo',
+          mediaUrl: 'https://scontent.cdninstagram.com/a.jpg?sig=1',
+          thumbnailUrl: 'https://scontent.cdninstagram.com/a.jpg?sig=1',
+        },
+        {
+          id: '2',
+          kind: 'VIDEO',
+          caption: null,
+          mediaUrl: 'https://scontent.cdninstagram.com/b.mp4?sig=2',
+          thumbnailUrl: 'https://scontent.cdninstagram.com/b.jpg?sig=3',
+        },
+      ]);
+      const [req] = http.requests;
+      expect(req.headers.authorization).toBe('Bearer TOKEN-XYZ');
+      expect(req.url).not.toContain('TOKEN-XYZ');
+      const params = new URL(req.url).searchParams;
+      expect(params.get('limit')).toBe('30');
+      expect(params.get('fields')).toBe(
+        'id,media_type,caption,media_url,thumbnail_url,permalink,timestamp,children{media_type,media_url}',
+      );
+    });
+
+    it('uses the first child of a carousel and drops items without media_url or with an unknown type', async () => {
+      const { http, client } = setup();
+      http.on('GET', MEDIA_URL, () =>
+        json({
+          data: [
+            {
+              id: 'album-photo',
+              media_type: 'CAROUSEL_ALBUM',
+              media_url: 'https://scontent.cdninstagram.com/cover.jpg',
+              children: {
+                data: [
+                  {
+                    media_type: 'IMAGE',
+                    media_url: 'https://scontent.cdninstagram.com/c1.jpg',
+                  },
+                  {
+                    media_type: 'VIDEO',
+                    media_url: 'https://scontent.cdninstagram.com/c2.mp4',
+                  },
+                ],
+              },
+            },
+            {
+              id: 'album-video',
+              media_type: 'CAROUSEL_ALBUM',
+              thumbnail_url: 'https://scontent.cdninstagram.com/t.jpg',
+              children: {
+                data: [
+                  {
+                    media_type: 'VIDEO',
+                    media_url: 'https://scontent.cdninstagram.com/v1.mp4',
+                  },
+                ],
+              },
+            },
+            { id: 'album-empty', media_type: 'CAROUSEL_ALBUM' },
+            {
+              id: 'copyrighted',
+              media_type: 'VIDEO',
+              thumbnail_url: 'https://x',
+            },
+            { id: 'unknown', media_type: 'STORY', media_url: 'https://x' },
+            { media_type: 'IMAGE', media_url: 'https://x' },
+            'garbage',
+          ],
+        }),
+      );
+
+      const items = await client.listMedia('T', '17841400000000000', 30);
+
+      expect(
+        items.map((i) => [i.id, i.kind, i.mediaUrl, i.thumbnailUrl]),
+      ).toEqual([
+        [
+          'album-photo',
+          'PHOTO',
+          'https://scontent.cdninstagram.com/c1.jpg',
+          'https://scontent.cdninstagram.com/c1.jpg',
+        ],
+        [
+          'album-video',
+          'VIDEO',
+          'https://scontent.cdninstagram.com/v1.mp4',
+          'https://scontent.cdninstagram.com/t.jpg',
+        ],
+      ]);
+    });
+
+    it('drops a video without a thumbnail and returns at most limit items', async () => {
+      const { http, client } = setup();
+      http.on('GET', MEDIA_URL, () =>
+        json({
+          data: [
+            { id: 'v', media_type: 'VIDEO', media_url: 'https://x/v.mp4' },
+            { id: 'a', media_type: 'IMAGE', media_url: 'https://x/a.jpg' },
+            { id: 'b', media_type: 'IMAGE', media_url: 'https://x/b.jpg' },
+          ],
+        }),
+      );
+      const items = await client.listMedia('T', '17841400000000000', 1);
+      expect(items.map((i) => i.id)).toEqual(['a']);
+    });
+
+    it('returns an empty list for an empty data and rejects a body without data as INVALID_RESPONSE', async () => {
+      const { http, client } = setup();
+      http.on('GET', MEDIA_URL, () => json({ data: [] }));
+      await expect(
+        client.listMedia('T', '17841400000000000', 5),
+      ).resolves.toEqual([]);
+
+      const other = setup();
+      other.http.on('GET', MEDIA_URL, () => json({ nope: true }));
+      await expect(
+        other.client.listMedia('T', '17841400000000000', 5),
+      ).rejects.toMatchObject({ kind: 'INVALID_RESPONSE' });
+    });
+  });
+
+  describe('getMedia', () => {
+    it('reads one media with the same mapping and returns null for an unusable one', async () => {
+      const { http, client } = setup();
+      http
+        .on('GET', `${GRAPH}/77`, () =>
+          json({
+            id: '77',
+            media_type: 'VIDEO',
+            media_url: 'https://scontent.cdninstagram.com/v.mp4',
+            thumbnail_url: 'https://scontent.cdninstagram.com/v.jpg',
+          }),
+        )
+        .on('GET', `${GRAPH}/88`, () =>
+          json({ id: '88', media_type: 'VIDEO' }),
+        );
+
+      await expect(client.getMedia('TOKEN-XYZ', '77')).resolves.toMatchObject({
+        id: '77',
+        kind: 'VIDEO',
+        mediaUrl: 'https://scontent.cdninstagram.com/v.mp4',
+        thumbnailUrl: 'https://scontent.cdninstagram.com/v.jpg',
+      });
+      await expect(client.getMedia('TOKEN-XYZ', '88')).resolves.toBeNull();
+      expect(http.requests[0].headers.authorization).toBe('Bearer TOKEN-XYZ');
+      expect(http.requests[0].url).not.toContain('TOKEN-XYZ');
+    });
+  });
+
+  describe('download', () => {
+    const OK_URL =
+      'https://scontent-ssn1-1.cdninstagram.com/v/a.jpg?sig=SECRETSIG';
+
+    function setupDownload(
+      reply: Awaited<ReturnType<typeof safeGet>> | SafeGetError = {
+        status: 200,
+        contentType: 'image/jpeg',
+        body: Buffer.from('jpeg-bytes'),
+      },
+    ) {
+      const calls: { url: URL; opts: Parameters<typeof safeGet>[1] }[] = [];
+      const safeGetFn: typeof safeGet = (url, opts) => {
+        calls.push({ url, opts });
+        return reply instanceof SafeGetError
+          ? Promise.reject(reply)
+          : Promise.resolve(reply);
+      };
+      const client = new InstagramLoginClient({
+        http: new FakeHttpFetch().fetch,
+        clock: new FakeClock(NOW),
+        config: CONFIG,
+        safeGetFn,
+      });
+      return { client, calls };
+    }
+
+    it('downloads https urls under cdninstagram.com and fbcdn.net with a 100MB cap and no redirects', async () => {
+      for (const host of [
+        'scontent-ssn1-1.cdninstagram.com',
+        'scontent.xx.fbcdn.net',
+      ]) {
+        const { client, calls } = setupDownload();
+        const result = await client.download(`https://${host}/v/a.jpg?sig=1`);
+        expect(result.contentType).toBe('image/jpeg');
+        expect(result.bytes.toString()).toBe('jpeg-bytes');
+        expect(calls).toHaveLength(1);
+        expect(calls[0].url.hostname).toBe(host);
+        expect(calls[0].opts.allowedHosts).toEqual(new Set([host]));
+        expect(calls[0].opts.maxBytes).toBe(100 * 1024 * 1024);
+      }
+    });
+
+    it('rejects other hosts, plain http and look-alike names without making a request', async () => {
+      for (const bad of [
+        'http://scontent.cdninstagram.com/a.jpg',
+        'https://cdninstagram.com/a.jpg',
+        'https://evilcdninstagram.com/a.jpg',
+        'https://scontent.cdninstagram.com.evil.example/a.jpg',
+        'https://scontent.fbcdn.net.evil.example/a.jpg',
+        'https://169.254.169.254/latest/meta-data',
+        'https://example.com/a.jpg',
+        'https://user:pw@scontent.cdninstagram.com/a.jpg',
+        'not a url',
+      ]) {
+        const { client, calls } = setupDownload();
+        const error = await client.download(bad).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(ExternalServiceError);
+        expect(error).toMatchObject({ kind: 'INVALID_RESPONSE' });
+        expect(calls).toHaveLength(0);
+      }
+    });
+
+    it('rejects a redirect, an oversize body and a network failure without the url in the message', async () => {
+      const cases: [SafeGetError, string][] = [
+        [new SafeGetError('redirect'), 'INVALID_RESPONSE'],
+        [new SafeGetError('too_large'), 'INVALID_RESPONSE'],
+        [new SafeGetError('not_public_ip'), 'INVALID_RESPONSE'],
+        [new SafeGetError('timeout'), 'TIMEOUT'],
+        [new SafeGetError('network'), 'UNAVAILABLE'],
+      ];
+      for (const [failure, kind] of cases) {
+        const { client } = setupDownload(failure);
+        const error = await client.download(OK_URL).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(ExternalServiceError);
+        expect(error).toMatchObject({ kind });
+        expect(String(error)).not.toContain('SECRETSIG');
+        expect(String(error)).not.toContain('cdninstagram');
+      }
+    });
+
+    it('rejects a 3xx or error status and maps 4xx to REJECTED and 5xx to UNAVAILABLE', async () => {
+      const body = Buffer.from('x');
+      for (const [status, kind] of [
+        [302, 'INVALID_RESPONSE'],
+        [403, 'REJECTED'],
+        [404, 'REJECTED'],
+        [503, 'UNAVAILABLE'],
+      ] as const) {
+        const { client } = setupDownload({
+          status,
+          contentType: 'image/jpeg',
+          body,
+        });
+        await expect(client.download(OK_URL)).rejects.toMatchObject({
+          kind,
+          status,
+        });
+      }
+    });
+
+    it('accepts jpeg, png, heic and mp4 and rejects any other or missing content type', async () => {
+      for (const type of [
+        'image/jpeg',
+        'image/png',
+        'image/heic',
+        'video/mp4',
+      ]) {
+        const { client } = setupDownload({
+          status: 200,
+          contentType: `${type.toUpperCase()}; charset=binary`,
+          body: Buffer.from('x'),
+        });
+        await expect(client.download(OK_URL)).resolves.toMatchObject({
+          contentType: type,
+        });
+      }
+      for (const type of [
+        'text/html',
+        'application/json',
+        'image/svg+xml',
+        'image/webp',
+        null,
+      ]) {
+        const { client } = setupDownload({
+          status: 200,
+          contentType: type,
+          body: Buffer.from('x'),
+        });
+        await expect(client.download(OK_URL)).rejects.toMatchObject({
+          kind: 'INVALID_RESPONSE',
+        });
+      }
+    });
+
+    it('rejects an empty body', async () => {
+      const { client } = setupDownload({
+        status: 200,
+        contentType: 'image/jpeg',
+        body: Buffer.alloc(0),
+      });
+      await expect(client.download(OK_URL)).rejects.toMatchObject({
+        kind: 'INVALID_RESPONSE',
+      });
     });
   });
 });

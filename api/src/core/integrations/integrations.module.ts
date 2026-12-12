@@ -49,6 +49,7 @@ import {
   InstagramConnectAdapter,
   InstagramLoginClient,
   InstagramMetricsAdapter,
+  InstagramPortfolioAdapter,
   instagramRedirectUri,
   type InstagramLoginConfig,
 } from './instagram-login';
@@ -214,13 +215,26 @@ function instagramLoginConfig(config: ConfigService): InstagramLoginConfig {
     },
     {
       provide: InstagramPort,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService): InstagramPort => {
+      inject: [ConfigService, Clock, HTTP_FETCH],
+      useFactory: (
+        config: ConfigService,
+        clock: Clock,
+        http: HttpFetch,
+      ): InstagramPort => {
         const adapter = config.get<string>('INSTAGRAM_ADAPTER');
         if (adapter === 'fake') return new FakeInstagramAdapter();
+        // 포트폴리오·팔로워 읽기. 연결 어댑터와 같은 앱 키를 쓰고, 키가 비면 시작을 거부한다.
+        if (adapter === 'real') {
+          const client = new InstagramLoginClient({
+            http,
+            clock,
+            config: instagramLoginConfig(config),
+          });
+          return new InstagramPortfolioAdapter({ client });
+        }
         throw new AppError(
           'INTERNAL',
-          '실제 인스타그램 연동은 아직 구현되지 않았어요.',
+          'INSTAGRAM_ADAPTER는 fake 또는 real이어야 해요.',
         );
       },
     },

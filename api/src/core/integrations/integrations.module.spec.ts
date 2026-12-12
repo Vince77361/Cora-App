@@ -18,6 +18,7 @@ import { FakeViewCountAdapter } from './view-count/fake-view-count.adapter';
 import { ViewCountPort } from './view-count/view-count.port';
 import { FakeInstagramAdapter } from './instagram/fake-instagram.adapter';
 import { InstagramPort } from './instagram/instagram.port';
+import { InstagramPortfolioAdapter } from './instagram-login';
 import { FakeOperatorAlertAdapter } from './operator-alert/fake-operator-alert.adapter';
 import { OperatorAlertPort } from './operator-alert/operator-alert.port';
 import { OPERATOR_ALERT_SENDER } from './operator-alert/operator-alert-sender';
@@ -188,16 +189,14 @@ describe('IntegrationsModule', () => {
     expect(moduleRef.get(ViewCountPort)).toBeInstanceOf(LegacyViewCountAdapter);
   });
 
-  it.each([
-    'PAYMENT_ADAPTER',
-    'PAYOUT_ADAPTER',
-    'INSTAGRAM_ADAPTER',
-    'OPERATOR_ALERT_ADAPTER',
-  ])('fails module compilation with INTERNAL when %s is real', async (key) => {
-    await expect(build({ [key]: 'real' })).rejects.toMatchObject({
-      code: 'INTERNAL',
-    } satisfies Partial<AppError>);
-  });
+  it.each(['PAYMENT_ADAPTER', 'PAYOUT_ADAPTER', 'OPERATOR_ALERT_ADAPTER'])(
+    'fails module compilation with INTERNAL when %s is real',
+    async (key) => {
+      await expect(build({ [key]: 'real' })).rejects.toMatchObject({
+        code: 'INTERNAL',
+      } satisfies Partial<AppError>);
+    },
+  );
 
   it('sends operator alerts by mail through the job queue when OPERATOR_ALERT_ADAPTER is real and the settings are set', async () => {
     const moduleRef = await build({
@@ -326,7 +325,27 @@ describe('IntegrationsModule', () => {
   });
 
   // 키가 비면 조용히 가짜로 돌거나 호출할 때 터지지 않고 시작을 거부한다(개발에서도). 오류에는 키 이름만 있고 값은 없다.
-  it.each(['PLATFORM_METRICS_ADAPTER', 'SNS_CONNECT_ADAPTER'])(
+  it('INSTAGRAM_ADAPTER=real builds the portfolio adapter with the instagram login keys', async () => {
+    const moduleRef = await build({
+      INSTAGRAM_ADAPTER: 'real',
+      ...INSTAGRAM_KEYS,
+    });
+    expect(moduleRef.get(InstagramPort)).toBeInstanceOf(
+      InstagramPortfolioAdapter,
+    );
+  });
+
+  it('fails module compilation with INTERNAL when INSTAGRAM_ADAPTER is neither fake nor real', async () => {
+    await expect(build({ INSTAGRAM_ADAPTER: 'mock' })).rejects.toMatchObject({
+      code: 'INTERNAL',
+    } satisfies Partial<AppError>);
+  });
+
+  it.each([
+    'PLATFORM_METRICS_ADAPTER',
+    'SNS_CONNECT_ADAPTER',
+    'INSTAGRAM_ADAPTER',
+  ])(
     'fails module compilation with INTERNAL when %s is real and an instagram key is empty',
     async (key) => {
       for (const missing of Object.keys(INSTAGRAM_KEYS)) {

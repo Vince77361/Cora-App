@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import {
   InstagramMediaPart,
-  InstagramPersonalAccountError,
   InstagramPort,
   InstagramPost,
 } from './instagram.port';
@@ -14,8 +13,6 @@ const FAKE_VIDEO_BYTES = 8 * 1024 * 1024;
 // 영상 본체로 돌려줄 견본 mp4(api/seed/instagram). src와 빌드 결과(dist) 모두 api/ 아래 같은 깊이라 같은 상대 경로로 닿는다.
 const SAMPLE_VIDEO_DIR = resolve(__dirname, '../../../../seed/instagram');
 const SAMPLE_VIDEO_COUNT = 3;
-// 이 접두어로 시작하는 코드는 개인 계정을 흉내 낸다(연동 화면의 안내를 개발에서 시험하려고).
-const PERSONAL_CODE_PREFIX = 'personal';
 
 // 견본 게시물 12개: 짝수는 30초·8MB 영상, 홀수는 사진. 그림은 공개 견본 사진 주소다(개인정보 없음).
 const FAKE_POSTS: InstagramPost[] = Array.from(
@@ -34,29 +31,11 @@ const FAKE_POSTS: InstagramPost[] = Array.from(
   },
 );
 
-// 가짜 인스타그램 연결: 사용자가 입력한 코드가 그대로 계정 아이디가 된다.
+// 가짜 인스타그램: 견본 게시물 12개와 고정 팔로워 수를 돌려준다(연결은 가짜 SNS 연결 어댑터가 맡는다).
 export class FakeInstagramAdapter extends InstagramPort {
   // 시험은 손으로 쓴 fetcher를 넣어 네트워크 없이 돌린다.
   constructor(private readonly fetcher: typeof fetch = fetch) {
     super();
-  }
-
-  beginConnect(): Promise<{ connectUrl: string }> {
-    return Promise.resolve({ connectUrl: 'cora-dev://fake-instagram' });
-  }
-
-  completeConnect(
-    // 가짜는 크리에이터를 구분하지 않아 첫 인자를 받지 않는다.
-    ...[, code]: [creatorId: string, code: string]
-  ): Promise<{ handle: string; followers: number; token: string }> {
-    if (code.startsWith(PERSONAL_CODE_PREFIX)) {
-      return Promise.reject(new InstagramPersonalAccountError());
-    }
-    return Promise.resolve({
-      handle: code,
-      followers: FAKE_FOLLOWERS,
-      token: `fake-instagram-token-${code}`,
-    });
   }
 
   fetchFollowers(): Promise<number> {

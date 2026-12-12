@@ -1,4 +1,5 @@
 import { Clock } from '../../common/clock';
+import { safeGet, SafeGetError } from '../blog-feed/safe-get';
 import { ExternalServiceError } from '../http/external-service-error';
 import { forService, type HttpFetch } from '../http/http-fetch';
 import { readJson } from '../http/read-json';
@@ -31,6 +32,23 @@ const INSIGHT_METRICS = [
   'saved',
   'shares',
 ] as const;
+// 포트폴리오 가져오기 목록이 읽는 필드. 앨범은 children에서 첫 장을 고른다.
+const PORTFOLIO_MEDIA_FIELDS =
+  'id,media_type,caption,media_url,thumbnail_url,permalink,timestamp,children{media_type,media_url}';
+const SINGLE_MEDIA_FIELDS =
+  'id,media_type,caption,media_url,thumbnail_url,children{media_type,media_url}';
+// 파일은 인스타그램 CDN에서만 받는다. 점으로 시작해 `cdninstagram.com` 자체나 `evilcdninstagram.com`을 거른다.
+const MEDIA_HOST_SUFFIXES = ['.cdninstagram.com', '.fbcdn.net'];
+// 공통 모델 16장: 영상은 100MB까지만 가져온다. 이를 넘는 응답은 읽는 도중 끊는다.
+export const INSTAGRAM_MEDIA_MAX_BYTES = 100 * 1024 * 1024;
+const MEDIA_TIMEOUT_MS = 60_000;
+// 가져올 수 있는 파일 형식. 서비스가 받는 사진(jpeg·png·heic)과 영상(mp4)이다.
+const MEDIA_CONTENT_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/heic',
+  'video/mp4',
+];
 // 프로페셔널 계정만 연결할 수 있다.
 const PROFESSIONAL_ACCOUNT_TYPES = ['business', 'media_creator'];
 
@@ -43,6 +61,17 @@ export interface InstagramLoginConfig {
 export type InstagramInsights = Partial<
   Record<(typeof INSIGHT_METRICS)[number], number>
 >;
+
+// 포트폴리오 가져오기가 쓰는 게시물 한 개. 앨범은 첫 장만 담는다.
+export interface InstagramMediaItem {
+  id: string;
+  kind: 'PHOTO' | 'VIDEO';
+  caption: string | null;
+  // 사진·영상 파일 주소(서명이 든 CDN 주소라 로그·오류에 싣지 않는다).
+  mediaUrl: string;
+  // 격자에 보일 그림. 사진은 파일 자체, 영상은 첫 화면 그림이다.
+  thumbnailUrl: string;
+}
 
 type Json = Record<string, unknown>;
 
@@ -69,6 +98,56 @@ function nonEmptyString(value: unknown): string | null {
 function idString(value: unknown): string | null {
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
   return nonEmptyString(value);
+}
+
+// 목록 항목 하나를 가져오기용 게시물로 바꾼다. 쓸 수 없으면 null이다:
+// media_url이 없는 것(저작권 음원 영상 등), 사진·영상이 아닌 것, 첫 화면 그림이 없는 영상.
+function toMediaItem(raw: unknown): InstagramMediaItem | null {
+  if (!isRecord(raw)) return null;
+  const id = idString(raw.id);
+  if (id === null) return null;
+  let source: Json = raw;
+  if (raw.media_type === 'CAROUSEL_ALBUM') {
+    const children = isRecord(raw.children) ? raw.children.data : undefined;
+    const first: unknown = Array.isArray(children) ? children[0] : undefined;
+    if (!isRecord(first)) return null;
+    source = first;
+  }
+  const mediaUrl = nonEmptyString(source.media_url);
+  if (mediaUrl === null) return null;
+  const caption = nonEmptyString(raw.caption);
+  if (source.media_type === 'IMAGE') {
+    return { id, kind: 'PHOTO', caption, mediaUrl, thumbnailUrl: mediaUrl };
+  }
+  if (source.media_type === 'VIDEO') {
+    // 앨범 자식 영상은 자식의 그림이 목록에 없을 수 있어 게시물 쪽 그림을 쓴다.
+    const thumbnailUrl = nonEmptyString(
+      source.thumbnail_url ?? raw.thumbnail_url,
+    );
+    if (thumbnailUrl === null) return null;
+    return { id, kind: 'VIDEO', caption, mediaUrl, thumbnailUrl };
+  }
+  return null;
+}
+
+// https, 기본 포트, 사용자 정보 없음, 그리고 허용 접미사 호스트일 때만 받는다.
+function parseMediaUrl(value: string): URL | null {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (
+    url.protocol !== 'https:' ||
+    url.port !== '' ||
+    url.username !== '' ||
+    url.password !== '' ||
+    !MEDIA_HOST_SUFFIXES.some((suffix) => url.hostname.endsWith(suffix))
+  ) {
+    return null;
+  }
+  return url;
 }
 
 function withQuery(base: string, params: Record<string, string>): string {
@@ -114,14 +193,19 @@ export class InstagramLoginClient {
   private readonly clock: Clock;
   private readonly config: InstagramLoginConfig;
 
+  private readonly safeGetFn: typeof safeGet;
+
+  // safeGetFn은 파일 내려받기에만 쓰고, 시험은 네트워크 없이 손으로 쓴 함수를 넣는다.
   constructor(deps: {
     http: HttpFetch;
     clock: Clock;
     config: InstagramLoginConfig;
+    safeGetFn?: typeof safeGet;
   }) {
     this.http = forService(SERVICE, deps.http);
     this.clock = deps.clock;
     this.config = deps.config;
+    this.safeGetFn = deps.safeGetFn ?? safeGet;
   }
 
   // 모바일에서는 이미 로그인된 다른 계정이 자동으로 쓰이지 않게 force_reauth를 켠다.
@@ -243,6 +327,76 @@ export class InstagramLoginClient {
     return null;
   }
 
+  // 포트폴리오 가져오기용 최근 게시물. 한 쪽만 읽고 limit개까지만 돌려준다(쪽을 넘기지 않는다).
+  async listMedia(
+    accessToken: string,
+    userId: string,
+    limit: number,
+  ): Promise<InstagramMediaItem[]> {
+    const body = await this.graph(
+      withQuery(`${GRAPH_URL}/${encodeURIComponent(userId)}/media`, {
+        fields: PORTFOLIO_MEDIA_FIELDS,
+        limit: String(limit),
+      }),
+      accessToken,
+    );
+    if (!Array.isArray(body.data)) throw invalidResponse();
+    const items: InstagramMediaItem[] = [];
+    for (const raw of body.data as unknown[]) {
+      const item = toMediaItem(raw);
+      if (item !== null) items.push(item);
+    }
+    return items.slice(0, limit);
+  }
+
+  // 게시물 하나의 파일 주소. 서명된 CDN 주소는 오래 쓰지 못해서 내려받기 직전에 새로 읽는다. 쓸 수 없으면 null이다.
+  async getMedia(
+    accessToken: string,
+    mediaId: string,
+  ): Promise<InstagramMediaItem | null> {
+    const body = await this.graph(
+      withQuery(`${GRAPH_URL}/${encodeURIComponent(mediaId)}`, {
+        fields: SINGLE_MEDIA_FIELDS,
+      }),
+      accessToken,
+    );
+    return toMediaItem(body);
+  }
+
+  // 인스타그램 CDN에서 파일을 받는다. 호스트 허용 목록·https·리다이렉트 거부·크기 상한·공용 IP 검사는 safeGet이 한다.
+  // 토큰은 보내지 않는다(서명이 주소에 들어 있다). 오류에는 주소를 싣지 않는다(서명 쿼리가 든다).
+  async download(url: string): Promise<{ bytes: Buffer; contentType: string }> {
+    const target = parseMediaUrl(url);
+    if (target === null) throw invalidResponse();
+    let res;
+    try {
+      res = await this.safeGetFn(target, {
+        // 위에서 접미사로 통과시킨 이 호스트 하나만 허용한다(safeGet은 정확히 같은 이름만 비교한다).
+        allowedHosts: new Set([target.hostname]),
+        maxBytes: INSTAGRAM_MEDIA_MAX_BYTES,
+        timeoutMs: MEDIA_TIMEOUT_MS,
+        accept: 'image/*,video/mp4',
+      });
+    } catch (error) {
+      throw mediaFetchError(error);
+    }
+    if (res.status < 200 || res.status >= 300) {
+      throw new ExternalServiceError(
+        SERVICE,
+        mediaStatusKind(res.status),
+        res.status,
+      );
+    }
+    const contentType = (res.contentType ?? '')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
+    if (!MEDIA_CONTENT_TYPES.includes(contentType) || res.body.length === 0) {
+      throw invalidResponse();
+    }
+    return { bytes: res.body, contentType };
+  }
+
   // 없는 지표는 결과에 넣지 않는다(플랫폼은 없는 데이터를 0이 아니라 빈 값으로 준다).
   async insights(
     accessToken: string,
@@ -325,6 +479,29 @@ export class InstagramLoginClient {
     if (!res.ok) throw await portErrorOf(res);
     return readJson(SERVICE, res, isRecord);
   }
+}
+
+function mediaStatusKind(
+  status: number,
+): 'REJECTED' | 'UNAVAILABLE' | 'INVALID_RESPONSE' {
+  if (status >= 400 && status < 500) return 'REJECTED';
+  if (status >= 500) return 'UNAVAILABLE';
+  return 'INVALID_RESPONSE';
+}
+
+// safeGet의 실패를 서비스 오류로 바꾼다. 원인(주소가 든 메시지)은 붙이지 않는다.
+function mediaFetchError(error: unknown): ExternalServiceError {
+  if (error instanceof SafeGetError) {
+    if (error.kind === 'timeout') {
+      return new ExternalServiceError(SERVICE, 'TIMEOUT');
+    }
+    if (error.kind === 'network') {
+      return new ExternalServiceError(SERVICE, 'UNAVAILABLE');
+    }
+    // 허용 밖 호스트·내부망 주소·리다이렉트·한도 초과는 우리가 받으면 안 되는 응답이다.
+    return invalidResponse();
+  }
+  return new ExternalServiceError(SERVICE, 'UNAVAILABLE');
 }
 
 async function portErrorOf(res: Response): Promise<Error> {

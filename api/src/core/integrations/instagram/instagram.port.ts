@@ -1,11 +1,3 @@
-// 프로페셔널 계정이 아니라서 연동할 수 없을 때 어댑터가 던진다. 서비스가 사용자에게 보일 안내 문장과 409로 바꾼다.
-export class InstagramPersonalAccountError extends Error {
-  constructor() {
-    super('personal instagram account');
-    this.name = 'InstagramPersonalAccountError';
-  }
-}
-
 // 인스타그램 게시물 한 개. 여러 장짜리 게시물은 첫 장만 담는다(공통 모델 16장).
 export interface InstagramPost {
   id: string;
@@ -22,17 +14,9 @@ export interface InstagramPost {
 // 가져올 파일의 어느 쪽인가: 사진·영상 본체(MEDIA), 또는 영상의 첫 화면 그림(THUMBNAIL). 영상 게시물은 둘 다 받는다.
 export type InstagramMediaPart = 'MEDIA' | 'THUMBNAIL';
 
-// 크리에이터의 인스타그램 계정 연결 포트. 구현체는 INSTAGRAM_ADAPTER 값으로 고른다.
-// token은 연결할 때 받은 값이다. 키가 없는 개발 환경에서는 저장하지 않아 null일 수 있다.
+// 연동한 크리에이터의 인스타그램 팔로워·게시물·파일 읽기 포트. 구현체는 INSTAGRAM_ADAPTER 값으로 고른다.
+// 연결과 해제는 SnsConnectPort가 맡는다(3단계). token은 서비스가 연결에서 열어 넘겨 주고, 없으면 null이다.
 export abstract class InstagramPort {
-  abstract beginConnect(creatorId: string): Promise<{ connectUrl: string }>;
-
-  // 개인 계정이면 InstagramPersonalAccountError를 던진다.
-  abstract completeConnect(
-    creatorId: string,
-    code: string,
-  ): Promise<{ handle: string; followers: number; token: string }>;
-
   abstract fetchFollowers(token: string): Promise<number>;
 
   abstract listPosts(token: string | null): Promise<InstagramPost[]>;

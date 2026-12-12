@@ -149,12 +149,6 @@ class ScriptedInstagram extends InstagramPort {
   // 영상 본체(MEDIA)가 돌려주는 형식.
   videoType = 'video/mp4';
 
-  beginConnect(): Promise<{ connectUrl: string }> {
-    return Promise.resolve({ connectUrl: 'cora-dev://scripted' });
-  }
-  completeConnect(...[, code]: [creatorId: string, code: string]) {
-    return Promise.resolve({ handle: code, followers: 1, token: 'tok' });
-  }
   // 토큰별로 정해 둔 팔로워 수. 값이 Error면 그 토큰의 계정은 가져오기에 실패한다.
   followersByToken = new Map<string, number | Error>();
   fetchFollowers(token: string): Promise<number> {
