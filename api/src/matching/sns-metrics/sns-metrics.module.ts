@@ -14,6 +14,7 @@ import { SnsConnectionsReader } from './sns-connections.reader';
 import { SnsConnectionsRepository } from './sns-connections.repository';
 import { SnsConnectionsService } from './sns-connections.service';
 import { SnsMetricsService } from './sns-metrics.service';
+import { SnsOauthReturnController } from './sns-oauth-return.controller';
 import { SNS_SECRET_BOX } from './sns-secret-box';
 
 export { SNS_SECRET_BOX };
@@ -36,7 +37,11 @@ export const snsSecretBoxProvider = {
 // PrismaService는 전역 PrismaModule이 제공하므로 따로 import하지 않는다.
 @Module({
   imports: [IntegrationsModule, UsersModule, CollaborationsModule, JobsModule],
-  controllers: [SnsConnectionsController, SnsCallbacksController],
+  controllers: [
+    SnsConnectionsController,
+    SnsCallbacksController,
+    SnsOauthReturnController,
+  ],
   providers: [
     SnsMetricsService,
     SnsConnectionsService,
