@@ -19,8 +19,22 @@ class SnsCallbackInbox extends Notifier<SnsCallback?> {
   DateTime? _deliveredAt;
   SnsCallback? _lastTaken;
 
+  /// 사용자가 바뀌면(로그아웃·다른 계정 로그인) 맡아 둔 것을 버린다. 앞 사용자의 승인 링크를 다음 사용자가 complete하면
+  /// 서버가 state로 거절해 엉뚱한 실패 문구가 뜬다. 중복 판정에 쓰는 값도 그 사용자 것이라 함께 비운다.
   @override
-  SnsCallback? build() => null;
+  SnsCallback? build() {
+    ref.watch(currentUserIdProvider);
+    _deliveredAt = null;
+    _lastTaken = null;
+    return null;
+  }
+
+  /// 맡아 둔 결과를 버린다. 새 연결 시도가 시작되면 부른다: 이전 시도의 링크가 남아 새 시도에서 complete되지 않게.
+  /// 방금 처리한 승인 결과([_lastTaken])는 남긴다. 같은 링크가 뒤늦게 다시 와도 계속 버려야 한다.
+  void clear() {
+    _deliveredAt = null;
+    state = null;
+  }
 
   /// 받은 결과를 맡긴다. 방금 처리한 것과 같은 승인 결과가 또 오면 버린다. 첫 링크와 링크 스트림이 같은 링크를 두 번
   /// 줄 수 있는데, `code`는 한 번만 쓸 수 있어서 두 번째 처리는 반드시 실패하기 때문이다.

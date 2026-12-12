@@ -79,6 +79,17 @@ class _FakeTimer implements Timer {
   int get tick => 0;
 }
 
+/// 비운 횟수를 세는 우편함.
+class _SpyInbox extends SnsCallbackInbox {
+  int clears = 0;
+
+  @override
+  void clear() {
+    clears++;
+    super.clear();
+  }
+}
+
 class _FixedClock implements Clock {
   DateTime current = DateTime.utc(2026, 12, 12, 9);
 
@@ -91,6 +102,7 @@ class _Harness {
     : repo = repo ?? FakeInstagramRepository() {
     container = ProviderContainer(
       overrides: [
+        snsCallbackInboxProvider.overrideWith(() => inbox),
         currentUserIdProvider.overrideWithValue('user-1'),
         instagramRepositoryProvider.overrideWithValue(this.repo),
         connectUrlLauncherProvider.overrideWithValue(launcher),
@@ -108,6 +120,7 @@ class _Harness {
   final lifecycle = _FakeLifecycle();
   final timers = _FakeTimers();
   final clock = _FixedClock();
+  final inbox = _SpyInbox();
   late final ProviderContainer container;
 
   InstagramConnectViewModel get vm =>
@@ -370,6 +383,32 @@ void main() {
         }
       },
     );
+
+    test(
+      'begin clears the inbox once the server starts a new attempt',
+      () async {
+        final h = _Harness();
+        await h.open();
+
+        await h.vm.begin();
+
+        // 이전 시도의 링크가 남아 있다가 새 시도에서 complete되지 않게 한다.
+        expect(h.inbox.clears, 1);
+        expect(h.launcher.opened, hasLength(1));
+      },
+    );
+
+    test('a failed begin leaves the inbox alone', () async {
+      final h = _Harness(
+        repo: FakeInstagramRepository()
+          ..failBegin = const InstagramFailure(message: '잠시 뒤에 다시 시도해 주세요.'),
+      );
+      await h.open();
+
+      await h.vm.begin();
+
+      expect(h.inbox.clears, 0);
+    });
 
     test('ignores the same callback delivered twice', () async {
       final h = _Harness();

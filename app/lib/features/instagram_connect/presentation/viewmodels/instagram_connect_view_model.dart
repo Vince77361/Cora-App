@@ -126,6 +126,8 @@ class InstagramConnectViewModel extends AsyncNotifier<InstagramConnectState> {
     try {
       final start = await _repo.begin();
       if (!ref.mounted) return false;
+      // 새 시도가 시작됐으니 이전 시도의 결과가 남아 있으면 버린다(새 state와 맞지 않아 실패 문구만 띄운다).
+      ref.read(snsCallbackInboxProvider.notifier).clear();
       // 열기 전에 지켜보기 시작한다. 주소를 여는 사이에 앱이 이미 뒤로 갈 수 있다.
       _watchForCancel();
       await ref.read(connectUrlLauncherProvider).open(start.connectUrl);
