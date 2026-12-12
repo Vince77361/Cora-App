@@ -345,6 +345,32 @@ void main() {
       expect(h.state.connection, isNull);
     });
 
+    test(
+      'shows connectFailedMessage for a denied link on every begin attempt',
+      () async {
+        final h = _Harness();
+        await h.open();
+        final inbox = h.container.read(snsCallbackInboxProvider.notifier);
+
+        for (var attempt = 0; attempt < 2; attempt++) {
+          await h.vm.begin();
+          expect(h.state.busy, isTrue, reason: 'attempt $attempt');
+
+          // 거절 링크는 값이 늘 같아서(code·state가 없다) 중복으로 오인해 버리면 두 번째 거절이 조용히 사라진다.
+          inbox.deliver(const SnsCallback.denied());
+          await Future<void>.delayed(Duration.zero);
+          await Future<void>.delayed(Duration.zero);
+
+          expect(h.state.busy, isFalse, reason: 'attempt $attempt');
+          expect(
+            h.state.error,
+            connectFailedMessage,
+            reason: 'attempt $attempt',
+          );
+        }
+      },
+    );
+
     test('ignores the same callback delivered twice', () async {
       final h = _Harness();
       await h.open();

@@ -22,10 +22,15 @@ class SnsCallbackInbox extends Notifier<SnsCallback?> {
   @override
   SnsCallback? build() => null;
 
-  /// 받은 결과를 맡긴다. 방금 처리한 것과 같은 결과가 또 오면 버린다. 첫 링크와 링크 스트림이 같은 링크를 두 번
+  /// 받은 결과를 맡긴다. 방금 처리한 것과 같은 승인 결과가 또 오면 버린다. 첫 링크와 링크 스트림이 같은 링크를 두 번
   /// 줄 수 있는데, `code`는 한 번만 쓸 수 있어서 두 번째 처리는 반드시 실패하기 때문이다.
+  ///
+  /// 거절 링크는 중복으로 보지 않는다. 거절에는 `code`·`state`가 없어 늘 같은 값이라, 중복으로 보면 두 번째 거절부터는
+  /// 실패 문구가 조용히 사라진다. 거절은 두 번 처리해도 문구를 다시 보이는 것뿐이라 해롭지 않다.
   void deliver(SnsCallback callback) {
-    if (callback == _lastTaken || callback == state) return;
+    if (!callback.denied && (callback == _lastTaken || callback == state)) {
+      return;
+    }
     _deliveredAt = ref.read(clockProvider).now();
     state = callback;
   }
