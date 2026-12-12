@@ -38,6 +38,12 @@ import { FakePlatformMetricsAdapter } from './platform-metrics/fake-platform-met
 import { FakeSnsConnectAdapter } from './platform-metrics/fake-sns-connect.adapter';
 import { PlatformMetricsPort } from './platform-metrics/platform-metrics.port';
 import { FakeSnsCallbackAdapter } from './platform-metrics/fake-sns-callback.adapter';
+import {
+  RoutingPlatformMetricsAdapter,
+  RoutingSnsCallbackAdapter,
+  RoutingSnsConnectAdapter,
+} from './platform-metrics/routing-adapters';
+import { LegacyViewCountAdapter } from './view-count/legacy-view-count.adapter';
 import { SnsCallbackPort } from './platform-metrics/sns-callback.port';
 import { SnsConnectPort } from './platform-metrics/sns-connect.port';
 import { BlogFeedPort } from './blog-feed/blog-feed.port';
@@ -177,10 +183,14 @@ describe('IntegrationsModule', () => {
     );
   });
 
+  it('VIEW_COUNT_ADAPTER=real builds LegacyViewCountAdapter', async () => {
+    const moduleRef = await build({ VIEW_COUNT_ADAPTER: 'real' });
+    expect(moduleRef.get(ViewCountPort)).toBeInstanceOf(LegacyViewCountAdapter);
+  });
+
   it.each([
     'PAYMENT_ADAPTER',
     'PAYOUT_ADAPTER',
-    'VIEW_COUNT_ADAPTER',
     'INSTAGRAM_ADAPTER',
     'OPERATOR_ALERT_ADAPTER',
   ])('fails module compilation with INTERNAL when %s is real', async (key) => {
@@ -285,13 +295,52 @@ describe('IntegrationsModule', () => {
     );
   });
 
-  // 실제 SNS 연동은 3단계가 만든다. 그 전에 real을 고르면 조용히 가짜로 돌지 않고 시작을 거부한다.
+  const INSTAGRAM_KEYS = {
+    INSTAGRAM_APP_ID: 'ig-app-id',
+    INSTAGRAM_APP_SECRET: 'ig-app-secret',
+    SNS_OAUTH_REDIRECT_BASE_URL: 'https://api.example.com',
+  };
+
+  it('PLATFORM_METRICS_ADAPTER=real builds the routing adapter', async () => {
+    const moduleRef = await build({
+      PLATFORM_METRICS_ADAPTER: 'real',
+      ...INSTAGRAM_KEYS,
+    });
+    expect(moduleRef.get(PlatformMetricsPort)).toBeInstanceOf(
+      RoutingPlatformMetricsAdapter,
+    );
+  });
+
+  // 연결 어댑터와 콜백 검증은 같은 키(SNS_CONNECT_ADAPTER)로 함께 real이 된다.
+  it('SNS_CONNECT_ADAPTER=real builds the routing connect and callback adapters', async () => {
+    const moduleRef = await build({
+      SNS_CONNECT_ADAPTER: 'real',
+      ...INSTAGRAM_KEYS,
+    });
+    expect(moduleRef.get(SnsConnectPort)).toBeInstanceOf(
+      RoutingSnsConnectAdapter,
+    );
+    expect(moduleRef.get(SnsCallbackPort)).toBeInstanceOf(
+      RoutingSnsCallbackAdapter,
+    );
+  });
+
+  // 키가 비면 조용히 가짜로 돌거나 호출할 때 터지지 않고 시작을 거부한다(개발에서도). 오류에는 키 이름만 있고 값은 없다.
   it.each(['PLATFORM_METRICS_ADAPTER', 'SNS_CONNECT_ADAPTER'])(
-    'fails module compilation with INTERNAL when %s is real',
+    'fails module compilation with INTERNAL when %s is real and an instagram key is empty',
     async (key) => {
-      await expect(build({ [key]: 'real' })).rejects.toMatchObject({
-        code: 'INTERNAL',
-      } satisfies Partial<AppError>);
+      for (const missing of Object.keys(INSTAGRAM_KEYS)) {
+        const error = await build({
+          [key]: 'real',
+          ...INSTAGRAM_KEYS,
+          [missing]: '',
+        }).catch((e: unknown) => e);
+        expect(error).toMatchObject({
+          code: 'INTERNAL',
+        } satisfies Partial<AppError>);
+        expect((error as Error).message).toContain(missing);
+        expect((error as Error).message).not.toContain('ig-app-secret');
+      }
     },
   );
 

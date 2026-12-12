@@ -525,11 +525,17 @@ describe('loadEnv naver place search settings', () => {
 
 describe('loadEnv sns metrics settings', () => {
   const snsKey = Buffer.alloc(32, 4).toString('base64');
+  // 틱톡·스레드는 실제 구현이 없어 real과 함께 켜면 시작을 거부한다. 이 묶음의 시험은 켠 플랫폼 자체를 보므로 fake로 둔다.
+  const productionFakeSns = {
+    ...productionBase,
+    PLATFORM_METRICS_ADAPTER: 'fake',
+    SNS_CONNECT_ADAPTER: 'fake',
+  };
 
   it('rejects the same SNS_TOKEN_KEY and PAYOUT_ACCOUNT_KEY in production', () => {
     expect(() =>
       loadEnv({
-        ...productionBase,
+        ...productionFakeSns,
         SNS_PLATFORMS_ENABLED: 'TIKTOK',
         SNS_TOKEN_KEY: productionBase.PAYOUT_ACCOUNT_KEY,
       }),
@@ -544,15 +550,31 @@ describe('loadEnv sns metrics settings', () => {
     ).toBe(same);
   });
 
-  it('defaults SNS_PLATFORMS_ENABLED to an empty list when missing or blank', () => {
-    expect(loadEnv(valid).SNS_PLATFORMS_ENABLED).toEqual([]);
+  it('defaults SNS_PLATFORMS_ENABLED to INSTAGRAM outside production when the key is unset', () => {
+    expect(loadEnv(valid).SNS_PLATFORMS_ENABLED).toEqual(['INSTAGRAM']);
+    expect(
+      loadEnv({ ...valid, NODE_ENV: 'development' }).SNS_PLATFORMS_ENABLED,
+    ).toEqual(['INSTAGRAM']);
+    // 운영·스테이징은 명시해야 한다: 비어 있으면 모두 꺼진 채로 시작한다.
+    expect(loadEnv(productionBase).SNS_PLATFORMS_ENABLED).toEqual([]);
+  });
+
+  it('keeps an explicitly empty or listed value as given', () => {
+    // 비워서 일부러 닫는 시험·환경을 지킨다: 빈 문자열은 기본값이 아니라 빈 목록이다.
     expect(
       loadEnv({ ...valid, SNS_PLATFORMS_ENABLED: '' }).SNS_PLATFORMS_ENABLED,
+    ).toEqual([]);
+    expect(
+      loadEnv({ ...valid, SNS_PLATFORMS_ENABLED: ' ' }).SNS_PLATFORMS_ENABLED,
     ).toEqual([]);
     expect(
       loadEnv({ ...productionBase, SNS_PLATFORMS_ENABLED: ' ' })
         .SNS_PLATFORMS_ENABLED,
     ).toEqual([]);
+    expect(
+      loadEnv({ ...valid, SNS_PLATFORMS_ENABLED: 'THREADS' })
+        .SNS_PLATFORMS_ENABLED,
+    ).toEqual(['THREADS']);
   });
 
   it('parses SNS_PLATFORMS_ENABLED with trimming and without duplicates', () => {
@@ -627,22 +649,148 @@ describe('loadEnv sns metrics settings', () => {
   it('requires SNS_TOKEN_KEY in production only when a platform is enabled', () => {
     expect(() => loadEnv(productionBase)).not.toThrow();
     expect(() =>
-      loadEnv({ ...productionBase, SNS_PLATFORMS_ENABLED: 'TIKTOK' }),
+      loadEnv({ ...productionFakeSns, SNS_PLATFORMS_ENABLED: 'TIKTOK' }),
     ).toThrow(/SNS_TOKEN_KEY/);
     expect(() =>
       loadEnv({
-        ...productionBase,
+        ...productionFakeSns,
         SNS_PLATFORMS_ENABLED: 'TIKTOK',
         SNS_TOKEN_KEY: '',
       }),
     ).toThrow(/SNS_TOKEN_KEY/);
     expect(
       loadEnv({
-        ...productionBase,
+        ...productionFakeSns,
         SNS_PLATFORMS_ENABLED: 'TIKTOK',
         SNS_TOKEN_KEY: snsKey,
       }).SNS_TOKEN_KEY,
     ).toBe(snsKey);
+  });
+
+  describe('real instagram settings', () => {
+    const instagramReal = {
+      ...productionBase,
+      SNS_PLATFORMS_ENABLED: 'INSTAGRAM',
+      SNS_TOKEN_KEY: snsKey,
+      INSTAGRAM_APP_ID: 'ig-app-id',
+      INSTAGRAM_APP_SECRET: 'ig-app-secret',
+      SNS_OAUTH_REDIRECT_BASE_URL: 'https://api.example.com',
+      API_PUBLIC_BASE_URL: 'https://api.example.com',
+    };
+
+    it('accepts production real SNS adapters when every instagram key is present', () => {
+      const env = loadEnv(instagramReal);
+      expect(env.INSTAGRAM_APP_ID).toBe('ig-app-id');
+      expect(env.INSTAGRAM_APP_SECRET).toBe('ig-app-secret');
+      expect(env.SNS_OAUTH_REDIRECT_BASE_URL).toBe('https://api.example.com');
+    });
+
+    it('refuses production real SNS adapters without INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET, https SNS_OAUTH_REDIRECT_BASE_URL, SNS_TOKEN_KEY or API_PUBLIC_BASE_URL when INSTAGRAM is enabled', () => {
+      for (const key of [
+        'INSTAGRAM_APP_ID',
+        'INSTAGRAM_APP_SECRET',
+        'SNS_OAUTH_REDIRECT_BASE_URL',
+        'SNS_TOKEN_KEY',
+        'API_PUBLIC_BASE_URL',
+      ]) {
+        for (const blank of [undefined, '']) {
+          expect(() => loadEnv({ ...instagramReal, [key]: blank })).toThrow(
+            new RegExp(key),
+          );
+        }
+      }
+    });
+
+    it('refuses production real SNS adapters with a non-https SNS_OAUTH_REDIRECT_BASE_URL', () => {
+      expect(() =>
+        loadEnv({
+          ...instagramReal,
+          SNS_OAUTH_REDIRECT_BASE_URL: 'http://api.example.com',
+        }),
+      ).toThrow(/SNS_OAUTH_REDIRECT_BASE_URL/);
+    });
+
+    it('asks for the instagram keys when only one of the two SNS adapters is real', () => {
+      for (const fakeKey of [
+        'PLATFORM_METRICS_ADAPTER',
+        'SNS_CONNECT_ADAPTER',
+      ]) {
+        expect(() =>
+          loadEnv({
+            ...instagramReal,
+            [fakeKey]: 'fake',
+            INSTAGRAM_APP_ID: undefined,
+          }),
+        ).toThrow(/INSTAGRAM_APP_ID/);
+      }
+    });
+
+    it('does not ask for the instagram keys when both SNS adapters are fake or INSTAGRAM is not enabled', () => {
+      expect(() =>
+        loadEnv({
+          ...instagramReal,
+          PLATFORM_METRICS_ADAPTER: 'fake',
+          SNS_CONNECT_ADAPTER: 'fake',
+          INSTAGRAM_APP_ID: undefined,
+          INSTAGRAM_APP_SECRET: undefined,
+        }),
+      ).not.toThrow();
+      expect(() =>
+        loadEnv({
+          ...productionBase,
+          SNS_PLATFORMS_ENABLED: '',
+          INSTAGRAM_APP_ID: undefined,
+        }),
+      ).not.toThrow();
+    });
+
+    it('does not put the instagram key values into the validation error', () => {
+      try {
+        loadEnv({
+          ...instagramReal,
+          INSTAGRAM_APP_SECRET: 'super-secret-ig',
+          SNS_OAUTH_REDIRECT_BASE_URL: 'http://super-secret-host.example',
+          API_PUBLIC_BASE_URL: undefined,
+        });
+        throw new Error('expected loadEnv to throw');
+      } catch (e) {
+        const message = (e as Error).message;
+        expect(message).toMatch(/SNS_OAUTH_REDIRECT_BASE_URL/);
+        expect(message).not.toContain('super-secret-ig');
+        expect(message).not.toContain('super-secret-host');
+      }
+    });
+
+    it.each(['TIKTOK', 'THREADS', 'INSTAGRAM,TIKTOK'])(
+      'refuses real SNS adapters when TIKTOK or THREADS is enabled (%s)',
+      (enabled) => {
+        for (const realKey of [
+          'PLATFORM_METRICS_ADAPTER',
+          'SNS_CONNECT_ADAPTER',
+        ]) {
+          expect(() =>
+            loadEnv({
+              ...valid,
+              [realKey]: 'real',
+              SNS_PLATFORMS_ENABLED: enabled,
+            }),
+          ).toThrow(/SNS_PLATFORMS_ENABLED/);
+        }
+        expect(() =>
+          loadEnv({
+            ...instagramReal,
+            SNS_PLATFORMS_ENABLED: enabled,
+          }),
+        ).toThrow(/SNS_PLATFORMS_ENABLED/);
+      },
+    );
+
+    it('allows TIKTOK or THREADS while both SNS adapters are fake', () => {
+      expect(
+        loadEnv({ ...valid, SNS_PLATFORMS_ENABLED: 'TIKTOK,THREADS' })
+          .SNS_PLATFORMS_ENABLED,
+      ).toEqual(['TIKTOK', 'THREADS']);
+    });
   });
 });
 

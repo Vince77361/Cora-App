@@ -19,6 +19,7 @@ import { PaymentPort } from './payment/payment.port';
 import { FakePayoutAdapter } from './payout/fake-payout.adapter';
 import { PayoutPort } from './payout/payout.port';
 import { FakeViewCountAdapter } from './view-count/fake-view-count.adapter';
+import { LegacyViewCountAdapter } from './view-count/legacy-view-count.adapter';
 import { ViewCountPort } from './view-count/view-count.port';
 import { FakePushAdapter } from './push/fake-push.adapter';
 import { FcmPushAdapter } from './push/fcm-push.adapter';
@@ -38,6 +39,19 @@ import { FakePlatformMetricsAdapter } from './platform-metrics/fake-platform-met
 import { FakeSnsCallbackAdapter } from './platform-metrics/fake-sns-callback.adapter';
 import { FakeSnsConnectAdapter } from './platform-metrics/fake-sns-connect.adapter';
 import { PlatformMetricsPort } from './platform-metrics/platform-metrics.port';
+import {
+  RoutingPlatformMetricsAdapter,
+  RoutingSnsCallbackAdapter,
+  RoutingSnsConnectAdapter,
+} from './platform-metrics/routing-adapters';
+import {
+  InstagramCallbackAdapter,
+  InstagramConnectAdapter,
+  InstagramLoginClient,
+  InstagramMetricsAdapter,
+  instagramRedirectUri,
+  type InstagramLoginConfig,
+} from './instagram-login';
 import { SnsCallbackPort } from './platform-metrics/sns-callback.port';
 import { SnsConnectPort } from './platform-metrics/sns-connect.port';
 import { StoragePort } from './storage/storage.port';
@@ -52,6 +66,21 @@ import {
   HTTP_FETCH,
   type HttpFetch,
 } from './http/http-fetch';
+
+// 실제 인스타그램(Instagram Login) 어댑터가 쓰는 앱 키와 돌아올 주소. 하나라도 비면 조용히 돌지 않고 시작을 거부한다.
+// 개발에서도 거부한다(다른 real 어댑터와 같다). 메시지에는 키 이름만 적고 값은 싣지 않는다.
+function instagramLoginConfig(config: ConfigService): InstagramLoginConfig {
+  const appId = config.get<string>('INSTAGRAM_APP_ID') ?? '';
+  const appSecret = config.get<string>('INSTAGRAM_APP_SECRET') ?? '';
+  const redirectBase = config.get<string>('SNS_OAUTH_REDIRECT_BASE_URL') ?? '';
+  if (appId === '' || appSecret === '' || redirectBase === '') {
+    throw new AppError(
+      'INTERNAL',
+      'INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET, SNS_OAUTH_REDIRECT_BASE_URL이 필요해요.',
+    );
+  }
+  return { appId, appSecret, redirectUri: instagramRedirectUri(redirectBase) };
+}
 
 @Module({
   providers: [
@@ -168,15 +197,18 @@ import {
         );
       },
     },
+    // real은 읽지 않는 구현이다. 인스타그램이 SNS 지표 어댑터로 가서 이 포트에 남는 쓰임(가게 평균·platform 없는 옛 협업)은
+    // 합법적으로 읽을 실제 API가 없다(설계 5.5).
     {
       provide: ViewCountPort,
       inject: [ConfigService, Clock],
       useFactory: (config: ConfigService, clock: Clock): ViewCountPort => {
         const adapter = config.get<string>('VIEW_COUNT_ADAPTER');
         if (adapter === 'fake') return new FakeViewCountAdapter(clock);
+        if (adapter === 'real') return new LegacyViewCountAdapter();
         throw new AppError(
           'INTERNAL',
-          '실제 조회수 연동은 아직 구현되지 않았어요.',
+          'VIEW_COUNT_ADAPTER는 fake 또는 real이어야 해요.',
         );
       },
     },
@@ -277,44 +309,76 @@ import {
         });
       },
     },
-    // SNS 지표 읽기·계정 연결. 실제 구현은 3단계가 만든다. 그 전에 real을 고르면 조용히 가짜로 돌지 않고 시작을 거부한다.
+    // SNS 지표 읽기·계정 연결·콜백 검증. real은 플랫폼별 라우터이고 실제 구현은 인스타그램뿐이다(틱톡·스레드는 시작 검사가 막는다).
+    // 앱 키가 비면 조용히 가짜로 돌지 않고 시작을 거부한다. fake·real이 아닌 값이면 시작을 거부한다.
     {
       provide: PlatformMetricsPort,
-      inject: [ConfigService, Clock],
+      inject: [ConfigService, Clock, HTTP_FETCH],
       useFactory: (
         config: ConfigService,
         clock: Clock,
+        http: HttpFetch,
       ): PlatformMetricsPort => {
         const adapter = config.get<string>('PLATFORM_METRICS_ADAPTER');
         if (adapter === 'fake') return new FakePlatformMetricsAdapter(clock);
+        if (adapter === 'real') {
+          const client = new InstagramLoginClient({
+            http,
+            clock,
+            config: instagramLoginConfig(config),
+          });
+          return new RoutingPlatformMetricsAdapter({
+            instagram: new InstagramMetricsAdapter({ client, clock }),
+          });
+        }
         throw new AppError(
           'INTERNAL',
-          '실제 SNS 지표·연결 연동은 아직 구현되지 않았어요.',
+          'PLATFORM_METRICS_ADAPTER는 fake 또는 real이어야 해요.',
         );
       },
     },
     {
       provide: SnsConnectPort,
-      inject: [ConfigService, Clock],
-      useFactory: (config: ConfigService, clock: Clock): SnsConnectPort => {
+      inject: [ConfigService, Clock, HTTP_FETCH],
+      useFactory: (
+        config: ConfigService,
+        clock: Clock,
+        http: HttpFetch,
+      ): SnsConnectPort => {
         const adapter = config.get<string>('SNS_CONNECT_ADAPTER');
         if (adapter === 'fake') return new FakeSnsConnectAdapter(clock);
+        if (adapter === 'real') {
+          const client = new InstagramLoginClient({
+            http,
+            clock,
+            config: instagramLoginConfig(config),
+          });
+          return new RoutingSnsConnectAdapter({
+            instagram: new InstagramConnectAdapter({ client }),
+          });
+        }
         throw new AppError(
           'INTERNAL',
-          '실제 SNS 지표·연결 연동은 아직 구현되지 않았어요.',
+          'SNS_CONNECT_ADAPTER는 fake 또는 real이어야 해요.',
         );
       },
     },
-    // 플랫폼의 해제·삭제 콜백 검증. 연결 어댑터와 같은 키로 고르고, real은 3단계 전이라 시작을 거부한다.
+    // 플랫폼의 해제·삭제 콜백 검증. 연결 어댑터와 같은 키로 고른다.
     {
       provide: SnsCallbackPort,
       inject: [ConfigService],
       useFactory: (config: ConfigService): SnsCallbackPort => {
         const adapter = config.get<string>('SNS_CONNECT_ADAPTER');
         if (adapter === 'fake') return new FakeSnsCallbackAdapter();
+        if (adapter === 'real') {
+          const { appSecret } = instagramLoginConfig(config);
+          return new RoutingSnsCallbackAdapter({
+            instagram: new InstagramCallbackAdapter({ appSecret }),
+          });
+        }
         throw new AppError(
           'INTERNAL',
-          '실제 SNS 지표·연결 연동은 아직 구현되지 않았어요.',
+          'SNS_CONNECT_ADAPTER는 fake 또는 real이어야 해요.',
         );
       },
     },

@@ -12,3 +12,5 @@ export type {
 export { toPortError } from './instagram-errors';
 export { InstagramConnectAdapter } from './instagram-connect.adapter';
 export { InstagramMetricsAdapter } from './instagram-metrics.adapter';
+export { InstagramCallbackAdapter } from './instagram-callback.adapter';
+export { instagramRedirectUri } from './instagram-redirect-uri';

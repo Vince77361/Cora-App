@@ -65,6 +65,9 @@ const MIN_APP_VERSION_PATTERN = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
 // 배포 환경의 Supabase 주소: https://로 시작하고 호스트가 있으며 공백이 없다(대소문자 무관).
 const SUPABASE_HTTPS_URL = /^https:\/\/[^\s/?#]+\S*$/i;
 
+// https로 시작하고 호스트가 있으며 공백이 없는 주소(OAuth 돌아올 주소의 바탕).
+const HTTPS_URL = SUPABASE_HTTPS_URL;
+
 // 스토어 주소: https, 공백 없음, 2048자 이하.
 const STORE_URL_PATTERN = /^https:\/\/\S{1,2040}$/;
 
@@ -82,6 +85,10 @@ const needsSnsTokenKey = (env: Env) =>
   (isProduction(env) &&
     Array.isArray(env.SNS_PLATFORMS_ENABLED) &&
     env.SNS_PLATFORMS_ENABLED.length > 0);
+
+// 실제 SNS 어댑터가 하나라도 켜져 있나(연결·콜백은 SNS_CONNECT_ADAPTER, 지표는 PLATFORM_METRICS_ADAPTER가 고른다).
+const hasRealSnsAdapter = (env: Env) =>
+  env.SNS_CONNECT_ADAPTER === 'real' || env.PLATFORM_METRICS_ADAPTER === 'real';
 
 const isProductionWithRealPlaceSearch = (env: Env) =>
   isProduction(env) && env.PLACE_SEARCH_ADAPTER === 'real';
@@ -254,6 +261,8 @@ export class Env {
     each: true,
     message: 'SNS_PLATFORMS_ENABLED에는 알려진 SNS 플랫폼 이름만 쓸 수 있어요.',
   })
+  // 개발·시험(NODE_ENV가 production이 아님)에서 키가 아예 없으면 INSTAGRAM만 켠 것으로 본다(loadEnv가 채운다).
+  // 빈 문자열은 일부러 닫은 것이라 빈 목록 그대로 둔다. 운영·스테이징은 명시해야 한다.
   SNS_PLATFORMS_ENABLED: string[] = [];
 
   // SNS 토큰 AES-256-GCM 키(32바이트 base64). PAYOUT_ACCOUNT_KEY와 다른 값이어야 한다.
@@ -266,6 +275,25 @@ export class Env {
     message: 'SNS_TOKEN_KEY는 32바이트를 base64로 인코딩한 값이어야 해요.',
   })
   SNS_TOKEN_KEY?: string;
+
+  // 인스타그램(Instagram API with Instagram Login)의 앱 ID·시크릿. Meta App ID가 아니라 앱 관리 화면
+  // "Instagram 로그인으로 API 설정"에 있는 값이다. 해제·삭제 콜백(signed_request) 검증도 이 시크릿으로 한다.
+  // 값이 필요한 순간(real 어댑터를 만들 때)의 검사는 모듈 팩토리가, 운영의 시작 검사는 아래 loadEnv가 한다. 로그·응답에 넣지 않는다.
+  @Expose()
+  @IsOptional()
+  @IsString()
+  INSTAGRAM_APP_ID?: string;
+
+  @Expose()
+  @IsOptional()
+  @IsString()
+  INSTAGRAM_APP_SECRET?: string;
+
+  // OAuth가 돌아올 주소의 바탕(https). redirect_uri = {이 값}/sns/oauth/instagram/callback.
+  @Expose()
+  @IsOptional()
+  @IsString()
+  SNS_OAUTH_REDIRECT_BASE_URL?: string;
 
   // 이 API가 밖에서 보이는 주소(끝 슬래시 없이). Meta 데이터 삭제 콜백이 돌려주는 상태 조회 주소를 만드는 데만 쓴다.
   // 비어도 시작한다(개발·시험). 운영에서 Meta를 켜는 3단계가 값을 채운다.
@@ -538,6 +566,13 @@ export function loadEnv(rawInput: Record<string, unknown>): Env {
       raw.PRIVACY_VERSION = DEV_DEFAULT_PRIVACY_VERSION;
     }
   }
+  // 개발에서 인스타그램 연결이 되는 지금 동작을 지키려는 기본값. 값이 없을 때(undefined)만 채운다.
+  if (
+    raw.NODE_ENV !== 'production' &&
+    raw.SNS_PLATFORMS_ENABLED === undefined
+  ) {
+    raw.SNS_PLATFORMS_ENABLED = 'INSTAGRAM';
+  }
   const env = plainToInstance(Env, raw, {
     excludeExtraneousValues: true,
     enableImplicitConversion: true,
@@ -596,6 +631,44 @@ export function loadEnv(rawInput: Record<string, unknown>): Env {
     lines.push(
       'SNS_TOKEN_KEY: SNS_TOKEN_KEY는 PAYOUT_ACCOUNT_KEY와 다른 값이어야 해요.',
     );
+  }
+  // 실제 SNS 구현은 인스타그램뿐이다. 틱톡·스레드를 켠 채 real이면 연결·읽기가 닿을 곳이 없으므로 시작을 거부한다.
+  // 개발에서도 거부한다: real을 고른 사람이 조용히 가짜가 아닌 빈 구현으로 도는 길을 막는다.
+  if (
+    hasRealSnsAdapter(env) &&
+    Array.isArray(env.SNS_PLATFORMS_ENABLED) &&
+    env.SNS_PLATFORMS_ENABLED.some((p) => p === 'TIKTOK' || p === 'THREADS')
+  ) {
+    lines.push(
+      'SNS_PLATFORMS_ENABLED: SNS 어댑터가 real이면 TIKTOK·THREADS를 켤 수 없어요(실제 연동은 인스타그램만 있어요).',
+    );
+  }
+  // 운영에서 실제 인스타그램을 켜면 앱 키·돌아올 주소·토큰 봉인 키·밖에서 보이는 주소가 모두 있어야 한다.
+  // 값은 메시지에 되풀이하지 않는다(시크릿이 로그에 남지 않게). SNS_TOKEN_KEY는 위 필수 검사가 이미 말한다.
+  if (
+    isProduction(env) &&
+    hasRealSnsAdapter(env) &&
+    Array.isArray(env.SNS_PLATFORMS_ENABLED) &&
+    env.SNS_PLATFORMS_ENABLED.includes('INSTAGRAM')
+  ) {
+    for (const key of [
+      'INSTAGRAM_APP_ID',
+      'INSTAGRAM_APP_SECRET',
+      'API_PUBLIC_BASE_URL',
+    ] as const) {
+      if (!env[key]) {
+        lines.push(`${key}: 운영에서 실제 인스타그램을 켜면 필요해요.`);
+      }
+    }
+    if (!env.SNS_OAUTH_REDIRECT_BASE_URL) {
+      lines.push(
+        'SNS_OAUTH_REDIRECT_BASE_URL: 운영에서 실제 인스타그램을 켜면 필요해요.',
+      );
+    } else if (!HTTPS_URL.test(env.SNS_OAUTH_REDIRECT_BASE_URL)) {
+      lines.push(
+        'SNS_OAUTH_REDIRECT_BASE_URL: https://로 시작하는 주소여야 해요.',
+      );
+    }
   }
   if (lines.length > 0) {
     throw new Error(`환경변수가 올바르지 않아요.\n${lines.join('\n')}`);
