@@ -90,7 +90,7 @@ describe('sns tiktok flow', () => {
 
   // begin → complete를 실제 흐름대로 지난다(가짜 어댑터는 코드를 그대로 계정 아이디로 쓴다).
   async function connect(
-    platform: 'tiktok' | 'threads',
+    platform: 'instagram' | 'tiktok' | 'threads',
     code: string,
   ): Promise<void> {
     const begun = await request(server())
@@ -214,8 +214,9 @@ describe('sns tiktok flow', () => {
 
   beforeAll(async () => {
     prisma = new PrismaClient();
+    // 인스타그램도 3단계부터 같은 게이트를 본다. 인스타그램 흐름 시험이 있어 셋을 다 연다.
     app = await createAppWith({
-      SNS_PLATFORMS_ENABLED: 'TIKTOK,THREADS',
+      SNS_PLATFORMS_ENABLED: 'INSTAGRAM,TIKTOK,THREADS',
       SNS_TOKEN_KEY: TEST_SNS_TOKEN_KEY,
     });
     clock = app.get<FakeClock>(Clock);
@@ -416,7 +417,7 @@ describe('sns tiktok flow', () => {
     }
   });
 
-  it('keeps an Instagram reels offer flow unchanged', async () => {
+  it('runs an Instagram reels offer through the same connection and metrics path', async () => {
     const sent = await sendOffer(app, 'REELS', PER_VIEW).expect(201);
     const offerId = (sent.body as { id: string }).id;
 
@@ -428,12 +429,8 @@ describe('sns tiktok flow', () => {
     const blocked = await accept(offerId).expect(409);
     expect(messageOf(blocked)).toBe('인스타그램을 연동하면 수락할 수 있어요.');
 
-    // 인스타그램은 옛 연결 길(/instagram/*)로 연결한다. 틱톡 연결은 필요 없다.
-    await request(server())
-      .post('/instagram/connect/complete')
-      .set(authA)
-      .send({ code: 'haru_cafe' })
-      .expect(200);
+    // 인스타그램도 3단계부터 같은 연결 API로 연결한다. 틱톡 연결은 필요 없다.
+    await connect('instagram', 'haru_cafe');
     const accepted = (await accept(offerId).expect(200)).body as ReceivedBody;
     expect(accepted).toMatchObject({
       view: 'ACCEPTED',
@@ -443,19 +440,20 @@ describe('sns tiktok flow', () => {
     const collaborationId = accepted.collaborationId as string;
 
     await fundOffer(collaborationId);
+    // 가짜 지표는 게시물 키의 views-N을 조회수로 읽는다.
     await submit(
       collaborationId,
-      'https://www.instagram.com/reel/C8abc123/?views=4320',
+      'https://www.instagram.com/reel/views-4320/',
     ).expect(200);
     expect(await collaborationOf(collaborationId)).toMatchObject({
       platform: 'INSTAGRAM',
-      postKey: 'C8abc123',
+      postKey: 'views-4320',
     });
 
-    // 옛 길의 스냅샷은 조회수만 있고 지표 JSON은 비어 있다.
+    // 새 길의 스냅샷은 조회수와 함께 지표 JSON을 남긴다.
     await scheduler.runDue(clock.now());
     const [snapshot] = await snapshotsOf(collaborationId);
     expect(snapshot).toMatchObject({ dayIndex: 0, views: 4320 });
-    expect(snapshot.metrics).toBeNull();
+    expect(snapshot.metrics).toMatchObject({ v: 1, platform: 'INSTAGRAM' });
   });
 });

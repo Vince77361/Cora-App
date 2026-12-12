@@ -135,11 +135,14 @@ export class SettlementFinishService {
     if (settlement.usualReadAt) return;
     const terms = readTerms(collaboration.terms);
     if (!hasViewPay(terms) || settlement.finalViews === null) return;
-    // 평소 조회수는 가게 인스타그램 평균뿐이다. 새 길 플랫폼(틱톡·스레드)의 조회수를 그 평균과 비교하면
+    // 평소 조회수는 가게 인스타그램 평균뿐이다. 다른 새 길 플랫폼(틱톡·스레드)의 조회수를 그 평균과 비교하면
     // 의미가 없으므로 읽지 않고 "읽은 것(값 없음)"으로 기록한다(2단계 설계 Ruling 5, 비교 상자는 null이면 숨는다).
+    // 인스타그램은 3단계에서 새 길로 왔어도 같은 플랫폼끼리라 지금처럼 비교한다(실제 어댑터는 평균을 못 읽어 숨는다, 설계 5.5).
     // 쇼츠 등 그 밖의 형식은 2단계가 바꾸지 않는다(지금 동작 그대로).
+    const platform = platformOfFormat(terms.format);
+    const comparable = platform === 'INSTAGRAM' || !viaSnsMetrics(platform);
     const handle =
-      collaboration.storeId && !viaSnsMetrics(platformOfFormat(terms.format))
+      collaboration.storeId && comparable
         ? await this.stores.getInstagramHandle(collaboration.storeId)
         : null;
     let usualViews: number | null = null;

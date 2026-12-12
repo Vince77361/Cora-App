@@ -24,9 +24,12 @@ import { SettlementsService } from '../src/money/settlements/settlements.service
 import { ViewReportService } from '../src/money/settlements/view-report.service';
 import { OperatorAlertPort } from '../src/core/integrations/operator-alert/operator-alert.port';
 import {
-  ViewCountPort,
-  ViewCountUnavailableError,
-} from '../src/core/integrations/view-count/view-count.port';
+  PlatformMetricsPort,
+  PostMetrics,
+  SnsMetricUnavailableError,
+} from '../src/core/integrations/platform-metrics';
+import { ViewCountPort } from '../src/core/integrations/view-count/view-count.port';
+import { SnsReadFailedError } from '../src/matching/sns-metrics';
 import { JobScheduler } from '../src/core/jobs/job-scheduler';
 import { PushPort } from '../src/core/integrations/push/push.port';
 import { createTestApp, httpOf } from './helpers/create-test-app';
@@ -35,6 +38,7 @@ import { FakeClock } from './support/fake-clock';
 import { FakeJobScheduler } from './support/fake-job-scheduler';
 import { FakePushPort } from './support/fake-push.port';
 import { USER_A } from './support/fake-token-verifier';
+import { connectInstagram } from './helpers/connect-instagram';
 import { createOffer } from './helpers/create-offer';
 
 const auth = { Authorization: 'Bearer user-a' };
@@ -44,6 +48,17 @@ const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
 const REGION = { regionSido: '서울특별시', regionSigungu: '성동구' };
 const REELS_URL = 'https://www.instagram.com/reel/C8abc123/';
+// 가짜 지표 어댑터의 시나리오 문법: 게시물 키에 views-N이 있으면 그 조회수, unavailable이면 못 읽는다.
+const reelWithViews = (views: number | string) =>
+  `https://www.instagram.com/reel/views-${views}/`;
+const UNAVAILABLE_REEL = 'https://www.instagram.com/reel/unavailable/';
+// 읽기를 흉내 낼 때 돌려줄 지표(인스타그램 대표 지표 이름 views).
+const metricsOf = (views: number): PostMetrics => ({
+  views,
+  viewsMetricName: 'views',
+  likes: Math.floor(views * 0.03),
+  observedAt: T0,
+});
 
 interface Seeded {
   ownerId: string;
@@ -130,7 +145,11 @@ describe('settlements', () => {
     s: Seeded,
     views: number | string,
   ): Promise<void> {
-    await submit(s.collaborationId, `${REELS_URL}?views=${views}`).expect(200);
+    // 같은 게시물은 두 협업에 쓸 수 없어(부분 유일 인덱스) 협업 id 앞자리를 게시물 키에 붙인다. 조회수는 views-N만 읽는다.
+    await submit(
+      s.collaborationId,
+      reelWithViews(`${views}-${s.collaborationId.slice(0, 8)}`),
+    ).expect(200);
     clock.set(new Date(T0.getTime() + 7 * DAY));
     await scheduler.runDue(clock.now());
     await confirmAsOwner(s.collaborationId);
@@ -218,17 +237,10 @@ describe('settlements', () => {
       update: {},
       create: { userId: USER_A, displayName: '모카', ...REGION },
     });
+    // 조회수 수당이 있으면 크리에이터가 인스타그램을 새 SNS 연결 API로 연결해 둔다(소유 확인·조회수 읽기가 이 연결을 쓴다).
+    // 같은 아이디로 다시 연결하는 것은 진행 중 협업이 있어도 된다(한 시험에서 seed를 여러 번 불러도 된다).
     if (perView && over.connected !== false) {
-      await prisma.instagramConnection.upsert({
-        where: { creatorId: USER_A },
-        update: {},
-        create: {
-          creatorId: USER_A,
-          handle: 'moca_daily',
-          followers: 1200,
-          refreshedAt: T0,
-        },
-      });
+      await connectInstagram(server, auth, 'moca_daily');
     }
     const hasVoucher = rewardType === 'VOUCHER' || rewardType === 'BOTH';
     const columns = {
@@ -422,13 +434,17 @@ describe('settlements', () => {
       expect((await collaborationOf(s.collaborationId)).stage).toBe('FUNDED');
     });
 
-    it('asks the view count port with the connected instagram handle', async () => {
+    it('checks ownership with the connected instagram account', async () => {
       const s = await seed();
-      const owned = jest.spyOn(app.get(ViewCountPort), 'isOwnedBy');
+      const owned = jest.spyOn(app.get(PlatformMetricsPort), 'verifyOwnership');
       await submit(s.collaborationId, REELS_URL).expect(200);
-      expect(owned).toHaveBeenCalledWith(REELS_URL, {
-        instagramHandle: 'moca_daily',
-      });
+      expect(owned).toHaveBeenCalledWith(
+        expect.objectContaining({
+          platform: 'INSTAGRAM',
+          handle: 'moca_daily',
+        }),
+        expect.objectContaining({ platform: 'INSTAGRAM', postKey: 'C8abc123' }),
+      );
     });
 
     it('moves to COUNTING and schedules eight snapshots and a settlement', async () => {
@@ -596,7 +612,7 @@ describe('settlements', () => {
   describe('view snapshots', () => {
     it('stores the view count read on each day', async () => {
       const s = await seed();
-      await submit(s.collaborationId, `${REELS_URL}?views=4320`).expect(200);
+      await submit(s.collaborationId, reelWithViews(4320)).expect(200);
       await scheduler.runDue(T0);
       let rows = await snapshotsOf(s.collaborationId);
       expect(rows.map((r) => [r.dayIndex, r.views])).toEqual([[0, 4320]]);
@@ -609,19 +625,21 @@ describe('settlements', () => {
 
     it('stores null and never zero when the count cannot be read', async () => {
       const s = await seed();
-      await submit(s.collaborationId, `${REELS_URL}?views=unavailable`).expect(
-        200,
-      );
+      await submit(s.collaborationId, UNAVAILABLE_REEL).expect(200);
       await scheduler.runDue(T0);
       const rows = await snapshotsOf(s.collaborationId);
       expect(rows.map((r) => [r.dayIndex, r.views])).toEqual([[0, null]]);
     });
 
-    it('treats a creator without a connected instagram account as a read failure', async () => {
+    it('treats a creator whose instagram connection is gone as a read failure', async () => {
       const s = await seed();
-      await prisma.instagramConnection.delete({ where: { creatorId: USER_A } });
-      const read = jest.spyOn(app.get(ViewCountPort), 'read');
+      const read = jest.spyOn(app.get(PlatformMetricsPort), 'readMetrics');
       await submit(s.collaborationId, REELS_URL).expect(200);
+      // 제출 뒤 연결이 풀렸다(진행 중이라 API로는 못 풀어 DB로 바꾼다).
+      await prisma.snsConnection.updateMany({
+        where: { creatorId: USER_A, platform: 'INSTAGRAM' },
+        data: { status: 'REVOKED', accessTokenEnc: null },
+      });
       await scheduler.runDue(T0);
       const rows = await snapshotsOf(s.collaborationId);
       expect(rows.map((r) => [r.dayIndex, r.views])).toEqual([[0, null]]);
@@ -630,8 +648,8 @@ describe('settlements', () => {
 
     it('does not take the same snapshot twice when the job runs twice', async () => {
       const s = await seed();
-      await submit(s.collaborationId, `${REELS_URL}?views=100`).expect(200);
-      const read = jest.spyOn(app.get(ViewCountPort), 'read');
+      await submit(s.collaborationId, reelWithViews(100)).expect(200);
+      const read = jest.spyOn(app.get(PlatformMetricsPort), 'readMetrics');
       await scheduler.runDue(T0);
       // 같은 작업이 다시 도는 것을 흉내 낸다(큐가 재시도한 경우).
       const [job] = scheduler.jobs.filter(
@@ -644,9 +662,7 @@ describe('settlements', () => {
 
     it('asks for a capture after three unreadable days in a row instead of halting', async () => {
       const s = await seed();
-      await submit(s.collaborationId, `${REELS_URL}?views=unavailable`).expect(
-        200,
-      );
+      await submit(s.collaborationId, UNAVAILABLE_REEL).expect(200);
       await scheduler.runDue(T0);
       clock.set(new Date(T0.getTime() + DAY));
       await scheduler.runDue(clock.now());
@@ -678,9 +694,7 @@ describe('settlements', () => {
 
     it('halts and alerts the operator three days after the period ends when no capture came', async () => {
       const s = await seed();
-      await submit(s.collaborationId, `${REELS_URL}?views=unavailable`).expect(
-        200,
-      );
+      await submit(s.collaborationId, UNAVAILABLE_REEL).expect(200);
       clock.set(new Date(T0.getTime() + 7 * DAY));
       await scheduler.runDue(clock.now());
       // 0원으로 정산하지도 멈추지도 않고 캡처를 기다린다.
@@ -727,11 +741,11 @@ describe('settlements', () => {
     it('does not halt when a readable day breaks the run', async () => {
       const s = await seed();
       const read = jest
-        .spyOn(app.get(ViewCountPort), 'read')
-        .mockRejectedValueOnce(new ViewCountUnavailableError())
-        .mockRejectedValueOnce(new ViewCountUnavailableError())
-        .mockResolvedValueOnce(900)
-        .mockRejectedValueOnce(new ViewCountUnavailableError());
+        .spyOn(app.get(PlatformMetricsPort), 'readMetrics')
+        .mockRejectedValueOnce(new SnsMetricUnavailableError())
+        .mockRejectedValueOnce(new SnsMetricUnavailableError())
+        .mockResolvedValueOnce(metricsOf(900))
+        .mockRejectedValueOnce(new SnsMetricUnavailableError());
       await submit(s.collaborationId, REELS_URL).expect(200);
       for (let day = 0; day <= 3; day += 1) {
         clock.set(new Date(T0.getTime() + day * DAY));
@@ -746,7 +760,7 @@ describe('settlements', () => {
 
     it('does nothing for a collaboration that is no longer counting', async () => {
       const s = await seed();
-      await submit(s.collaborationId, `${REELS_URL}?views=100`).expect(200);
+      await submit(s.collaborationId, reelWithViews(100)).expect(200);
       await prisma.collaboration.update({
         where: { id: s.collaborationId },
         data: { stage: 'CANCELLED' },
@@ -1086,7 +1100,7 @@ describe('settlements', () => {
     it('refuses to settle when the escrow balance differs from the copied burden', async () => {
       // 보관액(90,000)이 조건의 최대 현금 부담(100,000)과 다르면 확인할 때 돈을 움직이지 않고 되돌린다(계산은 확인 전 그대로다).
       const s = await seed({ paidEscrow: 90000 });
-      await submit(s.collaborationId, `${REELS_URL}?views=4320`).expect(200);
+      await submit(s.collaborationId, reelWithViews(4320)).expect(200);
       clock.set(new Date(T0.getTime() + 7 * DAY));
       await scheduler.runDue(clock.now());
       const before = await ledgerOf(s.collaborationId);
@@ -1247,7 +1261,7 @@ describe('settlements', () => {
         jest
           .spyOn(app.get(ViewCountPort), 'readAccountAverage')
           .mockRejectedValueOnce(new Error('boom'));
-        await submit(s.collaborationId, `${REELS_URL}?views=12500`).expect(200);
+        await submit(s.collaborationId, reelWithViews(12500)).expect(200);
         clock.set(new Date(T0.getTime() + 7 * DAY));
         await scheduler.runDue(clock.now());
         clock.set(new Date(T0.getTime() + 9 * DAY));
@@ -1371,7 +1385,7 @@ describe('settlements', () => {
       jest
         .spyOn(refunds, 'execute')
         .mockRejectedValueOnce(new Error('process died'));
-      await submit(s.collaborationId, `${REELS_URL}?views=4320`).expect(200);
+      await submit(s.collaborationId, reelWithViews(4320)).expect(200);
       clock.set(new Date(T0.getTime() + 7 * DAY));
       await scheduler.runDue(clock.now());
       await expect(confirmAsOwner(s.collaborationId)).rejects.toThrow(
@@ -1421,15 +1435,15 @@ describe('settlements', () => {
     it('uses the last readable snapshot when day 7 cannot be read', async () => {
       const s = await seed();
       jest
-        .spyOn(app.get(ViewCountPort), 'read')
-        .mockResolvedValueOnce(100)
-        .mockResolvedValueOnce(200)
-        .mockResolvedValueOnce(300)
-        .mockResolvedValueOnce(400)
-        .mockResolvedValueOnce(500)
-        .mockResolvedValueOnce(600)
-        .mockResolvedValueOnce(700)
-        .mockRejectedValue(new ViewCountUnavailableError());
+        .spyOn(app.get(PlatformMetricsPort), 'readMetrics')
+        .mockResolvedValueOnce(metricsOf(100))
+        .mockResolvedValueOnce(metricsOf(200))
+        .mockResolvedValueOnce(metricsOf(300))
+        .mockResolvedValueOnce(metricsOf(400))
+        .mockResolvedValueOnce(metricsOf(500))
+        .mockResolvedValueOnce(metricsOf(600))
+        .mockResolvedValueOnce(metricsOf(700))
+        .mockRejectedValue(new SnsMetricUnavailableError());
       await submit(s.collaborationId, REELS_URL).expect(200);
       for (let day = 0; day <= 7; day += 1) {
         clock.set(new Date(T0.getTime() + day * DAY));
@@ -1444,7 +1458,7 @@ describe('settlements', () => {
 
     it('takes the day 7 snapshot itself when its own job has not run yet', async () => {
       const s = await seed();
-      await submit(s.collaborationId, `${REELS_URL}?views=4320`).expect(200);
+      await submit(s.collaborationId, reelWithViews(4320)).expect(200);
       await scheduler.cancel(`view-snapshot:${s.collaborationId}:7`);
       clock.set(new Date(T0.getTime() + 7 * DAY));
       await scheduler.runDue(clock.now());
@@ -1459,9 +1473,7 @@ describe('settlements', () => {
 
     it('waits for a capture instead of settling when no snapshot is readable at settlement time', async () => {
       const s = await seed();
-      await submit(s.collaborationId, `${REELS_URL}?views=unavailable`).expect(
-        200,
-      );
+      await submit(s.collaborationId, UNAVAILABLE_REEL).expect(200);
       await confirmDeliveryRow(s.collaborationId);
       const job = settleJob(s.collaborationId);
       await scheduler.registry.run(job.name, job.payload);
@@ -1788,7 +1800,7 @@ describe('settlements', () => {
     it('does not refund when a link was submitted on day 13', async () => {
       const s = await seed();
       clock.set(new Date(T0.getTime() + 13 * DAY));
-      await submit(s.collaborationId, `${REELS_URL}?views=100`).expect(200);
+      await submit(s.collaborationId, reelWithViews(100)).expect(200);
       clock.set(DUE);
       await scheduler.runDue(clock.now());
       expect((await collaborationOf(s.collaborationId)).stage).toBe('COUNTING');
@@ -1962,7 +1974,7 @@ describe('settlements', () => {
 
     it('does not remind a creator who already submitted', async () => {
       const s = await seed();
-      await submit(s.collaborationId, `${REELS_URL}?views=100`).expect(200);
+      await submit(s.collaborationId, reelWithViews(100)).expect(200);
       clock.set(ONE_DAY);
       await scheduler.runDue(clock.now());
       // 작업이 남아 있어도 단계가 FUNDED가 아니면 보내지 않는다.
@@ -1981,13 +1993,13 @@ describe('settlements', () => {
     it('waits for a capture instead of settling on day 4 when days 5 to 7 are unreadable and settle runs before the day 7 snapshot', async () => {
       const s = await seed();
       jest
-        .spyOn(app.get(ViewCountPort), 'read')
-        .mockResolvedValueOnce(100)
-        .mockResolvedValueOnce(200)
-        .mockResolvedValueOnce(300)
-        .mockResolvedValueOnce(400)
-        .mockResolvedValueOnce(500)
-        .mockRejectedValue(new ViewCountUnavailableError());
+        .spyOn(app.get(PlatformMetricsPort), 'readMetrics')
+        .mockResolvedValueOnce(metricsOf(100))
+        .mockResolvedValueOnce(metricsOf(200))
+        .mockResolvedValueOnce(metricsOf(300))
+        .mockResolvedValueOnce(metricsOf(400))
+        .mockResolvedValueOnce(metricsOf(500))
+        .mockRejectedValue(new SnsMetricUnavailableError());
       await submit(s.collaborationId, REELS_URL).expect(200);
       // 0~6일의 작업을 돌린다(5, 6일은 읽지 못한다).
       clock.set(new Date(T0.getTime() + 6 * DAY));
@@ -2030,9 +2042,7 @@ describe('settlements', () => {
 
     it('finishes the halt on a retried evidence deadline job when the halt notice failed', async () => {
       const s = await seed();
-      await submit(s.collaborationId, `${REELS_URL}?views=unavailable`).expect(
-        200,
-      );
+      await submit(s.collaborationId, UNAVAILABLE_REEL).expect(200);
       await confirmDeliveryRow(s.collaborationId);
       await scheduler.registry.run('settle', settlePayload(s.collaborationId));
       const payload = { collaborationId: s.collaborationId };
@@ -2128,7 +2138,7 @@ describe('settlements', () => {
         const refund = jest
           .spyOn(pg, 'refund')
           .mockRejectedValue(new Error('pg down'));
-        await submit(s.collaborationId, `${REELS_URL}?views=4320`).expect(200);
+        await submit(s.collaborationId, reelWithViews(4320)).expect(200);
         clock.set(new Date(T0.getTime() + 7 * DAY));
         await scheduler.runDue(clock.now());
         clock.set(new Date(T0.getTime() + 9 * DAY));
@@ -2247,9 +2257,7 @@ describe('settlements', () => {
 
     it('completes the halt on a rerun when the operator alert fails on the first run', async () => {
       const s = await seed();
-      await submit(s.collaborationId, `${REELS_URL}?views=unavailable`).expect(
-        200,
-      );
+      await submit(s.collaborationId, UNAVAILABLE_REEL).expect(200);
       await confirmDeliveryRow(s.collaborationId);
       await scheduler.registry.run('settle', settlePayload(s.collaborationId));
       const payload = { collaborationId: s.collaborationId };
@@ -2283,9 +2291,7 @@ describe('settlements', () => {
 
     it('keeps the remaining jobs when the inbox is down so a rerun can still notify', async () => {
       const s = await seed();
-      await submit(s.collaborationId, `${REELS_URL}?views=unavailable`).expect(
-        200,
-      );
+      await submit(s.collaborationId, UNAVAILABLE_REEL).expect(200);
       await confirmDeliveryRow(s.collaborationId);
       await scheduler.registry.run('settle', settlePayload(s.collaborationId));
       const payload = { collaborationId: s.collaborationId };
@@ -2308,13 +2314,13 @@ describe('settlements', () => {
     it('waits for a capture instead of settling on day 4 when day 5 is unreadable, day 6 has no row and day 7 is unreadable', async () => {
       const s = await seed();
       jest
-        .spyOn(app.get(ViewCountPort), 'read')
-        .mockResolvedValueOnce(100)
-        .mockResolvedValueOnce(200)
-        .mockResolvedValueOnce(300)
-        .mockResolvedValueOnce(400)
-        .mockResolvedValueOnce(500)
-        .mockRejectedValue(new ViewCountUnavailableError());
+        .spyOn(app.get(PlatformMetricsPort), 'readMetrics')
+        .mockResolvedValueOnce(metricsOf(100))
+        .mockResolvedValueOnce(metricsOf(200))
+        .mockResolvedValueOnce(metricsOf(300))
+        .mockResolvedValueOnce(metricsOf(400))
+        .mockResolvedValueOnce(metricsOf(500))
+        .mockRejectedValue(new SnsMetricUnavailableError());
       await submit(s.collaborationId, REELS_URL).expect(200);
       // 6일째 작업이 시도를 다 쓰고 죽었다고 보고 지운다.
       await scheduler.cancel(`view-snapshot:${s.collaborationId}:6`);
@@ -2346,7 +2352,7 @@ describe('settlements', () => {
 
     it('still settles on the day 7 count when days 5 and 6 have no row but day 7 is readable', async () => {
       const s = await seed();
-      await submit(s.collaborationId, `${REELS_URL}?views=4320`).expect(200);
+      await submit(s.collaborationId, reelWithViews(4320)).expect(200);
       await scheduler.cancel(`view-snapshot:${s.collaborationId}:5`);
       await scheduler.cancel(`view-snapshot:${s.collaborationId}:6`);
       clock.set(new Date(T0.getTime() + 7 * DAY));
@@ -2360,15 +2366,16 @@ describe('settlements', () => {
       const s = await seed();
       await submit(s.collaborationId, REELS_URL).expect(200);
       jest
-        .spyOn(app.get(ViewCountPort), 'read')
+        .spyOn(app.get(PlatformMetricsPort), 'readMetrics')
         .mockRejectedValue(new Error('socket hang up'));
       const payload = { collaborationId: s.collaborationId, dayIndex: 0 };
       // 마지막이 아닌 시도는 던져 큐가 다시 시도하게 하고, 줄을 남기지 않는다.
+      // 새 길은 원인 메시지(주소·토큰이 섞일 수 있다)를 숨기고 종류만 담아 던진다.
       await expect(
         scheduler.registry.run('view-snapshot', payload, {
           finalAttempt: false,
         }),
-      ).rejects.toThrow('socket hang up');
+      ).rejects.toThrow(SnsReadFailedError);
       expect(await snapshotsOf(s.collaborationId)).toHaveLength(0);
       // 마지막 시도는 읽지 못한 날(null)로 기록한다. 0이 아니다.
       await scheduler.registry.run('view-snapshot', payload, {
@@ -2475,7 +2482,7 @@ describe('settlements', () => {
     it('does not auto confirm the settlement of a deleted collaboration', async () => {
       const live = await seed();
       const gone = await seed({ stage: 'COUNTING' });
-      await submit(live.collaborationId, `${REELS_URL}?views=4320`).expect(200);
+      await submit(live.collaborationId, reelWithViews(4320)).expect(200);
       clock.set(new Date(T0.getTime() + 7 * DAY));
       await scheduler.runDue(clock.now());
       expect((await settlementOf(live.collaborationId)).status).toBe(

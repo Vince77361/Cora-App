@@ -1,7 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-// 연결 API가 다루는 플랫폼. 인스타그램은 옛 길(/instagram/*)이라 여기 없다.
-export const SNS_CONNECT_PLATFORM_VALUES = ['TIKTOK', 'THREADS'] as const;
+// 연결 API가 다루는 플랫폼(CONNECT_PLATFORMS와 같은 값·순서).
+export const SNS_CONNECT_PLATFORM_VALUES = [
+  'INSTAGRAM',
+  'TIKTOK',
+  'THREADS',
+] as const;
 export const SNS_CONNECTION_STATE_VALUES = [
   'ACTIVE',
   'NEEDS_RECONNECT',

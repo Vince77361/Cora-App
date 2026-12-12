@@ -96,9 +96,12 @@ export class SubmissionsService {
     }
     // 해석하지 못한 주소는 platform·postKey를 비우고 제출은 막지 않는다(링크 형식 검사는 위에서 끝났다).
     const post = parseSnsPostUrl(url);
+    const viewPay =
+      collaboration.settlementMethod === 'PER_VIEW' ||
+      collaboration.settlementMethod === 'FIXED_AND_PER_VIEW';
     // 연결된 계정(프로필 칸이 아니다)의 게시물이어야 한다. 쇼츠 같은 곳은 연결이 없어도 된다.
-    await this.assertOwnPost(userId, url, post);
-    // 틱톡·스레드는 같은 게시물을 다른 협업에 다시 쓸 수 없다(2단계 설계 Ruling 7). 동시 제출은 아래 P2002가 막는다.
+    await this.assertOwnPost(userId, url, post, { perView: viewPay });
+    // 인스타그램·틱톡·스레드는 같은 게시물을 다른 협업에 다시 쓸 수 없다(2단계 설계 Ruling 7, 3단계 5.6). 동시 제출은 아래 P2002가 막는다.
     if (post !== null && viaSnsMetrics(post.platform)) {
       const other = await this.collaborations.findOtherByPostKey(
         post.platform,
@@ -112,9 +115,6 @@ export class SubmissionsService {
     // 낼 돈이 없는 오퍼(NONE)는 측정 기간(7일)이 없다. 돈이 있으면 측정 기간이 끝나는 날 정산한다.
     // 조회수 수당이 있으면 그 기간에 조회수를 세고, 고정 현금만 있으면(FIXED) 세지 않고 정산 작업만 올린다.
     const counted = collaboration.settlementMethod !== 'NONE';
-    const viewPay =
-      collaboration.settlementMethod === 'PER_VIEW' ||
-      collaboration.settlementMethod === 'FIXED_AND_PER_VIEW';
     const countingEndsAt = new Date(now.getTime() + SNAPSHOT_DAYS * DAY_MS);
     // 가게 오퍼는 제출이 사장님의 납품 확인을 요청한다(스위치가 켜져 있을 때). 그러면 제공 혜택만 오퍼도 제출로 끝나지 않고
     // COUNTING에서 확인을 기다린다(낼 돈이 없어 countingEndsAt은 비운다). 스위치가 꺼져 있으면 옛 길(제공 혜택만은 제출 즉시 SETTLED)이다.
@@ -173,13 +173,17 @@ export class SubmissionsService {
     await this.notifySubmitted(collaboration, confirmDueAt);
   }
 
-  // 내 계정의 게시물인지 본다. 공식 API로 읽는 플랫폼(틱톡·스레드)은 연결 계정으로 확인하고,
-  // 그 밖(인스타그램·블로그·해석 불가)은 지금까지의 조회수 포트로 확인한다. 연결이 없거나 내 것이 아니면 409다.
+  // 내 계정의 게시물인지 본다. 공식 API로 읽는 플랫폼(인스타그램·틱톡·스레드)은 연결 계정으로 확인하고,
+  // 그 밖(블로그·해석 불가)은 지금까지의 조회수 포트로 확인한다. 연결이 없거나 내 것이 아니면 409다.
   // 게이트가 닫힌 플랫폼은 소유 확인 없이 받는다(쇼츠와 같다, 설계 Ruling 3): 연결할 수도 읽을 수도 없다.
+  // 인스타그램은 조회수 수당이 있을 때만 연결이 필요하다(3단계 설계 5.2): 수당이 없고 쓸 수 있는 연결도 없으면
+  // 소유 확인 없이 받는다(사장님 납품 확인이 방어선). 재연결이 필요한 연결도 수락 조건처럼 연결 없음으로 본다.
+  // 그래야 심사 전·옮겨 온 옛 연결의 크리에이터도 고정 현금·혜택만 있는 릴스 협업을 낼 수 있다.
   private async assertOwnPost(
     creatorId: string,
     url: string,
     post: PostRef | null,
+    opts: { perView: boolean },
   ): Promise<void> {
     if (post !== null && viaSnsMetrics(post.platform)) {
       if (!this.gate.isOpen(post.platform)) return;
@@ -196,6 +200,13 @@ export class SubmissionsService {
           );
         }
         throw error;
+      }
+      const optional = post.platform === 'INSTAGRAM' && !opts.perView;
+      if (
+        optional &&
+        (ownership === 'no-connection' || ownership === 'needs-reconnect')
+      ) {
+        return;
       }
       if (ownership === 'no-connection') {
         throw new AppError(
@@ -223,7 +234,14 @@ export class SubmissionsService {
   }
 
   private platformLabel(platform: PostRef['platform']): string {
-    return platform === 'TIKTOK' ? '틱톡' : '스레드';
+    switch (platform) {
+      case 'INSTAGRAM':
+        return '인스타그램';
+      case 'TIKTOK':
+        return '틱톡';
+      default:
+        return '스레드';
+    }
   }
 
   private postAlreadyUsed(): AppError {

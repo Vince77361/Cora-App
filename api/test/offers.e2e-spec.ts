@@ -18,6 +18,7 @@ import {
   type TestOfferInput,
 } from './helpers/create-offer';
 import { seedBidOffer } from './helpers/bids';
+import { connectInstagram as connectInstagramAs } from './helpers/connect-instagram';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { flushMessages } from './helpers/flush-messages';
 import { truncateTestDb } from './helpers/truncate-test-db';
@@ -121,13 +122,9 @@ describe('offers', () => {
     request(server).post(`/offers/${id}/decline`).set(auth).send();
   const undo = (id: string) =>
     request(server).post(`/offers/${id}/undo-decline`).set(auth).send();
-  // 크리에이터(user-a)가 인스타그램을 연결한다. 연결할 계정 아이디가 곧 코드다.
+  // 크리에이터(user-a)가 인스타그램을 새 SNS 연결 API로 연결한다. 연결할 계정 아이디가 곧 코드다.
   const connectInstagram = (handle = 'haru_cafe') =>
-    request(server)
-      .post('/instagram/connect/complete')
-      .set(auth)
-      .send({ code: handle })
-      .expect(200);
+    connectInstagramAs(server, auth, handle);
   const summary = () => request(server).get('/stores/me/summary').set(auth);
   const codeOf = (res: request.Response) =>
     (res.body as { error: { code: string } }).error.code;
@@ -1453,9 +1450,7 @@ describe('offers', () => {
         },
       });
       expect(await versionCount(offerId)).toBe(1);
-      await post(authB, '/instagram/connect/complete', {
-        code: 'haru_cafe',
-      }).expect(200);
+      await connectInstagramAs(server, authB, 'haru_cafe');
       await propose(authB, offerId, body).expect(201);
     });
 
@@ -3325,12 +3320,7 @@ describe('offers', () => {
         where: { offerId },
         orderBy: { number: 'asc' },
       });
-    const connectAsB = () =>
-      request(server)
-        .post('/instagram/connect/complete')
-        .set(authB)
-        .send({ code: 'haru_b' })
-        .expect(200);
+    const connectAsB = () => connectInstagramAs(server, authB, 'haru_b');
     const createSeries = (over: Record<string, unknown> = {}) =>
       request(server)
         .post('/creators/me/series')

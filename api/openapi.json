@@ -1228,20 +1228,6 @@
         ],
         "type": "string"
       },
-      "CompleteInstagramConnectDto": {
-        "properties": {
-          "code": {
-            "description": "인스타그램 승인 뒤 받은 코드. 개발용 가짜 연동에서는 연결할 계정 아이디를 입력한다.",
-            "maxLength": 512,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "code"
-        ],
-        "type": "object"
-      },
       "CompleteSnsConnectDto": {
         "properties": {
           "code": {
@@ -2738,18 +2724,6 @@
           "DIET_SUPPLEMENT"
         ],
         "type": "string"
-      },
-      "InstagramConnectUrlModel": {
-        "properties": {
-          "connectUrl": {
-            "description": "앱이 열어서 인스타그램 승인을 받을 주소.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "connectUrl"
-        ],
-        "type": "object"
       },
       "InstagramConnectionModel": {
         "properties": {
@@ -5960,6 +5934,7 @@
       },
       "SnsConnectPlatform": {
         "enum": [
+          "INSTAGRAM",
           "TIKTOK",
           "THREADS"
         ],
@@ -9638,89 +9613,7 @@
         ]
       }
     },
-    "/instagram/connect": {
-      "post": {
-        "operationId": "beginInstagramConnect",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InstagramConnectUrlModel"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "",
-        "tags": [
-          "Instagram"
-        ]
-      }
-    },
-    "/instagram/connect/complete": {
-      "post": {
-        "operationId": "completeInstagramConnect",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CompleteInstagramConnectDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InstagramConnectionModel"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "",
-        "tags": [
-          "Instagram"
-        ]
-      }
-    },
     "/instagram/connection": {
-      "delete": {
-        "operationId": "disconnectInstagram",
-        "parameters": [],
-        "responses": {
-          "204": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "",
-        "tags": [
-          "Instagram"
-        ]
-      },
       "get": {
         "operationId": "getInstagramConnection",
         "parameters": [],
@@ -11069,7 +10962,7 @@
             "bearer": []
           }
         ],
-        "summary": "내 틱톡·스레드 연결 목록(해제된 연결은 빠진다)",
+        "summary": "내 인스타그램·틱톡·스레드 연결 목록(해제된 연결은 빠진다)",
         "tags": [
           "SnsConnections"
         ]
@@ -11080,12 +10973,13 @@
         "operationId": "disconnectSns",
         "parameters": [
           {
-            "description": "`tiktok` 또는 `threads`. 그 밖은 404.",
+            "description": "`instagram`, `tiktok` 또는 `threads`. 그 밖은 404.",
             "in": "path",
             "name": "platform",
             "required": true,
             "schema": {
               "enum": [
+                "instagram",
                 "tiktok",
                 "threads"
               ],
@@ -11114,12 +11008,13 @@
         "operationId": "beginSnsConnect",
         "parameters": [
           {
-            "description": "`tiktok` 또는 `threads`. 그 밖은 404.",
+            "description": "`instagram`, `tiktok` 또는 `threads`. 그 밖은 404.",
             "in": "path",
             "name": "platform",
             "required": true,
             "schema": {
               "enum": [
+                "instagram",
                 "tiktok",
                 "threads"
               ],
@@ -11155,12 +11050,13 @@
         "operationId": "completeSnsConnect",
         "parameters": [
           {
-            "description": "`tiktok` 또는 `threads`. 그 밖은 404.",
+            "description": "`instagram`, `tiktok` 또는 `threads`. 그 밖은 404.",
             "in": "path",
             "name": "platform",
             "required": true,
             "schema": {
               "enum": [
+                "instagram",
                 "tiktok",
                 "threads"
               ],

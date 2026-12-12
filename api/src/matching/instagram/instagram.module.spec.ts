@@ -15,8 +15,6 @@ class CountingService extends InstagramService {
       null as never,
       null as never,
       null as never,
-      null as never,
-      null as never,
     );
   }
   refreshStaleFollowers(): Promise<void> {

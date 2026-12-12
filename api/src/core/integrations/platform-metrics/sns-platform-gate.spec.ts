@@ -15,8 +15,9 @@ describe('isSnsPlatformOpen', () => {
     expect(isSnsPlatformOpen('TIKTOK', [])).toBe(false);
   });
 
-  it('never opens Instagram through the gate', () => {
-    expect(isSnsPlatformOpen('INSTAGRAM', ['INSTAGRAM'])).toBe(false);
+  it('opens Instagram only when listed', () => {
+    expect(isSnsPlatformOpen('INSTAGRAM', ['INSTAGRAM'])).toBe(true);
+    expect(isSnsPlatformOpen('INSTAGRAM', ['TIKTOK', 'THREADS'])).toBe(false);
   });
 
   it('ignores blog and other names in the list', () => {
@@ -45,7 +46,8 @@ describe('platformOfFormat', () => {
 });
 
 describe('CONNECT_PLATFORMS', () => {
-  it('equals the platforms viaSnsMetrics routes to the new path', () => {
+  it('equals the platforms viaSnsMetrics sends to the new path', () => {
+    expect([...CONNECT_PLATFORMS]).toEqual(['INSTAGRAM', 'TIKTOK', 'THREADS']);
     expect([...CONNECT_PLATFORMS]).toEqual(SNS_PLATFORMS.filter(viaSnsMetrics));
   });
 });

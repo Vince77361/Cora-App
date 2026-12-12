@@ -1598,6 +1598,195 @@ describe('SnsConnectionsService', () => {
       expect(JSON.stringify(seen)).not.toContain('secret-token');
     });
   });
+
+  describe('instagram', () => {
+    const PERSONAL =
+      '개인 계정은 연동할 수 없어요. 인스타그램 앱에서 프로페셔널 계정으로 바꾼 뒤 다시 연동해 주세요.';
+    const ALL = ['INSTAGRAM', 'TIKTOK', 'THREADS'];
+
+    it('connects instagram and hands the followers to the store for the mirror', async () => {
+      const ctx = setup({ enabled: ALL });
+      const summary = await connectAccount(ctx, A, 'INSTAGRAM', 'Haru');
+      expect(summary).toMatchObject({ platform: 'INSTAGRAM', handle: 'haru' });
+      const row = ctx.store.rows[0];
+      expect(ctx.store.followersOf(row.id)).toBe(0);
+      expect(ctx.box.open(row.accessTokenEnc as string)).toBe('fake:Haru');
+    });
+
+    it('hands no followers to the store for a platform without them', async () => {
+      const ctx = setup({ enabled: ALL });
+      await connectAccount(ctx, A, 'TIKTOK', 'haru');
+      expect(ctx.store.followersOf(ctx.store.rows[0].id)).toBeNull();
+    });
+
+    it('rejects a personal account with the personal account message (409)', async () => {
+      const ctx = setup({ enabled: ALL });
+      await expectAppError(
+        connectAccount(ctx, A, 'INSTAGRAM', 'personal_haru'),
+        'CONFLICT',
+        PERSONAL,
+      );
+      expect(ctx.store.rows).toHaveLength(0);
+    });
+
+    it('lets a creator with a migrated legacy row reconnect the same handle while a reels collaboration holds money', async () => {
+      const ctx = setup({
+        enabled: ALL,
+        collabs: { [A]: [collab('REELS', 'COUNTING')] },
+      });
+      ctx.store.seed({
+        creatorId: A,
+        platform: 'INSTAGRAM',
+        externalAccountId: 'legacy:haru',
+        handle: 'haru',
+        status: 'NEEDS_RECONNECT',
+        lastErrorCode: 'LEGACY_MIGRATED',
+      });
+      await expect(
+        connectAccount(ctx, A, 'INSTAGRAM', 'haru'),
+      ).resolves.toMatchObject({ handle: 'haru', status: 'ACTIVE' });
+      expect(ctx.store.rows).toHaveLength(1);
+      expect(ctx.store.rows[0].externalAccountId).toBe('fake-instagram-haru');
+    });
+
+    it('blocks switching a migrated legacy row to another handle while a reels collaboration holds money', async () => {
+      const ctx = setup({
+        enabled: ALL,
+        collabs: { [A]: [collab('REELS', 'COUNTING')] },
+      });
+      ctx.store.seed({
+        creatorId: A,
+        platform: 'INSTAGRAM',
+        externalAccountId: 'legacy:haru',
+        handle: 'haru',
+        status: 'NEEDS_RECONNECT',
+      });
+      await expectAppError(
+        connectAccount(ctx, A, 'INSTAGRAM', 'other'),
+        'CONFLICT',
+        SWITCH_BLOCKED,
+      );
+    });
+
+    it('refuses to disconnect instagram while a reels collaboration awaits payment, even without per-view pay', async () => {
+      const ctx = setup({ enabled: ALL });
+      await connectAccount(ctx, A, 'INSTAGRAM', 'haru');
+      ctx.collabs[A] = [collab('REELS', 'AWAITING_PAYMENT')];
+      await expectAppError(
+        ctx.service.disconnect(A, 'INSTAGRAM'),
+        'CONFLICT',
+        DISCONNECT_BLOCKED,
+      );
+    });
+
+    it('refreshes an Instagram token only within seven days', async () => {
+      const ctx = setup({ enabled: ALL });
+      const near = seedTokens(
+        ctx,
+        {
+          creatorId: A,
+          platform: 'INSTAGRAM',
+          accessExpiresAt: new Date(NOW.getTime() + 6 * DAY),
+        },
+        { access: 'ig-near', refresh: null },
+      );
+      const far = seedTokens(
+        ctx,
+        {
+          creatorId: B,
+          platform: 'INSTAGRAM',
+          accessExpiresAt: new Date(NOW.getTime() + 8 * DAY),
+        },
+        { access: 'ig-far', refresh: null },
+      );
+      await ctx.service.refreshDue();
+      expect(ctx.connect.refreshes.map((r) => r.platform)).toEqual([
+        'INSTAGRAM',
+      ]);
+      expect(ctx.store.get(near.id).accessExpiresAt).toEqual(
+        new Date(NOW.getTime() + 60 * DAY),
+      );
+      expect(ctx.store.get(far.id).accessExpiresAt).toEqual(
+        new Date(NOW.getTime() + 8 * DAY),
+      );
+    });
+
+    describe('openInstagramAccessToken', () => {
+      it('opens the token of an ACTIVE instagram connection', async () => {
+        const ctx = setup({ enabled: ALL });
+        await connectAccount(ctx, A, 'INSTAGRAM', 'haru');
+        await expect(ctx.service.openInstagramAccessToken(A)).resolves.toBe(
+          'fake:haru',
+        );
+      });
+
+      it('refreshes a token close to expiry before opening it', async () => {
+        const ctx = setup({ enabled: ALL });
+        const row = seedTokens(
+          ctx,
+          {
+            creatorId: A,
+            platform: 'INSTAGRAM',
+            accessExpiresAt: new Date(NOW.getTime() + DAY),
+          },
+          { access: 'ig-token', refresh: null },
+        );
+        await expect(ctx.service.openInstagramAccessToken(A)).resolves.toBe(
+          'ig-token',
+        );
+        expect(ctx.connect.refreshes).toHaveLength(1);
+        expect(ctx.store.get(row.id).accessExpiresAt).toEqual(
+          new Date(NOW.getTime() + 60 * DAY),
+        );
+      });
+
+      it('returns null without a connection, for a connection that needs reconnecting, and for another platform', async () => {
+        const ctx = setup({ enabled: ALL });
+        await expect(
+          ctx.service.openInstagramAccessToken(A),
+        ).resolves.toBeNull();
+        seedTokens(
+          ctx,
+          { creatorId: A, platform: 'INSTAGRAM', status: 'NEEDS_RECONNECT' },
+          { access: 'ig-token', refresh: null },
+        );
+        await expect(
+          ctx.service.openInstagramAccessToken(A),
+        ).resolves.toBeNull();
+        seedTokens(
+          ctx,
+          { creatorId: B, platform: 'THREADS' },
+          { access: 'threads-token', refresh: null },
+        );
+        await expect(
+          ctx.service.openInstagramAccessToken(B),
+        ).resolves.toBeNull();
+      });
+
+      it('returns null and logs only the kind when the token cannot be opened', async () => {
+        const ctx = setup({ enabled: ALL });
+        ctx.store.seed({
+          creatorId: A,
+          platform: 'INSTAGRAM',
+          accessTokenEnc: 'not-a-sealed-value',
+        });
+        const warn = jest
+          .spyOn(Logger.prototype, 'warn')
+          .mockImplementation(() => undefined);
+        try {
+          await expect(
+            ctx.service.openInstagramAccessToken(A),
+          ).resolves.toBeNull();
+          expect(warn).toHaveBeenCalled();
+          for (const [message] of warn.mock.calls) {
+            expect(String(message)).not.toContain('not-a-sealed-value');
+          }
+        } finally {
+          warn.mockRestore();
+        }
+      });
+    });
+  });
 });
 
 // 오류는 message·stack·직접 가진 값까지 모두 문자열로 풀어 검사 대상에 넣는다.

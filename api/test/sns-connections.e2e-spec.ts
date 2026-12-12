@@ -279,20 +279,13 @@ describe('sns connections and callbacks', () => {
         .expect(404);
     });
 
-    it('rejects instagram on the new connect path with 404', async () => {
+    it('refuses to begin instagram while Instagram is closed', async () => {
+      // 3단계에서 인스타그램도 이 길로 왔다(경로는 받는다). 이 앱은 TIKTOK,THREADS만 열어 게이트에서 막힌다.
       const res = await request(server())
         .post('/sns/connections/instagram/connect')
         .set(authA)
-        .expect(404);
-      expect(messageOf(res)).toBe('플랫폼을 찾을 수 없어요.');
-      await request(server())
-        .post('/sns/connections/instagram/connect/complete')
-        .set(authA)
-        .send({ code: 'x', state: 'y' })
-        .expect(404);
-      // 콜백도 인스타그램은 받지 않는다(설계 B4): 서명이 맞아도 404다.
-      await callback('instagram', 'deauthorize', 'whatever').expect(404);
-      await callback('instagram', 'data-deletion', 'whatever').expect(404);
+        .expect(409);
+      expect(messageOf(res)).toBe('아직 연결할 수 없는 플랫폼이에요.');
     });
 
     it('refuses to begin while TikTok is closed', async () => {

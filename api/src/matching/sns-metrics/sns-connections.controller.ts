@@ -26,8 +26,8 @@ import { SnsPlatformPathPipe } from './sns-platform-path.pipe';
 
 const PLATFORM_PARAM = {
   name: 'platform',
-  description: '`tiktok` 또는 `threads`. 그 밖은 404.',
-  schema: { type: 'string', enum: ['tiktok', 'threads'] },
+  description: '`instagram`, `tiktok` 또는 `threads`. 그 밖은 404.',
+  schema: { type: 'string', enum: ['instagram', 'tiktok', 'threads'] },
 } as const;
 
 // 응답 모델은 필드를 하나씩 골라 만든다: 서비스 반환값에 필드가 늘어도 그대로 새지 않게.
@@ -48,7 +48,7 @@ export class SnsConnectionsController {
   @Get()
   @ApiOperation({
     operationId: 'listSnsConnections',
-    summary: '내 틱톡·스레드 연결 목록(해제된 연결은 빠진다)',
+    summary: '내 인스타그램·틱톡·스레드 연결 목록(해제된 연결은 빠진다)',
   })
   @ApiOkResponse({ type: [SnsConnectionModel] })
   async list(@CurrentUser() user: AuthUser): Promise<SnsConnectionModel[]> {

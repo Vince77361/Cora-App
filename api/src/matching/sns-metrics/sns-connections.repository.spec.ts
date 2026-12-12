@@ -40,9 +40,25 @@ class FakeSnsConnectionDelegate {
     return Promise.resolve({ id: 'row-1' });
   }
 
+  updateResult: Record<string, unknown> = {
+    id: 'row-1',
+    creatorId: 'creator-1',
+    platform: 'TIKTOK',
+  };
+
   update(args: Record<string, unknown>) {
     this.calls.push({ method: 'update', args });
-    return Promise.resolve({ id: 'row-1' });
+    return Promise.resolve(this.updateResult);
+  }
+}
+
+// 인스타그램 거울 표의 가짜. 지운 조건만 기록한다.
+class FakeMirrorDelegate {
+  calls: Call[] = [];
+
+  deleteMany(args: Record<string, unknown>) {
+    this.calls.push({ method: 'deleteMany', args });
+    return Promise.resolve({ count: 1 });
   }
 }
 
@@ -64,11 +80,21 @@ class FakeDeletionDelegate {
 function setup() {
   const delegate = new FakeSnsConnectionDelegate();
   const deletions = new FakeDeletionDelegate();
-  const prisma = {
+  const mirror = new FakeMirrorDelegate();
+  const client: Record<string, unknown> = {
     snsConnection: delegate,
     snsDataDeletionRequest: deletions,
-  } as unknown as PrismaService;
-  return { repo: new SnsConnectionsRepository(prisma), delegate, deletions };
+    instagramConnection: mirror,
+  };
+  // 트랜잭션은 같은 가짜를 tx로 넘겨 그대로 돈다(되돌리기는 db 시험이 본다).
+  client.$transaction = (run: (tx: unknown) => Promise<unknown>) => run(client);
+  const prisma = client as unknown as PrismaService;
+  return {
+    repo: new SnsConnectionsRepository(prisma),
+    delegate,
+    deletions,
+    mirror,
+  };
 }
 
 const NOW = new Date('2026-11-23T05:00:00.000Z');
@@ -178,7 +204,7 @@ describe('SnsConnectionsRepository', () => {
     const LIVE_WHERE = {
       deletedAt: null,
       status: { not: 'REVOKED' },
-      platform: { in: ['TIKTOK', 'THREADS'] },
+      platform: { in: ['INSTAGRAM', 'TIKTOK', 'THREADS'] },
     };
 
     it('findLive excludes revoked and deleted rows and keeps NEEDS_RECONNECT', async () => {
@@ -219,6 +245,7 @@ describe('SnsConnectionsRepository', () => {
       });
       expect(delegate.calls[0].args).toEqual({
         where: { id: 'c-1' },
+        select: { creatorId: true, platform: true },
         data: {
           accessTokenEnc: null,
           refreshTokenEnc: null,
@@ -241,6 +268,32 @@ describe('SnsConnectionsRepository', () => {
       expect(
         (delegate.calls[0].args.data as Record<string, unknown>).deletedAt,
       ).toBe(NOW);
+    });
+
+    it('deletes the instagram mirror of the creator only for an instagram row', async () => {
+      const { repo, delegate, mirror } = setup();
+      await repo.revoke('c-1', {
+        reason: 'USER_DISCONNECTED',
+        deleted: false,
+        at: NOW,
+      });
+      expect(mirror.calls).toEqual([]);
+      delegate.updateResult = {
+        id: 'c-2',
+        creatorId: 'creator-2',
+        platform: 'INSTAGRAM',
+      };
+      await repo.revoke('c-2', {
+        reason: 'PLATFORM_DEAUTHORIZED',
+        deleted: false,
+        at: NOW,
+      });
+      expect(mirror.calls).toEqual([
+        {
+          method: 'deleteMany',
+          args: { where: { creatorId: { in: ['creator-2'] } } },
+        },
+      ]);
     });
   });
 
@@ -357,12 +410,13 @@ describe('SnsConnectionsRepository', () => {
     it('picks active rows by per-platform access cutoff or the TikTok refresh cutoff', async () => {
       const { repo, delegate } = setup();
       delegate.findManyResult = [{ id: 'c-1' }];
+      const ig = new Date('2026-11-29T05:00:00.000Z');
       const tt = new Date('2026-11-23T07:00:00.000Z');
       const th = new Date('2026-11-30T05:00:00.000Z');
       const refresh = new Date('2026-12-23T05:00:00.000Z');
       expect(
         await repo.findDueForRefresh({
-          accessBefore: { TIKTOK: tt, THREADS: th },
+          accessBefore: { INSTAGRAM: ig, TIKTOK: tt, THREADS: th },
           tiktokRefreshBefore: refresh,
         }),
       ).toEqual([{ id: 'c-1' }]);
@@ -370,6 +424,7 @@ describe('SnsConnectionsRepository', () => {
       expect(where.status).toBe('ACTIVE');
       expect(where.deletedAt).toBeNull();
       expect(where.OR).toEqual([
+        { platform: 'INSTAGRAM', accessExpiresAt: { lte: ig } },
         { platform: 'TIKTOK', accessExpiresAt: { lte: tt } },
         { platform: 'THREADS', accessExpiresAt: { lte: th } },
         { platform: 'TIKTOK', refreshExpiresAt: { lte: refresh } },

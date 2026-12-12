@@ -633,7 +633,8 @@ describe('StoresService', () => {
       placeLinks,
       postRefs,
       clock,
-      SnsPlatformGate.of([]),
+      // 개발 기본값과 같게 인스타그램만 연다(3단계부터 릴스 조회수 수당도 게이트를 본다).
+      SnsPlatformGate.of(['INSTAGRAM']),
     );
   });
 

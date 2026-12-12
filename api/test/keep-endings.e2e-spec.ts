@@ -15,6 +15,7 @@ import { JobScheduler } from '../src/core/jobs/job-scheduler';
 import { OpsRunner } from '../src/admin/ops/ops.runner';
 import { VIEW_COUNT_HALT_REASON } from '../src/money/settlements/job-keys';
 import { SettlementsService } from '../src/money/settlements/settlements.service';
+import { connectInstagram } from './helpers/connect-instagram';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { createOffer } from './helpers/create-offer';
 import { truncateTestDb } from './helpers/truncate-test-db';
@@ -31,7 +32,8 @@ const authB = { Authorization: 'Bearer user-b' };
 const REGION = { regionSido: '서울특별시', regionSigungu: '성동구' };
 const REEL = 'https://www.instagram.com/reel/Cabc123xyz/';
 // 가짜 조회수는 주소의 views 값을 그대로 읽는다(12,500회 × 1,000회당 2,000원 = 25,000원).
-const REEL_12500 = `${REEL}?views=12500`;
+// 가짜 지표 어댑터의 시나리오 문법: 게시물 키에 views-N이 있으면 그 조회수, unavailable이면 못 읽는다.
+const REEL_12500 = 'https://www.instagram.com/reel/views-12500/';
 const NOON = new Date('2026-11-11T03:00:00.000Z');
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -115,16 +117,8 @@ describe('keep entries when a collaboration ends', () => {
       update: {},
       create: { userId: USER_A, displayName: '모카', ...REGION },
     });
-    await prisma.instagramConnection.upsert({
-      where: { creatorId: USER_A },
-      update: {},
-      create: {
-        creatorId: USER_A,
-        handle: 'moca_daily',
-        followers: 1200,
-        refreshedAt: NOON,
-      },
-    });
+    // 크리에이터가 인스타그램을 새 SNS 연결 API로 연결해 둔다(조회수 수당의 소유 확인·조회수 읽기가 이 연결을 쓴다).
+    await connectInstagram(server, authA, 'moca_daily');
     const columns = {
       format: 'REELS' as ContentFormat,
       voucherName: method === 'NONE' ? '식사권' : null,
@@ -342,7 +336,11 @@ describe('keep entries when a collaboration ends', () => {
       const { collaborationId: halted } = await seedStore({
         method: 'PER_VIEW',
       });
-      await submit(halted, `${REEL}?unavailable`, authA).expect(200);
+      await submit(
+        halted,
+        'https://www.instagram.com/reel/unavailable/',
+        authA,
+      ).expect(200);
       // 가게 협업은 조회수를 읽지 못하면 멈추는 대신 캡처를 요청한다. 운영자가 조회수로 재개하는 길을 보려고
       // 조회수를 읽지 못해 멈춘 상태를 DB에 바로 만든다(ops 시험과 같다).
       await prisma.collaboration.update({

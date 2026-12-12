@@ -91,6 +91,8 @@ interface MockJson {
 const MOCK_ROOT = join(__dirname, '../mock');
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
+// 개발 기본 게이트(SNS_PLATFORMS_ENABLED가 비면 개발은 인스타그램만 켠다)와 같다.
+const SEED_GATE = { openPlatforms: ['INSTAGRAM'] } as const;
 
 // 번호 → 목업 크리에이터. contentFocus는 A9 캔버스(NStoreHome)의 지원자 줄 앞부분에 있는 것만 쓰고,
 // 캔버스에 없으면 null이다(서윤, 민).
@@ -266,10 +268,12 @@ export async function runMockSeed(
   const coverPhotoPath = `stores/${ownerId}/seed-cover${extname(mockStore.image)}`;
   await uploadImage(storage, mockStore.image, coverPhotoPath);
   // 기본 조건은 앱 규칙(buildTerms)을 거친 값으로 저장한다: 릴스 + 식사권 + 조회수 수당(빈 값은 기본값).
-  const terms = buildTerms({
-    format: 'REELS',
-    reward: { voucher: {}, perView: {} },
-  });
+  // 시드는 개발 DB용이라 개발 기본 게이트(인스타그램만 열림)로 만든다. 3단계부터 릴스 조회수 수당도 게이트를 본다.
+  const terms = buildTerms(
+    { format: 'REELS', reward: { voucher: {}, perView: {} } },
+    {},
+    SEED_GATE,
+  );
   const { storeId } = await db.upsertStore(
     ownerId,
     {
@@ -362,10 +366,14 @@ export async function runMockSeed(
   const counter = flow.counterOffer;
   const counterSeries = flow.series.find((x) => x.name === counter.series);
   if (!counterSeries) throw new Error('목업 시리즈를 찾지 못했어요.');
-  const counterTerms = buildTerms({
-    format: counter.format,
-    reward: { voucher: {}, fixedCash: counter.fixedCash, perView: {} },
-  });
+  const counterTerms = buildTerms(
+    {
+      format: counter.format,
+      reward: { voucher: {}, fixedCash: counter.fixedCash, perView: {} },
+    },
+    {},
+    SEED_GATE,
+  );
   const sent = (
     key: string,
     creatorKey: string,

@@ -87,15 +87,19 @@ function build(
     { getActor: () => Promise.resolve(null) } as never,
     { getConnection: () => Promise.resolve({ handle: 'moca_daily' }) } as never,
     {
-      isOwnedBy: () => Promise.resolve(options.owned ?? true),
+      isOwnedBy: () => Promise.resolve(true),
     } as never,
-    {} as never,
+    // 릴스 소유 확인은 SNS 연결 길로 한다(3단계). 이 시험은 결과만 정한다.
+    {
+      verifyOwned: () =>
+        Promise.resolve(options.owned === false ? 'not-owned' : 'owned'),
+    } as never,
     jobs,
     notifications as never,
     clock,
     endings as never,
     deliveries,
-    SnsPlatformGate.of([]),
+    SnsPlatformGate.of(['INSTAGRAM']),
   );
   return { db, jobs, queue, notifications, ended, service };
 }

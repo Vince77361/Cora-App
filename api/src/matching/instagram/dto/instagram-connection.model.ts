@@ -7,8 +7,3 @@ export class InstagramConnectionModel {
   @ApiProperty({ type: 'integer', nullable: true })
   followers!: number | null;
 }
-
-export class InstagramConnectUrlModel {
-  @ApiProperty({ description: '앱이 열어서 인스타그램 승인을 받을 주소.' })
-  connectUrl!: string;
-}

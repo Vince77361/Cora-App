@@ -18,13 +18,10 @@ export class SnsPlatformNotSupportedError extends Error {
   }
 }
 
-// 포트의 ConnectPlatform에는 아직 INSTAGRAM이 없다(연결 API로 옮기는 4번 작업이 더한다). 그때까지 라우터가 먼저 받는다.
-export type CallbackPlatform = ConnectPlatform | 'INSTAGRAM';
-
 // 라우터가 인스타그램 몫에게 기대는 모양. 구현체(InstagramCallbackAdapter)가 이 모양을 채운다.
 export interface InstagramCallbackVerifier {
   verify(
-    platform: CallbackPlatform,
+    platform: ConnectPlatform,
     kind: SnsCallbackKind,
     req: SnsCallbackRequest,
   ): Promise<{ externalAccountId: string } | null>;
@@ -105,7 +102,6 @@ export class RoutingPlatformMetricsAdapter extends PlatformMetricsPort {
 }
 
 // SNS_CONNECT_ADAPTER=real: 해제·삭제 콜백 검증을 플랫폼별 구현으로 보낸다.
-// 포트(SnsCallbackPort)의 플랫폼 타입을 넓혀 INSTAGRAM도 받는다(좁은 타입을 받는 호출부와도 맞는다).
 export class RoutingSnsCallbackAdapter extends SnsCallbackPort {
   private readonly instagram: InstagramCallbackVerifier;
 
@@ -115,7 +111,7 @@ export class RoutingSnsCallbackAdapter extends SnsCallbackPort {
   }
 
   async verify(
-    platform: CallbackPlatform,
+    platform: ConnectPlatform,
     kind: SnsCallbackKind,
     req: SnsCallbackRequest,
   ): Promise<{ externalAccountId: string } | null> {

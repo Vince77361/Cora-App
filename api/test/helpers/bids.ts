@@ -34,7 +34,10 @@ export async function seedBidOffer(prisma: Client, input: SeedBidOfferInput) {
   const store = await prisma.store.findUniqueOrThrow({
     where: { id: storeId },
   });
-  const terms = buildBidTerms(defaultsOfStore(store), amount);
+  // 시험 앱의 기본 게이트(setup-env: 인스타그램만 열림)와 같게 넘긴다. 3단계부터 릴스 조회수 수당도 게이트를 본다.
+  const terms = buildBidTerms(defaultsOfStore(store), amount, {
+    openPlatforms: ['INSTAGRAM'],
+  });
   return createOffer(prisma, {
     storeId,
     creatorId,

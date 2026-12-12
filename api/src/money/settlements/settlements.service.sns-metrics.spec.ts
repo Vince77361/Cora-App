@@ -177,6 +177,33 @@ describe('SettlementsService.ensureSnapshot with SNS metrics', () => {
     ]);
   });
 
+  it('reads an INSTAGRAM collaboration through SnsMetricsService, not the legacy view count', async () => {
+    // 3단계: 인스타그램도 새 길로 옮겨 옛 조회수 길(ViewCountPort)과 거울 연결을 보지 않는다.
+    const { service, snsMetrics, repository, instagram, viewCount } = build();
+    snsMetrics.outcome = {
+      kind: 'VIEWS',
+      views: 4321,
+      metrics: metricsOf({ views: 4321, viewsMetricName: 'views', likes: 300 }),
+    };
+    const target = collaboration({
+      submittedUrl: INSTAGRAM_URL,
+      platform: 'INSTAGRAM',
+      postKey: 'C8abc123',
+    });
+
+    await service.ensureSnapshot(target, 1);
+
+    expect(snsMetrics.calls).toEqual([
+      { collaboration: target, ctx: { finalAttempt: false } },
+    ]);
+    expect(instagram.calls).toEqual([]);
+    expect(viewCount.calls).toEqual([]);
+    expect(repository.created[0]).toMatchObject({
+      views: 4321,
+      metrics: { v: 1, platform: 'INSTAGRAM', viewsMetricName: 'views' },
+    });
+  });
+
   it('passes finalAttempt from the job context to the SNS read', async () => {
     const { service, snsMetrics } = build();
     const context: JobRunContext = { finalAttempt: true };
@@ -325,19 +352,13 @@ describe('SettlementsService.ensureSnapshot with SNS metrics', () => {
 
 describe('SettlementsService.ensureSnapshot on the legacy view count path', () => {
   it.each([
-    ['INSTAGRAM', INSTAGRAM_URL, 'C8abc123'],
     ['a collaboration with no platform', INSTAGRAM_URL, null],
     ['NAVER_BLOG', 'https://blog.naver.com/haru/223456789012', '223456789012'],
   ])(
     'reads %s exactly as before and stores null metrics',
     async (label, url, postKey) => {
       const { service, snsMetrics, repository, instagram, viewCount } = build();
-      const platform =
-        label === 'INSTAGRAM'
-          ? 'INSTAGRAM'
-          : label === 'NAVER_BLOG'
-            ? 'NAVER_BLOG'
-            : null;
+      const platform = label === 'NAVER_BLOG' ? 'NAVER_BLOG' : null;
       const target = collaboration({
         submittedUrl: url,
         platform,
@@ -365,11 +386,12 @@ describe('SettlementsService.ensureSnapshot on the legacy view count path', () =
     const { service, repository, instagram, viewCount } = build();
     instagram.connected = false;
 
+    // platform 열이 없던 시절의 옛 인스타그램 협업은 옛 길에 남아 거울 연결을 본다.
     await service.ensureSnapshot(
       collaboration({
         submittedUrl: INSTAGRAM_URL,
-        platform: 'INSTAGRAM',
-        postKey: 'C8abc123',
+        platform: null,
+        postKey: null,
       }),
       1,
     );
@@ -400,8 +422,8 @@ describe('SettlementsService.ensureSnapshot on the legacy view count path', () =
     const { service, repository, viewCount } = build();
     const target = collaboration({
       submittedUrl: INSTAGRAM_URL,
-      platform: 'INSTAGRAM',
-      postKey: 'C8abc123',
+      platform: null,
+      postKey: null,
     });
 
     viewCount.result = new ViewCountUnavailableError();

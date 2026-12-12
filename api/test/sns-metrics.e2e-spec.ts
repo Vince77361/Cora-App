@@ -20,7 +20,6 @@ const auth = { Authorization: 'Bearer user-a' };
 const T0 = new Date('2026-12-01T03:00:00.000Z');
 const DAY = 24 * 60 * 60 * 1000;
 const REGION = { regionSido: '서울특별시', regionSigungu: '성동구' };
-const REELS_URL = 'https://www.instagram.com/reel/C8abc123/';
 // 시험용 SNS 토큰 키: 실제 비밀값이 아니고 PAYOUT_ACCOUNT_KEY(setup-env)와 다르다.
 const TEST_SNS_TOKEN_KEY = Buffer.alloc(32, 9).toString('base64');
 
@@ -162,9 +161,9 @@ describe('sns metrics in settlements', () => {
     // 앱이 만들어질 때 SNS_TOKEN_KEY를 읽어 토큰 상자를 만든다. 다른 시험에 새지 않게 끝나면 되돌린다.
     previousKey = process.env.SNS_TOKEN_KEY;
     process.env.SNS_TOKEN_KEY = TEST_SNS_TOKEN_KEY;
-    // 틱톡·스레드 읽기 경로는 플랫폼 게이트가 열려 있어야 탄다(SNS_TOKEN_KEY와 같은 방식으로 되돌린다).
+    // 새 길로 읽는 플랫폼(3단계부터 인스타그램 포함)은 플랫폼 게이트가 열려 있어야 탄다(SNS_TOKEN_KEY와 같은 방식으로 되돌린다).
     previousEnabled = process.env.SNS_PLATFORMS_ENABLED;
-    process.env.SNS_PLATFORMS_ENABLED = 'TIKTOK,THREADS';
+    process.env.SNS_PLATFORMS_ENABLED = 'INSTAGRAM,TIKTOK,THREADS';
     prisma = new PrismaClient();
     // SNS_PLATFORMS_ENABLED는 AppModule을 불러오는 순간 설정으로 굳으므로, 값을 정한 뒤에야 가져온다(위쪽 import로 두면 늦다).
     const helpers =
@@ -190,24 +189,27 @@ describe('sns metrics in settlements', () => {
     else process.env.SNS_PLATFORMS_ENABLED = previousEnabled;
   });
 
-  describe('Instagram stays on the legacy path', () => {
-    it('records platform and post key on submission and stores the legacy views with null metrics', async () => {
+  describe('Instagram reads through the connected account', () => {
+    it('records platform and post key on submission and stores views with metrics', async () => {
+      // 3단계: 인스타그램도 연결 계정으로 새 길(PlatformMetricsPort)에서 읽는다. 가짜 지표는 게시물 키의 views-N을 읽는다.
+      await connect('INSTAGRAM', 'moca_daily');
       const s = await seed({ stage: 'FUNDED' });
 
       await request(app.getHttpServer() as Server)
         .post(`/collaborations/${s.collaborationId}/submission`)
         .set(auth)
-        .send({ url: `${REELS_URL}?views=4320` })
+        .send({ url: 'https://www.instagram.com/reel/views-4320/' })
         .expect(200);
 
       const collaboration = await collaborationOf(s.collaborationId);
       expect(collaboration.platform).toBe('INSTAGRAM');
-      expect(collaboration.postKey).toBe('C8abc123');
+      expect(collaboration.postKey).toBe('views-4320');
 
       await scheduler.runDue(T0);
       const [snapshot] = await snapshotsOf(s.collaborationId);
       expect(snapshot).toMatchObject({ dayIndex: 0, views: 4320 });
-      expect(snapshot.metrics).toBeNull();
+      expect(snapshot.metrics).toMatchObject({ v: 1, platform: 'INSTAGRAM' });
+      expect(JSON.stringify(snapshot.metrics)).not.toContain('fake:');
     });
   });
 

@@ -14,7 +14,9 @@ import {
   settlementMethodOfReward,
 } from './reward-terms';
 
-const store = { format: 'REELS' as const };
+// 인스타그램도 3단계부터 게이트를 본다(설계 5.5). 릴스 조회수 수당을 보는 시험은 인스타그램이 열린 개발 기본값으로 부른다.
+const OPEN_INSTAGRAM = { openPlatforms: ['INSTAGRAM'] };
+const store = { format: 'REELS' as const, ...OPEN_INSTAGRAM };
 
 describe('buildReward', () => {
   it('fills the store defaults when the view pay values are omitted', () => {
@@ -194,14 +196,23 @@ describe('buildReward with the SNS platform gate', () => {
     ).toThrow('아직 조회수 수당을 쓸 수 없는 형식이에요.');
   });
 
-  it('keeps Instagram per-view pay unaffected by the gate', () => {
-    expect(buildReward({ perView: {} }, { format: 'REELS' }).perViewCap).toBe(
-      60000,
-    );
+  it('rejects Instagram per-view pay while Instagram is closed and allows it when open', () => {
+    // 3단계: 인스타그램이 새 길로 옮겨 틱톡·스레드와 같은 게이트를 본다(빼면 조회수 수당 오퍼를 만들 수 없다).
+    for (const format of ['REELS', 'CARD_NEWS'] as const) {
+      expect(() => buildReward({ perView: {} }, { format })).toThrow(
+        '아직 조회수 수당을 쓸 수 없는 형식이에요.',
+      );
+      expect(() =>
+        buildReward({ perView: {} }, { format, openPlatforms: ['TIKTOK'] }),
+      ).toThrow('아직 조회수 수당을 쓸 수 없는 형식이에요.');
+      expect(
+        buildReward({ perView: {} }, { format, ...OPEN_INSTAGRAM }).perViewCap,
+      ).toBe(60000);
+    }
+    // 고정 현금만 있는 릴스는 게이트와 상관없다.
     expect(
-      buildReward({ perView: {} }, { format: 'CARD_NEWS', openPlatforms: [] })
-        .perViewCap,
-    ).toBe(60000);
+      buildReward({ fixedCash: 50000 }, { format: 'REELS' }).fixedCash,
+    ).toBe(50000);
   });
 
   it('passes the gate through buildTerms and buildBidTerms', () => {
@@ -304,7 +315,11 @@ describe('range error wording', () => {
 describe('buildTerms', () => {
   it('adds pieces, usage rights and the two calculated values to the reward', () => {
     expect(
-      buildTerms({ format: 'REELS', reward: { voucher: {}, perView: {} } }),
+      buildTerms(
+        { format: 'REELS', reward: { voucher: {}, perView: {} } },
+        {},
+        OPEN_INSTAGRAM,
+      ),
     ).toEqual({
       format: 'REELS',
       pieces: 1,
@@ -344,6 +359,7 @@ describe('buildTerms', () => {
       buildTerms(
         { format: 'REELS', reward: { voucher: {}, perView: {} } },
         defaults,
+        OPEN_INSTAGRAM,
       ),
     ).toMatchObject({
       voucherName: '커피',
@@ -362,6 +378,7 @@ describe('buildTerms', () => {
           usageRights: 'NONE',
         },
         defaults,
+        OPEN_INSTAGRAM,
       ),
     ).toMatchObject({
       viewRatePerThousand: 1500,
@@ -382,10 +399,11 @@ describe('buildTerms', () => {
       settlementMethod: 'FIXED',
     });
     expect(
-      buildTerms({
-        format: 'REELS',
-        reward: { fixedCash: 30000, perView: {} },
-      }),
+      buildTerms(
+        { format: 'REELS', reward: { fixedCash: 30000, perView: {} } },
+        {},
+        OPEN_INSTAGRAM,
+      ),
     ).toMatchObject({
       fixedCash: 30000,
       maxCashBurden: 90000,
@@ -428,10 +446,14 @@ describe('readTerms', () => {
   });
 
   it('round trips what copyOfTerms stores', () => {
-    const terms = buildTerms({
-      format: 'CARD_NEWS',
-      reward: { voucher: { people: 4 }, perView: { cap: 80000 } },
-    });
+    const terms = buildTerms(
+      {
+        format: 'CARD_NEWS',
+        reward: { voucher: { people: 4 }, perView: { cap: 80000 } },
+      },
+      {},
+      OPEN_INSTAGRAM,
+    );
     const copy = copyOfTerms(terms);
     expect(Object.keys(copy)).not.toContain('maxCashBurden');
     expect(Object.keys(copy)).not.toContain('settlementMethod');
@@ -545,6 +567,7 @@ describe('buildBidTerms', () => {
         usageRights: 'STORE_REPOST_6M',
       },
       50000,
+      OPEN_INSTAGRAM,
     );
     expect(terms).toEqual({
       format: 'REELS',
@@ -597,7 +620,7 @@ describe('buildBidTerms', () => {
       defaultPerViewCap: null,
       defaultUsageRights: 'STORE_REPOST_3M',
     });
-    expect(buildBidTerms(defaults, 100000)).toMatchObject({
+    expect(buildBidTerms(defaults, 100000, OPEN_INSTAGRAM)).toMatchObject({
       format: 'CARD_NEWS',
       viewRatePerThousand: 2000,
       perViewCap: 100000,

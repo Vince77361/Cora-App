@@ -16,6 +16,7 @@ import {
   SnsCallbackPort,
   SnsCallbackRequest,
   SnsConnectPort,
+  SnsPersonalAccountError,
   SnsRateLimitedError,
   SnsTokenExpiredError,
   SnsTokenSet,
@@ -53,8 +54,9 @@ const HOUR_MS = 60 * MIN_MS;
 const DAY_MS = 24 * HOUR_MS;
 
 // 갱신 기준(설계 Ruling 13·B8): access token이 이만큼보다 적게 남았으면 갱신한다.
-// 틱톡 access는 24시간이라 읽기 직전에 갱신하고, 스레드의 장기 토큰은 7일 전부터 갱신한다.
+// 틱톡 access는 24시간이라 읽기 직전에 갱신하고, 인스타그램·스레드의 장기 토큰(60일)은 7일 전부터 갱신한다.
 const REFRESH_WINDOW_MS: Record<ConnectPlatform, number> = {
+  INSTAGRAM: 7 * DAY_MS,
   TIKTOK: 2 * HOUR_MS,
   THREADS: 7 * DAY_MS,
 };
@@ -74,6 +76,11 @@ const MSG_DISCONNECT_BLOCKED =
   '진행 중인 협업이 있어 지금은 연동을 해제할 수 없어요.';
 const MSG_NOT_CONFIGURED = 'SNS 연결 설정이 아직 끝나지 않았어요.';
 const MSG_HANDLE = '계정 아이디는 영문, 숫자, 점, 밑줄만 쓸 수 있어요.';
+// 앱이 이 문구의 앞부분으로 개인 계정 안내를 가른다(3단계 설계 5.2). 글자를 바꾸지 않는다.
+const MSG_PERSONAL_ACCOUNT =
+  '개인 계정은 연동할 수 없어요. 인스타그램 앱에서 프로페셔널 계정으로 바꾼 뒤 다시 연동해 주세요.';
+// 옛 instagram_connections에서 옮긴 행의 계정 id 표지(마이그레이션 20261212090000). 실제 계정 id가 없어 핸들을 붙였다.
+const LEGACY_ACCOUNT_PREFIX = 'legacy:';
 
 // 오류의 이름이 클래스 이름 모양(대문자로 시작하고 Error·Exception으로 끝남)일 때만 로그에 남긴다.
 // 포트가 토큰이 든 문자열이나 이름 자리에 값을 넣은 객체를 던져도 로그로 새지 않게 하려는 것이다.
@@ -100,7 +107,7 @@ function normalizeHandle(raw: string): string {
   return handle;
 }
 
-// 크리에이터의 TikTok·Threads 계정 연결: 연결 시작·완료·해제, 토큰 갱신, 플랫폼의 해제·삭제 콜백.
+// 크리에이터의 Instagram·TikTok·Threads 계정 연결: 연결 시작·완료·해제, 토큰 갱신, 플랫폼의 해제·삭제 콜백.
 // 토큰은 이 파일의 함수 안에서만 열고 봉하며, 반환값·로그·오류에 싣지 않는다. 로그에는 종류·플랫폼만 남긴다.
 @Injectable()
 export class SnsConnectionsService {
@@ -178,6 +185,10 @@ export class SnsConnectionsService {
           platform === 'TIKTOK' ? pkceVerifierFor(key, input.state) : undefined,
       });
     } catch (error) {
+      // 개인 계정은 다시 시도해도 같으니 사용자가 할 일(프로페셔널 계정으로 바꾸기)을 알려 준다.
+      if (isPortError(error, SnsPersonalAccountError)) {
+        throw new AppError('CONFLICT', MSG_PERSONAL_ACCOUNT);
+      }
       // 플랫폼 오류의 메시지·값에는 code·토큰·응답 본문이 들어 있을 수 있어 종류만 남긴다.
       // 코드가 한 번 쓰이면 다시 못 쓰므로 사용자가 해야 할 일은 처음부터 다시 연결하는 것이다.
       this.logger.warn(
@@ -189,10 +200,13 @@ export class SnsConnectionsService {
     const handle = normalizeHandle(connected.handle);
 
     // 같은 크리에이터가 다른 계정으로 바꾸면 그 플랫폼 협업이 읽던 계정이 사라진다(같은 계정 재연결은 막지 않는다).
+    // 옛 표에서 옮긴 행은 계정 id 대신 'legacy:{핸들}'이라, 핸들이 같으면 같은 계정의 재연결로 본다:
+    // 그래야 옮겨진 크리에이터가 진행 중인 릴스 협업이 있어도 다시 연결해 조회수를 읽게 할 수 있다.
     const mine = await this.store.findLive(userId, platform);
     if (
       mine !== null &&
-      mine.externalAccountId !== connected.externalAccountId
+      mine.externalAccountId !== connected.externalAccountId &&
+      mine.externalAccountId !== `${LEGACY_ACCOUNT_PREFIX}${handle}`
     ) {
       await this.assertNoInProgress(userId, platform, MSG_SWITCH_BLOCKED);
     }
@@ -205,19 +219,26 @@ export class SnsConnectionsService {
     }
 
     const { token } = connected;
-    const saved = await this.store.upsert(userId, platform, {
-      externalAccountId: connected.externalAccountId,
-      handle,
-      scopes: connected.scopes,
-      accessTokenEnc: this.secretBox.seal(token.accessToken),
-      refreshTokenEnc:
-        token.refreshToken === null
-          ? null
-          : this.secretBox.seal(token.refreshToken),
-      accessExpiresAt: token.accessExpiresAt,
-      refreshExpiresAt: token.refreshExpiresAt,
-      consentedAt: now,
-    });
+    // 인스타그램이면 저장소가 같은 트랜잭션에서 거울(instagram_connections)과 프로필 아이디도 쓴다(설계 5.3).
+    // 거울 아이디를 다른 크리에이터가 갖고 있어도(옛 행) null이 와 아래 409로 간다.
+    const saved = await this.store.upsert(
+      userId,
+      platform,
+      {
+        externalAccountId: connected.externalAccountId,
+        handle,
+        scopes: connected.scopes,
+        accessTokenEnc: this.secretBox.seal(token.accessToken),
+        refreshTokenEnc:
+          token.refreshToken === null
+            ? null
+            : this.secretBox.seal(token.refreshToken),
+        accessExpiresAt: token.accessExpiresAt,
+        refreshExpiresAt: token.refreshExpiresAt,
+        consentedAt: now,
+      },
+      { followers: connected.followers },
+    );
     // 검사와 저장 사이에 다른 크리에이터가 먼저 같은 계정을 연결한 경우다.
     if (saved === null) throw new AppError('CONFLICT', MSG_TAKEN);
     return { platform, handle, status: 'ACTIVE', connectedAt: now };
@@ -301,6 +322,34 @@ export class SnsConnectionsService {
     );
   }
 
+  // 포트폴리오 가져오기·팔로워 갱신(instagram 모듈)이 쓰는 인스타그램 토큰. 갱신 기준 안이면 먼저 갱신하고 연다.
+  // 연결이 없거나 ACTIVE가 아니거나 열 수 없으면 null이다: 부르는 쪽은 "연결 없음"으로 다룬다.
+  // 토큰은 반환값으로만 나가고, 실패 로그에는 종류만 남긴다.
+  async openInstagramAccessToken(creatorId: string): Promise<string | null> {
+    const live = await this.store.findLive(creatorId, 'INSTAGRAM');
+    if (live === null || live.status !== 'ACTIVE') return null;
+    try {
+      if ((await this.ensureFresh(live.id)) === 'RECONNECT') return null;
+      // 갱신이 토큰을 바꿨을 수 있어 다시 읽는다.
+      const connection = await this.store.findLiveById(live.id);
+      if (
+        connection === null ||
+        connection.status !== 'ACTIVE' ||
+        connection.accessTokenEnc === null
+      ) {
+        return null;
+      }
+      return this.secretBox.open(connection.accessTokenEnc);
+    } catch (error) {
+      this.logger.warn(
+        `인스타그램 토큰을 열지 못했어요. platform=INSTAGRAM kind=${
+          error instanceof SnsReadFailedError ? error.kind : kindOf(error)
+        }`,
+      );
+      return null;
+    }
+  }
+
   // 읽기 직전에 부른다. 기준 안이거나 force면 갱신해 새 토큰을 저장한다. 호출한 쪽은 'OK'면 연결을 다시 읽어 쓴다.
   // 다른 작업이 먼저 갱신했을 수 있어 저장은 잠금 대신 조건부 저장이고(설계 Ruling 13), 진 쪽은 그 토큰을 쓴다.
   async ensureFresh(
@@ -362,6 +411,7 @@ export class SnsConnectionsService {
     const now = this.clock.now().getTime();
     const due = await this.store.findDueForRefresh({
       accessBefore: {
+        INSTAGRAM: new Date(now + REFRESH_WINDOW_MS.INSTAGRAM),
         TIKTOK: new Date(now + REFRESH_WINDOW_MS.TIKTOK),
         THREADS: new Date(now + REFRESH_WINDOW_MS.THREADS),
       },

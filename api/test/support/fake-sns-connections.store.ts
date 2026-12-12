@@ -37,6 +37,8 @@ export class FakeSnsConnectionsStore implements SnsConnectionsStore {
     confirmationCode: string;
     completedAt: Date | null;
   }> = [];
+  // 저장소가 인스타그램 거울에 쓰는 팔로워 수(연결 id별). 서비스가 포트의 값을 넘기는지 본다.
+  private readonly followers = new Map<string, number | null>();
   private seq = 0;
 
   seed(
@@ -61,6 +63,10 @@ export class FakeSnsConnectionsStore implements SnsConnectionsStore {
     };
     this.rows.push(stored);
     return stored;
+  }
+
+  followersOf(id: string): number | null | undefined {
+    return this.followers.get(id);
   }
 
   get(id: string): StoredSnsConnection {
@@ -136,6 +142,7 @@ export class FakeSnsConnectionsStore implements SnsConnectionsStore {
     creatorId: string,
     platform: string,
     data: SnsConnectionData,
+    mirror: { followers: number | null } = { followers: null },
   ): Promise<{ id: string } | null> {
     // 부분 유일 인덱스: 다른 행이 같은 계정을 살아 있는 채로 갖고 있으면 충돌이다.
     const taken = this.rows.some(
@@ -155,6 +162,7 @@ export class FakeSnsConnectionsStore implements SnsConnectionsStore {
         lastErrorCode: null,
         deletedAt: null,
       });
+      this.followers.set(existing.id, mirror.followers);
       return Promise.resolve({ id: existing.id });
     }
     const created = this.seed({
@@ -162,6 +170,7 @@ export class FakeSnsConnectionsStore implements SnsConnectionsStore {
       platform: platform as ConnectPlatform,
       ...data,
     });
+    this.followers.set(created.id, mirror.followers);
     return Promise.resolve({ id: created.id });
   }
 

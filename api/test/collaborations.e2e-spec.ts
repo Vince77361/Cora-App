@@ -18,6 +18,7 @@ import { JobScheduler } from '../src/core/jobs/job-scheduler';
 import { assertBalanced } from '../src/money/ledger/ledger-postings';
 import { DeliveriesRepository } from '../src/money/settlements/deliveries.repository';
 import { ViewReportService } from '../src/money/settlements/view-report.service';
+import { connectInstagram } from './helpers/connect-instagram';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
 import { FakeClock } from './support/fake-clock';
@@ -35,6 +36,9 @@ const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
 const REGION = { regionSido: '서울특별시', regionSigungu: '성동구' };
 const REELS_URL = 'https://www.instagram.com/reel/C8abc123/';
+// 가짜 지표 어댑터의 시나리오 문법: 게시물 키에 views-N이 있으면 그 조회수다.
+const reelWithViews = (views: number) =>
+  `https://www.instagram.com/reel/views-${views}/`;
 // 제출 7일 뒤(2026-12-08 화)에 정산되면 지급일은 다음 주 수요일 2026-12-16 10:00 KST다.
 const PAYDAY = new Date('2026-12-16T01:00:00.000Z');
 
@@ -202,16 +206,8 @@ describe('collaborations', () => {
       create: { userId: USER_A, displayName: '모카', ...REGION },
     });
     if (perView) {
-      await prisma.instagramConnection.upsert({
-        where: { creatorId: USER_A },
-        update: {},
-        create: {
-          creatorId: USER_A,
-          handle: 'moca_daily',
-          followers: 1200,
-          refreshedAt: T0,
-        },
-      });
+      // 크리에이터가 인스타그램을 새 SNS 연결 API로 연결해 둔다(조회수 수당의 소유 확인·조회수 읽기가 이 연결을 쓴다).
+      await connectInstagram(server, creatorAuth, 'moca_daily');
     }
     const hasVoucher = rewardType !== 'PER_VIEW';
     const columns = {
@@ -455,7 +451,7 @@ describe('collaborations', () => {
 
     it('shows earned so far to the creator and expected refund to the owner only', async () => {
       const s = await seed();
-      await submit(s.collaborationId, `${REELS_URL}?views=4320`).expect(200);
+      await submit(s.collaborationId, reelWithViews(4320)).expect(200);
       await scheduler.runDue(clock.now());
 
       const creator = bodyOf(await get(s.collaborationId).expect(200));
@@ -464,7 +460,7 @@ describe('collaborations', () => {
         currentViews: 4320,
         earnedSoFar: 43200,
         expectedRefund: null,
-        submittedUrl: `${REELS_URL}?views=4320`,
+        submittedUrl: reelWithViews(4320),
         countingEndsAt: new Date(T0.getTime() + 7 * DAY).toISOString(),
         canCancel: false,
       });
@@ -487,7 +483,7 @@ describe('collaborations', () => {
     it('shows the amount earned so far with the per thousand rate', async () => {
       // 1,000회당 2,000원, 상한 60,000원: 12,500회 → 25,000원, 환급 예정 35,000원.
       const s = await seed({ ratePerThousand: 2000, perViewCap: 60000 });
-      await submit(s.collaborationId, `${REELS_URL}?views=12500`).expect(200);
+      await submit(s.collaborationId, reelWithViews(12500)).expect(200);
       await scheduler.runDue(clock.now());
 
       const creator = bodyOf(await get(s.collaborationId).expect(200));
@@ -753,7 +749,7 @@ describe('collaborations', () => {
         });
     // 제출하고 7일을 지나 정산까지 돌린다(조회수 4,320회 → 지급 43,200원, 환급 56,800원). 7일째에 계산이 만들어지고 사장님이 확인한다.
     async function submitAndSettle(s: Seeded): Promise<void> {
-      await submit(s.collaborationId, `${REELS_URL}?views=4320`).expect(200);
+      await submit(s.collaborationId, reelWithViews(4320)).expect(200);
       clock.set(new Date(T0.getTime() + 7 * DAY));
       await scheduler.runDue(clock.now());
       await confirmAsOwner(s.collaborationId);
@@ -813,7 +809,7 @@ describe('collaborations', () => {
 
     it('reports NONE when the payout is 0 won', async () => {
       const s = await seed();
-      await submit(s.collaborationId, `${REELS_URL}?views=0`).expect(200);
+      await submit(s.collaborationId, reelWithViews(0)).expect(200);
       clock.set(new Date(T0.getTime() + 7 * DAY));
       await scheduler.runDue(clock.now());
       await confirmAsOwner(s.collaborationId);

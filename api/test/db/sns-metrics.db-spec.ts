@@ -394,11 +394,18 @@ describe('collaborations.platform and post_key', () => {
     });
   });
 
-  it('allows the same Instagram post key on two collaborations', async () => {
+  it('the widened partial unique index rejects a second INSTAGRAM collaboration with the same post_key', async () => {
     await collaboration({ platform: 'INSTAGRAM', postKey: 'ABC123' });
-    await expect(
+    const error = await caught(() =>
       collaboration({ platform: 'INSTAGRAM', postKey: 'ABC123' }),
-    ).resolves.toBeDefined();
+    );
+    expect(error).toBeInstanceOf(Prisma.PrismaClientKnownRequestError);
+    const known = error as Prisma.PrismaClientKnownRequestError;
+    expect(known.code).toBe('P2002');
+    expect(known.meta).toEqual({
+      modelName: 'Collaboration',
+      target: ['platform', 'post_key'],
+    });
   });
 
   it('does not count a soft-deleted collaboration against the TikTok post key', async () => {

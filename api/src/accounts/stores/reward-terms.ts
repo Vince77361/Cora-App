@@ -78,7 +78,8 @@ export function buildReward(
     );
   }
   // 연결해 조회수를 읽을 수 없는(게이트가 닫힌) 새 길 플랫폼의 형식에는 조회수 수당을 걸 수 없다.
-  // 인스타그램·쇼츠는 게이트를 보지 않는다(옛 길이라 막으면 지금 동작이 바뀐다).
+  // 인스타그램도 3단계에서 새 길로 옮겨 게이트를 본다(운영에서 INSTAGRAM을 빼면 릴스 조회수 수당을 만들 수 없다).
+  // 쇼츠는 옛 길이라 게이트를 보지 않는다.
   if (hasPerView) {
     const platform = platformOfFormat(opts.format);
     if (

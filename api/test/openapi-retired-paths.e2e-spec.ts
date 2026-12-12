@@ -41,6 +41,10 @@ const RETIRED_PATHS = [
   // 광고주 AI 초안(콘텐츠 초안). AI 제작 폐기(2026-12-03)로 서버와 앱에서 내렸다(2026-12-06).
   '/stores/me/content-drafts',
   '/stores/me/content-drafts/{kind}/regenerate',
+  // 인스타그램 옛 연결 끝점. 3단계(2026-12-12)에서 새 SNS 연결 API(/sns/connections/instagram/*)로 옮겼다.
+  // DELETE /instagram/connection도 내렸지만 같은 경로의 GET이 남아 경로 단위인 이 목록에는 넣지 않는다.
+  '/instagram/connect',
+  '/instagram/connect/complete',
 ];
 
 // 브랜드 흐름과 이름이 비슷한 가게 오퍼 흐름의 끝점. 지우다가 함께 사라지지 않았는지 본다.

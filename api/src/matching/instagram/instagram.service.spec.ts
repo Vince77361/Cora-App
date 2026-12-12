@@ -1,15 +1,7 @@
 import { Logger } from '@nestjs/common';
-import {
-  Collaboration,
-  InstagramConnection,
-  SettlementMethod,
-} from '@prisma/client';
-import { CollaborationsRepository } from '../../collab/collaborations/collaborations.repository';
-import { SecretBox } from '../../core/common/crypto/secret-box';
+import { InstagramConnection } from '@prisma/client';
 import { AppError } from '../../core/common/errors/app-error';
-import { CreatorsService } from '../../accounts/creators/creators.service';
 import { FeaturedPostsService } from '../../accounts/creators/featured-posts.service';
-import { FakeInstagramAdapter } from '../../core/integrations/instagram/fake-instagram.adapter';
 import {
   InstagramMediaPart,
   InstagramPort,
@@ -18,49 +10,43 @@ import {
 import { UsersService } from '../../accounts/users/users.service';
 import { FakeClock } from '../../../test/support/fake-clock';
 import { FakeStoragePort } from '../../../test/support/fake-storage.port';
-import {
-  InstagramConnectionData,
-  InstagramRepository,
-} from './instagram.repository';
+import type { SnsConnectionsService } from '../sns-metrics';
+import { InstagramRepository } from './instagram.repository';
 import { InstagramService } from './instagram.service';
 
 const CREATOR = '11111111-1111-4111-8111-111111111111';
-const OTHER = '22222222-2222-4222-8222-222222222222';
-const KEY = Buffer.alloc(32, 3).toString('base64');
 const T0 = new Date('2026-12-01T00:00:00.000Z');
 
-// 서비스 규칙만 보려고 메모리에 저장하는 손 구현. 유일 제약(SQL)은 e2e가 확인한다.
+// 서비스 규칙만 보려고 메모리에 저장하는 손 구현(거울 표). 거울을 쓰는 일은 SNS 연결 저장소가 하므로 시험이 직접 넣는다.
 class FakeInstagramRepository extends InstagramRepository {
   readonly rows = new Map<string, InstagramConnection>();
-  // 읽을 때는 비어 있었는데 저장할 때 다른 요청이 먼저 그 아이디를 연결한 경우를 흉내 낸다.
-  loseHandleRace = false;
 
   constructor() {
     super(null as never);
   }
 
-  findByCreatorId(creatorId: string) {
-    return Promise.resolve(this.rows.get(creatorId) ?? null);
-  }
-
-  findByHandle(handle: string) {
-    return Promise.resolve(
-      [...this.rows.values()].find((row) => row.handle === handle) ?? null,
-    );
-  }
-
-  upsert(creatorId: string, data: InstagramConnectionData) {
-    if (this.loseHandleRace) return Promise.resolve(null);
-    const row = {
+  seed(
+    creatorId: string,
+    over: Partial<InstagramConnection> = {},
+  ): InstagramConnection {
+    const row: InstagramConnection = {
       id: `id-${creatorId}`,
       creatorId,
-      ...data,
+      handle: `h_${creatorId}`,
+      followers: 100,
+      tokenEnc: null,
+      refreshedAt: T0,
       createdAt: T0,
       updatedAt: T0,
       deletedAt: null,
-    } as InstagramConnection;
+      ...over,
+    };
     this.rows.set(creatorId, row);
-    return Promise.resolve(row);
+    return row;
+  }
+
+  findByCreatorId(creatorId: string) {
+    return Promise.resolve(this.rows.get(creatorId) ?? null);
   }
 
   remove(creatorId: string) {
@@ -98,34 +84,13 @@ class FakeUsers extends UsersService {
   }
 }
 
-class FakeCreators extends CreatorsService {
-  readonly overwritten: { userId: string; handle: string }[] = [];
-  constructor() {
-    super(
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-    );
-  }
-  overwriteInstagramHandle(userId: string, handle: string): Promise<void> {
-    this.overwritten.push({ userId, handle });
-    return Promise.resolve();
-  }
-}
-
-class FakeCollaborations extends CollaborationsRepository {
-  held: Pick<Collaboration, 'kind' | 'stage'>[] = [];
-  asked: { creatorId: string; methods: string[] }[] = [];
-  constructor() {
-    super(null as never, null as never);
-  }
-  listForCreator(creatorId: string, methods: SettlementMethod[]) {
-    this.asked.push({ creatorId, methods });
-    return Promise.resolve(this.held);
+// sns-metrics가 내놓는 인스타그램 토큰 열기의 손 구현. 크리에이터별로 정해 둔 토큰을 돌려주고, 없으면 null(연결 없음)이다.
+class FakeTokens {
+  readonly byCreator = new Map<string, string>();
+  readonly asked: string[] = [];
+  openInstagramAccessToken(creatorId: string): Promise<string | null> {
+    this.asked.push(creatorId);
+    return Promise.resolve(this.byCreator.get(creatorId) ?? null);
   }
 }
 
@@ -230,25 +195,20 @@ async function errorOf(promise: Promise<unknown>): Promise<AppError> {
 describe('InstagramService', () => {
   let repo: FakeInstagramRepository;
   let users: FakeUsers;
-  let creators: FakeCreators;
-  let collaborations: FakeCollaborations;
+  let tokens: FakeTokens;
   let clock: FakeClock;
-  let box: SecretBox;
   let storage: FakeStoragePort;
   let featured: FakeFeaturedPosts;
   let service: InstagramService;
 
   function build(
-    secretBox: SecretBox,
-    port: InstagramPort = new FakeInstagramAdapter(),
+    port: InstagramPort = new ScriptedInstagram(),
   ): InstagramService {
     return new InstagramService(
       repo,
       port,
       users,
-      creators,
-      collaborations,
-      secretBox,
+      tokens as unknown as SnsConnectionsService,
       clock,
       storage,
       featured,
@@ -258,220 +218,48 @@ describe('InstagramService', () => {
   beforeEach(() => {
     repo = new FakeInstagramRepository();
     users = new FakeUsers();
-    creators = new FakeCreators();
-    collaborations = new FakeCollaborations();
+    tokens = new FakeTokens();
     clock = new FakeClock(T0);
     storage = new FakeStoragePort();
     featured = new FakeFeaturedPosts();
-    box = new SecretBox(KEY);
-    service = build(box);
+    service = build();
   });
 
-  it('begins a connect with the fake deep link', async () => {
-    await expect(service.begin(CREATOR)).resolves.toEqual({
-      connectUrl: 'cora-dev://fake-instagram',
-    });
-  });
-
-  it('connects the typed handle, seals the token and overwrites the profile handle', async () => {
-    const result = await service.complete(CREATOR, 'haru_cafe');
-    expect(result).toEqual({ handle: 'haru_cafe', followers: 2100 });
-    const row = repo.rows.get(CREATOR)!;
-    expect(row.followers).toBe(2100);
-    expect(row.refreshedAt).toEqual(T0);
-    expect(row.tokenEnc).not.toBeNull();
-    expect(row.tokenEnc).not.toContain('fake-instagram-token');
-    expect(box.open(row.tokenEnc!)).toBe('fake-instagram-token-haru_cafe');
-    expect(creators.overwritten).toEqual([
-      { userId: CREATOR, handle: 'haru_cafe' },
-    ]);
+  it('reads the connection from the mirror table', async () => {
+    expect(await service.getConnection(CREATOR)).toBeNull();
+    repo.seed(CREATOR, { handle: 'haru_cafe', followers: 2100 });
     expect(await service.getConnection(CREATOR)).toEqual({
       handle: 'haru_cafe',
       followers: 2100,
     });
   });
 
-  it('strips one leading @ and surrounding spaces from the typed handle', async () => {
-    const result = await service.complete(CREATOR, ' @haru_cafe ');
-    expect(result.handle).toBe('haru_cafe');
-  });
-
-  it('stores a null token with a warning when the key is not configured', async () => {
-    const warn = jest
-      .spyOn(Logger.prototype, 'warn')
-      .mockImplementation(() => undefined);
-    const result = await build(new SecretBox(undefined)).complete(
-      CREATOR,
-      'haru_cafe',
-    );
-    expect(result.handle).toBe('haru_cafe');
-    expect(repo.rows.get(CREATOR)!.tokenEnc).toBeNull();
-    expect(JSON.stringify(warn.mock.calls)).toContain('PAYOUT_ACCOUNT_KEY');
-    expect(JSON.stringify(warn.mock.calls)).not.toContain(
-      'fake-instagram-token',
-    );
-    warn.mockRestore();
-  });
-
-  it('rejects a handle another creator already connected', async () => {
-    await service.complete(OTHER, 'haru_cafe');
-    const error = await errorOf(service.complete(CREATOR, 'haru_cafe'));
-    expect(error.code).toBe('CONFLICT');
-    expect(repo.rows.has(CREATOR)).toBe(false);
-    expect(creators.overwritten).toHaveLength(1);
-  });
-
-  it('rejects a handle taken between the read and the write', async () => {
-    repo.loseHandleRace = true;
-    const error = await errorOf(service.complete(CREATOR, 'haru_cafe'));
-    expect(error.code).toBe('CONFLICT');
-    expect(creators.overwritten).toHaveLength(0);
-  });
-
-  it('lowercases the handle so letter case cannot connect one account twice', async () => {
-    const result = await service.complete(OTHER, 'Haru_Cafe');
-    expect(result.handle).toBe('haru_cafe');
-    expect((await errorOf(service.complete(CREATOR, 'haru_cafe'))).code).toBe(
-      'CONFLICT',
-    );
-    expect((await errorOf(service.complete(CREATOR, 'HARU_CAFE'))).code).toBe(
-      'CONFLICT',
-    );
-  });
-
-  it('rejects a handle in a bad format from the provider', async () => {
-    expect((await errorOf(service.complete(CREATOR, 'haru cafe!'))).code).toBe(
-      'VALIDATION_FAILED',
-    );
-    expect(repo.rows.size).toBe(0);
-  });
-
-  it('lets the same creator connect again with the same or another handle', async () => {
-    await service.complete(CREATOR, 'haru_cafe');
-    await expect(service.complete(CREATOR, 'haru_cafe')).resolves.toMatchObject(
-      { handle: 'haru_cafe' },
-    );
-    await expect(service.complete(CREATOR, 'haru_two')).resolves.toMatchObject({
-      handle: 'haru_two',
-    });
-    expect(repo.rows.size).toBe(1);
-  });
-
-  it('returns null from getConnection when nothing is connected', async () => {
-    expect(await service.getConnection(CREATOR)).toBeNull();
-  });
-
-  it('disconnects when no per-view collaboration is in progress', async () => {
-    await service.complete(CREATOR, 'haru_cafe');
-    collaborations.held = [
-      { kind: 'STORE_OFFER', stage: 'SETTLED' },
-      { kind: 'STORE_OFFER', stage: 'CANCELLED' },
-    ];
-    await service.disconnect(CREATOR);
-    expect(repo.rows.has(CREATOR)).toBe(false);
-    expect(collaborations.asked).toEqual([
-      { creatorId: CREATOR, methods: ['PER_VIEW', 'FIXED_AND_PER_VIEW'] },
-    ]);
-  });
-
-  it.each(['FUNDED', 'COUNTING', 'HALTED'] as const)(
-    'refuses to disconnect while a per-view collaboration is %s',
-    async (stage) => {
-      await service.complete(CREATOR, 'haru_cafe');
-      collaborations.held = [{ kind: 'STORE_OFFER', stage }];
-      const error = await errorOf(service.disconnect(CREATOR));
-      expect(error.code).toBe('CONFLICT');
-      expect(repo.rows.has(CREATOR)).toBe(true);
-    },
-  );
-
-  it('refuses to disconnect while a per-view collaboration awaits payment', async () => {
-    await service.complete(CREATOR, 'haru_cafe');
-    collaborations.held = [{ kind: 'STORE_OFFER', stage: 'AWAITING_PAYMENT' }];
-    expect((await errorOf(service.disconnect(CREATOR))).code).toBe('CONFLICT');
-    expect(repo.rows.has(CREATOR)).toBe(true);
-  });
-
-  it.each(['AWAITING_PAYMENT', 'FUNDED', 'COUNTING', 'HALTED'] as const)(
-    'refuses to switch to another handle while a per-view collaboration is %s',
-    async (stage) => {
-      await service.complete(CREATOR, 'haru_cafe');
-      collaborations.held = [{ kind: 'STORE_OFFER', stage }];
-      const error = await errorOf(service.complete(CREATOR, 'haru_two'));
-      expect(error.code).toBe('CONFLICT');
-      expect(repo.rows.get(CREATOR)!.handle).toBe('haru_cafe');
-    },
-  );
-
-  it('still lets the creator reconnect the same handle (token refresh) while per-view money is held', async () => {
-    await service.complete(CREATOR, 'haru_cafe');
-    collaborations.held = [
-      { kind: 'STORE_OFFER', stage: 'COUNTING' },
-      { kind: 'STORE_OFFER', stage: 'AWAITING_PAYMENT' },
-    ];
-    await expect(service.complete(CREATOR, '@Haru_Cafe')).resolves.toEqual({
-      handle: 'haru_cafe',
-      followers: 2100,
-    });
-  });
-
-  it('lets the creator switch handle when no per-view collaboration is in progress', async () => {
-    await service.complete(CREATOR, 'haru_cafe');
-    collaborations.held = [{ kind: 'STORE_OFFER', stage: 'SETTLED' }];
-    await expect(service.complete(CREATOR, 'haru_two')).resolves.toMatchObject({
-      handle: 'haru_two',
-    });
-  });
-
-  it('treats disconnecting with nothing connected as done', async () => {
-    await expect(service.disconnect(CREATOR)).resolves.toBeUndefined();
-  });
-
-  it('allows only creators to use the connection endpoints', async () => {
-    for (const role of ['STORE', null] as const) {
-      users.role = role;
-      for (const run of [
-        () => service.begin(CREATOR),
-        () => service.complete(CREATOR, 'haru_cafe'),
-        () => service.getMine(CREATOR),
-        () => service.disconnect(CREATOR),
-      ]) {
-        expect((await errorOf(run())).code).toBe('FORBIDDEN');
-      }
-    }
-    expect(repo.rows.size).toBe(0);
-  });
-
   it('throws NOT_FOUND from getMine before connecting', async () => {
     expect((await errorOf(service.getMine(CREATOR))).code).toBe('NOT_FOUND');
-    await service.complete(CREATOR, 'haru_cafe');
+    repo.seed(CREATOR, { handle: 'haru_cafe', followers: 2100 });
     expect(await service.getMine(CREATOR)).toEqual({
       handle: 'haru_cafe',
       followers: 2100,
     });
   });
 
-  it('maps the personal account error to 409 with the guidance sentence', async () => {
-    const error = await errorOf(service.complete(CREATOR, 'personal_minji'));
-    expect(error.code).toBe('CONFLICT');
-    expect(error.message).toBe(
-      '개인 계정은 연동할 수 없어요. 인스타그램 앱에서 프로페셔널 계정으로 바꾼 뒤 다시 연동해 주세요.',
-    );
-    expect(repo.rows.size).toBe(0);
-    expect(creators.overwritten).toHaveLength(0);
+  it('allows only creators to read the connection', async () => {
+    users.role = 'STORE';
+    expect((await errorOf(service.getMine(CREATOR))).code).toBe('FORBIDDEN');
   });
 
   describe('instagram posts', () => {
     let port: ScriptedInstagram;
 
-    beforeEach(async () => {
+    beforeEach(() => {
       port = new ScriptedInstagram();
       port.posts = [photo('p1'), video('v1'), photo('p2'), video('v2')];
-      service = build(box, port);
-      await service.complete(CREATOR, 'haru_cafe');
+      service = build(port);
+      repo.seed(CREATOR, { handle: 'haru_cafe' });
+      tokens.byCreator.set(CREATOR, 'tok');
     });
 
-    it('lists the posts of the connected account with the unsealed token', async () => {
+    it('lists the posts of the connected account with the token from the sns connection', async () => {
       const posts = await service.listPosts(CREATOR);
       expect(posts.map((p) => p.id)).toEqual(['p1', 'v1', 'p2', 'v2']);
       expect(posts[1]).toEqual({
@@ -483,17 +271,15 @@ describe('InstagramService', () => {
         sizeBytes: 8 * 1024 * 1024,
       });
       expect(port.tokens).toEqual(['tok']);
+      expect(tokens.asked).toEqual([CREATOR]);
     });
 
-    it('passes a null token when the key is not configured', async () => {
-      const warn = jest
-        .spyOn(Logger.prototype, 'warn')
-        .mockImplementation(() => undefined);
-      service = build(new SecretBox(undefined), port);
-      await service.complete(CREATOR, 'haru_cafe');
-      await service.listPosts(CREATOR);
-      expect(port.tokens).toEqual([null]);
-      warn.mockRestore();
+    it('returns 404 when the sns connection has no usable token, even with a mirror row', async () => {
+      tokens.byCreator.delete(CREATOR);
+      expect((await errorOf(service.listPosts(CREATOR))).code).toBe(
+        'NOT_FOUND',
+      );
+      expect(port.tokens).toEqual([]);
     });
 
     it("copies a photo post into storage under the creator's folder", async () => {
@@ -657,7 +443,8 @@ describe('InstagramService', () => {
     });
 
     it('does not list or import without a connection', async () => {
-      await service.disconnect(CREATOR);
+      tokens.byCreator.delete(CREATOR);
+      repo.rows.delete(CREATOR);
       expect((await errorOf(service.listPosts(CREATOR))).code).toBe(
         'NOT_FOUND',
       );
@@ -682,7 +469,7 @@ describe('InstagramService', () => {
     let port: ScriptedInstagram;
     let svc: InstagramService;
 
-    // 크리에이터마다 봉한 토큰 'tok-<id>'와 refreshedAt을 정해 연결 한 줄을 만든다.
+    // 크리에이터마다 거울 한 줄과 SNS 연결 토큰 'tok-<id>'를 정한다. token이 null이면 쓸 수 있는 연결이 없다.
     function connect(
       creatorId: string,
       refreshedAt: Date,
@@ -690,23 +477,17 @@ describe('InstagramService', () => {
     ) {
       const token =
         options.token === undefined ? `tok-${creatorId}` : options.token;
-      repo.rows.set(creatorId, {
-        id: `id-${creatorId}`,
-        creatorId,
-        handle: `h_${creatorId}`,
+      repo.seed(creatorId, {
         followers: options.followers ?? 100,
-        tokenEnc: token === null ? null : box.seal(token),
         refreshedAt,
-        createdAt: T0,
-        updatedAt: T0,
-        deletedAt: null,
       });
+      if (token !== null) tokens.byCreator.set(creatorId, token);
     }
 
     beforeEach(() => {
       port = new ScriptedInstagram();
       clock = new FakeClock(new Date(T0.getTime() + 100 * HOUR));
-      svc = build(box, port);
+      svc = build(port);
     });
 
     it('refreshes followers older than 20 hours and skips fresh ones', async () => {
@@ -747,7 +528,7 @@ describe('InstagramService', () => {
       warn.mockRestore();
     });
 
-    it('skips a connection without a stored token and continues', async () => {
+    it('skips a mirror row without a usable sns connection and continues', async () => {
       const warn = jest
         .spyOn(Logger.prototype, 'warn')
         .mockImplementation(() => undefined);
@@ -761,19 +542,6 @@ describe('InstagramService', () => {
       expect(repo.rows.get('none')!.followers).toBe(100);
       expect(repo.rows.get('good')!.followers).toBe(321);
       expect(JSON.stringify(warn.mock.calls)).toContain('id-none');
-      warn.mockRestore();
-    });
-
-    it('does nothing and fetches nothing when the key is not configured', async () => {
-      const warn = jest
-        .spyOn(Logger.prototype, 'warn')
-        .mockImplementation(() => undefined);
-      connect('a', new Date(clock.now().getTime() - 30 * HOUR));
-      const noKey = build(new SecretBox(undefined), port);
-
-      await noKey.refreshStaleFollowers();
-
-      expect(repo.followerUpdates).toEqual([]);
       warn.mockRestore();
     });
   });

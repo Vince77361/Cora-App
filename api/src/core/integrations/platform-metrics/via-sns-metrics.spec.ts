@@ -3,7 +3,7 @@ import { VIA_LEGACY_VIEW_COUNT, viaSnsMetrics } from './via-sns-metrics';
 
 describe('viaSnsMetrics', () => {
   const EXPECTED: Record<SnsPlatform, boolean> = {
-    INSTAGRAM: false,
+    INSTAGRAM: true,
     THREADS: true,
     TIKTOK: true,
     NAVER_BLOG: false,
@@ -26,7 +26,7 @@ describe('viaSnsMetrics', () => {
     expect(Object.keys(EXPECTED).sort()).toEqual([...SNS_PLATFORMS].sort());
   });
 
-  it('lists only Instagram on the legacy view count route for now', () => {
-    expect(VIA_LEGACY_VIEW_COUNT).toEqual(['INSTAGRAM']);
+  it('leaves no platform on the legacy view count route', () => {
+    expect(VIA_LEGACY_VIEW_COUNT).toEqual([]);
   });
 });

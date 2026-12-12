@@ -7,7 +7,6 @@ import { CollaborationsRepository } from '../collaborations/collaborations.repos
 import { ConversationsService } from '../conversations/conversations.service';
 import type { SystemCode, SystemParams } from '../conversations/system-lines';
 import { CreatorsService } from '../../accounts/creators/creators.service';
-import { InstagramService } from '../../matching/instagram/instagram.service';
 import type { CreatorSummaryModel } from '../../accounts/creators/dto/creator-profile.model';
 import {
   NotifyInput,
@@ -512,30 +511,7 @@ class FakeCreators extends CreatorsService {
   }
 }
 
-// 연결 여부만 필요하다. 연결 자체는 인스타그램 서비스 spec이 확인한다.
-class FakeInstagram extends InstagramService {
-  connected = false;
-  constructor() {
-    super(
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-    );
-  }
-  getConnection(): ReturnType<InstagramService['getConnection']> {
-    return Promise.resolve(
-      this.connected ? { handle: 'haru', followers: 2100 } : null,
-    );
-  }
-}
-
-// 지금 읽을 수 있는 틱톡·스레드 연결만 필요하다. 연결 관리는 sns-metrics spec이 확인한다.
+// 지금 읽을 수 있는(ACTIVE) 연결만 필요하다. 연결 관리는 sns-metrics spec이 확인한다.
 class FakeSnsConnections {
   readonly active = new Set<ConnectPlatform>();
   activePlatforms(): Promise<ReadonlySet<ConnectPlatform>> {
@@ -582,7 +558,6 @@ describe('OffersService', () => {
   let stores: FakeStores;
   let applications: FakeApplications;
   let push: FakeNotifications;
-  let instagram: FakeInstagram;
   let snsConnections: FakeSnsConnections;
   let creators: FakeCreators;
   let clock: FakeClock;
@@ -603,7 +578,6 @@ describe('OffersService', () => {
     stores = new FakeStores(makeStore());
     applications = new FakeApplications();
     push = new FakeNotifications();
-    instagram = new FakeInstagram();
     snsConnections = new FakeSnsConnections();
     creators = new FakeCreators();
     clock = new FakeClock(T0);
@@ -617,7 +591,6 @@ describe('OffersService', () => {
       creators,
       collaborations,
       conversations,
-      instagram,
       push,
       jobs,
       visibility,
@@ -627,7 +600,7 @@ describe('OffersService', () => {
         onEnded: () => Promise.resolve(),
       } as unknown as CollaborationEndingsService,
       snsConnections as unknown as SnsConnectionsService,
-      SnsPlatformGate.of(['TIKTOK', 'THREADS']),
+      SnsPlatformGate.of(['INSTAGRAM', 'TIKTOK', 'THREADS']),
     );
   });
 
@@ -943,7 +916,7 @@ describe('OffersService', () => {
 
     it('accepts the same offer after connecting', async () => {
       const perView = await sendAs('CARD_NEWS', 'PER_VIEW');
-      instagram.connected = true;
+      snsConnections.active.add('INSTAGRAM');
       const [card] = await service.listReceived(CREATOR);
       expect(card.needsInstagram).toBe(false);
       const accepted = await service.accept(CREATOR, perView, 1);
@@ -981,7 +954,7 @@ describe('OffersService', () => {
       expect(collaborations.rows).toEqual([]);
       expect(repo.rows.find((r) => r.id === tiktok)?.status).toBe('SENT');
       // 인스타그램을 연결해도 틱톡 오퍼는 막힌 채다.
-      instagram.connected = true;
+      snsConnections.active.add('INSTAGRAM');
       await expect(service.accept(CREATOR, tiktok, 1)).rejects.toMatchObject({
         message: '틱톡 계정을 연결하면 수락할 수 있어요.',
       });
@@ -1014,6 +987,24 @@ describe('OffersService', () => {
       expect(declined.requiredConnection).toBeNull();
     });
 
+    it('requiredConnection INSTAGRAM depends on an ACTIVE sns connection, not the mirror row', async () => {
+      const perView = await sendAs('REELS', 'PER_VIEW');
+      // 거울 행이 있어도(옮겨 온 옛 연결 등) ACTIVE 연결이 없으면 연결 없음이다. 서비스는 거울을 읽지 않는다.
+      const [card] = await service.listReceived(CREATOR);
+      expect(card.requiredConnection).toBe('INSTAGRAM');
+      expect(card.needsInstagram).toBe(true);
+      await expect(service.accept(CREATOR, perView, 1)).rejects.toMatchObject({
+        code: 'CONFLICT',
+        message: '인스타그램을 연동하면 수락할 수 있어요.',
+      });
+      snsConnections.active.add('INSTAGRAM');
+      const [connected] = await service.listReceived(CREATOR);
+      expect(connected.requiredConnection).toBeNull();
+      await expect(service.accept(CREATOR, perView, 1)).resolves.toMatchObject({
+        view: 'ACCEPTED',
+      });
+    });
+
     it('shows no required connection on the card of an Instagram offer', async () => {
       const [card] = await service.listReceived(CREATOR);
       expect(card.requiredConnection).toBeNull();
@@ -1029,7 +1020,7 @@ describe('OffersService', () => {
       });
       push.sent.length = 0;
       users.role = 'CREATOR';
-      instagram.connected = true;
+      snsConnections.active.add('INSTAGRAM');
       await service.accept(CREATOR, perView.id, 1);
       expect(collaborations.rows[0].stage).toBe('AWAITING_PAYMENT');
       expect(push.sent).toHaveLength(1);
@@ -1199,7 +1190,7 @@ describe('OffersService', () => {
       push.sent.length = 0;
       users.role = 'CREATOR';
       // 이 묶음은 조회수 보상 오퍼를 수락하므로 연결된 크리에이터로 둔다(수락 조건은 위에서 시험한다).
-      instagram.connected = true;
+      snsConnections.active.add('INSTAGRAM');
     });
 
     // 조회수 보상만 있는 오퍼를 수락해 결제 대기 협업을 만든다.

@@ -20,7 +20,6 @@ import {
 } from '../conversations/conversations.service';
 import { AppError } from '../../core/common/errors/app-error';
 import { CreatorsService } from '../../accounts/creators/creators.service';
-import { InstagramService } from '../../matching/instagram/instagram.service';
 import { SnsConnectionsService } from '../../matching/sns-metrics';
 import { SnsPlatformGate } from '../../core/common/sns-platform-gate.service';
 import type { ConnectPlatform } from '../../core/integrations/platform-metrics';
@@ -120,7 +119,6 @@ export class OffersService {
     private readonly creators: CreatorsService,
     private readonly collaborations: CollaborationsRepository,
     private readonly conversations: ConversationsService,
-    private readonly instagram: InstagramService,
     private readonly notifications: NotificationsService,
     private readonly jobs: JobScheduler,
     private readonly visibility: VisibilityService,
@@ -1698,13 +1696,11 @@ export class OffersService {
     return { openPlatforms: this.gate.openPlatforms() };
   }
 
-  // 크리에이터의 연결 현황. 인스타그램은 옛 길(instagram_connections), 틱톡·스레드는 지금 읽을 수 있는(ACTIVE) 연결만이다.
+  // 크리에이터의 연결 현황. 모든 플랫폼이 지금 읽을 수 있는(ACTIVE) 연결만 연결로 본다(3단계 설계 5.2):
+  // 인스타그램 거울 행(옮겨 온 옛 연결 포함)이 있어도 재연결이 필요하면 연결 없음이다.
   private async connectionsOf(creatorId: string): Promise<CreatorConnections> {
-    const [instagram, active] = await Promise.all([
-      this.instagram.getConnection(creatorId),
-      this.snsConnections.activePlatforms(creatorId),
-    ]);
-    return { instagram: instagram !== null, active };
+    const active = await this.snsConnections.activePlatforms(creatorId);
+    return { instagram: active.has('INSTAGRAM'), active };
   }
 
   private async requiredConnectionOf(

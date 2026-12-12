@@ -18,6 +18,7 @@ import { OpsRunner } from '../src/admin/ops/ops.runner';
 import { SettlementsService } from '../src/money/settlements/settlements.service';
 import { SettlementFinishService } from '../src/money/settlements/settlement-finish.service';
 import { ViewReportService } from '../src/money/settlements/view-report.service';
+import { connectInstagram } from './helpers/connect-instagram';
 import { createOffer } from './helpers/create-offer';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { truncateTestDb } from './helpers/truncate-test-db';
@@ -36,6 +37,12 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const REGION = { regionSido: '서울특별시', regionSigungu: '성동구' };
 const REELS_URL = 'https://www.instagram.com/reel/C8abc123/';
+// 가짜 지표 어댑터의 시나리오 문법: 게시물 키에 views-N이 있으면 그 조회수, unavailable이 있으면 못 읽는다.
+const reelWithViews = (views: number | string) =>
+  `https://www.instagram.com/reel/views-${views}/`;
+// 같은 게시물은 두 협업에 쓸 수 없어(부분 유일 인덱스) 협업 id 앞자리를 게시물 키에 붙인다. 조회수는 views-N만 읽는다.
+const reelOf = (collaborationId: string, views: number | string) =>
+  reelWithViews(`${views}-${collaborationId.slice(0, 8)}`);
 const WHO = ['--operator', '김운영', '--reason', '운영 확인 후 처리'];
 
 interface Seeded {
@@ -64,7 +71,7 @@ describe('view report', () => {
     request(server)
       .post(`/collaborations/${id}/submission`)
       .set(creator)
-      .send({ url: `${REELS_URL}?views=${views}` });
+      .send({ url: reelOf(id, views) });
   const report = (id: string, as = owner) =>
     request(server).get(`/collaborations/${id}/view-report`).set(as);
   const confirm = (id: string, as = owner) =>
@@ -207,18 +214,15 @@ describe('view report', () => {
       update: {},
       create: { userId: creatorId, displayName: '모카', ...REGION },
     });
-    await prisma.instagramConnection.upsert({
-      where: { creatorId },
-      update: {},
-      create: {
-        creatorId,
-        // 인스타그램 아이디는 계정마다 하나라 다른 크리에이터는 따로 만든다.
-        handle:
-          creatorId === USER_A ? 'moca_daily' : `moca_${creatorId.slice(0, 8)}`,
-        followers: 1200,
-        refreshedAt: T0,
-      },
-    });
+    // 크리에이터가 인스타그램을 새 SNS 연결 API로 연결해 둔다(조회수 수당의 소유 확인·조회수 읽기가 이 연결을 쓴다).
+    // 인스타그램 아이디는 계정마다 하나라 다른 크리에이터는 따로 만든다(가짜 인증의 uid:<UUID>로 그 사람이 연결한다).
+    await connectInstagram(
+      server,
+      creatorId === USER_A
+        ? creator
+        : { Authorization: `Bearer uid:${creatorId}` },
+      creatorId === USER_A ? 'moca_daily' : `moca_${creatorId.slice(0, 8)}`,
+    );
     const columns = {
       format: 'REELS' as const,
       voucherName: null,
@@ -734,7 +738,7 @@ describe('view report', () => {
       expect(res.body).toMatchObject({
         status: 'COUNTING',
         views: 3100,
-        postUrl: `${REELS_URL}?views=3100`,
+        postUrl: reelOf(s.collaborationId, 3100),
         periodStart: T0.toISOString(),
         periodEnd: afterDays(7).toISOString(),
         source: 'CONNECTED_ACCOUNT',
@@ -1432,7 +1436,7 @@ describe('view report', () => {
       // 연결이 되살아나 4일째부터 읽힌다.
       await prisma.collaboration.update({
         where: { id: s.collaborationId },
-        data: { submittedUrl: `${REELS_URL}?views=9000` },
+        data: { submittedUrl: reelWithViews(9000), postKey: 'views-9000' },
       });
       for (let day = 4; day <= 7; day += 1) {
         clock.set(afterDays(day));
@@ -1468,7 +1472,7 @@ describe('view report', () => {
       // 연결이 되살아나 연결 계정 값으로 계산되면 캡처가 남아 있어도 그 출처다.
       await prisma.collaboration.update({
         where: { id: s.collaborationId },
-        data: { submittedUrl: `${REELS_URL}?views=9000` },
+        data: { submittedUrl: reelWithViews(9000), postKey: 'views-9000' },
       });
       for (let day = 4; day <= 7; day += 1) {
         clock.set(afterDays(day));

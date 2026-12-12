@@ -44,6 +44,11 @@ export interface LiveSnsConnection {
   consentedAt: Date;
 }
 
+// 인스타그램 연결을 저장할 때 거울 표(instagram_connections)에 함께 쓸 값. 다른 플랫폼은 쓰지 않는다.
+export interface SnsMirrorData {
+  followers: number | null;
+}
+
 // 해제하면서 어떤 값을 남길지. deleted면 행을 지운 것으로 표시한다(데이터 삭제 콜백).
 export interface RevokeParams {
   reason: string;
@@ -80,7 +85,7 @@ const LIVE_SELECT = {
   consentedAt: true,
 } as const;
 
-// REVOKED는 "없는 연결"이고, 지워진 행도 없는 것이다. 새 연결 길은 TIKTOK·THREADS만 다룬다.
+// REVOKED는 "없는 연결"이고, 지워진 행도 없는 것이다. 새 연결 길은 CONNECT_PLATFORMS(인스타그램·틱톡·스레드)만 다룬다.
 const LIVE_WHERE = {
   deletedAt: null,
   status: { not: 'REVOKED' },
@@ -89,7 +94,7 @@ const LIVE_WHERE = {
 
 type LiveRow = Prisma.SnsConnectionGetPayload<{ select: typeof LIVE_SELECT }>;
 
-// select가 platform을 PrismaSnsPlatform 전체로 돌려주므로, LIVE_WHERE가 거른 두 값으로 좁혀 준다.
+// select가 platform을 PrismaSnsPlatform 전체로 돌려주므로, LIVE_WHERE가 거른 값으로 좁혀 준다.
 function toLive(row: LiveRow): LiveSnsConnection {
   return {
     ...row,
@@ -119,6 +124,37 @@ function isAccountTaken(error: unknown): boolean {
     text.includes('external_account_id') ||
     text.includes('sns_connections_live_account_key')
   );
+}
+
+// 거울 표(instagram_connections)의 handle 유일 제약 위반인가. 다른 크리에이터의 거울(옛 행)이 같은 아이디를
+// 갖고 있을 때 난다. creator_id 유일 위반(같은 크리에이터의 동시 연결)은 여기서 삼키지 않는다.
+function isMirrorHandleTaken(error: unknown): boolean {
+  if (
+    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+    error.code !== 'P2002'
+  ) {
+    return false;
+  }
+  const target = error.meta?.target;
+  if (Array.isArray(target)) {
+    return target.length === 1 && target[0] === 'handle';
+  }
+  return (
+    typeof target === 'string' &&
+    target.includes('instagram_connections_handle')
+  );
+}
+
+// 인스타그램 거울을 지운다. 지금 연결 해제(InstagramRepository.remove)와 같게 실제 삭제다:
+// 줄을 남기면 handle 유일 제약이 그 아이디를 계속 막는다.
+async function deleteMirror(
+  tx: Prisma.TransactionClient,
+  creatorIds: string[],
+): Promise<void> {
+  if (creatorIds.length === 0) return;
+  await tx.instagramConnection.deleteMany({
+    where: { creatorId: { in: creatorIds } },
+  });
 }
 
 // Prisma는 이 저장소에서만 쓴다. 시각은 모두 인자로 받는다(여기서 new Date()를 쓰지 않는다).
@@ -201,13 +237,17 @@ export class SnsConnectionsRepository extends SnsConnectionsReader {
   // 크리에이터·플랫폼마다 한 줄((creator_id, platform) 유일)이고, 계정은 살아 있는 행끼리만 유일하다
   // ((platform, external_account_id) 부분 유일). 다시 연결하면 같은 줄을 덮어쓰며 ACTIVE로 되살리고 직전 오류를 지운다.
   // 계정을 다른 크리에이터가 먼저 연결했으면 null이다.
+  // 인스타그램이면 같은 트랜잭션에서 거울(instagram_connections)과 프로필의 인스타그램 아이디도 쓴다(3단계 설계 5.3):
+  // 연결·해제·콜백·탈퇴 어느 길로 바뀌어도 두 표가 어긋나지 않게 쓰는 곳을 여기 하나로 모은다.
+  // 거울 아이디를 다른 크리에이터가 갖고 있으면 두 표 모두 되돌리고 null이다(계정을 먼저 가진 경우와 같은 409).
   async upsert(
     creatorId: string,
     platform: PrismaSnsPlatform,
     data: SnsConnectionData,
+    mirror: SnsMirrorData = { followers: null },
   ): Promise<PrismaSnsConnection | null> {
-    try {
-      return await this.prisma.snsConnection.upsert({
+    const save = (client: Prisma.TransactionClient) =>
+      client.snsConnection.upsert({
         where: { creatorId_platform: { creatorId, platform } },
         create: { creatorId, platform, ...data },
         update: {
@@ -217,66 +257,115 @@ export class SnsConnectionsRepository extends SnsConnectionsReader {
           deletedAt: null,
         },
       });
+    try {
+      if (platform !== 'INSTAGRAM') return await save(this.prisma);
+      return await this.prisma.$transaction(async (tx) => {
+        const row = await save(tx);
+        // 토큰은 거울에 두지 않는다(새 표에만 봉해 둔다). 갱신 시각은 연결한 시각이다(여기서 new Date()를 쓰지 않는다).
+        const mirrored = {
+          handle: data.handle,
+          followers: mirror.followers,
+          tokenEnc: null,
+          refreshedAt: data.consentedAt,
+        };
+        await tx.instagramConnection.upsert({
+          where: { creatorId },
+          create: { creatorId, ...mirrored },
+          update: { ...mirrored, deletedAt: null },
+        });
+        // 프로필의 인스타그램 아이디는 연결된 계정으로 덮어쓴다(직접 적은 값과 어긋나지 않게). 프로필이 없으면 할 일이 없다.
+        await tx.creatorProfile.updateMany({
+          where: { userId: creatorId, deletedAt: null },
+          data: { instagramHandle: data.handle },
+        });
+        return row;
+      });
     } catch (error) {
-      if (isAccountTaken(error)) return null;
+      if (isAccountTaken(error) || isMirrorHandleTaken(error)) return null;
       throw error;
     }
   }
 
   // 토큰과 만료를 지워 더 읽지 못하게 한다. 행은 남기고(다시 연결하면 같은 행이 살아난다), 삭제 콜백이면 지운 것으로 표시한다.
+  // 인스타그램 행이면 같은 트랜잭션에서 그 크리에이터의 거울을 지운다(해제·해제 콜백 모두 이 길이다).
   async revoke(id: string, p: RevokeParams): Promise<void> {
-    await this.prisma.snsConnection.update({
-      where: { id },
-      data: {
-        accessTokenEnc: null,
-        refreshTokenEnc: null,
-        accessExpiresAt: null,
-        refreshExpiresAt: null,
-        scopes: [],
-        status: 'REVOKED',
-        lastErrorCode: p.reason,
-        ...(p.deleted ? { deletedAt: p.at } : {}),
-      },
+    await this.prisma.$transaction(async (tx) => {
+      const row = await tx.snsConnection.update({
+        where: { id },
+        select: { creatorId: true, platform: true },
+        data: {
+          accessTokenEnc: null,
+          refreshTokenEnc: null,
+          accessExpiresAt: null,
+          refreshExpiresAt: null,
+          scopes: [],
+          status: 'REVOKED',
+          lastErrorCode: p.reason,
+          ...(p.deleted ? { deletedAt: p.at } : {}),
+        },
+      });
+      if (row.platform === 'INSTAGRAM') {
+        await deleteMirror(tx, [row.creatorId]);
+      }
     });
   }
 
   // 회원 탈퇴: 그 크리에이터의 해제되지 않은 연결을 플랫폼과 상관없이 모두 해제한다(새 연결 길이 없는 플랫폼의 행도 토큰이 있을 수 있다).
   // 이미 REVOKED인 행은 토큰이 비어 있어 건드리지 않는다. 몇 번을 불러도 같은 결과다.
+  // 인스타그램 거울도 같은 트랜잭션에서 지운다. 탈퇴라 연결 행이 없던 거울(옮기지 못한 옛 행)도 남길 까닭이 없어 함께 지운다.
   async revokeAllForCreator(creatorId: string, reason: string): Promise<void> {
-    await this.prisma.snsConnection.updateMany({
-      where: { creatorId, deletedAt: null, status: { not: 'REVOKED' } },
-      data: {
-        accessTokenEnc: null,
-        refreshTokenEnc: null,
-        accessExpiresAt: null,
-        refreshExpiresAt: null,
-        scopes: [],
-        status: 'REVOKED',
-        lastErrorCode: reason,
-      },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.snsConnection.updateMany({
+        where: { creatorId, deletedAt: null, status: { not: 'REVOKED' } },
+        data: {
+          accessTokenEnc: null,
+          refreshTokenEnc: null,
+          accessExpiresAt: null,
+          refreshExpiresAt: null,
+          scopes: [],
+          status: 'REVOKED',
+          lastErrorCode: reason,
+        },
+      });
+      await deleteMirror(tx, [creatorId]);
     });
   }
 
   // 데이터 삭제 콜백: 그 계정(platform, external_account_id)의 지워지지 않은 행을 모두 지운 것으로 표시한다.
   // 먼저 해제된 REVOKED 행과 다른 크리에이터의 옛 행도 계정 아이디·핸들을 갖고 있어, status로 거르지 않는다.
   // 살아 있는 행의 토큰도 같은 문장에서 비운다(이미 비어 있으면 그대로다).
+  // 인스타그램이면 그 행들의 크리에이터 거울도 같은 트랜잭션에서 지운다((creator_id, platform) 유일이라
+  // 이 계정을 가리키는 행의 크리에이터에게는 지금 이 계정 말고 다른 인스타그램 연결이 없다).
   async softDeleteAllForAccount(
     platform: PrismaSnsPlatform,
     externalAccountId: string,
     at: Date,
   ): Promise<void> {
-    await this.prisma.snsConnection.updateMany({
-      where: { platform, externalAccountId, deletedAt: null },
-      data: {
-        accessTokenEnc: null,
-        refreshTokenEnc: null,
-        accessExpiresAt: null,
-        refreshExpiresAt: null,
-        scopes: [],
-        status: 'REVOKED',
-        lastErrorCode: 'DATA_DELETION',
-        deletedAt: at,
-      },
+    const where = { platform, externalAccountId, deletedAt: null };
+    const data = {
+      accessTokenEnc: null,
+      refreshTokenEnc: null,
+      accessExpiresAt: null,
+      refreshExpiresAt: null,
+      scopes: [],
+      status: 'REVOKED' as const,
+      lastErrorCode: 'DATA_DELETION',
+      deletedAt: at,
+    };
+    if (platform !== 'INSTAGRAM') {
+      await this.prisma.snsConnection.updateMany({ where, data });
+      return;
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const rows = await tx.snsConnection.findMany({
+        where,
+        select: { creatorId: true },
+      });
+      await tx.snsConnection.updateMany({ where, data });
+      await deleteMirror(
+        tx,
+        rows.map((r) => r.creatorId),
+      );
     });
   }
 
@@ -426,5 +515,6 @@ export type SnsConnectionsStore = Pick<
     creatorId: string,
     platform: PrismaSnsPlatform,
     data: SnsConnectionData,
+    mirror?: SnsMirrorData,
   ): Promise<{ id: string } | null>;
 };

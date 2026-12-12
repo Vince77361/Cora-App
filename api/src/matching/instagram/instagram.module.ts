@@ -1,12 +1,12 @@
 import { Module, OnApplicationBootstrap, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { CollaborationsModule } from '../../collab/collaborations/collaborations.module';
 import { CreatorsModule } from '../../accounts/creators/creators.module';
 import { IntegrationsModule } from '../../core/integrations/integrations.module';
 import { JobHandlerRegistry } from '../../core/jobs/job-handler-registry';
 import { JobScheduler } from '../../core/jobs/job-scheduler';
 import { JobsModule, workerEnabled } from '../../core/jobs/jobs.module';
 import { UsersModule } from '../../accounts/users/users.module';
+import { SnsMetricsModule } from '../sns-metrics';
 import { InstagramController } from './instagram.controller';
 import { InstagramDeletionParticipant } from './instagram-deletion.participant';
 import { InstagramRepository } from './instagram.repository';
@@ -23,7 +23,8 @@ const FOLLOWERS_REFRESH_KEY = 'followers-daily';
     IntegrationsModule,
     UsersModule,
     CreatorsModule,
-    CollaborationsModule,
+    // 인스타그램 토큰은 SNS 연결(sns_connections)에서 받는다. SnsMetricsModule은 이 모듈을 import하지 않아 순환이 없다.
+    SnsMetricsModule,
     JobsModule,
   ],
   controllers: [InstagramController],
@@ -32,7 +33,7 @@ const FOLLOWERS_REFRESH_KEY = 'followers-daily';
     InstagramRepository,
     InstagramDeletionParticipant,
   ],
-  // 오퍼 모듈이 수락 조건(연결 여부)을 읽는다.
+  // 설정 카드·옛 길 조회수 등이 거울의 아이디·팔로워를 읽는다.
   exports: [InstagramService],
 })
 export class InstagramModule implements OnModuleInit, OnApplicationBootstrap {

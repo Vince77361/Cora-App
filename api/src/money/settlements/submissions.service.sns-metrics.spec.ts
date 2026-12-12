@@ -16,7 +16,7 @@ import { SubmissionsService } from './submissions.service';
 const COLLAB = '44444444-4444-4444-8444-444444444444';
 const CREATOR = '22222222-2222-4222-8222-222222222222';
 const NOW = new Date('2026-12-01T03:00:00.000Z');
-const INSTAGRAM_URL = 'https://www.instagram.com/reel/C8abc123/?views=4320';
+const INSTAGRAM_URL = 'https://www.instagram.com/reel/C8abc123/';
 const TIKTOK_URL = 'https://www.tiktok.com/@haru/video/7123456789';
 const THREADS_URL = 'https://www.threads.com/@haru/post/CzAbC123';
 const NAVER_URL = 'https://blog.naver.com/haru/223456789012';
@@ -39,7 +39,8 @@ interface Advance {
 function build(
   kind: 'STORE_OFFER' | 'BRAND_CONTRACT' = 'STORE_OFFER',
   format: ContentFormat = 'REELS',
-  open: string[] = ['TIKTOK', 'THREADS'],
+  open: string[] = ['INSTAGRAM', 'TIKTOK', 'THREADS'],
+  settlementMethod: 'FIXED' | 'PER_VIEW' | 'FIXED_AND_PER_VIEW' = 'PER_VIEW',
 ) {
   const advances: Advance[] = [];
   const isOwnedByCalls: Array<{ url: string; handle: string | null }> = [];
@@ -67,7 +68,7 @@ function build(
     stage: kind === 'STORE_OFFER' ? 'FUNDED' : 'APPROVED',
     creatorId: CREATOR,
     commissionerId: '55555555-5555-4555-8555-555555555555',
-    settlementMethod: 'PER_VIEW',
+    settlementMethod,
     submitDueAt: new Date(NOW.getTime() + 24 * 60 * 60 * 1000),
     terms: { format, pieces: 1 },
   } as unknown as Collaboration;
@@ -160,15 +161,17 @@ async function conflictOf(promise: Promise<unknown>): Promise<AppError> {
 }
 
 describe('SubmissionsService.submit records the post and picks the ownership path', () => {
-  it('keeps the legacy ownership check for Instagram and records platform and postKey', async () => {
+  it('verifies an Instagram link through SnsMetricsService and records platform and postKey', async () => {
     const { service, advances, isOwnedByCalls, verifyOwnedCalls } = build();
 
     await service.submit(CREATOR, COLLAB, ` ${INSTAGRAM_URL} `);
 
-    expect(verifyOwnedCalls).toEqual([]);
-    expect(isOwnedByCalls).toEqual([
-      { url: INSTAGRAM_URL, handle: 'moca_daily' },
-    ]);
+    expect(isOwnedByCalls).toEqual([]);
+    expect(verifyOwnedCalls).toHaveLength(1);
+    expect(verifyOwnedCalls[0].ref).toMatchObject({
+      platform: 'INSTAGRAM',
+      postKey: 'C8abc123',
+    });
     expect(advances).toHaveLength(1);
     expect(advances[0]).toMatchObject({ from: 'FUNDED', to: 'COUNTING' });
     expect(advances[0].patch).toMatchObject({
@@ -214,6 +217,7 @@ describe('SubmissionsService.submit records the post and picks the ownership pat
   });
 
   it.each<[ContentFormat, string, string]>([
+    ['REELS', INSTAGRAM_URL, '인스타그램 계정을 먼저 연결해 주세요.'],
     ['TIKTOK_VIDEO', TIKTOK_URL, '틱톡 계정을 먼저 연결해 주세요.'],
     ['THREADS_POST', THREADS_URL, '스레드 계정을 먼저 연결해 주세요.'],
   ])(
@@ -235,6 +239,7 @@ describe('SubmissionsService.submit records the post and picks the ownership pat
   );
 
   it.each<[ContentFormat, string, string]>([
+    ['REELS', INSTAGRAM_URL, '인스타그램 계정을 다시 연결해 주세요.'],
     ['TIKTOK_VIDEO', TIKTOK_URL, '틱톡 계정을 다시 연결해 주세요.'],
     ['THREADS_POST', THREADS_URL, '스레드 계정을 다시 연결해 주세요.'],
   ])(
@@ -308,16 +313,107 @@ describe('SubmissionsService.submit records the post and picks the ownership pat
     expect(advances).toEqual([]);
   });
 
-  it('checks reuse for Threads and not for Instagram', async () => {
+  it('checks reuse for Threads and Instagram', async () => {
     const threads = build('STORE_OFFER', 'THREADS_POST');
     await threads.service.submit(CREATOR, COLLAB, THREADS_URL);
     expect(threads.reuseLookups).toHaveLength(1);
     expect(threads.reuseLookups[0].platform).toBe('THREADS');
 
-    // 인스타그램은 옛 길 그대로다(재사용 금지 대상이 아니다).
     const instagram = build();
     await instagram.service.submit(CREATOR, COLLAB, INSTAGRAM_URL);
-    expect(instagram.reuseLookups).toEqual([]);
+    expect(instagram.reuseLookups).toEqual([
+      { platform: 'INSTAGRAM', postKey: 'C8abc123', exceptId: COLLAB },
+    ]);
+  });
+
+  it('instagram post without connection and without per-view pay is accepted without ownership check', async () => {
+    const { service, advances, state, isOwnedByCalls } = build(
+      'STORE_OFFER',
+      'REELS',
+      undefined,
+      'FIXED',
+    );
+    state.ownership = 'no-connection';
+
+    await service.submit(CREATOR, COLLAB, INSTAGRAM_URL);
+
+    // 고정 현금·혜택만 있는 릴스는 연결이 없어도 받는다(3단계 설계 5.2). 납품 확인이 방어선이다.
+    expect(isOwnedByCalls).toEqual([]);
+    expect(advances).toHaveLength(1);
+    expect(advances[0].patch).toMatchObject({
+      platform: 'INSTAGRAM',
+      postKey: 'C8abc123',
+    });
+  });
+
+  it("instagram post with per-view pay and no connection is 409 '인스타그램 계정을 먼저 연결해 주세요.'", async () => {
+    for (const method of ['PER_VIEW', 'FIXED_AND_PER_VIEW'] as const) {
+      const { service, advances, state } = build(
+        'STORE_OFFER',
+        'CARD_NEWS',
+        undefined,
+        method,
+      );
+      state.ownership = 'no-connection';
+
+      const error = await conflictOf(
+        service.submit(
+          CREATOR,
+          COLLAB,
+          'https://www.instagram.com/p/C8abc123/',
+        ),
+      );
+
+      expect(error.code).toBe('CONFLICT');
+      expect(error.message).toBe('인스타그램 계정을 먼저 연결해 주세요.');
+      expect(advances).toEqual([]);
+    }
+  });
+
+  it('treats an instagram connection that needs reconnecting as no connection when there is no per-view pay', async () => {
+    const { service, advances, state } = build(
+      'STORE_OFFER',
+      'REELS',
+      undefined,
+      'FIXED',
+    );
+    state.ownership = 'needs-reconnect';
+
+    await service.submit(CREATOR, COLLAB, INSTAGRAM_URL);
+
+    expect(advances).toHaveLength(1);
+  });
+
+  it('still checks ownership of an instagram post without per-view pay when a connection exists', async () => {
+    const { service, advances, state } = build(
+      'STORE_OFFER',
+      'REELS',
+      undefined,
+      'FIXED',
+    );
+    state.ownership = 'not-owned';
+
+    const error = await conflictOf(
+      service.submit(CREATOR, COLLAB, INSTAGRAM_URL),
+    );
+
+    expect(error.message).toBe('내 계정의 게시물만 제출할 수 있어요.');
+    expect(advances).toEqual([]);
+  });
+
+  it('keeps the no-connection rule of TikTok even without per-view pay', async () => {
+    const { service, advances, state } = build(
+      'STORE_OFFER',
+      'TIKTOK_VIDEO',
+      undefined,
+      'FIXED',
+    );
+    state.ownership = 'no-connection';
+
+    const error = await conflictOf(service.submit(CREATOR, COLLAB, TIKTOK_URL));
+
+    expect(error.message).toBe('틱톡 계정을 먼저 연결해 주세요.');
+    expect(advances).toEqual([]);
   });
 
   it('maps a unique violation on the post key to the same conflict', async () => {
@@ -409,12 +505,10 @@ describe('SubmissionsService.submit records the post and picks the ownership pat
   });
 
   it('rejects with the existing message when the legacy ownership check fails', async () => {
-    const { service, advances, state } = build();
+    const { service, advances, state } = build('STORE_OFFER', 'BLOG');
     state.owned = false;
 
-    const error = await conflictOf(
-      service.submit(CREATOR, COLLAB, INSTAGRAM_URL),
-    );
+    const error = await conflictOf(service.submit(CREATOR, COLLAB, NAVER_URL));
 
     expect(error.message).toBe('내 계정의 게시물만 제출할 수 있어요.');
     expect(advances).toEqual([]);

@@ -136,6 +136,21 @@ export class FakeCollaborationsRepository extends CollaborationsRepository {
     return this.db.atomic(() => run({} as Prisma.TransactionClient));
   }
 
+  // 같은 게시물(플랫폼과 postKey)을 쓴 다른 협업. 소프트 삭제는 이 가짜에 없어 모두 센다.
+  override findOtherByPostKey(
+    platform: Collaboration['platform'] & string,
+    postKey: string,
+    exceptId: string,
+  ): Promise<{ id: string } | null> {
+    const other = [...this.db.collaborations.values()].find(
+      (row) =>
+        row.id !== exceptId &&
+        row.platform === platform &&
+        row.postKey === postKey,
+    );
+    return Promise.resolve(other ? { id: other.id } : null);
+  }
+
   // 조건부 갱신: 기대한 단계일 때만 바꾼다.
   override advance(
     id: string,

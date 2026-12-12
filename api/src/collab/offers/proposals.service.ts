@@ -5,7 +5,6 @@ import { CollaborationsRepository } from '../collaborations/collaborations.repos
 import { Clock } from '../../core/common/clock';
 import { AppError } from '../../core/common/errors/app-error';
 import { CreatorsService } from '../../accounts/creators/creators.service';
-import { InstagramService } from '../../matching/instagram/instagram.service';
 import { SnsConnectionsService } from '../../matching/sns-metrics';
 import { SnsPlatformGate } from '../../core/common/sns-platform-gate.service';
 import { StoresService } from '../../accounts/stores/stores.service';
@@ -53,7 +52,6 @@ export class ProposalsService {
     private readonly creators: CreatorsService,
     private readonly users: UsersService,
     private readonly collaborations: CollaborationsRepository,
-    private readonly instagram: InstagramService,
     private readonly config: ConfigService,
     private readonly clock: Clock,
     private readonly snsConnections: SnsConnectionsService,
@@ -137,10 +135,9 @@ export class ProposalsService {
     const group = proposalGroup(row, party, now);
     const status =
       party === 'STORE' ? viewForStore(row, now) : viewForCreator(row, now);
-    const connected =
-      (await this.instagram.getConnection(row.creatorId)) !== null;
-    // 틱톡·스레드는 지금 읽을 수 있는(ACTIVE) 연결만 연결로 본다(설계 B3).
+    // 지금 읽을 수 있는(ACTIVE) 연결만 연결로 본다(2단계 설계 B3, 인스타그램도 3단계 설계 5.2부터 같다).
     const active = await this.snsConnections.activePlatforms(row.creatorId);
+    const connected = active.has('INSTAGRAM');
     const collaboration = await this.collaborations.findByOfferId(row.id);
 
     let counterpart: ProposalDetailModel['counterpart'];

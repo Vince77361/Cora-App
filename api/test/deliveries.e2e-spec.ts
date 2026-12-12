@@ -11,6 +11,7 @@ import { OperatorAlertPort } from '../src/core/integrations/operator-alert/opera
 import { PushPort } from '../src/core/integrations/push/push.port';
 import { DeliveriesRepository } from '../src/money/settlements/deliveries.repository';
 import { DeliveriesService } from '../src/money/settlements/deliveries.service';
+import { connectInstagram } from './helpers/connect-instagram';
 import { createTestApp, httpOf } from './helpers/create-test-app';
 import { createOffer } from './helpers/create-offer';
 import { truncateTestDb } from './helpers/truncate-test-db';
@@ -101,16 +102,8 @@ describe('delivery confirmation', () => {
       update: {},
       create: { userId: USER_A, displayName: '모카', ...REGION },
     });
-    await prisma.instagramConnection.upsert({
-      where: { creatorId: USER_A },
-      update: {},
-      create: {
-        creatorId: USER_A,
-        handle: 'moca_daily',
-        followers: 1200,
-        refreshedAt: T0,
-      },
-    });
+    // 크리에이터가 인스타그램을 새 SNS 연결 API로 연결해 둔다(조회수 수당의 소유 확인·조회수 읽기가 이 연결을 쓴다).
+    await connectInstagram(server, authCreator, 'moca_daily');
     const columns = {
       format: 'REELS' as const,
       voucherName: method === 'NONE' ? '식사권' : null,
