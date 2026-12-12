@@ -7,6 +7,12 @@ import {
   InstagramPort,
   InstagramPost,
 } from '../../core/integrations/instagram/instagram.port';
+import {
+  SnsPersonalAccountError,
+  SnsRateLimitedError,
+  SnsTokenExpiredError,
+} from '../../core/integrations/platform-metrics';
+import { ExternalServiceError } from '../../core/integrations/http/external-service-error';
 import { UsersService } from '../../accounts/users/users.service';
 import { FakeClock } from '../../../test/support/fake-clock';
 import { FakeStoragePort } from '../../../test/support/fake-storage.port';
@@ -85,12 +91,24 @@ class FakeUsers extends UsersService {
 }
 
 // sns-metrics가 내놓는 인스타그램 토큰 열기의 손 구현. 크리에이터별로 정해 둔 토큰을 돌려주고, 없으면 null(연결 없음)이다.
+// ACTIVE인 인스타그램 연결이 있는 크리에이터는 active에 둔다(재연결이 필요하거나 없으면 빠진다).
 class FakeTokens {
   readonly byCreator = new Map<string, string>();
+  readonly active = new Set<string>();
   readonly asked: string[] = [];
+  readonly rejected: { creatorId: string; token: string }[] = [];
   openInstagramAccessToken(creatorId: string): Promise<string | null> {
     this.asked.push(creatorId);
     return Promise.resolve(this.byCreator.get(creatorId) ?? null);
+  }
+  activePlatforms(creatorId: string): Promise<ReadonlySet<string>> {
+    return Promise.resolve(
+      new Set(this.active.has(creatorId) ? ['INSTAGRAM'] : []),
+    );
+  }
+  markInstagramTokenRejected(creatorId: string, token: string): Promise<void> {
+    this.rejected.push({ creatorId, token });
+    return Promise.resolve();
   }
 }
 
@@ -156,8 +174,12 @@ class ScriptedInstagram extends InstagramPort {
     if (value instanceof Error) return Promise.reject(value);
     return Promise.resolve(value ?? 1);
   }
+  // 정해 두면 목록·파일 읽기가 이 오류로 실패한다(실제 어댑터가 던지는 포트 오류 흉내).
+  listError: Error | null = null;
+  fetchError: Error | null = null;
   listPosts(token: string | null): Promise<InstagramPost[]> {
     this.tokens.push(token);
+    if (this.listError) return Promise.reject(this.listError);
     return Promise.resolve(this.posts);
   }
   fetchMedia(
@@ -166,6 +188,7 @@ class ScriptedInstagram extends InstagramPort {
     part: InstagramMediaPart = 'MEDIA',
   ) {
     this.fetched.push({ postId, part });
+    if (this.fetchError) return Promise.reject(this.fetchError);
     if (postId === this.failOn) return Promise.reject(new Error('network'));
     const isVideoBody =
       part === 'MEDIA' &&
@@ -231,7 +254,19 @@ describe('InstagramService', () => {
   it('throws NOT_FOUND from getMine before connecting', async () => {
     expect((await errorOf(service.getMine(CREATOR))).code).toBe('NOT_FOUND');
     repo.seed(CREATOR, { handle: 'haru_cafe', followers: 2100 });
+    tokens.active.add(CREATOR);
     expect(await service.getMine(CREATOR)).toEqual({
+      handle: 'haru_cafe',
+      followers: 2100,
+    });
+  });
+
+  it('throws NOT_FOUND from getMine while the instagram sns connection is not active, even with a mirror row', async () => {
+    // 옮겨 온 옛 연결이나 토큰이 거절된 연결: 거울은 남지만 연결 화면이 "연동하기"를 보여야 다시 연결할 수 있다.
+    repo.seed(CREATOR, { handle: 'haru_cafe', followers: 2100 });
+    expect((await errorOf(service.getMine(CREATOR))).code).toBe('NOT_FOUND');
+    // 다른 모듈이 읽는 거울 값은 그대로다(설정 카드·프로필 표시).
+    expect(await service.getConnection(CREATOR)).toEqual({
       handle: 'haru_cafe',
       followers: 2100,
     });
@@ -434,6 +469,77 @@ describe('InstagramService', () => {
       expect(error.code).toBe('INTERNAL');
       expect(storage.uploaded).toHaveLength(1);
       warn.mockRestore();
+    });
+
+    describe('instagram failures', () => {
+      const RECONNECT = '인스타그램 계정을 다시 연결해 주세요.';
+      const PERSONAL =
+        '개인 계정은 연동할 수 없어요. 인스타그램 앱에서 프로페셔널 계정으로 바꾼 뒤 다시 연동해 주세요.';
+      const UNAVAILABLE =
+        '지금은 게시물을 확인할 수 없어요. 잠시 뒤 다시 시도해 주세요.';
+      let warn: jest.SpyInstance;
+
+      beforeEach(() => {
+        warn = jest
+          .spyOn(Logger.prototype, 'warn')
+          .mockImplementation(() => undefined);
+      });
+      afterEach(() => warn.mockRestore());
+
+      it('asks to reconnect and marks the connection when instagram rejects the token while listing or importing', async () => {
+        port.listError = new SnsTokenExpiredError();
+        for (const call of [
+          () => service.listPosts(CREATOR),
+          () => service.importPosts(CREATOR, ['p1']),
+        ]) {
+          const error = await errorOf(call());
+          expect(error).toBeInstanceOf(AppError);
+          expect(error.code).toBe('CONFLICT');
+          expect(error.message).toBe(RECONNECT);
+        }
+        // 거절된 토큰 값을 넘겨, 그사이 갱신·재연결된 연결은 표시하지 않게 한다.
+        expect(tokens.rejected).toEqual([
+          { creatorId: CREATOR, token: 'tok' },
+          { creatorId: CREATOR, token: 'tok' },
+        ]);
+      });
+
+      it('asks to reconnect and marks the connection when instagram rejects the token while copying a file', async () => {
+        port.fetchError = new SnsTokenExpiredError();
+        const error = await errorOf(service.importPosts(CREATOR, ['p1']));
+        expect(error.code).toBe('CONFLICT');
+        expect(error.message).toBe(RECONNECT);
+        expect(tokens.rejected).toEqual([{ creatorId: CREATOR, token: 'tok' }]);
+        expect(storage.uploaded).toHaveLength(0);
+      });
+
+      it('answers a personal account with the personal account message', async () => {
+        port.listError = new SnsPersonalAccountError();
+        const error = await errorOf(service.listPosts(CREATOR));
+        expect(error.code).toBe('CONFLICT');
+        expect(error.message).toBe(PERSONAL);
+        expect(tokens.rejected).toEqual([]);
+      });
+
+      it('answers rate limits and instagram failures with 503 and a fixed message', async () => {
+        for (const failure of [
+          new SnsRateLimitedError(60),
+          new ExternalServiceError('instagram', 'REJECTED', 400),
+          new ExternalServiceError('instagram', 'UNAVAILABLE'),
+          new Error('network tok'),
+        ]) {
+          port.listError = failure;
+          const error = await errorOf(service.listPosts(CREATOR));
+          expect(error).toBeInstanceOf(AppError);
+          expect(error.code).toBe('UNAVAILABLE');
+          expect(error.message).toBe(UNAVAILABLE);
+          const imported = await errorOf(service.importPosts(CREATOR, ['p1']));
+          expect(imported.code).toBe('UNAVAILABLE');
+        }
+        expect(tokens.rejected).toEqual([]);
+        // 로그에는 오류 종류만 남고 토큰은 남지 않는다.
+        expect(JSON.stringify(warn.mock.calls)).not.toContain('network tok');
+      });
     });
 
     it('does not list or import without a connection', async () => {

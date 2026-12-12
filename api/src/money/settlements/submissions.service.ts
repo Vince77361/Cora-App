@@ -94,7 +94,8 @@ export class SubmissionsService {
     if (!isAcceptedLink(format, url)) {
       throw new AppError('VALIDATION_FAILED', '링크 형식을 확인해 주세요.');
     }
-    // 해석하지 못한 주소는 platform·postKey를 비우고 제출은 막지 않는다(링크 형식 검사는 위에서 끝났다).
+    // 해석하지 못한 주소(쇼츠·티스토리 등)는 platform·postKey를 비우고 제출은 막지 않는다(링크 형식 검사는 위에서 끝났다).
+    // 인스타그램·틱톡·스레드 형식은 형식 검사가 이 해석기로 하므로 여기서 null이 될 수 없다.
     const post = parseSnsPostUrl(url);
     const viewPay =
       collaboration.settlementMethod === 'PER_VIEW' ||

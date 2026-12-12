@@ -14,7 +14,13 @@ import {
 } from '../../core/integrations/storage/storage.port';
 import { UsersService } from '../../accounts/users/users.service';
 import { FeaturedPostDraftModel } from '../../accounts/creators/dto/featured-post-draft.model';
-import { SnsConnectionsService } from '../sns-metrics';
+import {
+  SnsPersonalAccountError,
+  SnsRateLimitedError,
+  SnsTokenExpiredError,
+} from '../../core/integrations/platform-metrics';
+import { ExternalServiceError } from '../../core/integrations/http/external-service-error';
+import { MSG_PERSONAL_ACCOUNT, SnsConnectionsService } from '../sns-metrics';
 import { InstagramConnectionModel } from './dto/instagram-connection.model';
 import { InstagramPostModel } from './dto/instagram-post.model';
 import { InstagramRepository } from './instagram.repository';
@@ -28,6 +34,12 @@ const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 const VIDEO_TOO_LONG_MESSAGE = '60초가 넘는 영상은 가져올 수 없어요.';
 // 목록이 알려 준 크기와 달리 받은 파일이 실제로 100MB를 넘는 경우.
 const VIDEO_TOO_BIG_MESSAGE = '100MB가 넘는 영상은 가져올 수 없어요.';
+
+// 토큰이 거절됐을 때. 제출의 소유 확인과 같은 문구다(다음 요청부터는 연결 화면이 "연동하기"를 보인다).
+const RECONNECT_MESSAGE = '인스타그램 계정을 다시 연결해 주세요.';
+// 한도 초과·인스타그램 장애 등 잠시 뒤 다시 하면 되는 실패. 제출의 소유 확인과 같은 문구다.
+const UNAVAILABLE_MESSAGE =
+  '지금은 게시물을 확인할 수 없어요. 잠시 뒤 다시 시도해 주세요.';
 
 // 가져온 사진 파일의 확장자. 대표 게시물 저장 규칙(업로드 사진 규칙: jpg·png·heic)과 맞아야 한다.
 const IMAGE_EXTENSIONS: Record<string, string> = {
@@ -87,9 +99,15 @@ export class InstagramService {
     return row ? { handle: row.handle, followers: row.followers } : null;
   }
 
+  // 연결 화면이 읽는다. 쓸 수 있는(ACTIVE) 인스타그램 연결이 없으면 거울 행이 남아 있어도 404다:
+  // 옮겨 온 옛 연결이나 토큰이 거절된 연결(NEEDS_RECONNECT)도 화면이 "연동하기"를 보여야 다시 연결할 수 있고,
+  // 다시 연결하면 complete가 같은 행을 덮어쓴다. 거울 값을 보는 다른 쪽(설정 카드 등)은 getConnection을 쓴다.
   async getMine(userId: string): Promise<InstagramConnectionModel> {
     await this.assertCreator(userId);
-    const row = await this.getConnection(userId);
+    const active = await this.snsConnections.activePlatforms(userId);
+    const row = active.has('INSTAGRAM')
+      ? await this.getConnection(userId)
+      : null;
     if (!row) {
       throw new AppError('NOT_FOUND', '연결된 인스타그램 계정이 없어요.');
     }
@@ -100,7 +118,7 @@ export class InstagramService {
   async listPosts(userId: string): Promise<InstagramPostModel[]> {
     await this.assertCreator(userId);
     const token = await this.requireToken(userId);
-    return (await this.port.listPosts(token)).map((post) => ({ ...post }));
+    return (await this.readPosts(userId, token)).map((post) => ({ ...post }));
   }
 
   // 고른 게시물의 파일을 서버 저장소로 복사하고, 대표 게시물로 저장할 수 있는 초안을 돌려준다(저장은 앱이 PUT으로 한다).
@@ -113,7 +131,7 @@ export class InstagramService {
     await this.assertCreator(userId);
     const token = await this.requireToken(userId);
     const byId = new Map(
-      (await this.port.listPosts(token)).map((post) => [post.id, post]),
+      (await this.readPosts(userId, token)).map((post) => [post.id, post]),
     );
     const already = await this.featuredPosts.listInstagramMediaIds(userId);
     // 신고로 숨겨진 게시물은 목록에서 뺐어도 다시 올릴 수 없다. 파일(영상 최대 100MB)을 복사한 뒤에야 PUT이 거절하지 않도록 여기서 먼저 막는다.
@@ -146,23 +164,70 @@ export class InstagramService {
     return drafts;
   }
 
+  // 실제 어댑터의 오류(포트 오류·ExternalServiceError)는 그대로 두면 전역 필터에서 500이 된다. 응답할 수 있는 AppError로 바꾼다.
+  private async readPosts(
+    userId: string,
+    token: string,
+  ): Promise<InstagramPost[]> {
+    try {
+      return await this.port.listPosts(token);
+    } catch (error) {
+      throw (
+        (await this.knownFailure(userId, token, error)) ??
+        this.unavailable(error)
+      );
+    }
+  }
+
+  // 토큰 거절·개인 계정은 사용자가 할 일이 정해진 실패라 그 문구로 답한다. 그 밖은 null(부르는 쪽이 정한다).
+  // 토큰 거절이면 연결을 NEEDS_RECONNECT로 둬 다음 요청부터 연결 화면이 "연동하기"를 보이게 한다.
+  private async knownFailure(
+    userId: string,
+    token: string,
+    error: unknown,
+  ): Promise<AppError | null> {
+    if (error instanceof AppError) return error;
+    if (isNamed(error, SnsTokenExpiredError)) {
+      await this.snsConnections.markInstagramTokenRejected(userId, token);
+      return new AppError('CONFLICT', RECONNECT_MESSAGE);
+    }
+    if (isNamed(error, SnsPersonalAccountError)) {
+      return new AppError('CONFLICT', MSG_PERSONAL_ACCOUNT);
+    }
+    return null;
+  }
+
+  // 한도 초과·인스타그램 장애·네트워크 실패. 오류 메시지에는 토큰·주소가 섞일 수 있어 종류만 남긴다.
+  private unavailable(error: unknown): AppError {
+    const kind = isNamed(error, SnsRateLimitedError)
+      ? 'RATE_LIMITED'
+      : error instanceof ExternalServiceError
+        ? error.kind
+        : 'UNKNOWN';
+    this.logger.warn(`인스타그램 게시물을 읽지 못했어요. kind=${kind}`);
+    return new AppError('UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  }
+
   // 사진은 photos 버킷에, 영상은 첫 화면 그림(photos)과 영상 파일(portfolio)을 함께 복사한다.
   // 영상 게시물의 mediaPath와 thumbnailPath는 첫 화면 그림 하나를 가리키고 영상 파일은 videoPath가 가리킨다.
   // 두 파일을 모두 받은 뒤에 올린다: 받다가 실패하면 이 게시물의 파일은 하나도 남기지 않는다.
   private async copyPost(
     userId: string,
-    token: string | null,
+    token: string,
     post: InstagramPost,
   ): Promise<FeaturedPostDraftModel> {
     const isVideo = post.kind === 'VIDEO';
     const file = await this.fetchPart(
+      userId,
       token,
       post,
       isVideo ? 'THUMBNAIL' : 'MEDIA',
     );
     const extension = IMAGE_EXTENSIONS[file.contentType];
     if (!extension) throw unsupportedFile();
-    const video = isVideo ? await this.fetchPart(token, post, 'MEDIA') : null;
+    const video = isVideo
+      ? await this.fetchPart(userId, token, post, 'MEDIA')
+      : null;
     if (video) {
       if (video.contentType !== 'video/mp4') throw unsupportedFile();
       if (video.bytes.length > MAX_VIDEO_BYTES) {
@@ -196,15 +261,18 @@ export class InstagramService {
   }
 
   // 인스타그램에서 파일을 받다 실패한 원인(네트워크 등)은 사용자에게 내부 사정을 보이지 않고 한 문장으로 돌려준다.
+  // 토큰 거절·개인 계정은 목록과 같게 답한다.
   private async fetchPart(
-    token: string | null,
+    userId: string,
+    token: string,
     post: InstagramPost,
     part: InstagramMediaPart,
   ): Promise<{ bytes: Buffer; contentType: string }> {
     try {
       return await this.port.fetchMedia(token, post.id, part);
     } catch (error) {
-      if (error instanceof AppError) throw error;
+      const known = await this.knownFailure(userId, token, error);
+      if (known) throw known;
       this.logger.warn(
         `인스타그램 파일을 받지 못했어요. (${post.id}, ${part})`,
       );
@@ -229,6 +297,19 @@ export class InstagramService {
       throw new AppError('FORBIDDEN', '크리에이터 계정만 쓸 수 있어요.');
     }
   }
+}
+
+// 번들·직렬화를 거쳐 instanceof가 깨져도 포트 오류를 알아보도록 이름도 본다(sns-metrics와 같은 방식).
+function isNamed(
+  error: unknown,
+  type: new (...args: never[]) => Error,
+): boolean {
+  if (error instanceof type) return true;
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { name?: unknown }).name === type.name
+  );
 }
 
 function unsupportedFile(): AppError {

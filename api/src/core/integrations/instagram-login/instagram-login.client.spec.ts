@@ -277,6 +277,20 @@ describe('InstagramLoginClient', () => {
       expect(http.requests).toHaveLength(1);
     });
 
+    it('rejects a 200 response whose data is not a list as INVALID_RESPONSE', async () => {
+      for (const body of [{}, { data: null }, { data: { id: 'm1' } }]) {
+        const { http, client } = setup();
+        http.on('GET', `${GRAPH}/u1/media`, () => json(body));
+        // 모양이 틀린 응답을 "내 게시물 아님"으로 보면 크리에이터가 엉뚱한 것을 고친다.
+        await expect(
+          client.findMediaByShortcode('T', 'u1', 'AAA'),
+        ).rejects.toMatchObject({
+          name: 'ExternalServiceError',
+          kind: 'INVALID_RESPONSE',
+        });
+      }
+    });
+
     it('does not follow a paging.next that points to another host', async () => {
       const { http, client } = setup();
       http.on('GET', `${GRAPH}/u1/media`, () =>
@@ -465,7 +479,7 @@ describe('InstagramLoginClient', () => {
       const params = new URL(req.url).searchParams;
       expect(params.get('limit')).toBe('30');
       expect(params.get('fields')).toBe(
-        'id,media_type,caption,media_url,thumbnail_url,permalink,timestamp,children{media_type,media_url}',
+        'id,media_type,caption,media_url,thumbnail_url,permalink,timestamp,children{media_type,media_url,thumbnail_url}',
       );
     });
 
@@ -537,6 +551,42 @@ describe('InstagramLoginClient', () => {
       ]);
     });
 
+    it('keeps a carousel whose first child is a video by its own thumbnail', async () => {
+      const { http, client } = setup();
+      // 앨범 자체에는 thumbnail_url이 없다. 첫 장(영상)의 그림을 children에서 받아야 목록에서 빠지지 않는다.
+      http.on('GET', MEDIA_URL, () =>
+        json({
+          data: [
+            {
+              id: 'album-video',
+              media_type: 'CAROUSEL_ALBUM',
+              children: {
+                data: [
+                  {
+                    media_type: 'VIDEO',
+                    media_url: 'https://scontent.cdninstagram.com/v1.mp4',
+                    thumbnail_url: 'https://scontent.cdninstagram.com/v1.jpg',
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      );
+
+      const items = await client.listMedia('T', '17841400000000000', 30);
+
+      expect(items).toEqual([
+        {
+          id: 'album-video',
+          kind: 'VIDEO',
+          caption: null,
+          mediaUrl: 'https://scontent.cdninstagram.com/v1.mp4',
+          thumbnailUrl: 'https://scontent.cdninstagram.com/v1.jpg',
+        },
+      ]);
+    });
+
     it('drops a video without a thumbnail and returns at most limit items', async () => {
       const { http, client } = setup();
       http.on('GET', MEDIA_URL, () =>
@@ -590,6 +640,9 @@ describe('InstagramLoginClient', () => {
         thumbnailUrl: 'https://scontent.cdninstagram.com/v.jpg',
       });
       await expect(client.getMedia('TOKEN-XYZ', '88')).resolves.toBeNull();
+      expect(new URL(http.requests[0].url).searchParams.get('fields')).toBe(
+        'id,media_type,caption,media_url,thumbnail_url,children{media_type,media_url,thumbnail_url}',
+      );
       expect(http.requests[0].headers.authorization).toBe('Bearer TOKEN-XYZ');
       expect(http.requests[0].url).not.toContain('TOKEN-XYZ');
     });

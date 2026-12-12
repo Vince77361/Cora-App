@@ -33,10 +33,11 @@ const INSIGHT_METRICS = [
   'shares',
 ] as const;
 // 포트폴리오 가져오기 목록이 읽는 필드. 앨범은 children에서 첫 장을 고른다.
+// 앨범 자체에는 thumbnail_url이 없어서, 첫 장이 영상이면 그 장의 thumbnail_url이 있어야 목록에서 빠지지 않는다.
 const PORTFOLIO_MEDIA_FIELDS =
-  'id,media_type,caption,media_url,thumbnail_url,permalink,timestamp,children{media_type,media_url}';
+  'id,media_type,caption,media_url,thumbnail_url,permalink,timestamp,children{media_type,media_url,thumbnail_url}';
 const SINGLE_MEDIA_FIELDS =
-  'id,media_type,caption,media_url,thumbnail_url,children{media_type,media_url}';
+  'id,media_type,caption,media_url,thumbnail_url,children{media_type,media_url,thumbnail_url}';
 // 파일은 인스타그램 CDN에서만 받는다. 점으로 시작해 `cdninstagram.com` 자체나 `evilcdninstagram.com`을 거른다.
 const MEDIA_HOST_SUFFIXES = ['.cdninstagram.com', '.fbcdn.net'];
 // 공통 모델 16장: 영상은 100MB까지만 가져온다. 이를 넘는 응답은 읽는 도중 끊는다.
@@ -310,7 +311,9 @@ export class InstagramLoginClient {
     ) {
       const body = await this.graph(url, accessToken);
       const { data, paging } = body;
-      if (!Array.isArray(data) || data.length === 0) return null;
+      // 목록이 아닌 200은 모양이 틀린 응답이다. "내 게시물 아님"으로 보면 크리에이터가 엉뚱한 것을 고치므로 장애로 올린다.
+      if (!Array.isArray(data)) throw invalidResponse();
+      if (data.length === 0) return null;
       for (const item of data as unknown[]) {
         if (!isRecord(item)) continue;
         const id = idString(item.id);

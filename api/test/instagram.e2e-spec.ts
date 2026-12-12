@@ -544,12 +544,17 @@ describe('instagram', () => {
       data: { creatorId: USER_A, handle: 'haru_cafe', refreshedAt: T0 },
     });
     await seedCollaboration('COUNTING');
+    // 거울이 남아 있어도 쓸 수 있는 연결이 아니라 404다. 그래야 연결 화면이 "연동하기"를 보여 다시 연결할 수 있다.
+    await getConnection().expect(404);
     await connect('haru_cafe');
     expect(await instagramRow()).toMatchObject({
       status: 'ACTIVE',
       externalAccountId: 'fake-instagram-haru_cafe',
     });
     expect(await prisma.instagramConnection.count()).toBe(1);
+    expect((await getConnection().expect(200)).body).toMatchObject({
+      handle: 'haru_cafe',
+    });
   });
 
   it('instagram deauthorize callback revokes and deletes the mirror', async () => {
@@ -705,6 +710,15 @@ describe('instagram', () => {
       await connect('moca_daily');
       const first = await acceptAndFund();
       const second = await seedFundedPerView();
+
+      // 해석되지 않는 인스타그램 주소는 소유 확인·재사용 검사를 건너뛰지 못하게 형식 오류로 막는다.
+      for (const url of [
+        'https://www.instagram.com/reel/views-1/x',
+        'https://www.instagram.com/p/AB.C/',
+      ]) {
+        const bad = await submit(first, url).expect(400);
+        expect(messageOf(bad)).toBe('링크 형식을 확인해 주세요.');
+      }
 
       // 가짜 지표는 게시물 키에 notmine이 있으면 내 게시물이 아니라고 답한다.
       const notMine = await submit(first, reel('notmine-1')).expect(409);

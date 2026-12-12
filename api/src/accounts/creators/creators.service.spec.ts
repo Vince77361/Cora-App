@@ -118,12 +118,6 @@ class FakeCreatorsRepository extends CreatorsRepository {
     return Promise.resolve(this.connections.get(userId)?.handle ?? null);
   }
 
-  updateInstagramHandle(userId: string, handle: string): Promise<void> {
-    const row = this.rows.get(userId);
-    if (row) this.rows.set(userId, { ...row, instagramHandle: handle });
-    return Promise.resolve();
-  }
-
   readonly series: CreatorSeries[] = [];
 
   listSeries(creatorId: string): Promise<CreatorSeries[]> {
@@ -671,16 +665,6 @@ describe('CreatorsService', () => {
       instagramConnected: true,
       followers: null,
     });
-  });
-
-  it('overwrites the profile handle with the connected one and ignores a missing profile', async () => {
-    await service.upsertMine(USER, { ...input, instagramHandle: 'typed' });
-    await service.overwriteInstagramHandle(USER, 'connected');
-    expect((await service.getMine(USER)).instagramHandle).toBe('connected');
-    await expect(
-      service.overwriteInstagramHandle(OTHER, 'connected'),
-    ).resolves.toBeUndefined();
-    expect(repo.rows.has(OTHER)).toBe(false);
   });
 
   it('keeps the connected handle on every profile save, whatever the input says', async () => {

@@ -336,11 +336,12 @@ export class SnsConnectionsRepository extends SnsConnectionsReader {
   // 살아 있는 행의 토큰도 같은 문장에서 비운다(이미 비어 있으면 그대로다).
   // 인스타그램이면 그 행들의 크리에이터 거울도 같은 트랜잭션에서 지운다((creator_id, platform) 유일이라
   // 이 계정을 가리키는 행의 크리에이터에게는 지금 이 계정 말고 다른 인스타그램 연결이 없다).
+  // 지운 행 수를 돌려준다(0이면 콜백과 맞는 연결이 없었다).
   async softDeleteAllForAccount(
     platform: PrismaSnsPlatform,
     externalAccountId: string,
     at: Date,
-  ): Promise<void> {
+  ): Promise<number> {
     const where = { platform, externalAccountId, deletedAt: null };
     const data = {
       accessTokenEnc: null,
@@ -353,19 +354,20 @@ export class SnsConnectionsRepository extends SnsConnectionsReader {
       deletedAt: at,
     };
     if (platform !== 'INSTAGRAM') {
-      await this.prisma.snsConnection.updateMany({ where, data });
-      return;
+      return (await this.prisma.snsConnection.updateMany({ where, data }))
+        .count;
     }
-    await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       const rows = await tx.snsConnection.findMany({
         where,
         select: { creatorId: true },
       });
-      await tx.snsConnection.updateMany({ where, data });
+      const { count } = await tx.snsConnection.updateMany({ where, data });
       await deleteMirror(
         tx,
         rows.map((r) => r.creatorId),
       );
+      return count;
     });
   }
 

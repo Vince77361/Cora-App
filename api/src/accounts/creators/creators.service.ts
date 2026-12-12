@@ -227,14 +227,6 @@ export class CreatorsService {
     return toSeriesModel(row);
   }
 
-  // 인스타그램 연결 모듈이 연결 직후 부른다. 프로필이 아직 없으면 할 일이 없고, 나중에 만들 때 upsertMine이 연결된 아이디를 따른다.
-  async overwriteInstagramHandle(
-    userId: string,
-    handle: string,
-  ): Promise<void> {
-    await this.creators.updateInstagramHandle(userId, handle);
-  }
-
   // 지원자·오퍼 목록이 붙이는 요약. 프로필이 없거나 지워졌으면 null.
   async getSummary(userId: string): Promise<CreatorSummaryModel | null> {
     const row = await this.creators.findActiveByUserId(userId);

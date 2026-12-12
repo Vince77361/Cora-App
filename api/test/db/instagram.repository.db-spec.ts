@@ -3,13 +3,9 @@ import { prisma } from './setup-db';
 
 const A = '66666666-6666-4666-8666-666666666661';
 const B = '66666666-6666-4666-8666-666666666662';
+const C = '66666666-6666-4666-8666-666666666663';
 const T0 = new Date('2026-12-01T00:00:00.000Z');
-const data = (handle: string) => ({
-  handle,
-  followers: 2100,
-  tokenEnc: null,
-  refreshedAt: T0,
-});
+const LATER = new Date('2026-12-03T00:00:00.000Z');
 
 describe('InstagramRepository', () => {
   const repo = new InstagramRepository(prisma as never);
@@ -19,32 +15,56 @@ describe('InstagramRepository', () => {
       data: [
         { id: A, role: 'CREATOR' },
         { id: B, role: 'CREATOR' },
+        { id: C, role: 'CREATOR' },
       ],
     });
   });
 
-  // 서비스가 먼저 읽지 않고 곧바로 저장하는 경우(동시에 같은 아이디를 연결)의 유일 제약 위반을 직접 부른다.
-  it('returns null when another creator already owns the handle', async () => {
-    expect(await repo.upsert(A, data('haru_cafe'))).not.toBeNull();
-    expect(await repo.upsert(B, data('haru_cafe'))).toBeNull();
-    expect(await prisma.instagramConnection.count()).toBe(1);
-    expect(await repo.findByCreatorId(B)).toBeNull();
+  async function mirror(creatorId: string, handle: string): Promise<void> {
+    await prisma.instagramConnection.create({
+      data: { creatorId, handle, followers: 100, refreshedAt: T0 },
+    });
+  }
+
+  async function snsConnection(
+    creatorId: string,
+    handle: string,
+    status: 'ACTIVE' | 'NEEDS_RECONNECT',
+  ): Promise<void> {
+    await prisma.snsConnection.create({
+      data: {
+        creatorId,
+        platform: 'INSTAGRAM',
+        externalAccountId: `ig-${handle}`,
+        handle,
+        status,
+        consentedAt: T0,
+      },
+    });
+  }
+
+  // 옮겨 온 옛 연결(NEEDS_RECONNECT)이나 연결 없는 거울 행은 토큰이 없어 읽을 수 없다. 고르면 매일 경고만 남는다.
+  it('lists stale mirror rows only for creators with an active instagram sns connection', async () => {
+    await mirror(A, 'active_one');
+    await snsConnection(A, 'active_one', 'ACTIVE');
+    await mirror(B, 'migrated_one');
+    await snsConnection(B, 'migrated_one', 'NEEDS_RECONNECT');
+    await mirror(C, 'mirror_only');
+
+    const stale = await repo.listStaleFollowers(LATER);
+
+    expect(stale.map((row) => row.creatorId)).toEqual([A]);
   });
 
-  it('lets only one of two concurrent connects of the same handle win', async () => {
-    const results = await Promise.all([
-      repo.upsert(A, data('haru_cafe')),
-      repo.upsert(B, data('haru_cafe')),
-    ]);
-    expect(results.filter((r) => r !== null)).toHaveLength(1);
-    expect(await prisma.instagramConnection.count()).toBe(1);
-  });
+  it('skips an active connection that is fresh or deleted', async () => {
+    await mirror(A, 'active_one');
+    await snsConnection(A, 'active_one', 'ACTIVE');
+    await prisma.snsConnection.updateMany({
+      where: { creatorId: A },
+      data: { deletedAt: T0 },
+    });
 
-  it('overwrites the same creator row and frees the handle on remove', async () => {
-    await repo.upsert(A, data('haru_cafe'));
-    expect((await repo.upsert(A, data('haru_two')))?.handle).toBe('haru_two');
-    expect(await prisma.instagramConnection.count()).toBe(1);
-    await repo.remove(A);
-    expect(await repo.upsert(B, data('haru_two'))).not.toBeNull();
+    expect(await repo.listStaleFollowers(LATER)).toEqual([]);
+    expect(await repo.listStaleFollowers(T0)).toEqual([]);
   });
 });

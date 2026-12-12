@@ -77,7 +77,8 @@ const MSG_DISCONNECT_BLOCKED =
 const MSG_NOT_CONFIGURED = 'SNS 연결 설정이 아직 끝나지 않았어요.';
 const MSG_HANDLE = '계정 아이디는 영문, 숫자, 점, 밑줄만 쓸 수 있어요.';
 // 앱이 이 문구의 앞부분으로 개인 계정 안내를 가른다(3단계 설계 5.2). 글자를 바꾸지 않는다.
-const MSG_PERSONAL_ACCOUNT =
+// 포트폴리오 가져오기(instagram 모듈)도 같은 문구로 답해야 해서 내놓는다.
+export const MSG_PERSONAL_ACCOUNT =
   '개인 계정은 연동할 수 없어요. 인스타그램 앱에서 프로페셔널 계정으로 바꾼 뒤 다시 연동해 주세요.';
 // 옛 instagram_connections에서 옮긴 행의 계정 id 표지(마이그레이션 20261212090000). 실제 계정 id가 없어 핸들을 붙였다.
 const LEGACY_ACCOUNT_PREFIX = 'legacy:';
@@ -350,6 +351,34 @@ export class SnsConnectionsService {
     }
   }
 
+  // 포트폴리오 가져오기(instagram 모듈)가 openInstagramAccessToken으로 받은 토큰을 인스타그램이 거절했을 때 부른다.
+  // 제출의 소유 확인처럼 다음 요청부터 "다시 연결"로 안내되게 NEEDS_RECONNECT로 둔다.
+  // 그사이 갱신·재연결로 토큰이 바뀌었으면 멀쩡한 연결이라 표시하지 않는다(받은 토큰과 지금 토큰이 같을 때만).
+  async markInstagramTokenRejected(
+    creatorId: string,
+    rejectedAccessToken: string,
+  ): Promise<void> {
+    const live = await this.store.findLive(creatorId, 'INSTAGRAM');
+    if (
+      live === null ||
+      live.status !== 'ACTIVE' ||
+      live.accessTokenEnc === null
+    ) {
+      return;
+    }
+    let current: string;
+    try {
+      current = this.secretBox.open(live.accessTokenEnc);
+    } catch {
+      return;
+    }
+    if (current !== rejectedAccessToken) return;
+    await this.markNeedsReconnect(live.id, {
+      accessTokenEnc: live.accessTokenEnc,
+      refreshTokenEnc: live.refreshTokenEnc,
+    });
+  }
+
   // 읽기 직전에 부른다. 기준 안이거나 force면 갱신해 새 토큰을 저장한다. 호출한 쪽은 'OK'면 연결을 다시 읽어 쓴다.
   // 다른 작업이 먼저 갱신했을 수 있어 저장은 잠금 대신 조건부 저장이고(설계 Ruling 13), 진 쪽은 그 토큰을 쓴다.
   async ensureFresh(
@@ -484,11 +513,12 @@ export class SnsConnectionsService {
     if (kind === 'DATA_DELETION') {
       // 살아 있는 연결만이 아니라 먼저 해제된 행(다른 크리에이터 것 포함)까지 지운 것으로 표시한다(soft delete).
       // 빠뜨리면 COMPLETED라 답하고도 그 행이 지워지지 않은 채 남는다. 토큰은 비우고 handle은 남긴다(설계 Ruling 17, Q6 (가)).
-      await this.store.softDeleteAllForAccount(
+      const deleted = await this.store.softDeleteAllForAccount(
         platform,
         externalAccountId,
         now,
       );
+      if (deleted === 0) this.warnNoMatch(platform, kind);
     } else {
       const connection = await this.store.findLiveByAccount(
         platform,
@@ -500,6 +530,8 @@ export class SnsConnectionsService {
           deleted: false,
           at: now,
         });
+      } else {
+        this.warnNoMatch(platform, kind);
       }
       return { ok: true, deletion: null };
     }
@@ -519,6 +551,14 @@ export class SnsConnectionsService {
         confirmationCode,
       },
     };
+  }
+
+  // 서명이 맞는 콜백이 어느 연결과도 맞지 않았다. 콜백의 계정 id가 우리가 저장한 id와 같은 종류인지(설계 10장 [확인 필요] 2번)
+  // 운영에서 확인할 흔적이다. 응답은 그대로 ok이고(계정 유무를 알리지 않는다), 계정 id는 개인정보라 남기지 않는다.
+  private warnNoMatch(platform: ConnectPlatform, kind: SnsCallbackKind): void {
+    this.logger.warn(
+      `콜백과 맞는 연결이 없어요. platform=${platform} callback=${kind} kind=NO_MATCH`,
+    );
   }
 
   async deletionStatus(code: string): Promise<'COMPLETED' | 'PENDING' | null> {

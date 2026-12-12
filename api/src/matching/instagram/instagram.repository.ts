@@ -1,32 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { InstagramConnection, Prisma } from '@prisma/client';
+import { InstagramConnection } from '@prisma/client';
 import { PrismaService } from '../../core/prisma/prisma.service';
-
-export interface InstagramConnectionData {
-  handle: string;
-  followers: number | null;
-  // 키가 없는 개발 환경에서는 null이다. 운영은 키가 없으면 시작하지 않아 항상 봉해진 값이다.
-  tokenEnc: string | null;
-  refreshedAt: Date;
-}
-
-// 같은 아이디를 다른 크리에이터가 먼저 연결했을 때 나는 유일 제약 위반인가.
-function isHandleTaken(error: unknown): boolean {
-  if (
-    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
-    error.code !== 'P2002'
-  ) {
-    return false;
-  }
-  const target = error.meta?.target;
-  // target은 열 이름 배열이거나 인덱스 이름 문자열이다.
-  const text = Array.isArray(target)
-    ? target.join(',')
-    : typeof target === 'string'
-      ? target
-      : '';
-  return text.includes('handle');
-}
 
 @Injectable()
 export class InstagramRepository {
@@ -39,34 +13,20 @@ export class InstagramRepository {
     });
   }
 
-  findByHandle(handle: string): Promise<InstagramConnection | null> {
-    return this.prisma.instagramConnection.findFirst({
-      where: { handle, deletedAt: null },
-    });
-  }
-
-  // 크리에이터당 한 줄(creator_id 유니크)이고 아이디도 유일하다(handle 유니크).
-  // 다시 연결하면 같은 줄을 덮어쓴다. 아이디를 다른 사람이 먼저 연결했으면 null이다.
-  async upsert(
-    creatorId: string,
-    data: InstagramConnectionData,
-  ): Promise<InstagramConnection | null> {
-    try {
-      return await this.prisma.instagramConnection.upsert({
-        where: { creatorId },
-        create: { creatorId, ...data },
-        update: { ...data, deletedAt: null },
-      });
-    } catch (error) {
-      if (isHandleTaken(error)) return null;
-      throw error;
-    }
-  }
-
   // 팔로워 수를 새로 읽을 연결: 지우지 않았고 마지막 갱신이 olderThan보다 앞선 것. 가장 오래된 것부터 읽는다.
+  // 토큰은 SNS 연결에만 있어서 인스타그램 SNS 연결이 ACTIVE인 크리에이터만 고른다. 옮겨 온 옛 연결(NEEDS_RECONNECT)까지
+  // 고르면 읽지도 못하고 매일 경고만 남긴다(다시 연결하면 다음 날부터 다시 고른다).
   listStaleFollowers(olderThan: Date): Promise<InstagramConnection[]> {
     return this.prisma.instagramConnection.findMany({
-      where: { deletedAt: null, refreshedAt: { lt: olderThan } },
+      where: {
+        deletedAt: null,
+        refreshedAt: { lt: olderThan },
+        creator: {
+          snsConnections: {
+            some: { platform: 'INSTAGRAM', status: 'ACTIVE', deletedAt: null },
+          },
+        },
+      },
       orderBy: { refreshedAt: 'asc' },
     });
   }

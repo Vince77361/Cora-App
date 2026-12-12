@@ -1472,6 +1472,67 @@ describe('SnsConnectionsService', () => {
       ).resolves.toEqual({ ok: true, deletion: null });
     });
 
+    it('logs one NO_MATCH warning with only the platform and kind when a verified callback matches no connection', async () => {
+      const ctx = setup();
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        await ctx.service.handleCallback(
+          'TIKTOK',
+          'DEAUTHORIZE',
+          callbackBody('nobody-777'),
+        );
+        await ctx.service.handleCallback(
+          'THREADS',
+          'DATA_DELETION',
+          callbackBody('nobody-888'),
+        );
+        expect(warn).toHaveBeenCalledTimes(2);
+        const [first, second] = warn.mock.calls.map(([m]) => String(m));
+        expect(first).toContain('platform=TIKTOK');
+        expect(first).toContain('kind=NO_MATCH');
+        expect(second).toContain('platform=THREADS');
+        expect(second).toContain('kind=NO_MATCH');
+        // 계정 id는 남기지 않는다.
+        expect(JSON.stringify(warn.mock.calls)).not.toContain('nobody');
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('does not warn when a verified callback matches a connection', async () => {
+      const ctx = setup();
+      seedTokens(
+        ctx,
+        { creatorId: A, platform: 'THREADS', externalAccountId: 'th-1' },
+        { access: 'long', refresh: null },
+      );
+      seedTokens(
+        ctx,
+        { creatorId: B, platform: 'TIKTOK', externalAccountId: 'tt-1' },
+        { access: 'long', refresh: 'r' },
+      );
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        await ctx.service.handleCallback(
+          'THREADS',
+          'DATA_DELETION',
+          callbackBody('th-1'),
+        );
+        await ctx.service.handleCallback(
+          'TIKTOK',
+          'DEAUTHORIZE',
+          callbackBody('tt-1'),
+        );
+        expect(warn).not.toHaveBeenCalled();
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
     it('returns ok false for an unverified callback', async () => {
       const ctx = setup();
       const row = ctx.store.seed({
@@ -1711,6 +1772,34 @@ describe('SnsConnectionsService', () => {
       );
     });
 
+    describe('markInstagramTokenRejected', () => {
+      it('leaves a connection whose token changed since it was read', async () => {
+        const ctx = setup({ enabled: ALL });
+        const row = seedTokens(
+          ctx,
+          { creatorId: A, platform: 'INSTAGRAM' },
+          { access: 'new-token', refresh: null },
+        );
+        // 그사이 갱신·재연결로 토큰이 바뀌었으면 멀쩡한 연결이다.
+        await ctx.service.markInstagramTokenRejected(A, 'old-token');
+        expect(ctx.store.get(row.id).status).toBe('ACTIVE');
+      });
+
+      it('does nothing without a live instagram connection or for another platform', async () => {
+        const ctx = setup({ enabled: ALL });
+        await expect(
+          ctx.service.markInstagramTokenRejected(A, 'ig-token'),
+        ).resolves.toBeUndefined();
+        const threads = seedTokens(
+          ctx,
+          { creatorId: B, platform: 'THREADS' },
+          { access: 'ig-token', refresh: null },
+        );
+        await ctx.service.markInstagramTokenRejected(B, 'ig-token');
+        expect(ctx.store.get(threads.id).status).toBe('ACTIVE');
+      });
+    });
+
     describe('openInstagramAccessToken', () => {
       it('opens the token of an ACTIVE instagram connection', async () => {
         const ctx = setup({ enabled: ALL });
@@ -1760,6 +1849,20 @@ describe('SnsConnectionsService', () => {
         );
         await expect(
           ctx.service.openInstagramAccessToken(B),
+        ).resolves.toBeNull();
+      });
+
+      it('returns null after the portfolio marks the token rejected', async () => {
+        const ctx = setup({ enabled: ALL });
+        const row = seedTokens(
+          ctx,
+          { creatorId: A, platform: 'INSTAGRAM' },
+          { access: 'ig-token', refresh: null },
+        );
+        await ctx.service.markInstagramTokenRejected(A, 'ig-token');
+        expect(ctx.store.get(row.id).status).toBe('NEEDS_RECONNECT');
+        await expect(
+          ctx.service.openInstagramAccessToken(A),
         ).resolves.toBeNull();
       });
 

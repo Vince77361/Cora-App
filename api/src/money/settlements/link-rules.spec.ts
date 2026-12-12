@@ -67,6 +67,29 @@ describe('isAcceptedLink', () => {
     );
   });
 
+  // 형식 검사와 게시물 해석이 다르면 해석되지 않는 주소가 소유 확인·같은 게시물 금지를 건너뛴다.
+  it.each([
+    'https://www.instagram.com/reel/CODE/x',
+    'https://www.instagram.com/p/AB.C/',
+    'https://www.instagram.com/reel/abc//',
+    'https://www.instagram.com/stories/abc/',
+  ])(
+    'rejects %s for reels and card news because it is not a post address',
+    (url) => {
+      expect(isAcceptedLink('REELS', url)).toBe(false);
+      expect(isAcceptedLink('CARD_NEWS', url)).toBe(false);
+    },
+  );
+
+  it('accepts a reel link with a share query string', () => {
+    expect(
+      isAcceptedLink(
+        'REELS',
+        'https://www.instagram.com/reel/C8abc_-1/?igsh=x',
+      ),
+    ).toBe(true);
+  });
+
   it('rejects links with no content id, with a port, or that are not urls', () => {
     expect(isAcceptedLink('REELS', 'https://instagram.com/reel/')).toBe(false);
     expect(isAcceptedLink('REELS', 'https://instagram.com/')).toBe(false);

@@ -8,7 +8,6 @@ import {
 // 형식에 맞는 곳의 주소만 받아야 조회수 집계가 읽을 수 있는 게시물만 정산에 올라온다.
 const MAX_LENGTH = 2000;
 
-const INSTAGRAM_HOSTS = ['instagram.com', 'www.instagram.com'];
 const YOUTUBE_HOSTS = ['youtube.com', 'www.youtube.com'];
 
 // 첫 경로 조각이 prefix이고 그 뒤에 비어 있지 않은 조각(게시물 ID)이 있어야 한다.
@@ -44,7 +43,10 @@ export function isAcceptedLink(format: ContentFormat, url: string): boolean {
       return host === 'youtu.be' && path.length > 1;
     case 'REELS':
     case 'CARD_NEWS':
-      return INSTAGRAM_HOSTS.includes(host) && hasIdAfter(path, ['reel', 'p']);
+      // 인스타그램은 3단계부터 연결 계정으로 소유를 확인하고 같은 게시물 재사용을 막는다. 둘 다 parseSnsPostUrl이
+      // 해석한 postKey로 하므로, 형식 검사도 같은 함수로 한다. 따로 두면 `/reel/코드/x`처럼 검사는 통과하고 해석은
+      // 안 되는 주소가 소유 확인 없는 옛 길로 빠진다.
+      return parseSnsPostUrl(url)?.platform === 'INSTAGRAM';
     case 'BLOG':
       if (host === 'blog.naver.com') return path.length > 1;
       // tistory.com 자체가 아니라 블로그 이름이 붙은 하위 도메인만이다.

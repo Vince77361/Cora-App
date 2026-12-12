@@ -214,13 +214,15 @@ export class FakeSnsConnectionsStore implements SnsConnectionsStore {
     platform: string,
     externalAccountId: string,
     at: Date,
-  ): Promise<void> {
+  ): Promise<number> {
+    let count = 0;
     for (const r of this.rows) {
       if (
         r.platform === platform &&
         r.externalAccountId === externalAccountId &&
         r.deletedAt === null
       ) {
+        count += 1;
         Object.assign(r, {
           accessTokenEnc: null,
           refreshTokenEnc: null,
@@ -233,7 +235,7 @@ export class FakeSnsConnectionsStore implements SnsConnectionsStore {
         });
       }
     }
-    return Promise.resolve();
+    return Promise.resolve(count);
   }
 
   saveRefreshed(

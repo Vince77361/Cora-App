@@ -147,14 +147,6 @@ export class CreatorsRepository {
     return connection?.handle ?? null;
   }
 
-  // 연결한 계정의 아이디로 프로필의 인스타그램 아이디를 덮어쓴다. 프로필이 아직 없으면 할 일이 없다.
-  async updateInstagramHandle(userId: string, handle: string): Promise<void> {
-    await this.prisma.creatorProfile.updateMany({
-      where: { userId, deletedAt: null },
-      data: { instagramHandle: handle },
-    });
-  }
-
   // 동시에 두 번 불려도 행이 하나만 생기도록 user_id 유니크로 upsert한다.
   // 지워진 행이 있으면 되살려서 같은 user_id 유니크와 부딪히지 않게 한다.
   // 돌려주는 값에는 연결 정보도 담아, 연결한 크리에이터가 프로필을 고쳐도 연결 표시가 그대로이게 한다.
