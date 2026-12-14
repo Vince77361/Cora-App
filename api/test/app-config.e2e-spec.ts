@@ -20,6 +20,7 @@ describe('app config', () => {
     expect(res.body).toEqual({
       reward: {
         viewRate: { min: 1000, max: 5000, step: 500, default: 2000 },
+        clickRate: { min: 50, max: 1000, step: 50, default: 200 },
         perViewCap: { min: 10000, max: 300000, step: 10000, default: 60000 },
         fixedCash: {
           maxByCommissioner: { store: 1000000 },
