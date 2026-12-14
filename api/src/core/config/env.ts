@@ -69,6 +69,9 @@ const SUPABASE_HTTPS_URL = /^https:\/\/[^\s/?#]+\S*$/i;
 // https로 시작하고 호스트가 있으며 공백이 없는 주소(OAuth 돌아올 주소의 바탕).
 const HTTPS_URL = SUPABASE_HTTPS_URL;
 
+// 이 API의 공개 주소: https, 호스트가 있고 공백이 없으며 경로가 있어도 슬래시로 끝나지 않는다.
+const API_PUBLIC_BASE_URL_PATTERN =
+  /^https:\/\/[^\s/?#]+(?:\/[^\s?#]*[^\s/?#])?$/;
 // 스토어 주소: https, 공백 없음, 2048자 이하.
 const STORE_URL_PATTERN = /^https:\/\/\S{1,2040}$/;
 
@@ -321,6 +324,11 @@ export class Env {
   @ValidateIf((env: Env) => isProduction(env) || !!env.API_PUBLIC_BASE_URL)
   @IsString()
   @IsNotEmpty()
+  // https 주소이고 끝이 슬래시가 아니어야 한다: 스킴이 없거나 슬래시가 겹치면 크리에이터가 글에 넣는 추적 링크가 깨진다.
+  @Matches(API_PUBLIC_BASE_URL_PATTERN, {
+    message:
+      'API_PUBLIC_BASE_URL은 https://로 시작하고 끝에 슬래시가 없는 주소여야 해요.',
+  })
   API_PUBLIC_BASE_URL?: string;
 
   // 네이버 검색 API를 어디서 받았는지: 개발자센터 오픈 API(openapi) 또는 NAVER API HUB(apihub). 호출 주소와 헤더 이름이 다르다.

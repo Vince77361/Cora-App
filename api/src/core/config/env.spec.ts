@@ -404,6 +404,39 @@ describe('loadEnv payment, payout and queue settings', () => {
     }
   });
 
+  it.each([
+    'api.example.com',
+    'http://api.example.com',
+    'https://api.example.com/',
+    'https://api.example.com//',
+    'https://',
+    'https://api example.com',
+    'ftp://api.example.com',
+  ])(
+    'rejects API_PUBLIC_BASE_URL %p in production and when given elsewhere',
+    (value) => {
+      expect(() =>
+        loadEnv({ ...productionBase, API_PUBLIC_BASE_URL: value }),
+      ).toThrow(/API_PUBLIC_BASE_URL/);
+      expect(() => loadEnv({ ...valid, API_PUBLIC_BASE_URL: value })).toThrow(
+        /API_PUBLIC_BASE_URL/,
+      );
+    },
+  );
+
+  it('accepts an https API_PUBLIC_BASE_URL without a trailing slash, with or without a path', () => {
+    for (const value of [
+      'https://api.example.com',
+      'https://api.example.com:8443',
+      'https://example.com/api',
+    ]) {
+      expect(
+        loadEnv({ ...productionBase, API_PUBLIC_BASE_URL: value })
+          .API_PUBLIC_BASE_URL,
+      ).toBe(value);
+    }
+  });
+
   it('rejects a too short TRACKING_FINGERPRINT_KEY in production and when given elsewhere', () => {
     expect(() =>
       loadEnv({ ...productionBase, TRACKING_FINGERPRINT_KEY: 'short' }),
