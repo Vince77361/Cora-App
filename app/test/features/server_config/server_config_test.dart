@@ -35,6 +35,7 @@ const _configJson = {
       'step': 10000,
     },
     'usageRightsDefault': 'STORE_REPOST_3M',
+    'clickRate': {'default': 200, 'max': 1000, 'min': 50, 'step': 50},
     'viewRate': {'default': 2000, 'max': 5000, 'min': 1000, 'step': 500},
     'voucher': {
       'defaultName': '식사권',
@@ -71,6 +72,11 @@ void main() {
         4500,
         5000,
       ]);
+      // 블로그 글의 클릭 단가 범위(원/클릭)도 서버가 준 값 그대로다.
+      expect(config.reward.clickRate.min, 50);
+      expect(config.reward.clickRate.max, 1000);
+      expect(config.reward.clickRate.defaultValue, 200);
+      expect(config.reward.clickRate.values.length, 20);
       expect(config.reward.perViewCap.values.first, 10000);
       expect(config.reward.perViewCap.values.last, 300000);
       expect(config.reward.fixedCash.presets, [0, 30000, 50000, 100000]);
@@ -230,7 +236,7 @@ void main() {
 
   group('a step that is not positive', () {
     // 눈금이 0 이하이면 값을 세는 반복이 끝나지 않으므로 설정 자체를 믿지 않는다.
-    for (final broken in ['viewRate', 'perViewCap']) {
+    for (final broken in ['viewRate', 'clickRate', 'perViewCap']) {
       test('in $broken fails the read', () async {
         final json =
             jsonDecode(jsonEncode(_configJson)) as Map<String, dynamic>;

@@ -96,6 +96,7 @@ void main() {
 
   test('reads the agreed delivery date of a received offer', () async {
     api.OfferTermsModel terms() => api.OfferTermsModel(
+      countUnit: api.CountUnit.VIEW,
       fixedCash: 0,
       format: api.ContentFormat.REELS,
       maxCashBurden: 0,

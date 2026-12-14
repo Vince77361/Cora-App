@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/config/app_config_provider.dart';
+import '../../../../core/count_unit.dart';
 import '../../../../core/navigation/app_routes.dart';
+import '../../../../core/text/count_and_date_labels.dart' show countLabel;
 import '../../../../core/text/josa.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
@@ -26,6 +28,7 @@ import '../../../../core/browser/mail_launcher.dart';
 import '../viewmodels/collaboration_view_model.dart';
 import '../widgets/cancel_collaboration_sheet.dart';
 import '../widgets/collaboration_parts.dart';
+import '../widgets/tracking_link_card.dart';
 
 /// A7 협업 진행(NEscrow / DarkNEscrow). 크리에이터가 수락한 협업의 보관 금액, 단계, 다음에 할 일을
 /// 보인다. 링크 제출, 식사권, 지급받을 계좌, 문의, 협업 그만두기가 여기서 열린다.
@@ -37,6 +40,7 @@ class CollaborationPage extends ConsumerStatefulWidget {
   static const keeping = 'Cora가 안전하게 보관 중';
   static const earnedLabel = '지금 받을 금액';
   static const viewsLabel = '조회수';
+  static const clicksLabel = '클릭 수';
   static const submitFirst = '링크를 제출하면 집계가 시작돼요.';
   static const inquiry = '문의하기';
   static const submit = '콘텐츠 링크 제출';
@@ -51,6 +55,7 @@ class CollaborationPage extends ConsumerStatefulWidget {
   static const settledDone = '정산이 끝났어요';
   static const ended = '끝난 협업이에요';
   static const finalViewsLabel = '최종 조회수';
+  static const finalClicksLabel = '최종 클릭 수';
 
   static String title(String name) => '$name 협업';
   static String counting(int days) => '집계 중이에요 · $days일 남음';
@@ -263,6 +268,12 @@ class _Content extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: _HeldBox(collaboration: collaboration),
         ),
+        // 블로그 클릭 수당이면 글 본문에 넣을 추적 링크를 보인다(서버가 링크를 만든 협업에만 값이 있다).
+        if (collaboration.trackingUrl != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            child: TrackingLinkCard(url: collaboration.trackingUrl!),
+          ),
         // 조회수 수당이 있는 협업이 링크를 낸 뒤에는 두 칸 아래에 성과 확인 줄이 있다(NEscrow).
         if (reportStatus != null)
           Padding(
@@ -281,7 +292,7 @@ class _Content extends StatelessWidget {
           ),
           child: CollaborationSteps(
             steps: collaboration.steps,
-            titleOf: stepTitle,
+            titleOf: (key) => stepTitle(key, collaboration.countUnit),
             subtitleOf: (key) => stepSubtitle(collaboration, key),
           ),
         ),
@@ -426,6 +437,7 @@ class _HeldBox extends StatelessWidget {
   Widget? _lower(BuildContext context, CoraColors c) {
     final co = collaboration;
     if (!co.hasPerView) return null;
+    final click = co.countUnit == CountUnit.click;
     final Widget content;
     if (co.stage == CollaborationStage.settled) {
       final views = co.settlement?.finalViews;
@@ -434,8 +446,10 @@ class _HeldBox extends StatelessWidget {
         children: [
           Expanded(
             child: CollaborationStat(
-              label: CollaborationPage.finalViewsLabel,
-              value: '${commas(views)}회',
+              label: click
+                  ? CollaborationPage.finalClicksLabel
+                  : CollaborationPage.finalViewsLabel,
+              value: countLabel(views, co.countUnit),
             ),
           ),
           const Expanded(child: SizedBox.shrink()),
@@ -453,8 +467,10 @@ class _HeldBox extends StatelessWidget {
           ),
           Expanded(
             child: CollaborationStat(
-              label: CollaborationPage.viewsLabel,
-              value: '${commas(co.currentViews ?? 0)}회',
+              label: click
+                  ? CollaborationPage.clicksLabel
+                  : CollaborationPage.viewsLabel,
+              value: countLabel(co.currentViews ?? 0, co.countUnit),
             ),
           ),
         ],

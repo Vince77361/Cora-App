@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/count_unit.dart';
+import '../../../server_config/domain/server_config.dart';
 import '../../../server_config/presentation/viewmodels/server_config_view_model.dart';
 import '../../../store_onboarding/domain/my_store.dart';
 import '../../../store_onboarding/presentation/viewmodels/my_store_view_model.dart';
@@ -21,16 +23,16 @@ class ProposalDraftViewModel extends AsyncNotifier<OfferTerms> {
 
   final ProposalTarget _target;
 
-  /// 요소를 껐다 켜도 고른 값이 남도록 마지막 값을 든다(조회수 수당의 단가·상한, 식사권, 고정 현금).
+  /// 요소를 껐다 켜도 고른 값이 남도록 마지막 값을 든다(수당의 단가·상한, 식사권, 고정 현금).
+  /// 단가는 단위마다 따로 든다: 조회수(1,000회당)와 클릭(1회당)은 숫자의 뜻이 달라 서로 옮길 수 없다.
   Voucher? _lastVoucher;
   int _lastFixedCash = 0;
-  ViewPay? _lastViewPay;
+  int? _lastCap;
+  final _lastRate = <CountUnit, int>{};
 
-  /// 서버 설정의 기본 보상. 한 번도 켠 적 없는 요소를 켤 때 쓴다.
+  /// 서버 설정. 한 번도 켠 적 없는 요소를 켤 때의 기본값(식사권, 단위별 단가, 상한)을 여기서 읽는다.
+  ServerConfig? _config;
   Reward _defaults = const Reward();
-
-  /// 블로그 글로 바꾸며 조회수 수당이 꺼졌다. 블로그 글이 아닌 형식으로 돌아오면 다시 켠다.
-  bool _viewPayDroppedByBlog = false;
 
   @override
   Future<OfferTerms> build() async {
@@ -46,9 +48,9 @@ class ProposalDraftViewModel extends AsyncNotifier<OfferTerms> {
         store = null;
       }
     }
+    _config = config;
     _defaults = config.defaultTerms.reward;
     _lastVoucher = _defaults.voucher;
-    _lastViewPay = _defaults.viewPay;
     // 크리에이터의 역제안은 가게의 모집 조건에서, 사장님이 고쳐서 다시 보내는 판본은 그 제안의 최신 판본 조건에서,
     // 끝난 협업의 크리에이터에게 다시 보내는 오퍼는 지난 협업의 조건에서 시작한다(바꾼 만큼이 다음 판본이다).
     final target = _target;
@@ -62,95 +64,101 @@ class ProposalDraftViewModel extends AsyncNotifier<OfferTerms> {
     // 끝난 협업의 조건으로 다시 보내는 새 오퍼는 지난 납품일을 이어받지 않는다(이미 지난 날짜일 수 있다).
     // 다음 판본(사장님의 답, 크리에이터의 역제안)은 앞 판본의 날짜에서 시작한다.
     if (target is NewOfferTarget) start = start.withDeliveryDueDate(null);
-    _remember(start.reward);
+    _remember(start);
     return start;
   }
 
   OfferTerms? get _terms => state.value;
 
-  void _remember(Reward reward) {
+  void _remember(OfferTerms terms) {
+    final reward = terms.reward;
     _lastVoucher = reward.voucher ?? _lastVoucher;
-    _lastViewPay = reward.viewPay ?? _lastViewPay;
+    final viewPay = reward.viewPay;
+    if (viewPay != null) {
+      _lastRate[terms.countUnit] = viewPay.ratePerThousand;
+      _lastCap = viewPay.cap;
+    }
     if (reward.fixedCash > 0) _lastFixedCash = reward.fixedCash;
   }
 
   void _set(OfferTerms terms) {
-    _remember(terms.reward);
+    _remember(terms);
     state = AsyncData(terms);
+  }
+
+  /// [unit]으로 수당을 켤 때의 값: 그 단위에서 마지막으로 고른 단가(없으면 서버 설정의 기본 단가)와
+  /// 마지막 상한(없으면 서버 설정의 기본 상한).
+  ViewPay _viewPayFor(CountUnit unit) {
+    final limits = _config!.reward;
+    return ViewPay(
+      ratePerThousand: _lastRate[unit] ?? limits.rateRangeOf(unit).defaultValue,
+      cap: _lastCap ?? limits.perViewCap.defaultValue,
+    );
   }
 
   /// 빠른 조합을 고를 때 쓰는 값: 지금 보상의 요소를 우선하고, 없으면 마지막으로 고른 값, 그것도 없으면
   /// 서버 설정의 기본값으로 세 요소를 모두 채운다.
   Reward get presetBase {
-    final reward = _terms?.reward ?? const Reward();
+    final terms = _terms;
+    final reward = terms?.reward ?? const Reward();
     return Reward(
       voucher: reward.voucher ?? _lastVoucher ?? _defaults.voucher,
       fixedCash: reward.fixedCash > 0 ? reward.fixedCash : _lastFixedCash,
-      viewPay: reward.viewPay ?? _lastViewPay ?? _defaults.viewPay,
+      viewPay:
+          reward.viewPay ?? _viewPayFor(terms?.countUnit ?? CountUnit.view),
     );
   }
 
-  /// 콘텐츠 형식을 바꾼다. 블로그 글은 조회수를 셀 수 없어 조회수 수당을 끄고, 블로그 글이 아닌 형식으로
-  /// 돌아오면 그때 꺼진 조회수 수당을 마지막 값으로 다시 켠다.
+  /// 콘텐츠 형식을 바꾼다. 블로그 글은 조회수를 클릭으로 세므로, 수당이 켜져 있으면 세는 단위가 바뀌는
+  /// 형식으로 옮길 때 단가를 새 단위의 마지막 값(없으면 서버 설정의 기본 단가)으로 바꾼다. 상한은 그대로다.
+  /// 수당이 꺼져 있으면 꺼진 채로 둔다.
   void setFormat(ContentFormat format) {
     final terms = _terms;
     if (terms == null) return;
     var reward = terms.reward;
-    if (format == ContentFormat.blog && reward.viewPay != null) {
-      _lastViewPay = reward.viewPay;
-      reward = reward.withViewPay(null);
-      _viewPayDroppedByBlog = true;
-    } else if (format != ContentFormat.blog && _viewPayDroppedByBlog) {
-      _viewPayDroppedByBlog = false;
-      if (reward.viewPay == null) reward = reward.withViewPay(_lastViewPay);
+    final unit = terms.copyWith(format: format).countUnit;
+    final current = reward.viewPay;
+    if (current != null && unit != terms.countUnit) {
+      reward = reward.withViewPay(_viewPayFor(unit).copyWith(cap: current.cap));
     }
     _set(terms.copyWith(format: format, reward: reward));
-  }
-
-  /// 보상 요소를 직접 바꾸면 블로그 글에서 꺼졌던 조회수 수당을 다시 켜 주지 않는다.
-  void _changeReward(OfferTerms terms) {
-    _viewPayDroppedByBlog = false;
-    _set(terms);
   }
 
   /// 빠른 조합 하나를 고른다. 조합에 없는 요소는 끄고, 값은 [presetBase]에서 가져온다.
   void pickPreset(RewardPreset preset) {
     final terms = _terms;
     if (terms == null) return;
-    if (preset == RewardPreset.benefitAndViewPay && !terms.viewPayAllowed) {
-      return;
-    }
-    _changeReward(terms.copyWith(reward: applyPreset(presetBase, preset)));
+    _set(terms.copyWith(reward: applyPreset(presetBase, preset)));
   }
 
   /// 제공 혜택을 바꾼다. null이면 `혜택 없음`이다.
   void setVoucher(Voucher? voucher) {
     final terms = _terms;
     if (terms == null) return;
-    _changeReward(terms.copyWith(reward: terms.reward.withVoucher(voucher)));
+    _set(terms.copyWith(reward: terms.reward.withVoucher(voucher)));
   }
 
   void setFixedCash(int amount) {
     final terms = _terms;
     if (terms == null) return;
-    _changeReward(terms.copyWith(reward: terms.reward.withFixedCash(amount)));
+    _set(terms.copyWith(reward: terms.reward.withFixedCash(amount)));
   }
 
-  /// 조회수 수당을 켜고 끈다. 블로그 글에서는 켤 수 없다.
+  /// 수당(조회수 또는 클릭)을 켜고 끈다. 켜면 지금 단위에서 마지막으로 고른 값이다.
   void setViewPayEnabled(bool enabled) {
     final terms = _terms;
     if (terms == null) return;
-    if (enabled && !terms.viewPayAllowed) return;
-    _changeReward(
+    _set(
       terms.copyWith(
-        reward: terms.reward.withViewPay(enabled ? _lastViewPay : null),
+        reward: terms.reward.withViewPay(
+          enabled ? _viewPayFor(terms.countUnit) : null,
+        ),
       ),
     );
   }
 
-  void setRate(int ratePerThousand) => _changeViewPay(
-    (viewPay) => viewPay.copyWith(ratePerThousand: ratePerThousand),
-  );
+  void setRate(int rate) =>
+      _changeViewPay((viewPay) => viewPay.copyWith(ratePerThousand: rate));
 
   void setCap(int cap) =>
       _changeViewPay((viewPay) => viewPay.copyWith(cap: cap));
@@ -159,9 +167,7 @@ class ProposalDraftViewModel extends AsyncNotifier<OfferTerms> {
     final terms = _terms;
     final current = terms?.reward.viewPay;
     if (terms == null || current == null) return;
-    _changeReward(
-      terms.copyWith(reward: terms.reward.withViewPay(change(current))),
-    );
+    _set(terms.copyWith(reward: terms.reward.withViewPay(change(current))));
   }
 
   void setUsageRights(UsageRights rights) {

@@ -201,6 +201,8 @@ class ApiCollaborationRepository implements CollaborationRepository {
     delivery: m.delivery == null ? null : _deliveryOf(m.delivery!),
     // 브랜드 계약은 가게가 없다(null). 그때는 예약 안내가 없다.
     reservationRequired: m.store?.reservationRequired ?? false,
+    trackingUrl: m.trackingUrl,
+    trackingLinkFound: m.trackingLinkFound,
     conversationId: m.conversationId,
     viewReportStatus: switch (m.viewReportStatus) {
       api.CollaborationViewReportStatus.COUNTING => ViewReportStatus.counting,
@@ -234,6 +236,7 @@ Delivery _deliveryOf(api.CollaborationDeliveryModel d) => Delivery(
 /// 넘기려고 오퍼 조건 필드만 옮기고, 납품일은 부르는 쪽이 따로 읽어 얹는다.
 api.OfferTermsModel _offerTermsOf(api.CollaborationTermsModel t) =>
     api.OfferTermsModel(
+      countUnit: t.countUnit,
       format: t.format,
       pieces: t.pieces,
       voucherName: t.voucherName,

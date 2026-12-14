@@ -1,3 +1,4 @@
+import '../../../core/count_unit.dart';
 import '../../offer_terms/domain/offer_terms.dart';
 
 /// 결제 화면(A8)이 그리는 견적. 서버가 협업의 확정 조건에서 계산한 값이라 앱은 다시 계산하지 않는다.
@@ -29,8 +30,11 @@ class PaymentQuote {
   /// 고정 현금(원). 없으면 0이라 줄을 그리지 않는다.
   final int fixedCash;
 
-  /// 조회수 수당 상한(원). 조회수 수당이 없으면 null이라 줄과 안내를 그리지 않는다.
+  /// 수당(조회수 또는 클릭) 상한(원). 수당이 없으면 null이라 줄과 안내를 그리지 않는다.
   final int? viewPayCap;
+
+  /// 수당을 세는 단위. 형식이 정한다(블로그는 클릭).
+  CountUnit get countUnit => countUnitOf(format);
 
   /// 에스크로에 보관할 금액. 최대 현금 부담(고정 현금 + 조회수 수당 상한)이다.
   final int escrow;

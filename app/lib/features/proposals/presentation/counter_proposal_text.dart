@@ -1,3 +1,4 @@
+import '../../../core/count_unit.dart';
 import '../../offer_terms/domain/offer_terms.dart';
 import '../../offer_terms/presentation/offer_terms_text.dart';
 
@@ -12,11 +13,11 @@ String extraBurdenLabel(int storeBurden, int myBurden) =>
 
 /// `희망 보상` 칸의 값. 있는 요소를 짧게 ` + `로 잇는다. `식사권 + 3만 원`, `식사권 + 조회수 수당`.
 /// 요소가 하나도 없으면 `없음`.
-String hopeRewardSummary(Reward reward) {
+String hopeRewardSummary(Reward reward, CountUnit unit) {
   final parts = [
     if (reward.voucher != null) '식사권',
     if (reward.fixedCash > 0) won(reward.fixedCash),
-    if (reward.viewPay != null) '조회수 수당',
+    if (reward.viewPay != null) viewPayName(unit),
   ];
   return parts.isEmpty ? '없음' : parts.join(' + ');
 }
@@ -40,7 +41,7 @@ String storeConditionLine(OfferTerms store, int myBurden) {
     if (reward.voucher != null) benefitLine(reward.voucher!),
     if (reward.fixedCash > 0) '고정 현금 ${wonExact(reward.fixedCash)}',
     if (reward.viewPay != null)
-      '${rateLabel(reward.viewPay!.ratePerThousand)}, 1인 ${capLabel(reward.viewPay!.cap)}',
+      '${rateLabel(reward.viewPay!.ratePerThousand, store.countUnit)}, 1인 ${capLabel(reward.viewPay!.cap)}',
   ];
   final body = parts.isEmpty ? '없음' : parts.join(' + ');
   return '가게 조건: $body · ${extraBurdenLabel(reward.maxCashBurden, myBurden)}';

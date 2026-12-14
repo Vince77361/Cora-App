@@ -33,6 +33,12 @@ void main() {
       // TODO
     });
 
+    // 수당을 센 단위. VIEW: 조회수, CLICK: 블로그 추적 링크 클릭. views가 이 단위의 횟수다.
+    // CountUnit countUnit
+    test('to test the property `countUnit`', () async {
+      // TODO
+    });
+
     // 크리에이터에게는 가게 이름. 읽을 수 없으면 \"가게\"(브랜드 계약은 \"브랜드\").
     // String counterpartName
     test('to test the property `counterpartName`', () async {
@@ -61,9 +67,15 @@ void main() {
       // TODO
     });
 
-    // 정산에 쓴 최종 조회수. 지급 줄에서만 값이 있다.
+    // 정산에 쓴 최종 횟수(countUnit이 CLICK이면 클릭 수). 지급 줄에서만 값이 있다.
     // int views
     test('to test the property `views`', () async {
+      // TODO
+    });
+
+    // 유튜브 정책에 따라 정산 확정 30일 뒤 숫자를 지웠으면 true(그때 views는 null). 금액은 그대로다. 지급 줄에서만 true가 될 수 있다.
+    // bool viewsPurged
+    test('to test the property `viewsPurged`', () async {
       // TODO
     });
 

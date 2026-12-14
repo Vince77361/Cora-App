@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cora/core/count_unit.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/wallet/data/api_wallet_repository.dart';
 import 'package:cora/features/wallet/domain/wallet.dart';
@@ -21,16 +22,20 @@ Map<String, dynamic> _entry({
   bool? voucherUsed,
   String stage = 'COUNTING',
   String format = 'REELS',
+  String countUnit = 'VIEW',
+  bool viewsPurged = false,
 }) => {
   'amount': amount,
   'at': '2026-11-11T03:00:00.000Z',
   'collaborationId': 'c1',
+  'countUnit': countUnit,
   'counterpartName': '한그릇 라멘',
   'format': format,
   'kind': kind,
   'pieces': 1,
   'stage': stage,
   'views': views,
+  'viewsPurged': viewsPurged,
   'voucherName': voucherName,
   'voucherUsed': voucherUsed,
 };
@@ -76,11 +81,43 @@ void main() {
       WalletEntryKind.held,
     ]);
     expect(wallet.entries.first.views, 4320);
+    expect(wallet.entries.first.countUnit, CountUnit.view);
+    expect(wallet.entries.first.viewsPurged, isFalse);
     expect(wallet.entries[1].voucherUsed, isFalse);
     expect(wallet.entries[2].format, ContentFormat.cardNews);
     expect(wallet.entries[2].published, isTrue);
     expect(wallet.entries.first.published, isFalse);
   });
+
+  test(
+    'fetch reads click entries and entries whose numbers were erased',
+    () async {
+      final fake = FakeHttpClient()
+        ..body = jsonEncode({
+          'account': null,
+          'entries': [
+            _entry(
+              kind: 'PAYOUT_SCHEDULED',
+              amount: 4800,
+              views: 24,
+              countUnit: 'CLICK',
+              format: 'BLOG',
+            ),
+            _entry(kind: 'PAYOUT_DONE', amount: 25000, viewsPurged: true),
+          ],
+          'heldAmount': 0,
+          'nextPayout': null,
+          'receivedThisMonth': 0,
+        });
+
+      final wallet = await _repo(fake).fetch();
+
+      expect(wallet.entries[0].countUnit, CountUnit.click);
+      expect(wallet.entries[0].views, 24);
+      expect(wallet.entries[1].views, isNull);
+      expect(wallet.entries[1].viewsPurged, isTrue);
+    },
+  );
 
   test(
     'fetch keeps an unregistered account and no next payout as null',

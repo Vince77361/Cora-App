@@ -124,6 +124,7 @@ part 'model/conversation_section.dart';
 part 'model/conversation_status.dart';
 part 'model/conversation_summary_model.dart';
 part 'model/cora_side_model.dart';
+part 'model/count_unit.dart';
 part 'model/create_creator_series_dto.dart';
 part 'model/create_featured_post_report_dto.dart';
 part 'model/create_featured_video_upload_dto.dart';

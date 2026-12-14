@@ -67,23 +67,50 @@ void main() {
   });
 
   test(
-    'turns the view pay back on when a blog post becomes another format',
+    'switches the view pay to a click pay for a blog post and back again',
     () async {
       final container = _container();
       final draft = await _open(container);
       draft.setRate(3000);
+      draft.setCap(100000);
 
       draft.setFormat(ContentFormat.blog);
-      expect(_terms(container).reward.viewPay, isNull);
-
-      draft.setFormat(ContentFormat.cardNews);
-      // 꺼질 때의 단가와 상한 그대로다.
+      // 단위가 바뀌면 단가의 뜻이 바뀌므로 클릭 단가 기본값(서버 설정)에서 시작하고, 상한은 그대로다.
       expect(
         _terms(container).reward.viewPay,
-        const ViewPay(ratePerThousand: 3000, cap: 60000),
+        const ViewPay(ratePerThousand: 200, cap: 100000),
+      );
+
+      draft.setRate(500);
+      draft.setFormat(ContentFormat.cardNews);
+      // 조회수 단위로 돌아오면 그때 고른 조회수 단가다.
+      expect(
+        _terms(container).reward.viewPay,
+        const ViewPay(ratePerThousand: 3000, cap: 100000),
+      );
+
+      draft.setFormat(ContentFormat.blog);
+      expect(
+        _terms(container).reward.viewPay,
+        const ViewPay(ratePerThousand: 500, cap: 100000),
       );
     },
   );
+
+  test('keeps a blog click pay off when the person turned it off', () async {
+    final container = _container();
+    final draft = await _open(container);
+    draft.setViewPayEnabled(false);
+
+    draft.setFormat(ContentFormat.blog);
+    expect(_terms(container).reward.viewPay, isNull);
+
+    draft.setViewPayEnabled(true);
+    expect(
+      _terms(container).reward.viewPay,
+      const ViewPay(ratePerThousand: 200, cap: 60000),
+    );
+  });
 
   test(
     'does not turn the view pay back on once the reward was chosen by hand',
@@ -156,7 +183,7 @@ void main() {
     },
   );
 
-  test('refuses the view pay preset for a blog post', () async {
+  test('builds the click pay preset for a blog post', () async {
     final container = _container();
     final draft = await _open(container);
     draft.setFormat(ContentFormat.blog);
@@ -164,7 +191,13 @@ void main() {
 
     draft.pickPreset(RewardPreset.benefitAndViewPay);
 
-    expect(_terms(container).reward, const Reward(voucher: _voucher));
+    expect(
+      _terms(container).reward,
+      const Reward(
+        voucher: _voucher,
+        viewPay: ViewPay(ratePerThousand: 200, cap: 60000),
+      ),
+    );
   });
   test('a reply starts from the previous version delivery date', () async {
     final container = _container();

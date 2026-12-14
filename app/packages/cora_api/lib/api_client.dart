@@ -312,6 +312,8 @@ class ApiClient {
           return ConversationSummaryModel.fromJson(value);
         case 'CoraSideModel':
           return CoraSideModel.fromJson(value);
+        case 'CountUnit':
+          return CountUnitTypeTransformer().decode(value);
         case 'CreateCreatorSeriesDto':
           return CreateCreatorSeriesDto.fromJson(value);
         case 'CreateFeaturedPostReportDto':

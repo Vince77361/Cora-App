@@ -779,4 +779,53 @@ void main() {
       expect(find.text('운영팀에 알리기'), findsOneWidget);
     });
   });
+
+  group('blog click pay', () {
+    Collaboration blogCounting({bool? trackingLinkFound}) => collaboration(
+      id: _id,
+      storeName: '하루 한 컵',
+      role: CollaborationRole.commissioner,
+      stage: CollaborationStage.counting,
+      now: StepKey.settle,
+      submittedUrl: 'https://blog.naver.com/min_daily/223000000001',
+      currentViews: 24,
+      expectedRefund: 55200,
+      countingEndsAt: DateTime.utc(2026, 11, 18, 12),
+      trackingLinkFound: trackingLinkFound,
+      terms: const OfferTerms(
+        format: ContentFormat.blog,
+        reward: Reward(
+          voucher: Voucher(name: '식사권', value: 40000, people: 2),
+          viewPay: ViewPay(ratePerThousand: 200, cap: 60000),
+        ),
+      ),
+    );
+
+    testWidgets('shows clicks instead of views and no tracking link card', (
+      tester,
+    ) async {
+      await pumpStoreCollaboration(
+        tester,
+        repo: _repo(blogCounting(trackingLinkFound: true)),
+      );
+
+      expect(find.text('현재 클릭 수'), findsOneWidget);
+      expect(find.text('24회 클릭'), findsOneWidget);
+      expect(find.text('현재 조회수'), findsNothing);
+      // 사장님은 링크를 복사할 일이 없다.
+      expect(find.text('추적 링크'), findsNothing);
+      expect(find.text('글에서 추적 링크를 찾지 못했어요'), findsNothing);
+    });
+
+    testWidgets('tells the store when the link is not in the post', (
+      tester,
+    ) async {
+      await pumpStoreCollaboration(
+        tester,
+        repo: _repo(blogCounting(trackingLinkFound: false)),
+      );
+
+      expect(find.text('글에서 추적 링크를 찾지 못했어요'), findsOneWidget);
+    });
+  });
 }

@@ -59,7 +59,6 @@ class ReviewSendPage extends ConsumerStatefulWidget {
   static const deliverableLabel = '결과물';
   static const benefitLabel = '제공 혜택';
   static const fixedCashLabel = '고정 현금';
-  static const viewPayLabel = '조회수 수당';
   static const usageRightsLabel = '사용권';
   static const deliveryLabel = '납품일';
   static const burdenLabel = '최대 현금 부담';
@@ -303,10 +302,10 @@ class _Body extends StatelessWidget {
             : fixedCashLabel(reward.fixedCash),
       ),
       TermsRow(
-        label: ReviewSendPage.viewPayLabel,
+        label: viewPayName(terms.countUnit),
         value: reward.viewPay == null
             ? ReviewSendPage.none
-            : viewPayLine(reward.viewPay!),
+            : viewPayLine(reward.viewPay!, terms.countUnit),
       ),
       TermsRow(
         label: ReviewSendPage.usageRightsLabel,

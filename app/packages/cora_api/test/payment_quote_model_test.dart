@@ -62,7 +62,7 @@ void main() {
       // TODO
     });
 
-    // 조회수 수당 상한(원). 조회수 수당이 없으면 null.
+    // 수당(조회수 또는 클릭) 상한(원). 수당이 없으면 null.
     // int perViewCap
     test('to test the property `perViewCap`', () async {
       // TODO

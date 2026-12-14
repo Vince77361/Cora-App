@@ -1,3 +1,5 @@
+import 'package:cora/core/count_unit.dart';
+import 'package:cora/core/text/count_and_date_labels.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/offer_terms/presentation/offer_terms_text.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,9 +45,17 @@ void main() {
       'writes the benefit, view pay and deliverable lines like the canvas',
       () {
         expect(benefitLine(voucher), '식사권 40,000원 · 2인');
-        expect(viewPayLine(viewPay), '1,000회당 2,000원 · 1인 최대 60,000원');
-        expect(viewPayLineComma(viewPay), '1,000회당 2,000원, 최대 60,000원');
-        expect(rateLabel(2000), '1,000회당 2,000원');
+        expect(
+          viewPayLine(viewPay, CountUnit.view),
+          '1,000회당 2,000원 · 1인 최대 60,000원',
+        );
+        expect(
+          viewPayLineComma(viewPay, CountUnit.view),
+          '1,000회당 2,000원, 최대 60,000원',
+        );
+        expect(rateLabel(2000, CountUnit.view), '1,000회당 2,000원');
+        expect(rateLabel(200, CountUnit.click), '클릭 1회당 200원');
+        expect(rateLabel(1000, CountUnit.click), '클릭 1회당 1,000원');
         expect(capLabel(60000), '최대 60,000원');
         expect(deliverableLine(ContentFormat.reels, 1), '릴스 1편 · 30초 안팎');
         expect(deliverableLine(ContentFormat.shorts, 1), '쇼츠 1편 · 60초 안팎');
@@ -82,24 +92,31 @@ void main() {
 
     test('joins the present reward elements into a headline', () {
       expect(
-        rewardHeadline(const Reward(voucher: voucher, viewPay: viewPay)),
+        rewardHeadline(
+          const Reward(voucher: voucher, viewPay: viewPay),
+          CountUnit.view,
+        ),
         '식사권 40,000원 · 2인 + 조회수 수당',
       );
       expect(
-        rewardHeadline(const Reward(voucher: voucher)),
+        rewardHeadline(const Reward(voucher: voucher), CountUnit.view),
         '식사권 40,000원 · 2인',
       );
-      expect(rewardHeadline(const Reward(fixedCash: 30000)), '고정 현금 30,000원');
+      expect(
+        rewardHeadline(const Reward(fixedCash: 30000), CountUnit.view),
+        '고정 현금 30,000원',
+      );
       expect(
         rewardHeadline(
           const Reward(voucher: voucher, fixedCash: 30000, viewPay: viewPay),
+          CountUnit.view,
         ),
         '식사권 40,000원 · 2인 + 고정 현금 30,000원 + 조회수 수당',
       );
     });
 
     test('says there is nothing when no element is left', () {
-      expect(rewardHeadline(const Reward()), '없음');
+      expect(rewardHeadline(const Reward(), CountUnit.view), '없음');
     });
 
     test('summarises saved terms one line per element', () {
@@ -125,24 +142,66 @@ void main() {
 
     test('joins the elements with a plus from the second line', () {
       expect(
-        rewardConfirmText(const Reward(voucher: voucher)),
+        rewardConfirmText(const Reward(voucher: voucher), CountUnit.view),
         '식사권 40,000원 · 2인',
       );
       expect(
-        rewardConfirmText(const Reward(voucher: voucher, viewPay: viewPay)),
+        rewardConfirmText(
+          const Reward(voucher: voucher, viewPay: viewPay),
+          CountUnit.view,
+        ),
         '식사권 40,000원 · 2인\n+ 1,000회당 2,000원, 최대 60,000원',
       );
       expect(
-        rewardConfirmText(const Reward(fixedCash: 30000)),
+        rewardConfirmText(const Reward(fixedCash: 30000), CountUnit.view),
         '고정 현금 30,000원',
       );
       expect(
         rewardConfirmText(
           const Reward(voucher: voucher, fixedCash: 30000, viewPay: viewPay),
+          CountUnit.view,
         ),
         '식사권 40,000원 · 2인\n+ 고정 현금 30,000원\n+ 1,000회당 2,000원, 최대 60,000원',
       );
-      expect(rewardConfirmText(const Reward()), '없음');
+      expect(rewardConfirmText(const Reward(), CountUnit.view), '없음');
+    });
+  });
+
+  group('click unit texts', () {
+    const voucher = Voucher(name: '식사권', value: 40000, people: 2);
+    const clickPay = ViewPay(ratePerThousand: 200, cap: 60000);
+
+    test('writes the click rate, pay name and count like the design', () {
+      expect(
+        viewPayLine(clickPay, CountUnit.click),
+        '클릭 1회당 200원 · 1인 최대 60,000원',
+      );
+      expect(
+        viewPayLineComma(clickPay, CountUnit.click),
+        '클릭 1회당 200원, 최대 60,000원',
+      );
+      expect(viewPayName(CountUnit.view), '조회수 수당');
+      expect(viewPayName(CountUnit.click), '클릭 수당');
+      expect(countLabel(12500, CountUnit.view), '12,500회');
+      expect(countLabel(1234, CountUnit.click), '1,234회 클릭');
+    });
+
+    test('names the click pay in headlines, confirm and summary', () {
+      const reward = Reward(voucher: voucher, viewPay: clickPay);
+      expect(
+        rewardHeadline(reward, CountUnit.click),
+        '식사권 40,000원 · 2인 + 클릭 수당',
+      );
+      expect(
+        rewardConfirmText(reward, CountUnit.click),
+        '식사권 40,000원 · 2인\n+ 클릭 1회당 200원, 최대 60,000원',
+      );
+      expect(
+        rewardSummary(
+          const OfferTerms(format: ContentFormat.blog, reward: reward),
+        ),
+        '식사권 40,000원 · 2인\n클릭 수당 클릭 1회당 200원, 최대 60,000원',
+      );
     });
   });
 

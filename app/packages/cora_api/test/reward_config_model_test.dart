@@ -16,6 +16,12 @@ void main() {
   // final instance = RewardConfigModel();
 
   group('test RewardConfigModel', () {
+    // 블로그 글의 클릭 단가. 1클릭당 원.
+    // RewardRangeModel clickRate
+    test('to test the property `clickRate`', () async {
+      // TODO
+    });
+
     // 게시 뒤 조회수를 재는 기간(일).
     // int countingDays
     test('to test the property `countingDays`', () async {

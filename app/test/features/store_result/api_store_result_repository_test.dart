@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cora/core/count_unit.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/store_result/data/api_store_result_repository.dart';
 import 'package:cora/features/store_result/domain/store_result_repository.dart';
@@ -20,6 +21,8 @@ void main() {
         'format': 'REELS',
         'postedAt': '2026-11-04T03:00:00.000Z',
         'postUrl': 'https://www.instagram.com/reel/abc',
+        'countUnit': 'VIEW',
+        'viewsPurged': false,
         'views': 12500,
         'usualViews': 4000,
         'multiplierTenths': 31,
@@ -40,6 +43,39 @@ void main() {
     expect(result.refund, 35000);
     expect(result.postedAt, DateTime.utc(2026, 11, 4, 3));
     expect(result.hasComparison, isTrue);
+    expect(result.countUnit, CountUnit.view);
+    expect(result.viewsPurged, isFalse);
+  });
+
+  test('reads a blog click result and erased numbers', () async {
+    Map<String, Object?> body({int? views, bool purged = false}) => {
+      'creator': {'userId': 'u1', 'name': '하루 한 컵', 'photoUrl': null},
+      'format': 'BLOG',
+      'postedAt': '2026-11-04T03:00:00.000Z',
+      'postUrl': 'https://blog.naver.com/min_daily/223000000001',
+      'countUnit': 'CLICK',
+      'viewsPurged': purged,
+      'views': views,
+      'usualViews': null,
+      'multiplierTenths': null,
+      'payout': 4800,
+      'refund': 55200,
+      'fixedCash': 0,
+      'fixedCashOnly': false,
+    };
+
+    final clicks = await _repo(
+      FakeHttpClient()..body = jsonEncode(body(views: 24)),
+    ).fetch('col-1');
+    expect(clicks.countUnit, CountUnit.click);
+    expect(clicks.views, 24);
+
+    final erased = await _repo(
+      FakeHttpClient()..body = jsonEncode(body(purged: true)),
+    ).fetch('col-1');
+    expect(erased.views, isNull);
+    expect(erased.viewsPurged, isTrue);
+    expect(erased.payout, 4800);
   });
 
   test('keeps missing numbers as null and hides the comparison', () async {
@@ -49,6 +85,8 @@ void main() {
         'format': 'BLOG',
         'postedAt': '2026-11-04T03:00:00.000Z',
         'postUrl': 'https://blog.example.com/p/1',
+        'countUnit': 'CLICK',
+        'viewsPurged': false,
         'views': null,
         'usualViews': null,
         'multiplierTenths': null,

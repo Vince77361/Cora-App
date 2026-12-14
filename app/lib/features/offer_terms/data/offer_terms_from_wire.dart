@@ -1,5 +1,6 @@
 import 'package:cora_api/api.dart' as api;
 
+import '../../../core/count_unit.dart';
 import '../domain/offer_terms.dart';
 
 /// 서버가 보낸 확정 조건을 앱의 타입으로 바꾼다. 생성된 타입은 data 계층 밖으로 새지 않게 여기서 끊는다.
@@ -37,6 +38,10 @@ ContentFormat formatFromWire(api.ContentFormat f) => switch (f) {
   api.ContentFormat.CARD_NEWS => ContentFormat.cardNews,
   _ => ContentFormat.blog,
 };
+
+/// 서버가 보낸 세는 단위. 모르는 값은 조회수로 읽는다(옛 응답과 같은 뜻).
+CountUnit countUnitFromWire(api.CountUnit u) =>
+    u == api.CountUnit.CLICK ? CountUnit.click : CountUnit.view;
 
 api.ContentFormat formatToWire(ContentFormat f) => switch (f) {
   ContentFormat.shorts => api.ContentFormat.SHORTS,

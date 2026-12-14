@@ -464,28 +464,26 @@ void main() {
     expect(find.text('식사권 40,000원 · 2인'), findsOneWidget);
   });
 
-  testWidgets('A5 turns off the view pay preset for a blog post', (
-    tester,
-  ) async {
-    await _pump(tester);
-    // 처음 골라진 `제공 혜택 + 조회수 수당`이 블로그 글에서는 `제공 혜택만`으로 바뀐다.
-    await tester.tap(find.text('블로그 글'));
-    await tester.pumpAndSettle();
-    await _next(tester);
+  testWidgets(
+    'A5 turns the view pay preset into a click pay preset for a blog',
+    (tester) async {
+      await _pump(tester);
+      await tester.tap(find.text('블로그 글'));
+      await tester.pumpAndSettle();
+      await _next(tester);
 
-    expect(find.text('블로그 글은 조회수를 셀 수 없어요.'), findsOneWidget);
-    expect(_enabled(tester, _presetCombo), isFalse);
-    expect(_enabled(tester, _presetBenefit), isTrue);
-    expect(_selected(tester, _presetBenefit), isTrue);
-
-    await tester.tap(find.text(_presetCombo));
-    await tester.pumpAndSettle();
-    expect(_selected(tester, _presetCombo), isFalse);
-    expect(_selected(tester, _presetBenefit), isTrue);
-  });
+      // 막는 안내 없이 클릭 수당 조합이 그대로 골라져 있고 단가 문구도 클릭 기준이다.
+      const clickCombo = '제공 혜택 + 클릭 수당 · 추천';
+      expect(find.text('블로그 글은 조회수를 셀 수 없어요.'), findsNothing);
+      expect(find.text(_presetCombo), findsNothing);
+      expect(_enabled(tester, clickCombo), isTrue);
+      expect(_selected(tester, clickCombo), isTrue);
+      expect(find.text('클릭 1회당 200원 · 1인 최대 60,000원'), findsOneWidget);
+    },
+  );
 
   testWidgets(
-    'A5 gives the view pay back when a blog post is changed to another format',
+    'A5 gives the view pay wording back when a blog post is changed to another format',
     (tester) async {
       final recorder = SendRecorder();
       await _pump(tester, recorder: recorder);
@@ -501,7 +499,7 @@ void main() {
         find.textContaining('최대 현금 부담 60,000원', findRichText: true),
         findsOneWidget,
       );
-      expect(find.text('블로그 글은 조회수를 셀 수 없어요.'), findsNothing);
+      expect(find.text('1,000회당 2,000원 · 1인 최대 60,000원'), findsOneWidget);
     },
   );
 

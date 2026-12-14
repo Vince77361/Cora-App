@@ -1,6 +1,8 @@
 import 'package:cora_api/api.dart' as api;
 
 import '../../../core/network/api_error.dart';
+import '../../offer_terms/data/offer_terms_from_wire.dart'
+    show countUnitFromWire;
 import '../domain/view_report.dart';
 import '../domain/view_report_repository.dart';
 
@@ -73,6 +75,8 @@ class ApiViewReportRepository implements ViewReportRepository {
       api.ViewReportStatus.CONFIRMED => ViewReportStatus.confirmed,
       api.ViewReportStatus.DISPUTED => ViewReportStatus.disputed,
     },
+    countUnit: countUnitFromWire(m.countUnit),
+    viewsPurged: m.viewsPurged,
     views: m.views,
     postUrl: m.postUrl,
     periodStart: m.periodStart,

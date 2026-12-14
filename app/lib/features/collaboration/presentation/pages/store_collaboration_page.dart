@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/config/app_config_provider.dart';
+import '../../../../core/count_unit.dart';
 import '../../../../core/navigation/app_routes.dart';
+import '../../../../core/text/count_and_date_labels.dart' show countLabel;
 import '../../../../core/text/josa.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
@@ -39,6 +41,7 @@ class StoreCollaborationPage extends ConsumerStatefulWidget {
 
   static const held = '보관 중인 금액';
   static const viewsLabel = '현재 조회수';
+  static const clicksLabel = '현재 클릭 수';
   static const refundLabel = '예상 환급액';
   static const submitFirst = '크리에이터가 링크를 제출하면 집계가 시작돼요.';
   static const viewContent = '올라온 콘텐츠 보기';
@@ -57,6 +60,10 @@ class StoreCollaborationPage extends ConsumerStatefulWidget {
   /// 캔버스에 없는 상태의 문구.
   static const settledDone = '정산이 끝났어요.';
   static const finalViewsLabel = '최종 조회수';
+  static const finalClicksLabel = '최종 클릭 수';
+
+  /// 블로그 클릭 수당: 제출한 글 안에서 추적 링크를 찾지 못했다(서버가 false를 줄 때만).
+  static const trackingLinkMissing = '글에서 추적 링크를 찾지 못했어요';
   static const ended = '끝난 협업이에요';
   static const voucherHeld = '제공한 식사권';
   static const waitingPayment = '결제를 기다리고 있어요';
@@ -287,6 +294,20 @@ class _Content extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: _HeldBox(collaboration: collaboration),
         ),
+        // 서버가 제출한 글에서 추적 링크를 찾지 못했다고 알릴 때만 보인다(찾았거나 아직 모르면 줄이 없다).
+        if (collaboration.trackingLinkFound == false)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 10, 24, 0),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                StoreCollaborationPage.trackingLinkMissing,
+                style: CoraTextStyles.bodySmall.copyWith(
+                  color: context.colors.textSecondary,
+                ),
+              ),
+            ),
+          ),
         // 사장님이 해야 할 일이라 단계 목록 위, 첫 화면에 둔다(아래에 두면 휴대폰에서 스크롤해야 단추가 보인다).
         // 단계 막대는 다섯 칸 그대로다.
         if (deliveryBox)
@@ -412,8 +433,10 @@ class _HeldBox extends StatelessWidget {
                     children: [
                       Expanded(
                         child: CollaborationStat(
-                          label: StoreCollaborationPage.finalViewsLabel,
-                          value: '${commas(views)}회',
+                          label: co.countUnit == CountUnit.click
+                              ? StoreCollaborationPage.finalClicksLabel
+                              : StoreCollaborationPage.finalViewsLabel,
+                          value: countLabel(views, co.countUnit),
                         ),
                       ),
                       const Expanded(child: SizedBox.shrink()),
@@ -467,8 +490,10 @@ class _HeldBox extends StatelessWidget {
           children: [
             Expanded(
               child: CollaborationStat(
-                label: StoreCollaborationPage.viewsLabel,
-                value: '${commas(views)}회',
+                label: co.countUnit == CountUnit.click
+                    ? StoreCollaborationPage.clicksLabel
+                    : StoreCollaborationPage.viewsLabel,
+                value: countLabel(views, co.countUnit),
               ),
             ),
             Expanded(

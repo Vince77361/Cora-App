@@ -176,7 +176,7 @@ class _OfferTermsWizardState extends ConsumerState<OfferTermsWizard> {
         selected: selected,
         reward: reward,
         base: _draft.presetBase,
-        viewPayAllowed: terms.viewPayAllowed,
+        unit: terms.countUnit,
         cashMax: config.reward.fixedCash.storeMax,
         cashStep: config.reward.fixedCash.step,
         onPick: _pickPreset,

@@ -102,7 +102,8 @@ String listTime(DateTime at, DateTime now) {
 String dayDivider(DateTime at) => kstMonthDay(at);
 
 /// 가게 오퍼 대화방 머리의 보상 줄. 수락된 판본의 보상 요약이다.
-String storeHeaderLine(OfferTerms terms) => rewardHeadline(terms.reward);
+String storeHeaderLine(OfferTerms terms) =>
+    rewardHeadline(terms.reward, terms.countUnit);
 
 /// 제안 단계 오퍼 방 머리의 판본 요약 한 줄. `판본 2 · 릴스 1편 · 최대 60,000원`.
 /// 형식 이름과 금액은 제안 상세와 같은 문구(`formatLabel`, `wonExact`)다. 오른쪽 `제안 보기` 알약 때문에 이 줄은 늘

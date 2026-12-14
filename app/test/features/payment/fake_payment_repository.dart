@@ -12,13 +12,14 @@ PaymentQuote sampleQuote({
   Voucher? voucher = const Voucher(name: '식사권', value: 40000, people: 2),
   int fixedCash = 0,
   int? viewPayCap = 60000,
+  ContentFormat format = ContentFormat.reels,
 }) {
   final escrow = fixedCash + (viewPayCap ?? 0);
   final fee = feeAmount(escrow, 10);
   return PaymentQuote(
     creatorName: creatorName,
     creatorPhotoUrl: null,
-    format: ContentFormat.reels,
+    format: format,
     pieces: 1,
     voucher: voucher,
     fixedCash: fixedCash,

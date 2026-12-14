@@ -55,7 +55,7 @@ class ConfirmStep extends StatelessWidget {
               ),
               _SummaryTile(
                 label: '보상',
-                value: rewardConfirmText(terms.reward),
+                value: rewardConfirmText(terms.reward, terms.countUnit),
                 emphasized: true,
               ),
             ],

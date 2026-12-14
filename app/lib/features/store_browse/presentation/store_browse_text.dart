@@ -6,7 +6,7 @@ import '../../offer_terms/presentation/offer_terms_text.dart';
 ({String title, String? note}) detailReward(OfferTerms terms) {
   final viewPay = terms.reward.viewPay;
   return (
-    title: rewardHeadline(terms.reward),
-    note: viewPay == null ? null : viewPayLine(viewPay),
+    title: rewardHeadline(terms.reward, terms.countUnit),
+    note: viewPay == null ? null : viewPayLine(viewPay, terms.countUnit),
   );
 }

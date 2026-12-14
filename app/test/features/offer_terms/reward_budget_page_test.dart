@@ -333,7 +333,7 @@ void main() {
     expect(_reviewButton(tester).onPressed, isNotNull);
   });
 
-  testWidgets('F1 keeps view pay off for a blog post', (tester) async {
+  testWidgets('F1 shows a click pay card for a blog post', (tester) async {
     await pumpProposal(
       tester,
       stores: storeWith(
@@ -346,13 +346,64 @@ void main() {
       ),
     );
 
-    expect(find.text('블로그 글은 조회수를 셀 수 없어요.'), findsOneWidget);
+    // 조회수 수당이 아니라 클릭 수당이고, 예전의 막는 안내는 없다.
+    expect(find.text('클릭 수당'), findsOneWidget);
+    expect(find.text('조회수 수당'), findsNothing);
+    expect(find.text('클릭만큼 더 드려요 · 기본으로 켜져 있어요'), findsOneWidget);
+    expect(find.text('블로그 글은 조회수를 셀 수 없어요.'), findsNothing);
     expect(find.text('단가'), findsNothing);
 
-    await tester.tap(find.text('조회수 수당'));
+    // 켜면 클릭 단가 기본값(200원)과 지금까지와 같은 상한이 나온다.
+    await tester.tap(find.text('클릭 수당'));
     await tester.pumpAndSettle();
-    expect(find.text('단가'), findsNothing);
-    expect(_burden('0원'), findsOneWidget);
+    expect(find.text('단가'), findsOneWidget);
+    expect(find.text('클릭 1회당 200원'), findsOneWidget);
+    expect(find.text('최대 60,000원'), findsOneWidget);
+    expect(find.text('1,000회당 2,000원'), findsNothing);
+    expect(_burden('60,000원'), findsOneWidget);
+  });
+
+  testWidgets('F1 picks the click rate from the server click range', (
+    tester,
+  ) async {
+    await pumpProposal(
+      tester,
+      stores: storeWith(
+        defaultTerms: const OfferTerms(
+          format: ContentFormat.blog,
+          reward: Reward(
+            voucher: Voucher(name: '식사권', value: 40000, people: 2),
+            viewPay: ViewPay(ratePerThousand: 200, cap: 60000),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('클릭 1회당 200원'));
+    await tester.pumpAndSettle();
+
+    // 범위는 서버 설정의 clickRate(50~1,000, 눈금 50)다. 조회수 단가 범위(1,000~5,000)가 아니다.
+    expect(find.text('클릭 1회당 50원'), findsOneWidget);
+    expect(find.text('클릭 1회당 25원'), findsNothing);
+    expect(find.text('1,000회당 2,000원'), findsNothing);
+    final options = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(
+      find.text('클릭 1회당 1,000원'),
+      200,
+      scrollable: options,
+    );
+    expect(find.text('클릭 1회당 1,000원'), findsOneWidget);
+    expect(find.text('클릭 1회당 1,050원'), findsNothing);
+
+    await tester.scrollUntilVisible(
+      find.text('클릭 1회당 500원'),
+      -200,
+      scrollable: options,
+    );
+    await tester.tap(find.text('클릭 1회당 500원'));
+    await tester.pumpAndSettle();
+    expect(find.text('클릭 1회당 500원'), findsOneWidget);
+    expect(find.text('클릭 1회당 200원'), findsNothing);
   });
 
   testWidgets('F1 opens F2 from the review button', (tester) async {
@@ -473,6 +524,7 @@ class ServerConfigOverride {
         step: sampleServerConfig.reward.viewRate.step,
         defaultValue: sampleServerConfig.reward.viewRate.defaultValue,
       ),
+      clickRate: sampleServerConfig.reward.clickRate,
       perViewCap: sampleServerConfig.reward.perViewCap,
       fixedCash: sampleServerConfig.reward.fixedCash,
       voucher: VoucherDefaults(

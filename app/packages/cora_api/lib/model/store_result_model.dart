@@ -13,6 +13,7 @@ part of cora_api;
 class StoreResultModel {
   /// Returns a new [StoreResultModel] instance.
   StoreResultModel({
+    required this.countUnit,
     required this.creator,
     required this.fixedCash,
     required this.fixedCashOnly,
@@ -24,7 +25,11 @@ class StoreResultModel {
     required this.refund,
     required this.usualViews,
     required this.views,
+    required this.viewsPurged,
   });
+
+  /// 수당을 센 단위. VIEW: 조회수, CLICK: 블로그 추적 링크 클릭. views가 이 단위의 횟수다.
+  CountUnit countUnit;
 
   StoreResultCreatorModel creator;
 
@@ -54,13 +59,17 @@ class StoreResultModel {
   /// 가게 인스타그램 계정의 평소 조회수. 링크가 없거나 읽지 못했으면 null이고, 그러면 비교 상자를 숨긴다.
   int? usualViews;
 
-  /// 정산에 쓴 최종 조회수. 조회수를 세지 않은 협업은 null.
+  /// 정산에 쓴 최종 횟수(countUnit이 CLICK이면 클릭 수). 세지 않은 협업은 null.
   int? views;
+
+  /// 유튜브 정책에 따라 정산 확정 30일 뒤 숫자를 지웠으면 true. views가 null인 이유가 \"보관 기간이 지나 숫자를 지웠어요\"라는 뜻이다. 지급액·환급액은 그대로다.
+  bool viewsPurged;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is StoreResultModel &&
+          other.countUnit == countUnit &&
           other.creator == creator &&
           other.fixedCash == fixedCash &&
           other.fixedCashOnly == fixedCashOnly &&
@@ -71,11 +80,13 @@ class StoreResultModel {
           other.postedAt == postedAt &&
           other.refund == refund &&
           other.usualViews == usualViews &&
-          other.views == views;
+          other.views == views &&
+          other.viewsPurged == viewsPurged;
 
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
+      (countUnit.hashCode) +
       (creator.hashCode) +
       (fixedCash.hashCode) +
       (fixedCashOnly.hashCode) +
@@ -86,14 +97,16 @@ class StoreResultModel {
       (postedAt.hashCode) +
       (refund.hashCode) +
       (usualViews == null ? 0 : usualViews!.hashCode) +
-      (views == null ? 0 : views!.hashCode);
+      (views == null ? 0 : views!.hashCode) +
+      (viewsPurged.hashCode);
 
   @override
   String toString() =>
-      'StoreResultModel[creator=$creator, fixedCash=$fixedCash, fixedCashOnly=$fixedCashOnly, format=$format, multiplierTenths=$multiplierTenths, payout=$payout, postUrl=$postUrl, postedAt=$postedAt, refund=$refund, usualViews=$usualViews, views=$views]';
+      'StoreResultModel[countUnit=$countUnit, creator=$creator, fixedCash=$fixedCash, fixedCashOnly=$fixedCashOnly, format=$format, multiplierTenths=$multiplierTenths, payout=$payout, postUrl=$postUrl, postedAt=$postedAt, refund=$refund, usualViews=$usualViews, views=$views, viewsPurged=$viewsPurged]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
+    json[r'countUnit'] = this.countUnit;
     json[r'creator'] = this.creator;
     json[r'fixedCash'] = this.fixedCash;
     json[r'fixedCashOnly'] = this.fixedCashOnly;
@@ -117,6 +130,7 @@ class StoreResultModel {
     } else {
       json[r'views'] = null;
     }
+    json[r'viewsPurged'] = this.viewsPurged;
     return json;
   }
 
@@ -131,6 +145,10 @@ class StoreResultModel {
       // Note 1: the values aren't checked for validity beyond being non-null.
       // Note 2: this code is stripped in release mode!
       assert(() {
+        assert(json.containsKey(r'countUnit'),
+            'Required key "StoreResultModel[countUnit]" is missing from JSON.');
+        assert(json[r'countUnit'] != null,
+            'Required key "StoreResultModel[countUnit]" has a null value in JSON.');
         assert(json.containsKey(r'creator'),
             'Required key "StoreResultModel[creator]" is missing from JSON.');
         assert(json[r'creator'] != null,
@@ -169,10 +187,15 @@ class StoreResultModel {
             'Required key "StoreResultModel[usualViews]" is missing from JSON.');
         assert(json.containsKey(r'views'),
             'Required key "StoreResultModel[views]" is missing from JSON.');
+        assert(json.containsKey(r'viewsPurged'),
+            'Required key "StoreResultModel[viewsPurged]" is missing from JSON.');
+        assert(json[r'viewsPurged'] != null,
+            'Required key "StoreResultModel[viewsPurged]" has a null value in JSON.');
         return true;
       }());
 
       return StoreResultModel(
+        countUnit: CountUnit.fromJson(json[r'countUnit'])!,
         creator: StoreResultCreatorModel.fromJson(json[r'creator'])!,
         fixedCash: mapValueOfType<int>(json, r'fixedCash')!,
         fixedCashOnly: mapValueOfType<bool>(json, r'fixedCashOnly')!,
@@ -184,6 +207,7 @@ class StoreResultModel {
         refund: mapValueOfType<int>(json, r'refund')!,
         usualViews: mapValueOfType<int>(json, r'usualViews'),
         views: mapValueOfType<int>(json, r'views'),
+        viewsPurged: mapValueOfType<bool>(json, r'viewsPurged')!,
       );
     }
     return null;
@@ -240,6 +264,7 @@ class StoreResultModel {
 
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
+    'countUnit',
     'creator',
     'fixedCash',
     'fixedCashOnly',
@@ -251,5 +276,6 @@ class StoreResultModel {
     'refund',
     'usualViews',
     'views',
+    'viewsPurged',
   };
 }

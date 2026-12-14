@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/count_unit.dart';
 import '../../../../core/navigation/cora_transitions.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shadows.dart';
@@ -56,11 +57,14 @@ class RewardBudgetPage extends ConsumerWidget {
   static const customLabel = '직접 입력';
   static const viewPayLabel = '조회수 수당';
   static const viewPayHint = '조회수만큼 더 드려요 · 기본으로 켜져 있어요';
+
+  /// 블로그 글은 조회수 대신 추적 링크 클릭으로 센다. 힌트는 캔버스에 없어 조회수 힌트와 같은 모양으로 썼다.
+  static const clickPayLabel = '클릭 수당';
+  static const clickPayHint = '클릭만큼 더 드려요 · 기본으로 켜져 있어요';
   static const rateRowLabel = '단가';
   static const capRowLabel = '1인 상한';
   static const periodRowLabel = '측정 기간';
   static String periodValue(int days) => '게시 후 $days일';
-  static const blogNote = '블로그 글은 조회수를 셀 수 없어요.';
   static const burdenLabel = '최대 현금 부담 · 남으면 환불';
   static const reviewLabel = '검토하고 보내기';
   static const emptyNote = '보상을 하나 이상 정해 주세요.';
@@ -269,10 +273,12 @@ class RewardEditor extends ConsumerWidget {
   ) async {
     final current = terms.reward.viewPay;
     if (current == null) return;
+    final unit = terms.countUnit;
     final picked = await showRateSheet(
       context,
-      range: config.reward.viewRate,
+      range: config.reward.rateRangeOf(unit),
       selected: current.ratePerThousand,
+      unit: unit,
     );
     if (picked != null) _vm(ref).setRate(picked);
   }
@@ -319,10 +325,14 @@ class RewardEditor extends ConsumerWidget {
           onCustom: () => _customCash(context, ref, terms, config),
         ),
         _ViewPayCard(
-          label: RewardBudgetPage.viewPayLabel,
-          hint: RewardBudgetPage.viewPayHint,
+          label: terms.countUnit == CountUnit.click
+              ? RewardBudgetPage.clickPayLabel
+              : RewardBudgetPage.viewPayLabel,
+          hint: terms.countUnit == CountUnit.click
+              ? RewardBudgetPage.clickPayHint
+              : RewardBudgetPage.viewPayHint,
           viewPay: reward.viewPay,
-          allowed: terms.viewPayAllowed,
+          unit: terms.countUnit,
           countingDays: config.reward.countingDays,
           onToggle: _vm(ref).setViewPayEnabled,
           onRate: () => _pickRate(context, ref, terms, config),
@@ -536,7 +546,7 @@ class _ViewPayCard extends StatelessWidget {
     required this.label,
     required this.hint,
     required this.viewPay,
-    required this.allowed,
+    required this.unit,
     required this.countingDays,
     required this.onToggle,
     required this.onRate,
@@ -547,8 +557,8 @@ class _ViewPayCard extends StatelessWidget {
   final String hint;
   final ViewPay? viewPay;
 
-  /// 블로그 글이면 false다. 스위치가 꺼져 있고 눌리지 않는다.
-  final bool allowed;
+  /// 단가를 어떻게 읽을지(조회수 1,000회당 / 클릭 1회당).
+  final CountUnit unit;
   final int countingDays;
   final ValueChanged<bool> onToggle;
   final VoidCallback onRate;
@@ -558,7 +568,7 @@ class _ViewPayCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final on = viewPay != null;
-    final VoidCallback? toggle = allowed ? () => onToggle(!on) : null;
+    void toggle() => onToggle(!on);
     return _Card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -566,53 +576,39 @@ class _ViewPayCard extends StatelessWidget {
           Semantics(
             container: true,
             toggled: on,
-            enabled: allowed,
             label: '$label, $hint',
             onTap: toggle,
             child: ExcludeSemantics(
               child: CoraPressable(
                 onTap: toggle,
-                child: Opacity(
-                  opacity: allowed ? 1 : 0.4,
-                  child: Row(
-                    spacing: 12,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              label,
-                              style: CoraTextStyles.listLabel.copyWith(
-                                color: c.text,
-                              ),
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            label,
+                            style: CoraTextStyles.listLabel.copyWith(
+                              color: c.text,
                             ),
-                            Text(
-                              hint,
-                              style: CoraTextStyles.fieldLabel.copyWith(
-                                color: c.textSecondary,
-                              ),
+                          ),
+                          Text(
+                            hint,
+                            style: CoraTextStyles.fieldLabel.copyWith(
+                              color: c.textSecondary,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                      _SwitchGraphic(on: on),
-                    ],
-                  ),
+                    ),
+                    _SwitchGraphic(on: on),
+                  ],
                 ),
               ),
             ),
           ),
-          if (!allowed)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                RewardBudgetPage.blogNote,
-                style: CoraTextStyles.fieldLabel.copyWith(
-                  color: c.textSecondary,
-                ),
-              ),
-            ),
           if (viewPay != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
@@ -620,7 +616,7 @@ class _ViewPayCard extends StatelessWidget {
                 children: [
                   _DetailRow(
                     label: RewardBudgetPage.rateRowLabel,
-                    value: rateLabel(viewPay!.ratePerThousand),
+                    value: rateLabel(viewPay!.ratePerThousand, unit),
                     onTap: onRate,
                   ),
                   _DetailRow(

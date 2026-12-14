@@ -26,6 +26,8 @@ class ApiStoreResultRepository implements StoreResultRepository {
         format: formatFromWire(m.format),
         postedAt: m.postedAt,
         postUrl: m.postUrl,
+        countUnit: countUnitFromWire(m.countUnit),
+        viewsPurged: m.viewsPurged,
         views: m.views,
         usualViews: m.usualViews,
         multiplierTenths: m.multiplierTenths,

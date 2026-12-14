@@ -1,3 +1,5 @@
+import '../../../core/count_unit.dart';
+import '../../../core/text/count_and_date_labels.dart';
 import '../../../core/time/kst.dart';
 import '../../offer_terms/presentation/offer_terms_text.dart';
 import '../domain/view_report.dart';
@@ -33,19 +35,17 @@ String sourceLabel(ViewReportSource source) => switch (source) {
   ViewReportSource.captureConfirmed => '캡처 제출 · 확인됨',
 };
 
-/// `12,500회 × 1,000회당 2,000원 = 25,000원`. 조회수를 모르면 0회로 적는다(계산이 있으면 조회수도 있다).
-String viewPayFormula(ViewReportCalc calc, int? views) =>
-    '${_commas(views ?? 0)}회 × ${rateLabel(calc.ratePerThousand)} = ${wonExact(calc.viewPay)}';
+/// `12,500회 × 1,000회당 2,000원 = 25,000원`(클릭이면 `1,234회 클릭 × 클릭 1회당 200원 = 246,800원`).
+/// 횟수를 모르면 0회로 적는다(계산이 있으면 횟수도 있다).
+String viewPayFormula(ViewReportCalc calc, int? views, CountUnit unit) =>
+    '${countLabel(views ?? 0, unit)} × ${rateLabel(calc.ratePerThousand, unit)} = ${wonExact(calc.viewPay)}';
 
 /// `60,000원 · 상한 안` / `60,000원 · 상한 적용`.
 String capLine(ViewReportCalc calc) =>
     '${wonExact(calc.cap)} · ${calc.capApplied ? '상한 적용' : '상한 안'}';
 
-/// `12,500회`.
-String viewsLabel(int views) => '${_commas(views)}회';
-
-/// 쉼표로 끊은 숫자(`12,500`).
-String _commas(int n) => wonExact(n).replaceAll('원', '');
+/// `12,500회`(클릭이면 `1,234회 클릭`).
+String viewsLabel(int views, CountUnit unit) => countLabel(views, unit);
 
 /// 게시 링크를 줄에 맞게 줄여 보인다: 앞의 `https://`와 `www.`, 끝의 `/`, 뒤의 `?…`·`#…`를 뗀다(여는 주소는
 /// 따로 원래 링크 그대로다).

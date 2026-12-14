@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../../../core/count_unit.dart';
 import '../../featured_posts/domain/featured_post.dart';
 import '../../offer_terms/domain/offer_terms.dart';
 import '../../offer_terms/presentation/offer_terms_text.dart';
@@ -80,6 +81,7 @@ abstract final class DemoStores {
         voucher: Voucher(name: '음료권', value: 20000, people: 2),
         fixedCash: 30000,
       ),
+      CountUnit.view,
     ),
   );
 
@@ -99,6 +101,7 @@ abstract final class DemoStores {
         voucher: Voucher(name: '상품권', value: 30000),
         fixedCash: 30000,
       ),
+      CountUnit.view,
     ),
   );
 }

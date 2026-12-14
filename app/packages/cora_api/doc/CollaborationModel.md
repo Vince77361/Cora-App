@@ -34,6 +34,8 @@ Name | Type | Description | Notes
 **submitDueAt** | [**DateTime**](DateTime.md) | 링크 제출 기한(결제 뒤 14일). | 
 **submittedUrl** | **String** |  | 
 **terms** | [**CollaborationTermsModel**](CollaborationTermsModel.md) | 수락할 때의 조건(사본). | 
+**trackingLinkFound** | **bool** | 제출한 블로그 글에서 추적 링크를 찾았는가. 사장님에게만 값이 있다(크리에이터에게는 늘 null). 블로그가 아니거나 아직 확인하지 못했으면 null. | 
+**trackingUrl** | **String** | 블로그 글에 넣을 추적 링크 주소. 클릭 수당이 있는 블로그 협업의 크리에이터에게만 값이 있고(사장님에게는 늘 null), 링크가 아직 없거나 서버의 공개 주소가 없으면 null. | 
 **viewReportStatus** | [**CollaborationViewReportStatus**](CollaborationViewReportStatus.md) | 조회 자료 확인 단계. NONE: 조회수 수당이 없거나 링크 제출 전, COUNTING: 집계 중, UNCONFIRMED: 계산이 나와 확인을 기다림, CONFIRMED: 확인됨, DISPUTED: 이의 중. | 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)

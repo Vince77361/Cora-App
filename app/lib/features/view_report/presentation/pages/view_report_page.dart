@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/count_unit.dart';
 import '../../../../core/navigation/app_routes.dart';
+import '../../../../core/text/count_and_date_labels.dart' show viewsPurgedLabel;
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
@@ -45,6 +47,7 @@ class ViewReportPage extends ConsumerStatefulWidget {
   static const source = '자료 출처';
   static const calcTitle = '보상 계산';
   static const viewPay = '조회수 수당';
+  static const clickPay = '클릭 수당';
   static const cap = '1인 상한';
   static const fixedCash = '고정 현금';
   static const refund = '사장님께 환불';
@@ -194,7 +197,13 @@ class _Content extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
           child: calc == null
               ? const _CountingBox()
-              : _CalcBox(calc: calc, views: report.views, viewer: viewer),
+              : _CalcBox(
+                  calc: calc,
+                  views: report.views,
+                  unit: report.countUnit,
+                  purged: report.viewsPurged,
+                  viewer: viewer,
+                ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 10, 24, 0),
@@ -220,6 +229,13 @@ class _DataBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final views = report.shownViews;
+    // 정책으로 숫자를 지웠다(금액은 그대로). 숫자 자리에 이유를 쓴다.
+    final purged = views == null && report.viewsPurged;
+    final shown = purged
+        ? viewsPurgedLabel
+        : views == null
+        ? ViewReportPage.noViews
+        : viewsLabel(views, report.countUnit);
     final evidence = report.evidence;
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -247,15 +263,18 @@ class _DataBox extends StatelessWidget {
             const SizedBox(height: 6),
             Semantics(
               label: ViewReportPage.dataTitle,
-              value: views == null ? ViewReportPage.noViews : viewsLabel(views),
+              value: shown,
               child: ExcludeSemantics(
                 child: Text(
-                  views == null ? ViewReportPage.noViews : viewsLabel(views),
-                  // 캔버스는 줄 높이를 주지 않아(`normal`) 글자 크기의 1.448배다.
-                  style: CoraTextStyles.display.copyWith(
-                    height: 1.448,
-                    color: c.text,
-                  ),
+                  shown,
+                  // 캔버스는 줄 높이를 주지 않아(`normal`) 글자 크기의 1.448배다. 지운 이유는 큰 숫자 크기로
+                  // 쓰면 넘쳐서 본문 크기로 쓴다.
+                  style: purged
+                      ? CoraTextStyles.bodyLarge.copyWith(color: c.text)
+                      : CoraTextStyles.display.copyWith(
+                          height: 1.448,
+                          color: c.text,
+                        ),
                 ),
               ),
             ),
@@ -344,11 +363,17 @@ class _CalcBox extends StatelessWidget {
   const _CalcBox({
     required this.calc,
     required this.views,
+    required this.unit,
+    required this.purged,
     required this.viewer,
   });
 
   final ViewReportCalc calc;
   final int? views;
+  final CountUnit unit;
+
+  /// 숫자를 지웠다. 곱셈식의 횟수를 0회로 적으면 사실과 달라서 금액만 보인다.
+  final bool purged;
   final ViewReportViewer viewer;
 
   @override
@@ -375,8 +400,12 @@ class _CalcBox extends StatelessWidget {
               ),
             ),
             _KeyValueRow(
-              term: ViewReportPage.viewPay,
-              value: viewPayFormula(calc, views),
+              term: unit == CountUnit.click
+                  ? ViewReportPage.clickPay
+                  : ViewReportPage.viewPay,
+              value: purged && views == null
+                  ? wonExact(calc.viewPay)
+                  : viewPayFormula(calc, views, unit),
               first: true,
             ),
             _KeyValueRow(term: ViewReportPage.cap, value: capLine(calc)),

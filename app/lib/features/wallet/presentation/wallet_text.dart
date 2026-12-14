@@ -1,3 +1,4 @@
+import '../../../core/count_unit.dart';
 import '../../../core/text/count_and_date_labels.dart';
 import '../../../core/time/kst.dart';
 import '../../offer_terms/presentation/offer_terms_text.dart';
@@ -38,13 +39,19 @@ String entryTitle(WalletEntry e) =>
 
 /// 줄 설명. 없으면 null(그 줄에는 설명 줄을 그리지 않는다).
 ///
-/// 지급 예정은 `조회수 {n}회분`, 지급 완료는 `{M}월 {D}일 지급`, 브랜드 계약이 게시 단계이면 보관
+/// 지급 예정은 `조회수 {n}회분`(클릭이면 `클릭 {n}회분`, 지워진 숫자는 `보관 기간이 지나 숫자를 지웠어요`), 지급 완료는 `{M}월 {D}일 지급`, 브랜드 계약이 게시 단계이면 보관
 /// 줄이 `게시 확인 중`, 식사권은 식사권 이름이다. 고정 제작비 지급 예정과 그 밖의 보관 줄은 캔버스에
 /// 설명이 없어 비운다.
 String? entrySubtitle(WalletEntry e) => switch (e.kind) {
   WalletEntryKind.payoutScheduled || WalletEntryKind.payoutFailed =>
-    e.views == null ? null : '조회수 ${withCommas(e.views!)}회분',
-  WalletEntryKind.payoutDone => '${kstMonthDay(e.at)} 지급',
+    e.views == null
+        ? (e.viewsPurged ? viewsPurgedLabel : null)
+        : '${e.countUnit == CountUnit.click ? '클릭' : '조회수'} ${withCommas(e.views!)}회분',
+  // 지워진 숫자는 지급이 끝난 줄에서 드러난다(정산 확정 30일 뒤라 지급은 대개 끝나 있다).
+  WalletEntryKind.payoutDone =>
+    e.viewsPurged
+        ? '${kstMonthDay(e.at)} 지급 · $viewsPurgedLabel'
+        : '${kstMonthDay(e.at)} 지급',
   WalletEntryKind.held => e.published ? '게시 확인 중' : null,
   WalletEntryKind.voucher => e.voucherName,
 };

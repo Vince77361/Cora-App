@@ -175,6 +175,27 @@ void main() {
     expect(find.text('66,000원'), findsOneWidget);
   });
 
+  testWidgets('A8 writes a blog click pay in clicks', (tester) async {
+    await pumpPayment(
+      tester,
+      payments: FakePaymentRepository(
+        quote: sampleQuote(format: ContentFormat.blog),
+      ),
+    );
+
+    expect(find.text('블로그 글 1편'), findsOneWidget);
+    expect(find.text('클릭 수당 (최대)'), findsOneWidget);
+    expect(find.text('조회수 수당 (최대)'), findsNothing);
+    expect(
+      find.text('최대 60,000원, 실제는 클릭만큼, 남으면 7일 집계 후 환불해요.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('결제 금액은 Cora가 보관하다가, 콘텐츠가 올라오고 클릭이 집계되면 크리에이터에게 지급해요.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('A8 adds a fixed cash row and the combined notice', (
     tester,
   ) async {

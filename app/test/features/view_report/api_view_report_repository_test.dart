@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cora/core/count_unit.dart';
 import 'package:cora/features/view_report/data/api_view_report_repository.dart';
 import 'package:cora/features/view_report/domain/view_report.dart';
 import 'package:cora/features/view_report/domain/view_report_repository.dart';
@@ -17,10 +18,15 @@ Map<String, Object?> _json({
   Object? evidence,
   String source = 'CONNECTED_ACCOUNT',
   String kind = 'STORE_OFFER',
+  String countUnit = 'VIEW',
+  int? views = 12500,
+  bool viewsPurged = false,
 }) => {
   'kind': kind,
   'status': status,
-  'views': 12500,
+  'countUnit': countUnit,
+  'viewsPurged': viewsPurged,
+  'views': views,
   'postUrl': 'https://www.instagram.com/p/DAbC123/',
   'periodStart': '2026-11-04T03:00:00.000Z',
   'periodEnd': '2026-11-11T03:00:00.000Z',
@@ -61,6 +67,27 @@ void main() {
       (true, true, false),
     );
     expect(r.evidence, isNull);
+    expect(r.countUnit, CountUnit.view);
+    expect(r.viewsPurged, isFalse);
+  });
+
+  test('reads a click report and a report whose numbers were erased', () async {
+    final clicks = await _repo(
+      FakeHttpClient()
+        ..body = jsonEncode(_json(countUnit: 'CLICK', views: 250)),
+    ).fetch('col-1');
+    expect(clicks.countUnit, CountUnit.click);
+    expect(clicks.views, 250);
+
+    final erased = await _repo(
+      FakeHttpClient()
+        ..body = jsonEncode(
+          _json(status: 'CONFIRMED', views: null, viewsPurged: true),
+        ),
+    ).fetch('col-1');
+    expect(erased.views, isNull);
+    expect(erased.viewsPurged, isTrue);
+    expect(erased.calc!.payout, 25000);
   });
 
   test('reads a capture whose signed address could not be made', () async {

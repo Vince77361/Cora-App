@@ -1,3 +1,4 @@
+import '../../../core/count_unit.dart';
 import '../../../core/text/count_and_date_labels.dart';
 import '../domain/offer_terms.dart';
 
@@ -63,19 +64,28 @@ String fixedCashLabel(int amount) => amount == 0 ? '없음' : wonExact(amount);
 /// 고정 현금 알약. `없음` / `3만 원`.
 String fixedCashChip(int amount) => amount == 0 ? '없음' : won(amount);
 
-/// 조회수 수당 단가. `1,000회당 2,000원`.
-String rateLabel(int ratePerThousand) => '1,000회당 ${wonExact(ratePerThousand)}';
+/// 수당 이름. 조회수는 `조회수 수당`, 클릭(블로그)은 `클릭 수당`.
+String viewPayName(CountUnit unit) => switch (unit) {
+  CountUnit.view => '조회수 수당',
+  CountUnit.click => '클릭 수당',
+};
 
-/// 조회수 수당 상한. `최대 60,000원`.
+/// 수당 단가. 조회수는 `1,000회당 2,000원`, 클릭은 `클릭 1회당 200원`.
+String rateLabel(int rate, CountUnit unit) => switch (unit) {
+  CountUnit.view => '1,000회당 ${wonExact(rate)}',
+  CountUnit.click => '클릭 1회당 ${wonExact(rate)}',
+};
+
+/// 수당 상한. `최대 60,000원`.
 String capLabel(int cap) => '최대 ${wonExact(cap)}';
 
-/// 조회수 수당 한 줄. `1,000회당 2,000원 · 1인 최대 60,000원`.
-String viewPayLine(ViewPay viewPay) =>
-    '${rateLabel(viewPay.ratePerThousand)} · 1인 ${capLabel(viewPay.cap)}';
+/// 수당 한 줄. `1,000회당 2,000원 · 1인 최대 60,000원` / `클릭 1회당 200원 · 1인 최대 60,000원`.
+String viewPayLine(ViewPay viewPay, CountUnit unit) =>
+    '${rateLabel(viewPay.ratePerThousand, unit)} · 1인 ${capLabel(viewPay.cap)}';
 
-/// 쉼표로 이은 조회수 수당. `1,000회당 2,000원, 최대 60,000원`.
-String viewPayLineComma(ViewPay viewPay) =>
-    '${rateLabel(viewPay.ratePerThousand)}, ${capLabel(viewPay.cap)}';
+/// 쉼표로 이은 수당. `1,000회당 2,000원, 최대 60,000원`.
+String viewPayLineComma(ViewPay viewPay, CountUnit unit) =>
+    '${rateLabel(viewPay.ratePerThousand, unit)}, ${capLabel(viewPay.cap)}';
 
 String usageRightsLabel(UsageRights rights) => switch (rights) {
   UsageRights.storeRepost3m => '가게 계정 재게시 3개월',
@@ -90,22 +100,23 @@ String deliveryDateLabel(DateTime? date) =>
 
 /// 목록 카드의 한 줄 요약. 있는 요소를 ` + `로 잇는다.
 /// `식사권 40,000원 · 2인 + 고정 현금 30,000원 + 조회수 수당`. 요소가 하나도 없으면 `없음`.
-String rewardHeadline(Reward reward) {
+/// [unit]이 클릭이면 마지막 요소 이름이 `클릭 수당`이다.
+String rewardHeadline(Reward reward, CountUnit unit) {
   final parts = [
     if (reward.voucher != null) benefitLine(reward.voucher!),
     if (reward.fixedCash > 0) '고정 현금 ${wonExact(reward.fixedCash)}',
-    if (reward.viewPay != null) '조회수 수당',
+    if (reward.viewPay != null) viewPayName(unit),
   ];
   return parts.isEmpty ? '없음' : parts.join(' + ');
 }
 
 /// 오퍼 보내기 확인 단계의 보상 칸. 요소마다 한 줄이고 둘째 줄부터 `+`로 잇는다.
 /// `식사권 40,000원 · 2인\n+ 1,000회당 2,000원, 최대 60,000원`. 요소가 하나도 없으면 `없음`.
-String rewardConfirmText(Reward reward) {
+String rewardConfirmText(Reward reward, CountUnit unit) {
   final parts = [
     if (reward.voucher != null) benefitLine(reward.voucher!),
     if (reward.fixedCash > 0) '고정 현금 ${wonExact(reward.fixedCash)}',
-    if (reward.viewPay != null) viewPayLineComma(reward.viewPay!),
+    if (reward.viewPay != null) viewPayLineComma(reward.viewPay!, unit),
   ];
   if (parts.isEmpty) return '없음';
   return [parts.first, for (final part in parts.skip(1)) '+ $part'].join('\n');
@@ -117,7 +128,8 @@ String rewardSummary(OfferTerms terms) {
   final lines = [
     if (reward.voucher != null) benefitLine(reward.voucher!),
     if (reward.fixedCash > 0) '고정 현금 ${wonExact(reward.fixedCash)}',
-    if (reward.viewPay != null) '조회수 수당 ${viewPayLineComma(reward.viewPay!)}',
+    if (reward.viewPay != null)
+      '${viewPayName(terms.countUnit)} ${viewPayLineComma(reward.viewPay!, terms.countUnit)}',
   ];
   return lines.isEmpty ? '없음' : lines.join('\n');
 }

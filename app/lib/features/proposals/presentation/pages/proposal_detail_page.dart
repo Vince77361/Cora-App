@@ -627,10 +627,10 @@ class _Loaded extends ConsumerWidget {
         changed: changed(ProposalField.fixedCash),
       ),
       TermsRow(
-        label: ReviewSendPage.viewPayLabel,
+        label: viewPayName(terms.countUnit),
         value: reward.viewPay == null
             ? ReviewSendPage.none
-            : viewPayLine(reward.viewPay!),
+            : viewPayLine(reward.viewPay!, terms.countUnit),
         changed: changed(ProposalField.viewPay),
       ),
       TermsRow(

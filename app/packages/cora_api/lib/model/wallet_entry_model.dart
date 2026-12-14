@@ -16,12 +16,14 @@ class WalletEntryModel {
     required this.amount,
     required this.at,
     required this.collaborationId,
+    required this.countUnit,
     required this.counterpartName,
     required this.format,
     required this.kind,
     required this.pieces,
     required this.stage,
     required this.views,
+    required this.viewsPurged,
     required this.voucherName,
     required this.voucherUsed,
   });
@@ -33,6 +35,9 @@ class WalletEntryModel {
   DateTime at;
 
   String collaborationId;
+
+  /// 수당을 센 단위. VIEW: 조회수, CLICK: 블로그 추적 링크 클릭. views가 이 단위의 횟수다.
+  CountUnit countUnit;
 
   /// 크리에이터에게는 가게 이름. 읽을 수 없으면 \"가게\"(브랜드 계약은 \"브랜드\").
   String counterpartName;
@@ -47,8 +52,11 @@ class WalletEntryModel {
 
   CollaborationStage stage;
 
-  /// 정산에 쓴 최종 조회수. 지급 줄에서만 값이 있다.
+  /// 정산에 쓴 최종 횟수(countUnit이 CLICK이면 클릭 수). 지급 줄에서만 값이 있다.
   int? views;
+
+  /// 유튜브 정책에 따라 정산 확정 30일 뒤 숫자를 지웠으면 true(그때 views는 null). 금액은 그대로다. 지급 줄에서만 true가 될 수 있다.
+  bool viewsPurged;
 
   /// 식사권 이름. 식사권 줄에서만 값이 있다.
   String? voucherName;
@@ -63,12 +71,14 @@ class WalletEntryModel {
           other.amount == amount &&
           other.at == at &&
           other.collaborationId == collaborationId &&
+          other.countUnit == countUnit &&
           other.counterpartName == counterpartName &&
           other.format == format &&
           other.kind == kind &&
           other.pieces == pieces &&
           other.stage == stage &&
           other.views == views &&
+          other.viewsPurged == viewsPurged &&
           other.voucherName == voucherName &&
           other.voucherUsed == voucherUsed;
 
@@ -78,18 +88,20 @@ class WalletEntryModel {
       (amount == null ? 0 : amount!.hashCode) +
       (at.hashCode) +
       (collaborationId.hashCode) +
+      (countUnit.hashCode) +
       (counterpartName.hashCode) +
       (format.hashCode) +
       (kind.hashCode) +
       (pieces.hashCode) +
       (stage.hashCode) +
       (views == null ? 0 : views!.hashCode) +
+      (viewsPurged.hashCode) +
       (voucherName == null ? 0 : voucherName!.hashCode) +
       (voucherUsed == null ? 0 : voucherUsed!.hashCode);
 
   @override
   String toString() =>
-      'WalletEntryModel[amount=$amount, at=$at, collaborationId=$collaborationId, counterpartName=$counterpartName, format=$format, kind=$kind, pieces=$pieces, stage=$stage, views=$views, voucherName=$voucherName, voucherUsed=$voucherUsed]';
+      'WalletEntryModel[amount=$amount, at=$at, collaborationId=$collaborationId, countUnit=$countUnit, counterpartName=$counterpartName, format=$format, kind=$kind, pieces=$pieces, stage=$stage, views=$views, viewsPurged=$viewsPurged, voucherName=$voucherName, voucherUsed=$voucherUsed]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -100,6 +112,7 @@ class WalletEntryModel {
     }
     json[r'at'] = this.at.toUtc().toIso8601String();
     json[r'collaborationId'] = this.collaborationId;
+    json[r'countUnit'] = this.countUnit;
     json[r'counterpartName'] = this.counterpartName;
     json[r'format'] = this.format;
     json[r'kind'] = this.kind;
@@ -110,6 +123,7 @@ class WalletEntryModel {
     } else {
       json[r'views'] = null;
     }
+    json[r'viewsPurged'] = this.viewsPurged;
     if (this.voucherName != null) {
       json[r'voucherName'] = this.voucherName;
     } else {
@@ -144,6 +158,10 @@ class WalletEntryModel {
             'Required key "WalletEntryModel[collaborationId]" is missing from JSON.');
         assert(json[r'collaborationId'] != null,
             'Required key "WalletEntryModel[collaborationId]" has a null value in JSON.');
+        assert(json.containsKey(r'countUnit'),
+            'Required key "WalletEntryModel[countUnit]" is missing from JSON.');
+        assert(json[r'countUnit'] != null,
+            'Required key "WalletEntryModel[countUnit]" has a null value in JSON.');
         assert(json.containsKey(r'counterpartName'),
             'Required key "WalletEntryModel[counterpartName]" is missing from JSON.');
         assert(json[r'counterpartName'] != null,
@@ -166,6 +184,10 @@ class WalletEntryModel {
             'Required key "WalletEntryModel[stage]" has a null value in JSON.');
         assert(json.containsKey(r'views'),
             'Required key "WalletEntryModel[views]" is missing from JSON.');
+        assert(json.containsKey(r'viewsPurged'),
+            'Required key "WalletEntryModel[viewsPurged]" is missing from JSON.');
+        assert(json[r'viewsPurged'] != null,
+            'Required key "WalletEntryModel[viewsPurged]" has a null value in JSON.');
         assert(json.containsKey(r'voucherName'),
             'Required key "WalletEntryModel[voucherName]" is missing from JSON.');
         assert(json.containsKey(r'voucherUsed'),
@@ -177,12 +199,14 @@ class WalletEntryModel {
         amount: mapValueOfType<int>(json, r'amount'),
         at: mapDateTime(json, r'at', r'')!,
         collaborationId: mapValueOfType<String>(json, r'collaborationId')!,
+        countUnit: CountUnit.fromJson(json[r'countUnit'])!,
         counterpartName: mapValueOfType<String>(json, r'counterpartName')!,
         format: ContentFormat.fromJson(json[r'format'])!,
         kind: WalletEntryKind.fromJson(json[r'kind'])!,
         pieces: mapValueOfType<int>(json, r'pieces')!,
         stage: CollaborationStage.fromJson(json[r'stage'])!,
         views: mapValueOfType<int>(json, r'views'),
+        viewsPurged: mapValueOfType<bool>(json, r'viewsPurged')!,
         voucherName: mapValueOfType<String>(json, r'voucherName'),
         voucherUsed: mapValueOfType<bool>(json, r'voucherUsed'),
       );
@@ -244,12 +268,14 @@ class WalletEntryModel {
     'amount',
     'at',
     'collaborationId',
+    'countUnit',
     'counterpartName',
     'format',
     'kind',
     'pieces',
     'stage',
     'views',
+    'viewsPurged',
     'voucherName',
     'voucherUsed',
   };

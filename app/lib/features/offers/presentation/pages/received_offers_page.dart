@@ -538,7 +538,10 @@ class _OfferCard extends ConsumerWidget {
                     ),
                   ),
                   Text(
-                    offerRewardHeadline(offer.terms.reward),
+                    offerRewardHeadline(
+                      offer.terms.reward,
+                      offer.terms.countUnit,
+                    ),
                     style: CoraTextStyles.bodyLarge.copyWith(
                       fontSize: 20,
                       fontWeight: FontWeight.w900,

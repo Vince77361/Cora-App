@@ -16,7 +16,7 @@ Name | Type | Description | Notes
 **fixedCash** | **int** | 고정 현금(원). 없으면 0. | 
 **format** | [**ContentFormat**](ContentFormat.md) |  | 
 **orderName** | **String** | PG에 넘기는 주문 이름. | 
-**perViewCap** | **int** | 조회수 수당 상한(원). 조회수 수당이 없으면 null. | 
+**perViewCap** | **int** | 수당(조회수 또는 클릭) 상한(원). 수당이 없으면 null. | 
 **pieces** | **int** | 콘텐츠 편 수. 오퍼는 지금 한 편이다. | 
 **total** | **int** | 지금 결제할 금액(최대 현금 부담 + 수수료). | 
 **voucherName** | **String** | 식사권 이름. 보상에 식사권이 없으면 null. | 

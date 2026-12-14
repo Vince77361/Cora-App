@@ -18,6 +18,7 @@ class ViewReportModel {
     required this.canDispute,
     required this.canUploadEvidence,
     required this.confirmDueAt,
+    required this.countUnit,
     required this.evidence,
     required this.kind,
     required this.periodEnd,
@@ -26,6 +27,7 @@ class ViewReportModel {
     required this.source_,
     required this.status,
     required this.views,
+    required this.viewsPurged,
   });
 
   /// 계산. 집계 중에는 null이다.
@@ -42,6 +44,9 @@ class ViewReportModel {
 
   /// 확인 전일 때 자동으로 확인되는 시각.
   DateTime? confirmDueAt;
+
+  /// 수당을 세는 단위. VIEW: 조회수, CLICK: 블로그 추적 링크 클릭. views와 calc의 횟수·단가가 이 단위다.
+  CountUnit countUnit;
 
   /// 올라온 캡처 자료. 없으면 null.
   ViewReportEvidenceModel? evidence;
@@ -67,6 +72,9 @@ class ViewReportModel {
   /// 조회수. 집계 중에는 그날까지 읽은 값(없으면 null), 계산이 나온 뒤에는 정산에 쓰는 값.
   int? views;
 
+  /// 유튜브 정책에 따라 정산 확정 30일 뒤 숫자를 지웠으면 true(그때 views는 null). 계산 상자의 금액은 그대로다.
+  bool viewsPurged;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -76,6 +84,7 @@ class ViewReportModel {
           other.canDispute == canDispute &&
           other.canUploadEvidence == canUploadEvidence &&
           other.confirmDueAt == confirmDueAt &&
+          other.countUnit == countUnit &&
           other.evidence == evidence &&
           other.kind == kind &&
           other.periodEnd == periodEnd &&
@@ -83,7 +92,8 @@ class ViewReportModel {
           other.postUrl == postUrl &&
           other.source_ == source_ &&
           other.status == status &&
-          other.views == views;
+          other.views == views &&
+          other.viewsPurged == viewsPurged;
 
   @override
   int get hashCode =>
@@ -93,6 +103,7 @@ class ViewReportModel {
       (canDispute.hashCode) +
       (canUploadEvidence.hashCode) +
       (confirmDueAt == null ? 0 : confirmDueAt!.hashCode) +
+      (countUnit.hashCode) +
       (evidence == null ? 0 : evidence!.hashCode) +
       (kind.hashCode) +
       (periodEnd.hashCode) +
@@ -100,11 +111,12 @@ class ViewReportModel {
       (postUrl.hashCode) +
       (source_.hashCode) +
       (status.hashCode) +
-      (views == null ? 0 : views!.hashCode);
+      (views == null ? 0 : views!.hashCode) +
+      (viewsPurged.hashCode);
 
   @override
   String toString() =>
-      'ViewReportModel[calc=$calc, canConfirm=$canConfirm, canDispute=$canDispute, canUploadEvidence=$canUploadEvidence, confirmDueAt=$confirmDueAt, evidence=$evidence, kind=$kind, periodEnd=$periodEnd, periodStart=$periodStart, postUrl=$postUrl, source_=$source_, status=$status, views=$views]';
+      'ViewReportModel[calc=$calc, canConfirm=$canConfirm, canDispute=$canDispute, canUploadEvidence=$canUploadEvidence, confirmDueAt=$confirmDueAt, countUnit=$countUnit, evidence=$evidence, kind=$kind, periodEnd=$periodEnd, periodStart=$periodStart, postUrl=$postUrl, source_=$source_, status=$status, views=$views, viewsPurged=$viewsPurged]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -121,6 +133,7 @@ class ViewReportModel {
     } else {
       json[r'confirmDueAt'] = null;
     }
+    json[r'countUnit'] = this.countUnit;
     if (this.evidence != null) {
       json[r'evidence'] = this.evidence;
     } else {
@@ -137,6 +150,7 @@ class ViewReportModel {
     } else {
       json[r'views'] = null;
     }
+    json[r'viewsPurged'] = this.viewsPurged;
     return json;
   }
 
@@ -167,6 +181,10 @@ class ViewReportModel {
             'Required key "ViewReportModel[canUploadEvidence]" has a null value in JSON.');
         assert(json.containsKey(r'confirmDueAt'),
             'Required key "ViewReportModel[confirmDueAt]" is missing from JSON.');
+        assert(json.containsKey(r'countUnit'),
+            'Required key "ViewReportModel[countUnit]" is missing from JSON.');
+        assert(json[r'countUnit'] != null,
+            'Required key "ViewReportModel[countUnit]" has a null value in JSON.');
         assert(json.containsKey(r'evidence'),
             'Required key "ViewReportModel[evidence]" is missing from JSON.');
         assert(json.containsKey(r'kind'),
@@ -195,6 +213,10 @@ class ViewReportModel {
             'Required key "ViewReportModel[status]" has a null value in JSON.');
         assert(json.containsKey(r'views'),
             'Required key "ViewReportModel[views]" is missing from JSON.');
+        assert(json.containsKey(r'viewsPurged'),
+            'Required key "ViewReportModel[viewsPurged]" is missing from JSON.');
+        assert(json[r'viewsPurged'] != null,
+            'Required key "ViewReportModel[viewsPurged]" has a null value in JSON.');
         return true;
       }());
 
@@ -204,6 +226,7 @@ class ViewReportModel {
         canDispute: mapValueOfType<bool>(json, r'canDispute')!,
         canUploadEvidence: mapValueOfType<bool>(json, r'canUploadEvidence')!,
         confirmDueAt: mapDateTime(json, r'confirmDueAt', r''),
+        countUnit: CountUnit.fromJson(json[r'countUnit'])!,
         evidence: ViewReportEvidenceModel.fromJson(json[r'evidence']),
         kind: CollaborationKind.fromJson(json[r'kind'])!,
         periodEnd: mapDateTime(json, r'periodEnd', r'')!,
@@ -212,6 +235,7 @@ class ViewReportModel {
         source_: ViewReportSource.fromJson(json[r'source'])!,
         status: ViewReportStatus.fromJson(json[r'status'])!,
         views: mapValueOfType<int>(json, r'views'),
+        viewsPurged: mapValueOfType<bool>(json, r'viewsPurged')!,
       );
     }
     return null;
@@ -273,6 +297,7 @@ class ViewReportModel {
     'canDispute',
     'canUploadEvidence',
     'confirmDueAt',
+    'countUnit',
     'evidence',
     'kind',
     'periodEnd',
@@ -281,5 +306,6 @@ class ViewReportModel {
     'source',
     'status',
     'views',
+    'viewsPurged',
   };
 }

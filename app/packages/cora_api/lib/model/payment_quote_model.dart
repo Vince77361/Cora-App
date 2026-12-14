@@ -51,7 +51,7 @@ class PaymentQuoteModel {
   /// PG에 넘기는 주문 이름.
   String orderName;
 
-  /// 조회수 수당 상한(원). 조회수 수당이 없으면 null.
+  /// 수당(조회수 또는 클릭) 상한(원). 수당이 없으면 null.
   int? perViewCap;
 
   /// 콘텐츠 편 수. 오퍼는 지금 한 편이다.

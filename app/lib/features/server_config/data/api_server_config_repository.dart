@@ -39,6 +39,7 @@ ServerConfig serverConfigFromWire(api.AppConfigModel m) {
   return ServerConfig(
     reward: RewardLimits(
       viewRate: range(r.viewRate),
+      clickRate: range(r.clickRate),
       perViewCap: range(r.perViewCap),
       fixedCash: FixedCashLimits(
         storeMax: r.fixedCash.maxByCommissioner.store,

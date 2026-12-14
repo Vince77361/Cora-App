@@ -251,6 +251,7 @@ Class | Method | HTTP request | Description
  - [ConversationStatus](doc//ConversationStatus.md)
  - [ConversationSummaryModel](doc//ConversationSummaryModel.md)
  - [CoraSideModel](doc//CoraSideModel.md)
+ - [CountUnit](doc//CountUnit.md)
  - [CreateCreatorSeriesDto](doc//CreateCreatorSeriesDto.md)
  - [CreateFeaturedPostReportDto](doc//CreateFeaturedPostReportDto.md)
  - [CreateFeaturedVideoUploadDto](doc//CreateFeaturedVideoUploadDto.md)

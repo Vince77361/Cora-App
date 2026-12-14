@@ -1,3 +1,4 @@
+import 'package:cora/core/count_unit.dart';
 import 'package:cora/features/view_report/domain/view_report.dart';
 import 'package:cora/features/view_report/domain/view_report_repository.dart';
 
@@ -14,8 +15,12 @@ ViewReport sampleReport({
   bool canUploadEvidence = false,
   ViewReportEvidence? evidence,
   String postUrl = 'https://www.instagram.com/p/DAbC123/',
+  CountUnit countUnit = CountUnit.view,
+  bool viewsPurged = false,
 }) => ViewReport(
   status: status,
+  countUnit: countUnit,
+  viewsPurged: viewsPurged,
   views: views,
   postUrl: postUrl,
   // 한국 시간으로 11월 4일 정오 ~ 7일 뒤.

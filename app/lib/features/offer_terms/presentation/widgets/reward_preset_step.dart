@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/count_unit.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_field_box.dart';
@@ -14,14 +15,14 @@ import 'step_intro.dart';
 /// A5 2단계: 빠른 보상 조합 셋(캔버스 NOffer 세로 카드, 최소 높이 88, 오른쪽 체크 원 24).
 ///
 /// 설명 끝의 `자세히 설정`이 F1을 연다. 고정 현금을 고르면 카드 아래에 금액 입력란이 나온다(캔버스에
-/// 없다). 블로그 글은 조회수를 셀 수 없어 조회수 수당이 들어간 조합을 끄고 그 아래에 이유를 적는다.
+/// 없다). 블로그 글은 조회수 대신 클릭으로 세어, 같은 조합이 `클릭 수당`으로 보인다.
 class RewardPresetStep extends StatefulWidget {
   const RewardPresetStep({
     super.key,
     required this.selected,
     required this.reward,
     required this.base,
-    required this.viewPayAllowed,
+    required this.unit,
     required this.cashMax,
     required this.cashStep,
     required this.onPick,
@@ -37,7 +38,9 @@ class RewardPresetStep extends StatefulWidget {
 
   /// 조합 카드의 부제를 채우는 값(식사권과 조회수 수당). 지금 보상에 없는 요소도 마지막 값이나 기본값이 있다.
   final Reward base;
-  final bool viewPayAllowed;
+
+  /// 수당을 세는 단위. 조합 이름과 단가 문구가 이것을 따른다(블로그 글은 클릭).
+  final CountUnit unit;
 
   /// 고정 현금 입력의 최대 금액과 눈금(서버 설정).
   final int cashMax;
@@ -51,18 +54,18 @@ class RewardPresetStep extends StatefulWidget {
   static const title = '어떻게\n보상할까요?';
   static const description = '가게 등록 때 정한 기본값이에요. ';
   static const detailsLabel = '자세히 설정';
-  static const blogNote = '블로그 글은 조회수를 셀 수 없어요.';
   static const cashFieldLabel = '금액 (원)';
   static const cashFieldKey = ValueKey<String>('rewardPreset.cash');
 
-  static String burdenSentence(int burden) =>
-      '최대 현금 부담 ${wonExact(burden)}, 조회수가 적으면 남은 돈은 돌려드려요.';
+  static String burdenSentence(int burden, CountUnit unit) =>
+      '최대 현금 부담 ${wonExact(burden)}, ${unit == CountUnit.click ? '클릭' : '조회수'}가 적으면 남은 돈은 돌려드려요.';
 
-  static String presetTitle(RewardPreset preset) => switch (preset) {
-    RewardPreset.benefitOnly => '제공 혜택만',
-    RewardPreset.fixedCash => '고정 현금',
-    RewardPreset.benefitAndViewPay => '제공 혜택 + 조회수 수당 · 추천',
-  };
+  static String presetTitle(RewardPreset preset, CountUnit unit) =>
+      switch (preset) {
+        RewardPreset.benefitOnly => '제공 혜택만',
+        RewardPreset.fixedCash => '고정 현금',
+        RewardPreset.benefitAndViewPay => '제공 혜택 + ${viewPayName(unit)} · 추천',
+      };
 
   static const fixedCashSubtitle = '정한 금액을 한 번에 · 선택';
 
@@ -116,20 +119,20 @@ class _RewardPresetStepState extends State<RewardPresetStep> {
       widget.base.voucher == null ? '' : benefitLine(widget.base.voucher!),
     RewardPreset.fixedCash => RewardPresetStep.fixedCashSubtitle,
     RewardPreset.benefitAndViewPay =>
-      widget.base.viewPay == null ? '' : viewPayLine(widget.base.viewPay!),
+      widget.base.viewPay == null
+          ? ''
+          : viewPayLine(widget.base.viewPay!, widget.unit),
   };
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     Widget card(RewardPreset preset) {
-      final enabled =
-          preset != RewardPreset.benefitAndViewPay || widget.viewPayAllowed;
       return _PresetCard(
-        title: RewardPresetStep.presetTitle(preset),
+        title: RewardPresetStep.presetTitle(preset, widget.unit),
         subtitle: _subtitle(preset),
         selected: preset == widget.selected,
-        onTap: enabled ? () => widget.onPick(preset) : null,
+        onTap: () => widget.onPick(preset),
       );
     }
 
@@ -139,7 +142,7 @@ class _RewardPresetStepState extends State<RewardPresetStep> {
         OfferStepIntro(
           title: RewardPresetStep.title,
           description:
-              '${RewardPresetStep.description}${RewardPresetStep.burdenSentence(widget.reward.maxCashBurden)} ',
+              '${RewardPresetStep.description}${RewardPresetStep.burdenSentence(widget.reward.maxCashBurden, widget.unit)} ',
           // 캔버스의 `a`는 글자색이 본문색이고 밑줄이 그어진다.
           descriptionTail: TextSpan(
             text: RewardPresetStep.detailsLabel,
@@ -170,14 +173,6 @@ class _RewardPresetStepState extends State<RewardPresetStep> {
                   onChanged: _onCashChanged,
                 ),
               card(RewardPreset.benefitAndViewPay),
-              if (!widget.viewPayAllowed)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
-                  child: Text(
-                    RewardPresetStep.blogNote,
-                    style: CoraTextStyles.meta.copyWith(color: c.textSecondary),
-                  ),
-                ),
             ],
           ),
         ),

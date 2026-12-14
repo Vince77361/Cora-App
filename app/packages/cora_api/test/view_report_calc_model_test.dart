@@ -16,7 +16,7 @@ void main() {
   // final instance = ViewReportCalcModel();
 
   group('test ViewReportCalcModel', () {
-    // 조회수 수당 상한(원).
+    // 수당(조회수 또는 클릭) 상한(원).
     // int cap
     test('to test the property `cap`', () async {
       // TODO
@@ -40,7 +40,7 @@ void main() {
       // TODO
     });
 
-    // 1,000회당 단가(원).
+    // 단가(원). countUnit이 VIEW면 1,000회당, CLICK이면 1클릭당이다.
     // int ratePerThousand
     test('to test the property `ratePerThousand`', () async {
       // TODO
@@ -52,7 +52,7 @@ void main() {
       // TODO
     });
 
-    // 조회수 수당(원).
+    // 수당(원). 조회수 또는 클릭으로 센 값에서 나온다.
     // int viewPay
     test('to test the property `viewPay`', () async {
       // TODO

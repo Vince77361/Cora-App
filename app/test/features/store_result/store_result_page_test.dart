@@ -1,3 +1,4 @@
+import 'package:cora/core/count_unit.dart';
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/core/ui/cora_state_view.dart';
@@ -270,5 +271,48 @@ void main() {
     expect(tester.takeException(), isNull);
     // 가장 긴 버튼 이름도 그대로 보인다(줄여서 맞춘다).
     expect(find.text('하루 한 컵과 다시 만나기'), findsOneWidget);
+  });
+
+  testWidgets('G1 writes the blog result in clicks and hides the comparison', (
+    tester,
+  ) async {
+    await pumpStoreResult(
+      tester,
+      results: FakeStoreResultRepository(
+        result: sampleResult(
+          views: 1234,
+          usualViews: null,
+          multiplierTenths: null,
+          format: ContentFormat.blog,
+          countUnit: CountUnit.click,
+          postUrl: 'https://blog.naver.com/min_daily/223000000001',
+        ),
+      ),
+    );
+
+    expect(find.text('하루 한 컵 · 블로그 글 · 11월 4일 게시'), findsOneWidget);
+    expect(find.text('1,234회 클릭'), findsOneWidget);
+    expect(find.text('1,234회'), findsNothing);
+    expect(find.text('우리 가게 평소 게시물 대비'), findsNothing);
+  });
+
+  testWidgets('G1 says the numbers were erased after the keeping period', (
+    tester,
+  ) async {
+    await pumpStoreResult(
+      tester,
+      results: FakeStoreResultRepository(
+        result: sampleResult(
+          views: null,
+          usualViews: null,
+          multiplierTenths: null,
+          viewsPurged: true,
+        ),
+      ),
+    );
+
+    expect(find.text('보관 기간이 지나 숫자를 지웠어요'), findsOneWidget);
+    expect(find.text('25,000원'), findsOneWidget);
+    expect(find.text('35,000원'), findsOneWidget);
   });
 }

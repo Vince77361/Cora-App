@@ -1,3 +1,4 @@
+import '../../../core/count_unit.dart';
 import '../../offer_terms/domain/offer_terms.dart';
 
 /// 결과를 낸 크리에이터. 이름은 활동 이름이다.
@@ -24,6 +25,8 @@ class StoreResult {
     required this.refund,
     required this.fixedCash,
     required this.fixedCashOnly,
+    this.countUnit = CountUnit.view,
+    this.viewsPurged = false,
     this.views,
     this.usualViews,
     this.multiplierTenths,
@@ -38,7 +41,13 @@ class StoreResult {
   /// 크리에이터가 낸 게시 링크. `영상 받기`가 연다.
   final String postUrl;
 
-  /// 7일 동안 센 조회수. 조회수를 읽지 못한 정산은 null이다.
+  /// 세는 단위. 블로그 클릭 수당이면 [CountUnit.click]이고, [views]가 클릭 수다.
+  final CountUnit countUnit;
+
+  /// 유튜브 정책에 따라 정산 확정 30일 뒤 숫자를 지웠다. 그때 [views]는 null이고 금액은 그대로다.
+  final bool viewsPurged;
+
+  /// 7일 동안 센 횟수(조회수 또는 클릭 수). 읽지 못한 정산이나 지워진 숫자는 null이다.
   final int? views;
 
   /// 우리 가게 평소 게시물의 조회수. 읽지 못했으면 null.

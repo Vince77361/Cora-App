@@ -1,3 +1,4 @@
+import 'package:cora/core/count_unit.dart';
 import 'package:cora/features/store_result/presentation/store_result_text.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -15,7 +16,8 @@ void main() {
   test('writes the usual views and the views with commas', () {
     expect(usualLabel(4000), '평소 약 4,000회');
     expect(usualLabel(980), '평소 약 980회');
-    expect(viewsLabel(12500), '12,500회');
+    expect(viewsLabel(12500, CountUnit.view), '12,500회');
+    expect(viewsLabel(1234, CountUnit.click), '1,234회 클릭');
   });
 
   test('writes the subtitle with the Korean post date', () {

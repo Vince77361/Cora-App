@@ -22,7 +22,7 @@ class ViewReportCalcModel {
     required this.viewPay,
   });
 
-  /// 조회수 수당 상한(원).
+  /// 수당(조회수 또는 클릭) 상한(원).
   int cap;
 
   /// 수당이 상한에 걸렸으면 true.
@@ -34,13 +34,13 @@ class ViewReportCalcModel {
   /// 크리에이터에게 가는 금액(원).
   int payout;
 
-  /// 1,000회당 단가(원).
+  /// 단가(원). countUnit이 VIEW면 1,000회당, CLICK이면 1클릭당이다.
   int ratePerThousand;
 
   /// 맡긴 쪽에게 돌아가는 금액(원).
   int refund;
 
-  /// 조회수 수당(원).
+  /// 수당(원). 조회수 또는 클릭으로 센 값에서 나온다.
   int viewPay;
 
   @override

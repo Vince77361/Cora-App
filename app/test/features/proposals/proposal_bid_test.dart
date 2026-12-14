@@ -102,6 +102,7 @@ api.ProposalDetailModel _detailModel(api.OfferKind kind) =>
         number: 1,
         series: null,
         terms: api.OfferTermsModel(
+          countUnit: api.CountUnit.VIEW,
           fixedCash: 0,
           format: api.ContentFormat.REELS,
           maxCashBurden: 50000,

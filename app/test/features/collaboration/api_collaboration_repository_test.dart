@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cora/core/count_unit.dart';
 import 'package:cora/features/collaboration/data/api_collaboration_repository.dart';
 import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/collaboration/domain/collaboration_repository.dart';
@@ -57,6 +58,8 @@ Map<String, Object?> _json({String stage = 'COUNTING'}) => {
   'submitDueAt': '2026-11-23T03:00:00.000Z',
   'submittedUrl': 'https://www.instagram.com/reel/abc',
   'title': null,
+  'trackingLinkFound': null,
+  'trackingUrl': null,
   'terms': {
     'format': 'REELS',
     'pieces': 1,
@@ -67,6 +70,7 @@ Map<String, Object?> _json({String stage = 'COUNTING'}) => {
     'viewRatePerThousand': 10000,
     'perViewCap': 100000,
     'usageRights': 'STORE_REPOST_3M',
+    'countUnit': 'VIEW',
     'maxCashBurden': 100000,
     'settlementMethod': 'PER_VIEW',
     'deliveryDueDate': null,
@@ -119,6 +123,31 @@ void main() {
 
     expect((await _repo(on).fetch('col-1')).reservationRequired, isTrue);
     expect((await _repo(none).fetch('col-1')).reservationRequired, isFalse);
+  });
+
+  test('fetch reads the tracking link and the link check of a blog', () async {
+    final json = _json();
+    final terms = json['terms'] as Map<String, Object?>;
+    terms['format'] = 'BLOG';
+    terms['countUnit'] = 'CLICK';
+    terms['viewRatePerThousand'] = 200;
+    json['trackingUrl'] = 'https://api.cora.test/t/AbC123xyz';
+    json['trackingLinkFound'] = false;
+
+    final c = await _repo(FakeHttpClient()..body = jsonEncode(json)).fetch('c');
+
+    expect(c.trackingUrl, 'https://api.cora.test/t/AbC123xyz');
+    expect(c.trackingLinkFound, isFalse);
+    expect(c.countUnit, CountUnit.click);
+    expect(c.terms!.reward.viewPay!.ratePerThousand, 200);
+
+    // 조회수 협업은 링크도 없고 단위도 조회수다.
+    final plain = await _repo(
+      FakeHttpClient()..body = jsonEncode(_json()),
+    ).fetch('c');
+    expect(plain.trackingUrl, isNull);
+    expect(plain.trackingLinkFound, isNull);
+    expect(plain.countUnit, CountUnit.view);
   });
 
   test('fetch reads the agreed delivery date from the terms', () async {

@@ -37,6 +37,7 @@ String _detail({
     'format': 'REELS',
     'pieces': 1,
     'fixedCash': 0,
+    'countUnit': 'VIEW',
     'maxCashBurden': 60000,
     'settlementMethod': 'PER_VIEW',
     'usageRights': 'STORE_REPOST_3M',

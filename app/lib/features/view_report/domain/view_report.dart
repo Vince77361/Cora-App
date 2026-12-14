@@ -1,3 +1,5 @@
+import '../../../core/count_unit.dart';
+
 /// 조회 자료 확인(F4)의 단계. 서버의 `ViewReportStatus`와 같다.
 enum ViewReportStatus {
   /// 집계 중. 계산이 아직 없다.
@@ -28,7 +30,7 @@ class ViewReportCalc {
     required this.payout,
   });
 
-  /// 1,000회당 단가(원).
+  /// 단가(원). 조회수면 1,000회당, 클릭이면 1클릭당이다(서버가 필드 이름을 그대로 두었다).
   final int ratePerThousand;
 
   /// 조회수 수당 상한(원).
@@ -61,6 +63,8 @@ class ViewReport {
     required this.periodStart,
     required this.periodEnd,
     required this.source,
+    this.countUnit = CountUnit.view,
+    this.viewsPurged = false,
     this.views,
     this.calc,
     this.confirmDueAt,
@@ -71,6 +75,12 @@ class ViewReport {
   });
 
   final ViewReportStatus status;
+
+  /// 세는 단위. 블로그 클릭 수당이면 [CountUnit.click]이고 [views]와 계산이 이 단위다.
+  final CountUnit countUnit;
+
+  /// 유튜브 정책에 따라 정산 확정 30일 뒤 숫자를 지웠다. 그때 [views]는 null이고 계산 상자의 금액은 그대로다.
+  final bool viewsPurged;
 
   /// 집계 중에는 그날까지 읽은 값(없으면 null), 계산이 나온 뒤에는 정산에 쓰는 값.
   final int? views;

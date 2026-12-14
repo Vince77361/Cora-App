@@ -115,6 +115,9 @@ String parameterToString(dynamic value) {
   if (value is ConversationStatus) {
     return ConversationStatusTypeTransformer().encode(value).toString();
   }
+  if (value is CountUnit) {
+    return CountUnitTypeTransformer().encode(value).toString();
+  }
   if (value is DecisionTargetKind) {
     return DecisionTargetKindTypeTransformer().encode(value).toString();
   }

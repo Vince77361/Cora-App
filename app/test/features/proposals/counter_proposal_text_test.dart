@@ -1,3 +1,4 @@
+import 'package:cora/core/count_unit.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/proposals/presentation/counter_proposal_text.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,6 +43,7 @@ void main() {
           voucher: Voucher(name: '식사권', value: 40000),
           fixedCash: 30000,
         ),
+        CountUnit.view,
       ),
       '식사권 + 3만 원',
     );
@@ -52,11 +54,25 @@ void main() {
           fixedCash: 30000,
           viewPay: ViewPay(ratePerThousand: 2000, cap: 60000),
         ),
+        CountUnit.view,
       ),
       '식사권 + 3만 원 + 조회수 수당',
     );
-    expect(hopeRewardSummary(const Reward(fixedCash: 15000)), '15,000원');
-    expect(hopeRewardSummary(const Reward()), '없음');
+    expect(
+      hopeRewardSummary(
+        const Reward(
+          voucher: Voucher(name: '식사권', value: 40000),
+          viewPay: ViewPay(ratePerThousand: 200, cap: 60000),
+        ),
+        CountUnit.click,
+      ),
+      '식사권 + 클릭 수당',
+    );
+    expect(
+      hopeRewardSummary(const Reward(fixedCash: 15000), CountUnit.view),
+      '15,000원',
+    );
+    expect(hopeRewardSummary(const Reward(), CountUnit.view), '없음');
   });
 
   test('writes the store condition line with the extra burden', () {

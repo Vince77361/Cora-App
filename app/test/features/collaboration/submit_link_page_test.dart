@@ -134,4 +134,28 @@ void main() {
     expect(find.text('제출하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
   });
+
+  testWidgets('toasts the server message when a blog post is not found', (
+    tester,
+  ) async {
+    const message =
+        '블로그 글을 찾지 못했어요. 전체 공개로 올렸는지 확인하고, 방금 올렸다면 몇 분 뒤 다시 제출해 주세요.';
+    final repo = await _openSubmit(
+      tester,
+      fail: const CollaborationFailure(conflict: true, message: message),
+    );
+
+    await tester.enterText(
+      find.byType(TextField),
+      'https://blog.naver.com/min_daily/223000000001',
+    );
+    await tester.pump();
+    await tester.tap(find.text('제출하기'));
+    await tester.pumpAndSettle();
+
+    // 앱은 서버 문구를 그대로 보이고, 제출은 되지 않은 채 제출 화면에 머문다.
+    expect(repo.submitted, isEmpty);
+    expect(find.text(message), findsOneWidget);
+    expect(topPath(tester), AppRoutes.creatorCollaborationSubmit(_id));
+  });
 }

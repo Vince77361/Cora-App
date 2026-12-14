@@ -1,3 +1,5 @@
+import '../../../core/count_unit.dart';
+
 /// 오퍼(그리고 가게의 모집 조건)에 담기는 콘텐츠 형식. 서버의 `ContentFormat`과 같은 네 가지다.
 enum ContentFormat { shorts, reels, cardNews, blog }
 
@@ -31,7 +33,10 @@ class Voucher {
   int get hashCode => Object.hash(name, value, people);
 }
 
-/// 조회수 수당. 단가는 1,000회당 원이고, 상한은 크리에이터 한 명에게 줄 수 있는 최대(원)다.
+/// 조회수·클릭 수당. 단가는 조회수면 1,000회당 원, 클릭이면 1클릭당 원이다(어느 쪽인지는 조건의
+/// [OfferTerms.countUnit]이 정한다). 상한은 크리에이터 한 명에게 줄 수 있는 최대(원)다.
+///
+/// 서버가 필드 이름을 그대로 두어서(`viewRatePerThousand`) 이름은 `ratePerThousand`지만 클릭이면 1회당 원이다.
 class ViewPay {
   const ViewPay({required this.ratePerThousand, required this.cap});
 
@@ -124,6 +129,11 @@ Reward applyPreset(Reward base, RewardPreset preset) => switch (preset) {
 /// 같다. 미리보기용이고 결제할 금액은 서버 견적이 정한다.
 int feeAmount(int maxCashBurden, int feeRate) => maxCashBurden * feeRate ~/ 100;
 
+/// [format]의 수당을 세는 단위. 블로그 글은 조회수를 셀 수 없어 추적 링크 클릭으로 세고, 나머지는 조회수다.
+/// 서버의 `countUnit`도 형식이 정한다.
+CountUnit countUnitOf(ContentFormat format) =>
+    format == ContentFormat.blog ? CountUnit.click : CountUnit.view;
+
 /// 확정됐거나 고르는 중인 조건. 보낼 때도 이것을 쓴다.
 class OfferTerms {
   const OfferTerms({
@@ -146,8 +156,8 @@ class OfferTerms {
   /// 다르게 읽으므로(비움 = 14일, 안 보냄 = 앞 판본 값), 보내는 쪽은 늘 이 값을 그대로 싣는다.
   final DateTime? deliveryDueDate;
 
-  /// 블로그 글은 조회수를 셀 수 없어 조회수 수당을 쓸 수 없다(공통 모델).
-  bool get viewPayAllowed => format != ContentFormat.blog;
+  /// 수당을 세는 단위. 서버의 `countUnit`도 형식이 정하므로 따로 들지 않고 형식에서 읽는다(둘이 어긋날 수 없게).
+  CountUnit get countUnit => countUnitOf(format);
 
   OfferTerms copyWith({
     ContentFormat? format,

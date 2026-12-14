@@ -1,3 +1,4 @@
+import '../../../core/count_unit.dart';
 import '../../../core/text/count_and_date_labels.dart';
 import '../../offer_terms/domain/offer_terms.dart';
 import '../../offer_terms/presentation/offer_terms_text.dart';
@@ -23,12 +24,12 @@ String bidBadge(DateTime respondDueAt, DateTime now) =>
     '빠른 입찰 · ${dueDaysLabel(respondDueAt, now)} 안에 답해 주세요';
 
 /// 카드 제목 아래 보상 한 줄. 있는 요소를 ` + `로 잇는다: `식사권 2인 + 조회수 수당`,
-/// `식사권 2인 + 고정 현금 30,000원 + 조회수 수당`. 요소가 하나도 없으면 `없음`.
-String offerRewardHeadline(Reward reward) {
+/// `식사권 2인 + 고정 현금 30,000원 + 조회수 수당`(블로그는 `클릭 수당`). 요소가 하나도 없으면 `없음`.
+String offerRewardHeadline(Reward reward, CountUnit unit) {
   final parts = [
     if (reward.voucher != null) benefitShort(reward.voucher!),
     if (reward.fixedCash > 0) '고정 현금 ${wonExact(reward.fixedCash)}',
-    if (reward.viewPay != null) '조회수 수당',
+    if (reward.viewPay != null) viewPayName(unit),
   ];
   return parts.isEmpty ? '없음' : parts.join(' + ');
 }
@@ -42,7 +43,7 @@ String offerDeliveryLine(DateTime date) => '납품일 ${deliveryDateLabel(date)}
 String offerDescription(OfferTerms terms, String? storeIntro) {
   final reward = terms.reward;
   final summary = reward.viewPay != null
-      ? viewPayLineComma(reward.viewPay!)
+      ? viewPayLineComma(reward.viewPay!, terms.countUnit)
       : (reward.voucher == null ? null : benefitLine(reward.voucher!));
   final intro = (storeIntro ?? '').trim();
   if (summary == null) return intro;

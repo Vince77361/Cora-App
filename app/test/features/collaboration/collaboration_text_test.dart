@@ -1,3 +1,4 @@
+import 'package:cora/core/count_unit.dart';
 import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/collaboration/presentation/collaboration_text.dart';
 import 'package:cora/core/browser/mail_launcher.dart';
@@ -11,11 +12,12 @@ void main() {
   test('describes each step for a funded collaboration', () {
     final c = collaboration();
 
-    expect(stepTitle(StepKey.accepted), '오퍼 수락');
-    expect(stepTitle(StepKey.paid), '가게 결제 완료');
-    expect(stepTitle(StepKey.visit), '방문하고 촬영하기');
-    expect(stepTitle(StepKey.submit), '콘텐츠 올리고 링크 제출');
-    expect(stepTitle(StepKey.settle), '7일간 조회수 집계 후 지급');
+    expect(stepTitle(StepKey.accepted, CountUnit.view), '오퍼 수락');
+    expect(stepTitle(StepKey.paid, CountUnit.view), '가게 결제 완료');
+    expect(stepTitle(StepKey.visit, CountUnit.view), '방문하고 촬영하기');
+    expect(stepTitle(StepKey.submit, CountUnit.view), '콘텐츠 올리고 링크 제출');
+    expect(stepTitle(StepKey.settle, CountUnit.view), '7일간 조회수 집계 후 지급');
+    expect(stepTitle(StepKey.settle, CountUnit.click), '7일간 클릭 수 집계 후 지급');
 
     expect(stepSubtitle(c, StepKey.accepted), '11월 10일');
     expect(stepSubtitle(c, StepKey.paid), 'Cora가 금액을 보관해요');
@@ -365,5 +367,23 @@ void main() {
 
       expect(activeRowSubtitle(c, now), '방문하고 촬영해 주세요 · 11월 23일까지');
     });
+  });
+
+  test('writes the count of a blog click pay as clicks in the active row', () {
+    final c = collaboration(
+      terms: const OfferTerms(
+        format: ContentFormat.blog,
+        reward: Reward(viewPay: ViewPay(ratePerThousand: 200, cap: 60000)),
+      ),
+      stage: CollaborationStage.counting,
+      now: StepKey.settle,
+      currentViews: 1234,
+      countingEndsAt: DateTime.utc(2026, 11, 18, 12),
+    );
+    expect(c.countUnit, CountUnit.click);
+    expect(
+      activeRowSubtitle(c, DateTime.utc(2026, 11, 11, 12)),
+      '집계 중 · 7일 남음 · 1,234회 클릭',
+    );
   });
 }

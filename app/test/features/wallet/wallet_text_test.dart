@@ -1,3 +1,4 @@
+import 'package:cora/core/count_unit.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/wallet/domain/wallet.dart';
 import 'package:cora/features/wallet/presentation/wallet_text.dart';
@@ -13,6 +14,8 @@ WalletEntry _entry(
   bool? voucherUsed,
   bool published = false,
   DateTime? at,
+  CountUnit countUnit = CountUnit.view,
+  bool viewsPurged = false,
 }) => WalletEntry(
   collaborationId: 'c',
   counterpartName: name,
@@ -22,6 +25,8 @@ WalletEntry _entry(
   at: at ?? DateTime.utc(2026, 11, 11),
   amount: amount,
   views: views,
+  countUnit: countUnit,
+  viewsPurged: viewsPurged,
   voucherName: voucherName,
   voucherUsed: voucherUsed,
   published: published,
@@ -74,6 +79,34 @@ void main() {
     expect(
       entrySubtitle(_entry(WalletEntryKind.voucher, voucherName: '2인 식사권')),
       '2인 식사권',
+    );
+  });
+
+  test('writes click entries and erased numbers in the subtitle', () {
+    expect(
+      entrySubtitle(
+        _entry(
+          WalletEntryKind.payoutScheduled,
+          views: 24,
+          countUnit: CountUnit.click,
+        ),
+      ),
+      '클릭 24회분',
+    );
+    // 정산 확정 30일 뒤에 숫자를 지웠다. 금액은 그대로다.
+    expect(
+      entrySubtitle(
+        _entry(
+          WalletEntryKind.payoutDone,
+          at: DateTime.utc(2026, 11, 2, 1),
+          viewsPurged: true,
+        ),
+      ),
+      '11월 2일 지급 · 보관 기간이 지나 숫자를 지웠어요',
+    );
+    expect(
+      entrySubtitle(_entry(WalletEntryKind.payoutScheduled, viewsPurged: true)),
+      '보관 기간이 지나 숫자를 지웠어요',
     );
   });
 

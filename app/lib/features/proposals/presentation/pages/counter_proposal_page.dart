@@ -337,7 +337,7 @@ class _BodyState extends ConsumerState<_Body> {
                         Expanded(
                           child: _ValueTile(
                             label: '희망 보상',
-                            value: hopeRewardSummary(reward),
+                            value: hopeRewardSummary(reward, terms.countUnit),
                             onTap: () =>
                                 showHopeRewardSheet(context, widget.target),
                           ),

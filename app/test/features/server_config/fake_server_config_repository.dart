@@ -8,6 +8,8 @@ import 'package:cora/features/server_config/domain/server_config_repository.dart
 const sampleServerConfig = ServerConfig(
   reward: RewardLimits(
     viewRate: StepRange(min: 1000, max: 5000, step: 500, defaultValue: 2000),
+    // 서버 `REWARD_POLICY.clickRate`와 같다(블로그 글의 클릭 단가, 원/클릭).
+    clickRate: StepRange(min: 50, max: 1000, step: 50, defaultValue: 200),
     perViewCap: StepRange(
       min: 10000,
       max: 300000,

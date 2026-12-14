@@ -1,3 +1,4 @@
+import '../../../core/count_unit.dart';
 import '../../../core/text/count_and_date_labels.dart';
 import '../../offer_terms/domain/offer_terms.dart';
 import '../../offer_terms/presentation/offer_terms_text.dart';
@@ -51,17 +52,17 @@ String pickDescription({
 }
 
 /// 모집 상자의 큰 글자. 보상 요소를 ` + `로 잇는다(`식사권 2인 + 조회수 수당`). 요소가 하나도 없으면 null이다.
-String? recruitHeadline(Reward reward) {
+String? recruitHeadline(Reward reward, CountUnit unit) {
   final parts = [
     if (reward.voucher != null) benefitShort(reward.voucher!),
     if (reward.fixedCash > 0) '고정 현금 ${wonExact(reward.fixedCash)}',
-    if (reward.viewPay != null) '조회수 수당',
+    if (reward.viewPay != null) viewPayName(unit),
   ];
   return parts.isEmpty ? null : parts.join(' + ');
 }
 
 /// 모집 상자의 작은 글자. 조회수 수당이 있을 때만 단가와 상한이다(`1,000회당 2,000원, 최대 60,000원`).
-String? recruitDetail(Reward reward) {
+String? recruitDetail(Reward reward, CountUnit unit) {
   final viewPay = reward.viewPay;
-  return viewPay == null ? null : viewPayLineComma(viewPay);
+  return viewPay == null ? null : viewPayLineComma(viewPay, unit);
 }

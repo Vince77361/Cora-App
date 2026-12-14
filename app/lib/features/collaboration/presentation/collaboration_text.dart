@@ -1,3 +1,4 @@
+import '../../../core/count_unit.dart';
 import '../../../core/text/count_and_date_labels.dart';
 import '../../../core/time/kst.dart';
 import '../../offer_terms/domain/offer_terms.dart';
@@ -7,12 +8,16 @@ import '../domain/collaboration_repository.dart';
 
 // A7과 진행 중 탭이 같은 문구를 쓰도록 모은 순수 함수들. 날짜는 한국 시간(KST)으로 센다.
 
-String stepTitle(StepKey key) => switch (key) {
+/// 진행 단계의 제목. 마지막 단계는 세는 단위를 따른다(`7일간 조회수 집계 후 지급` / `7일간 클릭 수 집계 후 지급`).
+String stepTitle(StepKey key, CountUnit unit) => switch (key) {
   StepKey.accepted => '오퍼 수락',
   StepKey.paid => '가게 결제 완료',
   StepKey.visit => '방문하고 촬영하기',
   StepKey.submit => '콘텐츠 올리고 링크 제출',
-  StepKey.settle => '7일간 조회수 집계 후 지급',
+  StepKey.settle => switch (unit) {
+    CountUnit.view => '7일간 조회수 집계 후 지급',
+    CountUnit.click => '7일간 클릭 수 집계 후 지급',
+  },
 };
 
 /// 단계 아래 작은 글씨. 없으면 null이라 줄을 그리지 않는다.
@@ -119,7 +124,10 @@ String inquirySubject(String collaborationId) {
 String activeRowSubtitle(Collaboration c, DateTime now) {
   final stage = _activeRowStage(c, now);
   final views = c.currentViews;
-  return views == null ? stage : '$stage · 조회수 ${withCommas(views)}회';
+  if (views == null) return stage;
+  return c.countUnit == CountUnit.click
+      ? '$stage · ${countLabel(views, CountUnit.click)}'
+      : '$stage · 조회수 ${withCommas(views)}회';
 }
 
 String _activeRowStage(Collaboration c, DateTime now) {

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/navigation/app_routes.dart';
+import '../../../../core/text/count_and_date_labels.dart' show viewsPurgedLabel;
 import '../../../../core/text/josa.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
@@ -303,7 +304,7 @@ class _Hero extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(
-                        viewsLabel(views),
+                        viewsLabel(views, result.countUnit),
                         // 캔버스는 줄 높이를 주지 않아(`normal`) 글자 크기의 1.448배다.
                         style: CoraTextStyles.display.copyWith(
                           fontSize: 30,
@@ -311,6 +312,15 @@ class _Hero extends StatelessWidget {
                           height: 1.448,
                           color: c.onPhoto,
                         ),
+                      ),
+                    )
+                  // 정책으로 숫자를 지웠다. 금액은 그대로라 아래 칸은 그대로 보인다.
+                  else if (result.viewsPurged)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        viewsPurgedLabel,
+                        style: CoraTextStyles.label.copyWith(color: c.onPhoto),
                       ),
                     ),
                 ],

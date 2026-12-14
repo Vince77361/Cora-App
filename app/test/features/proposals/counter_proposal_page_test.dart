@@ -209,11 +209,11 @@ void main() {
     }
     expect(find.text('한 그릇 일기'), findsNothing);
 
-    // 블로그 글은 조회수를 셀 수 없어 조회수 수당이 빠진다.
+    // 블로그 글은 조회수 대신 클릭으로 세므로 같은 조합이 `클릭 수당`으로 보인다.
     expect(find.text('식사권 + 조회수 수당'), findsOneWidget);
     await tester.tap(find.text('블로그 글'));
     await tester.pumpAndSettle();
-    expect(find.text('식사권'), findsOneWidget);
+    expect(find.text('식사권 + 클릭 수당'), findsOneWidget);
     expect(find.text('식사권 + 조회수 수당'), findsNothing);
   });
 

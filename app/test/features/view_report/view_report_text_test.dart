@@ -1,3 +1,4 @@
+import 'package:cora/core/count_unit.dart';
 import 'package:cora/features/view_report/domain/view_report.dart';
 import 'package:cora/features/view_report/presentation/view_report_text.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,7 +22,10 @@ void main() {
     expect(sourceLabel(ViewReportSource.connectedAccount), '연결 계정');
     expect(sourceLabel(ViewReportSource.capturePending), '캡처 제출 · 확인 중');
     expect(sourceLabel(ViewReportSource.captureConfirmed), '캡처 제출 · 확인됨');
-    expect(viewPayFormula(calc, 12500), '12,500회 × 1,000회당 2,000원 = 25,000원');
+    expect(
+      viewPayFormula(calc, 12500, CountUnit.view),
+      '12,500회 × 1,000회당 2,000원 = 25,000원',
+    );
     expect(capLine(calc), '60,000원 · 상한 안');
     expect(
       capLine(
@@ -60,5 +64,23 @@ void main() {
       postLinkLabel('https://www.instagram.com/reel/abc/?views=12500#top'),
       'instagram.com/reel/abc',
     );
+  });
+
+  test('writes the formula and counts of a click report in clicks', () {
+    const calc = ViewReportCalc(
+      ratePerThousand: 200,
+      cap: 60000,
+      capApplied: false,
+      fixedCash: 0,
+      viewPay: 246800,
+      refund: 0,
+      payout: 246800,
+    );
+    expect(
+      viewPayFormula(calc, 1234, CountUnit.click),
+      '1,234회 클릭 × 클릭 1회당 200원 = 246,800원',
+    );
+    expect(viewsLabel(1234, CountUnit.click), '1,234회 클릭');
+    expect(viewsLabel(12500, CountUnit.view), '12,500회');
   });
 }

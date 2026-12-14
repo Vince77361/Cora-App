@@ -154,6 +154,7 @@ void main() {
 
   test('reads the kind and answer due of a received offer', () async {
     api.OfferTermsModel terms() => api.OfferTermsModel(
+      countUnit: api.CountUnit.VIEW,
       fixedCash: 0,
       format: api.ContentFormat.REELS,
       maxCashBurden: 50000,

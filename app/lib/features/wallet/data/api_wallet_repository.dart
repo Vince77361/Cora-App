@@ -1,5 +1,7 @@
 import 'package:cora_api/api.dart' as api;
 
+import '../../offer_terms/data/offer_terms_from_wire.dart'
+    show countUnitFromWire;
 import '../../offer_terms/domain/offer_terms.dart';
 import '../domain/wallet.dart';
 import '../domain/wallet_repository.dart';
@@ -70,6 +72,8 @@ class ApiWalletRepository implements WalletRepository {
     },
     at: e.at,
     amount: e.amount,
+    countUnit: countUnitFromWire(e.countUnit),
+    viewsPurged: e.viewsPurged,
     views: e.views,
     voucherName: e.voucherName,
     voucherUsed: e.voucherUsed,

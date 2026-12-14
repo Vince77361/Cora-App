@@ -39,6 +39,8 @@ class CollaborationModel {
     required this.submitDueAt,
     required this.submittedUrl,
     required this.terms,
+    required this.trackingLinkFound,
+    required this.trackingUrl,
     required this.viewReportStatus,
   });
 
@@ -115,6 +117,12 @@ class CollaborationModel {
   /// 수락할 때의 조건(사본).
   CollaborationTermsModel? terms;
 
+  /// 제출한 블로그 글에서 추적 링크를 찾았는가. 사장님에게만 값이 있다(크리에이터에게는 늘 null). 블로그가 아니거나 아직 확인하지 못했으면 null.
+  bool? trackingLinkFound;
+
+  /// 블로그 글에 넣을 추적 링크 주소. 클릭 수당이 있는 블로그 협업의 크리에이터에게만 값이 있고(사장님에게는 늘 null), 링크가 아직 없거나 서버의 공개 주소가 없으면 null.
+  String? trackingUrl;
+
   /// 조회 자료 확인 단계. NONE: 조회수 수당이 없거나 링크 제출 전, COUNTING: 집계 중, UNCONFIRMED: 계산이 나와 확인을 기다림, CONFIRMED: 확인됨, DISPUTED: 이의 중.
   CollaborationViewReportStatus viewReportStatus;
 
@@ -148,6 +156,8 @@ class CollaborationModel {
           other.submitDueAt == submitDueAt &&
           other.submittedUrl == submittedUrl &&
           other.terms == terms &&
+          other.trackingLinkFound == trackingLinkFound &&
+          other.trackingUrl == trackingUrl &&
           other.viewReportStatus == viewReportStatus;
 
   @override
@@ -179,11 +189,13 @@ class CollaborationModel {
       (submitDueAt == null ? 0 : submitDueAt!.hashCode) +
       (submittedUrl == null ? 0 : submittedUrl!.hashCode) +
       (terms == null ? 0 : terms!.hashCode) +
+      (trackingLinkFound == null ? 0 : trackingLinkFound!.hashCode) +
+      (trackingUrl == null ? 0 : trackingUrl!.hashCode) +
       (viewReportStatus.hashCode);
 
   @override
   String toString() =>
-      'CollaborationModel[canCancel=$canCancel, canRequestCancel=$canRequestCancel, canWriteRetrospective=$canWriteRetrospective, cancelRequest=$cancelRequest, contractStatus=$contractStatus, conversationId=$conversationId, counterpart=$counterpart, countingEndsAt=$countingEndsAt, currentViews=$currentViews, delivery=$delivery, earnedSoFar=$earnedSoFar, escrowAmount=$escrowAmount, expectedRefund=$expectedRefund, hasMyRetrospective=$hasMyRetrospective, id=$id, kind=$kind, payoutScheduledFor=$payoutScheduledFor, payoutStatus=$payoutStatus, role=$role, settlement=$settlement, stage=$stage, steps=$steps, store=$store, submitDueAt=$submitDueAt, submittedUrl=$submittedUrl, terms=$terms, viewReportStatus=$viewReportStatus]';
+      'CollaborationModel[canCancel=$canCancel, canRequestCancel=$canRequestCancel, canWriteRetrospective=$canWriteRetrospective, cancelRequest=$cancelRequest, contractStatus=$contractStatus, conversationId=$conversationId, counterpart=$counterpart, countingEndsAt=$countingEndsAt, currentViews=$currentViews, delivery=$delivery, earnedSoFar=$earnedSoFar, escrowAmount=$escrowAmount, expectedRefund=$expectedRefund, hasMyRetrospective=$hasMyRetrospective, id=$id, kind=$kind, payoutScheduledFor=$payoutScheduledFor, payoutStatus=$payoutStatus, role=$role, settlement=$settlement, stage=$stage, steps=$steps, store=$store, submitDueAt=$submitDueAt, submittedUrl=$submittedUrl, terms=$terms, trackingLinkFound=$trackingLinkFound, trackingUrl=$trackingUrl, viewReportStatus=$viewReportStatus]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -265,6 +277,16 @@ class CollaborationModel {
       json[r'terms'] = this.terms;
     } else {
       json[r'terms'] = null;
+    }
+    if (this.trackingLinkFound != null) {
+      json[r'trackingLinkFound'] = this.trackingLinkFound;
+    } else {
+      json[r'trackingLinkFound'] = null;
+    }
+    if (this.trackingUrl != null) {
+      json[r'trackingUrl'] = this.trackingUrl;
+    } else {
+      json[r'trackingUrl'] = null;
     }
     json[r'viewReportStatus'] = this.viewReportStatus;
     return json;
@@ -359,6 +381,10 @@ class CollaborationModel {
             'Required key "CollaborationModel[submittedUrl]" is missing from JSON.');
         assert(json.containsKey(r'terms'),
             'Required key "CollaborationModel[terms]" is missing from JSON.');
+        assert(json.containsKey(r'trackingLinkFound'),
+            'Required key "CollaborationModel[trackingLinkFound]" is missing from JSON.');
+        assert(json.containsKey(r'trackingUrl'),
+            'Required key "CollaborationModel[trackingUrl]" is missing from JSON.');
         assert(json.containsKey(r'viewReportStatus'),
             'Required key "CollaborationModel[viewReportStatus]" is missing from JSON.');
         assert(json[r'viewReportStatus'] != null,
@@ -395,6 +421,8 @@ class CollaborationModel {
         submitDueAt: mapDateTime(json, r'submitDueAt', r''),
         submittedUrl: mapValueOfType<String>(json, r'submittedUrl'),
         terms: CollaborationTermsModel.fromJson(json[r'terms']),
+        trackingLinkFound: mapValueOfType<bool>(json, r'trackingLinkFound'),
+        trackingUrl: mapValueOfType<String>(json, r'trackingUrl'),
         viewReportStatus:
             CollaborationViewReportStatus.fromJson(json[r'viewReportStatus'])!,
       );
@@ -479,6 +507,8 @@ class CollaborationModel {
     'submitDueAt',
     'submittedUrl',
     'terms',
+    'trackingLinkFound',
+    'trackingUrl',
     'viewReportStatus',
   };
 }

@@ -46,6 +46,12 @@ void main() {
       // TODO
     });
 
+    // 수당을 세는 단위. VIEW: 조회수, CLICK: 블로그 추적 링크 클릭. views와 calc의 횟수·단가가 이 단위다.
+    // CountUnit countUnit
+    test('to test the property `countUnit`', () async {
+      // TODO
+    });
+
     // 올라온 캡처 자료. 없으면 null.
     // ViewReportEvidenceModel evidence
     test('to test the property `evidence`', () async {
@@ -91,6 +97,12 @@ void main() {
     // 조회수. 집계 중에는 그날까지 읽은 값(없으면 null), 계산이 나온 뒤에는 정산에 쓰는 값.
     // int views
     test('to test the property `views`', () async {
+      // TODO
+    });
+
+    // 유튜브 정책에 따라 정산 확정 30일 뒤 숫자를 지웠으면 true(그때 views는 null). 계산 상자의 금액은 그대로다.
+    // bool viewsPurged
+    test('to test the property `viewsPurged`', () async {
       // TODO
     });
   });

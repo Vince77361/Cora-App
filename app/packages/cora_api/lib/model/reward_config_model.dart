@@ -13,6 +13,7 @@ part of cora_api;
 class RewardConfigModel {
   /// Returns a new [RewardConfigModel] instance.
   RewardConfigModel({
+    required this.clickRate,
     required this.countingDays,
     required this.fixedCash,
     required this.perViewCap,
@@ -20,6 +21,9 @@ class RewardConfigModel {
     required this.viewRate,
     required this.voucher,
   });
+
+  /// 블로그 글의 클릭 단가. 1클릭당 원.
+  RewardRangeModel clickRate;
 
   /// 게시 뒤 조회수를 재는 기간(일).
   int countingDays;
@@ -40,6 +44,7 @@ class RewardConfigModel {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is RewardConfigModel &&
+          other.clickRate == clickRate &&
           other.countingDays == countingDays &&
           other.fixedCash == fixedCash &&
           other.perViewCap == perViewCap &&
@@ -50,6 +55,7 @@ class RewardConfigModel {
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
+      (clickRate.hashCode) +
       (countingDays.hashCode) +
       (fixedCash.hashCode) +
       (perViewCap.hashCode) +
@@ -59,10 +65,11 @@ class RewardConfigModel {
 
   @override
   String toString() =>
-      'RewardConfigModel[countingDays=$countingDays, fixedCash=$fixedCash, perViewCap=$perViewCap, usageRightsDefault=$usageRightsDefault, viewRate=$viewRate, voucher=$voucher]';
+      'RewardConfigModel[clickRate=$clickRate, countingDays=$countingDays, fixedCash=$fixedCash, perViewCap=$perViewCap, usageRightsDefault=$usageRightsDefault, viewRate=$viewRate, voucher=$voucher]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
+    json[r'clickRate'] = this.clickRate;
     json[r'countingDays'] = this.countingDays;
     json[r'fixedCash'] = this.fixedCash;
     json[r'perViewCap'] = this.perViewCap;
@@ -83,6 +90,10 @@ class RewardConfigModel {
       // Note 1: the values aren't checked for validity beyond being non-null.
       // Note 2: this code is stripped in release mode!
       assert(() {
+        assert(json.containsKey(r'clickRate'),
+            'Required key "RewardConfigModel[clickRate]" is missing from JSON.');
+        assert(json[r'clickRate'] != null,
+            'Required key "RewardConfigModel[clickRate]" has a null value in JSON.');
         assert(json.containsKey(r'countingDays'),
             'Required key "RewardConfigModel[countingDays]" is missing from JSON.');
         assert(json[r'countingDays'] != null,
@@ -111,6 +122,7 @@ class RewardConfigModel {
       }());
 
       return RewardConfigModel(
+        clickRate: RewardRangeModel.fromJson(json[r'clickRate'])!,
         countingDays: mapValueOfType<int>(json, r'countingDays')!,
         fixedCash: FixedCashRangeModel.fromJson(json[r'fixedCash'])!,
         perViewCap: RewardRangeModel.fromJson(json[r'perViewCap'])!,
@@ -173,6 +185,7 @@ class RewardConfigModel {
 
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
+    'clickRate',
     'countingDays',
     'fixedCash',
     'perViewCap',

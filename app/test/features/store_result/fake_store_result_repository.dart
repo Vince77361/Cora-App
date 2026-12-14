@@ -1,3 +1,4 @@
+import 'package:cora/core/count_unit.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/store_result/domain/store_result.dart';
 import 'package:cora/features/store_result/domain/store_result_repository.dart';
@@ -15,13 +16,18 @@ StoreResult sampleResult({
   String postUrl = 'https://www.instagram.com/reel/abc',
   String? photoUrl,
   String name = '하루 한 컵',
+  ContentFormat format = ContentFormat.reels,
+  CountUnit countUnit = CountUnit.view,
+  bool viewsPurged = false,
 }) => StoreResult(
   creator: StoreResultCreator(
     userId: 'creator-1',
     name: name,
     photoUrl: photoUrl,
   ),
-  format: ContentFormat.reels,
+  format: format,
+  countUnit: countUnit,
+  viewsPurged: viewsPurged,
   // 한국 시간으로 11월 4일.
   postedAt: DateTime.utc(2026, 11, 4, 3),
   postUrl: postUrl,

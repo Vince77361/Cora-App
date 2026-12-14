@@ -242,8 +242,10 @@ class _Body extends ConsumerWidget {
                 : RecruitBox(
                     headline: terms == null
                         ? null
-                        : recruitHeadline(terms.reward),
-                    detail: terms == null ? null : recruitDetail(terms.reward),
+                        : recruitHeadline(terms.reward, terms.countUnit),
+                    detail: terms == null
+                        ? null
+                        : recruitDetail(terms.reward, terms.countUnit),
                     hasApplicants: applied,
                     newApplications: shownCount,
                     onFix: () => context.push(

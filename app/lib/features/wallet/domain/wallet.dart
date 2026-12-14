@@ -1,3 +1,4 @@
+import '../../../core/count_unit.dart';
 import '../../offer_terms/domain/offer_terms.dart';
 
 /// 정산 내역(E7) 한 줄의 종류. 서버의 `WalletEntryKind`와 일대일이다.
@@ -28,6 +29,8 @@ class WalletEntry {
     required this.kind,
     required this.at,
     this.amount,
+    this.countUnit = CountUnit.view,
+    this.viewsPurged = false,
     this.views,
     this.voucherName,
     this.voucherUsed,
@@ -50,7 +53,13 @@ class WalletEntry {
   /// 금액(원). 식사권 줄은 null.
   final int? amount;
 
-  /// 정산에 쓴 최종 조회수. 조회수당 지급 줄에서만 있다.
+  /// 수당을 센 단위. 블로그 클릭 수당이면 [CountUnit.click]이고 [views]가 클릭 수다.
+  final CountUnit countUnit;
+
+  /// 유튜브 정책에 따라 정산 확정 30일 뒤 숫자를 지웠다. 그때 [views]는 null이고 금액은 그대로다.
+  final bool viewsPurged;
+
+  /// 정산에 쓴 최종 횟수(조회수 또는 클릭 수). 수당 지급 줄에서만 있고, 지워진 숫자는 null이다.
   final int? views;
 
   final String? voucherName;

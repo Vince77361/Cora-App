@@ -1,3 +1,5 @@
+import '../count_unit.dart';
+
 /// 정수를 세 자리마다 쉼표로 끊는다(`1,234,567`). 음수는 앞에 `-`를 붙인다.
 String withCommas(int n) {
   final digits = n.abs().toString();
@@ -8,6 +10,15 @@ String withCommas(int n) {
   }
   return out.toString();
 }
+
+/// 센 횟수. 조회수는 `12,500회`, 클릭(블로그 추적 링크)은 `1,234회 클릭`.
+String countLabel(int count, CountUnit unit) => switch (unit) {
+  CountUnit.view => '${withCommas(count)}회',
+  CountUnit.click => '${withCommas(count)}회 클릭',
+};
+
+/// 유튜브 정책에 따라 정산 확정 30일 뒤 숫자를 지웠을 때, 숫자 자리에 쓰는 말. 금액은 그대로다.
+const viewsPurgedLabel = '보관 기간이 지나 숫자를 지웠어요';
 
 /// 시작 가능일 글. `11월 16일 이후`.
 String afterDateLabel(DateTime date) => '${date.month}월 ${date.day}일 이후';

@@ -13,6 +13,7 @@ part of cora_api;
 class OfferTermsModel {
   /// Returns a new [OfferTermsModel] instance.
   OfferTermsModel({
+    required this.countUnit,
     required this.fixedCash,
     required this.format,
     required this.maxCashBurden,
@@ -26,6 +27,9 @@ class OfferTermsModel {
     required this.voucherValue,
   });
 
+  /// 수당을 무엇으로 세는가. VIEW: 조회수(단가는 1,000회당 원), CLICK: 블로그 추적 링크 클릭(단가는 1클릭당 원). 형식이 정한다.
+  CountUnit countUnit;
+
   /// 고정 현금(원). 없으면 0.
   int fixedCash;
 
@@ -34,7 +38,7 @@ class OfferTermsModel {
   /// 최대 현금 부담. 고정 현금 + 조회수 수당 상한이다.
   int maxCashBurden;
 
-  /// 조회수 수당 상한(원). 수당이 없으면 null.
+  /// 수당(조회수 또는 클릭) 상한(원). countUnit과 상관없이 같은 뜻이다. 수당이 없으면 null.
   int? perViewCap;
 
   /// 콘텐츠 편 수. 오퍼는 지금 한 편이다.
@@ -44,7 +48,7 @@ class OfferTermsModel {
 
   UsageRights usageRights;
 
-  /// 조회수 수당 단가. 1,000회당 원이다. 수당이 없으면 null.
+  /// 수당 단가. countUnit이 VIEW면 1,000회당 원, CLICK이면 1클릭당 원이다. 수당이 없으면 null.
   int? viewRatePerThousand;
 
   String? voucherName;
@@ -57,6 +61,7 @@ class OfferTermsModel {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is OfferTermsModel &&
+          other.countUnit == countUnit &&
           other.fixedCash == fixedCash &&
           other.format == format &&
           other.maxCashBurden == maxCashBurden &&
@@ -72,6 +77,7 @@ class OfferTermsModel {
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
+      (countUnit.hashCode) +
       (fixedCash.hashCode) +
       (format.hashCode) +
       (maxCashBurden.hashCode) +
@@ -86,10 +92,11 @@ class OfferTermsModel {
 
   @override
   String toString() =>
-      'OfferTermsModel[fixedCash=$fixedCash, format=$format, maxCashBurden=$maxCashBurden, perViewCap=$perViewCap, pieces=$pieces, settlementMethod=$settlementMethod, usageRights=$usageRights, viewRatePerThousand=$viewRatePerThousand, voucherName=$voucherName, voucherPeople=$voucherPeople, voucherValue=$voucherValue]';
+      'OfferTermsModel[countUnit=$countUnit, fixedCash=$fixedCash, format=$format, maxCashBurden=$maxCashBurden, perViewCap=$perViewCap, pieces=$pieces, settlementMethod=$settlementMethod, usageRights=$usageRights, viewRatePerThousand=$viewRatePerThousand, voucherName=$voucherName, voucherPeople=$voucherPeople, voucherValue=$voucherValue]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
+    json[r'countUnit'] = this.countUnit;
     json[r'fixedCash'] = this.fixedCash;
     json[r'format'] = this.format;
     json[r'maxCashBurden'] = this.maxCashBurden;
@@ -135,6 +142,10 @@ class OfferTermsModel {
       // Note 1: the values aren't checked for validity beyond being non-null.
       // Note 2: this code is stripped in release mode!
       assert(() {
+        assert(json.containsKey(r'countUnit'),
+            'Required key "OfferTermsModel[countUnit]" is missing from JSON.');
+        assert(json[r'countUnit'] != null,
+            'Required key "OfferTermsModel[countUnit]" has a null value in JSON.');
         assert(json.containsKey(r'fixedCash'),
             'Required key "OfferTermsModel[fixedCash]" is missing from JSON.');
         assert(json[r'fixedCash'] != null,
@@ -173,6 +184,7 @@ class OfferTermsModel {
       }());
 
       return OfferTermsModel(
+        countUnit: CountUnit.fromJson(json[r'countUnit'])!,
         fixedCash: mapValueOfType<int>(json, r'fixedCash')!,
         format: ContentFormat.fromJson(json[r'format'])!,
         maxCashBurden: mapValueOfType<int>(json, r'maxCashBurden')!,
@@ -240,6 +252,7 @@ class OfferTermsModel {
 
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
+    'countUnit',
     'fixedCash',
     'format',
     'maxCashBurden',

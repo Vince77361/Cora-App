@@ -1,3 +1,4 @@
+import 'package:cora/core/count_unit.dart';
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/features/collaboration/domain/collaboration.dart';
@@ -576,39 +577,38 @@ void main() {
     expect(links.opened, [Uri.parse('https://www.instagram.com/p/DAbC123/')]);
   });
 
-  testWidgets(
-    'F4 toasts a link failure and then a later server message',
-    (tester) async {
-      final links = FakeLinkLauncher()..opens = false;
-      final reports = FakeViewReportRepository()
-        ..failAction = const ViewReportFailure(
-          conflict: true,
-          message: '이미 자동으로 확인됐어요.',
-        );
-      await pumpOwnerReport(tester, reports: reports, links: links);
-
-      await tester.tap(find.text('instagram.com/p/DAbC123'));
-      await tester.pumpAndSettle();
-      // 토스트로만 뜨고 단추 위 본문에는 남지 않는다.
-      expect(find.text('링크를 열지 못했어요.'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(ViewReportPage),
-          matching: find.text('링크를 열지 못했어요.'),
-        ),
-        findsNothing,
+  testWidgets('F4 toasts a link failure and then a later server message', (
+    tester,
+  ) async {
+    final links = FakeLinkLauncher()..opens = false;
+    final reports = FakeViewReportRepository()
+      ..failAction = const ViewReportFailure(
+        conflict: true,
+        message: '이미 자동으로 확인됐어요.',
       );
+    await pumpOwnerReport(tester, reports: reports, links: links);
 
-      // 토스트가 단추를 덮고 있으니 사라진 뒤에 다음 동작을 한다.
-      await tester.pump(const Duration(seconds: 4));
-      await tester.tap(find.text('자료 확인했어요'));
-      await tester.pumpAndSettle();
+    await tester.tap(find.text('instagram.com/p/DAbC123'));
+    await tester.pumpAndSettle();
+    // 토스트로만 뜨고 단추 위 본문에는 남지 않는다.
+    expect(find.text('링크를 열지 못했어요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ViewReportPage),
+        matching: find.text('링크를 열지 못했어요.'),
+      ),
+      findsNothing,
+    );
 
-      expect(find.text('이미 자동으로 확인됐어요.'), findsOneWidget);
-      expect(find.text('링크를 열지 못했어요.'), findsNothing);
-      await tester.pump(const Duration(seconds: 4));
-    },
-  );
+    // 토스트가 단추를 덮고 있으니 사라진 뒤에 다음 동작을 한다.
+    await tester.pump(const Duration(seconds: 4));
+    await tester.tap(find.text('자료 확인했어요'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('이미 자동으로 확인됐어요.'), findsOneWidget);
+    expect(find.text('링크를 열지 못했어요.'), findsNothing);
+    await tester.pump(const Duration(seconds: 4));
+  });
 
   testWidgets('F4 shows the capture and its source when the creator sent one', (
     tester,
@@ -774,5 +774,54 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('F4 writes a blog click report in clicks', (tester) async {
+    await pumpOwnerReport(
+      tester,
+      reports: FakeViewReportRepository(
+        report: sampleReport(
+          views: 250,
+          countUnit: CountUnit.click,
+          postUrl: 'https://blog.naver.com/min_daily/223000000001',
+          calc: const ViewReportCalc(
+            ratePerThousand: 200,
+            cap: 60000,
+            capApplied: false,
+            fixedCash: 0,
+            viewPay: 50000,
+            refund: 10000,
+            payout: 50000,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('250회 클릭'), findsOneWidget);
+    expect(find.text('클릭 수당'), findsOneWidget);
+    expect(find.text('조회수 수당'), findsNothing);
+    expect(find.text('250회 클릭 × 클릭 1회당 200원 = 50,000원'), findsOneWidget);
+  });
+
+  testWidgets('F4 says the numbers were erased after the keeping period', (
+    tester,
+  ) async {
+    await pumpOwnerReport(
+      tester,
+      reports: FakeViewReportRepository(
+        report: sampleReport(
+          status: ViewReportStatus.confirmed,
+          views: null,
+          viewsPurged: true,
+          canConfirm: false,
+          canDispute: false,
+        ),
+      ),
+    );
+
+    expect(find.text('보관 기간이 지나 숫자를 지웠어요'), findsOneWidget);
+    expect(find.text('-'), findsNothing);
+    // 금액은 그대로 보인다.
+    expect(find.text('25,000원'), findsWidgets);
   });
 }

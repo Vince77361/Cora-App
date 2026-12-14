@@ -65,6 +65,7 @@ doc/ConversationStatus.md
 doc/ConversationSummaryModel.md
 doc/ConversationsApi.md
 doc/CoraSideModel.md
+doc/CountUnit.md
 doc/CreateCreatorSeriesDto.md
 doc/CreateFeaturedPostReportDto.md
 doc/CreateFeaturedVideoUploadDto.md
@@ -406,6 +407,7 @@ lib/model/conversation_section.dart
 lib/model/conversation_status.dart
 lib/model/conversation_summary_model.dart
 lib/model/cora_side_model.dart
+lib/model/count_unit.dart
 lib/model/create_creator_series_dto.dart
 lib/model/create_featured_post_report_dto.dart
 lib/model/create_featured_video_upload_dto.dart
@@ -677,6 +679,7 @@ test/conversation_status_test.dart
 test/conversation_summary_model_test.dart
 test/conversations_api_test.dart
 test/cora_side_model_test.dart
+test/count_unit_test.dart
 test/create_creator_series_dto_test.dart
 test/create_featured_post_report_dto_test.dart
 test/create_featured_video_upload_dto_test.dart

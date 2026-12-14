@@ -5,6 +5,7 @@ import 'package:cora/features/collaboration/domain/collaboration_repository.dart
 import 'package:cora/features/collaboration/presentation/pages/collaboration_page.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:flutter/material.dart' hide StepState;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_clock.dart';
@@ -37,6 +38,27 @@ Collaboration _counting() => collaboration(
   currentViews: 4320,
   countingEndsAt: DateTime.utc(2026, 11, 18, 12),
 );
+
+const _blogClickTerms = OfferTerms(
+  format: ContentFormat.blog,
+  reward: Reward(
+    voucher: _voucher,
+    viewPay: ViewPay(ratePerThousand: 200, cap: 60000),
+  ),
+);
+const _trackingUrl = 'https://api.cora.test/t/AbC123xyz';
+
+Collaboration _blogCounting({String? trackingUrl = _trackingUrl}) =>
+    collaboration(
+      terms: _blogClickTerms,
+      stage: CollaborationStage.counting,
+      now: StepKey.settle,
+      submittedUrl: 'https://blog.naver.com/min_daily/223000000001',
+      earnedSoFar: 4800,
+      currentViews: 24,
+      countingEndsAt: DateTime.utc(2026, 11, 18, 12),
+      trackingUrl: trackingUrl,
+    );
 
 void main() {
   setUpAll(loadAppFonts);
@@ -621,6 +643,78 @@ void main() {
       expect(find.text('✓'), findsNWidgets(4));
       expect(find.text('5'), findsOneWidget);
       expect(find.text('6'), findsNothing);
+    });
+  });
+
+  group('tracking link card', () {
+    testWidgets('A7 shows the tracking link with a copy button for a blog', (
+      tester,
+    ) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await pumpCollaboration(tester, repo: _repo(_blogCounting()));
+
+      expect(find.text('추적 링크'), findsOneWidget);
+      expect(find.text(_trackingUrl), findsOneWidget);
+      expect(
+        find.text(
+          '블로그 글 본문에 이 링크를 넣어 주세요. 독자가 누르면 가게 지도로 가고, 누른 횟수만큼 수당이 쌓여요.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('복사'), findsOneWidget);
+
+      await tester.tap(find.text('복사'));
+      await tester.pump();
+
+      expect(copied, _trackingUrl);
+      expect(find.text('복사했어요'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('복사'), findsOneWidget);
+    });
+
+    testWidgets('A7 writes the blog count and step in clicks', (tester) async {
+      await pumpCollaboration(tester, repo: _repo(_blogCounting()));
+
+      expect(find.text('7일간 클릭 수 집계 후 지급'), findsOneWidget);
+      expect(find.text('7일간 조회수 집계 후 지급'), findsNothing);
+      expect(find.text('클릭 수'), findsOneWidget);
+      expect(find.text('24회 클릭'), findsOneWidget);
+      expect(find.text('조회수'), findsNothing);
+    });
+
+    testWidgets('A7 has no tracking card while the link is not issued', (
+      tester,
+    ) async {
+      await pumpCollaboration(
+        tester,
+        repo: _repo(_blogCounting(trackingUrl: null)),
+      );
+
+      expect(find.text('추적 링크'), findsNothing);
+      expect(find.text('복사'), findsNothing);
+    });
+
+    testWidgets('A7 has no tracking card for a view pay collaboration', (
+      tester,
+    ) async {
+      await pumpCollaboration(tester, repo: _repo(_counting()));
+
+      expect(find.text('추적 링크'), findsNothing);
     });
   });
 }

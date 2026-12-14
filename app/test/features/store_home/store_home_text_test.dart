@@ -1,3 +1,4 @@
+import 'package:cora/core/count_unit.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/store_home/domain/applicant.dart';
 import 'package:cora/features/store_home/presentation/store_home_text.dart';
@@ -83,19 +84,31 @@ void main() {
         voucher: Voucher(name: '식사권', value: 40000, people: 2),
         viewPay: ViewPay(ratePerThousand: 2000, cap: 60000),
       );
-      expect(recruitHeadline(reward), '식사권 2인 + 조회수 수당');
-      expect(recruitDetail(reward), '1,000회당 2,000원, 최대 60,000원');
+      expect(recruitHeadline(reward, CountUnit.view), '식사권 2인 + 조회수 수당');
+      expect(
+        recruitDetail(reward, CountUnit.view),
+        '1,000회당 2,000원, 최대 60,000원',
+      );
+      // 블로그 글이면 같은 보상이 클릭 수당이다.
+      expect(recruitHeadline(reward, CountUnit.click), '식사권 2인 + 클릭 수당');
+      expect(
+        recruitDetail(reward, CountUnit.click),
+        '클릭 1회당 2,000원, 최대 60,000원',
+      );
     });
 
     test(
       'has no detail without a view pay and no headline without a reward',
       () {
         expect(
-          recruitHeadline(const Reward(fixedCash: 30000)),
+          recruitHeadline(const Reward(fixedCash: 30000), CountUnit.view),
           '고정 현금 30,000원',
         );
-        expect(recruitDetail(const Reward(fixedCash: 30000)), isNull);
-        expect(recruitHeadline(const Reward()), isNull);
+        expect(
+          recruitDetail(const Reward(fixedCash: 30000), CountUnit.view),
+          isNull,
+        );
+        expect(recruitHeadline(const Reward(), CountUnit.view), isNull);
       },
     );
   });

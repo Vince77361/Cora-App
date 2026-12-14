@@ -16,6 +16,12 @@ void main() {
   // final instance = StoreResultModel();
 
   group('test StoreResultModel', () {
+    // 수당을 센 단위. VIEW: 조회수, CLICK: 블로그 추적 링크 클릭. views가 이 단위의 횟수다.
+    // CountUnit countUnit
+    test('to test the property `countUnit`', () async {
+      // TODO
+    });
+
     // StoreResultCreatorModel creator
     test('to test the property `creator`', () async {
       // TODO
@@ -74,9 +80,15 @@ void main() {
       // TODO
     });
 
-    // 정산에 쓴 최종 조회수. 조회수를 세지 않은 협업은 null.
+    // 정산에 쓴 최종 횟수(countUnit이 CLICK이면 클릭 수). 세지 않은 협업은 null.
     // int views
     test('to test the property `views`', () async {
+      // TODO
+    });
+
+    // 유튜브 정책에 따라 정산 확정 30일 뒤 숫자를 지웠으면 true. views가 null인 이유가 \"보관 기간이 지나 숫자를 지웠어요\"라는 뜻이다. 지급액·환급액은 그대로다.
+    // bool viewsPurged
+    test('to test the property `viewsPurged`', () async {
       // TODO
     });
   });

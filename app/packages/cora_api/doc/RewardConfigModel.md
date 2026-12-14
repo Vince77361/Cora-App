@@ -8,6 +8,7 @@ import 'package:cora_api/api.dart';
 ## Properties
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
+**clickRate** | [**RewardRangeModel**](RewardRangeModel.md) | 블로그 글의 클릭 단가. 1클릭당 원. | 
 **countingDays** | **int** | 게시 뒤 조회수를 재는 기간(일). | 
 **fixedCash** | [**FixedCashRangeModel**](FixedCashRangeModel.md) |  | 
 **perViewCap** | [**RewardRangeModel**](RewardRangeModel.md) | 조회수 수당 상한(원). | 

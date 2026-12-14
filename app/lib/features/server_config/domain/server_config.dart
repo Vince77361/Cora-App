@@ -1,3 +1,4 @@
+import '../../../core/count_unit.dart';
 import '../../offer_terms/domain/offer_terms.dart';
 
 /// 고를 수 있는 값의 범위(최소, 최대, 눈금, 기본). 서버의 `REWARD_POLICY`를 `GET /config`로 받은 것이다.
@@ -61,6 +62,7 @@ class VoucherDefaults {
 class RewardLimits {
   const RewardLimits({
     required this.viewRate,
+    required this.clickRate,
     required this.perViewCap,
     required this.fixedCash,
     required this.voucher,
@@ -71,7 +73,10 @@ class RewardLimits {
   /// 조회수 수당 단가(1,000회당 원).
   final StepRange viewRate;
 
-  /// 조회수 수당 상한(원).
+  /// 블로그 글의 클릭 수당 단가(1클릭당 원).
+  final StepRange clickRate;
+
+  /// 수당 상한(원). 조회수와 클릭이 같다.
   final StepRange perViewCap;
   final FixedCashLimits fixedCash;
   final VoucherDefaults voucher;
@@ -79,6 +84,12 @@ class RewardLimits {
 
   /// 게시 뒤 조회수를 재는 기간(일).
   final int countingDays;
+
+  /// 단위에 맞는 단가 범위.
+  StepRange rateRangeOf(CountUnit unit) => switch (unit) {
+    CountUnit.view => viewRate,
+    CountUnit.click => clickRate,
+  };
 }
 
 /// 수수료율(%). 최대 현금 부담에 곱해 이용료를 미리 보여 줄 때 쓴다.

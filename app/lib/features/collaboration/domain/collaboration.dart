@@ -1,3 +1,4 @@
+import '../../../core/count_unit.dart';
 import '../../offer_terms/domain/offer_terms.dart';
 import '../../view_report/domain/view_report.dart';
 
@@ -132,6 +133,8 @@ class Collaboration {
     this.hasMyRetrospective = false,
     this.delivery,
     this.reservationRequired = false,
+    this.trackingUrl,
+    this.trackingLinkFound,
   });
 
   final String id;
@@ -193,6 +196,14 @@ class Collaboration {
   /// 가게가 없어 늘 false다.
   final bool reservationRequired;
 
+  /// 블로그 글에 넣을 추적 링크 주소. 클릭 수당이 있는 블로그 협업의 크리에이터에게만 있고(사장님에게는 늘 null),
+  /// 링크가 아직 없거나 서버의 공개 주소가 없으면 null이다. null이면 추적 링크 카드를 그리지 않는다.
+  final String? trackingUrl;
+
+  /// 사장님에게만: 제출한 블로그 글에서 추적 링크를 찾았는가. 아직 확인하지 못했거나 블로그가 아니면 null이고,
+  /// false일 때만 `글에서 추적 링크를 찾지 못했어요`를 보인다.
+  final bool? trackingLinkFound;
+
   /// 사장님 확인을 기다리는 중이다(링크는 냈고 확인도 이의도 아직).
   bool get awaitsDeliveryConfirmation =>
       delivery?.status == DeliveryStatus.pending;
@@ -207,6 +218,9 @@ class Collaboration {
 
   /// 조건에 조회수당 지급이 있다. 결제 전에도 참이다(보관액 `escrowAmount`는 결제 전에 0이다).
   bool get hasPerView => terms?.reward.viewPay != null;
+
+  /// 수당을 세는 단위. 가게 오퍼의 조건 형식이 정한다(블로그는 클릭). 브랜드 계약은 조건이 없어 조회수다.
+  CountUnit get countUnit => terms?.countUnit ?? CountUnit.view;
 
   /// 돈이 지금 실제로 보관돼 있다(결제 뒤이고 조회수당 지급이 있는 협업). 조건이 아니라 서버가 준
   /// `escrowAmount`로 따진다: 결제 전과 식사권만 있는 협업은 0이다.

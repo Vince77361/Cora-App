@@ -1,3 +1,4 @@
+import 'package:cora/core/count_unit.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -86,22 +87,23 @@ void main() {
     expect(const Reward(viewPay: _viewPay).isEmpty, isFalse);
   });
 
-  test('does not allow view pay for a blog post', () {
+  test('counts clicks for a blog post and views for every other format', () {
     const reward = Reward(viewPay: _viewPay);
     expect(
-      const OfferTerms(
-        format: ContentFormat.blog,
-        reward: reward,
-      ).viewPayAllowed,
-      isFalse,
+      const OfferTerms(format: ContentFormat.blog, reward: reward).countUnit,
+      CountUnit.click,
     );
-    expect(
-      const OfferTerms(
-        format: ContentFormat.shorts,
-        reward: reward,
-      ).viewPayAllowed,
-      isTrue,
-    );
+    for (final format in [
+      ContentFormat.shorts,
+      ContentFormat.reels,
+      ContentFormat.cardNews,
+    ]) {
+      expect(
+        OfferTerms(format: format, reward: reward).countUnit,
+        CountUnit.view,
+        reason: '$format',
+      );
+    }
   });
 
   group('reward presets', () {

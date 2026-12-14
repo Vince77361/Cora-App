@@ -19,6 +19,7 @@ const _terms = OfferTerms(
 );
 
 api.OfferTermsModel _termsModel() => api.OfferTermsModel(
+  countUnit: api.CountUnit.VIEW,
   fixedCash: 0,
   format: api.ContentFormat.REELS,
   maxCashBurden: 0,

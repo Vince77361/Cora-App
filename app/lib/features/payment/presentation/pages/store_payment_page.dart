@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/count_unit.dart';
 import '../../../../core/navigation/app_routes.dart';
 import '../../../../core/text/josa.dart';
 import '../../../../core/theme/cora_colors.dart';
@@ -36,6 +37,7 @@ class StorePaymentPage extends ConsumerStatefulWidget {
   static const voucherNote = '방문 때 가게에서 제공';
   static const fixedCash = '고정 현금';
   static const viewPay = '조회수 수당 (최대)';
+  static const clickPay = '클릭 수당 (최대)';
   static const fee = '서비스 수수료';
   static const total = '지금 결제할 금액';
 
@@ -46,6 +48,8 @@ class StorePaymentPage extends ConsumerStatefulWidget {
   static const methods = paymentMethodLabels;
   static const escrowNote =
       '결제 금액은 Cora가 보관하다가, 콘텐츠가 올라오고 조회수가 집계되면 크리에이터에게 지급해요.';
+  static const clickEscrowNote =
+      '결제 금액은 Cora가 보관하다가, 콘텐츠가 올라오고 클릭이 집계되면 크리에이터에게 지급해요.';
   static const submit = '결제하고 보관 맡기기';
   static const checking = '결제를 확인하고 있어요';
   static const approved = '결제했어요. 크리에이터에게 알렸어요.';
@@ -60,9 +64,12 @@ class StorePaymentPage extends ConsumerStatefulWidget {
   static const inProgress = '결제를 진행하고 있어요. 잠시 뒤 다시 시도해 주세요.';
 
   /// 조회수 수당이 있을 때 내역 아래 안내. 고정 현금도 있으면 최대 현금 부담 전체를 말한다.
-  static String refundNote(PaymentQuote quote) => quote.fixedCash > 0
-      ? '최대 ${wonExact(quote.escrow)}, 조회수 수당은 조회수만큼, 남으면 7일 집계 후 환불해요.'
-      : '최대 ${wonExact(quote.viewPayCap ?? quote.escrow)}, 실제는 조회수만큼, 남으면 7일 집계 후 환불해요.';
+  static String refundNote(PaymentQuote quote) {
+    final what = quote.countUnit == CountUnit.click ? '클릭' : '조회수';
+    return quote.fixedCash > 0
+        ? '최대 ${wonExact(quote.escrow)}, ${viewPayName(quote.countUnit)}은 $what만큼, 남으면 7일 집계 후 환불해요.'
+        : '최대 ${wonExact(quote.viewPayCap ?? quote.escrow)}, 실제는 $what만큼, 남으면 7일 집계 후 환불해요.';
+  }
 
   static String heading(String creatorName) =>
       '${josa(creatorName, JosaPair.iGa)}\n오퍼를 수락했어요';
@@ -281,9 +288,13 @@ class _Content extends StatelessWidget {
             groupLabel: StorePaymentPage.methodGroup,
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(24, 16, 24, 0),
-          child: PaymentShieldNote(text: StorePaymentPage.escrowNote),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+          child: PaymentShieldNote(
+            text: quote.countUnit == CountUnit.click
+                ? StorePaymentPage.clickEscrowNote
+                : StorePaymentPage.escrowNote,
+          ),
         ),
       ],
     );
@@ -370,7 +381,9 @@ class _Breakdown extends StatelessWidget {
                   ),
                 if (quote.viewPayCap != null)
                   PaymentLine(
-                    label: StorePaymentPage.viewPay,
+                    label: quote.countUnit == CountUnit.click
+                        ? StorePaymentPage.clickPay
+                        : StorePaymentPage.viewPay,
                     value: wonExact(quote.viewPayCap!),
                   ),
                 PaymentLine(
