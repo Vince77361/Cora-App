@@ -1,5 +1,6 @@
 import { isAcceptedLink } from '../../../money/settlements/link-rules';
 import { canReadByApi, SNS_PLATFORMS } from './sns-platform';
+import { viaSnsMetrics } from './via-sns-metrics';
 import { parseSnsPostUrl } from './sns-post-url';
 
 describe('parseSnsPostUrl', () => {
@@ -476,6 +477,61 @@ describe('parseSnsPostUrl', () => {
       expect(parseSnsPostUrl(url)?.platform).toBe('INSTAGRAM');
       expect(isAcceptedLink('REELS', url)).toBe(true);
     });
+  });
+});
+
+describe('parseSnsPostUrl youtube shorts', () => {
+  const ID = 'aB3_-xY9zQw';
+
+  it.each([
+    `https://www.youtube.com/shorts/${ID}`,
+    `https://youtube.com/shorts/${ID}`,
+    `https://m.youtube.com/shorts/${ID}?feature=share`,
+    `https://youtu.be/${ID}`,
+    `https://youtu.be/${ID}?si=abc`,
+  ])('parses %s into one YOUTUBE post key', (url) => {
+    expect(parseSnsPostUrl(url)).toEqual({
+      platform: 'YOUTUBE',
+      postKey: ID,
+      url: `https://www.youtube.com/shorts/${ID}`,
+    });
+  });
+
+  it.each([
+    ['a too short id', 'https://www.youtube.com/shorts/abc123'],
+    ['an http address', `http://www.youtube.com/shorts/${ID}`],
+    ['a look-alike host', `https://youtube.com.evil.test/shorts/${ID}`],
+    ['a watch address', `https://www.youtube.com/watch?v=${ID}`],
+    ['an extra path segment', `https://www.youtube.com/shorts/${ID}/x`],
+    ['a port', `https://www.youtube.com:8443/shorts/${ID}`],
+    ['dot segments', `https://www.youtube.com/shorts/../shorts/${ID}`],
+  ])('rejects %s', (_name, url) => {
+    expect(parseSnsPostUrl(url)).toBeNull();
+  });
+
+  it('keeps the normalized url stable when parsed again', () => {
+    const first = parseSnsPostUrl(`https://youtu.be/${ID}`);
+    expect(parseSnsPostUrl(first!.url)).toEqual(first);
+  });
+
+  // Ruling 4: 유튜브를 해석해도 다른 형식의 판정과 길 가르기는 그대로다.
+  it('does not make a youtube link acceptable for any format but shorts', () => {
+    const url = `https://www.youtube.com/shorts/${ID}`;
+    for (const format of [
+      'REELS',
+      'CARD_NEWS',
+      'BLOG',
+      'TIKTOK_VIDEO',
+      'THREADS_POST',
+    ] as const) {
+      expect(isAcceptedLink(format, url)).toBe(false);
+    }
+    expect(isAcceptedLink('SHORTS', url)).toBe(true);
+  });
+
+  it('keeps youtube on the old (non API) read path', () => {
+    expect(canReadByApi('YOUTUBE')).toBe(false);
+    expect(viaSnsMetrics('YOUTUBE')).toBe(false);
   });
 });
 

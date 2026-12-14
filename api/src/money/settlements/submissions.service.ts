@@ -12,11 +12,19 @@ import { CollaborationEndingsService } from '../../collab/keep/collaboration-end
 import { AppError } from '../../core/common/errors/app-error';
 import { CreatorsService } from '../../accounts/creators/creators.service';
 import { InstagramService } from '../../matching/instagram/instagram.service';
+import { ExternalServiceError } from '../../core/integrations/http/external-service-error';
 import {
   parseSnsPostUrl,
   PostRef,
+  SnsPlatform,
   viaSnsMetrics,
 } from '../../core/integrations/platform-metrics';
+import {
+  YoutubeQuotaError,
+  YoutubeStatsPort,
+  YoutubeVideoNotFoundError,
+  type YoutubeVideoStats,
+} from '../../core/integrations/youtube';
 import { ViewCountPort } from '../../core/integrations/view-count/view-count.port';
 import { JobScheduler } from '../../core/jobs/job-scheduler';
 import { NotificationsService } from '../../core/notifications/notifications.service';
@@ -38,6 +46,17 @@ import { DeliveriesService } from './deliveries.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+// 같은 게시물을 다른 협업에 다시 쓸 수 없는 플랫폼. collaborations_sns_post_key 부분 유일 인덱스의 플랫폼 목록과 같다.
+// 쇼츠·블로그는 API로 읽지 않아도(viaSnsMetrics가 아니어도) 재사용을 막는다.
+export const POST_KEY_UNIQUE_PLATFORMS: readonly SnsPlatform[] = [
+  'INSTAGRAM',
+  'TIKTOK',
+  'THREADS',
+  'YOUTUBE',
+  'NAVER_BLOG',
+  'TISTORY',
+];
 
 // 링크를 제출할 수 있는 단계. 돈이 보관 중일 때(FUNDED)다(kind는 호출하는 쪽의 서명을 지키려고 받는다).
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -62,6 +81,7 @@ export class SubmissionsService {
     private readonly endings: CollaborationEndingsService,
     private readonly deliveries: DeliveriesService,
     private readonly gate: SnsPlatformGate,
+    private readonly youtube: YoutubeStatsPort,
   ) {}
 
   // 검사 순서: 역할 → 내 협업인가(아니면 404) → 제출할 수 있는 단계 → 링크 형식 → 내 계정의 게시물인가.
@@ -100,16 +120,26 @@ export class SubmissionsService {
     const viewPay =
       collaboration.settlementMethod === 'PER_VIEW' ||
       collaboration.settlementMethod === 'FIXED_AND_PER_VIEW';
-    // 연결된 계정(프로필 칸이 아니다)의 게시물이어야 한다. 쇼츠 같은 곳은 연결이 없어도 된다.
-    await this.assertOwnPost(userId, url, post, { perView: viewPay });
-    // 인스타그램·틱톡·스레드는 같은 게시물을 다른 협업에 다시 쓸 수 없다(2단계 설계 Ruling 7, 3단계 5.6). 동시 제출은 아래 P2002가 막는다.
-    if (post !== null && viaSnsMetrics(post.platform)) {
+    // 쇼츠는 영상을 읽어 올린 시각을 보고, 채널은 중복 검사를 지난 뒤에 묶는다(거절된 제출이 채널만 묶어 두지 않게).
+    // 그 밖은 연결된 계정(프로필 칸이 아니다)의 게시물이어야 한다. 해석하지 못한 주소(id가 11자가 아닌 쇼츠)는 옛 길로 받는다.
+    let youtubeChannelId: string | null = null;
+    if (post?.platform === 'YOUTUBE') {
+      youtubeChannelId = (await this.readShort(post.postKey, collaboration))
+        .channelId;
+    } else {
+      await this.assertOwnPost(userId, url, post, { perView: viewPay });
+    }
+    // 같은 게시물을 다른 협업에 다시 쓸 수 없다(2단계 설계 Ruling 7, 3단계 5.6, 자동 수집 설계). 동시 제출은 아래 P2002가 막는다.
+    if (post !== null && POST_KEY_UNIQUE_PLATFORMS.includes(post.platform)) {
       const other = await this.collaborations.findOtherByPostKey(
         post.platform,
         post.postKey,
         collaboration.id,
       );
       if (other) throw this.postAlreadyUsed();
+    }
+    if (youtubeChannelId !== null) {
+      await this.assertOwnChannel(userId, youtubeChannelId);
     }
 
     const now = this.clock.now();
@@ -234,12 +264,75 @@ export class SubmissionsService {
     }
   }
 
+  // 쇼츠 한 편을 읽는다. 올린 시각이 협업 시작(결제 완료)보다 앞서면 전에 올린 영상을 새로 만든 것처럼 내는 일이라 거절한다.
+  // 영상이 없으면 다시 읽어도 같아서 409, 할당량·네트워크 오류는 나중에 다시 하면 되어서 503이다.
+  private async readShort(
+    videoId: string,
+    collaboration: Collaboration,
+  ): Promise<YoutubeVideoStats> {
+    let video: YoutubeVideoStats;
+    try {
+      video = await this.youtube.readVideo(videoId);
+    } catch (error) {
+      if (error instanceof YoutubeVideoNotFoundError) {
+        throw new AppError(
+          'CONFLICT',
+          '영상을 찾지 못했어요. 전체 공개로 올렸는지 확인해 주세요.',
+        );
+      }
+      if (
+        error instanceof YoutubeQuotaError ||
+        error instanceof ExternalServiceError
+      ) {
+        throw new AppError(
+          'UNAVAILABLE',
+          '영상을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+        );
+      }
+      throw error;
+    }
+    const startedAt = collaboration.fundedAt;
+    if (startedAt && video.publishedAt.getTime() < startedAt.getTime()) {
+      throw new AppError(
+        'CONFLICT',
+        '협업이 시작된 뒤에 올린 영상만 제출할 수 있어요.',
+      );
+    }
+    return video;
+  }
+
+  // 영상의 채널이 이 크리에이터의 채널인지 가른다. 처음 낸 채널을 묶고(BOUND) 이후엔 같은 채널만 받는다.
+  private async assertOwnChannel(
+    creatorId: string,
+    channelId: string,
+  ): Promise<void> {
+    const result = await this.creators.bindOrMatchChannel(
+      creatorId,
+      'YOUTUBE',
+      channelId,
+    );
+    if (result === 'MISMATCH') {
+      throw new AppError(
+        'CONFLICT',
+        '처음 제출한 유튜브 채널의 영상만 낼 수 있어요.',
+      );
+    }
+    if (result === 'TAKEN') {
+      throw new AppError('CONFLICT', '다른 크리에이터가 이미 쓰는 채널이에요.');
+    }
+  }
+
   private platformLabel(platform: PostRef['platform']): string {
     switch (platform) {
       case 'INSTAGRAM':
         return '인스타그램';
       case 'TIKTOK':
         return '틱톡';
+      case 'YOUTUBE':
+        return '유튜브';
+      case 'NAVER_BLOG':
+      case 'TISTORY':
+        return '블로그';
       default:
         return '스레드';
     }

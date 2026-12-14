@@ -7,6 +7,7 @@ import { PrinciplesService } from '../principles/principles.service';
 import { UsersService } from '../users/users.service';
 import { FakeClock } from '../../../test/support/fake-clock';
 import { FakeWindowCounterStore } from '../../../test/support/fake-window-counter-store';
+import { FakeChannelBindingsRepository } from '../../../test/support/fake-channel-bindings.repository';
 import { FakeFeaturedPostsRepository } from '../../../test/support/fake-featured-posts.repository';
 import { FakeStoragePort } from '../../../test/support/fake-storage.port';
 import type { UpsertCreatorProfileDto } from './dto/upsert-creator-profile.dto';
@@ -202,6 +203,7 @@ describe('CreatorsService', () => {
   let storage: FakeStoragePort;
   let principles: FakePrinciplesService;
   let clock: FakeClock;
+  let bindings: FakeChannelBindingsRepository;
   let service: CreatorsService;
   const input: UpsertCreatorProfileDto = {
     displayName: '민지',
@@ -227,6 +229,7 @@ describe('CreatorsService', () => {
     );
     principles = new FakePrinciplesService();
     clock = new FakeClock();
+    bindings = new FakeChannelBindingsRepository();
     service = new CreatorsService(
       repo,
       users,
@@ -235,6 +238,8 @@ describe('CreatorsService', () => {
       featured,
       principles,
       clock,
+      bindings,
+      featuredRepo,
     );
   });
 
@@ -862,5 +867,97 @@ describe('CreatorsService', () => {
         'FORBIDDEN',
       );
     });
+  });
+});
+
+describe('CreatorsService channel bindings', () => {
+  const CHANNEL = 'UC_channel_aaaa';
+  let bindings: FakeChannelBindingsRepository;
+  let featuredRepo: FakeFeaturedPostsRepository;
+  let clock: FakeClock;
+  let service: CreatorsService;
+
+  beforeEach(() => {
+    bindings = new FakeChannelBindingsRepository();
+    featuredRepo = new FakeFeaturedPostsRepository();
+    clock = new FakeClock();
+    service = new CreatorsService(
+      new FakeCreatorsRepository(),
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      clock,
+      bindings,
+      featuredRepo,
+    );
+  });
+
+  it('binds the first channel a creator submits', async () => {
+    expect(await service.bindOrMatchChannel(USER, 'YOUTUBE', CHANNEL)).toBe(
+      'BOUND',
+    );
+    expect(bindings.rows).toHaveLength(1);
+  });
+
+  it('matches the same channel on the next submission without a new row', async () => {
+    await service.bindOrMatchChannel(USER, 'YOUTUBE', CHANNEL);
+    expect(await service.bindOrMatchChannel(USER, 'YOUTUBE', CHANNEL)).toBe(
+      'MATCHED',
+    );
+    expect(bindings.rows).toHaveLength(1);
+  });
+
+  it('reports MISMATCH for another channel when the creator already has one', async () => {
+    await service.bindOrMatchChannel(USER, 'YOUTUBE', CHANNEL);
+    expect(await service.bindOrMatchChannel(USER, 'YOUTUBE', 'UC_other')).toBe(
+      'MISMATCH',
+    );
+    expect(bindings.rows).toHaveLength(1);
+  });
+
+  it('reports TAKEN when another creator already uses the channel', async () => {
+    await service.bindOrMatchChannel(OTHER, 'YOUTUBE', CHANNEL);
+    expect(await service.bindOrMatchChannel(USER, 'YOUTUBE', CHANNEL)).toBe(
+      'TAKEN',
+    );
+    expect(bindings.rows).toHaveLength(1);
+  });
+
+  it('decides again from the winner when a concurrent first submission wins the same channel', async () => {
+    bindings.beforeCreate = () => bindings.add(OTHER, 'YOUTUBE', CHANNEL);
+    expect(await service.bindOrMatchChannel(USER, 'YOUTUBE', CHANNEL)).toBe(
+      'TAKEN',
+    );
+  });
+
+  it('matches when the concurrent winner is the same creator with the same channel', async () => {
+    bindings.beforeCreate = () => bindings.add(USER, 'YOUTUBE', CHANNEL);
+    expect(await service.bindOrMatchChannel(USER, 'YOUTUBE', CHANNEL)).toBe(
+      'MATCHED',
+    );
+  });
+
+  it('reports MISMATCH when the concurrent winner is the same creator with another channel', async () => {
+    bindings.beforeCreate = () => bindings.add(USER, 'YOUTUBE', 'UC_other');
+    expect(await service.bindOrMatchChannel(USER, 'YOUTUBE', CHANNEL)).toBe(
+      'MISMATCH',
+    );
+  });
+
+  it('unbinds the channel and lets the creator or anyone else bind again', async () => {
+    await service.bindOrMatchChannel(USER, 'YOUTUBE', CHANNEL);
+    expect(await service.unbindChannel(USER, 'YOUTUBE')).toBe(true);
+    expect(await service.unbindChannel(USER, 'YOUTUBE')).toBe(false);
+    expect(await service.bindOrMatchChannel(OTHER, 'YOUTUBE', CHANNEL)).toBe(
+      'BOUND',
+    );
+  });
+
+  it('wraps the verified naver blog id lookup', async () => {
+    expect(await service.verifiedNaverBlogId(USER)).toBeNull();
+    featuredRepo.verifiedBlogIds.set(USER, 'haru');
+    expect(await service.verifiedNaverBlogId(USER)).toBe('haru');
   });
 });

@@ -1,3 +1,4 @@
+import { viaSnsMetrics } from '../../core/integrations/platform-metrics';
 import { postRefOf } from './post-ref-of';
 
 describe('postRefOf', () => {
@@ -124,5 +125,29 @@ describe('postRefOf', () => {
     expect(
       postRefOf({ platform: null, postKey: null, submittedUrl: '' }),
     ).toBeNull();
+  });
+
+  it('returns a stored YOUTUBE post as it is and keeps it off the API read path', () => {
+    const ref = postRefOf({
+      platform: 'YOUTUBE',
+      postKey: 'aB3_-xY9zQw',
+      submittedUrl: 'https://youtu.be/aB3_-xY9zQw',
+    });
+    expect(ref).toEqual({
+      platform: 'YOUTUBE',
+      postKey: 'aB3_-xY9zQw',
+      url: 'https://www.youtube.com/shorts/aB3_-xY9zQw',
+    });
+    expect(viaSnsMetrics(ref!.platform)).toBe(false);
+  });
+
+  it('parses an old shorts row without a stored platform into YOUTUBE without changing the read path', () => {
+    const ref = postRefOf({
+      platform: null,
+      postKey: null,
+      submittedUrl: 'https://www.youtube.com/shorts/aB3_-xY9zQw',
+    });
+    expect(ref?.platform).toBe('YOUTUBE');
+    expect(viaSnsMetrics(ref!.platform)).toBe(false);
   });
 });

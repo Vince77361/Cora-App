@@ -26,6 +26,8 @@ import {
 } from './dto/creator-profile.model';
 import { PatchCreatorProfileDto } from './dto/patch-creator-profile.dto';
 import { UpsertCreatorProfileDto } from './dto/upsert-creator-profile.dto';
+import { ChannelBindingsRepository } from './channel-bindings.repository';
+import { FeaturedPostsRepository } from './featured-posts.repository';
 import { FeaturedPostsService } from './featured-posts.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -92,7 +94,56 @@ export class CreatorsService {
     private readonly featured: FeaturedPostsService,
     private readonly principles: PrinciplesService,
     private readonly clock: Clock,
+    private readonly channelBindings: ChannelBindingsRepository,
+    private readonly featuredPosts: FeaturedPostsRepository,
   ) {}
+
+  // 쇼츠를 낼 때 영상의 채널을 크리에이터에게 묶는다(처음 한 번만 묶고, 이후엔 같은 채널만 받는다).
+  // 읽고 쓰는 사이에 같은 채널·같은 사람이 동시에 첫 제출을 하면 부분 유일 인덱스가 한 쪽을 막는다.
+  // 진 쪽은 CONFLICT를 받으니 다시 읽어 이긴 행을 기준으로 판정한다(읽기만으로는 이 경합을 못 막는다).
+  async bindOrMatchChannel(
+    creatorId: string,
+    platform: 'YOUTUBE',
+    externalId: string,
+  ): Promise<'BOUND' | 'MATCHED' | 'MISMATCH' | 'TAKEN'> {
+    // 두 번째 읽기에서 이긴 행이 보이는 것이 보통이다. 그 행마저 그사이 풀렸을 때만 한 번 더 돈다.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const mine = await this.channelBindings.findLiveByCreator(
+        creatorId,
+        platform,
+      );
+      if (mine) return mine.externalId === externalId ? 'MATCHED' : 'MISMATCH';
+      const owner = await this.channelBindings.findLiveByExternalId(
+        platform,
+        externalId,
+      );
+      if (owner) return 'TAKEN';
+      const created = await this.channelBindings.create(
+        creatorId,
+        platform,
+        externalId,
+      );
+      if (created === 'CREATED') return 'BOUND';
+    }
+    throw new AppError(
+      'UNAVAILABLE',
+      '채널을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+    );
+  }
+
+  // 묶은 채널을 푼다(soft delete). 풀 것이 없으면 false.
+  unbindChannel(creatorId: string, platform: 'YOUTUBE'): Promise<boolean> {
+    return this.channelBindings.softDelete(
+      creatorId,
+      platform,
+      this.clock.now(),
+    );
+  }
+
+  // 본인 확인을 마친 네이버 블로그 아이디(없으면 null). 블로그 협업 제출이 쓴다.
+  verifiedNaverBlogId(creatorId: string): Promise<string | null> {
+    return this.featuredPosts.findVerifiedBlogId(creatorId);
+  }
 
   async getMine(userId: string): Promise<CreatorProfileModel> {
     await this.assertCreator(userId);

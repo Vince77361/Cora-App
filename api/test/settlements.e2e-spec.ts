@@ -30,6 +30,12 @@ import {
 } from '../src/core/integrations/platform-metrics';
 import { ViewCountPort } from '../src/core/integrations/view-count/view-count.port';
 import { SnsReadFailedError } from '../src/matching/sns-metrics';
+import { CreatorsService } from '../src/accounts/creators/creators.service';
+import {
+  FakeYoutubeStatsAdapter,
+  YoutubeQuotaError,
+  YoutubeStatsPort,
+} from '../src/core/integrations/youtube';
 import { JobScheduler } from '../src/core/jobs/job-scheduler';
 import { PushPort } from '../src/core/integrations/push/push.port';
 import { createTestApp, httpOf } from './helpers/create-test-app';
@@ -51,6 +57,9 @@ const REELS_URL = 'https://www.instagram.com/reel/C8abc123/';
 // 가짜 지표 어댑터의 시나리오 문법: 게시물 키에 views-N이 있으면 그 조회수, unavailable이면 못 읽는다.
 const reelWithViews = (views: number | string) =>
   `https://www.instagram.com/reel/views-${views}/`;
+const SHORTS_A = 'aB3_-xY9zQw';
+const SHORTS_B = 'bC4_-yZ0aRx';
+const shortsUrl = (id: string) => `https://www.youtube.com/shorts/${id}`;
 const UNAVAILABLE_REEL = 'https://www.instagram.com/reel/unavailable/';
 // 읽기를 흉내 낼 때 돌려줄 지표(인스타그램 대표 지표 이름 views).
 const metricsOf = (views: number): PostMetrics => ({
@@ -366,6 +375,195 @@ describe('settlements', () => {
   afterAll(async () => {
     await app.close();
     await prisma.$disconnect();
+  });
+
+  describe('youtube shorts submission', () => {
+    const MINE = 'UC_mine_channel';
+    let youtube: FakeYoutubeStatsAdapter;
+    const video = (id: string, over: { channelId?: string; at?: Date } = {}) =>
+      youtube.setVideo(id, {
+        channelId: over.channelId ?? MINE,
+        views: 100,
+        likes: null,
+        comments: null,
+        publishedAt: over.at ?? new Date(T0.getTime() + MINUTE),
+      });
+    const shorts = () =>
+      seed({ format: 'SHORTS', rewardType: 'FIXED_ONLY', fixedCash: 10000 });
+    const bindingsOf = () =>
+      prisma.creatorChannelBinding.findMany({ where: { deletedAt: null } });
+
+    beforeEach(() => {
+      youtube = app.get<FakeYoutubeStatsAdapter>(YoutubeStatsPort);
+    });
+
+    it('binds the channel on the first shorts and records the post', async () => {
+      const s = await shorts();
+      video(SHORTS_A);
+
+      await submit(s.collaborationId, shortsUrl(SHORTS_A)).expect(200);
+
+      expect(await collaborationOf(s.collaborationId)).toMatchObject({
+        stage: 'COUNTING',
+        platform: 'YOUTUBE',
+        postKey: SHORTS_A,
+      });
+      expect(await bindingsOf()).toMatchObject([
+        { creatorId: USER_A, platform: 'YOUTUBE', externalId: MINE },
+      ]);
+    });
+
+    it('accepts the youtu.be spelling of the same video as the same post', async () => {
+      const s = await shorts();
+      video(SHORTS_A);
+
+      await submit(s.collaborationId, `https://youtu.be/${SHORTS_A}`).expect(
+        200,
+      );
+
+      expect(await collaborationOf(s.collaborationId)).toMatchObject({
+        postKey: SHORTS_A,
+      });
+    });
+
+    it('matches the bound channel on a second collaboration', async () => {
+      const first = await shorts();
+      video(SHORTS_A);
+      await submit(first.collaborationId, shortsUrl(SHORTS_A)).expect(200);
+      const second = await shorts();
+      video(SHORTS_B);
+
+      await submit(second.collaborationId, shortsUrl(SHORTS_B)).expect(200);
+
+      expect(await bindingsOf()).toHaveLength(1);
+    });
+
+    it('rejects a video from another channel than the first one', async () => {
+      const first = await shorts();
+      video(SHORTS_A);
+      await submit(first.collaborationId, shortsUrl(SHORTS_A)).expect(200);
+      const second = await shorts();
+      video(SHORTS_B, { channelId: 'UC_other_channel' });
+
+      const res = await submit(
+        second.collaborationId,
+        shortsUrl(SHORTS_B),
+      ).expect(409);
+
+      expect(messageOf(res)).toBe(
+        '처음 제출한 유튜브 채널의 영상만 낼 수 있어요.',
+      );
+      expect((await collaborationOf(second.collaborationId)).stage).toBe(
+        'FUNDED',
+      );
+    });
+
+    it('rejects a channel that another creator already uses', async () => {
+      const s = await shorts();
+      const other = randomUUID();
+      await prisma.user.create({ data: { id: other, role: 'CREATOR' } });
+      await prisma.creatorChannelBinding.create({
+        data: { creatorId: other, platform: 'YOUTUBE', externalId: MINE },
+      });
+      video(SHORTS_A);
+
+      const res = await submit(s.collaborationId, shortsUrl(SHORTS_A)).expect(
+        409,
+      );
+
+      expect(messageOf(res)).toBe('다른 크리에이터가 이미 쓰는 채널이에요.');
+    });
+
+    it('rejects a video published before the collaboration started', async () => {
+      const s = await shorts();
+      video(SHORTS_A, { at: new Date(T0.getTime() - 1) });
+
+      const res = await submit(s.collaborationId, shortsUrl(SHORTS_A)).expect(
+        409,
+      );
+
+      expect(messageOf(res)).toBe(
+        '협업이 시작된 뒤에 올린 영상만 제출할 수 있어요.',
+      );
+      expect(await bindingsOf()).toEqual([]);
+    });
+
+    it('rejects the same video on another collaboration with the usual duplicate message', async () => {
+      const first = await shorts();
+      video(SHORTS_A);
+      await submit(first.collaborationId, shortsUrl(SHORTS_A)).expect(200);
+      const second = await shorts();
+
+      const res = await submit(
+        second.collaborationId,
+        shortsUrl(SHORTS_A),
+      ).expect(409);
+
+      expect(messageOf(res)).toBe('이미 다른 협업에 쓰인 게시물이에요.');
+    });
+
+    it('rejects a video that cannot be found', async () => {
+      const s = await shorts();
+      youtube.removeVideo(SHORTS_A);
+
+      const res = await submit(s.collaborationId, shortsUrl(SHORTS_A)).expect(
+        409,
+      );
+
+      expect(messageOf(res)).toBe(
+        '영상을 찾지 못했어요. 전체 공개로 올렸는지 확인해 주세요.',
+      );
+    });
+
+    it('answers 503 while YouTube cannot be read and keeps the collaboration submittable', async () => {
+      const s = await shorts();
+      jest
+        .spyOn(youtube, 'readVideo')
+        .mockRejectedValueOnce(new YoutubeQuotaError());
+
+      const res = await submit(s.collaborationId, shortsUrl(SHORTS_A)).expect(
+        503,
+      );
+
+      expect(messageOf(res)).toBe(
+        '영상을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+      );
+      expect((await collaborationOf(s.collaborationId)).stage).toBe('FUNDED');
+    });
+
+    it('lets only one of two concurrent first bindings of a channel win on the real indexes', async () => {
+      const creators = app.get(CreatorsService);
+      const a = randomUUID();
+      const b = randomUUID();
+      await prisma.user.createMany({
+        data: [
+          { id: a, role: 'CREATOR' },
+          { id: b, role: 'CREATOR' },
+        ],
+      });
+
+      const results = await Promise.all([
+        creators.bindOrMatchChannel(a, 'YOUTUBE', 'UC_race'),
+        creators.bindOrMatchChannel(b, 'YOUTUBE', 'UC_race'),
+      ]);
+
+      expect([...results].sort()).toEqual(['BOUND', 'TAKEN']);
+      expect(await bindingsOf()).toHaveLength(1);
+    });
+
+    it('lets one creator bind only one channel when two first submissions race', async () => {
+      const creators = app.get(CreatorsService);
+      const a = randomUUID();
+      await prisma.user.create({ data: { id: a, role: 'CREATOR' } });
+
+      const results = await Promise.all([
+        creators.bindOrMatchChannel(a, 'YOUTUBE', 'UC_one'),
+        creators.bindOrMatchChannel(a, 'YOUTUBE', 'UC_two'),
+      ]);
+
+      expect([...results].sort()).toEqual(['BOUND', 'MISMATCH']);
+      expect(await bindingsOf()).toHaveLength(1);
+    });
   });
 
   describe('link submission', () => {

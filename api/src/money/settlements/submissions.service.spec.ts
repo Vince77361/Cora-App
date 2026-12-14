@@ -100,6 +100,8 @@ function build(
     endings as never,
     deliveries,
     SnsPlatformGate.of(['INSTAGRAM']),
+    // 이 시험은 인스타그램 링크만 낸다: 유튜브 읽기는 쓰이지 않는다.
+    {} as never,
   );
   return { db, jobs, queue, notifications, ended, service };
 }

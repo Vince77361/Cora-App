@@ -1,3 +1,4 @@
+import { parseYoutubeVideoId } from '../youtube/youtube-video-id';
 import type { PostRef } from './sns-platform';
 
 // 사용자가 붙여 넣은 게시물 주소를 플랫폼·정규화 키·정규화 주소로 해석한다.
@@ -22,6 +23,12 @@ const THREADS_HOSTS = [
   'www.threads.net',
 ];
 const NAVER_BLOG_HOSTS = ['blog.naver.com', 'm.blog.naver.com'];
+const YOUTUBE_HOSTS = [
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'youtu.be',
+];
 
 const CODE = /^[A-Za-z0-9_-]+$/;
 const HANDLE = /^[A-Za-z0-9._]+$/;
@@ -176,6 +183,17 @@ export function parseSnsPostUrl(url: string): PostRef | null {
   if (TIKTOK_HOSTS.includes(host)) return parseTikTok(segments);
   if (THREADS_HOSTS.includes(host)) return parseThreads(segments);
   if (NAVER_BLOG_HOSTS.includes(host)) return parseNaverBlog(parsed, segments);
-  // 유튜브·티스토리 등 그 밖의 호스트는 이 해석기의 범위가 아니다.
+  // 쇼츠의 영상 id 규칙은 유튜브 폴더가 한 곳에서 정한다(호스트 정확 일치·11자 id). 위에서 https만 남겼다.
+  if (YOUTUBE_HOSTS.includes(host)) {
+    const videoId = parseYoutubeVideoId(url);
+    return videoId === null
+      ? null
+      : {
+          platform: 'YOUTUBE',
+          postKey: videoId,
+          url: `https://www.youtube.com/shorts/${videoId}`,
+        };
+  }
+  // 티스토리 등 그 밖의 호스트는 이 해석기의 범위가 아니다.
   return null;
 }

@@ -3,6 +3,7 @@ import { IntegrationsModule } from '../../core/integrations/integrations.module'
 import { UploadsModule } from '../../core/uploads/uploads.module';
 import { PrinciplesModule } from '../principles/principles.module';
 import { UsersModule } from '../users/users.module';
+import { ChannelBindingsRepository } from './channel-bindings.repository';
 import { CreatorProfileDeletionParticipant } from './creator-profile-deletion.participant';
 import { CreatorsController } from './creators.controller';
 import { CreatorsRepository } from './creators.repository';
@@ -20,6 +21,7 @@ import { FeaturedPostsService } from './featured-posts.service';
     FeaturedPostsDeletionParticipant,
     CreatorsService,
     CreatorsRepository,
+    ChannelBindingsRepository,
     FeaturedPostsService,
     FeaturedPostsRepository,
   ],

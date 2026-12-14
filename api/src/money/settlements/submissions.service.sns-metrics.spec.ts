@@ -8,6 +8,12 @@ import {
   OwnershipResult,
   SnsReadFailedError,
 } from '../../matching/sns-metrics';
+import {
+  YoutubeQuotaError,
+  YoutubeVideoNotFoundError,
+  type YoutubeVideoStats,
+} from '../../core/integrations/youtube';
+import { ExternalServiceError } from '../../core/integrations/http/external-service-error';
 import { SubmissionsService } from './submissions.service';
 
 // 링크 형식 검사(isAcceptedLink)는 모의하지 않는다: 새 형식(틱톡·스레드)의 판정도 실제 규칙으로 지나가야
@@ -16,11 +22,13 @@ import { SubmissionsService } from './submissions.service';
 const COLLAB = '44444444-4444-4444-8444-444444444444';
 const CREATOR = '22222222-2222-4222-8222-222222222222';
 const NOW = new Date('2026-12-01T03:00:00.000Z');
+const FUNDED_AT = new Date('2026-11-30T00:00:00.000Z');
 const INSTAGRAM_URL = 'https://www.instagram.com/reel/C8abc123/';
 const TIKTOK_URL = 'https://www.tiktok.com/@haru/video/7123456789';
 const THREADS_URL = 'https://www.threads.com/@haru/post/CzAbC123';
 const NAVER_URL = 'https://blog.naver.com/haru/223456789012';
 // 형식 검사는 통과하지만 parseSnsPostUrl이 해석하지 못하는 주소(쇼츠).
+const SHORTS_URL = 'https://www.youtube.com/shorts/aB3_-xY9zQw';
 const UNPARSEABLE_URL = 'https://www.youtube.com/shorts/abc123';
 
 class FixedClock extends Clock {
@@ -56,7 +64,19 @@ function build(
     otherUse: null as { id: string } | null,
     // advance가 던질 오류(동시 제출이 부분 유일 인덱스에 진 경우).
     advanceError: null as Error | null,
+    // 쇼츠: 영상 읽기 결과(오류면 던진다)와 채널 묶기 결과.
+    video: {
+      channelId: 'UC_mine',
+      views: 10,
+      likes: null,
+      comments: null,
+      publishedAt: new Date('2026-12-01T00:00:00.000Z'),
+    } as YoutubeVideoStats | Error,
+    binding: 'BOUND' as 'BOUND' | 'MATCHED' | 'MISMATCH' | 'TAKEN',
   };
+  const readVideoCalls: string[] = [];
+  const bindCalls: Array<{ creatorId: string; platform: string; id: string }> =
+    [];
   const reuseLookups: Array<{
     platform: string;
     postKey: string;
@@ -71,6 +91,7 @@ function build(
     settlementMethod,
     submitDueAt: new Date(NOW.getTime() + 24 * 60 * 60 * 1000),
     terms: { format, pieces: 1 },
+    fundedAt: FUNDED_AT,
   } as unknown as Collaboration;
 
   const collaborations = {
@@ -115,7 +136,13 @@ function build(
   const service = new SubmissionsService(
     collaborations as never,
     { getRole: () => Promise.resolve('CREATOR') } as never,
-    { getActor: () => Promise.resolve(null) } as never,
+    {
+      getActor: () => Promise.resolve(null),
+      bindOrMatchChannel: (creatorId: string, platform: string, id: string) => {
+        bindCalls.push({ creatorId, platform, id });
+        return Promise.resolve(state.binding);
+      },
+    } as never,
     instagram as never,
     viewCount as never,
     snsMetrics as never,
@@ -138,6 +165,14 @@ function build(
       removeOnUndo: () => Promise.resolve(),
     } as never,
     SnsPlatformGate.of(open),
+    {
+      readVideo: (videoId: string) => {
+        readVideoCalls.push(videoId);
+        return state.video instanceof Error
+          ? Promise.reject(state.video)
+          : Promise.resolve(state.video);
+      },
+    },
   );
   return {
     service,
@@ -146,6 +181,8 @@ function build(
     isOwnedByCalls,
     verifyOwnedCalls,
     scheduled,
+    readVideoCalls,
+    bindCalls,
     state,
   };
 }
@@ -555,5 +592,189 @@ describe('SubmissionsService.submit undo', () => {
       postKey: null,
       countingEndsAt: null,
     });
+  });
+});
+
+describe('SubmissionsService.submit with a YouTube Shorts link', () => {
+  const settle = (p: Promise<unknown>) => conflictOf(p);
+
+  it('binds the channel on the first submission and records platform and postKey', async () => {
+    const { service, advances, bindCalls, isOwnedByCalls, verifyOwnedCalls } =
+      build('STORE_OFFER', 'SHORTS');
+
+    await service.submit(CREATOR, COLLAB, SHORTS_URL);
+
+    expect(bindCalls).toEqual([
+      { creatorId: CREATOR, platform: 'YOUTUBE', id: 'UC_mine' },
+    ]);
+    expect(isOwnedByCalls).toEqual([]);
+    expect(verifyOwnedCalls).toEqual([]);
+    expect(advances[0].patch).toMatchObject({
+      submittedUrl: SHORTS_URL,
+      platform: 'YOUTUBE',
+      postKey: 'aB3_-xY9zQw',
+    });
+  });
+
+  it('accepts the same channel on a later collaboration', async () => {
+    const { service, advances, state } = build('STORE_OFFER', 'SHORTS');
+    state.binding = 'MATCHED';
+
+    await service.submit(CREATOR, COLLAB, SHORTS_URL);
+
+    expect(advances).toHaveLength(1);
+  });
+
+  it('rejects another channel than the first one', async () => {
+    const { service, advances, state } = build('STORE_OFFER', 'SHORTS');
+    state.binding = 'MISMATCH';
+
+    const error = await settle(service.submit(CREATOR, COLLAB, SHORTS_URL));
+
+    expect(error.code).toBe('CONFLICT');
+    expect(error.message).toBe(
+      '처음 제출한 유튜브 채널의 영상만 낼 수 있어요.',
+    );
+    expect(advances).toEqual([]);
+  });
+
+  it('rejects a channel another creator already uses', async () => {
+    const { service, advances, state } = build('STORE_OFFER', 'SHORTS');
+    state.binding = 'TAKEN';
+
+    const error = await settle(service.submit(CREATOR, COLLAB, SHORTS_URL));
+
+    expect(error.code).toBe('CONFLICT');
+    expect(error.message).toBe('다른 크리에이터가 이미 쓰는 채널이에요.');
+    expect(advances).toEqual([]);
+  });
+
+  it('rejects a video published before the collaboration started', async () => {
+    const { service, advances, bindCalls, state } = build(
+      'STORE_OFFER',
+      'SHORTS',
+    );
+    state.video = {
+      channelId: 'UC_mine',
+      views: 1,
+      likes: null,
+      comments: null,
+      publishedAt: new Date(FUNDED_AT.getTime() - 1),
+    };
+
+    const error = await settle(service.submit(CREATOR, COLLAB, SHORTS_URL));
+
+    expect(error.message).toBe(
+      '협업이 시작된 뒤에 올린 영상만 제출할 수 있어요.',
+    );
+    expect(bindCalls).toEqual([]);
+    expect(advances).toEqual([]);
+  });
+
+  it('accepts a video published exactly when the collaboration started', async () => {
+    const { service, advances, state } = build('STORE_OFFER', 'SHORTS');
+    state.video = {
+      channelId: 'UC_mine',
+      views: 1,
+      likes: null,
+      comments: null,
+      publishedAt: FUNDED_AT,
+    };
+
+    await service.submit(CREATOR, COLLAB, SHORTS_URL);
+
+    expect(advances).toHaveLength(1);
+  });
+
+  it('rejects a video another collaboration already used, before binding the channel', async () => {
+    const { service, advances, bindCalls, reuseLookups, state } = build(
+      'STORE_OFFER',
+      'SHORTS',
+    );
+    state.otherUse = { id: 'other' };
+
+    const error = await settle(service.submit(CREATOR, COLLAB, SHORTS_URL));
+
+    expect(error.message).toBe('이미 다른 협업에 쓰인 게시물이에요.');
+    expect(reuseLookups).toEqual([
+      { platform: 'YOUTUBE', postKey: 'aB3_-xY9zQw', exceptId: COLLAB },
+    ]);
+    expect(bindCalls).toEqual([]);
+    expect(advances).toEqual([]);
+  });
+
+  it('rejects a video that cannot be found', async () => {
+    const { service, advances, state } = build('STORE_OFFER', 'SHORTS');
+    state.video = new YoutubeVideoNotFoundError();
+
+    const error = await settle(service.submit(CREATOR, COLLAB, SHORTS_URL));
+
+    expect(error.code).toBe('CONFLICT');
+    expect(error.message).toBe(
+      '영상을 찾지 못했어요. 전체 공개로 올렸는지 확인해 주세요.',
+    );
+    expect(advances).toEqual([]);
+  });
+
+  it.each([
+    ['a quota error', () => new YoutubeQuotaError()],
+    ['a network error', () => new ExternalServiceError('youtube', 'TIMEOUT')],
+  ])('answers 503 on %s', async (_name, make) => {
+    const { service, advances, state } = build('STORE_OFFER', 'SHORTS');
+    state.video = make();
+
+    const error = await settle(service.submit(CREATOR, COLLAB, SHORTS_URL));
+
+    expect(error.code).toBe('UNAVAILABLE');
+    expect(error.message).toBe(
+      '영상을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+    );
+    expect(advances).toEqual([]);
+  });
+
+  it('does not hide an unexpected error as a missing video', async () => {
+    const { service, state } = build('STORE_OFFER', 'SHORTS');
+    state.video = new TypeError('boom');
+
+    await expect(service.submit(CREATOR, COLLAB, SHORTS_URL)).rejects.toThrow(
+      TypeError,
+    );
+  });
+
+  it('turns a lost race on the post key index into the duplicate message', async () => {
+    const { service, state } = build('STORE_OFFER', 'SHORTS');
+    state.advanceError = new Prisma.PrismaClientKnownRequestError('dup', {
+      code: 'P2002',
+      clientVersion: 'x',
+      meta: { target: ['platform', 'post_key'] },
+    });
+
+    const error = await settle(service.submit(CREATOR, COLLAB, SHORTS_URL));
+
+    expect(error.message).toBe('이미 다른 협업에 쓰인 게시물이에요.');
+  });
+
+  it('checks duplicates for Naver blog links too', async () => {
+    const { service, reuseLookups, state } = build('STORE_OFFER', 'BLOG');
+    state.otherUse = { id: 'other' };
+
+    const error = await settle(service.submit(CREATOR, COLLAB, NAVER_URL));
+
+    expect(error.message).toBe('이미 다른 협업에 쓰인 게시물이에요.');
+    expect(reuseLookups[0].platform).toBe('NAVER_BLOG');
+  });
+
+  it('labels the platforms in the connection messages', () => {
+    const { service } = build();
+    const label = (p: string) =>
+      (service as unknown as Record<string, (p: string) => string>)[
+        'platformLabel'
+      ](p);
+    expect(label('YOUTUBE')).toBe('유튜브');
+    expect(label('NAVER_BLOG')).toBe('블로그');
+    expect(label('TISTORY')).toBe('블로그');
+    expect(label('INSTAGRAM')).toBe('인스타그램');
+    expect(label('TIKTOK')).toBe('틱톡');
+    expect(label('THREADS')).toBe('스레드');
   });
 });
