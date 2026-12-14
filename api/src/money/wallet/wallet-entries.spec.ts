@@ -28,6 +28,7 @@ function brand(over: Partial<Collaboration> = {}): Collaboration {
     dropReason: null,
     droppedById: null,
     contractedAt: T0,
+    trackingLinkFound: null,
     extraRevisionsAllowed: 0,
     createdAt: new Date('2026-11-20T03:00:00.000Z'),
     updatedAt: T0,

@@ -478,6 +478,8 @@ class FakeCreators extends CreatorsService {
       null as never,
       null as never,
       null as never,
+      null as never,
+      null as never,
     );
   }
   getActor(userId: string): ReturnType<CreatorsService['getActor']> {

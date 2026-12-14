@@ -66,6 +66,7 @@ class FakeSettlements extends SettlementsService {
       null as never,
       null as never,
       null as never,
+      null as never,
     );
   }
   payoutsOfCreator(creatorId: string) {
@@ -178,6 +179,7 @@ function collaboration(over: Partial<Collaboration> = {}): Collaboration {
     dropReason: null,
     droppedById: null,
     contractedAt: null,
+    trackingLinkFound: null,
     extraRevisionsAllowed: 0,
     createdAt: new Date('2026-11-01T03:00:00.000Z'),
     updatedAt: new Date('2026-11-01T03:00:00.000Z'),

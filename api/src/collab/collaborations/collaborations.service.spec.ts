@@ -218,6 +218,7 @@ function collaboration(over: Partial<Collaboration> = {}): Collaboration {
     dropReason: null,
     droppedById: null,
     contractedAt: null,
+    trackingLinkFound: null,
     extraRevisionsAllowed: 0,
     createdAt: T0,
     updatedAt: T0,
