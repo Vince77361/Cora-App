@@ -173,6 +173,7 @@ export class ViewReportService {
       ratePerThousand: reward.viewRatePerThousand,
       cap: reward.perViewCap,
       fixedCash: reward.fixedCash,
+      unit: reward.unit,
     });
     const now = this.clock.now();
     return {
@@ -427,6 +428,7 @@ export class ViewReportService {
                   ratePerThousand: reward.viewRatePerThousand,
                   cap: reward.perViewCap,
                   fixedCash: reward.fixedCash,
+                  unit: reward.unit,
                 }).capApplied,
               fixedCash: settlement.fixedCashAmount,
               refund: settlement.refundAmount,

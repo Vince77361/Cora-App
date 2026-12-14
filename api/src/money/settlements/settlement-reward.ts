@@ -1,13 +1,15 @@
 import { Collaboration, Prisma } from '@prisma/client';
+import { countUnitOf, CountUnit } from '../../core/common/count-unit';
 import { AppError } from '../../core/common/errors/app-error';
 import { readTerms, RewardTerms } from '../../accounts/stores/reward-terms';
 import { SettlementsRepository } from './settlements.repository';
 
-// 정산이 읽는 보상. 고정 현금, 1,000회당 단가, 상한 셋뿐이다(최대 현금 부담과 수수료는 reward-terms의 순수 함수가 만든다).
+// 정산이 읽는 보상. 고정 현금, 단가, 상한과 세는 단위다(최대 현금 부담과 수수료는 reward-terms의 순수 함수가 만든다).
+// 단위는 형식에서 나온다: 블로그 글은 CLICK(단가는 원/클릭), 나머지는 VIEW(단가는 1,000회당 원). settleReward에 그대로 넘긴다.
 export type SettlementReward = Pick<
   RewardTerms,
   'fixedCash' | 'viewRatePerThousand' | 'perViewCap'
->;
+> & { unit: CountUnit };
 
 // 협업의 보상을 읽는 단 한 곳. 정산·조회 자료 확인·운영 명령이 모두 여기서 읽는다.
 // 가게 오퍼가 수락할 때 협업에 남긴 조건 사본(readTerms)을 읽는다.
@@ -28,6 +30,7 @@ export async function rewardOf(
       fixedCash: terms.fixedCash,
       viewRatePerThousand: terms.viewRatePerThousand,
       perViewCap: terms.perViewCap,
+      unit: countUnitOf(terms.format),
     };
   }
   throw new AppError('CONFLICT', '정산할 수 있는 협업이 아니에요.');

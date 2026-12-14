@@ -1,9 +1,11 @@
 import {
   CollaborationKind,
   CollaborationStage,
+  ContentFormat,
   SettlementMethod,
   TransferStatus,
 } from '@prisma/client';
+import { countUnitOf } from '../../core/common/count-unit';
 import { measurementStageOf } from '../../money/settlements/measurement';
 import { settleReward } from '../../money/settlements/settlement-math';
 import { RewardTerms } from '../../accounts/stores/reward-terms';
@@ -155,10 +157,16 @@ export function liveAmounts(p: {
   kind?: CollaborationKind;
   stage: CollaborationStage;
   views: number | null;
-  terms: Pick<RewardTerms, 'viewRatePerThousand' | 'perViewCap' | 'fixedCash'>;
+  // format은 세는 단위(블로그는 클릭, 나머지는 조회수)를 정한다. 이때 views는 그 단위의 횟수다.
+  terms: Pick<
+    RewardTerms,
+    'viewRatePerThousand' | 'perViewCap' | 'fixedCash'
+  > & {
+    format: ContentFormat;
+  };
 }): { earned: number; refund: number } | null {
   if (p.stage !== measurementStageOf(p.kind ?? 'STORE_OFFER')) return null;
-  const { viewRatePerThousand, perViewCap, fixedCash } = p.terms;
+  const { viewRatePerThousand, perViewCap, fixedCash, format } = p.terms;
   if (p.views === null || viewRatePerThousand === null || perViewCap === null) {
     return null;
   }
@@ -167,6 +175,7 @@ export function liveAmounts(p: {
     ratePerThousand: viewRatePerThousand,
     cap: perViewCap,
     fixedCash,
+    unit: countUnitOf(format),
   });
   return { earned: payout, refund };
 }

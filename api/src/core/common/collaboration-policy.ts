@@ -6,6 +6,9 @@
 export const REWARD_POLICY = {
   // 단가는 "1,000회당 원"이다.
   viewRate: { min: 1000, max: 5000, step: 500, default: 2000 },
+  // 블로그 글은 추적 링크 클릭 수로 센다. 단가는 "1클릭당 원"이다(임시값, 소유자 확인 전).
+  // 상한(perViewCap)은 조회수 수당과 같은 값을 쓴다.
+  blogClickRate: { min: 50, max: 1000, step: 50, default: 200 },
   perViewCap: { min: 10000, max: 300000, step: 10000, default: 60000 },
   // 고정 현금의 최대는 맡기는 쪽 종류별이다. 맡기는 쪽은 가게(STORE) 하나다.
   // presets는 캔버스 F1의 빠른 선택(없음, 3만 원, 5만 원, 10만 원)이다.

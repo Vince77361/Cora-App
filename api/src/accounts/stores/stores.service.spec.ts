@@ -1898,15 +1898,27 @@ describe('StoresService', () => {
       ).toBe('VALIDATION_FAILED');
     });
 
-    it('rejects a blog with view pay', async () => {
+    it('rejects a blog with a click rate outside the click range', async () => {
       expect(
         await codeOf(
           service.setDefaultTerms(OWNER, {
             format: 'BLOG',
-            reward: { voucher: {}, perView: {} },
+            reward: { voucher: {}, perView: { ratePerThousand: 2000 } },
           }),
         ),
       ).toBe('VALIDATION_FAILED');
+    });
+
+    it('accepts a blog with click pay at the default click rate', async () => {
+      const saved = await service.setDefaultTerms(OWNER, {
+        format: 'BLOG',
+        reward: { voucher: {}, perView: {} },
+      });
+      expect(saved.defaultTerms).toMatchObject({
+        format: 'BLOG',
+        viewRatePerThousand: 200,
+        perViewCap: 60000,
+      });
     });
 
     it('is allowed on a published store too', async () => {

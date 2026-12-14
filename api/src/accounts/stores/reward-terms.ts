@@ -1,5 +1,6 @@
 import { ContentFormat, Prisma, UsageRights } from '@prisma/client';
 import { REWARD_POLICY } from '../../core/common/collaboration-policy';
+import { countUnitOf } from '../../core/common/count-unit';
 import { AppError } from '../../core/common/errors/app-error';
 import { josa } from '../../core/common/josa';
 import {
@@ -35,18 +36,25 @@ export type RewardTerms = {
 export type RewardSettlementMethod =
   'NONE' | 'FIXED' | 'PER_VIEW' | 'FIXED_AND_PER_VIEW';
 
+function isInRange(
+  value: number,
+  range: { min: number; max: number; step: number },
+): boolean {
+  return (
+    Number.isInteger(value) &&
+    value >= range.min &&
+    value <= range.max &&
+    value % range.step === 0
+  );
+}
+
 // 범위와 단위를 함께 본다. 소수나 음수는 단위 검사에서 같이 걸린다.
 function assertRange(
   label: string,
   value: number,
   range: { min: number; max: number; step: number },
 ): void {
-  if (
-    !Number.isInteger(value) ||
-    value < range.min ||
-    value > range.max ||
-    value % range.step !== 0
-  ) {
+  if (!isInRange(value, range)) {
     throw new AppError(
       'VALIDATION_FAILED',
       `${josa(label, '은/는')} ${range.min.toLocaleString('ko-KR')}원부터 ${range.max.toLocaleString('ko-KR')}원까지 ${range.step.toLocaleString('ko-KR')}원 단위로 정해 주세요.`,
@@ -70,13 +78,8 @@ export function buildReward(
   const hasVoucher = !!input.voucher;
   const hasPerView = !!input.perView;
 
-  // 블로그 글은 조회수를 셀 수 없어 조회수 수당과 함께 쓸 수 없다.
-  if (opts.format === 'BLOG' && hasPerView) {
-    throw new AppError(
-      'VALIDATION_FAILED',
-      '블로그 글은 조회수를 셀 수 없어요.',
-    );
-  }
+  // 블로그 글은 조회수 대신 추적 링크 클릭 수로 센다. 같은 수당 틀을 쓰되 단가 범위만 클릭 단가다.
+  const unit = countUnitOf(opts.format);
   // 연결해 조회수를 읽을 수 없는(게이트가 닫힌) 새 길 플랫폼의 형식에는 조회수 수당을 걸 수 없다.
   // 인스타그램도 3단계에서 새 길로 옮겨 게이트를 본다(운영에서 INSTAGRAM을 빼면 릴스 조회수 수당을 만들 수 없다).
   // 쇼츠는 옛 길이라 게이트를 보지 않는다.
@@ -139,15 +142,24 @@ export function buildReward(
   let perViewCap: number | null = null;
   if (input.perView) {
     // 빈 값은 가게의 모집 조건 → 정책 기본값 순으로 채운다.
+    const rateRange =
+      unit === 'CLICK' ? REWARD_POLICY.blogClickRate : REWARD_POLICY.viewRate;
     viewRatePerThousand =
       input.perView.ratePerThousand ??
-      defaults.viewRatePerThousand ??
-      REWARD_POLICY.viewRate.default;
+      // 기본 단가는 형식의 단위와 맞을 때만 쓴다: 영상 기본값(1,000회당 2,000원)이 블로그 오퍼에, 클릭 기본값이 영상 오퍼에 새어 들어가면 범위 검사가 사용자가 입력하지 않은 값을 탓하게 된다.
+      (defaults.viewRatePerThousand != null &&
+      isInRange(defaults.viewRatePerThousand, rateRange)
+        ? defaults.viewRatePerThousand
+        : rateRange.default);
     perViewCap =
       input.perView.cap ??
       defaults.perViewCap ??
       REWARD_POLICY.perViewCap.default;
-    assertRange('조회수 단가', viewRatePerThousand, REWARD_POLICY.viewRate);
+    assertRange(
+      unit === 'CLICK' ? '클릭 단가' : '조회수 단가',
+      viewRatePerThousand,
+      rateRange,
+    );
     assertRange('조회수 수당 상한', perViewCap, REWARD_POLICY.perViewCap);
   }
 

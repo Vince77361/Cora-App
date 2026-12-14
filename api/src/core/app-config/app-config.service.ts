@@ -16,6 +16,7 @@ export class AppConfigService {
     return {
       reward: {
         viewRate: { ...REWARD_POLICY.viewRate },
+        clickRate: { ...REWARD_POLICY.blogClickRate },
         perViewCap: { ...REWARD_POLICY.perViewCap },
         fixedCash: {
           maxByCommissioner: {

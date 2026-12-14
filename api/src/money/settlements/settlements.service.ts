@@ -659,6 +659,7 @@ function planByViews(
     ratePerThousand: reward.viewRatePerThousand,
     cap: reward.perViewCap,
     fixedCash: reward.fixedCash,
+    unit: reward.unit,
   });
   return {
     finalViews: views,
@@ -686,6 +687,7 @@ function planFixed(
     ratePerThousand: 0,
     cap: 0,
     fixedCash: reward.fixedCash,
+    unit: reward.unit,
   });
   return {
     finalViews: null,

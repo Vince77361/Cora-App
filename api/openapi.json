@@ -5474,6 +5474,14 @@
       },
       "RewardConfigModel": {
         "properties": {
+          "clickRate": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RewardRangeModel"
+              }
+            ],
+            "description": "블로그 글의 클릭 단가. 1클릭당 원."
+          },
           "countingDays": {
             "description": "게시 뒤 조회수를 재는 기간(일).",
             "type": "integer"
@@ -5510,6 +5518,7 @@
         },
         "required": [
           "viewRate",
+          "clickRate",
           "perViewCap",
           "fixedCash",
           "voucher",

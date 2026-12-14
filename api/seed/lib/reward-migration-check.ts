@@ -202,6 +202,8 @@ export function compareReward(
           ratePerThousand: terms.viewRatePerThousand ?? 0,
           cap: terms.perViewCap ?? 0,
           fixedCash: terms.fixedCash,
+          // 옛 조회수 수당 협업만 비교한다(블로그 클릭 수당은 옛 계산이 없다).
+          unit: 'VIEW',
         });
         if (next.payout !== old.payout || next.refund !== old.refund) {
           fail(

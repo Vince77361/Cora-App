@@ -26,6 +26,7 @@ describe('settleReward', () => {
         ratePerThousand: 2000,
         cap: 60000,
         fixedCash: 0,
+        unit: 'VIEW',
       }),
     ).toEqual({
       viewPay: 25000,
@@ -42,6 +43,7 @@ describe('settleReward', () => {
         ratePerThousand: 2000,
         cap: 60000,
         fixedCash: 0,
+        unit: 'VIEW',
       }).viewPay,
     ).toBe(2);
     expect(
@@ -50,6 +52,7 @@ describe('settleReward', () => {
         ratePerThousand: 1500,
         cap: 60000,
         fixedCash: 0,
+        unit: 'VIEW',
       }).viewPay,
     ).toBe(748);
   });
@@ -61,6 +64,7 @@ describe('settleReward', () => {
         ratePerThousand: 2000,
         cap: 60000,
         fixedCash: 0,
+        unit: 'VIEW',
       }),
     ).toEqual({ viewPay: 60000, payout: 60000, refund: 0, capApplied: true });
     // 딱 상한이면 상한에 걸린 것이 아니다.
@@ -70,6 +74,7 @@ describe('settleReward', () => {
         ratePerThousand: 2000,
         cap: 60000,
         fixedCash: 0,
+        unit: 'VIEW',
       }).capApplied,
     ).toBe(false);
   });
@@ -81,6 +86,7 @@ describe('settleReward', () => {
         ratePerThousand: 2000,
         cap: 60000,
         fixedCash: 30000,
+        unit: 'VIEW',
       }),
     ).toEqual({ viewPay: 0, payout: 30000, refund: 60000, capApplied: false });
   });
@@ -92,6 +98,7 @@ describe('settleReward', () => {
         ratePerThousand: 2000,
         cap: 60000,
         fixedCash: 30000,
+        unit: 'VIEW',
       }),
     ).toEqual({
       viewPay: 25000,
@@ -112,6 +119,7 @@ describe('settleReward', () => {
         ratePerThousand: 10000,
         cap: 100000,
         fixedCash: 0,
+        unit: 'VIEW',
       });
       expect({ payout: next.payout, refund: next.refund }).toEqual(old);
     }
@@ -125,14 +133,55 @@ describe('settleReward', () => {
           ratePerThousand: 2000,
           cap: 60000,
           fixedCash,
+          unit: 'VIEW',
         });
         expect(r.payout + r.refund).toBe(fixedCash + 60000);
       }
     }
   });
 
+  describe('with the click unit', () => {
+    const clicks = {
+      ratePerThousand: 200,
+      cap: 60000,
+      fixedCash: 0,
+      unit: 'CLICK' as const,
+    };
+
+    it('pays the rate per click without dividing by a thousand', () => {
+      expect(settleReward({ ...clicks, views: 123 })).toEqual({
+        viewPay: 24600,
+        payout: 24600,
+        refund: 35400,
+        capApplied: false,
+      });
+    });
+
+    it('caps the click pay and marks the cap as applied', () => {
+      expect(settleReward({ ...clicks, views: 400 })).toEqual({
+        viewPay: 60000,
+        payout: 60000,
+        refund: 0,
+        capApplied: true,
+      });
+    });
+
+    it('keeps payout plus refund at fixed cash plus cap', () => {
+      for (let n = 0; n <= 600; n += 7) {
+        const r = settleReward({ ...clicks, views: n, fixedCash: 30000 });
+        expect(r.payout + r.refund).toBe(90000);
+      }
+    });
+  });
+
   it('rejects negative or fractional inputs', () => {
-    const ok = { views: 100, ratePerThousand: 2000, cap: 60000, fixedCash: 0 };
+    const ok = {
+      views: 100,
+      ratePerThousand: 2000,
+      cap: 60000,
+      fixedCash: 0,
+      unit: 'VIEW' as const,
+    };
     expect(() => settleReward({ ...ok, views: -1 })).toThrow();
     expect(() => settleReward({ ...ok, views: 1.5 })).toThrow();
     expect(() => settleReward({ ...ok, ratePerThousand: -1 })).toThrow();

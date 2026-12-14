@@ -17,6 +17,13 @@ describe('collaboration policy', () => {
     expect(perViewCap.default % perViewCap.step).toBe(0);
   });
 
+  it('keeps the blog click rate default inside its own range and step', () => {
+    const { blogClickRate } = REWARD_POLICY;
+    expect(blogClickRate.default).toBeGreaterThanOrEqual(blogClickRate.min);
+    expect(blogClickRate.default).toBeLessThanOrEqual(blogClickRate.max);
+    expect(blogClickRate.default % blogClickRate.step).toBe(0);
+  });
+
   it('offers fixed cash presets that fit the store maximum and step', () => {
     const { fixedCash } = REWARD_POLICY;
     for (const preset of fixedCash.presets) {

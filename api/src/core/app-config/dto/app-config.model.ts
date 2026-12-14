@@ -56,6 +56,12 @@ export class RewardConfigModel {
   @ApiProperty({ type: RewardRangeModel, description: '1,000회당 원.' })
   viewRate!: RewardRangeModel;
 
+  @ApiProperty({
+    type: RewardRangeModel,
+    description: '블로그 글의 클릭 단가. 1클릭당 원.',
+  })
+  clickRate!: RewardRangeModel;
+
   @ApiProperty({ type: RewardRangeModel, description: '조회수 수당 상한(원).' })
   perViewCap!: RewardRangeModel;
 

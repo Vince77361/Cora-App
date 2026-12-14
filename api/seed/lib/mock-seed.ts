@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import type { ContentFormat } from '@prisma/client';
 import { Clock } from '../../src/core/common/clock';
+import { countUnitOf } from '../../src/core/common/count-unit';
 import { kstDateString } from '../../src/core/common/kst';
 import { SIDO_LIST } from '../../src/core/common/regions';
 import { StoragePort } from '../../src/core/integrations/storage/storage.port';
@@ -521,6 +522,7 @@ export async function runMockSeed(
     ratePerThousand: reward.viewRatePerThousand,
     cap: reward.perViewCap,
     fixedCash: reward.fixedCash,
+    unit: countUnitOf(terms.format),
   });
   const escrow = maxCashBurden(reward);
   const submittedAt = at(COLLAB_TIMELINE.submittedDaysAgo);

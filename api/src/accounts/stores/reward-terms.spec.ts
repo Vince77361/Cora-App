@@ -1,3 +1,4 @@
+import { REWARD_POLICY } from '../../core/common/collaboration-policy';
 import { AppError } from '../../core/common/errors/app-error';
 import {
   buildBidTerms,
@@ -94,10 +95,60 @@ describe('buildReward', () => {
     expect(hasViewPay(both)).toBe(true);
   });
 
-  it('rejects view pay for a blog post with the existing wording', () => {
-    expect(() => buildReward({ perView: {} }, { format: 'BLOG' })).toThrow(
-      new AppError('VALIDATION_FAILED', '블로그 글은 조회수를 셀 수 없어요.'),
+  it('accepts a per-click reward for a blog post', () => {
+    const r = buildReward(
+      { perView: { ratePerThousand: 200, cap: 60000 } },
+      { format: 'BLOG' },
     );
+    expect(r.viewRatePerThousand).toBe(200);
+    expect(r.perViewCap).toBe(60000);
+  });
+
+  it('fills the click rate default for a blog post when the rate is empty', () => {
+    expect(
+      buildReward({ perView: {} }, { format: 'BLOG' }).viewRatePerThousand,
+    ).toBe(REWARD_POLICY.blogClickRate.default);
+  });
+
+  it('rejects a click rate outside 50 to 1000 or off the 50 won step', () => {
+    for (const ratePerThousand of [1500, 2000, 49, 25, 0, 1050]) {
+      expect(() =>
+        buildReward({ perView: { ratePerThousand } }, { format: 'BLOG' }),
+      ).toThrow(AppError);
+    }
+    expect(() =>
+      buildReward({ perView: { ratePerThousand: 1500 } }, { format: 'BLOG' }),
+    ).toThrow(/^클릭 단가는 50원부터 1,000원까지 50원 단위로/);
+  });
+
+  it('still rejects a per-thousand rate that a click rate would allow for a video', () => {
+    expect(() =>
+      buildReward({ perView: { ratePerThousand: 200 } }, store),
+    ).toThrow(AppError);
+  });
+
+  it('does not carry a per-thousand default rate into a blog offer or a click default into a video offer', () => {
+    expect(
+      buildReward(
+        { perView: {} },
+        { format: 'BLOG', defaults: { viewRatePerThousand: 2000 } },
+      ).viewRatePerThousand,
+    ).toBe(200);
+    expect(
+      buildReward(
+        { perView: {} },
+        { format: 'BLOG', defaults: { viewRatePerThousand: 300 } },
+      ).viewRatePerThousand,
+    ).toBe(300);
+    expect(
+      buildReward(
+        { perView: {} },
+        { ...store, defaults: { viewRatePerThousand: 200 } },
+      ).viewRatePerThousand,
+    ).toBe(2000);
+  });
+
+  it('keeps fixed cash and vouchers for a blog post', () => {
     // 고정 현금과 식사권은 블로그 글에도 쓸 수 있다.
     expect(() =>
       buildReward({ voucher: {}, fixedCash: 30000 }, { format: 'BLOG' }),
@@ -418,9 +469,9 @@ describe('buildTerms', () => {
         reward: { perView: { ratePerThousand: 10000 } },
       }),
     ).toThrow(AppError);
-    expect(() =>
+    expect(
       buildTerms({ format: 'BLOG', reward: { perView: {} } }),
-    ).toThrow('블로그 글은 조회수를 셀 수 없어요.');
+    ).toMatchObject({ viewRatePerThousand: 200, perViewCap: 60000 });
   });
 });
 

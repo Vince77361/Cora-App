@@ -261,6 +261,7 @@ describe('payoutStatusOf', () => {
 
 describe('liveAmounts', () => {
   const terms = {
+    format: 'REELS' as const,
     viewRatePerThousand: 2000,
     perViewCap: 60000,
     fixedCash: 0,
@@ -278,7 +279,12 @@ describe('liveAmounts', () => {
       liveAmounts({
         stage: 'COUNTING',
         views: 4320,
-        terms: { viewRatePerThousand: 10000, perViewCap: 100000, fixedCash: 0 },
+        terms: {
+          format: 'REELS',
+          viewRatePerThousand: 10000,
+          perViewCap: 100000,
+          fixedCash: 0,
+        },
       }),
     ).toEqual({ earned: 43200, refund: 56800 });
   });
@@ -288,6 +294,21 @@ describe('liveAmounts', () => {
       earned: 60000,
       refund: 0,
     });
+  });
+
+  it('counts a blog post by clicks at the rate per click', () => {
+    expect(
+      liveAmounts({
+        stage: 'COUNTING',
+        views: 123,
+        terms: {
+          format: 'BLOG',
+          viewRatePerThousand: 200,
+          perViewCap: 60000,
+          fixedCash: 0,
+        },
+      }),
+    ).toEqual({ earned: 24600, refund: 35400 });
   });
 
   it('adds fixed cash to what the creator has earned and keeps it out of the refund', () => {

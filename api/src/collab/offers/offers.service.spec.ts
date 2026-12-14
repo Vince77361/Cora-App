@@ -682,7 +682,8 @@ describe('OffersService', () => {
       service.send(OWNER, {
         creatorId: CREATOR,
         format: 'BLOG',
-        reward: { perView: {} },
+        // 클릭 단가 범위(50~1,000원) 밖이다.
+        reward: { perView: { ratePerThousand: 1500 } },
       }),
     ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
   });

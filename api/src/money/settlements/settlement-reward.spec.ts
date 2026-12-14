@@ -36,6 +36,7 @@ describe('rewardOf', () => {
       fixedCash: 30000,
       viewRatePerThousand: 2000,
       perViewCap: 60000,
+      unit: 'VIEW',
     });
     expect(repo.findConcludedContractSnapshot).not.toHaveBeenCalled();
   });

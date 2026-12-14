@@ -1,3 +1,5 @@
+import { CountUnit, rateDivisorOf } from '../../core/common/count-unit';
+
 // 정산 숫자 계산. 모두 원 단위 정수이고 시각이나 DB를 모르는 순수 함수다.
 
 // 수수료는 내림이다. 소수점 아래를 반올림하면 사장님이 낸 돈보다 장부에 더 쌓일 수 있다.
@@ -10,17 +12,23 @@ export function feeFor(escrow: number, feeRate: number): number {
 // 새 보상 계산: 고정 현금은 그대로 지급하고, 조회수 수당(1,000회당 단가)은 상한까지만 지급한다.
 // 환불은 상한에서 수당을 뺀 값이다. 고정 현금은 환불에 섞이지 않는다.
 // 지급액 + 환불액은 항상 고정 현금 + 상한이라 에스크로 잔액이 0이 된다.
+// 블로그 글은 같은 틀에 클릭 수를 넣는다(unit = 'CLICK'): 이때 views는 클릭 수, ratePerThousand는 원/클릭이다.
+// 필드 이름을 그대로 두는 것은 저장된 조건 사본·호출부를 바꾸지 않으려는 것이다.
 export function settleReward(p: {
   views: number;
   ratePerThousand: number;
   cap: number;
   fixedCash: number;
+  unit: CountUnit;
 }): { viewPay: number; payout: number; refund: number; capApplied: boolean } {
-  assertWholeWon(p.views, '조회수');
-  assertWholeWon(p.ratePerThousand, '1,000회당 단가');
+  assertWholeWon(p.views, p.unit === 'CLICK' ? '클릭 수' : '조회수');
+  assertWholeWon(
+    p.ratePerThousand,
+    p.unit === 'CLICK' ? '클릭 단가' : '1,000회당 단가',
+  );
   assertWholeWon(p.cap, '상한');
   assertWholeWon(p.fixedCash, '고정 현금');
-  const raw = Math.floor((p.views * p.ratePerThousand) / 1000);
+  const raw = Math.floor((p.views * p.ratePerThousand) / rateDivisorOf(p.unit));
   const viewPay = Math.min(raw, p.cap);
   return {
     viewPay,
