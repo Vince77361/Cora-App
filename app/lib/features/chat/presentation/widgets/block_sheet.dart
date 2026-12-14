@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/cora_toast_tokens.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_secondary_button.dart';
 import '../chat_text.dart';
@@ -27,6 +28,10 @@ class BlockSheet extends StatefulWidget {
 }
 
 class _BlockSheetState extends State<BlockSheet> with ChatSheetAction {
+  // 차단하기 아래에 취소 단추가 하나 더 있어서 토스트가 차단하기를 가리지 않게 그만큼 더 올린다.
+  @override
+  double get toastBottomOffset => CoraToastTokens.aboveTwoButtonBar;
+
   @override
   Widget build(BuildContext context) => ChatSheetBody(
     children: [

@@ -141,6 +141,19 @@ void main() {
       _expectToastAboveSheet('진행 중인 협업이 있어요. 문의하기로 알려 주세요.');
       expect(find.text('모아 스튜디오님을 차단할까요?'), findsOneWidget);
       expect(chat.blocked, isEmpty);
+      // 단추가 둘(차단하기 + 취소)인 시트라 토스트의 아래 끝이 위 단추(차단하기)의 위 끝보다 위다.
+      final toast = tester.getRect(
+        find
+            .ancestor(
+              of: find.text('진행 중인 협업이 있어요. 문의하기로 알려 주세요.'),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(
+        toast.bottom,
+        lessThanOrEqualTo(tester.getRect(find.text('차단하기').last).top),
+      );
 
       // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
       await tester.pump(const Duration(seconds: 4));

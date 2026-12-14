@@ -6,9 +6,9 @@ import '../../../../core/text/utf16_length_limiting_formatter.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
+import '../../../../core/theme/cora_toast_tokens.dart';
 import '../../../../core/ui/cora_field_box.dart';
 import '../../../../core/ui/cora_primary_button.dart';
-import '../../../../core/theme/cora_toast_tokens.dart';
 import '../../../../core/ui/cora_toast.dart';
 
 /// 이의 사유의 최대 글자 수(서버 검증과 같다, `VIEW_REPORT_POLICY`). 서버가 UTF-16 단위로 세므로 앱도 그렇게 센다.

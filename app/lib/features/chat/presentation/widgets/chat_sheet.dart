@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
-import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/theme/cora_toast_tokens.dart';
+import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_toast.dart';
 
 /// 대화방 메뉴가 여는 확인·선택 시트의 공통 틀(차단, 신고, 협의 그만두기: 캔버스에 없는 화면). 요청 거절 시트와
@@ -45,6 +45,9 @@ Future<T?> showChatSheet<T>(BuildContext context, WidgetBuilder builder) {
 mixin ChatSheetAction<T extends StatefulWidget> on State<T> {
   bool busy = false;
 
+  /// 실패 토스트를 띄울 높이. 확정 단추 밑에 보조 단추가 더 있는 시트는 그만큼 더 올린다.
+  double get toastBottomOffset => CoraToastTokens.aboveActionBar;
+
   Future<void> runAction(Future<String?> Function() action) async {
     if (busy) return;
     setState(() => busy = true);
@@ -55,11 +58,7 @@ mixin ChatSheetAction<T extends StatefulWidget> on State<T> {
     } else {
       // 쓴 글을 잃지 않게 시트는 열어 둔다. 시도마다 직접 띄우므로 같은 실패가 또 나도 매번 뜬다.
       setState(() => busy = false);
-      showCoraToast(
-        context,
-        failure,
-        bottomOffset: CoraToastTokens.aboveActionBar,
-      );
+      showCoraToast(context, failure, bottomOffset: toastBottomOffset);
     }
   }
 }

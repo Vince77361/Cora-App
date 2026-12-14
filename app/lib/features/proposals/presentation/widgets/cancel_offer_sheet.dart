@@ -5,10 +5,10 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
+import '../../../../core/theme/cora_toast_tokens.dart';
 import '../../../../core/ui/cora_info_tile.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_secondary_button.dart';
-import '../../../../core/theme/cora_toast_tokens.dart';
 import '../../../../core/ui/cora_toast.dart';
 import '../../../offer_terms/presentation/offer_terms_text.dart';
 import '../../domain/proposal.dart';
@@ -88,7 +88,8 @@ class _CancelOfferSheetState extends State<CancelOfferSheet> {
       showCoraToast(
         context,
         failure.conflict ? CancelOfferSheet.conflict : CancelOfferSheet.failed,
-        bottomOffset: CoraToastTokens.aboveActionBar,
+        // 확인 단계는 `취소하기` 아래에 `그대로 두기`가 더 있다. 위 단추를 가리지 않게 그만큼 더 올린다.
+        bottomOffset: CoraToastTokens.aboveTwoButtonBar,
       );
       return;
     }
