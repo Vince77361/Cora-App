@@ -54,12 +54,25 @@ const JWT = /eyJ[\w-]{5,}\.[\w-]{5,}(?:\.[\w-]*)?/g;
 const BEARER = /\bBearer\s+[\w.~+/=-]{8,}/gi;
 const EMAIL =
   /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+// 블로그 독자가 누르는 추적 링크 경로(`/t/<code>`). 독자에게는 앱 로그인이 없어 code가 곧 링크의 열쇠이고(10자라 길이 규칙으로는 못 잡는다),
+// 독자의 브라우저 정보(user-agent)는 설계상 남기지 않는 값이다. 그래서 이 경로의 이벤트는 code를 앞 4자만 남기고 user-agent를 지운다.
+const TRACKING_CODE = /(\/t\/)([A-Za-z0-9]{4})[A-Za-z0-9]+/g;
+const TRACKING_PATH = /\/t\//;
+
+function maskTrackingCode(text: string): string {
+  return text.replace(TRACKING_CODE, '$1$2…');
+}
+
+function isTrackingPath(value: unknown): boolean {
+  return typeof value === 'string' && TRACKING_PATH.test(stripQuery(value));
+}
+
 // 오류 메시지와 이동 경로 글에는 DB 값·전화번호·토큰이 섞여 들어올 수 있어 한 번 더 가린다.
 // 운영자 알림의 sanitizeAlertBody와 비슷하지만, 공용 층(core/common)이 연동 쪽 파일을 부르지 않도록 필요한 만큼만 따로 둔다.
 // 전화번호 규칙만은 따로 두면 한쪽만 고쳐져 새므로 공용 함수(phone-mask)를 같이 쓴다.
 function scrubText(text: string): string {
   return maskPhoneNumbers(
-    text
+    maskTrackingCode(text)
       .replace(JWT, '[token]')
       .replace(BEARER, '[token]')
       .replace(EMAIL, '[email]'),
@@ -130,13 +143,17 @@ export function scrubEvent<T extends ScrubbableEvent>(
     delete request.data;
     // Sentry가 REMOTE_ADDR 같은 서버 환경 값(클라이언트 IP)을 싣는 자리.
     delete request.env;
+    const tracking =
+      isTrackingPath(request.url) || isTrackingPath(event.transaction);
     if (typeof request.url === 'string') {
       request.url = scrubPath(stripQuery(request.url));
     }
     if (request.headers) {
       request.headers = Object.fromEntries(
-        Object.entries(request.headers).filter(([name]) =>
-          ALLOWED_HEADERS.has(name.toLowerCase()),
+        Object.entries(request.headers).filter(
+          ([name]) =>
+            ALLOWED_HEADERS.has(name.toLowerCase()) &&
+            !(tracking && name.toLowerCase() === 'user-agent'),
         ),
       );
     }

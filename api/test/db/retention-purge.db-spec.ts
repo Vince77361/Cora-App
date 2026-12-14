@@ -36,6 +36,7 @@ describe('retention purge', () => {
         null as never,
         null as never,
         null as never,
+        null as never,
       ),
     );
   });

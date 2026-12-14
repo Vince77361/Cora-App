@@ -4,6 +4,7 @@ import type { Collaboration, TrackingLink } from '@prisma/client';
 import { FakeClock } from '../../../test/support/fake-clock';
 import { FakeWindowCounterStore } from '../../../test/support/fake-window-counter-store';
 import type { PlaceLinksService } from '../../matching/place-links/place-links.service';
+import type { OperatorAlertPort } from '../../core/integrations/operator-alert/operator-alert.port';
 import type { StoresService } from '../../accounts/stores/stores.service';
 import type { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { TrackingLinksRepository } from './tracking-links.repository';
@@ -146,11 +147,16 @@ describe('TrackingLinksService', () => {
   let placeId: string | null;
   let baseUrl: string | undefined;
   let fingerprintKey: string | undefined;
+  let alerts: { subject: string; body: string }[];
+  let alertFails: boolean;
   let service: TrackingLinksService;
 
   beforeEach(() => {
+    alerts = [];
+    alertFails = false;
     jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     repo = new FakeRepo();
     clock = new FakeClock(new Date('2026-12-16T03:00:00.000Z'));
     counter = new FakeWindowCounterStore();
@@ -188,6 +194,13 @@ describe('TrackingLinksService', () => {
       counter,
       clock,
       config,
+      {
+        alert: (input: { subject: string; body: string }) => {
+          if (alertFails) return Promise.reject(new Error('mail down'));
+          alerts.push(input);
+          return Promise.resolve();
+        },
+      } as unknown as OperatorAlertPort,
     );
   });
 
@@ -250,6 +263,42 @@ describe('TrackingLinksService', () => {
       };
       await service.issueFor(COLLABORATION);
       expect(repo.links).toHaveLength(0);
+    });
+
+    it('alerts the operator when the collaboration has no store, naming only the collaboration id', async () => {
+      collaboration = {
+        id: COLLABORATION,
+        storeId: null,
+        terms: termsOf('BLOG', 60000),
+      };
+      await service.issueFor(COLLABORATION);
+      expect(repo.links).toHaveLength(0);
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0].body).toContain(COLLABORATION);
+    });
+
+    it('alerts the operator when the store cannot be read', async () => {
+      mapContext = null;
+      await service.issueFor(COLLABORATION);
+      expect(repo.links).toHaveLength(0);
+      expect(alerts).toHaveLength(1);
+    });
+
+    it('does not alert when a link is made or when the collaboration needs none', async () => {
+      await service.issueFor(COLLABORATION);
+      collaboration = {
+        id: COLLABORATION,
+        storeId: STORE,
+        terms: termsOf('SHORTS', 60000),
+      };
+      await service.issueFor('33333333-3333-4333-8333-333333333333');
+      expect(alerts).toHaveLength(0);
+    });
+
+    it('does not fail the caller when the alert itself cannot be sent', async () => {
+      mapContext = null;
+      alertFails = true;
+      await expect(service.issueFor(COLLABORATION)).resolves.toBeUndefined();
     });
 
     it('sends to the naver place page when the store has a linked place id', async () => {
@@ -316,6 +365,23 @@ describe('TrackingLinksService', () => {
       placeId = '1234567';
       await service.issueFor(COLLABORATION);
       code = repo.links[0].code;
+    });
+
+    it('answers with the unknown-link result instead of failing when the link lookup breaks, logging only the first 4 characters of the code', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn');
+      jest
+        .spyOn(repo, 'findByCode')
+        .mockRejectedValue(new Error('connection to db-host:5432 refused'));
+      await expect(service.visit(code, VIEW)).resolves.toEqual({
+        kind: 'UNKNOWN',
+      });
+      expect(repo.clicks).toHaveLength(0);
+      const logged = warn.mock.calls.map((call) => String(call[0])).join('\n');
+      expect(logged).toContain(`${code.slice(0, 4)}…`);
+      expect(logged).not.toContain(code);
+      expect(logged).not.toContain(BROWSER);
+      expect(logged).not.toContain(VIEW.ip);
+      expect(logged).not.toContain('db-host');
     });
 
     it('redirects to the destination and counts one click', async () => {

@@ -5,6 +5,7 @@ import { StoresService } from '../../accounts/stores/stores.service';
 import { Clock } from '../../core/common/clock';
 import { countUnitOf } from '../../core/common/count-unit';
 import { kstDateString } from '../../core/common/kst';
+import { OperatorAlertPort } from '../../core/integrations/operator-alert/operator-alert.port';
 import { mapLinkOf } from '../../core/integrations/place-search/naver-place.mapper';
 import { WindowCounterStore } from '../../core/redis/window-counter-store';
 import { PlaceLinksService } from '../../matching/place-links/place-links.service';
@@ -35,7 +36,7 @@ const WARN_INTERVAL_MS = 60_000;
 // 측정 기간에 클릭을 세는 단계. 멈춤(HALTED)·환급·정산 뒤는 세지 않는다.
 const COUNTING_STAGE = 'COUNTING';
 
-type WarnKind = 'rate-limit' | 'click-save';
+type WarnKind = 'rate-limit' | 'click-save' | 'lookup';
 
 export type VisitResult =
   | { kind: 'REDIRECT'; url: string }
@@ -64,6 +65,7 @@ export class TrackingLinksService {
     private readonly counter: WindowCounterStore,
     private readonly clock: Clock,
     private readonly config: ConfigService,
+    private readonly operatorAlert: OperatorAlertPort,
   ) {}
 
   // 결제가 끝나 협업이 시작될 때 부른다. 블로그이고 클릭 수당이 있을 때만 만들고, 이미 있으면 그대로 둔다(여러 번 불러도 한 번만 생긴다).
@@ -74,14 +76,16 @@ export class TrackingLinksService {
     if (countUnitOf(terms.format) !== 'CLICK' || !hasViewPay(terms)) return;
     if (await this.links.findByCollaboration(collaborationId)) return;
     if (!collaboration.storeId) {
-      this.logger.warn(
+      await this.linkNotMade(
+        collaborationId,
         `가게가 없는 협업이라 추적 링크를 만들지 못했어요. collaboration=${collaborationId}`,
       );
       return;
     }
     const destinationUrl = await this.destinationFor(collaboration.storeId);
     if (destinationUrl === null) {
-      this.logger.warn(
+      await this.linkNotMade(
+        collaborationId,
         `가게를 읽지 못해 추적 링크를 만들지 못했어요. collaboration=${collaborationId}`,
       );
       return;
@@ -104,6 +108,25 @@ export class TrackingLinksService {
       if (await this.links.findByCollaboration(collaborationId)) return;
     }
     throw new Error('추적 링크 code를 정하지 못했어요.');
+  }
+
+  // 링크를 만들지 못하면 크리에이터는 수당 0원이고 사장님은 상한 전액을 환급받는데 둘 다 이유를 모른다.
+  // 그래서 로그만 남기지 않고 운영자에게도 알린다. 알림 전달이 실패해도 결제 뒤 흐름은 막지 않는다.
+  private async linkNotMade(
+    collaborationId: string,
+    logLine: string,
+  ): Promise<void> {
+    this.logger.warn(logLine);
+    try {
+      await this.operatorAlert.alert({
+        subject: '블로그 협업의 추적 링크를 만들지 못했어요. 확인해 주세요.',
+        body: `협업 ID: ${collaborationId}\n링크가 없으면 클릭 수당이 0원으로 정산돼요.`,
+      });
+    } catch (error) {
+      this.logger.error(
+        `추적 링크 실패 알림을 보내지 못했어요. collaboration=${collaborationId} ${errorName(error)}`,
+      );
+    }
   }
 
   // 크리에이터에게 보여 줄 링크. 링크가 없거나 서버의 공개 주소가 없으면 null이다.
@@ -147,7 +170,18 @@ export class TrackingLinksService {
       return { kind: 'LIMITED' };
     }
     if (!isTrackingCode(code)) return { kind: 'UNKNOWN' };
-    const link = await this.links.findByCode(code);
+    let link: Awaited<ReturnType<TrackingLinksRepository['findByCode']>>;
+    try {
+      link = await this.links.findByCode(code);
+    } catch (error) {
+      // DB가 막혀도 읽는 사람에게 500을 주지 않는다: 고정 안내 화면으로 답한다(컨트롤러가 UNKNOWN을 그렇게 보낸다).
+      // 로그에는 code 앞 4자와 오류 이름만 남긴다(UA·IP·전체 code는 남기지 않는다).
+      this.warnThrottled(
+        'lookup',
+        `추적 링크를 읽지 못했어요. code=${code.slice(0, 4)}… ${errorName(error)}`,
+      );
+      return { kind: 'UNKNOWN' };
+    }
     if (!link || !isAllowedDestination(link.destinationUrl)) {
       return { kind: 'UNKNOWN' };
     }

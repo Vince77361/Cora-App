@@ -206,6 +206,47 @@ describe('scrubEvent', () => {
   });
 });
 
+describe('scrubEvent for the public tracking link path', () => {
+  const code = 'aB3dE5gH7j';
+  const event = () => ({
+    message: `GET /t/${code} failed`,
+    transaction: `GET /t/${code}`,
+    request: {
+      method: 'GET',
+      url: `https://api.cora.example/t/${code}?utm=1`,
+      headers: {
+        'user-agent': 'Mozilla/5.0 (iPhone)',
+        accept: 'text/html',
+        'x-request-id': 'req-1',
+      },
+    },
+    breadcrumbs: [{ message: `redirect /t/${code}` }],
+    exception: {
+      values: [{ type: 'Error', value: `lookup failed for /t/${code}` }],
+    },
+  });
+
+  it('drops the user-agent header and keeps only the first 4 characters of the code', () => {
+    const out = scrubEvent(event());
+    expect(out.request?.headers).not.toHaveProperty('user-agent');
+    expect(out.request?.headers).toHaveProperty('x-request-id');
+    expect(out.request?.url).toBe('https://api.cora.example/t/aB3d…');
+    expect(out.transaction).toBe('GET /t/aB3d…');
+    expect(JSON.stringify(out)).not.toContain(code);
+  });
+
+  it('keeps the user-agent for every other path', () => {
+    const out = scrubEvent({
+      transaction: 'GET /offers',
+      request: {
+        url: 'https://api.cora.example/offers',
+        headers: { 'user-agent': 'cora-app/1.0' },
+      },
+    });
+    expect(out.request?.headers?.['user-agent']).toBe('cora-app/1.0');
+  });
+});
+
 describe('createErrorReporter', () => {
   it('returns a no-op reporter that never throws when no DSN is set', () => {
     const reporter = createErrorReporter(loadEnv(baseEnv));
