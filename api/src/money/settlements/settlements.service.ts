@@ -131,8 +131,24 @@ export class SettlementsService {
 
     await this.ensureSnapshot(collaboration, dayIndex, context);
     if (await this.isUnreadable(collaboration, false)) {
-      await this.viewReport.requestEvidence(collaboration);
+      await this.requestEvidenceOrAlert(collaboration);
     }
+  }
+
+  // 읽지 못한 날이 이어질 때 크리에이터에게 인사이트 캡처를 요청한다. 단, 클릭으로 세는 블로그 협업에는 캡처할 화면이 없다:
+  // 그 협업이 읽지 못한 날을 만드는 것은 우리 DB를 사흘 연속 읽지 못했을 때뿐이라 크리에이터가 할 일이 아니다.
+  // 대신 운영자에게 알린다(캡처가 안 오면 기한 작업이 협업을 멈추고, 그때도 운영자에게 알린다).
+  private async requestEvidenceOrAlert(
+    collaboration: Collaboration,
+  ): Promise<void> {
+    if (countUnitOfTerms(collaboration.terms) !== 'CLICK') {
+      await this.viewReport.requestEvidence(collaboration);
+      return;
+    }
+    await this.operatorAlert.alert({
+      subject: '블로그 클릭 수를 사흘 연속 읽지 못했어요. 확인해 주세요.',
+      body: `협업 ID: ${collaboration.id}`,
+    });
   }
 
   // settle 작업: 7일 집계가 끝난 협업의 정산을 "계산 만들기"와 "확인 완료"로 나눈다.
@@ -231,7 +247,7 @@ export class SettlementsService {
     if (await this.isUnreadable(collaboration, true)) {
       // 연결 계정의 조회수를 믿을 수 없다. 캡처를 요청하고(이미 보냈다면 같은 키라 그대로다),
       // 캡처가 와 있으면 그 조회수로 계산을 만든다. 없으면 기간이 끝난 뒤 3일까지 기다리고, 그때까지 없으면 멈춘다.
-      await this.viewReport.requestEvidence(collaboration);
+      await this.requestEvidenceOrAlert(collaboration);
       const evidence = await this.repository.findEvidence(collaboration.id);
       if (!evidence) {
         await this.scheduleEvidenceHalt(collaboration);

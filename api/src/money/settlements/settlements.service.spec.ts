@@ -80,6 +80,7 @@ async function build(
     haltedReason?: string | null;
     submitted?: boolean;
     now?: Date;
+    format?: string;
   } = {},
 ) {
   const terms = options.terms ?? {
@@ -97,7 +98,7 @@ async function build(
     settlementMethod: options.method ?? 'PER_VIEW',
     commissionerId: STORE,
     creatorId: CREATOR,
-    terms: { format: 'REELS', ...terms },
+    terms: { format: options.format ?? 'REELS', ...terms },
     haltedReason: options.haltedReason ?? null,
     submittedUrl:
       options.submitted === false
@@ -193,6 +194,13 @@ async function build(
     },
   };
   const ended: string[] = [];
+  // 블로그 클릭 읽기. failWith를 주면 DB를 읽지 못한 것이다.
+  const trackingLinks = {
+    failWith: null as Error | null,
+    cumulativeClicks: function (this: { failWith: Error | null }) {
+      return this.failWith ? Promise.reject(this.failWith) : Promise.resolve(5);
+    },
+  };
   const service = new SettlementsService(
     db.settlementsRepository,
     db.collaborationsRepository,
@@ -216,7 +224,7 @@ async function build(
     clock,
     deliveries as never,
     null as never,
-    null as never,
+    trackingLinks as never,
   );
   return {
     db,
@@ -228,6 +236,7 @@ async function build(
     refundPort,
     viewCount,
     viewReport,
+    trackingLinks,
     gate,
     ended,
     clock,
@@ -521,6 +530,31 @@ describe('SettlementsService.settle with a view payment', () => {
       jobKey: evidenceHaltJobKey(COLLAB),
     });
     expect(db.collaborations.get(COLLAB)?.stage).toBe('COUNTING');
+  });
+
+  it('alerts the operator, not the creator, and still schedules the halt when a blog click read fails at settlement', async () => {
+    const { db, alert, viewReport, jobs, trackingLinks, service } = await build(
+      { format: 'BLOG' },
+    );
+    trackingLinks.failWith = new Error('db down');
+    db.snapshots.push(
+      ...[0, 1, 2, 3, 4].map(
+        (dayIndex) =>
+          ({
+            id: `s${dayIndex}`,
+            collaborationId: COLLAB,
+            dayIndex,
+            views: null,
+          }) as never,
+      ),
+    );
+
+    await service.settle(COLLAB, settleJobKey(COLLAB), { finalAttempt: true });
+
+    expect(viewReport.calls).toEqual([]);
+    expect(alert.alerts).toHaveLength(1);
+    expect(jobs.pending()).toHaveLength(1);
+    expect(jobs.pending()[0].name).toBe('evidence-missing-halt');
   });
 
   it('builds the calculation from the capture views when the creator already sent one', async () => {
@@ -878,6 +912,27 @@ describe('SettlementsService.takeSnapshot', () => {
     await service.takeSnapshot(COLLAB, 2);
 
     expect(viewReport.calls).toEqual(['requestEvidence']);
+    expect(db.collaborations.get(COLLAB)?.stage).toBe('COUNTING');
+  });
+
+  it('alerts the operator instead of asking the creator for a capture when a blog click read fails three days in a row', async () => {
+    const { db, alert, viewReport, trackingLinks, service } = await build({
+      format: 'BLOG',
+    });
+    trackingLinks.failWith = new Error('db down');
+
+    for (const dayIndex of [0, 1, 2]) {
+      await service.takeSnapshot(COLLAB, dayIndex, { finalAttempt: true });
+    }
+
+    expect(db.snapshots.map((snapshot) => snapshot.views)).toEqual([
+      null,
+      null,
+      null,
+    ]);
+    expect(viewReport.calls).toEqual([]);
+    expect(alert.alerts).toHaveLength(1);
+    expect(alert.alerts[0].body).toContain(COLLAB);
     expect(db.collaborations.get(COLLAB)?.stage).toBe('COUNTING');
   });
 
