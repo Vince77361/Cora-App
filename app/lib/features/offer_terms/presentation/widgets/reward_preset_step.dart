@@ -58,7 +58,8 @@ class RewardPresetStep extends StatefulWidget {
   static const cashFieldKey = ValueKey<String>('rewardPreset.cash');
 
   static String burdenSentence(int burden, CountUnit unit) =>
-      '최대 현금 부담 ${wonExact(burden)}, ${unit == CountUnit.click ? '클릭' : '조회수'}가 적으면 남은 돈은 돌려드려요.';
+      // 받침 유무로 조사가 갈린다(조회수가 / 클릭이).
+      '최대 현금 부담 ${wonExact(burden)}, ${unit == CountUnit.click ? '클릭이' : '조회수가'} 적으면 남은 돈은 돌려드려요.';
 
   static String presetTitle(RewardPreset preset, CountUnit unit) =>
       switch (preset) {

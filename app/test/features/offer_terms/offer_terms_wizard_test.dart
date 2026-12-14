@@ -479,6 +479,12 @@ void main() {
       expect(_enabled(tester, clickCombo), isTrue);
       expect(_selected(tester, clickCombo), isTrue);
       expect(find.text('클릭 1회당 200원 · 1인 최대 60,000원'), findsOneWidget);
+      // 조사는 받침에 맞춘다(클릭이 / 조회수가).
+      expect(
+        find.textContaining('클릭이 적으면 남은 돈은 돌려드려요.', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.textContaining('클릭가', findRichText: true), findsNothing);
     },
   );
 
