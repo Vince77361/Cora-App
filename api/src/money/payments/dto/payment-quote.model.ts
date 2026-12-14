@@ -70,7 +70,7 @@ export class PaymentQuoteModel {
   @ApiProperty({
     type: 'integer',
     nullable: true,
-    description: '조회수 수당 상한(원). 조회수 수당이 없으면 null.',
+    description: '수당(조회수 또는 클릭) 상한(원). 수당이 없으면 null.',
   })
   perViewCap!: number | null;
 }

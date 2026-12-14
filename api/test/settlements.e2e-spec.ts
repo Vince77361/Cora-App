@@ -961,6 +961,8 @@ describe('settlements', () => {
         ratePerThousand: 200,
         perViewCap: 60000,
         connected: false,
+        // 가게에 인스타그램이 있어도 클릭 수를 그 평균과 비교하지 않는다(아래에서 값이 비어 있는지 본다).
+        instagram: 'https://www.instagram.com/haru_cup/',
       });
       const links = app.get(TrackingLinksService);
       await links.issueFor(s.collaborationId);
@@ -986,6 +988,7 @@ describe('settlements', () => {
     }
 
     it('settles 7 counted clicks at 200 won each as 1400 and refunds the rest of the cap', async () => {
+      const read = jest.spyOn(app.get(ViewCountPort), 'readAccountAverage');
       const s = await submittedBlog();
       clock.set(new Date(T0.getTime() + 2 * MINUTE));
       await clickSevenDevices(s.code);
@@ -995,10 +998,12 @@ describe('settlements', () => {
       await scheduler.runDue(clock.now());
       await confirmAsOwner(s.collaborationId);
 
-      // 날마다 읽은 값은 그날까지의 누적 클릭이다.
+      // 날마다 읽은 값은 그날 끝까지의 누적 클릭이다: 클릭 전의 첫날은 0, 마지막 날은 7이고 줄지 않는다.
       const snapshots = await snapshotsOf(s.collaborationId);
-      expect(snapshots.length).toBeGreaterThan(0);
-      expect(snapshots.every((row) => row.views === 7)).toBe(true);
+      const series = snapshots.map((row) => row.views);
+      expect(series[0]).toBe(0);
+      expect(series[series.length - 1]).toBe(7);
+      expect(series).toEqual([...series].sort((a, b) => (a ?? 0) - (b ?? 0)));
       expect(snapshots[snapshots.length - 1].metrics).toMatchObject({
         v: 1,
         platform: 'NAVER_BLOG',
@@ -1011,7 +1016,14 @@ describe('settlements', () => {
         viewPayAmount: 7 * 200,
         payoutAmount: 1400,
         refundAmount: 60000 - 1400,
+        // 클릭 수는 가게 인스타그램의 평소 조회수와 비교하지 않는다: 읽은 것(시각만)으로 기록하고 값은 비운다.
+        usualViews: null,
+        multiplierTenths: null,
       });
+      expect(
+        (await settlementOf(s.collaborationId)).usualReadAt,
+      ).not.toBeNull();
+      expect(read).not.toHaveBeenCalled();
       expect((await collaborationOf(s.collaborationId)).stage).toBe('SETTLED');
     });
 
@@ -1095,7 +1107,13 @@ describe('settlements', () => {
       });
       expect(
         await app.get(StoreResultService).get(s.ownerId, s.collaborationId),
-      ).toMatchObject({ countUnit: 'CLICK', views: 7, payout: 1400 });
+      ).toMatchObject({
+        countUnit: 'CLICK',
+        views: 7,
+        payout: 1400,
+        usualViews: null,
+        multiplierTenths: null,
+      });
       const wallet = await request(server).get('/wallet').set(auth).expect(200);
       expect(
         (wallet.body as { entries: Array<{ countUnit: string }> }).entries.map(

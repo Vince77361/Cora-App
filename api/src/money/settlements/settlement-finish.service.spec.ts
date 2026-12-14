@@ -113,6 +113,31 @@ describe('SettlementFinishService usual views', () => {
     ]);
   });
 
+  it("does not compare blog clicks with the store's Instagram average", async () => {
+    const {
+      service,
+      collaboration,
+      settlement,
+      saved,
+      averageReads,
+      handleReads,
+    } = build('BLOG');
+
+    await service.finish(collaboration, settlement);
+
+    // 클릭 수와 인스타그램 조회수는 비교할 수 없다: 읽지도 않고, 읽은 것(값 없음)으로 기록해 다시 읽지 않게 한다.
+    expect(averageReads).toEqual([]);
+    expect(handleReads).toEqual([]);
+    expect(saved).toEqual([
+      {
+        settlementId: settlement.id,
+        usualViews: null,
+        multiplierTenths: null,
+        readAt: NOW,
+      },
+    ]);
+  });
+
   it('does not compare Threads collaborations either', async () => {
     const { service, collaboration, settlement, saved, averageReads } =
       build('THREADS_POST');

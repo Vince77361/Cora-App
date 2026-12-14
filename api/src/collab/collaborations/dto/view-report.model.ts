@@ -14,9 +14,12 @@ export const VIEW_REPORT_SOURCES = [
   'CAPTURE_CONFIRMED',
 ] as const;
 
-// 보상 계산 상자(F4)의 줄. 지급 = 고정 현금 + 조회수 수당, 환불 = 상한 - 조회수 수당이다.
+// 보상 계산 상자(F4)의 줄. 지급 = 고정 현금 + 수당(조회수 또는 클릭), 환불 = 상한 - 수당이다.
 export class ViewReportCalcModel {
-  @ApiProperty({ type: 'integer', description: '조회수 수당(원).' })
+  @ApiProperty({
+    type: 'integer',
+    description: '수당(원). 조회수 또는 클릭으로 센 값에서 나온다.',
+  })
   viewPay!: number;
 
   @ApiProperty({
@@ -26,7 +29,10 @@ export class ViewReportCalcModel {
   })
   ratePerThousand!: number;
 
-  @ApiProperty({ type: 'integer', description: '조회수 수당 상한(원).' })
+  @ApiProperty({
+    type: 'integer',
+    description: '수당(조회수 또는 클릭) 상한(원).',
+  })
   cap!: number;
 
   @ApiProperty({ description: '수당이 상한에 걸렸으면 true.' })

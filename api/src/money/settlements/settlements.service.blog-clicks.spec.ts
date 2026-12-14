@@ -188,6 +188,31 @@ describe('SettlementsService.ensureSnapshot for blog clicks', () => {
     expect(repository.created[0].metrics).toMatchObject({ anomalies: [] });
   });
 
+  it('cuts a late job at the end of its own day so later clicks do not leak into an earlier day', async () => {
+    const { service, repository, trackingLinks } = build();
+
+    // NOW는 제출 뒤 이틀째다. 1일째 작업이 이틀 늦게 돌아도 1일째 경계(제출 + 1일)까지만 센다.
+    await service.ensureSnapshot(blog(), 1);
+
+    expect(trackingLinks.calls).toEqual([
+      {
+        collaborationId: COLLAB,
+        until: new Date(SUBMITTED.getTime() + 24 * 60 * 60 * 1000),
+      },
+    ]);
+    expect(repository.created[0].dayIndex).toBe(1);
+  });
+
+  it('counts until the job time when the job runs before its day boundary', async () => {
+    const { service, trackingLinks } = build();
+
+    await service.ensureSnapshot(blog(), 5);
+
+    expect(trackingLinks.calls).toEqual([
+      { collaborationId: COLLAB, until: NOW },
+    ]);
+  });
+
   it('rethrows a failed click read before the final attempt and stores null on the last one', async () => {
     const { service, repository, trackingLinks } = build();
     const error = new Error('db down');

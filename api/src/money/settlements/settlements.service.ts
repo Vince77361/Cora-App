@@ -428,6 +428,7 @@ export class SettlementsService {
     const { views, metrics } = await this.readViewsWithMetrics(
       collaboration,
       unit,
+      dayIndex,
       context,
     );
     await this.repository.createSnapshotIfAbsent({
@@ -599,6 +600,7 @@ export class SettlementsService {
   private async readViewsWithMetrics(
     collaboration: Collaboration,
     unit: CountUnit,
+    dayIndex: number,
     context?: JobRunContext,
   ): Promise<{ views: number | null; metrics: PostMetrics | null }> {
     if (!collaboration.submittedUrl || !collaboration.submittedAt) {
@@ -606,7 +608,9 @@ export class SettlementsService {
     }
     // 블로그 클릭(단위 CLICK)은 외부 읽기가 아니라 우리 DB의 추적 링크 클릭을 센다. 다른 길보다 먼저 가른다:
     // 블로그 크리에이터는 인스타 연결이 없어도 되고 플랫폼 지표 포트로 읽을 값도 없다.
-    if (unit === 'CLICK') return this.readBlogClicks(collaboration, context);
+    if (unit === 'CLICK') {
+      return this.readBlogClicks(collaboration, dayIndex, context);
+    }
     // 길은 열(collaboration.platform)로만 가른다(2단계 설계 Ruling 8). platform이 null인 옛 행은 주소가
     // 틱톡·스레드로 해석돼도 옛 길이다: 제출 때 소유 확인과 연결을 거치지 않은 행이 새 길로 새면 안 된다.
     if (viaSnsMetrics(collaboration.platform)) {
@@ -632,15 +636,25 @@ export class SettlementsService {
   // 블로그 글의 대표 값은 지금까지 센 클릭 수다(같은 기기는 하루 한 번만 센다). 클릭은 우리가 직접 세므로 0도 "읽은 값"이다:
   // 아무도 누르지 않은 날을 null(못 읽음)로 두면 사흘 뒤 크리에이터에게 캡처를 요청하는 거짓 경로가 열린다.
   // DB 오류는 큐가 다시 시도하게 던지고, 마지막 시도면 날이 줄 없이 빠지지 않게 읽지 못한 날로 기록한다(다른 길과 같은 규칙).
+  // 센 시각의 끝은 min(지금, 제출 + dayIndex일)이다(작업을 올린 시각과 같은 기준): 큐가 밀리거나 재시도로 늦게 돈 날이
+  // 그 뒤의 클릭까지 담아 다음 날보다 커지거나(하루 급증 표시), 순서가 뒤바뀌어 줄어 보이지(감소 표시) 않게 한다.
+  // 마지막 날(제출 + 측정 기간)은 집계 창의 끝이라 창 안의 모든 클릭을 센다.
   private async readBlogClicks(
     collaboration: Collaboration,
+    dayIndex: number,
     context?: JobRunContext,
   ): Promise<{ views: number | null; metrics: PostMetrics | null }> {
     const now = this.clock.now();
+    const submittedAt = collaboration.submittedAt;
+    const dayEnd =
+      submittedAt === null
+        ? now
+        : new Date(submittedAt.getTime() + dayIndex * DAY_MS);
+    const until = dayEnd < now ? dayEnd : now;
     try {
       const clicks = await this.trackingLinks.cumulativeClicks(
         collaboration.id,
-        now,
+        until,
       );
       return {
         views: clicks,

@@ -1181,7 +1181,7 @@
             "type": "integer"
           },
           "perViewCap": {
-            "description": "조회수 수당 상한(원). 수당이 없으면 null.",
+            "description": "수당(조회수 또는 클릭) 상한(원). countUnit과 상관없이 같은 뜻이다. 수당이 없으면 null.",
             "nullable": true,
             "type": "integer"
           },
@@ -3930,7 +3930,7 @@
             "type": "integer"
           },
           "perViewCap": {
-            "description": "조회수 수당 상한(원). 수당이 없으면 null.",
+            "description": "수당(조회수 또는 클릭) 상한(원). countUnit과 상관없이 같은 뜻이다. 수당이 없으면 null.",
             "nullable": true,
             "type": "integer"
           },
@@ -4234,7 +4234,7 @@
             "type": "string"
           },
           "perViewCap": {
-            "description": "조회수 수당 상한(원). 조회수 수당이 없으면 null.",
+            "description": "수당(조회수 또는 클릭) 상한(원). 수당이 없으면 null.",
             "nullable": true,
             "type": "integer"
           },
@@ -7169,7 +7169,7 @@
       "ViewReportCalcModel": {
         "properties": {
           "cap": {
-            "description": "조회수 수당 상한(원).",
+            "description": "수당(조회수 또는 클릭) 상한(원).",
             "type": "integer"
           },
           "capApplied": {
@@ -7193,7 +7193,7 @@
             "type": "integer"
           },
           "viewPay": {
-            "description": "조회수 수당(원).",
+            "description": "수당(원). 조회수 또는 클릭으로 센 값에서 나온다.",
             "type": "integer"
           }
         },

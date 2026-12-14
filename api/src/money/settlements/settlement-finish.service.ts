@@ -147,7 +147,10 @@ export class SettlementFinishService {
     // 인스타그램은 3단계에서 새 길로 왔어도 같은 플랫폼끼리라 지금처럼 비교한다(실제 어댑터는 평균을 못 읽어 숨는다, 설계 5.5).
     // 쇼츠 등 그 밖의 형식은 2단계가 바꾸지 않는다(지금 동작 그대로).
     const platform = platformOfFormat(terms.format);
-    const comparable = platform === 'INSTAGRAM' || !viaSnsMetrics(platform);
+    // 블로그는 조회수가 아니라 클릭을 세므로 인스타그램 평균과 비교할 수 없다(7클릭 대 평소 4,000회 같은 값이 저장·표시되지 않게).
+    const comparable =
+      countUnitOf(terms.format) !== 'CLICK' &&
+      (platform === 'INSTAGRAM' || !viaSnsMetrics(platform));
     const handle =
       collaboration.storeId && comparable
         ? await this.stores.getInstagramHandle(collaboration.storeId)
