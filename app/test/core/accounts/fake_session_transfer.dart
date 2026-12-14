@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cora/core/accounts/session_transfer.dart';
 import 'package:cora/features/auth/domain/auth_session.dart';
 
@@ -22,6 +24,12 @@ class FakeSessionTransfer implements SessionTransfer {
   /// 불린 순서. `prepare:<사용자>`, `activate:<사용자>`.
   final calls = <String>[];
 
+  /// 설정하면 [refreshCurrentIfNeeded]가 지금 세션의 토큰을 이 값으로 갈아 끼운다(전환 전에 갱신이 끝난 것처럼).
+  String? refreshCurrentTo;
+
+  /// 설정하면 [prepare]가 이 Completer가 끝날 때까지 기다린다(전환이 오래 걸리는 상황).
+  Completer<void>? prepareGate;
+
   var _fresh = 0;
 
   /// [userId] 계정의 저장된 세션 문자열을 만든다(시험이 저장소를 채울 때).
@@ -41,9 +49,19 @@ class FakeSessionTransfer implements SessionTransfer {
   }
 
   @override
+  Future<void> refreshCurrentIfNeeded() async {
+    calls.add('refreshCurrent');
+    final token = refreshCurrentTo;
+    final session = auth.currentSession;
+    if (token == null || session == null) return;
+    auth.setSession(AuthSession(userId: session.userId, accessToken: token));
+  }
+
+  @override
   Future<String> prepare(String stored) async {
     final userId = _userOf(stored);
     calls.add('prepare:$userId');
+    await prepareGate?.future;
     final error = prepareErrors[userId];
     if (error != null) throw error;
     return sessionOf(userId, 'fresh${++_fresh}');

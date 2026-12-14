@@ -68,21 +68,48 @@ final addingAccountProvider = NotifierProvider<AddingAccountNotifier, bool>(
 );
 
 class AddingAccountNotifier extends Notifier<bool> {
+  /// 시작했을 때의 사용자. 접을 때 사용자가 그대로인지 보려고 둔다.
+  String? _startedFor;
+
   @override
   bool build() {
     ref.watch(currentUserIdProvider);
+    _startedFor = null;
     return false;
   }
 
   /// 로그인한 사용자만 시작할 수 있다.
   void begin() {
-    if (ref.read(currentUserIdProvider) == null) return;
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null) return;
+    _startedFor = userId;
     state = true;
   }
 
-  /// 끝낸다(뒤로 갔거나, 같은 계정으로 다시 로그인해 사용자가 안 바뀐 경우).
+  /// 끝낸다(뒤로 갔거나, 같은 계정으로 다시 로그인해 사용자가 안 바뀐 경우). 시작할 때 푼 푸시 등록은 사용자가
+  /// 그대로일 때만 되돌린다(다른 계정으로 로그인했으면 그 계정의 푸시 생애 주기가 올린다).
   void finish() {
+    if (!state) return;
     state = false;
+    final startedFor = _startedFor;
+    _startedFor = null;
+    unawaited(ref.read(accountSwitcherProvider).resumeAfterAdd(startedFor));
+  }
+}
+
+/// 계정을 바꾸거나 `다른 계정으로 로그인`을 준비하는 중인가. 화면이 줄과 단추를 잠그고 진행 표시를 보인다.
+final switchingAccountProvider =
+    NotifierProvider<SwitchingAccountNotifier, bool>(
+      SwitchingAccountNotifier.new,
+    );
+
+class SwitchingAccountNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  // 화면이 사라진 뒤에도 부를 수 있으니(전환이 끝나기 전에 화면이 닫힌다) 값만 바꾼다.
+  void set(bool value) {
+    if (ref.mounted) state = value;
   }
 }
 

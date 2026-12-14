@@ -57,7 +57,8 @@ class LoginPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final submit = ref.watch(loginViewModelProvider);
-    final busy = submit.isLoading;
+    // 저장된 계정으로 바꾸는 중에도 다른 로그인 단추를 잠근다(두 로그인이 겹치지 않게).
+    final busy = submit.isLoading || ref.watch(switchingAccountProvider);
     final failed = submit.hasError && !busy;
     final isDev = ref.watch(appConfigProvider).isDev;
     final bottom = math.max(32.0, MediaQuery.viewPaddingOf(context).bottom);

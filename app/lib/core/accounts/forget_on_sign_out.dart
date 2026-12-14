@@ -34,8 +34,11 @@ class ForgetOnSignOutAuthRepository implements AuthRepository {
     try {
       await _inner.signOut();
     } finally {
+      // 로그아웃이 기다리는 사이 다른 계정으로 바뀌었으면 로그아웃은 일어나지 않았다(안쪽 저장소가 건너뛴다).
+      // 이때 그 계정은 아직 살아 있으므로 목록에서 지우지 않는다.
+      final now = _inner.currentSession?.userId;
       try {
-        await _forget(userId);
+        if (now == null || now == userId) await _forget(userId);
       } catch (_) {
         // 목록 정리가 로그아웃을 막지 않는다.
       }

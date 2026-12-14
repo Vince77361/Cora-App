@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/domain/current_user_provider.dart';
 import '../theme/cora_colors.dart';
 import '../theme/cora_text_styles.dart';
+import '../ui/cora_state_view.dart';
 import 'account_providers.dart';
 import 'account_switch_actions.dart';
 import 'account_texts.dart';
@@ -29,6 +32,7 @@ class SavedAccountsSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentId = ref.watch(currentUserIdProvider);
+    final switching = ref.watch(switchingAccountProvider);
     final accounts = [
       for (final a in ref.watch(savedAccountsProvider).value ?? const [])
         if (a.userId != currentId) a,
@@ -64,12 +68,21 @@ class SavedAccountsSection extends ConsumerWidget {
                   key: accountKey(account.userId),
                   account: account,
                   filled: true,
-                  onTap: () =>
-                      switchToSavedAccount(context, ref, account.userId),
+                  // 도는 동안은 누를 수 없다(줄이 잠긴다).
+                  onTap: switching
+                      ? null
+                      : () => unawaited(
+                          switchToSavedAccount(context, ref, account.userId),
+                        ),
                 );
               },
             ),
           ),
+          if (switching)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: CoraStateView.loading(),
+            ),
         ],
       ),
     );

@@ -29,10 +29,15 @@ class UnregisterOnSignOutAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async {
+    // 로그아웃을 시작한 계정. 푸시 해제를 기다리는 사이 계정이 바뀌었으면(계정 전환) 새 계정을 끊으면 안 된다.
+    final startedFor = _inner.currentSession?.userId;
     try {
       await _beforeSignOut();
     } catch (_) {
       // 푸시 정리가 로그아웃을 막지 않는다.
+    }
+    if (startedFor != null && _inner.currentSession?.userId != startedFor) {
+      return;
     }
     await _inner.signOut();
   }

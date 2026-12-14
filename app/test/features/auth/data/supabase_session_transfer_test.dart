@@ -109,6 +109,35 @@ void main() {
       expect(mainHttp.requests, isEmpty);
     });
 
+    test(
+      'refreshes ahead when the access token ends within two minutes',
+      () async {
+        final soon = DateTime.now().add(const Duration(seconds: 90));
+        final stored = jsonEncode(_sessionJson('b', exp: soon));
+        probeHttp.body = jsonEncode(
+          _sessionJson('b', exp: future, refresh: 'refresh-2'),
+        );
+
+        final prepared = await transfer.prepare(stored);
+
+        // activate가 네트워크를 타지 않도록 미리 갱신한다.
+        expect(
+          (jsonDecode(prepared) as Map<String, dynamic>)['refresh_token'],
+          'refresh-2',
+        );
+        expect(probeHttp.requests, hasLength(1));
+      },
+    );
+
+    test('keeps a session with ten minutes left as it is', () async {
+      final stored = jsonEncode(
+        _sessionJson('b', exp: DateTime.now().add(const Duration(minutes: 10))),
+      );
+
+      expect(await transfer.prepare(stored), stored);
+      expect(probeHttp.requests, isEmpty);
+    });
+
     test('refreshes an expired session with a separate client', () async {
       final stored = jsonEncode(_sessionJson('b', exp: past));
       probeHttp.body = jsonEncode(
@@ -218,6 +247,57 @@ void main() {
 
       expect(printed.join('\n'), isNot(contains('refresh-1')));
       expect(printed.join('\n'), isNot(contains('example.com')));
+    });
+  });
+
+  group('refreshCurrentIfNeeded', () {
+    test('refreshes the current session when it ends soon', () async {
+      mainHttp.body = jsonEncode(
+        _sessionJson('a', exp: DateTime.now().add(const Duration(seconds: 60))),
+      );
+      await main.signInWithPassword(
+        email: 'a@example.com',
+        password: 'secret1',
+      );
+      mainHttp.requests.clear();
+      mainHttp.body = jsonEncode(
+        _sessionJson('a', exp: future, refresh: 'refresh-9'),
+      );
+
+      await transfer.refreshCurrentIfNeeded();
+
+      expect(mainHttp.requests, hasLength(1));
+      expect(main.currentSession?.refreshToken, 'refresh-9');
+    });
+
+    test('does nothing while the token has plenty of time left', () async {
+      await transfer.refreshCurrentIfNeeded();
+
+      expect(mainHttp.requests, isEmpty);
+    });
+
+    test('does nothing without a session', () async {
+      await main.signOut();
+      mainHttp.requests.clear();
+
+      await transfer.refreshCurrentIfNeeded();
+
+      expect(mainHttp.requests, isEmpty);
+    });
+
+    test('never throws when the refresh fails', () async {
+      mainHttp.body = jsonEncode(
+        _sessionJson('a', exp: DateTime.now().add(const Duration(seconds: 60))),
+      );
+      await main.signInWithPassword(
+        email: 'a@example.com',
+        password: 'secret1',
+      );
+      mainHttp
+        ..statusCode = 400
+        ..body = _revoked;
+
+      await transfer.refreshCurrentIfNeeded();
     });
   });
 

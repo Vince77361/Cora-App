@@ -4,6 +4,7 @@ import 'package:cora/core/accounts/saved_accounts_repository.dart';
 import 'package:cora/core/config/app_config.dart';
 import 'package:cora/core/config/app_config_provider.dart';
 import 'package:cora/core/network/api_client_provider.dart';
+import 'package:cora/core/push/unregister_on_sign_out.dart';
 import 'package:cora/features/auth/domain/auth_repository_provider.dart';
 import 'package:cora/features/auth/domain/auth_session.dart';
 import 'package:cora/features/auth/domain/current_user_provider.dart';
@@ -106,6 +107,50 @@ void main() {
     await container.read(authRepositoryProvider).signOut();
 
     expect(await accounts.list(), hasLength(2));
+  });
+
+  group('a sign-out is only for the account it started for', () {
+    // main.dart와 같은 겹: 계정 목록 정리 > 푸시 해제 > 인증 저장소.
+    late FakeAuthRepository fake;
+    late List<String?> removed;
+
+    ForgetOnSignOutAuthRepository build(Future<void> Function() beforeSignOut) {
+      return ForgetOnSignOutAuthRepository(
+        UnregisterOnSignOutAuthRepository(fake, beforeSignOut: beforeSignOut),
+        forget: (id) async => removed.add(id),
+      );
+    }
+
+    setUp(() {
+      fake = FakeAuthRepository(session: FakeAuthRepository.signedInSession);
+      removed = [];
+    });
+
+    test('signs out and forgets the account when nothing changed', () async {
+      await build(() async {}).signOut();
+
+      expect(fake.signOutCalls, 1);
+      expect(removed, ['user-1']);
+    });
+
+    test(
+      'does not end the session of an account switched to meanwhile',
+      () async {
+        // 푸시 해제를 기다리는 사이 사용자가 다른 계정으로 전환을 끝낸다.
+        final repo = build(() async {
+          fake.setSession(
+            const AuthSession(userId: 'other', accessToken: 'token-other'),
+          );
+        });
+
+        await repo.signOut();
+
+        expect(fake.signOutCalls, 0);
+        expect(fake.currentSession?.userId, 'other');
+        // 로그아웃이 일어나지 않았으니 그 계정은 목록에 남는다.
+        expect(removed, isEmpty);
+      },
+    );
   });
 
   test('a failing list does not stop the sign out', () async {

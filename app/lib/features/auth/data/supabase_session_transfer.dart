@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthException, AuthRetryableFetchException, GoTrueClient, Session;
 
 import '../../../core/accounts/session_transfer.dart';
+import '../../../core/time/clock.dart';
 
 /// Supabase SDK로 로그인 세션을 꺼내고 갈아 끼운다. 계정 전환이 쓴다.
 ///
@@ -20,7 +21,15 @@ class SupabaseSessionTransfer implements SessionTransfer {
     this._auth, {
     required this._probeFactory,
     this.refreshTimeout = const Duration(seconds: 15),
+    this.refreshMargin = const Duration(minutes: 2),
+    this._clock = const SystemClock(),
   });
+
+  final Clock _clock;
+
+  /// 액세스 토큰이 이만큼 안에 끝나면 미리 갱신한다. SDK는 끝나기 30초 안에서 `recoverSession`이 직접 갱신하는데,
+  /// 그 갱신은 실패하면 지금 세션까지 지우므로 [activate]가 네트워크를 타지 않도록 넉넉히 잡는다.
+  final Duration refreshMargin;
 
   final GoTrueClient _auth;
 
@@ -40,6 +49,26 @@ class SupabaseSessionTransfer implements SessionTransfer {
     );
   }
 
+  // 액세스 토큰이 [refreshMargin] 안에 끝나는가(만료 시각을 모르면 끝난 것으로 본다).
+  bool _nearExpiry(Session session) {
+    final expiresAt = session.expiresAt;
+    if (expiresAt == null) return true;
+    final expires = DateTime.fromMillisecondsSinceEpoch(expiresAt * 1000);
+    return expires.difference(_clock.now()) <= refreshMargin;
+  }
+
+  @override
+  Future<void> refreshCurrentIfNeeded() async {
+    final session = _auth.currentSession;
+    if (session == null || !_nearExpiry(session)) return;
+    try {
+      await _auth.refreshSession().timeout(refreshTimeout);
+    } catch (error) {
+      // 실패해도 전환을 막지 않는다. 지금 세션이 정말 끝났다면 SDK가 로그아웃으로 알린다.
+      _log('지금 세션 갱신 실패', error);
+    }
+  }
+
   @override
   Future<String> prepare(String stored) async {
     final Session? session;
@@ -49,8 +78,9 @@ class SupabaseSessionTransfer implements SessionTransfer {
       throw const SessionRestoreException(permanent: true);
     }
     if (session == null) throw const SessionRestoreException(permanent: true);
-    // 액세스 토큰이 아직 유효하면 서버에 가지 않는다. 폐기된 세션은 다음 API 요청의 401이 로그아웃으로 알린다.
-    if (!session.isExpired) return stored;
+    // 액세스 토큰이 넉넉히 남았으면 서버에 가지 않는다. 폐기된 세션은 다음 API 요청의 401이 로그아웃으로 알린다.
+    // 끝이 가까우면 지금 갱신해 두어, 이어지는 activate가 네트워크를 타다 실패하는 일이 없게 한다.
+    if (!_nearExpiry(session)) return stored;
 
     final refreshToken = session.refreshToken;
     if (refreshToken == null) {
@@ -86,6 +116,10 @@ class SupabaseSessionTransfer implements SessionTransfer {
   Future<void> activate(String prepared) async {
     try {
       await _auth.recoverSession(prepared);
+    } on AuthRetryableFetchException catch (error) {
+      // AuthException의 하위형이라 아래보다 먼저 잡아야 한다. 연결 문제는 세션이 끝났다는 뜻이 아니다.
+      _log('세션 복원 실패(재시도 가능)', error);
+      throw const SessionRestoreException(permanent: false);
     } on AuthException catch (error) {
       _log('세션 복원 실패', error);
       throw const SessionRestoreException(permanent: true);

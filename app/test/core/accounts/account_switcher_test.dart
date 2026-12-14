@@ -32,7 +32,11 @@ class _Env {
       currentPhone: () => auth.currentPhone,
       // 내 정보는 사용자 a의 것만 읽혀 있다(운영의 provider도 ID가 맞을 때만 역할을 준다).
       currentRole: () => auth.currentSession?.userId == 'a' ? role : null,
-      unregisterPush: () async => calls.add('push.unregister'),
+      unregisterPush: () async {
+        calls.add('push.unregister');
+        // 푸시 해제를 기다리는 사이 일어나는 일(떠나는 계정의 토큰 갱신)을 시험이 끼워 넣는다.
+        await duringUnregister?.call();
+      },
       syncPush: () async => calls.add('push.sync'),
       onChanged: () => changes++,
     );
@@ -46,6 +50,7 @@ class _Env {
   final log = <String>[];
   UserRole? role = UserRole.creator;
   int changes = 0;
+  Future<void> Function()? duringUnregister;
 
   FakeSessionTransfer get fake =>
       (transfer as _LoggingTransfer).inner as FakeSessionTransfer;
@@ -67,6 +72,12 @@ class _LoggingTransfer implements SessionTransfer {
 
   @override
   ExportedSession? exportCurrent() => inner.exportCurrent();
+
+  @override
+  Future<void> refreshCurrentIfNeeded() {
+    log.add('refreshCurrent');
+    return inner.refreshCurrentIfNeeded();
+  }
 
   @override
   Future<String> prepare(String stored) {
@@ -170,7 +181,7 @@ void main() {
       await env.switcher.switchTo('b');
 
       expect(await env.accounts.sessionOf('a'), 'tok:a:a1');
-      expect(env.fake.calls, ['prepare:b', 'activate:b']);
+      expect(env.fake.calls, ['refreshCurrent', 'prepare:b', 'activate:b']);
     });
 
     test(
@@ -180,7 +191,12 @@ void main() {
 
         await env.switcher.switchTo('b');
 
-        expect(env.log, ['prepare', 'push.unregister', 'activate']);
+        expect(env.log, [
+          'refreshCurrent',
+          'prepare',
+          'push.unregister',
+          'activate',
+        ]);
       },
     );
 
@@ -271,6 +287,7 @@ void main() {
         expect(env.auth.currentSession?.userId, 'a');
         expect(await env.accounts.sessionOf('b'), isNull);
         expect(env.log, [
+          'refreshCurrent',
           'prepare',
           'push.unregister',
           'activate',
@@ -287,7 +304,7 @@ void main() {
       await first;
 
       expect(second, SwitchResult.busy);
-      expect(env.fake.calls, ['prepare:b', 'activate:b']);
+      expect(env.fake.calls, ['refreshCurrent', 'prepare:b', 'activate:b']);
     });
 
     test('works from the sign-in screen without a current account', () async {
@@ -328,6 +345,104 @@ void main() {
       expect(ids, hasLength(5));
       expect(ids, containsAll(['a', 'b']));
       expect(ids, isNot(contains('x1')));
+    });
+  });
+
+  group('leaving account', () {
+    test(
+      'a refresh of the leaving account during the switch is saved',
+      () async {
+        await env.saveB();
+        // 푸시 해제를 기다리는 사이 떠나는 계정 a의 토큰이 갱신되고, 자동 저장(세션 변화 구독)이 불린다.
+        env.duringUnregister = () async {
+          env.auth.setSession(
+            const AuthSession(userId: 'a', accessToken: 'a-refreshed'),
+          );
+          await env.switcher.saveCurrent();
+        };
+
+        await env.switcher.switchTo('b');
+
+        expect(await env.accounts.sessionOf('a'), 'tok:a:a-refreshed');
+      },
+    );
+
+    test(
+      'a refresh that raised no event is still caught right before activating',
+      () async {
+        await env.saveB();
+        env.duringUnregister = () async => env.auth.setSession(
+          const AuthSession(userId: 'a', accessToken: 'a-silent'),
+        );
+
+        await env.switcher.switchTo('b');
+
+        expect(await env.accounts.sessionOf('a'), 'tok:a:a-silent');
+      },
+    );
+
+    test(
+      'a token about to expire is refreshed before the leaving session is saved',
+      () async {
+        await env.saveB();
+        env.fake.refreshCurrentTo = 'a-early';
+
+        await env.switcher.switchTo('b');
+
+        expect(env.log.first, 'refreshCurrent');
+        expect(await env.accounts.sessionOf('a'), 'tok:a:a-early');
+      },
+    );
+
+    test('saveCurrent is not skipped while a switch runs', () async {
+      await env.saveB();
+      env.duringUnregister = () async {
+        env.auth.setSession(
+          const AuthSession(userId: 'a', accessToken: 'a-mid'),
+        );
+        await env.switcher.saveCurrent();
+        expect(await env.accounts.sessionOf('a'), 'tok:a:a-mid');
+      };
+
+      await env.switcher.switchTo('b');
+    });
+  });
+
+  group('adding another account', () {
+    test('unregisters push of the current account and saves it', () async {
+      await env.switcher.prepareToAdd();
+
+      expect(env.log, ['push.unregister']);
+      expect(await env.accounts.sessionOf('a'), 'tok:a:a1');
+      expect(env.auth.signOutCalls, 0);
+    });
+
+    test('backing out puts the push registration back', () async {
+      await env.switcher.prepareToAdd();
+
+      await env.switcher.resumeAfterAdd('a');
+
+      expect(env.log, ['push.unregister', 'push.sync']);
+    });
+
+    test(
+      'signing in as another account leaves the push to that account',
+      () async {
+        await env.switcher.prepareToAdd();
+        env.auth.setSession(const AuthSession(userId: 'c', accessToken: 'c1'));
+
+        await env.switcher.resumeAfterAdd('a');
+
+        expect(env.log, ['push.unregister']);
+      },
+    );
+
+    test('a failing push unregister does not stop it', () async {
+      env.duringUnregister = () async => throw StateError('offline');
+
+      await env.switcher.prepareToAdd();
+
+      expect(await env.accounts.sessionOf('a'), 'tok:a:a1');
     });
   });
 

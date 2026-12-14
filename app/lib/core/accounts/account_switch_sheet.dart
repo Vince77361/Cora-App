@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import '../theme/cora_colors.dart';
 import '../theme/cora_shapes.dart';
 import '../theme/cora_text_styles.dart';
 import '../ui/cora_pressable.dart';
+import '../ui/cora_state_view.dart';
 import 'account_providers.dart';
 import 'account_switch_actions.dart';
 import 'account_texts.dart';
@@ -16,9 +18,10 @@ import 'saved_account_tile.dart';
 /// `계정 전환` 시트(설계·시안 없음: 기존 시트와 목록 줄의 모양을 따른다). 저장된 계정마다 한 줄이고 지금 계정에는
 /// 체크가 있다. 마지막 줄은 `다른 계정으로 로그인`이다.
 ///
-/// 줄을 누르면 시트가 닫힌 뒤 [context]의 화면에서 이어서 처리한다(시트는 자기만 닫는다).
-Future<void> showAccountSwitchSheet(BuildContext context, WidgetRef ref) async {
-  final pick = await showModalBottomSheet<_Pick>(
+/// 줄을 누르면 시트가 열린 채로 전환을 하고(그동안 줄을 잠그고 `불러오는 중`을 보인다), 끝나면 스스로 닫은 뒤
+/// [context]의 화면에서 이동과 토스트를 이어서 한다.
+Future<void> showAccountSwitchSheet(BuildContext context, WidgetRef ref) {
+  return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -34,28 +37,17 @@ Future<void> showAccountSwitchSheet(BuildContext context, WidgetRef ref) async {
           top: Radius.circular(CoraRadius.xxl),
         ),
       ),
-      child: const AccountSwitchSheet(),
+      child: AccountSwitchSheet(host: context),
     ),
   );
-  if (pick == null || !context.mounted) return;
-  if (pick.addAccount) {
-    await startAddAccount(context, ref);
-  } else {
-    await switchToSavedAccount(context, ref, pick.userId!);
-  }
-}
-
-class _Pick {
-  const _Pick.account(String this.userId) : addAccount = false;
-  const _Pick.add() : userId = null, addAccount = true;
-
-  final String? userId;
-  final bool addAccount;
 }
 
 /// 시트의 안쪽. 손잡이, 제목(19/700), 계정 줄들, 마지막 `다른 계정으로 로그인` 줄.
 class AccountSwitchSheet extends ConsumerWidget {
-  const AccountSwitchSheet({super.key});
+  /// [host]는 시트를 연 화면의 context다. 이동과 토스트는 시트가 닫힌 뒤에도 남는 이 화면에서 한다.
+  const AccountSwitchSheet({super.key, required this.host});
+
+  final BuildContext host;
 
   @visibleForTesting
   static const addKey = ValueKey<String>('AccountSwitchSheet.add');
@@ -68,45 +60,73 @@ class AccountSwitchSheet extends ConsumerWidget {
     final c = context.colors;
     final accounts = ref.watch(savedAccountsProvider).value ?? const [];
     final currentId = ref.watch(currentUserIdProvider);
+    final switching = ref.watch(switchingAccountProvider);
     final bottom = math.max(28.0, MediaQuery.viewPaddingOf(context).bottom);
-    return Padding(
-      padding: EdgeInsets.only(top: 12, bottom: bottom),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: ExcludeSemantics(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: c.line,
-                    borderRadius: BorderRadius.circular(3),
+    // 시트를 닫는 것은 전환이 끝난 직후의 onDone이 한다. 도는 동안 사용자가 닫으면 화면이 어정쩡해진다.
+    void close() {
+      if (context.mounted) Navigator.of(context).pop();
+    }
+
+    return PopScope(
+      canPop: !switching,
+      child: Padding(
+        padding: EdgeInsets.only(top: 12, bottom: bottom),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: ExcludeSemantics(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: c.line,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                    child: const SizedBox(width: 40, height: 5),
                   ),
-                  child: const SizedBox(width: 40, height: 5),
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  AccountTexts.switchTitle,
-                  style: CoraTextStyles.heading.copyWith(color: c.text),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    AccountTexts.switchTitle,
+                    style: CoraTextStyles.heading.copyWith(color: c.text),
+                  ),
                 ),
               ),
-            ),
-            for (final account in accounts)
-              SavedAccountTile(
-                key: accountKey(account.userId),
-                account: account,
-                current: account.userId == currentId,
-                onTap: () =>
-                    Navigator.of(context).pop(_Pick.account(account.userId)),
+              for (final account in accounts)
+                SavedAccountTile(
+                  key: accountKey(account.userId),
+                  account: account,
+                  current: account.userId == currentId,
+                  // 도는 동안은 누를 수 없다(줄이 잠긴다).
+                  onTap: switching
+                      ? null
+                      : () => unawaited(
+                          switchToSavedAccount(
+                            host,
+                            ref,
+                            account.userId,
+                            onDone: close,
+                          ),
+                        ),
+                ),
+              _AddRow(
+                onTap: switching
+                    ? null
+                    : () =>
+                          unawaited(startAddAccount(host, ref, onDone: close)),
               ),
-            _AddRow(onTap: () => Navigator.of(context).pop(const _Pick.add())),
-          ],
+              if (switching)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: CoraStateView.loading(),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -116,7 +136,7 @@ class AccountSwitchSheet extends ConsumerWidget {
 class _AddRow extends StatelessWidget {
   const _AddRow({required this.onTap});
 
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(

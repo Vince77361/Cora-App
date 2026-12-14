@@ -56,14 +56,37 @@ class AccountSwitcher {
   final Future<void> Function() _syncPush;
   final VoidCallback? _onChanged;
 
-  /// 전환이 진행 중인 동안 true. 이때는 세션 변화에 따른 자동 저장을 건너뛴다(전환이 스스로 저장한다).
+  /// 전환이 진행 중인 동안 true. 다른 전환을 막는 데만 쓴다.
   bool _switching = false;
 
   /// 지금 세션을 목록에 저장한다(로그인, 토큰 갱신, 역할 변경 때). 로그아웃 상태면 아무것도 하지 않는다.
   /// 실패해도 던지지 않는다: 목록을 못 쓰는 것이 로그인을 막으면 안 된다.
-  Future<void> saveCurrent() async {
-    if (_switching) return;
+  ///
+  /// 전환 도중에도 건너뛰지 않는다. 떠나는 계정의 토큰이 그 사이 갱신되면 새 리프레시 토큰이 바로 이 호출로
+  /// 들어오는데, 건너뛰면 목록에는 이미 못 쓰는 옛 값만 남는다. 호출 순간의 세션을 그대로 저장하므로 해가 없다.
+  Future<void> saveCurrent() => _saveCurrent();
+
+  /// `다른 계정으로 로그인`을 열기 전에 부른다. 지금 세션을 저장하고(로그아웃하지 않는다) 이 기기의 푸시 등록을
+  /// 푼다. 새 계정이 로그인하는 동안(동의 화면에서 머물 수도 있다) 옛 계정의 알림이 이 기기로 오면 두 계정의
+  /// 알림이 섞이기 때문이다.
+  Future<void> prepareToAdd() async {
     await _saveCurrent();
+    try {
+      await _unregisterPush();
+    } catch (error) {
+      _log('푸시 등록 해제 실패', error);
+    }
+  }
+
+  /// `다른 계정으로 로그인`을 접었을 때 부른다. 사용자가 그대로 [startedFor]이면(뒤로 갔거나 같은 계정으로 다시
+  /// 로그인했다) 풀어 둔 푸시 등록을 되돌린다. 다른 계정으로 바뀌었으면 그 계정의 푸시 생애 주기가 한다.
+  Future<void> resumeAfterAdd(String? startedFor) async {
+    if (startedFor == null || _currentUserId() != startedFor) return;
+    try {
+      await _syncPush();
+    } catch (error) {
+      _log('푸시 등록 복구 실패', error);
+    }
   }
 
   /// 저장했으면 true. 저장할 세션이 없어도 true(할 일이 없다).
@@ -116,20 +139,30 @@ class AccountSwitcher {
   /// 2. 가려는 계정의 세션을 **지금 세션을 건드리지 않고** 쓸 수 있게 만든다. 여기서 실패하면 지금 계정에 그대로
   ///    머문다(SDK가 직접 복원하다 실패하면 지금 세션까지 지우므로 따로 확인한다).
   /// 3. 갱신된 세션을 바로 목록에 둔다. 리프레시 토큰이 돌았으면 옛 값은 서버에서 못 쓴다.
-  /// 4. 떠나는 계정의 푸시 등록을 풀고(세션이 아직 그 계정일 때만 풀 수 있다), 세션을 바꾼다.
+  /// 4. 떠나는 계정의 푸시 등록을 풀고(세션이 아직 그 계정일 때만 풀 수 있다), 떠나는 세션을 한 번 더 저장한 뒤
+  ///    세션을 바꾼다. 위 단계 사이에 떠나는 계정의 토큰이 갱신되었으면 이 마지막 저장이 새 값을 잡는다.
   /// 들어온 계정의 푸시 등록은 내 정보가 읽히면 푸시 생애 주기가 알아서 다시 한다.
   Future<SwitchResult> switchTo(String userId) async {
     if (_switching) return SwitchResult.busy;
     _switching = true;
     try {
-      final leaving = _currentUserId();
-      if (leaving == userId) return SwitchResult.alreadyCurrent;
+      if (_currentUserId() == userId) return SwitchResult.alreadyCurrent;
 
       final stored = await _accounts.sessionOf(userId);
       if (stored == null) {
         _onChanged?.call();
         return SwitchResult.reloginNeeded;
       }
+
+      // 떠나는 계정의 액세스 토큰이 곧 끝나면 먼저 갱신을 끝내 둔다. 전환 중에 그 갱신이 겹쳐 돌면 새 리프레시
+      // 토큰을 놓친다. 갱신이 지금 세션을 끊었을 수도 있어(리프레시 토큰이 죽은 경우) 그 뒤에 누구인지 읽는다.
+      try {
+        await _transfer.refreshCurrentIfNeeded();
+      } catch (error) {
+        _log('지금 세션 갱신 실패', error);
+      }
+      final leaving = _currentUserId();
+      if (leaving == userId) return SwitchResult.alreadyCurrent;
 
       // 지금 세션을 저장하지 못하면 바꾸지 않는다: 바꾼 뒤에는 이 세션으로 돌아올 길이 없다.
       if (leaving != null && !await _saveCurrent()) return SwitchResult.failed;
@@ -161,6 +194,9 @@ class AccountSwitcher {
         } catch (error) {
           _log('푸시 등록 해제 실패', error);
         }
+        // 앞 단계가 기다리는 사이 떠나는 계정의 토큰이 갱신되었을 수 있다(푸시 해제도 토큰을 갱신한다). 세션을
+        // 바꾸면 SDK가 그 세션을 잊으므로 바꾸기 직전의 값을 한 번 더 저장한다.
+        if (_currentUserId() == leaving) await _saveCurrent();
       }
 
       try {

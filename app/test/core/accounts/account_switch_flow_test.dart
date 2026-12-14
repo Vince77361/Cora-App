@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cora/core/accounts/account_providers.dart';
 import 'package:cora/core/accounts/account_switch_sheet.dart';
 import 'package:cora/core/accounts/account_texts.dart';
@@ -567,6 +569,82 @@ void main() {
       },
     );
 
+    testWidgets('the old account push registration is released while adding', (
+      tester,
+    ) async {
+      final w = await _pump(tester);
+      expect(w.devices.calls, ['register:push-token']);
+      await _openSettingsSheet(tester);
+
+      await tester.tap(find.byKey(AccountSwitchSheet.addKey));
+      await tester.pumpAndSettle();
+
+      // 새 계정이 로그인하는 동안 옛 계정의 알림이 이 기기로 오지 않는다.
+      expect(w.devices.calls, ['register:push-token', 'unregister:push-token']);
+      expect(w.devices.registered, isEmpty);
+    });
+
+    testWidgets(
+      'backing out puts the push registration of the original account back',
+      (tester) async {
+        final w = await _pump(tester);
+        await _openSettingsSheet(tester);
+        await tester.tap(find.byKey(AccountSwitchSheet.addKey));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(LoginPage.backKey));
+        await tester.pumpAndSettle();
+
+        expect(w.devices.calls, [
+          'register:push-token',
+          'unregister:push-token',
+          'register:push-token',
+        ]);
+        expect(w.devices.registered, {'push-token'});
+      },
+    );
+
+    testWidgets(
+      'signing in again as the same account puts the push registration back',
+      (tester) async {
+        final w = await _pump(tester);
+        await _openSettingsSheet(tester);
+        await tester.tap(find.byKey(AccountSwitchSheet.addKey));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(LoginPage.kakaoKey));
+        await tester.pumpAndSettle();
+
+        expect(w.devices.registered, {'push-token'});
+      },
+    );
+
+    testWidgets(
+      'signing in as a new account does not put the old registration back',
+      (tester) async {
+        final w = await _pump(tester);
+        await _openSettingsSheet(tester);
+        await tester.tap(find.byKey(AccountSwitchSheet.addKey));
+        await tester.pumpAndSettle();
+        w.auth.sessionAfterSignIn = const AuthSession(
+          userId: _c,
+          accessToken: 'token-c',
+        );
+        w.me.userId = _c;
+
+        await tester.tap(find.byKey(LoginPage.kakaoKey));
+        await tester.pumpAndSettle();
+
+        // 옛 계정(user-1)의 등록이 되살아난 채로 남지 않는다. 마지막 등록은 새 계정의 생애 주기가 올린 것이다.
+        expect(w.devices.calls.take(2), [
+          'register:push-token',
+          'unregister:push-token',
+        ]);
+        expect(w.devices.registered, {'push-token'});
+        expect(w.auth.currentSession?.userId, _c);
+      },
+    );
+
     testWidgets('a signed-out user cannot start it', (tester) async {
       await _pump(tester, signedIn: false);
       final container = containerOf(tester);
@@ -574,6 +652,96 @@ void main() {
       container.read(addingAccountProvider.notifier).begin();
 
       expect(container.read(addingAccountProvider), isFalse);
+    });
+  });
+
+  group('while a switch is running', () {
+    testWidgets('the sheet locks its rows and shows the loading state', (
+      tester,
+    ) async {
+      final w = await _pump(tester, saved: {_b: UserRole.store});
+      w.me.userId = _b;
+      final gate = Completer<void>();
+      w.transfer.prepareGate = gate;
+      await _openSettingsSheet(tester);
+
+      await tester.tap(find.byKey(AccountSwitchSheet.accountKey(_b)));
+      await tester.pump();
+
+      expect(find.text('불러오는 중'), findsOneWidget);
+      expect(
+        tester
+            .widget<SavedAccountTile>(
+              find.byKey(AccountSwitchSheet.accountKey(_a)),
+            )
+            .onTap,
+        isNull,
+      );
+      // 더하기 줄도 잠긴다: 눌러도 아무 일이 없다.
+      await tester.tap(find.byKey(AccountSwitchSheet.addKey));
+      await tester.pump();
+      expect(find.byType(LoginPage), findsNothing);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text('불러오는 중'), findsNothing);
+      expect(w.auth.currentSession?.userId, _b);
+      expect(find.byType(AccountSwitchSheet), findsNothing);
+      expect(containerOf(tester).read(switchingAccountProvider), isFalse);
+    });
+
+    testWidgets('the login screen locks the rows and the other buttons', (
+      tester,
+    ) async {
+      final w = await _pump(
+        tester,
+        signedIn: false,
+        saved: {_b: UserRole.store, _c: UserRole.creator},
+      );
+      w.me.userId = _b;
+      final gate = Completer<void>();
+      w.transfer.prepareGate = gate;
+
+      await tester.tap(find.byKey(SavedAccountsSection.accountKey(_b)));
+      await tester.pump();
+
+      expect(find.text('불러오는 중'), findsOneWidget);
+      expect(
+        tester
+            .widget<SavedAccountTile>(
+              find.byKey(SavedAccountsSection.accountKey(_c)),
+            )
+            .onTap,
+        isNull,
+      );
+      // 다른 로그인 단추도 잠겨 있다.
+      await tester.tap(find.byKey(LoginPage.kakaoKey));
+      await tester.pump();
+      expect(w.auth.kakaoCalls, 0);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text('불러오는 중'), findsNothing);
+      expect(w.auth.currentSession?.userId, _b);
+    });
+
+    testWidgets('the loading state is gone after a failed switch', (
+      tester,
+    ) async {
+      final w = await _pump(tester, saved: {_b: UserRole.store});
+      w.transfer.prepareErrors[_b] = const SessionRestoreException(
+        permanent: true,
+      );
+      await _openSettingsSheet(tester);
+
+      await tester.tap(find.byKey(AccountSwitchSheet.accountKey(_b)));
+      await tester.pumpAndSettle();
+
+      expect(find.text('불러오는 중'), findsNothing);
+      expect(containerOf(tester).read(switchingAccountProvider), isFalse);
+      expect(find.text(AccountTexts.reloginNeeded), findsOneWidget);
     });
   });
 

@@ -34,6 +34,11 @@ abstract class SessionTransfer {
   /// 지금 세션. 로그인하지 않았으면 null.
   ExportedSession? exportCurrent();
 
+  /// 지금 세션의 액세스 토큰이 곧 끝나면(몇 분 안) 미리 갱신해 두고, 갱신이 끝날 때까지 기다린다.
+  /// 실패해도 던지지 않는다. 전환 도중에 지금 세션의 갱신이 겹쳐 돌면 새 리프레시 토큰을 놓칠 수 있어서, 전환이
+  /// 시작하기 전에 갱신을 끝내 둔다.
+  Future<void> refreshCurrentIfNeeded();
+
   /// 저장된 세션 [stored]를 쓸 수 있는 상태로 만들어 돌려준다(액세스 토큰이 만료됐으면 갱신한다).
   /// **지금 세션은 건드리지 않는다.** 갱신이 실패해도 지금 계정은 그대로여야 하기 때문이다.
   /// 돌려준 문자열이 새 값이다: 갱신으로 리프레시 토큰이 바뀌었으면 옛 값은 서버에서 못 쓴다.
@@ -49,6 +54,9 @@ class NoSessionTransfer implements SessionTransfer {
 
   @override
   ExportedSession? exportCurrent() => null;
+
+  @override
+  Future<void> refreshCurrentIfNeeded() async {}
 
   @override
   Future<String> prepare(String stored) async =>
