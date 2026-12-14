@@ -435,15 +435,18 @@ export class ViewReportService {
               viewPay: settlement.viewPayAmount,
               ratePerThousand: reward.viewRatePerThousand,
               cap: reward.perViewCap,
+              // 30일 정리로 최종 수치가 지워진 뒤에는 다시 계산할 숫자가 없다. 저장된 조회 수당이 상한에 닿았는지로 판단한다
+              // (돈 기록은 지우지 않으므로 항상 있다).
               capApplied:
-                settlement.finalViews !== null &&
-                settleReward({
-                  views: settlement.finalViews,
-                  ratePerThousand: reward.viewRatePerThousand,
-                  cap: reward.perViewCap,
-                  fixedCash: reward.fixedCash,
-                  unit: reward.unit,
-                }).capApplied,
+                settlement.finalViews !== null
+                  ? settleReward({
+                      views: settlement.finalViews,
+                      ratePerThousand: reward.viewRatePerThousand,
+                      cap: reward.perViewCap,
+                      fixedCash: reward.fixedCash,
+                      unit: reward.unit,
+                    }).capApplied
+                  : settlement.viewPayAmount >= reward.perViewCap,
               fixedCash: settlement.fixedCashAmount,
               refund: settlement.refundAmount,
               payout: settlement.payoutAmount,

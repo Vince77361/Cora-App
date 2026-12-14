@@ -359,6 +359,32 @@ describe('ViewReportService', () => {
       expect(view.calc).toMatchObject({ viewPay: 25000, payout: 55000 });
     });
 
+    it('still shows the cap as applied after the retention cleared the final views', async () => {
+      collaborations.row = collaboration({
+        platform: 'YOUTUBE',
+        settlementMethod: 'PER_VIEW',
+      });
+      repository.settlement = settlement({
+        status: 'CONFIRMED',
+        finalViews: null,
+        viewPayAmount: 60000,
+        payoutAmount: 90000,
+        refundAmount: 0,
+        confirmedAt: new Date('2026-11-01T03:00:00.000Z'),
+      });
+      expect((await service.get(STORE, COLLAB)).calc).toMatchObject({
+        capApplied: true,
+      });
+      repository.settlement = settlement({
+        status: 'CONFIRMED',
+        finalViews: null,
+        confirmedAt: new Date('2026-11-01T03:00:00.000Z'),
+      });
+      expect((await service.get(STORE, COLLAB)).calc).toMatchObject({
+        capApplied: false,
+      });
+    });
+
     it('does not flag a forced payout confirmed just now, which never had views', async () => {
       collaborations.row = collaboration({
         platform: 'YOUTUBE',
