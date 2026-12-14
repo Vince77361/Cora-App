@@ -48,6 +48,11 @@ import { LegacyViewCountAdapter } from './view-count/legacy-view-count.adapter';
 import { SnsCallbackPort } from './platform-metrics/sns-callback.port';
 import { SnsConnectPort } from './platform-metrics/sns-connect.port';
 import { BlogFeedPort } from './blog-feed/blog-feed.port';
+import {
+  FakeYoutubeStatsAdapter,
+  RealYoutubeStatsAdapter,
+  YoutubeStatsPort,
+} from './youtube';
 import { FakeBlogFeedAdapter } from './blog-feed/fake-blog-feed.adapter';
 import { NaverBlogRssAdapter } from './blog-feed/naver-blog-rss.adapter';
 import { FakePostPlaceRefAdapter } from './post-place-ref/fake-post-place-ref.adapter';
@@ -82,6 +87,7 @@ async function build(overrides: Record<string, string> = {}) {
             PLATFORM_METRICS_ADAPTER: 'fake',
             SNS_CONNECT_ADAPTER: 'fake',
             BLOG_FEED_ADAPTER: 'fake',
+            YOUTUBE_STATS_ADAPTER: 'fake',
             POST_PLACE_REF_ADAPTER: 'fake',
             SMS_ADAPTER: 'fake',
             AUTH_ADMIN_ADAPTER: 'fake',
@@ -393,6 +399,32 @@ describe('IntegrationsModule', () => {
     await expect(build({ BLOG_FEED_ADAPTER: '' })).rejects.toMatchObject({
       code: 'INTERNAL',
     } satisfies Partial<AppError>);
+  });
+
+  it('provides the fake youtube stats adapter when YOUTUBE_STATS_ADAPTER is fake', async () => {
+    const moduleRef = await build();
+    expect(moduleRef.get(YoutubeStatsPort)).toBeInstanceOf(
+      FakeYoutubeStatsAdapter,
+    );
+  });
+
+  it('uses the real youtube stats adapter when YOUTUBE_STATS_ADAPTER is real and a key is given', async () => {
+    const moduleRef = await build({
+      YOUTUBE_STATS_ADAPTER: 'real',
+      YOUTUBE_API_KEY: 'yt-api-key',
+    });
+    expect(moduleRef.get(YoutubeStatsPort)).toBeInstanceOf(
+      RealYoutubeStatsAdapter,
+    );
+  });
+
+  it('fails module compilation with INTERNAL when the youtube adapter is real without a key or is unknown', async () => {
+    await expect(
+      build({ YOUTUBE_STATS_ADAPTER: 'real' }),
+    ).rejects.toMatchObject({ code: 'INTERNAL' } satisfies Partial<AppError>);
+    await expect(
+      build({ YOUTUBE_STATS_ADAPTER: 'mock' }),
+    ).rejects.toMatchObject({ code: 'INTERNAL' } satisfies Partial<AppError>);
   });
 
   it('provides the fake post place ref adapter when POST_PLACE_REF_ADAPTER is fake', async () => {

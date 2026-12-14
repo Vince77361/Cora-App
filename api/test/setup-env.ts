@@ -23,6 +23,8 @@ process.env.PLATFORM_METRICS_ADAPTER = 'fake';
 process.env.SNS_CONNECT_ADAPTER = 'fake';
 // 개발 .env가 real이어도 e2e가 진짜 네이버 블로그 RSS를 부르거나 하루 한도를 쓰지 않게 고정한다.
 process.env.BLOG_FEED_ADAPTER = 'fake';
+// 개발 .env가 real이어도 e2e가 진짜 YouTube API 할당량을 쓰지 않게 고정한다.
+process.env.YOUTUBE_STATS_ADAPTER = 'fake';
 // 개발 .env에 무엇이 적혀 있어도 e2e는 가짜 글 읽기로 고정한다.
 process.env.POST_PLACE_REF_ADAPTER = 'fake';
 // 개발 .env에 무엇이 적혀 있어도 e2e는 문자를 보내지 않는 가짜로 고정한다.

@@ -58,6 +58,11 @@ import { SnsConnectPort } from './platform-metrics/sns-connect.port';
 import { StoragePort } from './storage/storage.port';
 import { BlogFeedPort } from './blog-feed/blog-feed.port';
 import { FakeBlogFeedAdapter } from './blog-feed/fake-blog-feed.adapter';
+import {
+  FakeYoutubeStatsAdapter,
+  RealYoutubeStatsAdapter,
+  YoutubeStatsPort,
+} from './youtube';
 import { FakePostPlaceRefAdapter } from './post-place-ref/fake-post-place-ref.adapter';
 import { PostPlaceRefPort } from './post-place-ref/post-place-ref.port';
 import { NaverBlogRssAdapter } from './blog-feed/naver-blog-rss.adapter';
@@ -410,6 +415,30 @@ function instagramLoginConfig(config: ConfigService): InstagramLoginConfig {
         );
       },
     },
+    // 유튜브 쇼츠 통계(YouTube Data API v3). real은 API 키가 필요하고, 비면 시작을 거부한다(loadEnv도 막지만 모듈을 따로 올리는 곳에서도 조용히 돌지 않게).
+    {
+      provide: YoutubeStatsPort,
+      inject: [ConfigService, Clock, HTTP_FETCH],
+      useFactory: (
+        config: ConfigService,
+        clock: Clock,
+        http: HttpFetch,
+      ): YoutubeStatsPort => {
+        const adapter = config.get<string>('YOUTUBE_STATS_ADAPTER');
+        if (adapter === 'fake') return new FakeYoutubeStatsAdapter(clock);
+        if (adapter === 'real') {
+          const apiKey = config.get<string>('YOUTUBE_API_KEY') ?? '';
+          if (apiKey === '') {
+            throw new AppError('INTERNAL', 'YOUTUBE_API_KEY가 필요해요.');
+          }
+          return new RealYoutubeStatsAdapter({ http, apiKey });
+        }
+        throw new AppError(
+          'INTERNAL',
+          'YOUTUBE_STATS_ADAPTER는 fake 또는 real이어야 해요.',
+        );
+      },
+    },
     // 글에서 장소 정보를 읽는 포트(게시글-가게 맞추기). 실제 어댑터는 Task 18·21에서 만든다. fake·real이 아닌 값이면 조용히 가짜로 돌지 않고 시작을 거부한다.
     {
       provide: PostPlaceRefPort,
@@ -499,6 +528,7 @@ function instagramLoginConfig(config: ConfigService): InstagramLoginConfig {
     SnsCallbackPort,
     PostPlaceRefPort,
     BlogFeedPort,
+    YoutubeStatsPort,
     SmsPort,
     AuthAdminPort,
   ],

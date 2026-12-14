@@ -21,6 +21,7 @@ const NEW_ADAPTERS = [
   'PLATFORM_METRICS_ADAPTER',
   'SNS_CONNECT_ADAPTER',
   'BLOG_FEED_ADAPTER',
+  'YOUTUBE_STATS_ADAPTER',
   'POST_PLACE_REF_ADAPTER',
   'SMS_ADAPTER',
   'AUTH_ADMIN_ADAPTER',
@@ -44,6 +45,8 @@ const productionBase = {
   PLATFORM_METRICS_ADAPTER: 'real',
   SNS_CONNECT_ADAPTER: 'real',
   BLOG_FEED_ADAPTER: 'real',
+  YOUTUBE_STATS_ADAPTER: 'real',
+  YOUTUBE_API_KEY: 'yt-api-key',
   POST_PLACE_REF_ADAPTER: 'real',
   SMS_ADAPTER: 'real',
   AUTH_ADMIN_ADAPTER: 'real',
@@ -292,6 +295,51 @@ describe('loadEnv payment, payout and queue settings', () => {
     expect(() =>
       loadEnv({ ...productionBase, BLOG_FEED_ADAPTER: 'Real' }),
     ).toThrow(/BLOG_FEED_ADAPTER/);
+  });
+
+  describe('YOUTUBE_STATS_ADAPTER', () => {
+    it('defaults to fake in development and test', () => {
+      expect(
+        loadEnv({ ...valid, NODE_ENV: 'development' }).YOUTUBE_STATS_ADAPTER,
+      ).toBe('fake');
+      expect(
+        loadEnv({ ...valid, YOUTUBE_STATS_ADAPTER: '' }).YOUTUBE_STATS_ADAPTER,
+      ).toBe('fake');
+    });
+
+    it('refuses an unknown value', () => {
+      expect(() =>
+        loadEnv({ ...valid, YOUTUBE_STATS_ADAPTER: 'mock' }),
+      ).toThrow(/YOUTUBE_STATS_ADAPTER/);
+    });
+
+    it('refuses real without YOUTUBE_API_KEY and never repeats a key', () => {
+      expect(() =>
+        loadEnv({ ...valid, YOUTUBE_STATS_ADAPTER: 'real' }),
+      ).toThrow(/YOUTUBE_API_KEY/);
+      expect(() =>
+        loadEnv({
+          ...valid,
+          YOUTUBE_STATS_ADAPTER: 'real',
+          YOUTUBE_API_KEY: '',
+        }),
+      ).toThrow(/YOUTUBE_API_KEY/);
+      expect(() =>
+        loadEnv({ ...productionBase, YOUTUBE_API_KEY: undefined }),
+      ).toThrow(/YOUTUBE_API_KEY/);
+      const env = loadEnv({
+        ...valid,
+        YOUTUBE_STATS_ADAPTER: 'real',
+        YOUTUBE_API_KEY: 'yt-api-key',
+      });
+      expect(env.YOUTUBE_STATS_ADAPTER).toBe('real');
+    });
+
+    it('does not need a key while the adapter is fake', () => {
+      expect(() =>
+        loadEnv({ ...valid, YOUTUBE_STATS_ADAPTER: 'fake' }),
+      ).not.toThrow();
+    });
   });
 
   it('defaults POST_PLACE_REF_ADAPTER to fake in development and refuses an unknown value', () => {

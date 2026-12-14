@@ -34,6 +34,7 @@ const DEV_DEFAULT_ADAPTER_KEYS = [
   'PLATFORM_METRICS_ADAPTER',
   'SNS_CONNECT_ADAPTER',
   'BLOG_FEED_ADAPTER',
+  'YOUTUBE_STATS_ADAPTER',
   'POST_PLACE_REF_ADAPTER',
   'SMS_ADAPTER',
   'AUTH_ADMIN_ADAPTER',
@@ -227,6 +228,18 @@ export class Env {
   @Expose()
   @IsIn(['fake', 'real'])
   BLOG_FEED_ADAPTER!: 'fake' | 'real';
+
+  // 유튜브 쇼츠 조회수·채널을 읽는 어댑터(YouTube Data API v3). 개발에서는 값이 없으면 fake다.
+  // real이면 YOUTUBE_API_KEY가 필요하다(없으면 loadEnv가 거부). 운영에서 fake면 assertNoFakesInProduction이 시작을 거부한다.
+  @Expose()
+  @IsIn(['fake', 'real'])
+  YOUTUBE_STATS_ADAPTER!: 'fake' | 'real';
+
+  // YouTube Data API 키. 쿼리에 실려 나가므로 로그·오류·응답에 되풀이하지 않는다.
+  @Expose()
+  @IsOptional()
+  @IsString()
+  YOUTUBE_API_KEY?: string;
 
   // 글(블로그·티스토리·인스타)에서 장소 정보를 읽는 어댑터(게시글-가게 맞추기). 개발에서는 값이 없으면 fake다.
   // 실제 어댑터는 아직 없어 운영에서 fake면 시작을 거부하고, real은 모듈이 만들 때 거부한다.
@@ -642,6 +655,11 @@ export function loadEnv(rawInput: Record<string, unknown>): Env {
     lines.push(
       'SNS_PLATFORMS_ENABLED: SNS 어댑터가 real이면 TIKTOK·THREADS를 켤 수 없어요(실제 연동은 인스타그램만 있어요).',
     );
+  }
+  // 실제 유튜브 읽기는 API 키가 있어야 한다. 개발에서도 거부한다: 키 없이 real을 고른 채 첫 호출에서야 실패하는 길을 막는다.
+  // 값은 메시지에 되풀이하지 않는다.
+  if (env.YOUTUBE_STATS_ADAPTER === 'real' && !env.YOUTUBE_API_KEY) {
+    lines.push('YOUTUBE_API_KEY: YOUTUBE_STATS_ADAPTER가 real이면 필요해요.');
   }
   // 운영에서 실제 인스타그램을 켜면 앱 키·돌아올 주소·토큰 봉인 키·밖에서 보이는 주소가 모두 있어야 한다.
   // 값은 메시지에 되풀이하지 않는다(시크릿이 로그에 남지 않게). SNS_TOKEN_KEY는 위 필수 검사가 이미 말한다.
