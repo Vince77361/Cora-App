@@ -101,6 +101,9 @@
 | 스테이징·운영 Supabase 프로젝트 | 프로젝트 생성, Pro 요금제와 일일 백업, 인증 설정, 버킷(`yarn setup:supabase:deploy`: 진입점은 만들어 뒀고 실행은 프로젝트 생성 뒤 매번 소유자 확인) | 대기: 소유자 준비(Task 6 Step 0·5) | |
 | 가동 확인 | 운영 `/health` 1분 감시, 알림 수신 확인(`docs/launch/backup-restore.md` 2장) | 대기: 감시 서비스 선택, 계정 | |
 | 약관·처리방침 문서와 동의 문구 | 문서 주소 `LEGAL_URL`, 버전 이름, 동의 문구 전체, `REQUIRE_AGE_14`(기본 true) 최종 여부, 나이 확인 화면 문구(Task 23·R12) | 대기: 소유자 확정, 법률 확인 | |
+| 쇼츠 자동 읽기: YouTube Data API v3 키 | 교수님 구글 클라우드 계정에서 프로젝트를 만들고 키를 발급해 **API 제한을 YouTube Data API v3로** 건다. 환경변수 `YOUTUBE_API_KEY`와 `YOUTUBE_STATS_ADAPTER=real`. 스테이징·운영은 어댑터와 키 없이는 시작하지 않고, 스테이징에서 fake로 띄우려면 `ALLOW_FAKE_ADAPTERS`에 `YOUTUBE_STATS_ADAPTER`를 적는다. 운영에서 fake는 거부. 하루 할당량 10,000(영상 하나를 읽을 때 1) | 대기: 소유자 준비(계정·키 발급은 소유자가 직접) | |
+| 블로그 클릭 추적: `TRACKING_FINGERPRINT_KEY`·`API_PUBLIC_BASE_URL` | `TRACKING_FINGERPRINT_KEY`는 `openssl rand -base64 32`로 만든다(32자 이상, 운영 필수, 한 번 정하면 바꾸지 않는다). `API_PUBLIC_BASE_URL`(끝 슬래시 없이)은 이제 운영에서 필수(추적 링크 `…/t/{코드}`의 앞부분). 둘 다 비면 운영 서버가 시작을 거부한다 | 대기: 소유자 준비(키 값은 비밀 저장소에) | |
+| 클릭·조회수 단가 결정 | 블로그 클릭 단가(임시 기본 200원, 범위 50~1,000원, 50원 단위)와 쇼츠 조회수 단가(1,000회당) 확정. 약관·처리방침 문장 제안은 `.superpowers/sdd/2026-12-15-sns-metrics-auto-shorts-blog/legal-proposal.md` | 대기: 교수님·소유자 결정, 법률 확인 | |
 | 탈퇴 확인 화면 문구·보관 기간 | 탈퇴 확인 화면 임시 문구(`task-25-report.md`), 법정 보관 기간. 후속 참여자: drafts(업로드 길이 열리면), 외부 계정(13·14) | 대기: 소유자 확인 | |
 | 캔버스 밖 화면 스크린샷(R7) | 인증번호 만료 안내, 만 14세, 동의, 탈퇴 확인 화면의 라이트·다크 스크린샷을 한 번에 시뮬레이터로 확인 | 대기: 조율 세션이 시뮬레이터 배정 | |
 | 깨끗한 전체 e2e 한 번 | 최종 단계에서. realtime 단독 반복(Task 16 "push 2건" 경합), `consents` e2e 플레이크(Task 25) 확인 | 대기: 최종 검토 단계 | |
