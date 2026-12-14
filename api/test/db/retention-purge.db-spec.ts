@@ -180,6 +180,18 @@ describe('retention purge', () => {
     }
   });
 
+  it('does not clear the snapshots of a collaboration whose settlement is not confirmed, even if asked', async () => {
+    const unconfirmed = await seedShorts({
+      status: 'UNCONFIRMED',
+      confirmedDaysAgo: null,
+    });
+    await new SettlementsRepository(prisma as never).clearYoutubeStats([
+      unconfirmed,
+    ]);
+    expect((await snapshotsOf(unconfirmed))[2].views).toBe(900);
+    expect((await settlementOf(unconfirmed)).finalViews).toBe(900);
+  });
+
   it('leaves other platforms alone and skips rows that are already cleared', async () => {
     const instagram = await seedShorts({
       platform: 'INSTAGRAM',

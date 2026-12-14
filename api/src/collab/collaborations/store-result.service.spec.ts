@@ -8,6 +8,8 @@ const STORE = '11111111-1111-4111-8111-111111111111';
 const CREATOR = '22222222-2222-4222-8222-222222222222';
 const COLLAB = '44444444-4444-4444-8444-444444444444';
 const T0 = new Date('2026-11-01T03:00:00.000Z');
+const NOW = new Date('2026-12-20T03:00:00.000Z');
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function collaboration(over: Partial<Collaboration> = {}): Collaboration {
   return {
@@ -98,6 +100,7 @@ describe('StoreResultService retention flag', () => {
         getSummary: () =>
           Promise.resolve({ displayName: '하루', photoUrl: null }),
       } as unknown as CreatorsService,
+      { now: () => NOW },
     );
   });
 
@@ -107,7 +110,11 @@ describe('StoreResultService retention flag', () => {
   });
 
   it('says the numbers were cleared by retention and keeps the money', async () => {
-    settled = settlement({ finalViews: null, multiplierTenths: null });
+    settled = settlement({
+      finalViews: null,
+      multiplierTenths: null,
+      confirmedAt: new Date(NOW.getTime() - 31 * DAY_MS),
+    });
     const result = await service.get(STORE, COLLAB);
     expect(result).toMatchObject({
       views: null,
@@ -115,6 +122,14 @@ describe('StoreResultService retention flag', () => {
       payout: 25000,
       refund: 35000,
     });
+  });
+
+  it('does not call a forced payout confirmed a day ago purged', async () => {
+    settled = settlement({
+      finalViews: null,
+      confirmedAt: new Date(NOW.getTime() - DAY_MS),
+    });
+    expect((await service.get(STORE, COLLAB)).viewsPurged).toBe(false);
   });
 
   it('does not call a fixed cash only result purged', async () => {

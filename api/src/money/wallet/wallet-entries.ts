@@ -27,6 +27,8 @@ export interface WalletInput {
   // 돈이 보관 중인 협업의 ESCROW 잔액(없으면 0).
   escrow: Map<string, number>;
   names: Map<string, string>;
+  // 숫자를 지웠는지(viewsPurged) 가르는 데 쓰는 지금 시각. 이 파일은 시각을 읽지 않으므로 호출한 쪽이 준다.
+  now: Date;
 }
 
 // 수락 때 사본으로 남긴 조건에서 형식과 식사권만 읽는다. 읽을 수 없으면 null(그 협업은 내역에서 뺀다).
@@ -97,7 +99,7 @@ export function buildWalletEntries(input: WalletInput): WalletEntryModel[] {
               : 'PAYOUT_SCHEDULED',
         amount: payout.amount,
         views: settlement?.finalViews ?? null,
-        viewsPurged: viewsPurgedOf(collaboration, settlement),
+        viewsPurged: viewsPurgedOf(collaboration, settlement, input.now),
         voucherName: null,
         voucherUsed: null,
         at: at.toISOString(),

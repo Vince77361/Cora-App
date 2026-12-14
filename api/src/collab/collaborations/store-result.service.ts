@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Clock } from '../../core/common/clock';
 import { AppError } from '../../core/common/errors/app-error';
 import { CreatorsService } from '../../accounts/creators/creators.service';
 import { SettlementsRepository } from '../../money/settlements/settlements.repository';
@@ -16,6 +17,7 @@ export class StoreResultService {
     private readonly collaborations: CollaborationsRepository,
     private readonly settlements: SettlementsRepository,
     private readonly creators: CreatorsService,
+    private readonly clock: Clock,
   ) {}
 
   // 맡긴 쪽(사장님)만 읽는다. 크리에이터와 남은 없는 협업과 같게 404다.
@@ -57,7 +59,7 @@ export class StoreResultService {
       postedAt: collaboration.submittedAt.toISOString(),
       postUrl: collaboration.submittedUrl,
       views: settlement.finalViews,
-      viewsPurged: viewsPurgedOf(collaboration, settlement),
+      viewsPurged: viewsPurgedOf(collaboration, settlement, this.clock.now()),
       usualViews: settlement.usualViews,
       multiplierTenths: settlement.multiplierTenths,
       payout: settlement.payoutAmount,

@@ -42,6 +42,7 @@ const input = (collaborations: Collaboration[]) => ({
   settlements: new Map<string, Settlement>(),
   payouts: [] as Payout[],
   escrow: new Map<string, number>(),
+  now: T0,
   names: new Map<string, string>([['b1', '느린결']]),
 });
 
@@ -157,8 +158,13 @@ describe('buildWalletEntries retention flag', () => {
     createdAt: T0,
     updatedAt: T0,
   } as Payout;
-  const confirmed = (finalViews: number | null) =>
-    ({ status: 'CONFIRMED', finalViews, settledAt: T0 }) as Settlement;
+  const confirmed = (finalViews: number | null, daysBefore = 31) =>
+    ({
+      status: 'CONFIRMED',
+      finalViews,
+      settledAt: T0,
+      confirmedAt: new Date(T0.getTime() - daysBefore * 24 * 60 * 60 * 1000),
+    }) as Settlement;
 
   it('marks a payout whose Shorts views were cleared, keeping the amount', () => {
     const [entry] = buildWalletEntries({
@@ -172,6 +178,15 @@ describe('buildWalletEntries retention flag', () => {
       views: null,
       viewsPurged: true,
     });
+  });
+
+  it('does not mark a forced payout confirmed a day ago, which never had views', () => {
+    const [entry] = buildWalletEntries({
+      ...input([shorts()]),
+      payouts: [payout],
+      settlements: new Map([['shorts', confirmed(null, 1)]]),
+    });
+    expect(entry).toMatchObject({ views: null, viewsPurged: false });
   });
 
   it('does not mark a payout that still has its views', () => {

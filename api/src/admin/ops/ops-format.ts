@@ -29,6 +29,8 @@ export function formatSnapshot(
   snapshot: CollaborationSnapshot,
   balances: Record<LedgerAccount, number>,
   fundingPaymentId: string | null,
+  // 숫자를 지웠는지 가르는 지금 시각. 이 파일은 시각을 읽지 않으므로 호출한 쪽이 준다.
+  now: Date,
 ): string[] {
   const { collaboration: c } = snapshot;
   const unit = countUnitOfTerms(c.terms);
@@ -71,7 +73,7 @@ export function formatSnapshot(
         ]
       : []),
     // 정산 확정 30일 뒤 정리가 쇼츠 숫자를 비웠다(돈은 그대로다). 비어 있는 이유를 한 줄로 밝혀 읽지 못한 것과 구별한다.
-    ...(viewsPurgedOf(c, snapshot.settlement)
+    ...(viewsPurgedOf(c, snapshot.settlement, now)
       ? ['  보관 기간이 지나 숫자를 지웠어요(지급액·환급액은 그대로예요)']
       : []),
     `조회수 캡처 ${snapshot.evidences.length}건`,
@@ -107,14 +109,14 @@ function sourceLines(snapshot: CollaborationSnapshot, blog: boolean): string[] {
           ? '글에서 링크 찾음'
           : '글에서 링크 못 찾음';
     return [
-      `  추적 링크 ${link.code.slice(0, 4)}… / 누적 클릭 ${link.clicks} / ${found}`,
+      `  추적 링크 ${link.code.slice(0, 4)}… / 누적 클릭 ${link.latestSnapshotClicks ?? link.clicks} / ${found}`,
     ];
   }
   if (c.platform === 'YOUTUBE') {
     return [
       snapshot.youtubeChannelId
-        ? `  묶인 유튜브 채널 ${snapshot.youtubeChannelId}`
-        : '  묶인 유튜브 채널 없음',
+        ? `  현재 묶인 유튜브 채널 ${snapshot.youtubeChannelId}`
+        : '  현재 묶인 유튜브 채널 없음',
     ];
   }
   return [];

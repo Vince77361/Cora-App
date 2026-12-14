@@ -7,6 +7,8 @@ import { formatSnapshot } from './ops-format';
 import type { CollaborationSnapshot } from './ops.repository';
 
 const T0 = new Date('2026-12-01T03:00:00.000Z');
+const NOW = new Date('2026-12-20T03:00:00.000Z');
+const DAY_MS = 24 * 60 * 60 * 1000;
 const BALANCES = {
   PG_IN: 0,
   ESCROW: 0,
@@ -70,7 +72,7 @@ function snapshot(
 }
 
 const text = (s: CollaborationSnapshot) =>
-  formatSnapshot(s, BALANCES, null).join('\n');
+  formatSnapshot(s, BALANCES, null, NOW).join('\n');
 
 describe('formatSnapshot counting unit and channel lines', () => {
   it('shows the counting unit for views and clicks', () => {
@@ -84,7 +86,11 @@ describe('formatSnapshot counting unit and channel lines', () => {
     const lines = text(
       snapshot(
         {
-          trackingLink: { code: 'AbCd1234wxyz', clicks: 17 },
+          trackingLink: {
+            code: 'AbCd1234wxyz',
+            clicks: 17,
+            latestSnapshotClicks: null,
+          },
         },
         { terms: { format: 'BLOG' }, trackingLinkFound: true },
       ),
@@ -97,7 +103,11 @@ describe('formatSnapshot counting unit and channel lines', () => {
   });
 
   it('shows the blog link states: not found in the post, not checked, and no link at all', () => {
-    const link = { code: 'AbCd1234wxyz', clicks: 0 };
+    const link = {
+      code: 'AbCd1234wxyz',
+      clicks: 0,
+      latestSnapshotClicks: null,
+    };
     const blog = { terms: { format: 'BLOG' } };
     expect(
       text(
@@ -108,6 +118,38 @@ describe('formatSnapshot counting unit and channel lines', () => {
       '글에서 링크 확인 전',
     );
     expect(text(snapshot({}, blog))).toContain('추적 링크: 없음');
+  });
+
+  it('shows the cumulative clicks from the latest snapshot after the click rows were purged', () => {
+    const blog = { terms: { format: 'BLOG' }, trackingLinkFound: true };
+    const purged = text(
+      snapshot(
+        {
+          trackingLink: {
+            code: 'AbCd1234wxyz',
+            clicks: 0,
+            latestSnapshotClicks: 42,
+          },
+        },
+        blog,
+      ),
+    );
+    expect(purged).toContain('누적 클릭 42');
+    // 스냅샷이 아직 없으면 남은 클릭 행 수로 보인다.
+    expect(
+      text(
+        snapshot(
+          {
+            trackingLink: {
+              code: 'AbCd1234wxyz',
+              clicks: 3,
+              latestSnapshotClicks: null,
+            },
+          },
+          blog,
+        ),
+      ),
+    ).toContain('누적 클릭 3');
   });
 
   it('does not print a tracking line for a views collaboration', () => {
@@ -136,14 +178,22 @@ describe('formatSnapshot counting unit and channel lines', () => {
       evidenceSource: 'CONNECTED_ACCOUNT',
       confirmedBy: 'AUTO',
       confirmDueAt: null,
+      confirmedAt: new Date(NOW.getTime() - 31 * DAY_MS),
     } as unknown as Settlement;
-    expect(
-      text(
-        snapshot(
-          { settlement },
-          { terms: { format: 'SHORTS' }, platform: 'YOUTUBE' },
-        ),
-      ),
-    ).toContain('보관 기간이 지나 숫자를 지웠어요');
+    const shorts = {
+      terms: { format: 'SHORTS' },
+      platform: 'YOUTUBE' as const,
+    };
+    expect(text(snapshot({ settlement }, shorts))).toContain(
+      '보관 기간이 지나 숫자를 지웠어요',
+    );
+    // 강제 지급으로 끝난 쇼츠는 확정 직후에도 숫자가 없지만 정리한 것이 아니다.
+    const forced = {
+      ...settlement,
+      confirmedAt: new Date(NOW.getTime() - DAY_MS),
+    } as Settlement;
+    expect(text(snapshot({ settlement: forced }, shorts))).not.toContain(
+      '보관 기간이 지나',
+    );
   });
 });

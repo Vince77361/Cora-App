@@ -406,7 +406,7 @@ export class ViewReportService {
       countUnit: reward.unit,
       status: settlement ? settlement.status : 'COUNTING',
       views,
-      viewsPurged: viewsPurgedOf(collaboration, settlement),
+      viewsPurged: viewsPurgedOf(collaboration, settlement, this.clock.now()),
       postUrl: collaboration.submittedUrl,
       periodStart: collaboration.submittedAt.toISOString(),
       periodEnd: (

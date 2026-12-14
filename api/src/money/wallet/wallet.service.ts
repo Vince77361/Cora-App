@@ -102,6 +102,7 @@ export class WalletService {
         payouts,
         escrow,
         names,
+        now,
       }),
     };
   }

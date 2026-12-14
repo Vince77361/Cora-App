@@ -1783,6 +1783,21 @@ describe('ops commands', () => {
         '추적 링크 Zq8x… / 누적 클릭 2 / 글에서 링크 찾음',
       );
       expect(withLink).not.toContain('Zq8xKfR2mP');
+      // 30일 정리로 클릭 행이 지워진 뒤에도 스냅샷의 누적 값이 보인다.
+      await prisma.viewSnapshot.create({
+        data: {
+          collaborationId: blog.collaborationId,
+          dayIndex: 7,
+          takenAt: T0,
+          views: 5,
+        },
+      });
+      await prisma.trackingClick.deleteMany({
+        where: { trackingLinkId: link.id },
+      });
+      expect(
+        text(await ops('show', '--collaboration', blog.collaborationId)),
+      ).toContain('누적 클릭 5');
       expect(withLink).not.toContain('KfR2');
 
       const shorts = await seed('COUNTING');
@@ -1792,13 +1807,13 @@ describe('ops commands', () => {
       });
       expect(
         text(await ops('show', '--collaboration', shorts.collaborationId)),
-      ).toContain('묶인 유튜브 채널 없음');
+      ).toContain('현재 묶인 유튜브 채널 없음');
       await prisma.creatorChannelBinding.create({
         data: { creatorId: USER_A, platform: 'YOUTUBE', externalId: 'UCmoca' },
       });
       expect(
         text(await ops('show', '--collaboration', shorts.collaborationId)),
-      ).toContain('묶인 유튜브 채널 UCmoca');
+      ).toContain('현재 묶인 유튜브 채널 UCmoca');
     });
 
     it('shows the delivery confirmation line in show', async () => {

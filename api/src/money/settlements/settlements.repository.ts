@@ -263,7 +263,13 @@ export class SettlementsRepository {
     if (collaborationIds.length === 0) return 0;
     await this.prisma.$transaction(async (tx) => {
       await tx.viewSnapshot.updateMany({
-        where: { collaborationId: { in: collaborationIds } },
+        // 정산 줄과 같은 보호: 확정된 협업의 스냅샷만 비운다(확정 전 협업의 값은 이의로 다시 쓸 수 있다).
+        where: {
+          collaborationId: { in: collaborationIds },
+          collaboration: {
+            settlement: { is: { status: 'CONFIRMED', deletedAt: null } },
+          },
+        },
         data: { views: null, metrics: Prisma.DbNull },
       });
       await tx.settlement.updateMany({

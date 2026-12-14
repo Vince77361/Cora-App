@@ -1,10 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { TrackingLinksService } from '../../collab/tracking-links';
+import { RETENTION_DAYS } from '../../core/common/views-purged';
 import { SettlementsRepository } from './settlements.repository';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-// 유튜브 API 정책이 받은 수치를 두게 하는 최대 기간(Developer Policies III.E.4). 블로그 클릭 지문도 같은 기간만 둔다.
-export const RETENTION_DAYS = 30;
 // 한 번에 비우는 협업 수. 한 쿼리의 IN 목록과 트랜잭션이 커지지 않게 한다.
 const CHUNK = 200;
 
@@ -58,7 +57,15 @@ export class RetentionPurgeService {
         `보관 기간이 지난 수치를 정리했어요. 쇼츠 협업 ${youtubeCleared}건, 클릭 기록 ${clicksDeleted}건`,
       );
     }
-    if (failures.length > 0) throw failures[0];
+    if (failures.length > 0) {
+      // 던지는 것은 첫 오류 하나라 둘째 오류가 묻히지 않게 남겨 둔다(원인이 서로 다를 수 있다).
+      for (const extra of failures.slice(1)) {
+        this.logger.error(
+          `다른 정리도 실패했어요: ${extra instanceof Error ? extra.message : 'unknown'}`,
+        );
+      }
+      throw failures[0];
+    }
     return { youtubeCleared, clicksDeleted };
   }
 }

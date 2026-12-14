@@ -350,12 +350,26 @@ describe('ViewReportService', () => {
       repository.settlement = settlement({
         status: 'CONFIRMED',
         finalViews: null,
+        confirmedAt: new Date('2026-11-01T03:00:00.000Z'),
       });
       const view = await service.get(STORE, COLLAB);
       expect(view.viewsPurged).toBe(true);
       expect(view.views).toBeNull();
       // 돈은 지워지지 않는다.
       expect(view.calc).toMatchObject({ viewPay: 25000, payout: 55000 });
+    });
+
+    it('does not flag a forced payout confirmed just now, which never had views', async () => {
+      collaborations.row = collaboration({
+        platform: 'YOUTUBE',
+        settlementMethod: 'PER_VIEW',
+      });
+      repository.settlement = settlement({
+        status: 'CONFIRMED',
+        finalViews: null,
+        confirmedAt: new Date(NOW.getTime() - 24 * HOUR),
+      });
+      expect((await service.get(STORE, COLLAB)).viewsPurged).toBe(false);
     });
 
     it('does not flag a report that still has its numbers or other platforms', async () => {

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { TrackingLinksService } from '../../collab/tracking-links';
 import { RetentionPurgeService } from './retention-purge.service';
 import { SettlementsRepository } from './settlements.repository';
@@ -23,7 +24,9 @@ class FakeRepository {
 
 class FakeTracking {
   purged: string[][] = [];
+  fail = false;
   purgeClicksBefore(ids: string[]) {
+    if (this.fail) return Promise.reject(new Error('redis down'));
     this.purged.push(ids);
     return Promise.resolve(ids.length * 3);
   }
@@ -72,5 +75,17 @@ describe('RetentionPurgeService', () => {
     repository.failClear = true;
     await expect(service.run(NOW)).rejects.toThrow('db down');
     expect(tracking.purged).toEqual([['b1']]);
+  });
+
+  it('logs the second failure too when both cleanups fail, and throws the first', async () => {
+    const error = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    repository.targets = { youtube: ['y1'], blog: ['b1'] };
+    repository.failClear = true;
+    tracking.fail = true;
+    await expect(service.run(NOW)).rejects.toThrow('db down');
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('redis down'));
+    error.mockRestore();
   });
 });

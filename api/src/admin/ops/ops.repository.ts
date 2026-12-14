@@ -40,8 +40,13 @@ export interface CollaborationSnapshot {
   // 납품 확인 행(가게 오퍼). 없으면 null이다.
   delivery: DeliveryConfirmation | null;
   // 블로그 협업의 추적 링크. 없으면 null이다. 코드는 링크의 비밀 값이라 show가 앞 4자만 보여 준다.
-  // clicks는 지금 남아 있는 클릭 행 수다(같은 기기는 하루 한 번). 30일 정리 뒤에는 0이 되고, 누적 값은 정산에 남는다.
-  trackingLink: { code: string; clicks: number } | null;
+  // clicks는 지금 남아 있는 클릭 행 수다(같은 기기는 하루 한 번). 30일 정리 뒤에는 0이 된다.
+  // latestSnapshotClicks는 가장 최근 스냅샷의 누적 클릭 수다(정리 뒤에도 남는다). 스냅샷이 아직 없으면 null이다.
+  trackingLink: {
+    code: string;
+    clicks: number;
+    latestSnapshotClicks: number | null;
+  } | null;
   // 쇼츠 협업의 크리에이터에게 지금 묶인 유튜브 채널 id. 묶인 것이 없거나 쇼츠가 아니면 null이다.
   youtubeChannelId: string | null;
 }
@@ -204,6 +209,13 @@ export class OpsRepository {
         trackingLink: {
           select: { code: true, _count: { select: { clicks: true } } },
         },
+        // 블로그는 스냅샷의 조회수 자리에 그날까지의 누적 클릭 수가 들어 있다. 가장 최근 값 하나만 읽는다.
+        viewSnapshots: {
+          where: { deletedAt: null, views: { not: null } },
+          orderBy: { dayIndex: 'desc' },
+          take: 1,
+          select: { views: true },
+        },
         opsAuditLogs: {
           where: { deletedAt: null },
           orderBy: { createdAt: 'desc' },
@@ -221,6 +233,7 @@ export class OpsRepository {
       viewEvidences: evidences,
       disputes,
       trackingLink,
+      viewSnapshots: latestSnapshot,
       opsAuditLogs: audits,
       ...collaboration
     } = row;
@@ -246,7 +259,11 @@ export class OpsRepository {
       audits,
       delivery: deliveryConfirmation?.deletedAt ? null : deliveryConfirmation,
       trackingLink: trackingLink
-        ? { code: trackingLink.code, clicks: trackingLink._count.clicks }
+        ? {
+            code: trackingLink.code,
+            clicks: trackingLink._count.clicks,
+            latestSnapshotClicks: latestSnapshot[0]?.views ?? null,
+          }
         : null,
       youtubeChannelId: binding?.externalId ?? null,
     };

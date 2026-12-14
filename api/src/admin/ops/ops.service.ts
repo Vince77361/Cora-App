@@ -1614,7 +1614,12 @@ export class OpsService {
       this.payments.findFundingPayment(collaborationId),
     ]);
     return {
-      lines: formatSnapshot(snapshot, balances, funding?.id ?? null),
+      lines: formatSnapshot(
+        snapshot,
+        balances,
+        funding?.id ?? null,
+        this.clock.now(),
+      ),
       warnings: [],
     };
   }
