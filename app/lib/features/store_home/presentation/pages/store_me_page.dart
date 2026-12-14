@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/accounts/account_switch_sheet.dart';
+import '../../../../core/accounts/account_texts.dart';
 import '../../../../core/navigation/app_routes.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_text_styles.dart';
@@ -12,7 +14,8 @@ import '../../../auth/presentation/viewmodels/auth_view_model.dart';
 import '../../../store_onboarding/presentation/viewmodels/my_store_view_model.dart';
 
 /// 내 가게(`/store/me`). 사장님 홈 머리의 가게 사진을 누르면 열린다. 캔버스에 없는 화면이라
-/// 가게 사진·이름 머리와 줄 다섯 개를 기존 토큰으로 최소로 만들었다. `설정`은 설정(E4)을 연다.
+/// 가게 사진·이름 머리와 줄 여섯 개를 기존 토큰으로 최소로 만들었다. `설정`은 설정(E4)을, `계정 전환`은
+/// 저장된 계정 시트를 연다(크리에이터 프로필 메뉴와 같은 줄).
 class StoreMePage extends ConsumerWidget {
   const StoreMePage({super.key});
 
@@ -106,6 +109,10 @@ class StoreMePage extends ConsumerWidget {
                     _Row(
                       label: settings,
                       onTap: () => context.push(AppRoutes.settings),
+                    ),
+                    _Row(
+                      label: AccountTexts.switchTitle,
+                      onTap: () => showAccountSwitchSheet(context, ref),
                     ),
                     _Row(
                       label: signOut,

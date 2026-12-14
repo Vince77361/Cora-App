@@ -14,6 +14,7 @@ import 'package:cora/core/push/fake_push_messaging.dart';
 import 'package:cora/core/push/device_repository.dart';
 import 'package:cora/features/account_deletion/presentation/pages/account_deletion_page.dart';
 import 'package:cora/features/auth/domain/account_suspended_provider.dart';
+import 'package:cora/features/store_home/presentation/pages/store_me_page.dart';
 import 'package:cora/features/auth/domain/auth_repository_provider.dart';
 import 'package:cora/features/auth/domain/auth_session.dart';
 import 'package:cora/features/auth/presentation/pages/login_page.dart';
@@ -886,6 +887,29 @@ void main() {
       expect(find.byType(AccountSwitchSheet), findsOneWidget);
       expect(find.text('010-****-1234'), findsOneWidget);
       expect(find.text('역할 미정'), findsOneWidget);
+    });
+  });
+
+  group('store my menu', () {
+    testWidgets('has the account switch row between settings and sign out', (
+      tester,
+    ) async {
+      await _pump(tester, role: UserRole.store, saved: {_b: UserRole.creator});
+      routerOf(tester).push(AppRoutes.storeMe);
+      await tester.pumpAndSettle();
+
+      final settingsRow = tester.getTopLeft(find.text(StoreMePage.settings));
+      final switchRow = tester.getTopLeft(find.text(AccountTexts.switchTitle));
+      final signOutRow = tester.getTopLeft(find.text(StoreMePage.signOut));
+      expect(settingsRow.dy, lessThan(switchRow.dy));
+      expect(switchRow.dy, lessThan(signOutRow.dy));
+
+      await tester.tap(find.text(AccountTexts.switchTitle));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AccountSwitchSheet), findsOneWidget);
+      expect(find.text('010-****-1234'), findsOneWidget);
+      expect(find.text('크리에이터'), findsOneWidget);
     });
   });
 }
