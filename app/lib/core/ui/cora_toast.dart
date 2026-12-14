@@ -6,13 +6,21 @@ import 'package:flutter/material.dart';
 import '../theme/cora_colors.dart';
 import '../theme/cora_shapes.dart';
 import '../theme/cora_text_styles.dart';
+import '../theme/cora_toast_tokens.dart';
 
 /// 잠깐 떴다 사라지는 안내(캔버스 밖). 동작이 실패했을 때의 문구도 화면 본문에 남기지 않고 이걸로 띄운다.
 ///
 /// 앱 맨 위(루트 `Navigator`)의 오버레이에 직접 띄운다. `SnackBar`는 화면의 `Scaffold` 위에 그려져서 바텀시트나
 /// 대화상자(모달 라우트)에 가려지지만, 루트 오버레이의 맨 위는 시트·대화상자보다도 위라 어디서 불러도 보인다.
 /// 화면이 닫힌 뒤에도 남고, 연달아 불러도 앞의 것을 치우고 새로 띄워 두 번째 실패도 놓치지 않는다.
-void showCoraToast(BuildContext context, String text) {
+///
+/// 아래 단추나 입력 줄을 가리지 않아야 하는 화면(시트의 확정 단추, 채팅 입력 줄)은 [bottomOffset]만큼 더 위로 띄운다.
+/// 키보드·홈 막대 위 기본 거리(`CoraToastTokens.baseBottom`)에 더해지며, 안 주면 기본 위치 그대로다.
+void showCoraToast(
+  BuildContext context,
+  String text, {
+  double bottomOffset = 0,
+}) {
   // await 뒤에 부르는 곳이 많다. 그 사이 화면이 닫혔으면 context에서 오버레이를 찾을 수 없으니 조용히 그만둔다.
   if (!context.mounted) return;
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
@@ -24,6 +32,7 @@ void showCoraToast(BuildContext context, String text) {
     builder: (_) => _CoraToastView(
       handle: handle,
       text: text,
+      bottomOffset: bottomOffset,
       background: c.text,
       foreground: c.background,
     ),
@@ -55,12 +64,14 @@ class _CoraToastView extends StatefulWidget {
   const _CoraToastView({
     required this.handle,
     required this.text,
+    required this.bottomOffset,
     required this.background,
     required this.foreground,
   });
 
   final _CoraToastHandle handle;
   final String text;
+  final double bottomOffset;
   final Color background;
   final Color foreground;
 
@@ -116,7 +127,7 @@ class _CoraToastViewState extends State<_CoraToastView>
     return Positioned(
       left: 16,
       right: 16,
-      bottom: 24 + lift,
+      bottom: CoraToastTokens.baseBottom + widget.bottomOffset + lift,
       child: FadeTransition(
         opacity: _fade,
         alwaysIncludeSemantics: true,

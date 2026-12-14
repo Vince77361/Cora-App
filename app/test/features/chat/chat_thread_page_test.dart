@@ -4,6 +4,7 @@ import 'package:cora/features/chat/domain/conversation.dart';
 import 'package:cora/features/chat/domain/message.dart';
 import 'package:cora/features/chat/domain/realtime_connection.dart';
 import 'package:cora/features/chat/presentation/pages/chat_thread_page.dart';
+import 'package:cora/features/chat/presentation/widgets/chat_composer.dart';
 import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart'
     show ContentFormat, OfferTerms, Reward, Voucher;
@@ -512,6 +513,19 @@ void main() {
     await sendCard();
     // 토스트로만 뜨고 입력란 위 본문에는 남지 않는다.
     expect(find.text('콘텐츠 카드를 보내지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    // 토스트의 아래 끝이 입력 줄의 위 끝보다 위라서 보내기 단추를 가리지 않는다.
+    final toast = tester.getRect(
+      find
+          .ancestor(
+            of: find.text('콘텐츠 카드를 보내지 못했어요. 다시 시도해 주세요.'),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(
+      toast.bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(ChatComposer)).top),
+    );
     expect(
       find.descendant(
         of: find.byType(ChatThreadPage),

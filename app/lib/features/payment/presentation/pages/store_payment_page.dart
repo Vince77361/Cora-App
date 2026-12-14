@@ -156,14 +156,13 @@ class _StorePaymentPageState extends ConsumerState<StorePaymentPage> {
                           textAlign: TextAlign.center,
                         ),
                       ),
-                    if (state.problem != null &&
-                        state.problem != PaymentProblem.startFailed)
+                    if (_problemText(state.problem) case final problem?)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         child: Semantics(
                           liveRegion: true,
                           child: Text(
-                            _problemText(state.problem!),
+                            problem,
                             textAlign: TextAlign.center,
                             style: CoraTextStyles.meta.copyWith(color: c.text),
                           ),
@@ -189,12 +188,12 @@ class _StorePaymentPageState extends ConsumerState<StorePaymentPage> {
     );
   }
 
-  static String _problemText(PaymentProblem problem) => switch (problem) {
+  /// 본문에 남기는 상태 안내. 결제를 시작하지 못한 실패는 토스트로 띄우므로 본문에는 없다(null).
+  static String? _problemText(PaymentProblem? problem) => switch (problem) {
     PaymentProblem.incomplete => StorePaymentPage.incomplete,
     PaymentProblem.unavailable => StorePaymentPage.unavailable,
     PaymentProblem.inProgress => StorePaymentPage.inProgress,
-    // 토스트로 띄우므로 화면 본문에는 쓰지 않는다.
-    PaymentProblem.startFailed => StorePaymentPage.createFailed,
+    PaymentProblem.startFailed || null => null,
   };
 }
 

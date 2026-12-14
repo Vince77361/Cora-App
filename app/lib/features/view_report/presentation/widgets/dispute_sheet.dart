@@ -8,6 +8,7 @@ import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_field_box.dart';
 import '../../../../core/ui/cora_primary_button.dart';
+import '../../../../core/theme/cora_toast_tokens.dart';
 import '../../../../core/ui/cora_toast.dart';
 
 /// 이의 사유의 최대 글자 수(서버 검증과 같다, `VIEW_REPORT_POLICY`). 서버가 UTF-16 단위로 세므로 앱도 그렇게 센다.
@@ -71,7 +72,11 @@ class _DisputeSheetState extends State<DisputeSheet> {
     } else {
       // 시트는 열어 둬서 다시 시도할 수 있게 하고, 실패 문구는 시트 위로 보이는 토스트로 띄운다.
       setState(() => _busy = false);
-      showCoraToast(context, error);
+      showCoraToast(
+        context,
+        error,
+        bottomOffset: CoraToastTokens.aboveActionBar,
+      );
     }
   }
 

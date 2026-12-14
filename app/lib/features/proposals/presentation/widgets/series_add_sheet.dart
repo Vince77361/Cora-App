@@ -7,6 +7,7 @@ import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_field_box.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
+import '../../../../core/theme/cora_toast_tokens.dart';
 import '../../../../core/ui/cora_toast.dart';
 import '../../../offer_terms/domain/offer_terms.dart';
 import '../../../offer_terms/presentation/offer_terms_text.dart';
@@ -91,7 +92,11 @@ class _SeriesAddSheetState extends State<SeriesAddSheet> {
       // 쓴 글을 잃지 않게 시트는 열어 두고, 실패 문구는 시트 위로 보이는 토스트로 띄운다.
       // 추가를 누를 때마다 직접 부르므로 같은 실패가 또 나도 매번 뜬다.
       setState(() => _busy = false);
-      showCoraToast(context, failure.message ?? SeriesAddSheet.failed);
+      showCoraToast(
+        context,
+        failure.message ?? SeriesAddSheet.failed,
+        bottomOffset: CoraToastTokens.aboveActionBar,
+      );
     }
   }
 

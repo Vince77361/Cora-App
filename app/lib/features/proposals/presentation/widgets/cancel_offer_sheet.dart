@@ -8,6 +8,7 @@ import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_info_tile.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_secondary_button.dart';
+import '../../../../core/theme/cora_toast_tokens.dart';
 import '../../../../core/ui/cora_toast.dart';
 import '../../../offer_terms/presentation/offer_terms_text.dart';
 import '../../domain/proposal.dart';
@@ -87,6 +88,7 @@ class _CancelOfferSheetState extends State<CancelOfferSheet> {
       showCoraToast(
         context,
         failure.conflict ? CancelOfferSheet.conflict : CancelOfferSheet.failed,
+        bottomOffset: CoraToastTokens.aboveActionBar,
       );
       return;
     }

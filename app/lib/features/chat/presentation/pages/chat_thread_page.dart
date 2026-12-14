@@ -8,6 +8,7 @@ import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../../core/theme/cora_toast_tokens.dart';
 import '../../../../core/ui/cora_toast.dart';
 import '../../../keep/presentation/keep_text.dart' show KeepTexts;
 import '../../../production/presentation/widgets/draft_confirm_sheet.dart';
@@ -187,7 +188,13 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
       // 카드 보내기·알림 설정 실패는 토스트로 띄운다. 뷰모델이 시도를 시작할 때 notice를 비우므로 같은 실패가 또 나도 매번 뜬다.
       final notice = next.value?.notice;
       if (notice != null && notice != previous?.value?.notice) {
-        showCoraToast(context, notice);
+        // 입력 줄(보내기 단추)을 가리지 않게 옛 채팅 알림과 같은 높이로 띄운다.
+        showCoraToast(
+          context,
+          notice,
+          bottomOffset:
+              CoraChatTokens.toastBottomMargin - CoraToastTokens.baseBottom,
+        );
       }
     });
     final c = context.colors;

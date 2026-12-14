@@ -10,6 +10,7 @@ import '../../../core/theme/cora_text_styles.dart';
 import '../../../core/ui/cora_field_box.dart';
 import '../../../core/ui/cora_pressable.dart';
 import '../../../core/ui/cora_primary_button.dart';
+import '../../../core/theme/cora_toast_tokens.dart';
 import '../../../core/ui/cora_toast.dart';
 import '../domain/featured_post_report_repository.dart';
 import '../domain/reported_post_ids.dart';
@@ -146,7 +147,11 @@ class _FeaturedPostReportSheetState
       // 시트는 열어 둬서 다시 시도할 수 있게 하고, 실패 문구는 시트 위로 보이는 토스트로 띄운다.
       // 시도마다 직접 부르므로 같은 실패가 또 나도 매번 뜬다.
       setState(() => _busy = false);
-      showCoraToast(context, ReportTexts.failed);
+      showCoraToast(
+        context,
+        ReportTexts.failed,
+        bottomOffset: CoraToastTokens.aboveActionBar,
+      );
     }
   }
 

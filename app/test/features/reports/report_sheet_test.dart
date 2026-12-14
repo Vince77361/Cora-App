@@ -195,6 +195,16 @@ void main() {
       findsNothing,
     );
     expect(find.byType(FeaturedPostReportSheet), findsOneWidget);
+    // 토스트의 아래 끝이 확정 단추의 위 끝보다 위라서 다시 누르는 단추를 가리지 않는다.
+    final toast = tester.getRect(
+      find
+          .ancestor(
+            of: find.text('신고하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(toast.bottom, lessThanOrEqualTo(tester.getRect(_submit).top));
 
     // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
     await tester.pump(const Duration(seconds: 4));
@@ -235,32 +245,31 @@ void main() {
     expect(find.text('대상을 찾을 수 없어요.'), findsOneWidget);
   });
 
-  testWidgets(
-    'stays open with a toast when the request fails, and can retry',
-    (tester) async {
-      final repo = FakeFeaturedPostReportRepository([
-        const ReportFailure(),
-        null,
-      ]);
-      final results = await _pump(tester, repo);
+  testWidgets('stays open with a toast when the request fails, and can retry', (
+    tester,
+  ) async {
+    final repo = FakeFeaturedPostReportRepository([
+      const ReportFailure(),
+      null,
+    ]);
+    final results = await _pump(tester, repo);
 
-      await tester.tap(find.text('광고·스팸이에요'));
-      await tester.pump();
-      await tester.tap(_submit);
-      await tester.pumpAndSettle();
+    await tester.tap(find.text('광고·스팸이에요'));
+    await tester.pump();
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
 
-      expect(results, isEmpty);
-      expect(find.text('어떤 문제가 있나요?'), findsOneWidget);
-      expect(find.text('신고하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
+    expect(results, isEmpty);
+    expect(find.text('어떤 문제가 있나요?'), findsOneWidget);
+    expect(find.text('신고하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
 
-      // 토스트가 단추를 덮고 있으니 사라진 뒤에 다시 누른다.
-      await tester.pump(const Duration(seconds: 4));
-      await tester.tap(_submit);
-      await tester.pumpAndSettle();
-      expect(repo.reports, hasLength(2));
-      expect(results, [true]);
-    },
-  );
+    // 토스트가 단추를 덮고 있으니 사라진 뒤에 다시 누른다.
+    await tester.pump(const Duration(seconds: 4));
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+    expect(repo.reports, hasLength(2));
+    expect(results, [true]);
+  });
 
   testWidgets('sends only once while a request is running', (tester) async {
     final gate = Completer<void>();

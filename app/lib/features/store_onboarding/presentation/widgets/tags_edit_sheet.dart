@@ -7,6 +7,7 @@ import '../../../../core/navigation/cora_transitions.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_primary_button.dart';
+import '../../../../core/theme/cora_toast_tokens.dart';
 import '../../../../core/ui/cora_toast.dart';
 import '../../domain/my_store.dart';
 import '../../domain/store_page_copy.dart';
@@ -89,7 +90,11 @@ class _TagsEditSheetState extends ConsumerState<TagsEditSheet> {
       if (mounted) {
         // 시트는 열어 두고, 저장 실패는 토스트로 띄운다. 저장을 누를 때마다 직접 부르므로 같은 실패가 또 나도 매번 뜬다.
         setState(() => _saving = false);
-        showCoraToast(context, TagsEditSheet.saveFailed);
+        showCoraToast(
+          context,
+          TagsEditSheet.saveFailed,
+          bottomOffset: CoraToastTokens.aboveActionBar,
+        );
       }
       return;
     }

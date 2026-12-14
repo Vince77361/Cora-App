@@ -10,6 +10,7 @@ import '../../../../core/time/kst.dart';
 import '../../../../core/ui/cora_field_box.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
+import '../../../../core/theme/cora_toast_tokens.dart';
 import '../../../../core/ui/cora_toast.dart';
 import '../../../../core/ui/canvas_text.dart';
 import '../../../offer_terms/presentation/widgets/offer_sheet_frame.dart';
@@ -88,7 +89,11 @@ class _KeepEntryEditSheetState extends ConsumerState<KeepEntryEditSheet> {
     ref.listen(keepEntryEditViewModelProvider(_key), (prev, next) {
       final failure = next.failure;
       if (failure != null && failure != prev?.failure) {
-        showCoraToast(context, failure);
+        showCoraToast(
+          context,
+          failure,
+          bottomOffset: CoraToastTokens.aboveActionBar,
+        );
       }
     });
     final state = ref.watch(keepEntryEditViewModelProvider(_key));

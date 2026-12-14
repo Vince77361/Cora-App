@@ -110,6 +110,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('lifts the toast by bottomOffset on top of the default', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app((context) => showCoraToast(context, '올려 띄움', bottomOffset: 72)),
+    );
+
+    await tester.tap(find.text('누르기'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    final rect = tester.getRect(
+      find
+          .ancestor(of: find.text('올려 띄움'), matching: find.byType(Material))
+          .first,
+    );
+    // 기본 24에 72를 더한 96만큼 바닥에서 떠 있다.
+    expect(
+      tester.view.physicalSize.height / tester.view.devicePixelRatio -
+          rect.bottom,
+      96,
+    );
+    await tester.pump(const Duration(seconds: 4));
+  });
+
   testWidgets('a new toast replaces the previous one', (tester) async {
     var count = 0;
     await tester.pumpWidget(
