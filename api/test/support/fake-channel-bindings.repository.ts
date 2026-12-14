@@ -90,4 +90,11 @@ export class FakeChannelBindingsRepository extends ChannelBindingsRepository {
     }
     return Promise.resolve(changed);
   }
+
+  deleteAllOfCreator(creatorId: string): Promise<number> {
+    const before = this.rows.length;
+    const kept = this.rows.filter((r) => r.creatorId !== creatorId);
+    this.rows.splice(0, this.rows.length, ...kept);
+    return Promise.resolve(before - kept.length);
+  }
 }

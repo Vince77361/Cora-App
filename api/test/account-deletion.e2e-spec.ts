@@ -7,6 +7,7 @@ import { CollaborationsDeletionParticipant } from '../src/collab/collaborations/
 import { DeletionParticipantRegistry } from '../src/core/account-deletion/deletion-participant.registry';
 import { DeletedUserGate } from '../src/core/auth/deleted-user.gate';
 import { DeletedUsersRepository } from '../src/core/auth/deleted-users.repository';
+import { ChannelBindingsRepository } from '../src/accounts/creators/channel-bindings.repository';
 import { Clock } from '../src/core/common/clock';
 import { AuthAdminPort } from '../src/core/integrations/auth-admin/auth-admin.port';
 import { FakeAuthAdminAdapter } from '../src/core/integrations/auth-admin/fake-auth-admin.adapter';
@@ -103,6 +104,7 @@ describe('account deletion', () => {
       'notifications',
       'featured-posts',
       'place-links',
+      'channel-bindings',
       'creator-profile',
       'stores',
       'collaborations',
@@ -293,6 +295,40 @@ describe('account deletion', () => {
     // 사용자 행은 지우지 않는다.
     expect(await prisma.user.count({ where: { id: userId } })).toBe(1);
     expect(alert).not.toHaveBeenCalled();
+  });
+
+  it('deletes the YouTube channel binding of a deleted creator so a new account can bind the same channel', async () => {
+    const userId = await newCreator();
+    const bindings = app.get(ChannelBindingsRepository);
+    await expect(
+      bindings.create(userId, 'YOUTUBE', 'UC-same-channel'),
+    ).resolves.toBe('CREATED');
+    // 운영자가 이미 푼 묶음(soft delete)도 채널 id를 들고 있으므로 함께 지워진다.
+    await prisma.creatorChannelBinding.create({
+      data: {
+        creatorId: userId,
+        platform: 'YOUTUBE',
+        externalId: 'UC-old-channel',
+        deletedAt: clock.now(),
+      },
+    });
+    const newcomer = await newCreator('라떼');
+    // 탈퇴 전에는 다른 크리에이터가 같은 채널을 묶지 못한다.
+    await expect(
+      bindings.create(newcomer, 'YOUTUBE', 'UC-same-channel'),
+    ).resolves.toBe('CONFLICT');
+
+    await withdraw(bearerOf(userId)).expect(202);
+    await runJobs();
+
+    expect(
+      await prisma.creatorChannelBinding.count({
+        where: { creatorId: userId },
+      }),
+    ).toBe(0);
+    await expect(
+      bindings.create(newcomer, 'YOUTUBE', 'UC-same-channel'),
+    ).resolves.toBe('CREATED');
   });
 
   it('finishes on a retry after a participant fails halfway', async () => {

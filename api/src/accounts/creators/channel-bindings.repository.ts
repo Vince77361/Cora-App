@@ -67,4 +67,14 @@ export class ChannelBindingsRepository {
     });
     return count > 0;
   }
+
+  // 탈퇴한 크리에이터의 묶음을 행째 지운다(soft delete가 아니다). 처리방침의 "탈퇴 시 삭제"를 지키려는 것이고,
+  // 채널 id(external_id)가 행에 남지 않아야 진짜 주인이 다른 계정으로 같은 채널을 다시 묶을 수 있다.
+  // 이미 soft delete된 행(운영 명령이 푼 것)도 함께 지운다: 여전히 그 사람의 채널 id를 들고 있기 때문이다.
+  async deleteAllOfCreator(creatorId: string): Promise<number> {
+    const { count } = await this.prisma.creatorChannelBinding.deleteMany({
+      where: { creatorId },
+    });
+    return count;
+  }
 }

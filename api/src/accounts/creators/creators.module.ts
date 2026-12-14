@@ -3,6 +3,7 @@ import { IntegrationsModule } from '../../core/integrations/integrations.module'
 import { UploadsModule } from '../../core/uploads/uploads.module';
 import { PrinciplesModule } from '../principles/principles.module';
 import { UsersModule } from '../users/users.module';
+import { ChannelBindingsDeletionParticipant } from './channel-bindings-deletion.participant';
 import { ChannelBindingsRepository } from './channel-bindings.repository';
 import { CreatorProfileDeletionParticipant } from './creator-profile-deletion.participant';
 import { CreatorsController } from './creators.controller';
@@ -17,6 +18,7 @@ import { FeaturedPostsService } from './featured-posts.service';
   controllers: [CreatorsController],
   // 탈퇴 참여자는 아무도 주입하지 않는다. 탈퇴 모듈이 @DeletionParticipant()로 찾아 쓴다.
   providers: [
+    ChannelBindingsDeletionParticipant,
     CreatorProfileDeletionParticipant,
     FeaturedPostsDeletionParticipant,
     CreatorsService,
