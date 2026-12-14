@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/accounts/account_switch_sheet.dart';
+import '../../../../core/accounts/account_texts.dart';
 import '../../../../core/navigation/app_routes.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_text_styles.dart';
@@ -13,7 +15,7 @@ import '../keep_text.dart';
 import '../viewmodels/keep_list_view_model.dart' show keepViewerRoleProvider;
 
 /// 브랜드·크리에이터 하단 메뉴 `프로필`이 여는 메뉴(캔버스 밖). 프로필 화면 자체는 뒤 계획의 몫이라 지금은 줄 몇 개뿐이다:
-/// `보관함`, 크리에이터의 `대표 게시물`, 설정(E4)을 여는 `설정`, 계정을 바꿔 가며 확인할 `역할 다시 고르기`와 `로그아웃`. 프로필 화면이 생기면 이 줄들을
+/// `보관함`, 크리에이터의 `대표 게시물`, 설정(E4)을 여는 `설정`, 계정을 바꿔 가며 확인할 `역할 다시 고르기`, `계정 전환`, `로그아웃`. 프로필 화면이 생기면 이 줄들을
 /// 그 화면으로 옮긴다.
 class ProfileMenuPage extends ConsumerWidget {
   const ProfileMenuPage({super.key});
@@ -74,6 +76,10 @@ class ProfileMenuPage extends ConsumerWidget {
                     _Row(
                       label: KeepTexts.profileRoleRow,
                       onTap: () => context.go(AppRoutes.role),
+                    ),
+                    _Row(
+                      label: AccountTexts.switchTitle,
+                      onTap: () => showAccountSwitchSheet(context, ref),
                     ),
                     _Row(
                       label: KeepTexts.profileSignOutRow,

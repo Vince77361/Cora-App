@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/accounts/account_providers.dart';
+import '../../../../core/navigation/app_routes.dart';
 import '../../../../core/phone/phone_format.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
@@ -109,7 +111,7 @@ class PhoneVerifyPage extends ConsumerWidget {
                   CoraPrimaryButton(
                     look: CoraPrimaryButtonLook.accent,
                     label: s.sent && s.codeComplete ? '확인' : '6자리를 모두 넣어주세요',
-                    onPressed: ready ? () => _submit(context, vm) : null,
+                    onPressed: ready ? () => _submit(context, ref, vm) : null,
                   ),
                 ],
               ),
@@ -120,11 +122,22 @@ class PhoneVerifyPage extends ConsumerWidget {
     );
   }
 
-  Future<void> _submit(BuildContext context, PhoneVerifyViewModel vm) async {
+  Future<void> _submit(
+    BuildContext context,
+    WidgetRef ref,
+    PhoneVerifyViewModel vm,
+  ) async {
+    // 성공하면 ViewModel이 이 표시를 끄므로 부르기 전에 읽어 둔다.
+    final adding = ref.read(addingAccountProvider);
     final ok = await vm.submit();
-    // 로그인은 라우터가 화면을 옮긴다. 번호 바꾸기만 스스로 닫으며 성공을 알린다.
-    if (ok && mode == PhoneVerifyMode.changePhone && context.mounted) {
+    if (!ok || !context.mounted) return;
+    if (mode == PhoneVerifyMode.changePhone) {
+      // 번호 바꾸기는 스스로 닫으며 성공을 알린다.
       context.pop(true);
+    } else if (adding) {
+      // 로그인은 보통 라우터가 화면을 옮기지만, 로그인한 채로 밀어 연 화면(`다른 계정으로 로그인`)은 리다이렉트가
+      // 치우지 못한다. 첫 화면으로 직접 가서 새 계정의 역할에 맞는 자리에 선다.
+      context.go(AppRoutes.splash);
     }
   }
 }

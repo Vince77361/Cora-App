@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/accounts/account_switch_sheet.dart';
+import '../../../../core/accounts/account_texts.dart';
 import '../../../../core/navigation/app_routes.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
@@ -29,6 +31,8 @@ class SettingsPage extends ConsumerStatefulWidget {
 
   @visibleForTesting
   static const cardKey = ValueKey<String>('settings.card');
+  @visibleForTesting
+  static const switchAccountKey = ValueKey<String>('settings.switchAccount');
   @visibleForTesting
   static const signOutKey = ValueKey<String>('settings.signOut');
   @visibleForTesting
@@ -135,6 +139,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                           for (final section in rowsFor(s, phoneDigits: phone))
                             _Section(section: section, onTap: _tap),
                           _BottomLinks(
+                            onSwitchAccount: () =>
+                                unawaited(showAccountSwitchSheet(context, ref)),
                             onSignOut: () => unawaited(
                               ref
                                   .read(authViewModelProvider.notifier)
@@ -379,9 +385,15 @@ class _RowChevronPainter extends CustomPainter {
 }
 
 /// 아래 가운데 `로그아웃 | 회원 탈퇴`(캔버스): 위 14, 13 `textSecondary`, 안쪽 10·14, 사이에 `|`(`line`).
+/// `계정 전환`은 캔버스에 없어서 로그아웃 앞에 같은 모양으로 더했다(소유자 요청 2026-12-14).
 class _BottomLinks extends StatelessWidget {
-  const _BottomLinks({required this.onSignOut, required this.onWithdraw});
+  const _BottomLinks({
+    required this.onSwitchAccount,
+    required this.onSignOut,
+    required this.onWithdraw,
+  });
 
+  final VoidCallback onSwitchAccount;
   final VoidCallback onSignOut;
   final VoidCallback onWithdraw;
 
@@ -407,6 +419,16 @@ class _BottomLinks extends StatelessWidget {
         ),
       ),
     );
+    Widget divider() => ExcludeSemantics(
+      child: Text(
+        SettingsText.divider,
+        // 캔버스 `|`는 부모 글자(16)를 그대로 따른다.
+        style: CoraTextStyles.bodyLarge.copyWith(
+          fontWeight: FontWeight.w400,
+          color: c.line,
+        ),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.only(top: 14),
       child: Wrap(
@@ -414,17 +436,14 @@ class _BottomLinks extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 4,
         children: [
-          link(SettingsPage.signOutKey, SettingsText.signOut, onSignOut),
-          ExcludeSemantics(
-            child: Text(
-              SettingsText.divider,
-              // 캔버스 `|`는 부모 글자(16)를 그대로 따른다.
-              style: CoraTextStyles.bodyLarge.copyWith(
-                fontWeight: FontWeight.w400,
-                color: c.line,
-              ),
-            ),
+          link(
+            SettingsPage.switchAccountKey,
+            AccountTexts.switchTitle,
+            onSwitchAccount,
           ),
+          divider(),
+          link(SettingsPage.signOutKey, SettingsText.signOut, onSignOut),
+          divider(),
           link(SettingsPage.withdrawKey, SettingsText.withdraw, onWithdraw),
         ],
       ),

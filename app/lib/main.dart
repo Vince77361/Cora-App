@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
+import 'core/accounts/account_providers.dart';
+import 'core/accounts/forget_on_sign_out.dart';
 import 'core/config/app_config.dart';
 import 'core/config/app_config_provider.dart';
 import 'core/media/media_preparer.dart';
@@ -28,6 +30,8 @@ import 'features/applicant_picks/domain/applicant_picks_repository.dart';
 import 'features/auth/data/first_run_marker.dart';
 import 'features/auth/data/login_callback_link.dart';
 import 'features/auth/data/secure_key_value_store.dart';
+import 'features/auth/data/secure_saved_accounts_repository.dart';
+import 'features/auth/data/supabase_session_transfer.dart';
 import 'features/auth/data/fake_sign_in_adapter.dart';
 import 'features/auth/data/secure_session_storage.dart';
 import 'features/auth/data/sign_in_adapter.dart';
@@ -136,7 +140,7 @@ Future<void> main() async {
   await clearSessionOnFirstRun(
     marker: const SharedPreferencesFirstRunMarker(),
     store: secureStore,
-    keys: [sessionKey, SecureGotrueAsyncStorage.codeVerifierStoreKey],
+    keys: firstRunClearedKeys(sessionKey: sessionKey),
   );
   // 저장된 세션을 기기에서 읽어 올려 둔다. 그래서 첫 화면을 그리기 전에 로그인 여부를 안다.
   // SUPABASE_ANON_KEY에는 새 공개 키(sb_publishable_…)가 들어 있다. SDK의 anonKey 인자는
@@ -158,6 +162,7 @@ Future<void> main() async {
     ),
   );
   final auth = Supabase.instance.client.auth;
+  final probeHttpClient = TimeoutHttpClient(http.Client());
   // 가짜 로그인은 개발 빌드에서만 고른다. 운영으로 컴파일하면 상수 false라 이 분기가 통째로
   // 빠져 FakeSignInAdapter 코드가 바이너리에 남지 않는다(assertAuthAdapterStartable은 실행 중의
   // 안전망이고, 이 조건은 컴파일 시점의 보장이다). 실제 어댑터는 휴대폰 OTP를 맡고,
@@ -172,10 +177,33 @@ Future<void> main() async {
     ProviderScope(
       overrides: [
         // 로그아웃하기 직전에 이 기기의 푸시 토큰 등록을 푼다(로그인이 살아 있을 때만 풀 수 있다).
+        // 그 바깥에서 로그아웃한 계정을 저장 목록에서 지운다(설정·프로필·401·탈퇴·정지가 모두 이 길로 나간다).
         authRepositoryProvider.overrideWith(
-          (ref) => pushAwareAuthRepository(
+          (ref) => accountAwareAuthRepository(
             ref,
-            SupabaseAuthRepository(auth, signInAdapter: signInAdapter),
+            pushAwareAuthRepository(
+              ref,
+              SupabaseAuthRepository(auth, signInAdapter: signInAdapter),
+            ),
+          ),
+        ),
+        // 계정 전환: 이 기기에서 로그인했던 계정과 세션은 키체인에만 둔다.
+        savedAccountsRepositoryProvider.overrideWithValue(
+          SecureSavedAccountsRepository(secureStore),
+        ),
+        sessionTransferProvider.overrideWithValue(
+          SupabaseSessionTransfer(
+            auth,
+            // 저장된 세션을 갱신할 때만 쓰는 임시 클라이언트. 지금 세션과 저장소를 나누지 않는다.
+            probeFactory: () => GoTrueClient(
+              url: '${config.supabaseUrl}/auth/v1',
+              headers: {
+                'apikey': config.supabaseAnonKey,
+                'Authorization': 'Bearer ${config.supabaseAnonKey}',
+              },
+              autoRefreshToken: false,
+              httpClient: probeHttpClient,
+            ),
           ),
         ),
         // 푸시 SDK(Firebase)는 아직 붙이지 않았다. 그 전까지는 토큰도 알림 탭도 없는 가짜가 자리를 지키고, 앱의 동작은 그대로다.

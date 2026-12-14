@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/accounts/account_providers.dart';
 import 'core/l10n/cora_locale.dart';
 import 'core/navigation/app_router.dart';
 import 'core/push/push_lifecycle.dart';
@@ -45,6 +46,8 @@ class _CoraAppState extends ConsumerState<CoraApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    // 지금 세션을 저장된 계정 목록에 최신으로 둔다(토큰 갱신, 역할 변경 때마다).
+    ref.watch(accountSyncProvider);
     // 로그인 세션이 있는 동안 실시간 연결을 유지한다.
     ref.watch(realtimeLifecycleProvider);
     // 푸시 토큰 등록과 알림 탭 이동. 푸시 구현이 가짜인 동안에는 아무 일도 하지 않는다.

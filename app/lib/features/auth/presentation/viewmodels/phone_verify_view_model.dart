@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/accounts/account_providers.dart';
 import '../../../../core/time/clock.dart';
 import '../../domain/auth_repository.dart';
 import '../../domain/auth_repository_provider.dart';
@@ -239,7 +240,14 @@ class PhoneVerifyViewModel extends AsyncNotifier<PhoneVerifyState> {
         ),
       };
       // 성공하면 라우터가 이 화면을 치워 이 ViewModel이 먼저 사라질 수 있다.
-      if (ref.mounted) _emit(_current.copyWith(busy: false));
+      if (ref.mounted) {
+        // 로그인한 채로 연 `다른 계정으로 로그인`이었다면 끝낸다(같은 계정으로 다시 로그인해 사용자가 안 바뀐 경우에도
+        // 라우터가 화면을 옮기게 한다).
+        if (mode == PhoneVerifyMode.signIn) {
+          ref.read(addingAccountProvider.notifier).finish();
+        }
+        _emit(_current.copyWith(busy: false));
+      }
       return true;
     } catch (error) {
       if (!ref.mounted) return false;

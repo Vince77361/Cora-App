@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'secure_key_value_store.dart';
+import 'secure_saved_accounts_repository.dart';
+import 'secure_session_storage.dart';
 
 /// 앱을 설치한 뒤 처음 켠 것인지 기억하는 표시.
 ///
@@ -54,3 +56,13 @@ Future<void> clearSessionOnFirstRun({
     if (kDebugMode) debugPrint('[auth] 첫 실행 세션 정리 실패: ${error.runtimeType}');
   }
 }
+
+/// 첫 실행 정리가 지울 보안 저장소의 키들: 지금 세션, PKCE 중간값, 그리고 저장된 계정 목록.
+///
+/// 저장된 계정 목록에는 계정마다 세션이 들어 있다. 키체인은 앱을 지워도 남으므로, 세션을 지우면서 목록을 같이
+/// 지우지 않으면 지웠다 다시 깐 앱이 옛 계정들로 열린다.
+List<String> firstRunClearedKeys({required String sessionKey}) => [
+  sessionKey,
+  SecureGotrueAsyncStorage.codeVerifierStoreKey,
+  SecureSavedAccountsRepository.storageKey,
+];

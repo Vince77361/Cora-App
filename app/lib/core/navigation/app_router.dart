@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../accounts/account_providers.dart';
 import '../../features/auth/domain/auth_session.dart';
 import '../../features/auth/domain/account_suspended_provider.dart';
 import '../../features/auth/presentation/pages/account_suspended_page.dart';
@@ -135,6 +136,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ref.read(meViewModelProvider),
       state.uri,
       suspended: ref.read(accountSuspendedProvider),
+      // 값은 리다이렉트가 돌 때 읽는다. 켜고 끌 때 리다이렉트를 따로 돌리지 않는다: 밀어 연 로그인 화면에서 뒤로 가는
+      // 도중에 돌리면 아직 갱신되지 않은 옛 위치를 다시 읽어 방금 닫은 화면을 되살린다. 화면 이동은 부르는 쪽이 한다.
+      addingAccount: ref.read(addingAccountProvider),
       devScreens: devScreens,
       updateRequired: ref.read(updateRequirementProvider) != null,
       configPending: ref.read(startupConfigPendingProvider),
@@ -773,6 +777,8 @@ class _RouterRefresh extends ChangeNotifier {
 /// - 로그인했는데 서버가 이용 정지(403 `ACCOUNT_SUSPENDED`)를 알려 왔으면 `/account-suspended`에만 머문다(동의·역할·홈보다 먼저).
 ///   정지된 계정은 서버가 모든 요청을 막으므로 내 정보를 불러오지 못해 역할 화면의 오류로 가는 것도 이 규칙이 먼저 막는다.
 ///   반대로 정지가 아닌데 이 경로에 있으면(로그아웃·다른 계정) 첫 화면으로 보내 아래 규칙대로 가게 한다.
+/// - 로그인한 채로 `다른 계정으로 로그인`을 연 동안(`addingAccountProvider`)은 로그인 화면(`/login`, `/login/verify`)에 머문다.
+///   새 계정으로 로그인해 사용자가 바뀌면 그 표시가 꺼지고 아래 규칙이 그 계정의 첫 화면으로 보낸다.
 /// - 첫 세션 값을 받기 전(앱을 켠 직후 한 프레임)에는 빈 첫 화면에 머문다. 여기서 로그인
 ///   화면을 먼저 띄우면 저장된 세션이 있는 사람에게 로그인 화면이 깜빡인다.
 /// - 세션이 없으면 로그인(`/login`, `/login/verify`) 말고는 어디서든 `/login`.
@@ -795,6 +801,7 @@ Future<String?> _redirect(
   AsyncValue<Me?> me,
   Uri uri, {
   required bool suspended,
+  required bool addingAccount,
   required bool devScreens,
   required bool updateRequired,
   required bool configPending,
@@ -822,6 +829,9 @@ Future<String?> _redirect(
         : AppRoutes.accountSuspended;
   }
   if (path == AppRoutes.accountSuspended) return AppRoutes.splash;
+  // 로그인한 채로 `다른 계정으로 로그인`을 여는 동안은 로그인 화면에 머문다. 새 계정으로 로그인하면 사용자가 바뀌어
+  // 이 표시가 꺼지고, 아래 규칙이 그 계정의 첫 화면으로 보낸다.
+  if (addingAccount && onLoginScreen) return null;
 
   // 불러오는 중에는 이전 값(옛 사용자나 이전 오류)이 남아 있을 수 있어서 isLoading을 먼저 본다.
   if (me.isLoading) return path == AppRoutes.splash ? null : AppRoutes.splash;
