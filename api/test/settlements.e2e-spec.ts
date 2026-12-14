@@ -29,6 +29,8 @@ import {
   PostMetrics,
   SnsMetricUnavailableError,
 } from '../src/core/integrations/platform-metrics';
+import { BlogFeedPort } from '../src/core/integrations/blog-feed/blog-feed.port';
+import { FakeBlogFeedAdapter } from '../src/core/integrations/blog-feed/fake-blog-feed.adapter';
 import { ViewCountPort } from '../src/core/integrations/view-count/view-count.port';
 import { SnsReadFailedError } from '../src/matching/sns-metrics';
 import { CreatorsService } from '../src/accounts/creators/creators.service';
@@ -580,6 +582,190 @@ describe('settlements', () => {
 
       expect([...results].sort()).toEqual(['BOUND', 'MISMATCH']);
       expect(await bindingsOf()).toHaveLength(1);
+    });
+  });
+
+  describe('blog post submission', () => {
+    const NAVER_ID = 'haru_blog';
+    const naver = { platform: 'NAVER_BLOG', blogId: NAVER_ID } as const;
+    const tistory = { platform: 'TISTORY', blogId: 'haru-blog' } as const;
+    const naverUrl = (no: string, query = '') =>
+      `https://blog.naver.com/${NAVER_ID}/${no}${query}`;
+    let feed: FakeBlogFeedAdapter;
+    const blog = () =>
+      seed({ format: 'BLOG', rewardType: 'FIXED_ONLY', fixedCash: 10000 });
+    const publish = (
+      ref: typeof naver | typeof tistory,
+      key: string,
+      at = new Date(T0.getTime() + MINUTE),
+    ) => feed.setPost(ref, key, { publishedAt: at });
+
+    beforeEach(() => {
+      feed = app.get<FakeBlogFeedAdapter>(BlogFeedPort);
+    });
+
+    it('passes a naver post published after the collaboration started and records the post', async () => {
+      const s = await blog();
+      publish(naver, `${NAVER_ID}/223000000001`);
+
+      await submit(s.collaborationId, naverUrl('223000000001')).expect(200);
+
+      expect(await collaborationOf(s.collaborationId)).toMatchObject({
+        stage: 'COUNTING',
+        platform: 'NAVER_BLOG',
+        postKey: `${NAVER_ID}/223000000001`,
+        // 추적 링크는 아직 없다: 찾을 code가 없었으니 값도 없다.
+        trackingLinkFound: null,
+      });
+    });
+
+    it('passes a tistory post and records it as TISTORY', async () => {
+      const s = await blog();
+      publish(tistory, 'haru-blog/12');
+
+      await submit(
+        s.collaborationId,
+        'https://haru-blog.tistory.com/12',
+      ).expect(200);
+
+      expect(await collaborationOf(s.collaborationId)).toMatchObject({
+        platform: 'TISTORY',
+        postKey: 'haru-blog/12',
+      });
+    });
+
+    it('answers 409 when the post is not in the rss and keeps the collaboration submittable', async () => {
+      const s = await blog();
+      feed.removePost(naver, `${NAVER_ID}/223000000002`);
+
+      const res = await submit(
+        s.collaborationId,
+        naverUrl('223000000002'),
+      ).expect(409);
+
+      expect(messageOf(res)).toBe(
+        '블로그 글을 찾지 못했어요. 전체 공개로 올렸는지 확인하고, 방금 올렸다면 몇 분 뒤 다시 제출해 주세요.',
+      );
+      expect((await collaborationOf(s.collaborationId)).stage).toBe('FUNDED');
+    });
+
+    it('answers 409 for a post written before the collaboration started', async () => {
+      const s = await blog();
+      publish(naver, `${NAVER_ID}/223000000003`, new Date(T0.getTime() - 1));
+
+      const res = await submit(
+        s.collaborationId,
+        naverUrl('223000000003'),
+      ).expect(409);
+
+      expect(messageOf(res)).toBe(
+        '협업이 시작된 뒤에 올린 글만 제출할 수 있어요.',
+      );
+      expect((await collaborationOf(s.collaborationId)).stage).toBe('FUNDED');
+    });
+
+    it('answers 409 when the rss is off and 503 while the blog cannot be reached', async () => {
+      const s = await blog();
+      feed.failNextWith('not_found');
+      const off = await submit(
+        s.collaborationId,
+        naverUrl('223000000004'),
+      ).expect(409);
+      expect(messageOf(off)).toBe(
+        '블로그 RSS를 받을 수 없어요. 블로그 설정에서 RSS 공개를 켜 주세요.',
+      );
+
+      feed.failNextWith('unavailable');
+      const down = await submit(
+        s.collaborationId,
+        naverUrl('223000000004'),
+      ).expect(503);
+      expect(messageOf(down)).toBe(
+        '블로그를 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+      );
+      expect((await collaborationOf(s.collaborationId)).stage).toBe('FUNDED');
+    });
+
+    it('only takes the blog the creator verified, and takes tistory and unverified creators without an owner check', async () => {
+      const s = await blog();
+      await prisma.creatorProfile.update({
+        where: { userId: USER_A },
+        data: { naverBlogId: 'mine_blog', naverBlogVerifiedAt: T0 },
+      });
+
+      const res = await submit(
+        s.collaborationId,
+        naverUrl('223000000005'),
+      ).expect(409);
+      expect(messageOf(res)).toBe(
+        '프로필에서 확인한 블로그의 글만 낼 수 있어요.',
+      );
+
+      // 티스토리는 주인 확인 없이 통과한다.
+      publish(tistory, 'haru-blog/13');
+      await submit(
+        s.collaborationId,
+        'https://haru-blog.tistory.com/13',
+      ).expect(200);
+
+      // 확인하지 않은 크리에이터는 어느 블로그든 받는다.
+      await prisma.creatorProfile.update({
+        where: { userId: USER_A },
+        data: { naverBlogId: null, naverBlogVerifiedAt: null },
+      });
+      const other = await blog();
+      publish(naver, `${NAVER_ID}/223000000006`);
+      await submit(other.collaborationId, naverUrl('223000000006')).expect(200);
+    });
+
+    it('refuses the same post in a second collaboration however it is spelled', async () => {
+      const first = await blog();
+      publish(naver, `${NAVER_ID}/223000000007`);
+      await submit(first.collaborationId, naverUrl('223000000007')).expect(200);
+
+      const second = await blog();
+      const spellings = [
+        naverUrl('223000000007', '?fromRss=true&trackingCode=rss'),
+        `https://blog.naver.com/${NAVER_ID.toUpperCase()}/0223000000007/`,
+        `https://blog.naver.com/PostView.naver?blogId=${NAVER_ID}&logNo=223000000007`,
+      ];
+      for (const url of spellings) {
+        const res = await submit(second.collaborationId, url).expect(409);
+        expect(messageOf(res)).toBe('이미 다른 협업에 쓰인 게시물이에요.');
+      }
+      expect((await collaborationOf(second.collaborationId)).stage).toBe(
+        'FUNDED',
+      );
+
+      // 티스토리도 같다.
+      const t1 = await blog();
+      publish(tistory, 'haru-blog/21');
+      await submit(
+        t1.collaborationId,
+        'https://haru-blog.tistory.com/21',
+      ).expect(200);
+      const t2 = await blog();
+      const dup = await submit(
+        t2.collaborationId,
+        'https://Haru-Blog.tistory.com/021?fromRss=true',
+      ).expect(409);
+      expect(messageOf(dup)).toBe('이미 다른 협업에 쓰인 게시물이에요.');
+    });
+
+    it('rejects a blog address that is not a post with 400 before reading the rss', async () => {
+      const s = await blog();
+      const read = jest.spyOn(feed, 'findPost');
+
+      for (const url of [
+        `https://blog.naver.com/${NAVER_ID}`,
+        `https://blog.naver.com/${NAVER_ID}/abc`,
+        'https://haru-blog.tistory.com/category/food',
+      ]) {
+        const res = await submit(s.collaborationId, url).expect(400);
+        expect(messageOf(res)).toBe('링크 형식을 확인해 주세요.');
+      }
+      expect(read).not.toHaveBeenCalled();
+      expect((await collaborationOf(s.collaborationId)).stage).toBe('FUNDED');
     });
   });
 

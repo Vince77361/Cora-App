@@ -1,3 +1,4 @@
+import { tistoryNameOfHost } from '../blog-feed/tistory-hosts';
 import { parseYoutubeVideoId } from '../youtube/youtube-video-id';
 import type { PostRef } from './sns-platform';
 
@@ -35,6 +36,9 @@ const HANDLE = /^[A-Za-z0-9._]+$/;
 const TIKTOK_ID = /^[0-9]{1,25}$/;
 const NAVER_BLOG_ID = /^[A-Za-z0-9_-]+$/;
 const NAVER_LOG_NO = /^[0-9]{1,20}$/;
+const TISTORY_POST_NO = /^[0-9]{1,20}$/;
+// `/entry/{제목}`의 제목(디코드한 뒤)의 최대 길이. 이보다 긴 것은 글 주소로 보지 않는다.
+const TISTORY_ENTRY_TITLE_MAX = 200;
 
 // 네이버 블로그의 `/{첫 조각}`이 블로그 ID가 아니라 기능 경로인 것들(소문자 비교).
 // 점이 든 이름(PostView.naver 등)은 ID 정규식이 이미 막는다. 점 없는 기능 경로만 여기서 막는다.
@@ -156,6 +160,53 @@ function parseNaverBlog(parsed: URL, segments: string[]): PostRef | null {
   return naverRef(segments[0], segments[1]);
 }
 
+// 제어 문자(0x00-0x1f, 0x7f)가 있는가. 정규식 대신 코드 값으로 본다.
+function hasControlChar(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
+// 티스토리 글 주소: `{name}.tistory.com/{글번호}` 또는 `/entry/{제목}`. 블로그 이름은 호스트에서 정확히 한 단계만 읽고
+// (tistory-hosts가 꼴을 검사한다), 제목은 퍼센트 인코딩을 풀고 NFC로 맞춘 값으로 비교한다 — 같은 글이 인코딩 표기만
+// 달라도 같은 postKey가 되게. 주소(url)에는 다시 인코딩해 넣고, 그 주소를 다시 해석해도 같은 결과다.
+function parseTistory(name: string, segments: string[]): PostRef | null {
+  if (segments.length === 1 && TISTORY_POST_NO.test(segments[0])) {
+    const postNo = stripLeadingZeros(segments[0]);
+    if (postNo === null) return null;
+    return {
+      platform: 'TISTORY',
+      postKey: `${name}/${postNo}`,
+      url: `https://${name}.tistory.com/${postNo}`,
+    };
+  }
+  if (segments.length === 2 && segments[0] === 'entry') {
+    let title: string;
+    try {
+      title = decodeURIComponent(segments[1]).normalize('NFC');
+    } catch {
+      return null;
+    }
+    if (
+      title === '' ||
+      title.length > TISTORY_ENTRY_TITLE_MAX ||
+      title.includes('/') ||
+      title.includes('\\') ||
+      hasControlChar(title)
+    ) {
+      return null;
+    }
+    return {
+      platform: 'TISTORY',
+      postKey: `${name}/${title}`,
+      url: `https://${name}.tistory.com/entry/${encodeURIComponent(title)}`,
+    };
+  }
+  return null;
+}
+
 export function parseSnsPostUrl(url: string): PostRef | null {
   if (typeof url !== 'string' || url.length === 0 || url.length > MAX_LENGTH) {
     return null;
@@ -194,6 +245,8 @@ export function parseSnsPostUrl(url: string): PostRef | null {
           url: `https://www.youtube.com/shorts/${videoId}`,
         };
   }
-  // 티스토리 등 그 밖의 호스트는 이 해석기의 범위가 아니다.
+  const tistoryName = tistoryNameOfHost(host);
+  if (tistoryName !== null) return parseTistory(tistoryName, segments);
+  // 그 밖의 호스트는 이 해석기의 범위가 아니다.
   return null;
 }

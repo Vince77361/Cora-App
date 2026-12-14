@@ -48,6 +48,21 @@ describe('isAcceptedLink', () => {
     expect(isAcceptedLink('BLOG', 'https://instagram.com/p/abc')).toBe(false);
   });
 
+  // parseSnsPostUrl이 티스토리를 해석하게 되어도 다른 형식의 판정은 그대로여야 한다(영상·SNS 형식이 블로그 주소를 받으면 안 된다).
+  it('keeps rejecting a tistory address for every non blog format', () => {
+    const url = 'https://myblog.tistory.com/123';
+    for (const format of [
+      'REELS',
+      'CARD_NEWS',
+      'SHORTS',
+      'TIKTOK_VIDEO',
+      'THREADS_POST',
+    ] as const) {
+      expect(isAcceptedLink(format, url)).toBe(false);
+    }
+    expect(isAcceptedLink('BLOG', url)).toBe(true);
+  });
+
   it('rejects http links', () => {
     expect(isAcceptedLink('REELS', 'http://instagram.com/reel/abc')).toBe(
       false,

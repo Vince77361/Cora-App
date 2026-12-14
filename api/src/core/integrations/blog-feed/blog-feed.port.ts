@@ -37,10 +37,32 @@ export function assertBlogId(blogId: string): void {
   }
 }
 
+// 글을 찾을 블로그. 티스토리는 blogId 자리에 블로그 이름(`{name}.tistory.com`의 name)이 들어간다.
+export type BlogRef = {
+  platform: 'NAVER_BLOG' | 'TISTORY';
+  blogId: string;
+};
+
+// 글 하나를 찾은 결과. 본문은 담지 않는다(함수 안에서 needle이 있는지만 보고 버린다).
+export type BlogPostCheck = {
+  found: boolean;
+  // 찾았어도 RSS에 날짜가 없거나 읽을 수 없으면 null이다.
+  publishedAt: Date | null;
+  // needle(추적 링크 code)이 글 본문에 있는가. needle이 없거나 글을 못 찾았으면 false다.
+  containsNeedle: boolean;
+};
+
 // 블로그 RSS 포트. 구현체는 IntegrationsModule이 BLOG_FEED_ADAPTER 값으로 고른다.
 export abstract class BlogFeedPort {
   // 그 아이디 블로그의 RSS를 읽는다. 최근 20개 글까지.
   abstract readFeed(blogId: string): Promise<BlogFeed>;
+  // 그 블로그의 RSS 전체(네이버는 약 50개)에서 글 하나를 찾는다. postKey는 sns-post-url이 만든 값(`{blogId}/{글 번호}` 등)이다.
+  // 본문은 이 함수 안에서 needle이 들어 있는지만 보고 돌려주지 않는다. 실패는 BlogFeedError(kind)로 던진다.
+  abstract findPost(
+    blog: BlogRef,
+    postKey: string,
+    needle: string | null,
+  ): Promise<BlogPostCheck>;
   // 허용 호스트의 사진 한 장을 받는다. 형식은 응답 헤더가 아니라 파일 앞 바이트로 정한다.
   abstract fetchImage(
     url: string,

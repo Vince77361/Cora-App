@@ -150,4 +150,21 @@ describe('postRefOf', () => {
     expect(ref?.platform).toBe('YOUTUBE');
     expect(viaSnsMetrics(ref!.platform)).toBe(false);
   });
+
+  // 티스토리를 해석하게 된 뒤에도 블로그는 새 길(API 연결)로 가지 않는다: 읽기 길을 가르는 값이 그대로여야 한다.
+  it('resolves a tistory submission to TISTORY and keeps it off the sns api path', () => {
+    const ref = postRefOf({
+      platform: null,
+      postKey: null,
+      submittedUrl: 'https://myblog.tistory.com/123',
+    });
+    expect(ref).toEqual({
+      platform: 'TISTORY',
+      postKey: 'myblog/123',
+      url: 'https://myblog.tistory.com/123',
+    });
+    expect(viaSnsMetrics(ref?.platform ?? null)).toBe(false);
+    expect(viaSnsMetrics('TISTORY')).toBe(false);
+    expect(viaSnsMetrics('NAVER_BLOG')).toBe(false);
+  });
 });

@@ -1,10 +1,15 @@
+import { Clock, SystemClock } from '../../common/clock';
 import {
   assertBlogId,
   BlogFeed,
   BlogFeedError,
+  BlogFeedErrorKind,
   BlogFeedPort,
+  BlogPostCheck,
+  BlogRef,
 } from './blog-feed.port';
 import { parseAllowedImageUrl } from './naver-hosts';
+import { isTistoryName } from './tistory-hosts';
 
 // 1×1 투명 PNG. 바깥에서 받지 않고 코드 안에 둔다(가짜 어댑터는 네트워크를 쓰지 않는다).
 const SAMPLE_PNG_BASE64 =
@@ -37,10 +42,82 @@ const SAMPLE_POSTS = [
 // 가짜 블로그 RSS. 바깥 호출 없음. 본인 확인 시험은 setChannelDescription으로 소개글에 코드를 넣는다.
 export class FakeBlogFeedAdapter extends BlogFeedPort {
   private readonly descriptions = new Map<string, string>();
+  // 시험이 등록한 글(키: 플랫폼|postKey). 지운 글은 null이다.
+  private readonly posts = new Map<
+    string,
+    { publishedAt: Date | null; body: string } | null
+  >();
+  private nextFailure: BlogFeedErrorKind | null = null;
+
+  constructor(private readonly clock: Clock = new SystemClock()) {
+    super();
+  }
 
   // 시험용: 그 아이디 블로그의 소개글(채널 설명)을 바꾼다.
   setChannelDescription(blogId: string, text: string): void {
     this.descriptions.set(blogId, text);
+  }
+
+  // 시험용: 글 하나를 등록한다. body에 추적 링크 code가 있으면 containsNeedle이 true다.
+  setPost(
+    blog: BlogRef,
+    postKey: string,
+    post: { publishedAt: Date | null; body?: string },
+  ): void {
+    this.posts.set(postKeyOf(blog, postKey), {
+      publishedAt: post.publishedAt,
+      body: post.body ?? '',
+    });
+  }
+
+  // 시험용: 글을 지운다(RSS에 없는 글).
+  removePost(blog: BlogRef, postKey: string): void {
+    this.posts.set(postKeyOf(blog, postKey), null);
+  }
+
+  // 시험용: 다음 한 번의 findPost를 그 분류로 실패시킨다(RSS 꺼짐·서버 오류 등).
+  failNextWith(kind: BlogFeedErrorKind): void {
+    this.nextFailure = kind;
+  }
+
+  // 등록하지 않은 글은 "지금 올린 글"이다: 개발 중에 손으로 제출해도 통과하게 하고, needle이 있으면 들어 있다고 본다.
+  findPost(
+    blog: BlogRef,
+    postKey: string,
+    needle: string | null,
+  ): Promise<BlogPostCheck> {
+    const valid =
+      postKey.startsWith(`${blog.blogId}/`) &&
+      (blog.platform === 'NAVER_BLOG'
+        ? /^[a-z0-9_-]{4,20}$/.test(blog.blogId)
+        : isTistoryName(blog.blogId));
+    if (!valid) return Promise.reject(new BlogFeedError('invalid'));
+    if (this.nextFailure !== null) {
+      const kind = this.nextFailure;
+      this.nextFailure = null;
+      return Promise.reject(new BlogFeedError(kind));
+    }
+    const key = postKeyOf(blog, postKey);
+    if (!this.posts.has(key)) {
+      return Promise.resolve({
+        found: true,
+        publishedAt: this.clock.now(),
+        containsNeedle: needle !== null,
+      });
+    }
+    const post = this.posts.get(key);
+    if (!post) {
+      return Promise.resolve({
+        found: false,
+        publishedAt: null,
+        containsNeedle: false,
+      });
+    }
+    return Promise.resolve({
+      found: true,
+      publishedAt: post.publishedAt,
+      containsNeedle: needle !== null && post.body.includes(needle),
+    });
   }
 
   readFeed(blogId: string): Promise<BlogFeed> {
@@ -75,4 +152,8 @@ export class FakeBlogFeedAdapter extends BlogFeedPort {
       contentType: 'image/png',
     });
   }
+}
+
+function postKeyOf(blog: BlogRef, postKey: string): string {
+  return `${blog.platform}|${postKey}`;
 }

@@ -407,7 +407,7 @@ function instagramLoginConfig(config: ConfigService): InstagramLoginConfig {
       inject: [ConfigService, Clock],
       useFactory: (config: ConfigService, clock: Clock): BlogFeedPort => {
         const adapter = config.get<string>('BLOG_FEED_ADAPTER');
-        if (adapter === 'fake') return new FakeBlogFeedAdapter();
+        if (adapter === 'fake') return new FakeBlogFeedAdapter(clock);
         if (adapter === 'real') return new NaverBlogRssAdapter({ clock });
         throw new AppError(
           'INTERNAL',

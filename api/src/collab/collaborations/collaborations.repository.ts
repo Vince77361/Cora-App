@@ -25,6 +25,8 @@ export interface CollaborationPatch {
   // 제출한 링크가 가리키는 게시물(SNS 지표 읽기가 쓴다). 해석하지 못한 주소는 둘 다 null이다.
   platform?: SnsPlatform | null;
   postKey?: string | null;
+  // 블로그 글 본문에서 추적 링크를 찾았는가. 찾을 code가 없었으면 null이다(제출 때 한 번 정한다).
+  trackingLinkFound?: boolean | null;
   countingEndsAt?: Date | null;
   haltedReason?: string | null;
   stageBeforeHalt?: CollaborationStage | null;

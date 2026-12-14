@@ -113,6 +113,74 @@ describe('parseSnsPostUrl', () => {
     });
   });
 
+  describe('tistory', () => {
+    it.each([
+      [
+        'https://myblog.tistory.com/123',
+        'myblog/123',
+        'https://myblog.tistory.com/123',
+      ],
+      [
+        'https://MyBlog.Tistory.com/00123/?fromRss=true#c',
+        'myblog/123',
+        'https://myblog.tistory.com/123',
+      ],
+      [
+        'https://my-blog7.tistory.com/entry/hello-world',
+        'my-blog7/hello-world',
+        'https://my-blog7.tistory.com/entry/hello-world',
+      ],
+    ])('parses %s', (input, postKey, url) => {
+      expect(parseSnsPostUrl(input)).toEqual({
+        platform: 'TISTORY',
+        postKey,
+        url,
+      });
+    });
+
+    it('treats an encoded and a decoded korean entry title as one post', () => {
+      const a = parseSnsPostUrl('https://myblog.tistory.com/entry/맛집-후기');
+      const b = parseSnsPostUrl(
+        'https://myblog.tistory.com/entry/%EB%A7%9B%EC%A7%91-%ED%9B%84%EA%B8%B0',
+      );
+      expect(a).toMatchObject({
+        platform: 'TISTORY',
+        postKey: 'myblog/맛집-후기',
+      });
+      expect(b).toEqual(a);
+      // 정규화한 주소를 다시 넣어도 같은 결과다(중복 방지 키의 안정성).
+      expect(parseSnsPostUrl(a!.url)).toEqual(a);
+    });
+
+    it.each([
+      ['the bare service host', 'https://tistory.com/123'],
+      ['a nested subdomain', 'https://a.b.tistory.com/123'],
+      ['the www host', 'https://www.tistory.com/123'],
+      ['a suffix trick', 'https://myblog.tistory.com.evil.example/123'],
+      ['a prefix trick', 'https://eviltistory.com/123'],
+      ['a non-https address', 'http://myblog.tistory.com/123'],
+      ['a port', 'https://myblog.tistory.com:8443/123'],
+      ['a user info', 'https://x@myblog.tistory.com/123'],
+      ['no post path', 'https://myblog.tistory.com/'],
+      ['a category path', 'https://myblog.tistory.com/category/food'],
+      ['an extra segment', 'https://myblog.tistory.com/123/456'],
+      ['a non numeric id', 'https://myblog.tistory.com/abc'],
+      ['an all zero id', 'https://myblog.tistory.com/000'],
+      ['an empty entry title', 'https://myblog.tistory.com/entry/'],
+      [
+        'an encoded slash in the title',
+        'https://myblog.tistory.com/entry/a%2Fb',
+      ],
+      ['a broken percent escape', 'https://myblog.tistory.com/entry/%E0%A4%A'],
+      [
+        'a long entry title',
+        `https://myblog.tistory.com/entry/${'a'.repeat(300)}`,
+      ],
+    ])('returns null for %s', (_name, input) => {
+      expect(parseSnsPostUrl(input)).toBeNull();
+    });
+  });
+
   describe('different spellings of one post', () => {
     it('maps threads.net and threads.com spellings to the same ref', () => {
       const a = parseSnsPostUrl('https://threads.net/@user/post/Cabc');
@@ -273,7 +341,6 @@ describe('parseSnsPostUrl', () => {
       ],
       ['a youtube shorts address', 'https://www.youtube.com/shorts/abc123'],
       ['a youtu.be address', 'https://youtu.be/abc123'],
-      ['a tistory address', 'https://myblog.tistory.com/123'],
       [
         'dot segments in the path',
         'https://www.tiktok.com/@user/video/123/../..',

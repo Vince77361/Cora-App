@@ -12,6 +12,10 @@ import { CollaborationEndingsService } from '../../collab/keep/collaboration-end
 import { AppError } from '../../core/common/errors/app-error';
 import { CreatorsService } from '../../accounts/creators/creators.service';
 import { InstagramService } from '../../matching/instagram/instagram.service';
+import {
+  BlogFeedError,
+  BlogFeedPort,
+} from '../../core/integrations/blog-feed/blog-feed.port';
 import { ExternalServiceError } from '../../core/integrations/http/external-service-error';
 import {
   parseSnsPostUrl,
@@ -64,6 +68,13 @@ export function submittableStage(kind: CollaborationKind): CollaborationStage {
   return 'FUNDED';
 }
 
+// 블로그 글(네이버·티스토리)로 해석된 주소인가.
+function isBlogPost(
+  post: PostRef | null,
+): post is PostRef & { platform: 'NAVER_BLOG' | 'TISTORY' } {
+  return post?.platform === 'NAVER_BLOG' || post?.platform === 'TISTORY';
+}
+
 @Injectable()
 export class SubmissionsService {
   private readonly logger = new Logger(SubmissionsService.name);
@@ -82,6 +93,7 @@ export class SubmissionsService {
     private readonly deliveries: DeliveriesService,
     private readonly gate: SnsPlatformGate,
     private readonly youtube: YoutubeStatsPort,
+    private readonly blogFeed: BlogFeedPort,
   ) {}
 
   // 검사 순서: 역할 → 내 협업인가(아니면 404) → 제출할 수 있는 단계 → 링크 형식 → 내 계정의 게시물인가.
@@ -114,23 +126,32 @@ export class SubmissionsService {
     if (!isAcceptedLink(format, url)) {
       throw new AppError('VALIDATION_FAILED', '링크 형식을 확인해 주세요.');
     }
-    // 해석하지 못한 주소(티스토리 등)는 platform·postKey를 비우고 제출은 막지 않는다(링크 형식 검사는 위에서 끝났다).
-    // 인스타그램·틱톡·스레드 형식은 형식 검사가 이 해석기로 하므로 여기서 null이 될 수 없다.
+    // 인스타그램·틱톡·스레드 형식은 형식 검사가 이 해석기로 하므로 여기서 null이 될 수 없다. 쇼츠·블로그는 아래에서 해석되지 않으면 거절한다.
     const post = parseSnsPostUrl(url);
     // 쇼츠는 영상 id를 해석해야 영상 읽기·채널 묶기·게시 시각·중복 검사를 할 수 있다. 해석되지 않는 주소(id가 11자가 아니거나
     // youtu.be/id/extra 같은 모양)를 옛 길로 받으면 이 검사를 전부 건너뛰므로 제출 때 거절한다(설계 5.2). 다른 형식의 옛 길은 그대로다.
     if (format === 'SHORTS' && post?.platform !== 'YOUTUBE') {
       throw new AppError('VALIDATION_FAILED', '링크 형식을 확인해 주세요.');
     }
+    // 블로그는 글 번호·제목까지 해석돼야 RSS에서 그 글을 찾고 같은 글 재사용을 막을 수 있다. 블로그 홈·목록·카테고리처럼
+    // 해석되지 않는 주소는 확인 없이 받으면 이 검사를 전부 건너뛰므로 제출 때 거절한다(쇼츠와 같다, 설계 5.3).
+    if (format === 'BLOG' && !isBlogPost(post)) {
+      throw new AppError('VALIDATION_FAILED', '링크 형식을 확인해 주세요.');
+    }
     const viewPay =
       collaboration.settlementMethod === 'PER_VIEW' ||
       collaboration.settlementMethod === 'FIXED_AND_PER_VIEW';
     // 쇼츠는 영상을 읽어 올린 시각을 보고, 채널은 중복 검사를 지난 뒤에 묶는다(거절된 제출이 채널만 묶어 두지 않게).
-    // 그 밖은 연결된 계정(프로필 칸이 아니다)의 게시물이어야 한다. 해석하지 못한 블로그 주소 등은 옛 길로 받는다.
+    // 블로그는 RSS에서 글을 찾는다. 그 밖은 연결된 계정(프로필 칸이 아니다)의 게시물이어야 한다.
     let youtubeChannelId: string | null = null;
+    let trackingLinkFound: boolean | null = null;
     if (post?.platform === 'YOUTUBE') {
       youtubeChannelId = (await this.readShort(post.postKey, collaboration))
         .channelId;
+    } else if (isBlogPost(post)) {
+      trackingLinkFound = (
+        await this.checkBlogPost(userId, post, collaboration)
+      ).trackingLinkFound;
     } else {
       await this.assertOwnPost(userId, url, post, { perView: viewPay });
     }
@@ -163,6 +184,8 @@ export class SubmissionsService {
       submittedAt: now,
       platform: post?.platform ?? null,
       postKey: post?.postKey ?? null,
+      // 블로그만 값이 있다. 다른 형식은 칸을 건드리지 않는다.
+      ...(isBlogPost(post) ? { trackingLinkFound } : {}),
       ...(counted ? { countingEndsAt } : {}),
     };
     const result = await this.collaborations
@@ -210,7 +233,7 @@ export class SubmissionsService {
   }
 
   // 내 계정의 게시물인지 본다. 공식 API로 읽는 플랫폼(인스타그램·틱톡·스레드)은 연결 계정으로 확인하고,
-  // 그 밖(블로그·해석 불가)은 지금까지의 조회수 포트로 확인한다. 연결이 없거나 내 것이 아니면 409다.
+  // 그 밖(해석 불가)은 지금까지의 조회수 포트로 확인한다. 쇼츠·블로그는 이 길을 타지 않는다. 연결이 없거나 내 것이 아니면 409다.
   // 게이트가 닫힌 플랫폼은 소유 확인 없이 받는다(쇼츠와 같다, 설계 Ruling 3): 연결할 수도 읽을 수도 없다.
   // 인스타그램은 조회수 수당이 있을 때만 연결이 필요하다(3단계 설계 5.2): 수당이 없고 쓸 수 있는 연결도 없으면
   // 소유 확인 없이 받는다(사장님 납품 확인이 방어선). 재연결이 필요한 연결도 수락 조건처럼 연결 없음으로 본다.
@@ -304,6 +327,74 @@ export class SubmissionsService {
       );
     }
     return video;
+  }
+
+  // 블로그 글 한 편을 RSS에서 확인한다(설계 5.3): 프로필에서 본인 확인한 블로그의 글인가 → 글이 RSS에 있는가 → 협업 시작 뒤에 올렸는가.
+  // 주인 확인은 네이버만이다. 확인한 아이디가 없거나 티스토리면 받는다: 클릭 수당은 우리 추적 링크로 들어온 클릭만 세므로
+  // 남의 글을 내도 돈이 나가지 않는다. 추적 링크가 글에 있는지는 막지 않고 값만 남긴다.
+  private async checkBlogPost(
+    creatorId: string,
+    post: PostRef & { platform: 'NAVER_BLOG' | 'TISTORY' },
+    collaboration: Collaboration,
+  ): Promise<{ trackingLinkFound: boolean | null }> {
+    // postKey는 `{블로그 아이디 또는 티스토리 이름}/{글}` 꼴이고 아이디에는 '/'가 없다(sns-post-url이 보장한다).
+    const blogId = post.postKey.slice(0, post.postKey.indexOf('/'));
+    if (post.platform === 'NAVER_BLOG') {
+      const verified = await this.creators.verifiedNaverBlogId(creatorId);
+      if (verified !== null && verified.toLowerCase() !== blogId) {
+        throw new AppError(
+          'CONFLICT',
+          '프로필에서 확인한 블로그의 글만 낼 수 있어요.',
+        );
+      }
+    }
+    // TODO(7번 작업): 이 협업의 추적 링크 code를 여기서 넘긴다. 링크가 없는 협업(클릭 수당이 없다)은 계속 null이다.
+    const needle: string | null = null;
+
+    let found: Awaited<ReturnType<BlogFeedPort['findPost']>>;
+    try {
+      found = await this.blogFeed.findPost(
+        { platform: post.platform, blogId },
+        post.postKey,
+        needle,
+      );
+    } catch (error) {
+      if (error instanceof BlogFeedError) {
+        // 시간 초과·5xx는 나중에 다시 하면 된다. RSS가 꺼졌거나(404) 읽을 수 없는 모양이면 크리에이터가 설정을 고쳐야 한다.
+        if (error.kind === 'unavailable') {
+          throw new AppError(
+            'UNAVAILABLE',
+            '블로그를 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+          );
+        }
+        throw new AppError(
+          'CONFLICT',
+          '블로그 RSS를 받을 수 없어요. 블로그 설정에서 RSS 공개를 켜 주세요.',
+        );
+      }
+      throw error;
+    }
+    if (!found.found) {
+      throw new AppError(
+        'CONFLICT',
+        '블로그 글을 찾지 못했어요. 전체 공개로 올렸는지 확인하고, 방금 올렸다면 몇 분 뒤 다시 제출해 주세요.',
+      );
+    }
+    // 올린 시각이 협업 시작(결제 완료)보다 앞서면 전에 쓴 글을 새로 쓴 것처럼 내는 일이다. 시각을 읽지 못하면 기간을 증명할 수 없어 같이 거절한다.
+    const startedAt = collaboration.fundedAt;
+    if (
+      startedAt &&
+      (found.publishedAt === null ||
+        found.publishedAt.getTime() < startedAt.getTime())
+    ) {
+      throw new AppError(
+        'CONFLICT',
+        '협업이 시작된 뒤에 올린 글만 제출할 수 있어요.',
+      );
+    }
+    return {
+      trackingLinkFound: needle === null ? null : found.containsNeedle,
+    };
   }
 
   // 영상의 채널이 이 크리에이터의 채널인지 가른다. 처음 낸 채널을 묶고(BOUND) 이후엔 같은 채널만 받는다.
@@ -449,6 +540,7 @@ export class SubmissionsService {
             submittedAt: null,
             platform: null,
             postKey: null,
+            trackingLinkFound: null,
             countingEndsAt: null,
           },
           tx,

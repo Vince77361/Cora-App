@@ -97,6 +97,11 @@ class FakeFailingBlogFeed extends BlogFeedPort {
     return Promise.reject(this.failure);
   }
 
+  // 사진 가져오기는 글 찾기(제출 확인)를 쓰지 않는다.
+  findPost(): Promise<never> {
+    return Promise.reject(new BlogFeedError('invalid'));
+  }
+
   fetchImage(): Promise<{ bytes: Buffer; contentType: 'image/png' }> {
     return Promise.reject(new BlogFeedError('image_rejected'));
   }
@@ -399,6 +404,11 @@ class ScriptedBlogFeed extends BlogFeedPort {
       channelDescription: '',
       posts: this.posts.map((p) => ({ ...p, imageUrls: [...p.imageUrls] })),
     });
+  }
+
+  // 사진 가져오기는 글 찾기(제출 확인)를 쓰지 않는다.
+  findPost(): Promise<never> {
+    return Promise.reject(new BlogFeedError('invalid'));
   }
 
   fetchImage(

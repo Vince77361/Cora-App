@@ -1,3 +1,4 @@
+import { FakeClock } from '../../../../test/support/fake-clock';
 import { BlogFeedError } from './blog-feed.port';
 import { FakeBlogFeedAdapter } from './fake-blog-feed.adapter';
 import { sniffImage } from './image-sniff';
@@ -58,5 +59,71 @@ describe('FakeBlogFeedAdapter', () => {
       .fetchImage('https://evil.example/a.png')
       .catch((e: unknown) => e);
     expect((err as BlogFeedError).kind).toBe('image_rejected');
+  });
+
+  describe('findPost', () => {
+    const NAVER = { platform: 'NAVER_BLOG', blogId: 'cora_sample' } as const;
+    const NOW = new Date('2026-12-01T03:00:00.000Z');
+
+    it('finds an unregistered post as published now so a development flow can pass', async () => {
+      const adapter = new FakeBlogFeedAdapter(new FakeClock(NOW));
+      expect(await adapter.findPost(NAVER, 'cora_sample/1', null)).toEqual({
+        found: true,
+        publishedAt: NOW,
+        containsNeedle: false,
+      });
+      expect(
+        (await adapter.findPost(NAVER, 'cora_sample/1', 'AbC123xYz9'))
+          .containsNeedle,
+      ).toBe(true);
+    });
+
+    it('lets a test register a post with a date and a body, and remove it', async () => {
+      const adapter = new FakeBlogFeedAdapter(new FakeClock(NOW));
+      const at = new Date('2026-11-01T00:00:00.000Z');
+      adapter.setPost(NAVER, 'cora_sample/2', {
+        publishedAt: at,
+        body: '<p>링크 AbC123xYz9</p>',
+      });
+
+      expect(
+        await adapter.findPost(NAVER, 'cora_sample/2', 'AbC123xYz9'),
+      ).toEqual({ found: true, publishedAt: at, containsNeedle: true });
+      expect(
+        (await adapter.findPost(NAVER, 'cora_sample/2', 'Zzzzzzzzzz'))
+          .containsNeedle,
+      ).toBe(false);
+
+      adapter.removePost(NAVER, 'cora_sample/2');
+      expect(await adapter.findPost(NAVER, 'cora_sample/2', null)).toEqual({
+        found: false,
+        publishedAt: null,
+        containsNeedle: false,
+      });
+    });
+
+    it('lets a test make the next reads fail with a kind, and validates names like the real adapter', async () => {
+      const adapter = new FakeBlogFeedAdapter(new FakeClock(NOW));
+      adapter.failNextWith('not_found');
+      const err = await adapter
+        .findPost(NAVER, 'cora_sample/1', null)
+        .catch((e: unknown) => e);
+      expect((err as BlogFeedError).kind).toBe('not_found');
+      // 한 번만 실패한다.
+      await expect(
+        adapter.findPost(NAVER, 'cora_sample/1', null),
+      ).resolves.toMatchObject({ found: true });
+
+      for (const [blog, key] of [
+        [{ platform: 'NAVER_BLOG', blogId: '../x' }, '../x/1'],
+        [{ platform: 'TISTORY', blogId: 'A.b' }, 'A.b/1'],
+        [{ platform: 'TISTORY', blogId: 'myblog' }, 'other/1'],
+      ] as const) {
+        const e = await adapter
+          .findPost(blog, key, null)
+          .catch((x: unknown) => x);
+        expect((e as BlogFeedError).kind).toBe('invalid');
+      }
+    });
   });
 });

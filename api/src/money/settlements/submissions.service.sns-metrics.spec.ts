@@ -14,6 +14,11 @@ import {
   type YoutubeVideoStats,
 } from '../../core/integrations/youtube';
 import { ExternalServiceError } from '../../core/integrations/http/external-service-error';
+import {
+  BlogFeedError,
+  BlogPostCheck,
+  BlogRef,
+} from '../../core/integrations/blog-feed/blog-feed.port';
 import { SubmissionsService } from './submissions.service';
 
 // 링크 형식 검사(isAcceptedLink)는 모의하지 않는다: 새 형식(틱톡·스레드)의 판정도 실제 규칙으로 지나가야
@@ -74,7 +79,19 @@ function build(
       publishedAt: new Date('2026-12-01T00:00:00.000Z'),
     } as YoutubeVideoStats | Error,
     binding: 'BOUND' as 'BOUND' | 'MATCHED' | 'MISMATCH' | 'TAKEN',
+    // 블로그: 프로필에서 본인 확인한 네이버 블로그 아이디(없으면 null)와 RSS에서 글을 찾은 결과(오류면 던진다).
+    verifiedBlogId: null as string | null,
+    blogPost: {
+      found: true,
+      publishedAt: new Date('2026-12-01T00:00:00.000Z'),
+      containsNeedle: false,
+    } as BlogPostCheck | Error,
   };
+  const findPostCalls: Array<{
+    blog: BlogRef;
+    postKey: string;
+    needle: string | null;
+  }> = [];
   const readVideoCalls: string[] = [];
   const bindCalls: Array<{ creatorId: string; platform: string; id: string }> =
     [];
@@ -139,6 +156,7 @@ function build(
     { getRole: () => Promise.resolve('CREATOR') } as never,
     {
       getActor: () => Promise.resolve(null),
+      verifiedNaverBlogId: () => Promise.resolve(state.verifiedBlogId),
       bindOrMatchChannel: (creatorId: string, platform: string, id: string) => {
         bindCalls.push({ creatorId, platform, id });
         return Promise.resolve(state.binding);
@@ -174,6 +192,14 @@ function build(
           : Promise.resolve(state.video);
       },
     },
+    {
+      findPost: (blog: BlogRef, postKey: string, needle: string | null) => {
+        findPostCalls.push({ blog, postKey, needle });
+        return state.blogPost instanceof Error
+          ? Promise.reject(state.blogPost)
+          : Promise.resolve(state.blogPost);
+      },
+    } as never,
   );
   return {
     service,
@@ -184,6 +210,7 @@ function build(
     scheduled,
     readVideoCalls,
     bindCalls,
+    findPostCalls,
     state,
   };
 }
@@ -509,36 +536,6 @@ describe('SubmissionsService.submit records the post and picks the ownership pat
     );
   });
 
-  it('does not ask the SNS service about a Naver blog link and uses the legacy check', async () => {
-    const { service, advances, isOwnedByCalls, verifyOwnedCalls } = build(
-      'STORE_OFFER',
-      'BLOG',
-    );
-
-    await service.submit(CREATOR, COLLAB, NAVER_URL);
-
-    expect(verifyOwnedCalls).toEqual([]);
-    expect(isOwnedByCalls).toHaveLength(1);
-    expect(advances[0].patch).toMatchObject({
-      platform: 'NAVER_BLOG',
-      postKey: expect.any(String) as string,
-    });
-  });
-
-  it('still submits a link the parser cannot resolve through the legacy path for non-shorts formats', async () => {
-    const { service, advances, isOwnedByCalls } = build('STORE_OFFER', 'BLOG');
-
-    await service.submit(CREATOR, COLLAB, TISTORY_URL);
-
-    expect(isOwnedByCalls).toHaveLength(1);
-    expect(advances).toHaveLength(1);
-    expect(advances[0].patch).toMatchObject({
-      submittedUrl: TISTORY_URL,
-      platform: null,
-      postKey: null,
-    });
-  });
-
   it.each([
     ['a non-11-char id', UNPARSEABLE_URL],
     [
@@ -570,16 +567,6 @@ describe('SubmissionsService.submit records the post and picks the ownership pat
       expect(reuseLookups).toEqual([]);
     },
   );
-
-  it('rejects with the existing message when the legacy ownership check fails', async () => {
-    const { service, advances, state } = build('STORE_OFFER', 'BLOG');
-    state.owned = false;
-
-    const error = await conflictOf(service.submit(CREATOR, COLLAB, NAVER_URL));
-
-    expect(error.message).toBe('내 계정의 게시물만 제출할 수 있어요.');
-    expect(advances).toEqual([]);
-  });
 });
 
 describe('SubmissionsService.submit on a brand contract', () => {
@@ -620,6 +607,7 @@ describe('SubmissionsService.submit undo', () => {
       submittedAt: null,
       platform: null,
       postKey: null,
+      trackingLinkFound: null,
       countingEndsAt: null,
     });
   });
@@ -806,5 +794,243 @@ describe('SubmissionsService.submit with a YouTube Shorts link', () => {
     expect(label('INSTAGRAM')).toBe('인스타그램');
     expect(label('TIKTOK')).toBe('틱톡');
     expect(label('THREADS')).toBe('스레드');
+  });
+});
+
+describe('SubmissionsService.submit with a blog link', () => {
+  const settle = (p: Promise<unknown>) => conflictOf(p);
+
+  it('checks a Naver post in the rss and records platform, postKey and an unknown tracking link result', async () => {
+    const {
+      service,
+      advances,
+      findPostCalls,
+      isOwnedByCalls,
+      verifyOwnedCalls,
+      readVideoCalls,
+    } = build('STORE_OFFER', 'BLOG');
+
+    await service.submit(CREATOR, COLLAB, NAVER_URL);
+
+    expect(findPostCalls).toEqual([
+      {
+        blog: { platform: 'NAVER_BLOG', blogId: 'haru' },
+        postKey: 'haru/223456789012',
+        // 추적 링크는 7번 작업이 만든다. 그 전까지는 찾을 code가 없다.
+        needle: null,
+      },
+    ]);
+    // 블로그는 옛 조회수 길도 SNS 연결 길도 쓰지 않는다. 주인은 확인한 블로그 아이디로만 가른다.
+    expect(isOwnedByCalls).toEqual([]);
+    expect(verifyOwnedCalls).toEqual([]);
+    expect(readVideoCalls).toEqual([]);
+    expect(advances).toHaveLength(1);
+    expect(advances[0].patch).toMatchObject({
+      submittedUrl: NAVER_URL,
+      platform: 'NAVER_BLOG',
+      postKey: 'haru/223456789012',
+      trackingLinkFound: null,
+    });
+  });
+
+  it('checks a Tistory post the same way and does not ask who owns the blog', async () => {
+    const { service, advances, findPostCalls, state } = build(
+      'STORE_OFFER',
+      'BLOG',
+    );
+    // 네이버 블로그를 확인한 크리에이터도 티스토리 글은 아이디 비교 없이 받는다.
+    state.verifiedBlogId = 'someone_else';
+
+    await service.submit(CREATOR, COLLAB, TISTORY_URL);
+
+    expect(findPostCalls).toEqual([
+      {
+        blog: { platform: 'TISTORY', blogId: 'myblog' },
+        postKey: 'myblog/123',
+        needle: null,
+      },
+    ]);
+    expect(advances[0].patch).toMatchObject({
+      submittedUrl: TISTORY_URL,
+      platform: 'TISTORY',
+      postKey: 'myblog/123',
+    });
+  });
+
+  it('accepts a post published exactly when the collaboration started and rejects one a moment before', async () => {
+    const ok = build('STORE_OFFER', 'BLOG');
+    ok.state.blogPost = {
+      found: true,
+      publishedAt: FUNDED_AT,
+      containsNeedle: false,
+    };
+    await ok.service.submit(CREATOR, COLLAB, NAVER_URL);
+    expect(ok.advances).toHaveLength(1);
+
+    const early = build('STORE_OFFER', 'BLOG');
+    early.state.blogPost = {
+      found: true,
+      publishedAt: new Date(FUNDED_AT.getTime() - 1),
+      containsNeedle: false,
+    };
+    const error = await settle(
+      early.service.submit(CREATOR, COLLAB, NAVER_URL),
+    );
+    expect(error.code).toBe('CONFLICT');
+    expect(error.message).toBe(
+      '협업이 시작된 뒤에 올린 글만 제출할 수 있어요.',
+    );
+    expect(early.advances).toEqual([]);
+  });
+
+  it('cannot prove the period without a publish date, so it rejects with the period message', async () => {
+    const { service, advances, state } = build('STORE_OFFER', 'BLOG');
+    state.blogPost = { found: true, publishedAt: null, containsNeedle: false };
+
+    const error = await settle(service.submit(CREATOR, COLLAB, NAVER_URL));
+
+    expect(error.message).toBe(
+      '협업이 시작된 뒤에 올린 글만 제출할 수 있어요.',
+    );
+    expect(advances).toEqual([]);
+  });
+
+  it('answers 409 when the post is not in the rss', async () => {
+    const { service, advances, reuseLookups, state } = build(
+      'STORE_OFFER',
+      'BLOG',
+    );
+    state.blogPost = { found: false, publishedAt: null, containsNeedle: false };
+
+    const error = await settle(service.submit(CREATOR, COLLAB, NAVER_URL));
+
+    expect(error.code).toBe('CONFLICT');
+    expect(error.message).toBe(
+      '블로그 글을 찾지 못했어요. 전체 공개로 올렸는지 확인하고, 방금 올렸다면 몇 분 뒤 다시 제출해 주세요.',
+    );
+    expect(advances).toEqual([]);
+    expect(reuseLookups).toEqual([]);
+  });
+
+  it.each(['not_found', 'invalid', 'too_large'] as const)(
+    'answers 409 asking to turn rss on when the feed is %s',
+    async (kind) => {
+      const { service, advances, state } = build('STORE_OFFER', 'BLOG');
+      state.blogPost = new BlogFeedError(kind);
+
+      const error = await settle(service.submit(CREATOR, COLLAB, NAVER_URL));
+
+      expect(error.code).toBe('CONFLICT');
+      expect(error.message).toBe(
+        '블로그 RSS를 받을 수 없어요. 블로그 설정에서 RSS 공개를 켜 주세요.',
+      );
+      expect(advances).toEqual([]);
+    },
+  );
+
+  it('answers 503 when the blog cannot be reached right now', async () => {
+    const { service, advances, state } = build('STORE_OFFER', 'BLOG');
+    state.blogPost = new BlogFeedError('unavailable');
+
+    const error = await settle(service.submit(CREATOR, COLLAB, NAVER_URL));
+
+    expect(error.code).toBe('UNAVAILABLE');
+    expect(error.message).toBe(
+      '블로그를 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+    );
+    expect(advances).toEqual([]);
+  });
+
+  it('does not hide an unexpected error as a missing post', async () => {
+    const { service, state } = build('STORE_OFFER', 'BLOG');
+    state.blogPost = new TypeError('boom');
+
+    await expect(service.submit(CREATOR, COLLAB, NAVER_URL)).rejects.toThrow(
+      TypeError,
+    );
+  });
+
+  it('only takes posts of the blog the creator verified in the profile, before reading the rss', async () => {
+    const { service, advances, findPostCalls, state } = build(
+      'STORE_OFFER',
+      'BLOG',
+    );
+    state.verifiedBlogId = 'mine_blog';
+
+    const error = await settle(service.submit(CREATOR, COLLAB, NAVER_URL));
+
+    expect(error.code).toBe('CONFLICT');
+    expect(error.message).toBe('프로필에서 확인한 블로그의 글만 낼 수 있어요.');
+    expect(findPostCalls).toEqual([]);
+    expect(advances).toEqual([]);
+  });
+
+  it('accepts the verified blog regardless of letter case and any blog when none is verified', async () => {
+    const same = build('STORE_OFFER', 'BLOG');
+    same.state.verifiedBlogId = 'HARU';
+    await same.service.submit(CREATOR, COLLAB, NAVER_URL);
+    expect(same.advances).toHaveLength(1);
+
+    const none = build('STORE_OFFER', 'BLOG');
+    none.state.verifiedBlogId = null;
+    await none.service.submit(CREATOR, COLLAB, NAVER_URL);
+    expect(none.advances).toHaveLength(1);
+  });
+
+  it.each([
+    ['a naver blog home', 'https://blog.naver.com/haru'],
+    ['a naver post list', 'https://blog.naver.com/PostList.naver?blogId=haru'],
+    ['a naver path with letters', 'https://blog.naver.com/haru/abc'],
+    ['a tistory category', 'https://myblog.tistory.com/category/food'],
+    ['a tistory home', 'https://myblog.tistory.com/'],
+    ['a nested tistory host', 'https://a.b.tistory.com/123'],
+  ])('rejects %s because it is not a post address', async (_name, url) => {
+    const { service, advances, findPostCalls, reuseLookups } = build(
+      'STORE_OFFER',
+      'BLOG',
+    );
+
+    const error = await settle(service.submit(CREATOR, COLLAB, url));
+
+    expect(error.code).toBe('VALIDATION_FAILED');
+    expect(error.message).toBe('링크 형식을 확인해 주세요.');
+    expect(advances).toEqual([]);
+    expect(findPostCalls).toEqual([]);
+    expect(reuseLookups).toEqual([]);
+  });
+
+  it('blocks reuse of a Tistory post too, and turns a lost race into the duplicate message', async () => {
+    const dup = build('STORE_OFFER', 'BLOG');
+    dup.state.otherUse = { id: 'other' };
+    const error = await settle(
+      dup.service.submit(CREATOR, COLLAB, TISTORY_URL),
+    );
+    expect(error.message).toBe('이미 다른 협업에 쓰인 게시물이에요.');
+    expect(dup.reuseLookups[0]).toMatchObject({
+      platform: 'TISTORY',
+      postKey: 'myblog/123',
+    });
+
+    const race = build('STORE_OFFER', 'BLOG');
+    race.state.advanceError = new Prisma.PrismaClientKnownRequestError('dup', {
+      code: 'P2002',
+      clientVersion: 'x',
+      meta: { target: ['platform', 'post_key'] },
+    });
+    const lost = await settle(race.service.submit(CREATOR, COLLAB, NAVER_URL));
+    expect(lost.message).toBe('이미 다른 협업에 쓰인 게시물이에요.');
+  });
+
+  it('uses the same post key for different spellings of one post', async () => {
+    const a = build('STORE_OFFER', 'BLOG');
+    await a.service.submit(
+      CREATOR,
+      COLLAB,
+      'https://MyBlog.tistory.com/0123?fromRss=true',
+    );
+    const b = build('STORE_OFFER', 'BLOG');
+    await b.service.submit(CREATOR, COLLAB, 'https://myblog.tistory.com/123');
+    expect(a.advances[0].patch.postKey).toBe('myblog/123');
+    expect(a.advances[0].patch.postKey).toBe(b.advances[0].patch.postKey);
   });
 });

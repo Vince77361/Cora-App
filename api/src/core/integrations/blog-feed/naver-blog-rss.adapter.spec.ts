@@ -370,4 +370,268 @@ describe('NaverBlogRssAdapter', () => {
     expect(loggedText()).toContain('timeout');
     expect(loggedText()).toContain(`${BLOG_ID.length}자`);
   });
+
+  describe('findPost', () => {
+    const NEEDLE = 'AbC123xYz9';
+
+    function feedOf(
+      links: Array<{ link: string; body?: string; at?: string }>,
+    ) {
+      return feedXml(
+        links
+          .map(
+            (l, n) => `<item>
+    <title>글 ${n}</title>
+    <link>${l.link}</link>
+    <description><![CDATA[${l.body ?? '<p>본문</p>'}]]></description>
+    <pubDate>${l.at ?? 'Tue, 24 Nov 2026 10:00:00 +0900'}</pubDate>
+  </item>`,
+          )
+          .join(''),
+      );
+    }
+
+    it('builds the naver rss url from the blog id and compares links without the rss query', async () => {
+      const f = new FakeSafeGet();
+      f.next = () =>
+        Promise.resolve(
+          ok(
+            feedOf([
+              {
+                link: `https://blog.naver.com/${BLOG_ID}/223000000001?fromRss=true&amp;trackingCode=rss`,
+              },
+            ]),
+          ),
+        );
+
+      const result = await makeAdapter(f).findPost(
+        { platform: 'NAVER_BLOG', blogId: BLOG_ID },
+        `${BLOG_ID}/223000000001`,
+        null,
+      );
+
+      expect(result).toEqual({
+        found: true,
+        publishedAt: new Date('2026-11-24T01:00:00.000Z'),
+        containsNeedle: false,
+      });
+      expect(f.calls[0].url.href).toBe(
+        `https://${NAVER_RSS_HOST}/${BLOG_ID}.xml`,
+      );
+      expect([...f.calls[0].opts.allowedHosts]).toEqual([NAVER_RSS_HOST]);
+      expect(f.calls[0].opts.maxBytes).toBe(1_000_000);
+      expect(f.calls[0].opts.timeoutMs).toBe(5_000);
+    });
+
+    it('finds the fiftieth post of a long feed', async () => {
+      const f = new FakeSafeGet();
+      f.next = () =>
+        Promise.resolve(
+          ok(
+            feedOf(
+              Array.from({ length: 50 }, (_, i) => ({
+                link: `https://blog.naver.com/${BLOG_ID}/2230000000${String(i + 1).padStart(2, '0')}`,
+              })),
+            ),
+          ),
+        );
+      const result = await makeAdapter(f).findPost(
+        { platform: 'NAVER_BLOG', blogId: BLOG_ID },
+        `${BLOG_ID}/223000000050`,
+        null,
+      );
+      expect(result.found).toBe(true);
+    });
+
+    it('matches a mobile link and different letter case of the same post', async () => {
+      const f = new FakeSafeGet();
+      f.next = () =>
+        Promise.resolve(
+          ok(
+            feedOf([
+              { link: 'https://m.blog.naver.com/Secret_Blog7/0223000000001' },
+            ]),
+          ),
+        );
+      const result = await makeAdapter(f).findPost(
+        { platform: 'NAVER_BLOG', blogId: BLOG_ID },
+        `${BLOG_ID}/223000000001`,
+        null,
+      );
+      expect(result.found).toBe(true);
+    });
+
+    it('reports containsNeedle only when the body has the tracking code, and never returns the body', async () => {
+      const f = new FakeSafeGet();
+      f.next = () =>
+        Promise.resolve(
+          ok(
+            feedOf([
+              {
+                link: `https://blog.naver.com/${BLOG_ID}/1`,
+                body: `<p>맛집 <a href="https://cora.example/t/${NEEDLE}">지도</a></p>`,
+              },
+              {
+                link: `https://blog.naver.com/${BLOG_ID}/2`,
+                body: '<p>없음</p>',
+              },
+            ]),
+          ),
+        );
+      const adapter = makeAdapter(f);
+      const blog = { platform: 'NAVER_BLOG', blogId: BLOG_ID } as const;
+
+      const withCode = await adapter.findPost(blog, `${BLOG_ID}/1`, NEEDLE);
+      const without = await adapter.findPost(blog, `${BLOG_ID}/2`, NEEDLE);
+      const noNeedle = await adapter.findPost(blog, `${BLOG_ID}/1`, null);
+
+      expect(withCode.containsNeedle).toBe(true);
+      expect(without).toMatchObject({ found: true, containsNeedle: false });
+      expect(noNeedle.containsNeedle).toBe(false);
+      // 결과에는 세 칸뿐이다(본문이 새지 않는다).
+      expect(Object.keys(withCode).sort()).toEqual([
+        'containsNeedle',
+        'found',
+        'publishedAt',
+      ]);
+    });
+
+    it('reports not found when the post is not in the feed or the date cannot be read', async () => {
+      const f = new FakeSafeGet();
+      f.next = () =>
+        Promise.resolve(
+          ok(feedOf([{ link: `https://blog.naver.com/${BLOG_ID}/1` }])),
+        );
+      const blog = { platform: 'NAVER_BLOG', blogId: BLOG_ID } as const;
+      expect(
+        await makeAdapter(f).findPost(blog, `${BLOG_ID}/2`, NEEDLE),
+      ).toEqual({
+        found: false,
+        publishedAt: null,
+        containsNeedle: false,
+      });
+      f.next = () =>
+        Promise.resolve(
+          ok(
+            feedOf([
+              { link: `https://blog.naver.com/${BLOG_ID}/1`, at: '어제' },
+            ]),
+          ),
+        );
+      expect(await makeAdapter(f).findPost(blog, `${BLOG_ID}/1`, null)).toEqual(
+        {
+          found: true,
+          publishedAt: null,
+          containsNeedle: false,
+        },
+      );
+    });
+
+    it('reads a tistory feed from a host built only from the validated name', async () => {
+      const f = new FakeSafeGet();
+      f.next = () =>
+        Promise.resolve(
+          ok(
+            feedOf([
+              { link: 'https://my-blog7.tistory.com/12' },
+              {
+                link: 'https://my-blog7.tistory.com/entry/hello-world',
+                body: `<p>${NEEDLE}</p>`,
+                at: 'Mon, 14 Dec 2026 09:00:00 +0900',
+              },
+            ]),
+          ),
+        );
+      const blog = { platform: 'TISTORY', blogId: 'my-blog7' } as const;
+      const adapter = makeAdapter(f);
+
+      expect(await adapter.findPost(blog, 'my-blog7/12', null)).toMatchObject({
+        found: true,
+      });
+      expect(
+        await adapter.findPost(blog, 'my-blog7/hello-world', NEEDLE),
+      ).toEqual({
+        found: true,
+        publishedAt: new Date('2026-12-14T00:00:00.000Z'),
+        containsNeedle: true,
+      });
+      expect(f.calls[0].url.href).toBe('https://my-blog7.tistory.com/rss');
+      expect([...f.calls[0].opts.allowedHosts]).toEqual([
+        'my-blog7.tistory.com',
+      ]);
+      expect(f.calls[0].opts.maxBytes).toBe(1_000_000);
+      expect(f.calls[0].opts.timeoutMs).toBe(5_000);
+    });
+
+    it('refuses a bad blog id or a post key of another blog before calling out', async () => {
+      const f = new FakeSafeGet();
+      const adapter = makeAdapter(f);
+      const cases: Array<[Parameters<typeof adapter.findPost>[0], string]> = [
+        [{ platform: 'NAVER_BLOG', blogId: '../etc' }, '../etc/1'],
+        [{ platform: 'NAVER_BLOG', blogId: 'Upper_Case' }, 'Upper_Case/1'],
+        [{ platform: 'TISTORY', blogId: 'evil.example/x' }, 'evil.example/x/1'],
+        [{ platform: 'TISTORY', blogId: 'a.b' }, 'a.b/1'],
+        [{ platform: 'TISTORY', blogId: 'MyBlog' }, 'MyBlog/1'],
+        [{ platform: 'TISTORY', blogId: '' }, '/1'],
+        [{ platform: 'NAVER_BLOG', blogId: BLOG_ID }, 'other_blog/1'],
+        [{ platform: 'TISTORY', blogId: 'myblog' }, 'otherblog/1'],
+      ];
+      for (const [blog, key] of cases) {
+        const err = await errorOf(adapter.findPost(blog, key, null));
+        expect(err).toBeInstanceOf(BlogFeedError);
+        expect((err as BlogFeedError).kind).toBe('invalid');
+      }
+      expect(f.calls).toHaveLength(0);
+    });
+
+    it('maps failures like readFeed and logs neither the blog nor the body', async () => {
+      const cases: [() => Promise<SafeGetResult>, string][] = [
+        [() => Promise.resolve(ok(`${SECRET_BODY}`, 404)), 'not_found'],
+        [() => Promise.resolve(ok(`${SECRET_BODY}`, 500)), 'unavailable'],
+        [() => Promise.reject(new SafeGetError('timeout')), 'unavailable'],
+        [() => Promise.reject(new SafeGetError('too_large')), 'too_large'],
+        [() => Promise.resolve(ok(`<html>${SECRET_BODY}</html>`)), 'invalid'],
+      ];
+      for (const platform of ['NAVER_BLOG', 'TISTORY'] as const) {
+        const blogId = platform === 'NAVER_BLOG' ? BLOG_ID : 'secretblog7';
+        for (const [next, kind] of cases) {
+          const f = new FakeSafeGet();
+          f.next = next;
+          const err = await errorOf(
+            makeAdapter(f).findPost({ platform, blogId }, `${blogId}/1`, null),
+          );
+          expect(err).toBeInstanceOf(BlogFeedError);
+          expect((err as BlogFeedError).kind).toBe(kind);
+          expect((err as Error).message).not.toContain(blogId);
+        }
+      }
+      expect(loggedText()).not.toContain(BLOG_ID);
+      expect(loggedText()).not.toContain('secretblog7');
+      expect(loggedText()).not.toContain(SECRET_BODY);
+    });
+
+    it('spends the daily budget separately for naver and tistory', async () => {
+      const f = new FakeSafeGet();
+      f.next = () =>
+        Promise.resolve(
+          ok(feedOf([{ link: `https://blog.naver.com/${BLOG_ID}/1` }])),
+        );
+      const adapter = makeAdapter(f, { dailyBudget: 1 });
+      const naver = { platform: 'NAVER_BLOG', blogId: BLOG_ID } as const;
+
+      await adapter.findPost(naver, `${BLOG_ID}/1`, null);
+      const err = await errorOf(adapter.findPost(naver, `${BLOG_ID}/1`, null));
+      expect((err as AppError).code).toBe('RATE_LIMITED');
+      // 네이버가 한도에 닿아도 티스토리 확인은 막히지 않는다.
+      f.next = () =>
+        Promise.resolve(ok(feedOf([{ link: 'https://myblog.tistory.com/1' }])));
+      await expect(
+        adapter.findPost(
+          { platform: 'TISTORY', blogId: 'myblog' },
+          'myblog/1',
+          null,
+        ),
+      ).resolves.toMatchObject({ found: true });
+    });
+  });
 });

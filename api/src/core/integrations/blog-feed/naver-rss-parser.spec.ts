@@ -149,3 +149,79 @@ describe('parseNaverRss', () => {
     expect(feed.items[0].title).toBe('진짜');
   });
 });
+
+describe('parseNaverRss for whole feeds and tistory', () => {
+  const TISTORY_RSS = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+<channel>
+<title>티스토리 블로그</title>
+<link>https://myblog.tistory.com/</link>
+<description>티스토리 소개</description>
+<language>ko</language>
+<generator>TISTORY</generator>
+<image><url>https://t1.daumcdn.net/a.png</url><title>이미지</title><link>https://myblog.tistory.com/</link></image>
+<item>
+<title>첫 글</title>
+<link>https://myblog.tistory.com/12</link>
+<description>&lt;p&gt;본문 &lt;a href="https://cora.example/t/AbC123xYz9"&gt;링크&lt;/a&gt;&lt;/p&gt;</description>
+<category>일상</category>
+<author>myblog</author>
+<guid isPermaLink="true">https://myblog.tistory.com/12</guid>
+<comments>https://myblog.tistory.com/12#entry12comment</comments>
+<enclosure url="https://t1.daumcdn.net/b.jpg" length="123" type="image/jpeg"/>
+<pubDate>Tue, 15 Dec 2026 09:00:00 +0900</pubDate>
+</item>
+<item>
+<title>둘째 글</title>
+<link>https://myblog.tistory.com/entry/hello-world</link>
+<description><![CDATA[<p>CDATA 본문</p>]]></description>
+<pubDate>Mon, 14 Dec 2026 09:00:00 +0900</pubDate>
+</item>
+</channel>
+</rss>`;
+
+  it('reads a tistory rss 2.0 feed including its extra tags', () => {
+    const feed = parseNaverRss(TISTORY_RSS, 200);
+
+    expect(feed.channelDescription).toBe('티스토리 소개');
+    expect(feed.items).toEqual([
+      {
+        title: '첫 글',
+        link: 'https://myblog.tistory.com/12',
+        pubDate: 'Tue, 15 Dec 2026 09:00:00 +0900',
+        descriptionHtml:
+          '<p>본문 <a href="https://cora.example/t/AbC123xYz9">링크</a></p>',
+      },
+      {
+        title: '둘째 글',
+        link: 'https://myblog.tistory.com/entry/hello-world',
+        pubDate: 'Mon, 14 Dec 2026 09:00:00 +0900',
+        descriptionHtml: '<p>CDATA 본문</p>',
+      },
+    ]);
+  });
+
+  it('finds the 50th item of a fifty item feed when the limit is raised', () => {
+    const xml = rss(
+      Array.from({ length: 50 }, (_, i) => item(i + 1)).join('\n'),
+    );
+    expect(parseNaverRss(xml).items).toHaveLength(20);
+    const all = parseNaverRss(xml, 200).items;
+    expect(all).toHaveLength(50);
+    expect(all[49].title).toBe('글 50');
+  });
+
+  it('does not read a doctype or entity declaration in a tistory feed', () => {
+    const withDoctype = TISTORY_RSS.replace(
+      '<rss',
+      '<!DOCTYPE rss [<!ENTITY x SYSTEM "file:///etc/passwd">]><rss',
+    );
+    expect(
+      (errorOf(() => parseNaverRss(withDoctype, 200)) as BlogFeedError).kind,
+    ).toBe('invalid');
+    const withEntity = TISTORY_RSS.replace('<rss', '<!ENTITY y "z"><rss');
+    expect(
+      (errorOf(() => parseNaverRss(withEntity, 200)) as BlogFeedError).kind,
+    ).toBe('invalid');
+  });
+});
