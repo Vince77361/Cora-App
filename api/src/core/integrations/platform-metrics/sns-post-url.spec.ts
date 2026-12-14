@@ -138,6 +138,46 @@ describe('parseSnsPostUrl', () => {
       });
     });
 
+    it.each([
+      ['https://myblog.tistory.com/m/123', 'https://myblog.tistory.com/123'],
+      [
+        'https://myblog.tistory.com/m/00123?x=1',
+        'https://myblog.tistory.com/123',
+      ],
+      [
+        'https://myblog.tistory.com/m/entry/hello-world',
+        'https://myblog.tistory.com/entry/hello-world',
+      ],
+      [
+        'https://myblog.tistory.com/m/entry/%EB%A7%9B%EC%A7%91',
+        'https://myblog.tistory.com/entry/맛집',
+      ],
+    ])(
+      'treats the mobile address %s as the same post as the desktop one',
+      (mobile, desktop) => {
+        const m = parseSnsPostUrl(mobile);
+        expect(m).not.toBeNull();
+        // 같은 postKey라야 같은 글을 다른 표기로 두 번 내는 것을 중복 검사가 잡는다.
+        expect(m).toEqual(parseSnsPostUrl(desktop));
+        expect(parseSnsPostUrl(m!.url)).toEqual(m);
+      },
+    );
+
+    it.each([
+      ['a bare mobile prefix', 'https://myblog.tistory.com/m'],
+      [
+        'a mobile prefix with a non numeric id',
+        'https://myblog.tistory.com/m/abc',
+      ],
+      ['a doubled mobile prefix', 'https://myblog.tistory.com/m/m/123'],
+      [
+        'a mobile prefix with an extra segment',
+        'https://myblog.tistory.com/m/123/4',
+      ],
+    ])('still rejects %s', (_label, input) => {
+      expect(parseSnsPostUrl(input)).toBeNull();
+    });
+
     it('treats an encoded and a decoded korean entry title as one post', () => {
       const a = parseSnsPostUrl('https://myblog.tistory.com/entry/맛집-후기');
       const b = parseSnsPostUrl(

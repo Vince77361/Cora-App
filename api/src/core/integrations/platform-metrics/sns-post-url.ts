@@ -169,10 +169,16 @@ function hasControlChar(text: string): boolean {
   return false;
 }
 
-// 티스토리 글 주소: `{name}.tistory.com/{글번호}` 또는 `/entry/{제목}`. 블로그 이름은 호스트에서 정확히 한 단계만 읽고
+// 티스토리 글 주소: `{name}.tistory.com/{글번호}` 또는 `/entry/{제목}`(모바일은 앞에 `/m`). 블로그 이름은 호스트에서 정확히 한 단계만 읽고
 // (tistory-hosts가 꼴을 검사한다), 제목은 퍼센트 인코딩을 풀고 NFC로 맞춘 값으로 비교한다 — 같은 글이 인코딩 표기만
 // 달라도 같은 postKey가 되게. 주소(url)에는 다시 인코딩해 넣고, 그 주소를 다시 해석해도 같은 결과다.
-function parseTistory(name: string, segments: string[]): PostRef | null {
+function parseTistory(name: string, rawSegments: string[]): PostRef | null {
+  // 모바일 주소(`/m/{번호}`, `/m/entry/{제목}`)는 PC 주소와 같은 글이다. 앞의 `m`만 떼어 같은 postKey가 되게 한다
+  // (모바일 앱에서 복사한 주소로 낸 글을 PC 주소로 다시 내서 중복 검사를 피하지 못하게).
+  const segments =
+    rawSegments.length >= 2 && rawSegments[0] === 'm'
+      ? rawSegments.slice(1)
+      : rawSegments;
   if (segments.length === 1 && TISTORY_POST_NO.test(segments[0])) {
     const postNo = stripLeadingZeros(segments[0]);
     if (postNo === null) return null;
