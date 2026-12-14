@@ -46,21 +46,28 @@ describe('VIEW_DEFINITIONS', () => {
     });
   });
 
-  it.each(['YOUTUBE', 'TISTORY'] as const)(
-    'keeps %s out of scope and not auto-readable',
-    (platform) => {
-      expect(VIEW_DEFINITIONS[platform]).toEqual({
-        metricName: null,
-        autoReadable: false,
-        includesPaid: null,
-        summary: '이 계획 밖(지금 그대로).',
-      });
-    },
-  );
+  it('defines YouTube Shorts by viewCount, read daily by the public stats API', () => {
+    expect(VIEW_DEFINITIONS.YOUTUBE).toEqual({
+      metricName: 'viewCount',
+      autoReadable: true,
+      includesPaid: null,
+      summary:
+        '유튜브 영상의 공개 조회수(statistics.viewCount). 쇼츠는 연결 없이 영상 id로 매일 읽는다.',
+    });
+  });
+
+  it('keeps TISTORY out of scope and not auto-readable', () => {
+    expect(VIEW_DEFINITIONS.TISTORY).toEqual({
+      metricName: null,
+      autoReadable: false,
+      includesPaid: null,
+      summary: '이 계획 밖(지금 그대로).',
+    });
+  });
 });
 
 describe('primaryViewsOf', () => {
-  it.each(['INSTAGRAM', 'THREADS', 'TIKTOK'] as const)(
+  it.each(['INSTAGRAM', 'THREADS', 'TIKTOK', 'YOUTUBE'] as const)(
     'returns the integer views for auto-readable platform %s',
     (platform) => {
       expect(primaryViewsOf(platform, { views: 1234 })).toBe(1234);
@@ -93,7 +100,7 @@ describe('primaryViewsOf', () => {
     expect(primaryViewsOf('INSTAGRAM', { views })).toBeNull();
   });
 
-  it.each(['NAVER_BLOG', 'YOUTUBE', 'TISTORY'] as const)(
+  it.each(['NAVER_BLOG', 'TISTORY'] as const)(
     'always returns null for non-auto-readable platform %s',
     (platform) => {
       expect(primaryViewsOf(platform, { views: 5000 })).toBeNull();

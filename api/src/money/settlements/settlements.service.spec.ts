@@ -215,6 +215,7 @@ async function build(
     } as never,
     clock,
     deliveries as never,
+    null as never,
   );
   return {
     db,
@@ -840,6 +841,7 @@ describe('SettlementsService.takeSnapshot', () => {
             {
               assertDeliveryConfirmed: () => Promise.resolve('proceed'),
             } as never,
+            null as never,
           )
         : ctx.service;
 

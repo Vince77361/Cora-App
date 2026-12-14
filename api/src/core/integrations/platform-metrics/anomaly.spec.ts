@@ -107,6 +107,31 @@ describe('detectViewAnomalies', () => {
     });
   });
 
+  describe('custom policy', () => {
+    const clickPolicy = { dailyJumpMultiplier: 10, dailyJumpMinViews: 300 };
+
+    it('flags DAILY_JUMP at the lower click threshold that the default policy ignores', () => {
+      expect(
+        detectViewAnomalies({ views: 900, previousViews: 80 }, clickPolicy),
+      ).toContain('DAILY_JUMP');
+      expect(
+        detectViewAnomalies({ views: 900, previousViews: 80 }),
+      ).not.toContain('DAILY_JUMP');
+    });
+
+    it('does not flag below the custom minimum or multiplier', () => {
+      expect(
+        detectViewAnomalies({ views: 299, previousViews: 10 }, clickPolicy),
+      ).not.toContain('DAILY_JUMP');
+      expect(
+        detectViewAnomalies({ views: 1000, previousViews: 100 }, clickPolicy),
+      ).toContain('DAILY_JUMP');
+      expect(
+        detectViewAnomalies({ views: 999, previousViews: 100 }, clickPolicy),
+      ).not.toContain('DAILY_JUMP');
+    });
+  });
+
   describe('VIEWS_DECREASED', () => {
     it('flags views below the previous views', () => {
       expect(detectViewAnomalies({ views: 99, previousViews: 100 })).toEqual([

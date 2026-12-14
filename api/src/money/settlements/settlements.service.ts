@@ -23,11 +23,16 @@ import { CollaborationEndingsService } from '../../collab/keep/collaboration-end
 import { hasViewPay } from '../../accounts/stores/reward-terms';
 import { InstagramService } from '../../matching/instagram/instagram.service';
 import { OperatorAlertPort } from '../../core/integrations/operator-alert/operator-alert.port';
+import { ExternalServiceError } from '../../core/integrations/http/external-service-error';
 import {
-  canReadByApi,
   PostMetrics,
   viaSnsMetrics,
 } from '../../core/integrations/platform-metrics';
+import {
+  YoutubeQuotaError,
+  YoutubeStatsPort,
+  YoutubeVideoNotFoundError,
+} from '../../core/integrations/youtube';
 import {
   ViewCountPort,
   ViewCountUnavailableError,
@@ -87,6 +92,7 @@ export class SettlementsService {
     private readonly endings: CollaborationEndingsService,
     private readonly clock: Clock,
     private readonly deliveries: DeliveriesService,
+    private readonly youtube: YoutubeStatsPort,
   ) {}
 
   // 크리에이터의 정산 내역(지갑)이 읽는 값. 쓰지 않는다.
@@ -427,7 +433,8 @@ export class SettlementsService {
   }
 
   // 보조 지표와 이상치 표시. 정보용이라 만들다 실패해도 스냅샷(조회수)과 정산을 막지 않는다: 삼키고 null로 둔다.
-  // 새 길로 읽지 않은 날(metrics가 null)은 열도 null이다.
+  // 새 길로 읽지 않은 날(metrics가 null)은 열도 null이다. 읽은 값이 있으면 플랫폼과 상관없이 같은 모양으로 저장한다
+  // (API 연결 플랫폼은 물론 연결 없이 읽는 쇼츠, 이어서 클릭으로 세는 블로그도 같은 표를 쓴다).
   private async snapshotMetricsOf(
     collaboration: Collaboration,
     dayIndex: number,
@@ -436,7 +443,7 @@ export class SettlementsService {
     if (metrics === null) return null;
     try {
       const platform = postRefOf(collaboration)?.platform;
-      if (platform === undefined || !canReadByApi(platform)) return null;
+      if (platform === undefined) return null;
       // 직전 날 줄이 없거나 읽지 못한 날(null)이면 하루 사이 변화는 판정하지 않는다.
       const previous =
         dayIndex > 0
@@ -593,10 +600,70 @@ export class SettlementsService {
         ? { views: outcome.views, metrics: outcome.metrics }
         : { views: null, metrics: null };
     }
+    // 쇼츠: 크리에이터의 연결이 아니라 영상 id로 공개 통계를 읽는다. 인스타 연결 검사(readViewsLegacy)보다 먼저 가른다:
+    // 쇼츠 크리에이터는 인스타 계정이 없어도 되므로 그 검사에 걸리면 날마다 읽지 못한 날로 남는다.
+    if (collaboration.platform === 'YOUTUBE') {
+      return this.readYoutubeShorts(collaboration, context);
+    }
+    // 블로그 클릭(NAVER_BLOG·TISTORY, 단위 CLICK)은 이 자리에서 갈린다. 추적 링크 클릭을 읽는 길은 8번 작업이 채운다:
+    // 그 전까지 블로그는 아래 옛 길 그대로다.
     return {
       views: await this.readViewsLegacy(collaboration, context),
       metrics: null,
     };
+  }
+
+  // 쇼츠 영상의 공개 통계로 대표 조회수와 보조 지표를 만든다. 읽지 못하면 views는 null이다(0이 아니다).
+  // - 영상이 없거나 비공개·삭제: 다시 읽어도 같으므로 재시도 없이 그날을 null로 둔다. 사흘 연속이면 기존 규칙이 캡처를 요청한다.
+  // - 할당량·네트워크: 큐가 다시 시도하게 던진다. 마지막 시도면 날이 줄 없이 빠지지 않게 null로 기록한다.
+  private async readYoutubeShorts(
+    collaboration: Collaboration,
+    context?: JobRunContext,
+  ): Promise<{ views: number | null; metrics: PostMetrics | null }> {
+    const unread = { views: null, metrics: null };
+    // postKey는 제출 때 저장한 영상 id다. 없으면 읽을 대상이 없다.
+    if (!collaboration.postKey) {
+      this.logger.warn('쇼츠 영상 id가 없어 조회수를 읽지 못했어요.');
+      return unread;
+    }
+    try {
+      const stats = await this.youtube.readVideo(collaboration.postKey);
+      // 음수나 소수는 잘못 읽은 값이다. 그 값으로 돈을 움직이지 않는다.
+      if (!Number.isInteger(stats.views) || stats.views < 0) return unread;
+      return {
+        views: stats.views,
+        metrics: {
+          views: stats.views,
+          viewsMetricName: 'viewCount',
+          // 올린 사람이 숨긴 값(null)은 키를 빼 "있었는데 없는" 값처럼 보이지 않게 한다.
+          ...(stats.likes === null ? {} : { likes: stats.likes }),
+          ...(stats.comments === null ? {} : { comments: stats.comments }),
+          observedAt: this.clock.now(),
+        },
+      };
+    } catch (error) {
+      if (error instanceof YoutubeVideoNotFoundError) return unread;
+      if (
+        error instanceof YoutubeQuotaError ||
+        error instanceof ExternalServiceError
+      ) {
+        if (context?.finalAttempt) {
+          this.logger.error(
+            `마지막 시도에서도 쇼츠 조회수를 읽지 못해 읽지 못한 날로 기록해요: ${error.name}`,
+          );
+          return unread;
+        }
+        throw error;
+      }
+      // 예상 밖의 오류도 큐가 다시 시도하게 던진다. 마지막 시도면 읽지 못한 날로 기록한다(옛 길과 같은 규칙).
+      if (context?.finalAttempt) {
+        this.logger.error(
+          `마지막 시도에서도 쇼츠 조회수를 읽지 못해 읽지 못한 날로 기록해요: ${error instanceof Error ? error.name : 'unknown'}`,
+        );
+        return unread;
+      }
+      throw error;
+    }
   }
 
   // 연결된 인스타그램 계정이 없으면 읽을 수 없다(수락 조건과 해제 제한이 있어 보통은 있다). 0회가 아니라 읽기 실패다.

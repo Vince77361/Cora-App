@@ -9,6 +9,39 @@ const metrics = (patch: Partial<PostMetrics> = {}): PostMetrics => ({
 });
 
 describe('buildSnapshotMetrics', () => {
+  it('builds YouTube Shorts metrics from viewCount, likes and comments', () => {
+    const built = buildSnapshotMetrics(
+      'YOUTUBE',
+      metrics({
+        views: 1200,
+        viewsMetricName: 'viewCount',
+        likes: 80,
+        comments: 5,
+      }),
+      { previousViews: 1000 },
+    );
+    expect(built).toEqual({
+      v: 1,
+      platform: 'YOUTUBE',
+      viewsMetricName: 'viewCount',
+      likes: 80,
+      comments: 5,
+      anomalies: [],
+    });
+  });
+
+  it('keeps clicks as a count key when a click-based platform provides it', () => {
+    const built = buildSnapshotMetrics(
+      'NAVER_BLOG',
+      metrics({ views: 300, viewsMetricName: 'clicks', clicks: 300 }),
+      { previousViews: null },
+    );
+    expect(built.clicks).toBe(300);
+    expect(
+      parseSnapshotMetrics(JSON.parse(JSON.stringify(built)))?.clicks,
+    ).toBe(300);
+  });
+
   it('builds TikTok metrics without keys the platform did not give', () => {
     const built = buildSnapshotMetrics(
       'TIKTOK',

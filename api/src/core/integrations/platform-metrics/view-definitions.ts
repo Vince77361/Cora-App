@@ -41,10 +41,11 @@ export const VIEW_DEFINITIONS: Record<SnsPlatform, ViewDefinition> = {
       '글별 누적 조회수(페이지 열람 횟수). 공식 API가 없어 캡처 증빙으로만 받는다.',
   },
   YOUTUBE: {
-    metricName: null,
-    autoReadable: false,
+    metricName: 'viewCount',
+    autoReadable: true,
     includesPaid: null,
-    summary: '이 계획 밖(지금 그대로).',
+    summary:
+      '유튜브 영상의 공개 조회수(statistics.viewCount). 쇼츠는 연결 없이 영상 id로 매일 읽는다.',
   },
   TISTORY: {
     metricName: null,

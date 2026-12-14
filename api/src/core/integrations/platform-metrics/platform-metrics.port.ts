@@ -23,6 +23,8 @@ export interface PostMetrics {
   replies?: number;
   reposts?: number;
   quotes?: number;
+  // 블로그 추적 링크 클릭 수. 클릭이 보상 단위인 글은 views에도 같은 값을 넣어 대표 값으로 쓴다.
+  clicks?: number;
   observedAt: Date;
 }
 

@@ -30,14 +30,23 @@ function optionalCount(name: string, value: number | null | undefined) {
   return value;
 }
 
+// 하루 급증 문턱은 단위마다 다르다(클릭은 조회수보다 규모가 작아 더 낮게 잡는다). 안 주면 ANOMALY_POLICY를 쓴다.
+export interface DailyJumpPolicy {
+  dailyJumpMultiplier: number;
+  dailyJumpMinViews: number;
+}
+
 // 반환 순서는 AnomalyFlag 선언 순서이고 중복이 없다.
 // 비교는 부동소수 오차를 피하려고 곱셈으로 한다(나눗셈 비율을 쓰지 않는다).
-export function detectViewAnomalies(input: {
-  views: number;
-  likes?: number | null;
-  usualViews?: number | null;
-  previousViews?: number | null;
-}): AnomalyFlag[] {
+export function detectViewAnomalies(
+  input: {
+    views: number;
+    likes?: number | null;
+    usualViews?: number | null;
+    previousViews?: number | null;
+  },
+  policy: DailyJumpPolicy = ANOMALY_POLICY,
+): AnomalyFlag[] {
   assertCount('views', input.views);
   const { views } = input;
   const likes = optionalCount('likes', input.likes);
@@ -67,8 +76,8 @@ export function detectViewAnomalies(input: {
   if (
     previousViews !== null &&
     previousViews > 0 &&
-    views >= ANOMALY_POLICY.dailyJumpMinViews &&
-    views >= previousViews * ANOMALY_POLICY.dailyJumpMultiplier
+    views >= policy.dailyJumpMinViews &&
+    views >= previousViews * policy.dailyJumpMultiplier
   ) {
     flags.push('DAILY_JUMP');
   }

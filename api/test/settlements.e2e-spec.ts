@@ -20,6 +20,7 @@ import { NotificationsService } from '../src/core/notifications/notifications.se
 import { DeliveriesService } from '../src/money/settlements/deliveries.service';
 import { RefundsService } from '../src/money/settlements/refunds.service';
 import { SettlementsRepository } from '../src/money/settlements/settlements.repository';
+import { settleReward } from '../src/money/settlements/settlement-math';
 import { SettlementsService } from '../src/money/settlements/settlements.service';
 import { ViewReportService } from '../src/money/settlements/view-report.service';
 import { OperatorAlertPort } from '../src/core/integrations/operator-alert/operator-alert.port';
@@ -579,6 +580,82 @@ describe('settlements', () => {
 
       expect([...results].sort()).toEqual(['BOUND', 'MISMATCH']);
       expect(await bindingsOf()).toHaveLength(1);
+    });
+  });
+
+  describe('youtube shorts daily reading', () => {
+    const MINE = 'UC_mine_channel';
+    let youtube: FakeYoutubeStatsAdapter;
+    const perViewShorts = () =>
+      seed({
+        format: 'SHORTS',
+        rewardType: 'PER_VIEW',
+        ratePerThousand: 10000,
+        perViewCap: 100000,
+        // 쇼츠 크리에이터는 인스타그램 연결이 없다: 읽기가 그 연결에 기대면 안 된다.
+        connected: false,
+      });
+    const publish = (id: string, views: number) =>
+      youtube.setVideo(id, {
+        channelId: MINE,
+        views,
+        likes: 80,
+        comments: 5,
+        publishedAt: new Date(T0.getTime() + MINUTE),
+      });
+
+    beforeEach(() => {
+      youtube = app.get<FakeYoutubeStatsAdapter>(YoutubeStatsPort);
+    });
+
+    it('reads the views every day without an Instagram connection and settles by them', async () => {
+      const s = await perViewShorts();
+      publish(SHORTS_A, 1200);
+      await submit(s.collaborationId, shortsUrl(SHORTS_A)).expect(200);
+
+      clock.set(new Date(T0.getTime() + 7 * DAY));
+      await scheduler.runDue(clock.now());
+      await confirmAsOwner(s.collaborationId);
+
+      const snapshots = await snapshotsOf(s.collaborationId);
+      expect(snapshots.length).toBeGreaterThan(0);
+      expect(snapshots.every((row) => row.views === 1200)).toBe(true);
+      expect(snapshots[snapshots.length - 1].metrics).toMatchObject({
+        v: 1,
+        platform: 'YOUTUBE',
+        viewsMetricName: 'viewCount',
+        likes: 80,
+        comments: 5,
+        anomalies: [],
+      });
+      const expected = settleReward({
+        views: 1200,
+        ratePerThousand: 10000,
+        cap: 100000,
+        fixedCash: 0,
+        unit: 'VIEW',
+      });
+      expect(await settlementOf(s.collaborationId)).toMatchObject({
+        finalViews: 1200,
+        payoutAmount: expected.payout,
+        refundAmount: expected.refund,
+      });
+      expect((await collaborationOf(s.collaborationId)).stage).toBe('SETTLED');
+    });
+
+    it('stores null views, never zero, for the days the video cannot be found', async () => {
+      const s = await perViewShorts();
+      publish(SHORTS_A, 1200);
+      await submit(s.collaborationId, shortsUrl(SHORTS_A)).expect(200);
+      youtube.removeVideo(SHORTS_A);
+
+      clock.set(new Date(T0.getTime() + 2 * DAY));
+      await scheduler.runDue(clock.now());
+
+      const snapshots = await snapshotsOf(s.collaborationId);
+      expect(snapshots.length).toBeGreaterThan(0);
+      expect(snapshots.every((row) => row.views === null)).toBe(true);
+      expect(snapshots.every((row) => row.metrics === null)).toBe(true);
     });
   });
 

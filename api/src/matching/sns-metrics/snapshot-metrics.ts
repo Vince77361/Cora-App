@@ -1,6 +1,5 @@
 import {
   AnomalyFlag,
-  ApiMetricPlatform,
   detectViewAnomalies,
   PostMetrics,
   primaryViewsOf,
@@ -21,6 +20,7 @@ export interface SnapshotMetrics {
   replies?: number;
   reposts?: number;
   quotes?: number;
+  clicks?: number;
   anomalies: AnomalyFlag[];
 }
 
@@ -33,6 +33,7 @@ const COUNT_KEYS = [
   'replies',
   'reposts',
   'quotes',
+  'clicks',
 ] as const;
 type CountKey = (typeof COUNT_KEYS)[number];
 
@@ -51,7 +52,7 @@ function isCount(value: unknown): value is number {
 // 스냅샷에 저장할 보조 지표와 이상치. 정산을 막지 않는 것이 목적이라 이상치 계산이 던져도 삼킨다.
 // usualViews는 넣지 않는다: 스냅샷 시점에는 알 수 없는 값이고 SPIKE_VS_USUAL은 정산 계산 시점에 붙는다.
 export function buildSnapshotMetrics(
-  platform: ApiMetricPlatform,
+  platform: SnsPlatform,
   metrics: PostMetrics,
   input: { previousViews: number | null },
 ): SnapshotMetrics {
