@@ -413,6 +413,22 @@ describe('settlements', () => {
       ]);
     });
 
+    it('rejects a shorts link whose id cannot be resolved and keeps the collaboration submittable', async () => {
+      const s = await shorts();
+
+      const res = await submit(s.collaborationId, shortsUrl('abc123')).expect(
+        400,
+      );
+
+      expect(messageOf(res)).toBe('링크 형식을 확인해 주세요.');
+      expect(await collaborationOf(s.collaborationId)).toMatchObject({
+        stage: 'FUNDED',
+        platform: null,
+        postKey: null,
+      });
+      expect(await bindingsOf()).toEqual([]);
+    });
+
     it('accepts the youtu.be spelling of the same video as the same post', async () => {
       const s = await shorts();
       video(SHORTS_A);

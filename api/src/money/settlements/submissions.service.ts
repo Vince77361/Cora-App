@@ -114,14 +114,19 @@ export class SubmissionsService {
     if (!isAcceptedLink(format, url)) {
       throw new AppError('VALIDATION_FAILED', '링크 형식을 확인해 주세요.');
     }
-    // 해석하지 못한 주소(쇼츠·티스토리 등)는 platform·postKey를 비우고 제출은 막지 않는다(링크 형식 검사는 위에서 끝났다).
+    // 해석하지 못한 주소(티스토리 등)는 platform·postKey를 비우고 제출은 막지 않는다(링크 형식 검사는 위에서 끝났다).
     // 인스타그램·틱톡·스레드 형식은 형식 검사가 이 해석기로 하므로 여기서 null이 될 수 없다.
     const post = parseSnsPostUrl(url);
+    // 쇼츠는 영상 id를 해석해야 영상 읽기·채널 묶기·게시 시각·중복 검사를 할 수 있다. 해석되지 않는 주소(id가 11자가 아니거나
+    // youtu.be/id/extra 같은 모양)를 옛 길로 받으면 이 검사를 전부 건너뛰므로 제출 때 거절한다(설계 5.2). 다른 형식의 옛 길은 그대로다.
+    if (format === 'SHORTS' && post?.platform !== 'YOUTUBE') {
+      throw new AppError('VALIDATION_FAILED', '링크 형식을 확인해 주세요.');
+    }
     const viewPay =
       collaboration.settlementMethod === 'PER_VIEW' ||
       collaboration.settlementMethod === 'FIXED_AND_PER_VIEW';
     // 쇼츠는 영상을 읽어 올린 시각을 보고, 채널은 중복 검사를 지난 뒤에 묶는다(거절된 제출이 채널만 묶어 두지 않게).
-    // 그 밖은 연결된 계정(프로필 칸이 아니다)의 게시물이어야 한다. 해석하지 못한 주소(id가 11자가 아닌 쇼츠)는 옛 길로 받는다.
+    // 그 밖은 연결된 계정(프로필 칸이 아니다)의 게시물이어야 한다. 해석하지 못한 블로그 주소 등은 옛 길로 받는다.
     let youtubeChannelId: string | null = null;
     if (post?.platform === 'YOUTUBE') {
       youtubeChannelId = (await this.readShort(post.postKey, collaboration))

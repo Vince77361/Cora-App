@@ -27,8 +27,9 @@ const INSTAGRAM_URL = 'https://www.instagram.com/reel/C8abc123/';
 const TIKTOK_URL = 'https://www.tiktok.com/@haru/video/7123456789';
 const THREADS_URL = 'https://www.threads.com/@haru/post/CzAbC123';
 const NAVER_URL = 'https://blog.naver.com/haru/223456789012';
-// 형식 검사는 통과하지만 parseSnsPostUrl이 해석하지 못하는 주소(쇼츠).
+// 쇼츠 형식 검사는 통과하지만 parseSnsPostUrl이 해석하지 못하는 주소(id가 11자가 아니다).
 const SHORTS_URL = 'https://www.youtube.com/shorts/aB3_-xY9zQw';
+const TISTORY_URL = 'https://myblog.tistory.com/123';
 const UNPARSEABLE_URL = 'https://www.youtube.com/shorts/abc123';
 
 class FixedClock extends Clock {
@@ -524,22 +525,51 @@ describe('SubmissionsService.submit records the post and picks the ownership pat
     });
   });
 
-  it('still submits with null platform and postKey when the link cannot be parsed', async () => {
-    const { service, advances, isOwnedByCalls } = build(
-      'STORE_OFFER',
-      'SHORTS',
-    );
+  it('still submits a link the parser cannot resolve through the legacy path for non-shorts formats', async () => {
+    const { service, advances, isOwnedByCalls } = build('STORE_OFFER', 'BLOG');
 
-    await service.submit(CREATOR, COLLAB, UNPARSEABLE_URL);
+    await service.submit(CREATOR, COLLAB, TISTORY_URL);
 
     expect(isOwnedByCalls).toHaveLength(1);
     expect(advances).toHaveLength(1);
     expect(advances[0].patch).toMatchObject({
-      submittedUrl: UNPARSEABLE_URL,
+      submittedUrl: TISTORY_URL,
       platform: null,
       postKey: null,
     });
   });
+
+  it.each([
+    ['a non-11-char id', UNPARSEABLE_URL],
+    [
+      'a youtu.be address with an extra segment',
+      'https://youtu.be/aB3_-xY9zQw/extra',
+    ],
+  ])(
+    'rejects a shorts link with %s before any read, binding or legacy check',
+    async (_name, url) => {
+      const {
+        service,
+        advances,
+        readVideoCalls,
+        bindCalls,
+        isOwnedByCalls,
+        verifyOwnedCalls,
+        reuseLookups,
+      } = build('STORE_OFFER', 'SHORTS');
+
+      const error = await conflictOf(service.submit(CREATOR, COLLAB, url));
+
+      expect(error.code).toBe('VALIDATION_FAILED');
+      expect(error.message).toBe('링크 형식을 확인해 주세요.');
+      expect(advances).toEqual([]);
+      expect(readVideoCalls).toEqual([]);
+      expect(bindCalls).toEqual([]);
+      expect(isOwnedByCalls).toEqual([]);
+      expect(verifyOwnedCalls).toEqual([]);
+      expect(reuseLookups).toEqual([]);
+    },
+  );
 
   it('rejects with the existing message when the legacy ownership check fails', async () => {
     const { service, advances, state } = build('STORE_OFFER', 'BLOG');
