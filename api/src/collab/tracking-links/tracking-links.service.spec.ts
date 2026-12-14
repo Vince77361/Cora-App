@@ -2,9 +2,9 @@ import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { Collaboration, TrackingLink } from '@prisma/client';
 import { FakeClock } from '../../../test/support/fake-clock';
+import { FakeOperatorAlert } from '../../../test/support/fake-money-ports';
 import { FakeWindowCounterStore } from '../../../test/support/fake-window-counter-store';
 import type { PlaceLinksService } from '../../matching/place-links/place-links.service';
-import type { OperatorAlertPort } from '../../core/integrations/operator-alert/operator-alert.port';
 import type { StoresService } from '../../accounts/stores/stores.service';
 import type { CollaborationsRepository } from '../collaborations/collaborations.repository';
 import { TrackingLinksRepository } from './tracking-links.repository';
@@ -147,13 +147,11 @@ describe('TrackingLinksService', () => {
   let placeId: string | null;
   let baseUrl: string | undefined;
   let fingerprintKey: string | undefined;
-  let alerts: { subject: string; body: string }[];
-  let alertFails: boolean;
+  let alert: FakeOperatorAlert;
   let service: TrackingLinksService;
 
   beforeEach(() => {
-    alerts = [];
-    alertFails = false;
+    alert = new FakeOperatorAlert();
     jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
@@ -194,13 +192,7 @@ describe('TrackingLinksService', () => {
       counter,
       clock,
       config,
-      {
-        alert: (input: { subject: string; body: string }) => {
-          if (alertFails) return Promise.reject(new Error('mail down'));
-          alerts.push(input);
-          return Promise.resolve();
-        },
-      } as unknown as OperatorAlertPort,
+      alert,
     );
   });
 
@@ -273,15 +265,15 @@ describe('TrackingLinksService', () => {
       };
       await service.issueFor(COLLABORATION);
       expect(repo.links).toHaveLength(0);
-      expect(alerts).toHaveLength(1);
-      expect(alerts[0].body).toContain(COLLABORATION);
+      expect(alert.alerts).toHaveLength(1);
+      expect(alert.alerts[0].body).toContain(COLLABORATION);
     });
 
     it('alerts the operator when the store cannot be read', async () => {
       mapContext = null;
       await service.issueFor(COLLABORATION);
       expect(repo.links).toHaveLength(0);
-      expect(alerts).toHaveLength(1);
+      expect(alert.alerts).toHaveLength(1);
     });
 
     it('does not alert when a link is made or when the collaboration needs none', async () => {
@@ -292,12 +284,12 @@ describe('TrackingLinksService', () => {
         terms: termsOf('SHORTS', 60000),
       };
       await service.issueFor('33333333-3333-4333-8333-333333333333');
-      expect(alerts).toHaveLength(0);
+      expect(alert.alerts).toHaveLength(0);
     });
 
     it('does not fail the caller when the alert itself cannot be sent', async () => {
       mapContext = null;
-      alertFails = true;
+      alert.failWith = new Error('mail down');
       await expect(service.issueFor(COLLABORATION)).resolves.toBeUndefined();
     });
 
