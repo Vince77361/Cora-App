@@ -24,7 +24,7 @@ class CollaborationDetailState {
   /// 취소·동의를 서버에 보내는 중. 그동안은 다시 누르지 못한다.
   final bool busy;
 
-  /// 화면에 보일 안내(서버 문구 또는 일반 실패 문구).
+  /// 동작 실패 안내(서버 문구 또는 일반 실패 문구). 화면은 이게 새로 생길 때 토스트로 띄운다. 동작을 시작할 때 비운다.
   final String? notice;
 
   CollaborationDetailState copyWith({
@@ -73,12 +73,6 @@ class CollaborationViewModel extends AsyncNotifier<CollaborationDetailState> {
           ? CollaborationDetailState(collaboration: next)
           : current.copyWith(collaboration: next, clearNotice: true),
     );
-  }
-
-  void showNotice(String text) {
-    final current = state.value;
-    if (current == null) return;
-    state = AsyncData(current.copyWith(notice: text));
   }
 
   /// `협업 그만두기`. 성공하면 true.

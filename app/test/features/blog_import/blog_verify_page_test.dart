@@ -195,7 +195,9 @@ void main() {
     expect(h.pickExtras, isEmpty);
   });
 
-  testWidgets('shows the rss error text when naver fails', (tester) async {
+  testWidgets('toasts the rss error text when naver fails, every time', (
+    tester,
+  ) async {
     final repo = FakeBlogImportRepository()
       ..checkFailure = const BlogImportFailure(BlogImportFailureKind.server);
     await _open(tester, repo);
@@ -203,7 +205,24 @@ void main() {
     await tester.tap(find.text('확인하기'));
     await tester.pumpAndSettle();
 
-    expect(find.text('네이버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
+    const naver = '네이버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+    expect(find.text(naver), findsOneWidget);
+    // 토스트로만 뜨고 확인하기 단추 위 본문에는 남지 않는다.
+    expect(
+      find.descendant(
+        of: find.byType(BlogVerifyPage),
+        matching: find.text(naver),
+      ),
+      findsNothing,
+    );
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text(naver), findsNothing);
+    await tester.tap(find.text('확인하기'));
+    await tester.pumpAndSettle();
+    expect(find.text(naver), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
 
     // 블로그가 없을 때(409)와 너무 자주 눌렀을 때(429)는 서버 문구를 그대로 보인다.
     repo.checkFailure = const BlogImportFailure(
@@ -213,7 +232,8 @@ void main() {
     await tester.tap(find.text('확인하기'));
     await tester.pumpAndSettle();
     expect(find.text('블로그를 찾지 못했어요. 아이디를 확인해 주세요.'), findsOneWidget);
-    expect(find.text('네이버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsNothing);
+    expect(find.text(naver), findsNothing);
+    await tester.pump(const Duration(seconds: 4));
 
     repo.checkFailure = const BlogImportFailure(
       BlogImportFailureKind.rateLimited,
@@ -222,6 +242,7 @@ void main() {
     await tester.tap(find.text('확인하기'));
     await tester.pumpAndSettle();
     expect(find.text('잠시 뒤에 다시 불러와 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('reads the code as one label for screen readers', (tester) async {

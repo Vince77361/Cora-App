@@ -14,6 +14,7 @@ import '../../../../core/ui/cora_network_photo.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../discovery/presentation/widgets/discovery_toast.dart';
 import '../../domain/featured_post.dart';
 import '../featured_posts_text.dart';
@@ -69,6 +70,13 @@ class _InstagramPickPageState extends ConsumerState<InstagramPickPage> {
   @override
   Widget build(BuildContext context) {
     final provider = instagramPickViewModelProvider(widget.replace);
+    // 가져오기 실패 문구는 토스트로 띄운다. 뷰모델이 가져오기를 시작할 때 error를 비우므로 같은 문구가 또 나도 매번 뜬다.
+    ref.listen(provider, (prev, next) {
+      final error = next.value?.error;
+      if (error != null && error != prev?.value?.error) {
+        showCoraToast(context, error);
+      }
+    });
     final async = ref.watch(provider);
     return Scaffold(
       body: SafeArea(
@@ -225,18 +233,6 @@ class _Content extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (state.error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        state.error!,
-                        textAlign: TextAlign.center,
-                        style: CoraTextStyles.meta.copyWith(color: c.text),
-                      ),
-                    ),
-                  ),
                 CoraPrimaryButton(
                   label: FeaturedPostsText.pickAdd,
                   look: CoraPrimaryButtonLook.accent,

@@ -1,5 +1,6 @@
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/features/collaboration/domain/collaboration_repository.dart';
+import 'package:cora/features/collaboration/presentation/pages/submit_link_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -62,7 +63,7 @@ void main() {
     expect(tester.testTextInput.isVisible, isTrue);
   });
 
-  testWidgets('shows the server message for a link that is not mine', (
+  testWidgets('toasts the server message for a link that is not mine', (
     tester,
   ) async {
     final repo = await _openSubmit(
@@ -78,18 +79,34 @@ void main() {
     await tester.tap(find.text('제출하기'));
     await tester.pumpAndSettle();
 
+    // 토스트로만 뜨고 제출 단추 위 본문에는 남지 않는다.
     expect(find.text('내 계정의 게시물만 제출할 수 있어요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(SubmitLinkPage),
+        matching: find.text('내 계정의 게시물만 제출할 수 있어요.'),
+      ),
+      findsNothing,
+    );
     expect(repo.submitted, isEmpty);
     expect(topPath(tester), AppRoutes.creatorCollaborationSubmit(_id));
 
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('내 계정의 게시물만 제출할 수 있어요.'), findsNothing);
+    await tester.tap(find.text('제출하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('내 계정의 게시물만 제출할 수 있어요.'), findsOneWidget);
+
     // 고쳐서 다시 낼 수 있다(화면이 멈추지 않는다).
+    await tester.pump(const Duration(seconds: 4));
     repo.failAction = null;
     await tester.tap(find.text('제출하기'));
     await tester.pumpAndSettle();
     expect(repo.submitted, hasLength(1));
   });
 
-  testWidgets('shows the format message from the server', (tester) async {
+  testWidgets('toasts the format message from the server', (tester) async {
     await _openSubmit(
       tester,
       fail: const CollaborationFailure(message: '링크 형식을 확인해 주세요.'),
@@ -101,9 +118,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('링크 형식을 확인해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('shows a generic message when the server gives none', (
+  testWidgets('toasts a generic message when the server gives none', (
     tester,
   ) async {
     await _openSubmit(tester, fail: const CollaborationFailure());
@@ -114,5 +132,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('제출하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 }

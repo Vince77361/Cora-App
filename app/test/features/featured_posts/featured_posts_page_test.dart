@@ -253,7 +253,7 @@ void main() {
     expect(topPath(tester), isNot(AppRoutes.creatorFeaturedPosts));
   });
 
-  testWidgets('keeps the list and shows a message when saving fails', (
+  testWidgets('keeps the list and toasts a message when saving fails', (
     tester,
   ) async {
     final repo = _full()..failSave = true;
@@ -265,9 +265,32 @@ void main() {
     await tester.tap(find.text('저장하기'));
     await tester.pumpAndSettle();
 
+    // 토스트로만 뜨고 저장 단추 위 본문에는 남지 않는다.
     expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(FeaturedPostsPage),
+        matching: find.text('저장하지 못했어요. 다시 시도해 주세요.'),
+      ),
+      findsNothing,
+    );
     expect(topPath(tester), AppRoutes.creatorFeaturedPosts);
     expect(find.text('2 / $_max'), findsOneWidget);
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsNothing);
+    await tester.tap(find.text('저장하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+
+    // 다시 눌러 저장되면 지난 실패 문구가 토스트로 다시 뜨지 않는다.
+    repo.failSave = false;
+    await tester.tap(find.text('저장하기'));
+    await tester.pumpAndSettle();
+    expect(topPath(tester), isNot(AppRoutes.creatorFeaturedPosts));
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsNothing);
   });
 
   testWidgets('asks to save changes when leaving a dirty list', (tester) async {

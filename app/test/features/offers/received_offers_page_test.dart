@@ -4,6 +4,7 @@ import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/offers/domain/offer_view.dart';
 import 'package:cora/features/offers/domain/received_offers_repository.dart';
+import 'package:cora/features/offers/presentation/pages/received_offers_page.dart';
 import 'package:cora/features/proposals/domain/proposal.dart' show EndReason;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -293,7 +294,7 @@ void main() {
       expect(find.text('새 오퍼 1'), findsOneWidget);
     });
 
-    testWidgets('shows a message when the offer was already handled', (
+    testWidgets('toasts a message when the offer was already handled', (
       tester,
     ) async {
       final offers = _twoOffers();
@@ -307,9 +308,18 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('이미 처리된 오퍼예요.'), findsOneWidget);
+      // 토스트로만 뜨고 카드 위 본문에는 남지 않는다.
+      expect(
+        find.descendant(
+          of: find.byType(ReceivedOffersPage),
+          matching: find.text('이미 처리된 오퍼예요.'),
+        ),
+        findsNothing,
+      );
       // 목록을 새로 받아 다음 카드가 보인다.
       expect(find.text('달빛 베이커리, 성수동'), findsOneWidget);
       expect(find.text('새 오퍼 1'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
     });
 
     testWidgets('shows the agreed delivery date under the reward', (
@@ -345,7 +355,7 @@ void main() {
       expect(find.textContaining('납품일'), findsNothing);
     });
 
-    testWidgets('shows the server message when accepting is refused', (
+    testWidgets('toasts the server message when accepting is refused', (
       tester,
     ) async {
       const message = '납품일이 너무 가까워 수락할 수 없어요. 날짜를 바꿔 다시 제안해 주세요.';
@@ -359,16 +369,34 @@ void main() {
 
       expect(find.text(message), findsOneWidget);
       expect(find.text('이미 처리된 오퍼예요.'), findsNothing);
+      await tester.pump(const Duration(seconds: 4));
     });
 
-    testWidgets('shows a message when answering fails', (tester) async {
+    testWidgets('toasts a message when answering fails, every time', (
+      tester,
+    ) async {
       final offers = _twoOffers()..failAnswer = true;
       await _openInbox(tester, offers: offers);
 
       await _decline(tester);
 
+      // 토스트로만 뜨고 카드 위 본문에는 남지 않는다.
       expect(find.text('처리하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ReceivedOffersPage),
+          matching: find.text('처리하지 못했어요. 다시 시도해 주세요.'),
+        ),
+        findsNothing,
+      );
       expect(find.text('릴스 1편을\n부탁했어요'), findsOneWidget);
+
+      // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.text('처리하지 못했어요. 다시 시도해 주세요.'), findsNothing);
+      await _decline(tester);
+      expect(find.text('처리하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
     });
 
     testWidgets('shows the undo panel for an offer declined moments ago', (

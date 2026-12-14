@@ -291,8 +291,13 @@ class ReceivedOffersViewModel extends AsyncNotifier<ReceivedOffersState> {
   /// `판본 {n} 보기`: 목록을 새로 읽어 그 오퍼의 새 카드를 보인다(Task 12 뒤에는 제안 상세를 연다).
   /// 못 읽으면 안내를 그대로 두고 실패를 알린다.
   Future<void> viewLatestVersion() async {
-    final current = state.value;
+    var current = state.value;
     if (current == null || current.busy) return;
+    // 시도를 시작할 때 지난 안내를 비운다. 같은 실패가 연달아 나도 화면이 새 실패로 알아본다.
+    if (current.notice != null) {
+      current = current.copyWith(clearNotice: true);
+      state = AsyncData(current);
+    }
     try {
       final loaded = await _load();
       if (!ref.mounted) return;

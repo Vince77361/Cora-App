@@ -2,6 +2,7 @@ import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/collaboration/domain/collaboration_repository.dart';
+import 'package:cora/features/collaboration/presentation/pages/collaboration_page.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:flutter/material.dart' hide StepState;
 import 'package:flutter_test/flutter_test.dart';
@@ -289,7 +290,9 @@ void main() {
     expect(topPath(tester), isNot(AppRoutes.creatorCollaboration(_id)));
   });
 
-  testWidgets('shows the server message when cancelling fails', (tester) async {
+  testWidgets('toasts the server message when cancelling fails, every time', (
+    tester,
+  ) async {
     final repo = _repo(collaboration(canCancel: true))
       ..failAction = const CollaborationFailure(
         conflict: true,
@@ -297,15 +300,34 @@ void main() {
       );
     await pumpCollaboration(tester, repo: repo);
 
-    await tester.tap(find.bySemanticsLabel('더보기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('협업 그만두기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('그만두기'));
-    await tester.pumpAndSettle();
+    Future<void> cancel() async {
+      await tester.tap(find.bySemanticsLabel('더보기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('협업 그만두기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('그만두기'));
+      await tester.pumpAndSettle();
+    }
 
+    await cancel();
+
+    // 토스트로만 뜨고 아래 단추 위 본문에는 남지 않는다.
     expect(find.text('지금은 협업을 그만둘 수 없어요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(CollaborationPage),
+        matching: find.text('지금은 협업을 그만둘 수 없어요.'),
+      ),
+      findsNothing,
+    );
     expect(topPath(tester), AppRoutes.creatorCollaboration(_id));
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('지금은 협업을 그만둘 수 없어요.'), findsNothing);
+    await cancel();
+    expect(find.text('지금은 협업을 그만둘 수 없어요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('accepts an owner cancel request from the banner', (
@@ -343,7 +365,9 @@ void main() {
     expect(mail.composed.single.to, isNull);
   });
 
-  testWidgets('says so when no mail app can be opened', (tester) async {
+  testWidgets('toasts when no mail app can be opened, every time', (
+    tester,
+  ) async {
     final mail = FakeMailLauncher()..opens = false;
     await pumpCollaboration(tester, repo: _repo(collaboration()), mail: mail);
 
@@ -351,6 +375,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('메일 앱을 열지 못했어요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(CollaborationPage),
+        matching: find.text('메일 앱을 열지 못했어요.'),
+      ),
+      findsNothing,
+    );
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('메일 앱을 열지 못했어요.'), findsNothing);
+    await tester.tap(find.text('문의하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('메일 앱을 열지 못했어요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('shows an error with retry when loading fails', (tester) async {

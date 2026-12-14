@@ -16,6 +16,7 @@ import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_secondary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../offer_terms/presentation/offer_terms_text.dart';
 import '../../../retrospective/presentation/retro_text.dart';
 import '../../../view_report/presentation/widgets/view_report_entry_row.dart';
@@ -84,7 +85,7 @@ class _CollaborationPageState extends ConsumerState<CollaborationPage> {
           subject: inquirySubject(c.id),
         );
     if (!mounted || opened) return;
-    _vm.showNotice(mailFailedMessage);
+    showCoraToast(context, mailFailedMessage);
   }
 
   /// 회고(15)를 연다. 돌아오면 `회고 고치기`로 바뀌었을 수 있어 협업을 다시 읽는다.
@@ -104,7 +105,17 @@ class _CollaborationPageState extends ConsumerState<CollaborationPage> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    // 실패 문구(서버 문구·일반 문구)는 화면에 남기지 않고 토스트로 띄운다. 뷰모델이 동작을 시작할 때 notice를 비우므로
+    // 같은 문구가 두 번째로 나도 null → 문구로 바뀌어 매번 뜬다.
+    ref.listen(collaborationViewModelProvider(widget.collaborationId), (
+      prev,
+      next,
+    ) {
+      final notice = next.value?.notice;
+      if (notice != null && notice != prev?.value?.notice) {
+        showCoraToast(context, notice);
+      }
+    });
     final async = ref.watch(
       collaborationViewModelProvider(widget.collaborationId),
     );
@@ -183,18 +194,6 @@ class _CollaborationPageState extends ConsumerState<CollaborationPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (value.notice != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            value.notice!,
-                            textAlign: TextAlign.center,
-                            style: CoraTextStyles.meta.copyWith(color: c.text),
-                          ),
-                        ),
-                      ),
                     _BottomBar(
                       collaboration: value.collaboration,
                       now: now,

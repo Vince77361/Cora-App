@@ -31,7 +31,7 @@ FakeAuthRepository _auth(WidgetTester tester) =>
 void main() {
   setUpAll(loadAppFonts);
 
-  testWidgets('shows the server reason when deletion is refused', (
+  testWidgets('toasts the server reason when deletion is refused, every time', (
     tester,
   ) async {
     final repo = await _open(
@@ -44,19 +44,30 @@ void main() {
     await tester.tap(find.byKey(AccountDeletionPage.confirmKey));
     await tester.pumpAndSettle();
 
-    // 서버 문구가 그대로 보이고, 로그아웃되지 않고 이 화면에 머문다.
+    // 서버 문구가 토스트로 그대로 뜨고(단추 위 본문에는 남지 않는다), 로그아웃되지 않고 이 화면에 머문다.
     expect(find.text('진행 중인 협업이 끝나면 탈퇴할 수 있어요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AccountDeletionPage),
+        matching: find.text('진행 중인 협업이 끝나면 탈퇴할 수 있어요.'),
+      ),
+      findsNothing,
+    );
     expect(repo.requests, 1);
     expect(_auth(tester).signOutCalls, 0);
     expect(topPath(tester), AppRoutes.accountDeletion);
 
-    // 다시 눌러 볼 수 있다.
+    // 토스트가 사라진 뒤 다시 눌러 볼 수 있고, 같은 거절이 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('진행 중인 협업이 끝나면 탈퇴할 수 있어요.'), findsNothing);
     await tester.tap(find.byKey(AccountDeletionPage.confirmKey));
     await tester.pumpAndSettle();
     expect(repo.requests, 2);
+    expect(find.text('진행 중인 협업이 끝나면 탈퇴할 수 있어요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('shows a general message when the request cannot be sent', (
+  testWidgets('toasts a general message when the request cannot be sent', (
     tester,
   ) async {
     final repo = await _open(
@@ -70,6 +81,7 @@ void main() {
     expect(find.text(AccountDeletionText.failed), findsOneWidget);
     expect(repo.requests, 1);
     expect(_auth(tester).signOutCalls, 0);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('signs out after deletion is accepted', (tester) async {

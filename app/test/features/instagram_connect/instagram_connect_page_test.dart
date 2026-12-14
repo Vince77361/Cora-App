@@ -143,7 +143,7 @@ void main() {
     expect(find.text('@taken 연동됨'), findsOneWidget);
   });
 
-  testWidgets('shows a generic message when the server gives none', (
+  testWidgets('shows a generic message once when the server gives none', (
     tester,
   ) async {
     final repo = FakeInstagramRepository()
@@ -157,6 +157,7 @@ void main() {
     await tester.tap(find.text('연결하기'));
     await tester.pumpAndSettle();
 
+    // 개발용 가짜 연결 화면이 위에 열려 있어도 문구는 하나만 보인다(그 화면의 줄).
     expect(find.text('연동하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
   });
 
@@ -202,12 +203,30 @@ void main() {
       _inbox(tester).deliver(const SnsCallback.denied());
       await tester.pumpAndSettle();
 
+      // 토스트로만 뜨고 연동 단추 위 본문에는 남지 않는다.
       expect(find.text('연동하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(InstagramConnectPage),
+          matching: find.text('연동하지 못했어요. 다시 시도해 주세요.'),
+        ),
+        findsNothing,
+      );
       final button = tester.widget<CoraPrimaryButton>(
         find.widgetWithText(CoraPrimaryButton, '인스타그램 연동하기'),
       );
       expect(button.onPressed, isNotNull);
       expect(repo.completed, isEmpty);
+
+      // 토스트가 사라진 뒤 다시 거절돼도 다시 뜬다.
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.text('연동하지 못했어요. 다시 시도해 주세요.'), findsNothing);
+      await tester.tap(find.text('인스타그램 연동하기'));
+      await tester.pumpAndSettle();
+      _inbox(tester).deliver(const SnsCallback.denied());
+      await tester.pumpAndSettle();
+      expect(find.text('연동하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
     },
   );
 

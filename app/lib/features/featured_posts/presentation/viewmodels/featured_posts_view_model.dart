@@ -163,11 +163,12 @@ class FeaturedPostsViewModel extends AsyncNotifier<FeaturedPostsState> {
     }
     final current = state.value;
     if (result.failedCount <= 0 || current == null || current.saving) return;
-    state = AsyncData(
-      current.copyWith(
-        error: FeaturedPostsText.blogPhotosFailed(result.failedCount),
-      ),
-    );
+    // 같은 문구가 연달아 와도 화면이 새 실패로 알아보게, 남아 있는 지난 안내를 먼저 비운다.
+    final message = FeaturedPostsText.blogPhotosFailed(result.failedCount);
+    if (current.error == message) {
+      state = AsyncData(current.copyWith(clearError: true));
+    }
+    state = AsyncData(state.value!.copyWith(error: message));
   }
 
   void moveToFront(int index) => reorder(index, 0);
@@ -193,6 +194,10 @@ class FeaturedPostsViewModel extends AsyncNotifier<FeaturedPostsState> {
   Future<BlogEntry?> blogEntry() async {
     final current = state.value;
     if (current == null || current.saving) return null;
+    // 시도를 시작할 때 지난 안내를 비운다. 같은 실패가 연달아 나도 화면이 새 실패로 알아본다.
+    if (current.error != null) {
+      state = AsyncData(current.copyWith(clearError: true));
+    }
     try {
       final v = await ref
           .read(blogImportRepositoryProvider)
@@ -244,7 +249,13 @@ class FeaturedPostsViewModel extends AsyncNotifier<FeaturedPostsState> {
       final saved = await _repo.replaceMine(current.items);
       if (!ref.mounted) return true;
       state = AsyncData(
-        current.copyWith(items: saved, original: saved, saving: false),
+        current.copyWith(
+          items: saved,
+          original: saved,
+          saving: false,
+          // current는 시작하기 전 상태라 지난 실패 문구가 남아 있다. 성공했는데 그 문구가 다시 뜨지 않게 비운다.
+          clearError: true,
+        ),
       );
       return true;
     } catch (error) {

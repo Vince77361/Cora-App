@@ -63,10 +63,51 @@ void main() {
       24,
     );
 
-    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: 2700));
     expect(find.text('저장하지 못했어요.'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 100));
+    // 3초가 지나면 바로 없어지지 않고 짧게 옅어지다가 빠진다.
+    expect(find.text('저장하지 못했어요.'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('저장하지 못했어요.'), findsNothing);
+  });
+
+  testWidgets('does nothing when the context is already unmounted', (
+    tester,
+  ) async {
+    late BuildContext captured;
+    var show = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: coraLightTheme,
+        home: StatefulBuilder(
+          builder: (context, setState) => Scaffold(
+            body: Center(
+              child: show
+                  ? Builder(
+                      builder: (inner) {
+                        captured = inner;
+                        return TextButton(
+                          onPressed: () => setState(() => show = false),
+                          child: const Text('지우기'),
+                        );
+                      },
+                    )
+                  : const SizedBox(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('지우기'));
+    await tester.pump();
+    expect(captured.mounted, isFalse);
+
+    // 던지지 않고, 아무것도 띄우지 않는다.
+    showCoraToast(captured, '늦게 온 실패');
+    await tester.pump();
+    expect(find.text('늦게 온 실패'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a new toast replaces the previous one', (tester) async {
@@ -90,6 +131,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 2500));
     expect(find.text('실패 2'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('실패 2'), findsNothing);
   });
 

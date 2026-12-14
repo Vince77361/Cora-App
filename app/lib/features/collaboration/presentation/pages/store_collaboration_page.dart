@@ -13,6 +13,7 @@ import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_secondary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../offer_terms/presentation/offer_terms_text.dart';
 import '../../../retrospective/presentation/retro_text.dart';
 import '../../../server_config/presentation/viewmodels/server_config_view_model.dart';
@@ -93,7 +94,7 @@ class _StoreCollaborationPageState
           subject: inquirySubject(c.id),
         );
     if (!mounted || opened) return;
-    _vm.showNotice(mailFailedMessage);
+    showCoraToast(context, mailFailedMessage);
   }
 
   /// 크리에이터가 낸 링크는 `http`·`https`일 때만 바깥 브라우저로 연다.
@@ -102,7 +103,7 @@ class _StoreCollaborationPageState
     final opened =
         url != null && await ref.read(externalLinkLauncherProvider).open(url);
     if (!mounted || opened) return;
-    _vm.showNotice(linkFailedMessage);
+    showCoraToast(context, linkFailedMessage);
   }
 
   /// `문제가 있어요` 시트. 이미 결정돼(409) 최신 상태로 바뀌었으면 시트는 닫히고 안내줄이 이유를 말한다. 그 밖의
@@ -132,7 +133,17 @@ class _StoreCollaborationPageState
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    // 실패 문구(서버 문구·일반 문구)는 화면에 남기지 않고 토스트로 띄운다. 뷰모델이 동작을 시작할 때 notice를 비우므로
+    // 같은 문구가 두 번째로 나도 null → 문구로 바뀌어 매번 뜬다.
+    ref.listen(collaborationViewModelProvider(widget.collaborationId), (
+      prev,
+      next,
+    ) {
+      final notice = next.value?.notice;
+      if (notice != null && notice != prev?.value?.notice) {
+        showCoraToast(context, notice);
+      }
+    });
     final async = ref.watch(
       collaborationViewModelProvider(widget.collaborationId),
     );
@@ -206,18 +217,6 @@ class _StoreCollaborationPageState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (value.notice != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            value.notice!,
-                            textAlign: TextAlign.center,
-                            style: CoraTextStyles.meta.copyWith(color: c.text),
-                          ),
-                        ),
-                      ),
                     CoraSecondaryButton(
                       label: StoreCollaborationPage.inquiry,
                       onPressed: () => _inquire(value.collaboration),

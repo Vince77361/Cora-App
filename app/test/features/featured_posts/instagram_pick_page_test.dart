@@ -4,6 +4,7 @@ import 'package:cora/core/ui/cora_primary_button.dart';
 import 'package:cora/features/featured_posts/domain/featured_post.dart';
 import 'package:cora/features/featured_posts/domain/featured_posts_repository.dart';
 import 'package:cora/features/instagram_connect/domain/instagram_connection.dart';
+import 'package:cora/features/featured_posts/presentation/pages/instagram_pick_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -299,7 +300,7 @@ void main() {
     expect(find.text('게시물 1'), findsOneWidget);
   });
 
-  testWidgets('keeps the picks and shows a message when the import fails', (
+  testWidgets('keeps the picks and toasts a message when the import fails', (
     tester,
   ) async {
     final repo = _repo()..failImport = true;
@@ -309,9 +310,32 @@ void main() {
     await tester.tap(find.text('대표 게시물에 추가'));
     await tester.pumpAndSettle();
 
+    // 토스트로만 뜨고 추가 단추 위 본문에는 남지 않는다.
     expect(find.text('가져오지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(InstagramPickPage),
+        matching: find.text('가져오지 못했어요. 다시 시도해 주세요.'),
+      ),
+      findsNothing,
+    );
     expect(topPath(tester), AppRoutes.creatorFeaturedPostsPick);
     expect(find.text('1 / $_max개 고름'), findsOneWidget);
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('가져오지 못했어요. 다시 시도해 주세요.'), findsNothing);
+    await tester.tap(find.text('대표 게시물에 추가'));
+    await tester.pumpAndSettle();
+    expect(find.text('가져오지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+
+    // 다시 눌러 가져오면 지난 실패 문구가 토스트로 다시 뜨지 않는다.
+    repo.failImport = false;
+    await tester.tap(find.text('대표 게시물에 추가'));
+    await tester.pumpAndSettle();
+    expect(repo.imported, isNotEmpty);
+    expect(find.text('가져오지 못했어요. 다시 시도해 주세요.'), findsNothing);
   });
 
   testWidgets('closes with the close button without adding anything', (

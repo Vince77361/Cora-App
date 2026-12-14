@@ -13,6 +13,8 @@ import '../theme/cora_text_styles.dart';
 /// 대화상자(모달 라우트)에 가려지지만, 루트 오버레이의 맨 위는 시트·대화상자보다도 위라 어디서 불러도 보인다.
 /// 화면이 닫힌 뒤에도 남고, 연달아 불러도 앞의 것을 치우고 새로 띄워 두 번째 실패도 놓치지 않는다.
 void showCoraToast(BuildContext context, String text) {
+  // await 뒤에 부르는 곳이 많다. 그 사이 화면이 닫혔으면 context에서 오버레이를 찾을 수 없으니 조용히 그만둔다.
+  if (!context.mounted) return;
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
   if (overlay == null) return;
   final c = context.colors;
@@ -69,19 +71,29 @@ class _CoraToastView extends StatefulWidget {
 class _CoraToastViewState extends State<_CoraToastView>
     with SingleTickerProviderStateMixin {
   static const _duration = Duration(seconds: 3);
+  static const _fadeDuration = Duration(milliseconds: 150);
 
   late final AnimationController _fade = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 150),
+    duration: _fadeDuration,
   )..forward();
 
   // 이 위젯이 사라지면(시간이 다 됐거나 앱 화면 전체가 닫히면) 같이 취소된다.
   Timer? _timer;
 
+  bool _leaving = false;
+
   @override
   void initState() {
     super.initState();
-    _timer = Timer(_duration, widget.handle.dismiss);
+    _timer = Timer(_duration, _fadeOut);
+  }
+
+  // 원래 SnackBar처럼 사라질 때도 짧게 옅어지다가 빠진다. 옅어지는 시간은 프레임이 아니라 타이머로 세어서,
+  // 테스트에서 한 번에 시간을 건너뛰어도 한꺼번에 끝난다. 새 토스트가 와서 치워질 때는 바로 빠진다.
+  void _fadeOut() {
+    setState(() => _leaving = true);
+    _timer = Timer(_fadeDuration, widget.handle.dismiss);
   }
 
   @override
@@ -108,23 +120,31 @@ class _CoraToastViewState extends State<_CoraToastView>
       child: FadeTransition(
         opacity: _fade,
         alwaysIncludeSemantics: true,
-        child: Material(
-          color: widget.background,
-          elevation: 6,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(CoraRadius.pill),
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  widget.text,
-                  textAlign: TextAlign.center,
-                  style: CoraTextStyles.bodySmall.copyWith(
-                    color: widget.foreground,
+        child: AnimatedOpacity(
+          opacity: _leaving ? 0 : 1,
+          duration: _fadeDuration,
+          alwaysIncludeSemantics: true,
+          child: Material(
+            color: widget.background,
+            elevation: 6,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(CoraRadius.pill),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 14,
+                ),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    widget.text,
+                    textAlign: TextAlign.center,
+                    style: CoraTextStyles.bodySmall.copyWith(
+                      color: widget.foreground,
+                    ),
                   ),
                 ),
               ),

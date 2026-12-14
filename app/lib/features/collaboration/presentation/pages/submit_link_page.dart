@@ -10,6 +10,7 @@ import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_field_box.dart';
 import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_primary_button.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../viewmodels/submit_link_view_model.dart';
 
 /// 링크 제출(캔버스에 없다). 올린 콘텐츠의 주소를 붙여 넣고 `제출하기`를 누르면 서버가 형식과 내 계정의
@@ -54,6 +55,14 @@ class _SubmitLinkPageState extends ConsumerState<SubmitLinkPage> {
 
   @override
   Widget build(BuildContext context) {
+    // 거절·실패 문구는 토스트로 띄운다. 뷰모델이 제출을 시작할 때 error를 비우므로 같은 문구가 또 나도 매번 뜬다.
+    ref.listen(submitLinkViewModelProvider(widget.collaborationId), (
+      prev,
+      next,
+    ) {
+      final error = next.error;
+      if (error != null && error != prev?.error) showCoraToast(context, error);
+    });
     final c = context.colors;
     final state = ref.watch(
       submitLinkViewModelProvider(widget.collaborationId),
@@ -108,18 +117,6 @@ class _SubmitLinkPageState extends ConsumerState<SubmitLinkPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (state.error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          state.error!,
-                          textAlign: TextAlign.center,
-                          style: CoraTextStyles.meta.copyWith(color: c.text),
-                        ),
-                      ),
-                    ),
                   CoraPrimaryButton(
                     label: SubmitLinkPage.submit,
                     onPressed: canSubmit ? _submit : null,

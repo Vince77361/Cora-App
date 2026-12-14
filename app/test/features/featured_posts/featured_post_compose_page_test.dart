@@ -189,7 +189,7 @@ void main() {
     expect(sent.instagramMediaId, isNull);
   });
 
-  testWidgets('shows a message and keeps the caption when the upload fails', (
+  testWidgets('toasts a message and keeps the caption when the upload fails', (
     tester,
   ) async {
     final uploader = FakePhotoUploader()..fail = true;
@@ -204,9 +204,25 @@ void main() {
     await tester.tap(find.text('대표 게시물에 추가'));
     await tester.pumpAndSettle();
 
+    // 토스트로만 뜨고 추가 단추 위 본문에는 남지 않는다.
     expect(find.text('사진을 올리지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(FeaturedPostComposePage),
+        matching: find.text('사진을 올리지 못했어요. 다시 시도해 주세요.'),
+      ),
+      findsNothing,
+    );
     expect(topPath(tester), AppRoutes.creatorFeaturedPostsCompose);
     expect(_add(tester).onPressed, isNotNull);
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('사진을 올리지 못했어요. 다시 시도해 주세요.'), findsNothing);
+    await tester.tap(find.text('대표 게시물에 추가'));
+    await tester.pumpAndSettle();
+    expect(find.text('사진을 올리지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('tells a photo over 5MB is too large', (tester) async {
@@ -223,6 +239,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('사진이 너무 커요. 5MB 이하로 골라 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('replaces a post from the sheet with a gallery photo', (
@@ -438,7 +455,7 @@ void main() {
     });
 
     testWidgets(
-      'shows a retry message when the upload fails and keeps the caption',
+      'toasts a retry message when the upload fails and keeps the caption',
       (tester) async {
         final video = FakeFeaturedVideoUploader()
           ..error = const FeaturedVideoUploadException();
@@ -457,6 +474,7 @@ void main() {
         expect(find.text('올리지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
         expect(topPath(tester), AppRoutes.creatorFeaturedPostsCompose);
         expect(_add(tester).onPressed, isNotNull);
+        await tester.pump(const Duration(seconds: 4));
       },
     );
 

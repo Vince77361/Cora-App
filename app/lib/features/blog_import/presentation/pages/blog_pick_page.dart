@@ -15,6 +15,7 @@ import '../../../../core/ui/cora_network_photo.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../discovery/presentation/widgets/discovery_toast.dart';
 import '../../../featured_posts/presentation/featured_posts_text.dart';
 import '../../../featured_posts/presentation/widgets/featured_post_close_header.dart';
@@ -74,6 +75,13 @@ class _BlogPickPageState extends ConsumerState<BlogPickPage> {
   @override
   Widget build(BuildContext context) {
     final provider = blogPickViewModelProvider(widget.slots);
+    // 가져오기 실패 문구는 토스트로 띄운다. 뷰모델이 가져오기를 시작할 때 error를 비우므로 같은 문구가 또 나도 매번 뜬다.
+    ref.listen(provider, (prev, next) {
+      final error = next.value?.error;
+      if (error != null && error != prev?.value?.error) {
+        showCoraToast(context, error);
+      }
+    });
     final async = ref.watch(provider);
     void retry() => ref.invalidate(provider);
     return Scaffold(
@@ -248,18 +256,6 @@ class _Content extends StatelessWidget {
                       : () => onRights(!state.rightsConfirmed),
                 ),
                 const SizedBox(height: 8),
-                if (state.error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        state.error!,
-                        textAlign: TextAlign.center,
-                        style: CoraTextStyles.meta.copyWith(color: c.text),
-                      ),
-                    ),
-                  ),
                 CoraPrimaryButton(
                   label: state.busy
                       ? BlogImportText.importing

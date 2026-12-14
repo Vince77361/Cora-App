@@ -310,6 +310,40 @@ void main() {
     expect(result.failedCount, 1);
   });
 
+  testWidgets('toasts the import failure, every time', (tester) async {
+    final repo = _repo()
+      ..importFailure = const BlogImportFailure(
+        BlogImportFailureKind.rateLimited,
+        message: '잠시 뒤에 다시 불러와 주세요.',
+      );
+    await _open(tester, repo, slots: 2);
+
+    await _tapPhoto(tester, 0);
+    await tester.tap(find.text(_rights));
+    await tester.pump();
+    await tester.tap(find.text('대표 게시물에 추가'));
+    await tester.pumpAndSettle();
+
+    // 토스트로만 뜨고 추가 단추 위 본문에는 남지 않는다. 고른 것은 그대로라 다시 누를 수 있다.
+    expect(find.text('잠시 뒤에 다시 불러와 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BlogPickPage),
+        matching: find.text('잠시 뒤에 다시 불러와 주세요.'),
+      ),
+      findsNothing,
+    );
+    expect(_addButton(tester).onPressed, isNotNull);
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('잠시 뒤에 다시 불러와 주세요.'), findsNothing);
+    await tester.tap(find.text('대표 게시물에 추가'));
+    await tester.pumpAndSettle();
+    expect(find.text('잠시 뒤에 다시 불러와 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
   testWidgets('shows the importing text while photos are copied', (
     tester,
   ) async {

@@ -16,6 +16,7 @@ import '../../../../core/ui/cora_pill_button.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../collaboration/presentation/collaboration_text.dart';
 import '../../../collaboration/presentation/viewmodels/collaboration_list_view_model.dart';
 import '../../../offer_terms/presentation/offer_terms_text.dart';
@@ -72,8 +73,25 @@ class ReceivedOffersPage extends ConsumerWidget {
 
   static String newTab(int count) => '새 오퍼 $count';
 
+  /// 수락·거절·되돌리기가 막혔을 때 알릴 문구. 서버가 이유를 말해 줬으면 그대로 쓴다(예: 납품일이 너무 가까워 수락할 수
+  /// 없어요).
+  static String? noticeText(ReceivedOffersState state) =>
+      switch (state.notice) {
+        ReceivedOffersNotice.alreadyHandled =>
+          state.noticeMessage ?? alreadyHandled,
+        ReceivedOffersNotice.failed => actionFailed,
+        null => null,
+      };
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 답하지 못한 문구는 카드 위 본문에 남기지 않고 토스트로 띄운다. 뷰모델이 답을 보내기 시작할 때 notice를 비우므로
+    // 같은 문구가 또 나도 매번 뜬다.
+    ref.listen(receivedOffersViewModelProvider, (prev, next) {
+      final text = next.value == null ? null : noticeText(next.value!);
+      final before = prev?.value == null ? null : noticeText(prev!.value!);
+      if (text != null && text != before) showCoraToast(context, text);
+    });
     final async = ref.watch(receivedOffersViewModelProvider);
     final vm = ref.read(receivedOffersViewModelProvider.notifier);
     return Scaffold(
@@ -345,15 +363,7 @@ class _NewTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final current = state.current;
-    final notice = switch (state.notice) {
-      // 서버가 이유를 말해 줬으면 그대로 보인다(예: 납품일이 너무 가까워 수락할 수 없어요).
-      ReceivedOffersNotice.alreadyHandled =>
-        state.noticeMessage ?? ReceivedOffersPage.alreadyHandled,
-      ReceivedOffersNotice.failed => ReceivedOffersPage.actionFailed,
-      null => null,
-    };
     final Widget body;
     // F8 빈 상태 카드는 자기 좌우 여백(16)을 가져서 카드 쪽 12 여백을 겹치지 않는다.
     var bare = false;
@@ -419,21 +429,7 @@ class _NewTab extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(bare ? 0 : 12, 0, bare ? 0 : 12, 100),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (notice != null)
-            Padding(
-              padding: EdgeInsets.fromLTRB(bare ? 12 : 0, 0, bare ? 12 : 0, 8),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  notice,
-                  textAlign: TextAlign.center,
-                  style: CoraTextStyles.meta.copyWith(color: c.text),
-                ),
-              ),
-            ),
-          Expanded(child: body),
-        ],
+        children: [Expanded(child: body)],
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/collaboration/domain/collaboration_repository.dart';
+import 'package:cora/features/collaboration/presentation/pages/store_collaboration_page.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/server_config/domain/server_config.dart';
 import 'package:cora/features/server_config/domain/server_config_repository.dart';
@@ -200,7 +201,7 @@ void main() {
     expect(links.opened, [Uri.parse(_url)]);
   });
 
-  testWidgets('says so when the content link cannot be opened', (tester) async {
+  testWidgets('toasts when the content link cannot be opened', (tester) async {
     final links = FakeLinkLauncher()..opens = false;
     await pumpStoreCollaboration(
       tester,
@@ -212,6 +213,21 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('링크를 열지 못했어요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(StoreCollaborationPage),
+        matching: find.text('링크를 열지 못했어요.'),
+      ),
+      findsNothing,
+    );
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('링크를 열지 못했어요.'), findsNothing);
+    await tester.tap(find.text('올라온 콘텐츠 보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('링크를 열지 못했어요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('does not open a link that is not http', (tester) async {
@@ -230,6 +246,7 @@ void main() {
 
     expect(links.opened, isEmpty);
     expect(find.text('링크를 열지 못했어요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets(
@@ -291,7 +308,7 @@ void main() {
     expect(find.bySemanticsLabel('더보기'), findsNothing);
   });
 
-  testWidgets('shows the server message when the request is refused', (
+  testWidgets('toasts the server message when the request is refused', (
     tester,
   ) async {
     final repo = _repo(_owned(canRequestCancel: true))
@@ -308,9 +325,29 @@ void main() {
     await tester.tap(find.text('요청하기'));
     await tester.pumpAndSettle();
 
+    // 토스트로만 뜨고 아래 단추 위 본문에는 남지 않는다.
     expect(find.text('지금은 취소를 요청할 수 없는 협업이에요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(StoreCollaborationPage),
+        matching: find.text('지금은 취소를 요청할 수 없는 협업이에요.'),
+      ),
+      findsNothing,
+    );
     expect(find.text('취소 요청을 보냈어요. 3일 안에 답이 없으면 요청이 사라져요.'), findsNothing);
     expect(topPath(tester), AppRoutes.storeCollaboration(_id));
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('지금은 취소를 요청할 수 없는 협업이에요.'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('더보기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('협업 취소 요청'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('요청하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('지금은 취소를 요청할 수 없는 협업이에요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('shows the final payout and refund when settled', (tester) async {
@@ -660,8 +697,16 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('이미 처리된 납품이에요.'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(StoreCollaborationPage),
+            matching: find.text('이미 처리된 납품이에요.'),
+          ),
+          findsNothing,
+        );
         expect(find.text('올라온 콘텐츠를 확인해 주세요'), findsNothing);
         expect(find.text('납품을 확인했어요'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 4));
       },
     );
 

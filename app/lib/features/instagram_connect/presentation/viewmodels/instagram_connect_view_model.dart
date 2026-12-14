@@ -177,7 +177,10 @@ class InstagramConnectViewModel extends AsyncNotifier<InstagramConnectState> {
       final connection = await connect();
       if (!ref.mounted) return true;
       ref.read(instagramPersonalAccountProvider.notifier).clear();
-      state = AsyncData(before.copyWith(connection: connection, busy: false));
+      // before는 시작하기 전 상태라 지난 실패 문구가 남아 있을 수 있다. 성공했는데 그 문구가 다시 뜨지 않게 비운다.
+      state = AsyncData(
+        before.copyWith(connection: connection, busy: false, clearError: true),
+      );
       return true;
     } catch (error) {
       return _fail(before, error);

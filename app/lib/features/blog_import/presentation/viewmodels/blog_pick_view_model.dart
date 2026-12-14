@@ -146,7 +146,8 @@ class BlogPickViewModel extends AsyncNotifier<BlogPickState> {
         );
         return null;
       }
-      state = AsyncData(s.copyWith(busy: false));
+      // s는 시작하기 전 상태라 지난 실패 문구가 남아 있을 수 있다. 성공했는데 그 문구가 다시 뜨지 않게 비운다.
+      state = AsyncData(s.copyWith(busy: false, clearError: true));
       return result;
     } catch (error) {
       if (!ref.mounted) return null;

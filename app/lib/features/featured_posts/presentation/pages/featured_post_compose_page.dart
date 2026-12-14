@@ -12,6 +12,7 @@ import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_primary_button.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../domain/featured_post.dart';
 import '../featured_posts_text.dart';
 import '../viewmodels/featured_post_compose_view_model.dart';
@@ -76,15 +77,26 @@ class _FeaturedPostComposePageState
 
   @override
   Widget build(BuildContext context) {
+    // 올리기 실패 문구는 토스트로 띄운다. 뷰모델이 올리기를 시작할 때 error를 비우므로 같은 문구가 또 나도 매번 뜬다.
+    ref.listen(featuredPostComposeViewModelProvider(widget.media), (
+      prev,
+      next,
+    ) {
+      final error = next.value?.error;
+      if (error != null && error != prev?.value?.error) {
+        showCoraToast(context, error);
+      }
+    });
     final c = context.colors;
     final async = ref.watch(featuredPostComposeViewModelProvider(widget.media));
     final state = async.value;
     final busy = state?.uploading ?? false;
     final bottom = math.max(32.0, MediaQuery.viewPaddingOf(context).bottom);
-    // 준비 실패는 오류 상태로 남고, 올리기 실패는 상태 안의 안내로 남는다.
+    // 영상 준비 실패(너무 길다·너무 크다)는 동작 결과가 아니라 이 화면이 계속 못 쓰는 이유라서 단추 위에 남긴다.
+    // 올리기 실패는 상태 안의 안내로 남고 위에서 토스트로 띄운다.
     final error = async.hasError
         ? FeaturedPostComposeViewModel.prepareMessage(async.error!)
-        : state?.error;
+        : null;
     final status = switch (state) {
       null when async.isLoading && widget.media.kind == MediaKind.video =>
         FeaturedPostsText.preparingVideo,

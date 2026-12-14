@@ -78,6 +78,36 @@ void main() {
     expect(topPath(tester), AppRoutes.creatorProfileSetup);
   });
 
+  testWidgets('toasts when the blog check cannot be reached, every time', (
+    tester,
+  ) async {
+    final blog = FakeBlogImportRepository()
+      ..startFailure = const BlogImportFailure(BlogImportFailureKind.server);
+    await _open(tester, blog: blog);
+
+    await tester.tap(find.text('블로그에서 고르기'));
+    await tester.pumpAndSettle();
+
+    // 토스트로만 뜨고 단추 위 본문에는 남지 않는다.
+    expect(find.text('가져오지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(FeaturedPostsPage),
+        matching: find.text('가져오지 못했어요. 다시 시도해 주세요.'),
+      ),
+      findsNothing,
+    );
+    expect(topPath(tester), AppRoutes.creatorFeaturedPosts);
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('가져오지 못했어요. 다시 시도해 주세요.'), findsNothing);
+    await tester.tap(find.text('블로그에서 고르기'));
+    await tester.pumpAndSettle();
+    expect(find.text('가져오지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
   testWidgets('opens verification for an unverified blog', (tester) async {
     final blog = FakeBlogImportRepository();
     await _open(tester, blog: blog);
@@ -197,7 +227,16 @@ void main() {
     expect(topPath(tester), AppRoutes.creatorFeaturedPosts);
     expect(find.text('2 / 3'), findsOneWidget);
     expect(find.text('블로그'), findsOneWidget);
+    // 가져오지 못한 사진 수는 토스트로만 알린다.
     expect(find.text('사진 1장은 가져오지 못했어요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(FeaturedPostsPage),
+        matching: find.text('사진 1장은 가져오지 못했어요.'),
+      ),
+      findsNothing,
+    );
+    await tester.pump(const Duration(seconds: 4));
 
     await tester.tap(find.text('저장하기'));
     await tester.pumpAndSettle();

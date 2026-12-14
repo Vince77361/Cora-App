@@ -15,6 +15,7 @@ import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_pill_button.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../domain/blog_import_repository.dart';
 import '../blog_import_text.dart';
 import '../viewmodels/blog_verify_view_model.dart';
@@ -102,6 +103,12 @@ class _BlogVerifyPageState extends ConsumerState<BlogVerifyPage> {
       if (next.value?.verified == true && previous?.value?.verified != true) {
         _moveToPickSoon();
       }
+      // 확인하기 실패(서버 문구·네이버 연결 문구)는 토스트로 띄운다. 뷰모델이 확인을 시작할 때 error를 비우므로 같은
+      // 문구가 또 나도 매번 뜬다. `코드를 찾지 못했어요`(notFound)는 실패가 아니라 확인 결과라 아래 줄에 둔다.
+      final error = next.value?.error;
+      if (error != null && error != previous?.value?.error) {
+        showCoraToast(context, error);
+      }
     });
     final async = ref.watch(blogVerifyViewModelProvider);
     final value = async.value;
@@ -151,7 +158,7 @@ class _BlogVerifyPageState extends ConsumerState<BlogVerifyPage> {
                       ? BlogImportText.verified
                       : value.notFound
                       ? BlogImportText.notFound
-                      : value.error,
+                      : null,
                   onCheck: value.checking || value.verified
                       ? null
                       : ref.read(blogVerifyViewModelProvider.notifier).check,

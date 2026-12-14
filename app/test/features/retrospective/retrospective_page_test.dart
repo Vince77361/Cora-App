@@ -5,6 +5,7 @@ import 'package:cora/features/keep/domain/keep_entry.dart';
 import 'package:cora/features/retrospective/domain/retro_chip.dart';
 import 'package:cora/features/retrospective/domain/retrospective.dart';
 import 'package:cora/features/retrospective/domain/retrospective_repository.dart';
+import 'package:cora/features/retrospective/presentation/pages/retrospective_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -295,7 +296,7 @@ void main() {
     expect(find.text('25만 원'), findsOneWidget);
   });
 
-  testWidgets('shows the server message and stays when saving fails', (
+  testWidgets('toasts the server message and stays when saving fails', (
     tester,
   ) async {
     final repo = FakeRetrospectiveRepository()
@@ -307,8 +308,24 @@ void main() {
 
     await _tap(tester, _justOnce);
 
+    // 토스트로만 뜨고 아래 단추 위 본문에는 남지 않는다.
     expect(find.text('정산이 끝난 뒤에 회고를 남길 수 있어요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(RetrospectivePage),
+        matching: find.text('정산이 끝난 뒤에 회고를 남길 수 있어요.'),
+      ),
+      findsNothing,
+    );
     expect(env.path, startsWith('/collaborations/'));
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('정산이 끝난 뒤에 회고를 남길 수 있어요.'), findsNothing);
+    await _tap(tester, _justOnce);
+    expect(find.text('정산이 끝난 뒤에 회고를 남길 수 있어요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+
     // 다시 누를 수 있다.
     repo.failSave = null;
     await _tap(tester, _justOnce);

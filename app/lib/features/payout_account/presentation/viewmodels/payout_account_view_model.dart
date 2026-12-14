@@ -93,7 +93,13 @@ class PayoutAccountViewModel extends AsyncNotifier<PayoutAccountState> {
       ref.invalidate(collaborationViewModelProvider);
       ref.invalidate(collaborationListViewModelProvider);
       state = AsyncData(
-        current.copyWith(account: saved, editing: false, busy: false),
+        current.copyWith(
+          account: saved,
+          editing: false,
+          busy: false,
+          // current는 시작하기 전 상태라 지난 실패 문구가 남아 있다. 성공했는데 그 문구가 다시 뜨지 않게 비운다.
+          clearError: true,
+        ),
       );
       return true;
     } catch (error) {

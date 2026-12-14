@@ -2,6 +2,7 @@ import 'package:cora/core/navigation/app_routes.dart';
 import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/features/payout_account/domain/payout_account.dart';
 import 'package:cora/features/payout_account/domain/payout_account_repository.dart';
+import 'package:cora/features/payout_account/presentation/pages/payout_account_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -105,7 +106,7 @@ void main() {
     }
   });
 
-  testWidgets('shows an error and stays usable when the server fails', (
+  testWidgets('toasts an error and stays usable when the server fails', (
     tester,
   ) async {
     // 키가 없는 개발 서버: 500이라 서버 문구 없이 실패한다.
@@ -117,19 +118,37 @@ void main() {
     await tester.tap(find.text('등록하기'));
     await tester.pumpAndSettle();
 
+    // 토스트로만 뜨고 등록 단추 위 본문에는 남지 않는다.
     expect(find.text('계좌를 등록하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(PayoutAccountPage),
+        matching: find.text('계좌를 등록하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
+      ),
+      findsNothing,
+    );
     expect(find.text('등록하기'), findsOneWidget);
     expect(topPath(tester), AppRoutes.creatorPayoutAccount);
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('계좌를 등록하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsNothing);
+    await tester.tap(find.text('등록하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('계좌를 등록하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('계좌를 등록하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsNothing);
 
     // 입력은 그대로 남아 있고 다시 누를 수 있다.
     repo.failSave = null;
     await tester.tap(find.text('등록하기'));
     await tester.pumpAndSettle();
     expect(find.text('국민은행 ****12'), findsOneWidget);
+    // 성공했는데 지난 실패 문구가 다시 토스트로 뜨지 않는다.
     expect(find.text('계좌를 등록하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsNothing);
   });
 
-  testWidgets('shows the server message for a rejected account', (
+  testWidgets('toasts the server message for a rejected account', (
     tester,
   ) async {
     final repo = FakePayoutAccountRepository()
@@ -141,6 +160,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('지원하지 않는 은행이에요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('shows an error with retry when loading fails', (tester) async {

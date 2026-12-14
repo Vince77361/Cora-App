@@ -11,6 +11,7 @@ import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_secondary_button.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../account_deletion_text.dart';
 import '../viewmodels/account_deletion_view_model.dart';
 
@@ -23,8 +24,6 @@ class AccountDeletionPage extends ConsumerWidget {
   static const confirmKey = ValueKey<String>('accountDeletion.confirm');
   @visibleForTesting
   static const cancelKey = ValueKey<String>('accountDeletion.cancel');
-  @visibleForTesting
-  static const errorKey = ValueKey<String>('accountDeletion.error');
 
   void _leave(BuildContext context) {
     if (context.canPop()) {
@@ -36,6 +35,13 @@ class AccountDeletionPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 거절(서버 문구)·실패 문구는 토스트로 띄운다. 뷰모델이 요청을 시작할 때 error를 비우므로 같은 문구가 또 나도 매번 뜬다.
+    ref.listen(accountDeletionViewModelProvider, (prev, next) {
+      final error = next.value?.error;
+      if (error != null && error != prev?.value?.error) {
+        showCoraToast(context, error);
+      }
+    });
     final c = context.colors;
     final state =
         ref.watch(accountDeletionViewModelProvider).value ??
@@ -84,16 +90,6 @@ class AccountDeletionPage extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 12,
                 children: [
-                  if (state.error != null)
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        state.error!,
-                        key: errorKey,
-                        textAlign: TextAlign.center,
-                        style: CoraTextStyles.meta.copyWith(color: c.text),
-                      ),
-                    ),
                   CoraPrimaryButton(
                     key: confirmKey,
                     label: AccountDeletionText.confirm,

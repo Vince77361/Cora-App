@@ -137,7 +137,8 @@ class InstagramPickViewModel extends AsyncNotifier<InstagramPickState> {
     try {
       final drafts = await _repo.importInstagram(s.picked);
       if (!ref.mounted) return drafts;
-      state = AsyncData(s.copyWith(busy: false));
+      // s는 시작하기 전 상태라 지난 실패 문구가 남아 있을 수 있다. 성공했는데 그 문구가 다시 뜨지 않게 비운다.
+      state = AsyncData(s.copyWith(busy: false, clearError: true));
       // 서버가 준 차례와 상관없이 고른 차례대로 놓는다.
       final byId = {for (final d in drafts) d.instagramMediaId: d};
       return [

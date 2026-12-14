@@ -113,6 +113,13 @@ class _RetrospectivePageState extends ConsumerState<RetrospectivePage> {
   @override
   Widget build(BuildContext context) {
     final provider = retrospectiveViewModelProvider(widget.collaborationId);
+    // 저장 실패 문구는 토스트로 띄운다. 뷰모델이 저장을 시작할 때 notice를 비우므로 같은 문구가 또 나도 매번 뜬다.
+    ref.listen(provider, (prev, next) {
+      final notice = next.value?.notice;
+      if (notice != null && notice != prev?.value?.notice) {
+        showCoraToast(context, notice);
+      }
+    });
     final async = ref.watch(provider);
     final state = async.value;
     return Scaffold(
@@ -353,7 +360,6 @@ class _Content extends StatelessWidget {
         ),
         _BottomBar(
           question: wantAgainQuestion(state.counterpart),
-          notice: state.notice,
           busy: state.busy,
           onJustThisOnce: onJustThisOnce,
           onNewProposal: onNewProposal,
@@ -587,14 +593,12 @@ class _ValueCard extends StatelessWidget {
 class _BottomBar extends StatelessWidget {
   const _BottomBar({
     required this.question,
-    required this.notice,
     required this.busy,
     required this.onJustThisOnce,
     required this.onNewProposal,
   });
 
   final String question;
-  final String? notice;
   final bool busy;
   final VoidCallback onJustThisOnce;
   final VoidCallback onNewProposal;
@@ -608,18 +612,6 @@ class _BottomBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (notice != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  notice!,
-                  textAlign: TextAlign.center,
-                  style: canvasText(12, FontWeight.w500, c.text),
-                ),
-              ),
-            ),
           Text(
             question,
             textAlign: TextAlign.center,

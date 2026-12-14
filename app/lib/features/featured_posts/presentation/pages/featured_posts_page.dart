@@ -12,6 +12,7 @@ import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../blog_import/domain/blog_photo_import.dart';
 import '../../../instagram_connect/presentation/viewmodels/instagram_connect_view_model.dart';
 import '../../domain/featured_post.dart';
@@ -177,6 +178,13 @@ class _FeaturedPostsPageState extends ConsumerState<FeaturedPostsPage> {
 
   @override
   Widget build(BuildContext context) {
+    // 저장·가져오기 실패 문구는 토스트로 띄운다. 뷰모델이 시도를 시작할 때 error를 비우므로 같은 문구가 또 나도 매번 뜬다.
+    // 한도를 넘는 줄 안내(hiddenPostHint)는 실패가 아니라 저장하기 전에 할 일이라 단추 위에 그대로 둔다.
+    ref.listen(featuredPostsViewModelProvider, (prev, next) {
+      final error = next.value?.error;
+      if (error == null || error == FeaturedPostsText.hiddenPostHint) return;
+      if (error != prev?.value?.error) showCoraToast(context, error);
+    });
     final async = ref.watch(featuredPostsViewModelProvider);
     final value = async.value;
     final personalRejected = ref.watch(instagramPersonalAccountProvider);
@@ -447,7 +455,7 @@ class _Body extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 8,
             children: [
-              if (state.error != null)
+              if (state.error == FeaturedPostsText.hiddenPostHint)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Semantics(

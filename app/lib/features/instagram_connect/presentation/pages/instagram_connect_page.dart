@@ -13,6 +13,7 @@ import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../viewmodels/instagram_connect_view_model.dart';
 
 /// 인스타그램 연동(캔버스에 없다; 캔버스의 `NInstagram`은 5번 계획의 가져오기 화면이다). 연동해야
@@ -30,6 +31,14 @@ class InstagramConnectPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 연동 실패(거절·서버 문구)는 토스트로 띄운다. 뷰모델이 연동을 시작할 때 error를 비우므로 같은 문구가 또 나도 매번 뜬다.
+    // 개발용 가짜 연결 화면이 이 화면 위에 열려 있을 때는 그 화면이 자기 줄에 문구를 보이니 토스트를 겹치지 않는다.
+    ref.listen(instagramConnectViewModelProvider, (prev, next) {
+      final error = next.value?.error;
+      if (error == null || error == prev?.value?.error) return;
+      if (ModalRoute.of(context)?.isCurrent == false) return;
+      showCoraToast(context, error);
+    });
     final c = context.colors;
     final async = ref.watch(instagramConnectViewModelProvider);
     final value = async.value;
@@ -124,18 +133,6 @@ class InstagramConnectPage extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (value.error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            value.error!,
-                            textAlign: TextAlign.center,
-                            style: CoraTextStyles.meta.copyWith(color: c.text),
-                          ),
-                        ),
-                      ),
                     CoraPrimaryButton(
                       label: InstagramConnectPage.connect,
                       onPressed: value.busy ? null : connect,

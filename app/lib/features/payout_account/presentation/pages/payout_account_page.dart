@@ -14,6 +14,7 @@ import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../domain/payout_account.dart';
 import '../viewmodels/payout_account_view_model.dart';
 
@@ -101,7 +102,13 @@ class _PayoutAccountPageState extends ConsumerState<PayoutAccountPage> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    // 등록 실패 문구는 토스트로 띄운다. 뷰모델이 등록을 시작할 때 error를 비우므로 같은 문구가 또 나도 매번 뜬다.
+    ref.listen(payoutAccountViewModelProvider, (prev, next) {
+      final error = next.value?.error;
+      if (error != null && error != prev?.value?.error) {
+        showCoraToast(context, error);
+      }
+    });
     final async = ref.watch(payoutAccountViewModelProvider);
     final value = async.value;
     final bottom = math.max(32.0, MediaQuery.viewPaddingOf(context).bottom);
@@ -150,18 +157,6 @@ class _PayoutAccountPageState extends ConsumerState<PayoutAccountPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (value.error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            value.error!,
-                            textAlign: TextAlign.center,
-                            style: CoraTextStyles.meta.copyWith(color: c.text),
-                          ),
-                        ),
-                      ),
                     CoraPrimaryButton(
                       label: PayoutAccountPage.register,
                       onPressed: _complete && !value.busy ? _save : null,
