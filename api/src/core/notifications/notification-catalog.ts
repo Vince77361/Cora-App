@@ -64,6 +64,11 @@ export interface CatalogEntry {
   pushTitle?(actorName: string | null): string;
 }
 
+// 집계 알림이 말하는 "무엇을 센 건지". 블로그 협업은 클릭을 세므로 params.unit이 'CLICK'이면 "클릭 수", 아니면 "조회수"다.
+function countedText(params: NotificationParams): string {
+  return params.unit === 'CLICK' ? '클릭 수' : '조회수';
+}
+
 // 오퍼 문구의 {형식}. 앱의 offer_terms_text.dart formatLabel과 같은 이름이다.
 const FORMAT_LABEL: Record<string, string> = {
   SHORTS: '쇼츠',
@@ -252,9 +257,10 @@ export const NOTIFICATION_CATALOG: Record<NotificationKind, CatalogEntry> = {
     needsActor: false,
     render: ({ params }) => {
       if (Number(params.fixedOnly ?? 0) === 1) return '정산이 끝났어요.';
+      const counted = countedText(params);
       return Number(params.amount ?? 0) > 0
-        ? `조회수 집계가 끝났어요. ${josa(won(params.amount), '을/를')} 돌려드려요.`
-        : '조회수 집계가 끝났어요.';
+        ? `${counted} 집계가 끝났어요. ${josa(won(params.amount), '을/를')} 돌려드려요.`
+        : `${counted} 집계가 끝났어요.`;
     },
   },
   // 조회수 집계가 끝나 계산이 만들어졌다: 맡기는 쪽이 자료를 확인한다. 정산 / 끌 수 없음 / WON. 가는 곳은 조회 자료 확인(F4).
@@ -264,7 +270,8 @@ export const NOTIFICATION_CATALOG: Record<NotificationKind, CatalogEntry> = {
     glyph: 'WON',
     requiredParams: {},
     needsActor: false,
-    render: () => '조회수 집계가 끝났어요. 자료를 확인해 주세요.',
+    render: ({ params }) =>
+      `${countedText(params)} 집계가 끝났어요. 자료를 확인해 주세요.`,
   },
   // 같은 때 크리에이터가 받는다(확인되면 정산이 이어진다).
   VIEW_REPORT_READY: {
@@ -273,7 +280,8 @@ export const NOTIFICATION_CATALOG: Record<NotificationKind, CatalogEntry> = {
     glyph: 'WON',
     requiredParams: {},
     needsActor: false,
-    render: () => '조회수 집계가 끝났어요. 계산을 확인해 보세요.',
+    render: ({ params }) =>
+      `${countedText(params)} 집계가 끝났어요. 계산을 확인해 보세요.`,
   },
   // 조회수를 연속 3일 읽지 못했다: 크리에이터가 인사이트 캡처를 올린다. 정산 / 끌 수 없음 / WON. 가는 곳은 조회 자료 확인(F4).
   VIEW_EVIDENCE_REQUESTED: {

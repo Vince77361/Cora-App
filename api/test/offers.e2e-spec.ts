@@ -313,6 +313,7 @@ describe('offers', () => {
         viewRatePerThousand: null,
         perViewCap: null,
         usageRights: 'STORE_REPOST_3M',
+        countUnit: 'VIEW',
         maxCashBurden: 0,
         settlementMethod: 'NONE',
       });
@@ -524,20 +525,25 @@ describe('offers', () => {
         viewRatePerThousand: 2000,
         perViewCap: 60000,
         usageRights: 'STORE_REPOST_3M',
+        countUnit: 'VIEW',
         maxCashBurden: 60000,
         settlementMethod: 'PER_VIEW',
       });
     });
 
-    it('rejects a blog offer with a per-view reward', async () => {
+    it('accepts a blog offer with a click reward and names the unit CLICK', async () => {
       const creatorId = await seedCreator();
       const res = await send({
         creatorId,
         format: 'BLOG',
         reward: { perView: {} },
-      }).expect(400);
-      expect(codeOf(res)).toBe('VALIDATION_FAILED');
-      expect(await prisma.offer.count()).toBe(0);
+      }).expect(201);
+      expect((res.body as { terms: unknown }).terms).toMatchObject({
+        format: 'BLOG',
+        countUnit: 'CLICK',
+        viewRatePerThousand: 200,
+        perViewCap: 60000,
+      });
     });
 
     it('rejects a malformed body', async () => {

@@ -10,6 +10,7 @@ import { OffersModule } from '../offers/offers.module';
 import { PaymentsModule } from '../../money/payments/payments.module';
 import { PayoutAccountsModule } from '../../money/payout-accounts/payout-accounts.module';
 import { SettlementsModule } from '../../money/settlements/settlements.module';
+import { TrackingLinksModule } from '../tracking-links';
 import { StoresModule } from '../../accounts/stores/stores.module';
 import { DeliveryController } from './delivery.controller';
 import { CancelRequestsRepository } from './cancel-requests.repository';
@@ -39,6 +40,7 @@ import { ViewReportController } from './view-report.controller';
     StoresModule,
     CreatorsModule,
     IntegrationsModule,
+    TrackingLinksModule,
   ],
   controllers: [
     CollaborationsController,

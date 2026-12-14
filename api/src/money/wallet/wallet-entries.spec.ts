@@ -76,3 +76,54 @@ describe('buildWalletEntries for a former brand contract', () => {
     ).toEqual([]);
   });
 });
+
+describe('buildWalletEntries counting unit', () => {
+  const offer = (format: string, id: string): Collaboration =>
+    brand({
+      id,
+      kind: 'STORE_OFFER',
+      stage: 'SETTLED',
+      terms: {
+        format,
+        pieces: 1,
+        voucherName: null,
+        voucherValue: null,
+        voucherPeople: null,
+        fixedCash: 0,
+        viewRatePerThousand: 200,
+        perViewCap: 60000,
+        usageRights: 'NONE',
+      },
+    });
+  const payout = (collaborationId: string) =>
+    ({
+      id: `p-${collaborationId}`,
+      collaborationId,
+      amount: 1400,
+      status: 'PENDING',
+      createdAt: T0,
+      updatedAt: T0,
+    }) as Payout;
+
+  it('marks the payout line of a blog as CLICK and the others as VIEW', () => {
+    const settled = () =>
+      ({ status: 'CONFIRMED', finalViews: 7, settledAt: T0 }) as Settlement;
+    const entries = buildWalletEntries({
+      ...input([offer('BLOG', 'blog'), offer('SHORTS', 'shorts')]),
+      payouts: [payout('blog'), payout('shorts')],
+      settlements: new Map([
+        ['blog', settled()],
+        ['shorts', settled()],
+      ]),
+    });
+
+    expect(
+      entries.map((e) => [e.collaborationId, e.format, e.countUnit, e.views]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['blog', 'BLOG', 'CLICK', 7],
+        ['shorts', 'SHORTS', 'VIEW', 7],
+      ]),
+    );
+  });
+});

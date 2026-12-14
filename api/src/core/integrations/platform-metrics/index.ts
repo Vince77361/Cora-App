@@ -20,9 +20,17 @@ export { SnsCallbackPort } from './sns-callback.port';
 export type { SnsCallbackKind, SnsCallbackRequest } from './sns-callback.port';
 export { SnsConnectPort } from './sns-connect.port';
 export type { SnsTokenSet } from './sns-connect.port';
-export { primaryViewsOf, VIEW_DEFINITIONS } from './view-definitions';
+export {
+  primaryClicksOf,
+  primaryViewsOf,
+  VIEW_DEFINITIONS,
+} from './view-definitions';
 export type { ViewDefinition } from './view-definitions';
-export { ANOMALY_POLICY, detectViewAnomalies } from './anomaly';
+export {
+  ANOMALY_POLICY,
+  CLICK_ANOMALY_POLICY,
+  detectViewAnomalies,
+} from './anomaly';
 export type { AnomalyFlag } from './anomaly';
 export { VIA_LEGACY_VIEW_COUNT, viaSnsMetrics } from './via-sns-metrics';
 export {

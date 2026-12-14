@@ -380,6 +380,7 @@ describe('collaborations', () => {
         viewRatePerThousand: 10000,
         perViewCap: 100000,
         usageRights: 'STORE_REPOST_3M',
+        countUnit: 'VIEW',
         maxCashBurden: 100000,
         settlementMethod: 'PER_VIEW',
         deliveryDueDate: null,

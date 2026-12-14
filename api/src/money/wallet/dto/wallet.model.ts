@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { CollaborationStage, ContentFormat } from '@prisma/client';
+import { COUNT_UNITS } from '../../../core/common/count-unit';
 
 export const WALLET_ENTRY_KINDS = [
   'PAYOUT_SCHEDULED',
@@ -52,6 +53,14 @@ export class WalletEntryModel {
   format!: ContentFormat;
 
   @ApiProperty({
+    enum: COUNT_UNITS,
+    enumName: 'CountUnit',
+    description:
+      '수당을 센 단위. VIEW: 조회수, CLICK: 블로그 추적 링크 클릭. views가 이 단위의 횟수다.',
+  })
+  countUnit!: (typeof COUNT_UNITS)[number];
+
+  @ApiProperty({
     type: 'integer',
     description: '콘텐츠 편 수. 오퍼는 지금 한 편이다.',
   })
@@ -75,7 +84,8 @@ export class WalletEntryModel {
   @ApiProperty({
     type: 'integer',
     nullable: true,
-    description: '정산에 쓴 최종 조회수. 지급 줄에서만 값이 있다.',
+    description:
+      '정산에 쓴 최종 횟수(countUnit이 CLICK이면 클릭 수). 지급 줄에서만 값이 있다.',
   })
   views!: number | null;
 

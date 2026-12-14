@@ -12,6 +12,7 @@ import {
 } from '../../collab/collaborations/collaborations.repository';
 import { VIEW_REPORT_POLICY } from '../../core/common/collaboration-policy';
 import { Clock } from '../../core/common/clock';
+import { CountUnit } from '../../core/common/count-unit';
 import { CollaborationEndingsService } from '../../collab/keep/collaboration-endings.service';
 import { AppError } from '../../core/common/errors/app-error';
 import { OperatorAlertPort } from '../../core/integrations/operator-alert/operator-alert.port';
@@ -22,6 +23,7 @@ import {
 import { JobRunContext, JobScheduler } from '../../core/jobs/job-scheduler';
 import { postingsForSettlement } from '../ledger/ledger-postings';
 import { LedgerService } from '../ledger/ledger.service';
+import { NotificationParams } from '../../core/notifications/notification-catalog';
 import { NotificationsService } from '../../core/notifications/notifications.service';
 import { hasViewPay } from '../../accounts/stores/reward-terms';
 import { UploadsService } from '../../core/uploads/uploads.service';
@@ -66,6 +68,8 @@ export type ViewReportSource =
 // 조회 자료 확인 화면(F4)이 읽는 값. 컨트롤러의 응답 모델(ViewReportModel)과 같은 모양이다.
 export interface ViewReportView {
   kind: CollaborationKind;
+  // 세는 단위. 블로그는 CLICK(단가는 1클릭당 원), 나머지는 VIEW(1,000회당 원).
+  countUnit: CountUnit;
   status: ViewReportStatus;
   views: number | null;
   postUrl: string;
@@ -225,10 +229,14 @@ export class ViewReportService {
     }
     const target = { kind: 'VIEW_REPORT', id: collaborationId } as const;
     const dedupeKey = viewReportDedupeKey(collaborationId);
+    // 블로그 협업은 클릭을 센 것이라 문구가 "클릭 수 집계"로 나가게 단위를 싣는다(조회수는 키를 빼 지금과 같다).
+    const { unit } = await rewardOf(collaboration, this.repository);
+    const params: NotificationParams = unit === 'CLICK' ? { unit } : {};
     await this.notifications.notify({
       userId: collaboration.commissionerId,
       role: 'STORE',
       kind: 'VIEW_REPORT_REQUESTED',
+      params,
       target,
       dedupeKey,
     });
@@ -236,6 +244,7 @@ export class ViewReportService {
       userId: collaboration.creatorId,
       role: 'CREATOR',
       kind: 'VIEW_REPORT_READY',
+      params,
       target,
       dedupeKey,
     });
@@ -391,6 +400,7 @@ export class ViewReportService {
       (await this.isEvidenceOpen(collaboration, settlement));
     return {
       kind: collaboration.kind,
+      countUnit: reward.unit,
       status: settlement ? settlement.status : 'COUNTING',
       views,
       postUrl: collaboration.submittedUrl,

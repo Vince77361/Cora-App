@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { OfferStatus, Prisma } from '@prisma/client';
 import { FeaturedPostsService } from '../../accounts/creators/featured-posts.service';
 import { PROPOSAL_POLICY } from '../../core/common/collaboration-policy';
+import { countUnitOfTerms } from '../../core/common/count-unit';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { committedSum } from './bid-rules';
 
@@ -268,6 +269,7 @@ export class BidsRepository {
   }
 
   // 크리에이터마다 정산이 끝난(SETTLED) 협업의 최종 조회수(어느 광고주든). 최종 조회수가 없는 정산은 뺀다(설계 B9).
+  // 블로그 정산은 뺀다: 그 값은 조회수가 아니라 클릭 수라 "예상 조회수"의 평균에 섞이면 크게 어긋난다.
   async settledViews(creatorIds: string[]): Promise<Map<string, number[]>> {
     const result = new Map<string, number[]>();
     if (creatorIds.length === 0) return result;
@@ -283,11 +285,12 @@ export class BidsRepository {
       },
       select: {
         finalViews: true,
-        collaboration: { select: { creatorId: true } },
+        collaboration: { select: { creatorId: true, terms: true } },
       },
     });
     for (const row of rows) {
       if (row.finalViews === null) continue;
+      if (countUnitOfTerms(row.collaboration.terms) === 'CLICK') continue;
       const list = result.get(row.collaboration.creatorId) ?? [];
       list.push(row.finalViews);
       result.set(row.collaboration.creatorId, list);

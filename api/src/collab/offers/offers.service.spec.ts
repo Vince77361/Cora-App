@@ -417,6 +417,7 @@ class FakeStores extends StoresService {
         coverPhotoUrl: null,
         defaultTerms: {
           format: 'REELS',
+          countUnit: 'VIEW',
           pieces: 1,
           voucherName: '식사권',
           voucherValue: 40000,

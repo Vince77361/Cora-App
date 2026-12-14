@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ContentFormat } from '@prisma/client';
+import { COUNT_UNITS } from '../../../core/common/count-unit';
 
 export class StoreResultCreatorModel {
   @ApiProperty({ format: 'uuid' })
@@ -21,6 +22,14 @@ export class StoreResultModel {
   format!: ContentFormat;
 
   @ApiProperty({
+    enum: COUNT_UNITS,
+    enumName: 'CountUnit',
+    description:
+      '수당을 센 단위. VIEW: 조회수, CLICK: 블로그 추적 링크 클릭. views가 이 단위의 횟수다.',
+  })
+  countUnit!: (typeof COUNT_UNITS)[number];
+
+  @ApiProperty({
     format: 'date-time',
     description: '크리에이터가 게시 링크를 낸 시각(ISO 8601).',
   })
@@ -32,7 +41,8 @@ export class StoreResultModel {
   @ApiProperty({
     type: 'integer',
     nullable: true,
-    description: '정산에 쓴 최종 조회수. 조회수를 세지 않은 협업은 null.',
+    description:
+      '정산에 쓴 최종 횟수(countUnit이 CLICK이면 클릭 수). 세지 않은 협업은 null.',
   })
   views!: number | null;
 

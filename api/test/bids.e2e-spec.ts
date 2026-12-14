@@ -547,6 +547,51 @@ describe('bids', () => {
     expect(views.get(zero)).toBeNull();
   });
 
+  it('does not count blog settlements, which are clicks, in the expected views', async () => {
+    const other = await seedOtherStore();
+    // 릴스 정산 세 건 평균 6000 → 4500~7500. 블로그 정산(클릭 200)이 끼면 평균이 크게 내려간다.
+    const mixed = await creator({ name: '블로그 섞임', followers: 100000 });
+    for (const [finalViews, format] of [
+      [4000, 'REELS'],
+      [8000, 'REELS'],
+      [6000, 'REELS'],
+      [200, 'BLOG'],
+    ] as const) {
+      await seedSettledViews(prisma, {
+        storeId: other.id,
+        ownerId: other.ownerId,
+        creatorId: mixed,
+        finalViews,
+        format,
+      });
+    }
+    // 릴스 둘 + 블로그 하나는 조회수 정산이 두 건뿐이라 팔로워 추정으로 간다.
+    const two = await creator({ name: '릴스 둘 블로그 하나', followers: 2101 });
+    for (const [finalViews, format] of [
+      [4000, 'REELS'],
+      [8000, 'REELS'],
+      [90, 'BLOG'],
+    ] as const) {
+      await seedSettledViews(prisma, {
+        storeId: other.id,
+        ownerId: other.ownerId,
+        creatorId: two,
+        finalViews,
+        format,
+      });
+    }
+
+    const views = new Map(
+      (await candidates()).map((c) => [c.creatorId, c.expectedViews]),
+    );
+    expect(views.get(mixed)).toEqual({
+      min: 4500,
+      max: 7500,
+      estimated: false,
+    });
+    expect(views.get(two)).toEqual({ min: 840, max: 1261, estimated: true });
+  });
+
   it('leaves out the store owner and creators without an active profile', async () => {
     const ok = await creator({ name: '활동 중' });
     const left = await creator({ name: '탈퇴' });

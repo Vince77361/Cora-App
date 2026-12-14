@@ -19,7 +19,9 @@ import {
 } from '../ledger/ledger-postings';
 import { LedgerService } from '../ledger/ledger.service';
 import { Clock } from '../../core/common/clock';
+import { CountUnit, countUnitOfTerms } from '../../core/common/count-unit';
 import { CollaborationEndingsService } from '../../collab/keep/collaboration-endings.service';
+import { TrackingLinksService } from '../../collab/tracking-links';
 import { hasViewPay } from '../../accounts/stores/reward-terms';
 import { InstagramService } from '../../matching/instagram/instagram.service';
 import { OperatorAlertPort } from '../../core/integrations/operator-alert/operator-alert.port';
@@ -93,6 +95,7 @@ export class SettlementsService {
     private readonly clock: Clock,
     private readonly deliveries: DeliveriesService,
     private readonly youtube: YoutubeStatsPort,
+    private readonly trackingLinks: TrackingLinksService,
   ) {}
 
   // 크리에이터의 정산 내역(지갑)이 읽는 값. 쓰지 않는다.
@@ -419,15 +422,24 @@ export class SettlementsService {
       dayIndex,
     );
     if (existing) return;
+    // 단위는 조건 사본의 형식이 정한다(블로그는 CLICK). 스냅샷은 정보를 남기는 일이라 사본을 못 읽어도 던지지 않고 조회수로 둔다:
+    // 돈을 움직이는 계산은 rewardOf가 따로 읽고, 거기서 읽지 못하면 멈춘다.
+    const unit = countUnitOfTerms(collaboration.terms);
     const { views, metrics } = await this.readViewsWithMetrics(
       collaboration,
+      unit,
       context,
     );
     await this.repository.createSnapshotIfAbsent({
       collaborationId: collaboration.id,
       dayIndex,
       views,
-      metrics: await this.snapshotMetricsOf(collaboration, dayIndex, metrics),
+      metrics: await this.snapshotMetricsOf(
+        collaboration,
+        dayIndex,
+        metrics,
+        unit,
+      ),
       takenAt: this.clock.now(),
     });
   }
@@ -439,6 +451,7 @@ export class SettlementsService {
     collaboration: Collaboration,
     dayIndex: number,
     metrics: PostMetrics | null,
+    unit: CountUnit,
   ): Promise<Prisma.InputJsonObject | null> {
     if (metrics === null) return null;
     try {
@@ -453,6 +466,7 @@ export class SettlementsService {
       return {
         ...buildSnapshotMetrics(platform, metrics, {
           previousViews: previous?.views ?? null,
+          unit,
         }),
       };
     } catch (error) {
@@ -580,15 +594,19 @@ export class SettlementsService {
     }
   }
 
-  // 조회수와, 새 길(SNS 공식 API)로 읽었다면 보조 지표를 함께 돌려준다. 읽지 못하면 views는 null이다(0이 아니다).
-  // 인스타그램·블로그·platform이 없는 옛 협업은 지금까지의 길(viewCount) 그대로이고 metrics는 null이다.
+  // 조회수와, 새 길(SNS 공식 API·쇼츠·블로그 클릭)로 읽었다면 보조 지표를 함께 돌려준다. 읽지 못하면 views는 null이다(0이 아니다).
+  // 블로그(단위 CLICK)는 추적 링크로 센 클릭이 views 자리에 들어간다. platform이 없는 옛 협업은 지금까지의 길(viewCount) 그대로이고 metrics는 null이다.
   private async readViewsWithMetrics(
     collaboration: Collaboration,
+    unit: CountUnit,
     context?: JobRunContext,
   ): Promise<{ views: number | null; metrics: PostMetrics | null }> {
     if (!collaboration.submittedUrl || !collaboration.submittedAt) {
       return { views: null, metrics: null };
     }
+    // 블로그 클릭(단위 CLICK)은 외부 읽기가 아니라 우리 DB의 추적 링크 클릭을 센다. 다른 길보다 먼저 가른다:
+    // 블로그 크리에이터는 인스타 연결이 없어도 되고 플랫폼 지표 포트로 읽을 값도 없다.
+    if (unit === 'CLICK') return this.readBlogClicks(collaboration, context);
     // 길은 열(collaboration.platform)로만 가른다(2단계 설계 Ruling 8). platform이 null인 옛 행은 주소가
     // 틱톡·스레드로 해석돼도 옛 길이다: 제출 때 소유 확인과 연결을 거치지 않은 행이 새 길로 새면 안 된다.
     if (viaSnsMetrics(collaboration.platform)) {
@@ -605,12 +623,43 @@ export class SettlementsService {
     if (collaboration.platform === 'YOUTUBE') {
       return this.readYoutubeShorts(collaboration, context);
     }
-    // 블로그 클릭(NAVER_BLOG·TISTORY, 단위 CLICK)은 이 자리에서 갈린다. 추적 링크 클릭을 읽는 길은 8번 작업이 채운다:
-    // 그 전까지 블로그는 아래 옛 길 그대로다.
     return {
       views: await this.readViewsLegacy(collaboration, context),
       metrics: null,
     };
+  }
+
+  // 블로그 글의 대표 값은 지금까지 센 클릭 수다(같은 기기는 하루 한 번만 센다). 클릭은 우리가 직접 세므로 0도 "읽은 값"이다:
+  // 아무도 누르지 않은 날을 null(못 읽음)로 두면 사흘 뒤 크리에이터에게 캡처를 요청하는 거짓 경로가 열린다.
+  // DB 오류는 큐가 다시 시도하게 던지고, 마지막 시도면 날이 줄 없이 빠지지 않게 읽지 못한 날로 기록한다(다른 길과 같은 규칙).
+  private async readBlogClicks(
+    collaboration: Collaboration,
+    context?: JobRunContext,
+  ): Promise<{ views: number | null; metrics: PostMetrics | null }> {
+    const now = this.clock.now();
+    try {
+      const clicks = await this.trackingLinks.cumulativeClicks(
+        collaboration.id,
+        now,
+      );
+      return {
+        views: clicks,
+        metrics: {
+          views: clicks,
+          viewsMetricName: 'clicks',
+          clicks,
+          observedAt: now,
+        },
+      };
+    } catch (error) {
+      if (context?.finalAttempt) {
+        this.logger.error(
+          `마지막 시도에서도 클릭 수를 읽지 못해 읽지 못한 날로 기록해요: ${error instanceof Error ? error.name : 'unknown'}`,
+        );
+        return { views: null, metrics: null };
+      }
+      throw error;
+    }
   }
 
   // 쇼츠 영상의 공개 통계로 대표 조회수와 보조 지표를 만든다. 읽지 못하면 views는 null이다(0이 아니다).

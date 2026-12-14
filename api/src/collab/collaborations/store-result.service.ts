@@ -52,6 +52,7 @@ export class StoreResultService {
         photoUrl: creator?.photoUrl ?? null,
       },
       format: terms.format,
+      countUnit: terms.countUnit,
       postedAt: collaboration.submittedAt.toISOString(),
       postUrl: collaboration.submittedUrl,
       views: settlement.finalViews,

@@ -14,6 +14,7 @@ import { JobRunContext } from '../../core/jobs/job-scheduler';
 import { NotificationsService } from '../../core/notifications/notifications.service';
 import { StoresService } from '../../accounts/stores/stores.service';
 import { hasViewPay, readTerms } from '../../accounts/stores/reward-terms';
+import { countUnitOf } from '../../core/common/count-unit';
 import { settlePayoutKey, settleRefundKey } from './job-keys';
 import { PayoutsService } from './payouts.service';
 import { RefundsService } from './refunds.service';
@@ -108,14 +109,20 @@ export class SettlementFinishService {
     ) {
       return;
     }
-    const fixedOnly = !hasViewPay(readTerms(collaboration.terms));
+    const terms = readTerms(collaboration.terms);
+    const fixedOnly = !hasViewPay(terms);
+    // 블로그 협업은 클릭을 센 것이라 알림 문구가 "클릭 수 집계"로 나가게 단위를 싣는다(조회수는 키를 빼 지금과 같다).
+    const unit = countUnitOf(terms.format);
     await this.notifications.notify({
       userId: collaboration.commissionerId,
       role: 'STORE',
       kind: 'SETTLEMENT_REFUNDED',
       params: fixedOnly
         ? { amount: settlement.refundAmount, fixedOnly: 1 }
-        : { amount: settlement.refundAmount },
+        : {
+            amount: settlement.refundAmount,
+            ...(unit === 'CLICK' ? { unit } : {}),
+          },
       target: collaboration.submittedUrl
         ? { kind: 'STORE_RESULT', id: collaboration.id }
         : { kind: 'WALLET', id: null },

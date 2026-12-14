@@ -928,6 +928,16 @@
             "nullable": true,
             "type": "object"
           },
+          "trackingLinkFound": {
+            "description": "제출한 블로그 글에서 추적 링크를 찾았는가. 사장님에게만 값이 있다(크리에이터에게는 늘 null). 블로그가 아니거나 아직 확인하지 못했으면 null.",
+            "nullable": true,
+            "type": "boolean"
+          },
+          "trackingUrl": {
+            "description": "블로그 글에 넣을 추적 링크 주소. 클릭 수당이 있는 블로그 협업의 크리에이터에게만 값이 있고(사장님에게는 늘 null), 링크가 아직 없거나 서버의 공개 주소가 없으면 null.",
+            "nullable": true,
+            "type": "string"
+          },
           "viewReportStatus": {
             "allOf": [
               {
@@ -964,7 +974,9 @@
           "contractStatus",
           "delivery",
           "canWriteRetrospective",
-          "hasMyRetrospective"
+          "hasMyRetrospective",
+          "trackingUrl",
+          "trackingLinkFound"
         ],
         "type": "object"
       },
@@ -1140,6 +1152,14 @@
       },
       "CollaborationTermsModel": {
         "properties": {
+          "countUnit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CountUnit"
+              }
+            ],
+            "description": "수당을 무엇으로 세는가. VIEW: 조회수(단가는 1,000회당 원), CLICK: 블로그 추적 링크 클릭(단가는 1클릭당 원). 형식이 정한다."
+          },
           "deliveryDueDate": {
             "description": "합의한 납품일(한국 시간 YYYY-MM-DD, 그날 끝까지 링크를 제출한다). 날짜 없이 합의했거나 옛 협업이면 null이고 결제 뒤 14일이다.",
             "nullable": true,
@@ -1184,7 +1204,7 @@
             ]
           },
           "viewRatePerThousand": {
-            "description": "조회수 수당 단가. 1,000회당 원이다. 수당이 없으면 null.",
+            "description": "수당 단가. countUnit이 VIEW면 1,000회당 원, CLICK이면 1클릭당 원이다. 수당이 없으면 null.",
             "nullable": true,
             "type": "integer"
           },
@@ -1208,6 +1228,7 @@
           "voucherValue",
           "voucherPeople",
           "fixedCash",
+          "countUnit",
           "viewRatePerThousand",
           "perViewCap",
           "usageRights",
@@ -1668,6 +1689,14 @@
           "averageMultiplierTenths"
         ],
         "type": "object"
+      },
+      "CountUnit": {
+        "description": "수당을 무엇으로 세는가. VIEW: 조회수(단가는 1,000회당 원), CLICK: 블로그 추적 링크 클릭(단가는 1클릭당 원). 형식이 정한다.",
+        "enum": [
+          "VIEW",
+          "CLICK"
+        ],
+        "type": "string"
       },
       "CreateCreatorSeriesDto": {
         "properties": {
@@ -3877,6 +3906,14 @@
       },
       "OfferTermsModel": {
         "properties": {
+          "countUnit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CountUnit"
+              }
+            ],
+            "description": "수당을 무엇으로 세는가. VIEW: 조회수(단가는 1,000회당 원), CLICK: 블로그 추적 링크 클릭(단가는 1클릭당 원). 형식이 정한다."
+          },
           "fixedCash": {
             "description": "고정 현금(원). 없으면 0.",
             "type": "integer"
@@ -3916,7 +3953,7 @@
             ]
           },
           "viewRatePerThousand": {
-            "description": "조회수 수당 단가. 1,000회당 원이다. 수당이 없으면 null.",
+            "description": "수당 단가. countUnit이 VIEW면 1,000회당 원, CLICK이면 1클릭당 원이다. 수당이 없으면 null.",
             "nullable": true,
             "type": "integer"
           },
@@ -3940,6 +3977,7 @@
           "voucherValue",
           "voucherPeople",
           "fixedCash",
+          "countUnit",
           "viewRatePerThousand",
           "perViewCap",
           "usageRights",
@@ -6441,6 +6479,14 @@
       },
       "StoreResultModel": {
         "properties": {
+          "countUnit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CountUnit"
+              }
+            ],
+            "description": "수당을 센 단위. VIEW: 조회수, CLICK: 블로그 추적 링크 클릭. views가 이 단위의 횟수다."
+          },
           "creator": {
             "$ref": "#/components/schemas/StoreResultCreatorModel"
           },
@@ -6487,7 +6533,7 @@
             "type": "integer"
           },
           "views": {
-            "description": "정산에 쓴 최종 조회수. 조회수를 세지 않은 협업은 null.",
+            "description": "정산에 쓴 최종 횟수(countUnit이 CLICK이면 클릭 수). 세지 않은 협업은 null.",
             "nullable": true,
             "type": "integer"
           }
@@ -6495,6 +6541,7 @@
         "required": [
           "creator",
           "format",
+          "countUnit",
           "postedAt",
           "postUrl",
           "views",
@@ -7138,7 +7185,7 @@
             "type": "integer"
           },
           "ratePerThousand": {
-            "description": "1,000회당 단가(원).",
+            "description": "단가(원). countUnit이 VIEW면 1,000회당, CLICK이면 1클릭당이다.",
             "type": "integer"
           },
           "refund": {
@@ -7209,6 +7256,14 @@
             "nullable": true,
             "type": "string"
           },
+          "countUnit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CountUnit"
+              }
+            ],
+            "description": "수당을 세는 단위. VIEW: 조회수, CLICK: 블로그 추적 링크 클릭. views와 calc의 횟수·단가가 이 단위다."
+          },
           "evidence": {
             "allOf": [
               {
@@ -7265,6 +7320,7 @@
         },
         "required": [
           "kind",
+          "countUnit",
           "status",
           "views",
           "postUrl",
@@ -7404,6 +7460,14 @@
             "format": "uuid",
             "type": "string"
           },
+          "countUnit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CountUnit"
+              }
+            ],
+            "description": "수당을 센 단위. VIEW: 조회수, CLICK: 블로그 추적 링크 클릭. views가 이 단위의 횟수다."
+          },
           "counterpartName": {
             "description": "크리에이터에게는 가게 이름. 읽을 수 없으면 \"가게\"(브랜드 계약은 \"브랜드\").",
             "type": "string"
@@ -7435,7 +7499,7 @@
             ]
           },
           "views": {
-            "description": "정산에 쓴 최종 조회수. 지급 줄에서만 값이 있다.",
+            "description": "정산에 쓴 최종 횟수(countUnit이 CLICK이면 클릭 수). 지급 줄에서만 값이 있다.",
             "nullable": true,
             "type": "integer"
           },
@@ -7454,6 +7518,7 @@
           "collaborationId",
           "counterpartName",
           "format",
+          "countUnit",
           "pieces",
           "kind",
           "amount",

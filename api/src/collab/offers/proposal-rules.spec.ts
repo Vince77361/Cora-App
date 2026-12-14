@@ -26,6 +26,7 @@ function version(over: Partial<OfferVersionModel> = {}): OfferVersionModel {
     authorParty: 'STORE',
     terms: {
       format: 'REELS',
+      countUnit: 'VIEW',
       pieces: 1,
       voucherName: '식사권',
       voucherValue: 40000,
@@ -179,6 +180,7 @@ describe('versionModelOf', () => {
       viewRatePerThousand: null,
       perViewCap: null,
       usageRights: 'NONE',
+      countUnit: 'VIEW',
       maxCashBurden: 30000,
       settlementMethod: 'FIXED',
     });

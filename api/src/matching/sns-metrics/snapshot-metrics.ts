@@ -1,7 +1,10 @@
+import { CountUnit } from '../../core/common/count-unit';
 import {
   AnomalyFlag,
+  CLICK_ANOMALY_POLICY,
   detectViewAnomalies,
   PostMetrics,
+  primaryClicksOf,
   primaryViewsOf,
   SNS_PLATFORMS,
   SnsPlatform,
@@ -51,10 +54,11 @@ function isCount(value: unknown): value is number {
 
 // 스냅샷에 저장할 보조 지표와 이상치. 정산을 막지 않는 것이 목적이라 이상치 계산이 던져도 삼킨다.
 // usualViews는 넣지 않는다: 스냅샷 시점에는 알 수 없는 값이고 SPIKE_VS_USUAL은 정산 계산 시점에 붙는다.
+// unit이 CLICK(블로그)이면 대표 값은 우리가 센 클릭이고 하루 급증 문턱도 클릭용(10배·300회)이다. 안 주면 조회수다.
 export function buildSnapshotMetrics(
   platform: SnsPlatform,
   metrics: PostMetrics,
-  input: { previousViews: number | null },
+  input: { previousViews: number | null; unit?: CountUnit },
 ): SnapshotMetrics {
   const built: SnapshotMetrics = {
     v: 1,
@@ -68,14 +72,20 @@ export function buildSnapshotMetrics(
     const value = metrics[key];
     if (isCount(value)) built[key] = value;
   }
-  const views = primaryViewsOf(platform, metrics);
+  const byClick = input.unit === 'CLICK';
+  const views = byClick
+    ? primaryClicksOf(metrics)
+    : primaryViewsOf(platform, metrics);
   if (views !== null) {
     try {
-      built.anomalies = detectViewAnomalies({
-        views,
-        likes: built.likes,
-        previousViews: input.previousViews,
-      });
+      built.anomalies = detectViewAnomalies(
+        {
+          views,
+          likes: built.likes,
+          previousViews: input.previousViews,
+        },
+        byClick ? CLICK_ANOMALY_POLICY : undefined,
+      );
     } catch {
       built.anomalies = [];
     }

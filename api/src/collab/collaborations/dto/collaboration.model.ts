@@ -334,4 +334,20 @@ export class CollaborationModel {
     description: '내가 이 협업에 회고를 남겼다. 요청한 사람 기준이다.',
   })
   hasMyRetrospective!: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      '블로그 글에 넣을 추적 링크 주소. 클릭 수당이 있는 블로그 협업의 크리에이터에게만 값이 있고(사장님에게는 늘 null), 링크가 아직 없거나 서버의 공개 주소가 없으면 null.',
+  })
+  trackingUrl!: string | null;
+
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description:
+      '제출한 블로그 글에서 추적 링크를 찾았는가. 사장님에게만 값이 있다(크리에이터에게는 늘 null). 블로그가 아니거나 아직 확인하지 못했으면 null.',
+  })
+  trackingLinkFound!: boolean | null;
 }

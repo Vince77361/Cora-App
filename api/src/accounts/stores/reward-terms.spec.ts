@@ -422,6 +422,7 @@ describe('buildTerms', () => {
       viewRatePerThousand: 2000,
       perViewCap: 60000,
       usageRights: 'STORE_REPOST_3M',
+      countUnit: 'VIEW',
       maxCashBurden: 60000,
       settlementMethod: 'PER_VIEW',
     });
@@ -433,6 +434,7 @@ describe('buildTerms', () => {
     ).toMatchObject({
       viewRatePerThousand: null,
       perViewCap: null,
+      countUnit: 'VIEW',
       maxCashBurden: 0,
       settlementMethod: 'NONE',
     });
@@ -487,6 +489,7 @@ describe('buildTerms', () => {
       }),
     ).toMatchObject({
       fixedCash: 30000,
+      countUnit: 'VIEW',
       maxCashBurden: 30000,
       settlementMethod: 'FIXED',
     });
@@ -498,6 +501,7 @@ describe('buildTerms', () => {
       ),
     ).toMatchObject({
       fixedCash: 30000,
+      countUnit: 'VIEW',
       maxCashBurden: 90000,
       settlementMethod: 'FIXED_AND_PER_VIEW',
     });
@@ -529,9 +533,15 @@ describe('readTerms', () => {
     usageRights: 'STORE_REPOST_3M',
   };
 
+  it('names the counting unit from the format: CLICK for a blog, VIEW otherwise', () => {
+    expect(readTerms({ ...newCopy, format: 'BLOG' }).countUnit).toBe('CLICK');
+    expect(readTerms(newCopy).countUnit).toBe('VIEW');
+  });
+
   it('reads a new copy and calculates the burden and method without storing them', () => {
     expect(readTerms(newCopy)).toEqual({
       ...newCopy,
+      countUnit: 'VIEW',
       maxCashBurden: 90000,
       settlementMethod: 'FIXED_AND_PER_VIEW',
     });
@@ -578,6 +588,7 @@ describe('readTerms', () => {
       viewRatePerThousand: 10000,
       perViewCap: 100000,
       usageRights: 'NONE',
+      countUnit: 'VIEW',
       maxCashBurden: 100000,
       settlementMethod: 'PER_VIEW',
     });
@@ -597,6 +608,7 @@ describe('readTerms', () => {
       voucherName: '커피 2잔',
       viewRatePerThousand: null,
       perViewCap: null,
+      countUnit: 'VIEW',
       maxCashBurden: 0,
       settlementMethod: 'NONE',
     });
@@ -671,6 +683,7 @@ describe('buildBidTerms', () => {
       viewRatePerThousand: 2500,
       perViewCap: 50000,
       usageRights: 'STORE_REPOST_6M',
+      countUnit: 'VIEW',
       maxCashBurden: 50000,
       settlementMethod: 'PER_VIEW',
     });
@@ -698,6 +711,7 @@ describe('buildBidTerms', () => {
       viewRatePerThousand: 3000,
       perViewCap: 30000,
       usageRights: 'NONE',
+      countUnit: 'VIEW',
       maxCashBurden: 30000,
     });
   });

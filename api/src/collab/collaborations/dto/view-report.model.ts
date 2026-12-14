@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { CollaborationKind } from '@prisma/client';
+import { COUNT_UNITS } from '../../../core/common/count-unit';
 
 export const VIEW_REPORT_STATUSES = [
   'COUNTING',
@@ -18,7 +19,11 @@ export class ViewReportCalcModel {
   @ApiProperty({ type: 'integer', description: '조회수 수당(원).' })
   viewPay!: number;
 
-  @ApiProperty({ type: 'integer', description: '1,000회당 단가(원).' })
+  @ApiProperty({
+    type: 'integer',
+    description:
+      '단가(원). countUnit이 VIEW면 1,000회당, CLICK이면 1클릭당이다.',
+  })
   ratePerThousand!: number;
 
   @ApiProperty({ type: 'integer', description: '조회수 수당 상한(원).' })
@@ -65,6 +70,14 @@ export class ViewReportModel {
       '협업의 종류. 지금은 가게 오퍼(STORE_OFFER)만 있다. 화면 문구를 고를 때 쓴다.',
   })
   kind!: CollaborationKind;
+
+  @ApiProperty({
+    enum: COUNT_UNITS,
+    enumName: 'CountUnit',
+    description:
+      '수당을 세는 단위. VIEW: 조회수, CLICK: 블로그 추적 링크 클릭. views와 calc의 횟수·단가가 이 단위다.',
+  })
+  countUnit!: (typeof COUNT_UNITS)[number];
 
   @ApiProperty({
     enum: VIEW_REPORT_STATUSES,

@@ -67,6 +67,7 @@ class FakeSettlements extends SettlementsService {
       null as never,
       null as never,
       null as never,
+      null as never,
     );
   }
   payoutsOfCreator(creatorId: string) {

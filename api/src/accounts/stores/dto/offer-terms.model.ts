@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ContentFormat, SettlementMethod, UsageRights } from '@prisma/client';
+import { COUNT_UNITS } from '../../../core/common/count-unit';
 
 // 가게의 기본 조건과 오퍼 조건이 같은 모양을 쓴다. 보상에 들어가지 않는 항목은 null이다.
 // 보상은 세 요소(식사권, 고정 현금, 조회수 수당)로 말하고, 최대 현금 부담과 정산 방식은 서버가 계산해 내려 준다.
@@ -26,9 +27,18 @@ export class OfferTermsModel {
   fixedCash!: number;
 
   @ApiProperty({
+    enum: COUNT_UNITS,
+    enumName: 'CountUnit',
+    description:
+      '수당을 무엇으로 세는가. VIEW: 조회수(단가는 1,000회당 원), CLICK: 블로그 추적 링크 클릭(단가는 1클릭당 원). 형식이 정한다.',
+  })
+  countUnit!: (typeof COUNT_UNITS)[number];
+
+  @ApiProperty({
     type: 'integer',
     nullable: true,
-    description: '조회수 수당 단가. 1,000회당 원이다. 수당이 없으면 null.',
+    description:
+      '수당 단가. countUnit이 VIEW면 1,000회당 원, CLICK이면 1클릭당 원이다. 수당이 없으면 null.',
   })
   viewRatePerThousand!: number | null;
 

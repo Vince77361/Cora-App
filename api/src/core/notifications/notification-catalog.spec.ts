@@ -597,6 +597,21 @@ describe('view report notifications', () => {
     expect(render('VIEW_REPORT_READY', null)).toBe(
       '조회수 집계가 끝났어요. 계산을 확인해 보세요.',
     );
+    expect(render('VIEW_REPORT_REQUESTED', null, { unit: 'CLICK' })).toBe(
+      '클릭 수 집계가 끝났어요. 자료를 확인해 주세요.',
+    );
+    expect(render('VIEW_REPORT_READY', null, { unit: 'CLICK' })).toBe(
+      '클릭 수 집계가 끝났어요. 계산을 확인해 보세요.',
+    );
+    expect(render('VIEW_REPORT_REQUESTED', null, { unit: 'VIEW' })).toBe(
+      '조회수 집계가 끝났어요. 자료를 확인해 주세요.',
+    );
+    expect(
+      render('SETTLEMENT_REFUNDED', null, { amount: 7000, unit: 'CLICK' }),
+    ).toBe('클릭 수 집계가 끝났어요. 7,000원을 돌려드려요.');
+    expect(
+      render('SETTLEMENT_REFUNDED', null, { amount: 0, unit: 'CLICK' }),
+    ).toBe('클릭 수 집계가 끝났어요.');
     expect(render('VIEW_EVIDENCE_REQUESTED', null)).toBe(
       '조회수를 읽지 못했어요. 인사이트 캡처를 올려 주세요.',
     );

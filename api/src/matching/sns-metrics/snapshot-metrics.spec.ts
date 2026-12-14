@@ -42,6 +42,66 @@ describe('buildSnapshotMetrics', () => {
     ).toBe(300);
   });
 
+  describe('clicks as the counting unit', () => {
+    const clicks = (n: number) =>
+      metrics({ views: n, viewsMetricName: 'clicks', clicks: n });
+
+    it('uses the clicks as the primary value even though the blog platforms have no view metric', () => {
+      const built = buildSnapshotMetrics('NAVER_BLOG', clicks(400), {
+        previousViews: 40,
+        unit: 'CLICK',
+      });
+      expect(built.anomalies).toEqual(['DAILY_JUMP']);
+    });
+
+    it('flags a daily jump at 10 times and at least 300 clicks, not at the view threshold', () => {
+      const flagged = (views: number, previousViews: number) =>
+        buildSnapshotMetrics('TISTORY', clicks(views), {
+          previousViews,
+          unit: 'CLICK',
+        }).anomalies;
+      expect(flagged(300, 30)).toEqual(['DAILY_JUMP']);
+      expect(flagged(299, 29)).toEqual([]);
+      expect(flagged(299, 10)).toEqual([]);
+      expect(flagged(1000, 101)).toEqual([]);
+    });
+
+    it('flags clicks that went down', () => {
+      expect(
+        buildSnapshotMetrics('NAVER_BLOG', clicks(5), {
+          previousViews: 9,
+          unit: 'CLICK',
+        }).anomalies,
+      ).toEqual(['VIEWS_DECREASED']);
+    });
+
+    it('does not judge anomalies for a broken click count', () => {
+      const built = buildSnapshotMetrics('NAVER_BLOG', clicks(-1), {
+        previousViews: 5,
+        unit: 'CLICK',
+      });
+      expect(built.anomalies).toEqual([]);
+      expect(built.clicks).toBeUndefined();
+    });
+
+    it('keeps the view thresholds for views and when no unit is given', () => {
+      expect(
+        buildSnapshotMetrics(
+          'YOUTUBE',
+          metrics({ views: 400, viewsMetricName: 'viewCount' }),
+          { previousViews: 40, unit: 'VIEW' },
+        ).anomalies,
+      ).toEqual([]);
+      expect(
+        buildSnapshotMetrics(
+          'YOUTUBE',
+          metrics({ views: 9000, viewsMetricName: 'viewCount' }),
+          { previousViews: 400 },
+        ).anomalies,
+      ).toEqual(['DAILY_JUMP']);
+    });
+  });
+
   it('builds TikTok metrics without keys the platform did not give', () => {
     const built = buildSnapshotMetrics(
       'TIKTOK',

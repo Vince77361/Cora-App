@@ -102,6 +102,7 @@ function build() {
     new FixedClock(),
     null as never,
     youtube,
+    null as never,
   );
   return { service, repository, youtube, instagramCalls, viewCountCalls };
 }

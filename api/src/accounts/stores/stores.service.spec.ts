@@ -1834,6 +1834,7 @@ describe('StoresService', () => {
         viewRatePerThousand: 2000,
         perViewCap: 60000,
         usageRights: 'STORE_REPOST_3M',
+        countUnit: 'VIEW',
         maxCashBurden: 60000,
         settlementMethod: 'PER_VIEW',
       });
@@ -1850,6 +1851,7 @@ describe('StoresService', () => {
         viewRatePerThousand: 3000,
         perViewCap: 100000,
         usageRights: 'STORE_REPOST_6M',
+        countUnit: 'VIEW',
         maxCashBurden: 100000,
       });
     });
@@ -1876,6 +1878,7 @@ describe('StoresService', () => {
         reward: { voucher: {} },
       });
       expect(voucherOnly.defaultTerms).toMatchObject({
+        countUnit: 'VIEW',
         maxCashBurden: 0,
         settlementMethod: 'NONE',
       });

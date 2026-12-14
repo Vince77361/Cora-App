@@ -18,6 +18,7 @@ import { PayoutAccountsService } from '../../money/payout-accounts/payout-accoun
 import { DeliveriesService } from '../../money/settlements/deliveries.service';
 import { RefundsService } from '../../money/settlements/refunds.service';
 import { SettlementsRepository } from '../../money/settlements/settlements.repository';
+import { TrackingLinksService } from '../tracking-links';
 import { StoresService } from '../../accounts/stores/stores.service';
 import {
   hasViewPay,
@@ -101,6 +102,7 @@ export class CollaborationsService {
     private readonly clock: Clock,
     private readonly endings: CollaborationEndingsService,
     private readonly deliveries: DeliveriesService,
+    private readonly trackingLinks: TrackingLinksService,
   ) {}
 
   async list(
@@ -655,6 +657,12 @@ export class CollaborationsService {
         : null,
       canWriteRetrospective: row.stage === 'SETTLED',
       hasMyRetrospective: c.myRetrospectives.has(row.id),
+      // 추적 링크 주소는 크리에이터만 받는다(블로그 글에 넣는 값). 링크를 찾았는지는 사장님만 받는다(크리에이터가 값을 보고 맞추지 못하게).
+      trackingUrl:
+        role === 'CREATOR' && terms.countUnit === 'CLICK'
+          ? await this.trackingLinks.urlFor(row.id)
+          : null,
+      trackingLinkFound: role === 'COMMISSIONER' ? row.trackingLinkFound : null,
     };
   }
 

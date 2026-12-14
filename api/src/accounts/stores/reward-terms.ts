@@ -239,6 +239,8 @@ export function termsModelOf(
 ): OfferTermsModel {
   return {
     format,
+    // 세는 단위는 형식에서 나온다(블로그는 클릭). 저장하지 않고 읽을 때마다 계산한다.
+    countUnit: countUnitOf(format),
     // 오퍼는 지금 한 편짜리다(편 수를 고르는 화면이 없다).
     pieces: 1,
     ...reward,

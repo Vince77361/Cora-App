@@ -71,3 +71,14 @@ export function primaryViewsOf(
   if (views < 0 || views > MAX_VIEWS) return null;
   return views;
 }
+
+// 클릭이 보상 단위인 글(블로그)의 대표 값. 플랫폼 표(VIEW_DEFINITIONS)는 블로그를 자동으로 읽을 수 없다고 적어
+// primaryViewsOf가 늘 null이므로, 클릭은 추적 링크에서 우리가 센 값(metrics.views)을 그대로 믿고 같은 범위 검사만 한다.
+export function primaryClicksOf(
+  metrics: Pick<PostMetrics, 'views'>,
+): number | null {
+  const clicks = metrics.views;
+  if (clicks === null || !Number.isSafeInteger(clicks)) return null;
+  if (clicks < 0 || clicks > MAX_VIEWS) return null;
+  return clicks;
+}

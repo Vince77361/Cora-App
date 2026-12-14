@@ -11,6 +11,13 @@ export const ANOMALY_POLICY = {
   dailyJumpMinViews: 5000,
 } as const;
 
+// 클릭(블로그 추적 링크)의 하루 급증 문턱. 클릭은 조회수보다 규모가 작아 더 낮게 잡는다: 하루 10배·최소 300회.
+// 임시값이라 운영 경험으로 조정한다. 조회수 문턱(ANOMALY_POLICY)은 그대로 둔다.
+export const CLICK_ANOMALY_POLICY = {
+  dailyJumpMultiplier: 10,
+  dailyJumpMinViews: 300,
+} as const;
+
 export type AnomalyFlag =
   'SPIKE_VS_USUAL' | 'LOW_ENGAGEMENT' | 'DAILY_JUMP' | 'VIEWS_DECREASED';
 

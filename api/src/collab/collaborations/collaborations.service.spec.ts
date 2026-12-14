@@ -17,6 +17,7 @@ import { DeliveriesService } from '../../money/settlements/deliveries.service';
 import { RefundsService } from '../../money/settlements/refunds.service';
 import { SettlementsRepository } from '../../money/settlements/settlements.repository';
 import { StoresService } from '../../accounts/stores/stores.service';
+import { TrackingLinksService } from '../tracking-links';
 import { CancelRequestsRepository } from './cancel-requests.repository';
 import { CollaborationsRepository } from './collaborations.repository';
 import { CollaborationsService } from './collaborations.service';
@@ -301,6 +302,14 @@ function build() {
     hasAccount: () => Promise.resolve(false),
   } as unknown as PayoutAccountsService;
 
+  // 추적 링크 주소는 서비스(공개 주소 설정)가 만든다. 여기서는 주소를 돌려주는 손 구현이고 부른 협업 id를 남긴다.
+  const trackingUrlCalls: string[] = [];
+  const trackingLinks = {
+    urlFor: (id: string) => {
+      trackingUrlCalls.push(id);
+      return Promise.resolve(`https://api.cora.example/t/AbC123xyz0`);
+    },
+  };
   const service = new CollaborationsService(
     collaborations,
     requests,
@@ -326,6 +335,7 @@ function build() {
     {
       settleOverdueOnRead: () => Promise.resolve([]),
     } as unknown as DeliveriesService,
+    trackingLinks as unknown as TrackingLinksService,
   );
   return {
     service,
@@ -340,6 +350,7 @@ function build() {
     executeContexts,
     notified,
     state,
+    trackingUrlCalls,
   };
 }
 
@@ -365,6 +376,74 @@ const codeOf = async (promise: Promise<unknown>): Promise<string> => {
 
 describe('CollaborationsService', () => {
   afterEach(() => jest.restoreAllMocks());
+
+  describe('counting unit and tracking link in the model', () => {
+    const BLOG_TERMS = {
+      format: 'BLOG',
+      pieces: 1,
+      voucherName: null,
+      voucherValue: null,
+      voucherPeople: null,
+      fixedCash: 0,
+      viewRatePerThousand: 200,
+      perViewCap: 60000,
+      usageRights: 'NONE',
+    };
+
+    it('names the counting unit in the terms: CLICK for a blog, VIEW for the rest', async () => {
+      const blog = build();
+      blog.collaborations.row = collaboration({ terms: BLOG_TERMS });
+      const reels = build();
+
+      expect((await blog.service.get(CREATOR, COLLAB)).terms?.countUnit).toBe(
+        'CLICK',
+      );
+      expect((await reels.service.get(CREATOR, COLLAB)).terms?.countUnit).toBe(
+        'VIEW',
+      );
+    });
+
+    it('gives the tracking address only to the creator of a click-pay blog collaboration', async () => {
+      const t = build();
+      t.collaborations.row = collaboration({
+        terms: BLOG_TERMS,
+        trackingLinkFound: true,
+      });
+
+      const mine = await t.service.get(CREATOR, COLLAB);
+      const owners = await t.service.get(OWNER, COLLAB);
+
+      expect(mine.trackingUrl).toBe('https://api.cora.example/t/AbC123xyz0');
+      expect(mine.trackingLinkFound).toBeNull();
+      expect(owners.trackingUrl).toBeNull();
+      expect(owners.trackingLinkFound).toBe(true);
+      expect(t.trackingUrlCalls).toEqual([COLLAB]);
+    });
+
+    it('tells the owner a blog post without the link, and keeps unknown as null', async () => {
+      const t = build();
+      t.collaborations.row = collaboration({
+        terms: BLOG_TERMS,
+        trackingLinkFound: false,
+      });
+      expect((await t.service.get(OWNER, COLLAB)).trackingLinkFound).toBe(
+        false,
+      );
+
+      t.collaborations.row = collaboration({ terms: BLOG_TERMS });
+      expect((await t.service.get(OWNER, COLLAB)).trackingLinkFound).toBeNull();
+    });
+
+    it('has no tracking address for a collaboration that counts views, and does not even look for one', async () => {
+      const t = build();
+
+      const mine = await t.service.get(CREATOR, COLLAB);
+
+      expect(mine.trackingUrl).toBeNull();
+      expect(mine.trackingLinkFound).toBeNull();
+      expect(t.trackingUrlCalls).toEqual([]);
+    });
+  });
 
   describe('cancel by the creator', () => {
     it('cancels with a full refund of escrow and fee, then notifies the owner', async () => {

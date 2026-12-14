@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type {
   CollaborationStage,
+  ContentFormat,
   IndustryCategory,
   PaymentStatus,
   Prisma,
@@ -162,6 +163,8 @@ export async function seedBidCollaboration(
     paid?: boolean;
     // 결제 행만 있고 승인되지 않은 경우를 보려고 결제 상태를 바꾼다.
     paymentStatus?: PaymentStatus;
+    // 협업의 콘텐츠 형식. 기본은 릴스다.
+    format?: ContentFormat;
   },
 ) {
   const { offer, ownerId, stage } = input;
@@ -173,7 +176,7 @@ export async function seedBidCollaboration(
       creatorId: offer.creatorId,
       offerId: offer.id,
       storeId: offer.storeId,
-      terms: { format: 'REELS', pieces: 1, fixedCash: 0 },
+      terms: { format: input.format ?? 'REELS', pieces: 1, fixedCash: 0 },
       settlementMethod: 'PER_VIEW',
     },
   });
@@ -205,6 +208,7 @@ export async function seedSettledViews(
     ownerId: string;
     creatorId: string;
     finalViews: number | null;
+    format?: ContentFormat;
   },
 ) {
   const at = new Date('2026-11-01T00:00:00.000Z');
@@ -222,6 +226,7 @@ export async function seedSettledViews(
     ownerId: input.ownerId,
     stage: 'SETTLED',
     paid: true,
+    format: input.format,
   });
   await prisma.settlement.create({
     data: {

@@ -935,6 +935,7 @@ describe('stores', () => {
         viewRatePerThousand: 2000,
         perViewCap: 60000,
         usageRights: 'STORE_REPOST_3M',
+        countUnit: 'VIEW',
         maxCashBurden: 60000,
         settlementMethod: 'PER_VIEW',
       });
@@ -983,12 +984,18 @@ describe('stores', () => {
       });
     });
 
-    it('rejects invalid terms', async () => {
+    it('keeps a blog default with a click reward as CLICK', async () => {
       const blog = await putTerms({
         format: 'BLOG',
         reward: { perView: {} },
-      }).expect(400);
-      expect(codeOf(blog)).toBe('VALIDATION_FAILED');
+      }).expect(200);
+      expect((blog.body as StoreBody).defaultTerms).toMatchObject({
+        format: 'BLOG',
+        countUnit: 'CLICK',
+      });
+    });
+
+    it('rejects invalid terms', async () => {
       await putTerms({ reward: { voucher: { name: '' } } }).expect(400);
       await putTerms({ reward: { voucher: { name: 'a'.repeat(21) } } }).expect(
         400,
@@ -1166,6 +1173,7 @@ describe('stores', () => {
           viewRatePerThousand: null,
           perViewCap: null,
           usageRights: 'STORE_REPOST_3M',
+          countUnit: 'VIEW',
           maxCashBurden: 0,
           settlementMethod: 'NONE',
         },

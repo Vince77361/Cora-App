@@ -155,6 +155,7 @@ describe('store result (G1)', () => {
     expect(res.body).toEqual({
       creator: { userId: OTHER, name: '모카', photoUrl: null },
       format: 'REELS',
+      countUnit: 'VIEW',
       postedAt: T0.toISOString(),
       postUrl: REELS_URL,
       views: 12500,

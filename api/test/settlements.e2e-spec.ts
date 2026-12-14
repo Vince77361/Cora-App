@@ -7,7 +7,11 @@ import {
 } from '@prisma/client';
 import request from 'supertest';
 import { scheduleSubmissionDeadlineJobs } from '../src/collab/collaborations/collaboration-jobs';
-import { cancelRefundKey } from '../src/collab/collaborations/collaborations.service';
+import {
+  CollaborationsService,
+  cancelRefundKey,
+} from '../src/collab/collaborations/collaborations.service';
+import { StoreResultService } from '../src/collab/collaborations/store-result.service';
 import { Clock } from '../src/core/common/clock';
 import { AppError } from '../src/core/common/errors/app-error';
 import { FakePaymentAdapter } from '../src/core/integrations/payment/fake-payment.adapter';
@@ -925,6 +929,200 @@ describe('settlements', () => {
       expect(
         (await snapshotsOf(s.collaborationId)).map((row) => row.views),
       ).toEqual([null, null, null]);
+    });
+  });
+
+  describe('blog click settlement', () => {
+    const NAVER_ID = 'haru_blog';
+    const POST_NO = '223000000021';
+    const naver = { platform: 'NAVER_BLOG', blogId: NAVER_ID } as const;
+    const BROWSERS = Array.from(
+      { length: 7 },
+      (_, i) =>
+        `Mozilla/5.0 (iPhone; CPU iPhone OS 17_${i}) Mobile Safari/604.1`,
+    );
+    const ROBOT =
+      'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+    let feed: FakeBlogFeedAdapter;
+
+    beforeEach(() => {
+      feed = app.get<FakeBlogFeedAdapter>(BlogFeedPort);
+    });
+
+    const click = (code: string, userAgent: string) =>
+      request(server).get(`/t/${code}`).set('User-Agent', userAgent);
+    const clickCount = () => prisma.trackingClick.count();
+
+    // 200원/클릭, 상한 60,000원인 블로그 협업을 결제 직후처럼 만들고 추적 링크를 발급한다. 글에 링크를 넣어 제출한다.
+    async function submittedBlog() {
+      const s = await seed({
+        format: 'BLOG',
+        rewardType: 'PER_VIEW',
+        ratePerThousand: 200,
+        perViewCap: 60000,
+        connected: false,
+      });
+      const links = app.get(TrackingLinksService);
+      await links.issueFor(s.collaborationId);
+      const code = await links.trackingCodeFor(s.collaborationId);
+      if (code === null) throw new Error('추적 링크가 만들어지지 않았어요.');
+      feed.setPost(naver, `${NAVER_ID}/${POST_NO}`, {
+        publishedAt: new Date(T0.getTime() + MINUTE),
+        body: `후기예요. 지도는 https://api.cora.example/t/${code} 에서 보세요.`,
+      });
+      await submit(
+        s.collaborationId,
+        `https://blog.naver.com/${NAVER_ID}/${POST_NO}`,
+      ).expect(200);
+      return { ...s, code };
+    }
+
+    // 서로 다른 기기 7번, 같은 기기 2번 더, 검색 로봇 1번. 같은 기기는 하루 한 번이고 로봇은 세지 않아 7이다.
+    async function clickSevenDevices(code: string) {
+      for (const ua of BROWSERS) await click(code, ua).expect(302);
+      await click(code, BROWSERS[0]).expect(302);
+      await click(code, BROWSERS[0]).expect(302);
+      await click(code, ROBOT).expect(302);
+    }
+
+    it('settles 7 counted clicks at 200 won each as 1400 and refunds the rest of the cap', async () => {
+      const s = await submittedBlog();
+      clock.set(new Date(T0.getTime() + 2 * MINUTE));
+      await clickSevenDevices(s.code);
+      expect(await clickCount()).toBe(7);
+
+      clock.set(new Date(T0.getTime() + 7 * DAY));
+      await scheduler.runDue(clock.now());
+      await confirmAsOwner(s.collaborationId);
+
+      // 날마다 읽은 값은 그날까지의 누적 클릭이다.
+      const snapshots = await snapshotsOf(s.collaborationId);
+      expect(snapshots.length).toBeGreaterThan(0);
+      expect(snapshots.every((row) => row.views === 7)).toBe(true);
+      expect(snapshots[snapshots.length - 1].metrics).toMatchObject({
+        v: 1,
+        platform: 'NAVER_BLOG',
+        viewsMetricName: 'clicks',
+        clicks: 7,
+        anomalies: [],
+      });
+      expect(await settlementOf(s.collaborationId)).toMatchObject({
+        finalViews: 7,
+        viewPayAmount: 7 * 200,
+        payoutAmount: 1400,
+        refundAmount: 60000 - 1400,
+      });
+      expect((await collaborationOf(s.collaborationId)).stage).toBe('SETTLED');
+    });
+
+    it('stores zero clicks as a read value and never asks for a capture', async () => {
+      const s = await submittedBlog();
+
+      await scheduler.runDue(T0);
+      clock.set(new Date(T0.getTime() + 3 * DAY));
+      await scheduler.runDue(clock.now());
+
+      const snapshots = await snapshotsOf(s.collaborationId);
+      expect(snapshots.length).toBeGreaterThan(0);
+      expect(snapshots.every((row) => row.views === 0)).toBe(true);
+      expect(
+        await prisma.notification.count({
+          where: { kind: 'VIEW_EVIDENCE_REQUESTED' },
+        }),
+      ).toBe(0);
+      expect((await collaborationOf(s.collaborationId)).stage).toBe('COUNTING');
+    });
+
+    it('says the click count was finished in the settlement notices, and names the unit in every response', async () => {
+      const s = await submittedBlog();
+      clock.set(new Date(T0.getTime() + 2 * MINUTE));
+      await clickSevenDevices(s.code);
+      clock.set(new Date(T0.getTime() + 7 * DAY));
+      await scheduler.runDue(clock.now());
+
+      // 계산이 만들어졌을 때: 사장님과 크리에이터가 받는 알림 문구.
+      expect(
+        await prisma.notification.findMany({
+          where: {
+            kind: { in: ['VIEW_REPORT_REQUESTED', 'VIEW_REPORT_READY'] },
+          },
+          select: { kind: true, params: true },
+        }),
+      ).toEqual(
+        expect.arrayContaining([
+          { kind: 'VIEW_REPORT_REQUESTED', params: { unit: 'CLICK' } },
+          { kind: 'VIEW_REPORT_READY', params: { unit: 'CLICK' } },
+        ]),
+      );
+
+      const report = await request(server)
+        .get(`/collaborations/${s.collaborationId}/view-report`)
+        .set(auth)
+        .expect(200);
+      expect(report.body).toMatchObject({
+        countUnit: 'CLICK',
+        views: 7,
+        calc: { viewPay: 1400, ratePerThousand: 200, cap: 60000 },
+      });
+
+      await confirmAsOwner(s.collaborationId);
+
+      // 확정 뒤: 사장님에게 가는 환급 알림, 협업 모델의 단위와 링크 필드, 7일 결과, 크리에이터의 정산 내역.
+      expect(
+        (
+          await prisma.notification.findFirstOrThrow({
+            where: { kind: 'SETTLEMENT_REFUNDED' },
+          })
+        ).params,
+      ).toMatchObject({ unit: 'CLICK' });
+      const mine = await request(server)
+        .get(`/collaborations/${s.collaborationId}`)
+        .set(auth)
+        .expect(200);
+      expect(mine.body).toMatchObject({
+        terms: { countUnit: 'CLICK' },
+        // 공개 주소가 없는 시험 환경이라 주소는 null이다. 링크를 찾았는지는 크리에이터 응답에 없다.
+        trackingUrl: null,
+        trackingLinkFound: null,
+      });
+      const owners = await app
+        .get(CollaborationsService)
+        .get(s.ownerId, s.collaborationId);
+      expect(owners).toMatchObject({
+        terms: { countUnit: 'CLICK' },
+        trackingUrl: null,
+        trackingLinkFound: true,
+      });
+      expect(
+        await app.get(StoreResultService).get(s.ownerId, s.collaborationId),
+      ).toMatchObject({ countUnit: 'CLICK', views: 7, payout: 1400 });
+      const wallet = await request(server).get('/wallet').set(auth).expect(200);
+      expect(
+        (wallet.body as { entries: Array<{ countUnit: string }> }).entries.map(
+          (entry) => entry.countUnit,
+        ),
+      ).toEqual(expect.arrayContaining(['CLICK']));
+    });
+
+    it('names the view unit for a shorts collaboration', async () => {
+      const s = await seed({
+        format: 'SHORTS',
+        rewardType: 'PER_VIEW',
+        ratePerThousand: 10000,
+        perViewCap: 100000,
+        connected: false,
+      });
+
+      const model = await request(server)
+        .get(`/collaborations/${s.collaborationId}`)
+        .set(auth)
+        .expect(200);
+
+      expect(model.body).toMatchObject({
+        terms: { countUnit: 'VIEW' },
+        trackingUrl: null,
+        trackingLinkFound: null,
+      });
     });
   });
 

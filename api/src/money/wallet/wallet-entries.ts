@@ -14,6 +14,7 @@ const LEFT_OUT_STAGES: Collaboration['stage'][] = [
 
 export interface ReadTerms {
   format: WalletEntryModel['format'];
+  countUnit: WalletEntryModel['countUnit'];
   // 식사권이 있으면 그 이름(보상에 식사권이 없으면 null).
   voucherName: string | null;
 }
@@ -34,6 +35,7 @@ export function readWalletTerms(terms: unknown): ReadTerms | null {
     const t = readTerms(terms);
     return {
       format: t.format,
+      countUnit: t.countUnit,
       // 식사권 이름이 비어 있어도 보상에 식사권이 있으면(금액이 있으면) 줄은 만든다.
       voucherName: t.voucherName ?? (t.voucherValue !== null ? '식사권' : null),
     };
@@ -72,6 +74,7 @@ export function buildWalletEntries(input: WalletInput): WalletEntryModel[] {
       collaborationId: collaboration.id,
       counterpartName: input.names.get(collaboration.id) ?? '가게',
       format: terms.format,
+      countUnit: terms.countUnit,
       pieces: 1,
       stage: collaboration.stage,
     };

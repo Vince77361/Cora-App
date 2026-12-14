@@ -100,6 +100,7 @@ function build(clock: Clock) {
     clock,
     deliveries,
     null as never,
+    null as never,
   );
   return { settlements, deliveries, ledger };
 }
