@@ -30,7 +30,9 @@ const KNOWN_ROBOTS: readonly string[] = [
   'whatsapp',
   'skypeuripreview',
   'embedly',
-  'pinterest',
+  // Pinterest 앱의 인앱 브라우저 UA에도 'Pinterest'가 들어 있어 미리보기 로봇(Pinterestbot)만 막는다.
+  // 일반 'bot' 정규식은 앞이 글자면 잡지 못하므로 이름을 직접 적는다.
+  'pinterestbot',
   // 스크립트·헤드리스 클라이언트
   'headlesschrome',
   'phantomjs',

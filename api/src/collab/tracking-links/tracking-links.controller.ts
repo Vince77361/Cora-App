@@ -21,7 +21,7 @@ const UNKNOWN_PAGE = `<!doctype html>
 
 // 블로그 독자가 누르는 주소(앱 API가 아니라 문서·생성 클라이언트에 넣지 않는다). 로그인이 없다.
 // 요청 수 제한 가드는 건너뛴다: 한도에 걸려도 독자는 가게로 가야 하므로, 서비스가 IP당 분당 60회를 넘으면 세지 않고 보내기만 한다.
-// 행선지는 DB에 고정된 값뿐이다(요청 값으로 만들지 않는다).
+// IP당 분당 600회(모든 요청)를 넘으면 DB를 읽기 전에 429로 막는다. 행선지는 DB에 고정된 값뿐이다(요청 값으로 만들지 않는다).
 @ApiExcludeController()
 @Controller('t')
 export class TrackingLinksController {
@@ -47,6 +47,15 @@ export class TrackingLinksController {
     });
     if (result.kind === 'REDIRECT') {
       res.redirect(302, result.url);
+      return;
+    }
+    if (result.kind === 'LIMITED') {
+      // DB를 읽지 않아 행선지를 모른다. 사람 손으로는 닿기 어려운 횟수라 429로 답한다.
+      res.setHeader('Retry-After', '60');
+      res
+        .status(429)
+        .type('text/plain')
+        .send('요청이 너무 많아요. 잠시 뒤 다시 시도해 주세요.');
       return;
     }
     res.status(200).type('html').send(UNKNOWN_PAGE);

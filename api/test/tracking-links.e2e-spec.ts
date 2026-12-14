@@ -353,6 +353,21 @@ describe('tracking links', () => {
       expect(await clickCount()).toBe(61);
     });
 
+    it('answers 429 past 600 requests a minute from one ip without reading the database', async () => {
+      const s = await seedWithLink();
+      // 모양이 틀린 code는 DB를 읽지 않아 빠르다. 요청 수 제한은 그 앞에서 센다.
+      const flood = '198.51.100.99';
+      for (let i = 0; i < 600; i += 1) {
+        await open('short', { ip: flood }).expect(200);
+      }
+      const limited = await open(s.code, { ip: flood }).expect(429);
+      expect(limited.headers['retry-after']).toBe('60');
+      expect(limited.headers.location).toBeUndefined();
+      expect(await clickCount()).toBe(0);
+      // 다른 IP의 독자는 늘 가게로 간다.
+      await open(s.code, { ip: '198.51.100.98' }).expect(302);
+    });
+
     it('does not need a login', async () => {
       const s = await seedWithLink();
       await request(server)

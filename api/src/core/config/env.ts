@@ -315,10 +315,12 @@ export class Env {
   SNS_OAUTH_REDIRECT_BASE_URL?: string;
 
   // 이 API가 밖에서 보이는 주소(끝 슬래시 없이). Meta 데이터 삭제 콜백이 돌려주는 상태 조회 주소를 만드는 데만 쓴다.
-  // 비어도 시작한다(개발·시험). 운영에서 Meta를 켜는 3단계가 값을 채운다.
+  // 개발·시험에서는 비어도 시작한다. 운영에서는 필수다: 블로그 추적 링크(/t/코드)의 공개 주소가 이 값으로 만들어지고,
+  // 비면 크리에이터에게 링크가 보이지 않아 클릭 수당이 0이 된다. 메시지에 값을 되풀이하지 않는다.
   @Expose()
-  @IsOptional()
+  @ValidateIf((env: Env) => isProduction(env) || !!env.API_PUBLIC_BASE_URL)
   @IsString()
+  @IsNotEmpty()
   API_PUBLIC_BASE_URL?: string;
 
   // 네이버 검색 API를 어디서 받았는지: 개발자센터 오픈 API(openapi) 또는 NAVER API HUB(apihub). 호출 주소와 헤더 이름이 다르다.
@@ -684,11 +686,8 @@ export function loadEnv(rawInput: Record<string, unknown>): Env {
     Array.isArray(env.SNS_PLATFORMS_ENABLED) &&
     env.SNS_PLATFORMS_ENABLED.includes('INSTAGRAM')
   ) {
-    for (const key of [
-      'INSTAGRAM_APP_ID',
-      'INSTAGRAM_APP_SECRET',
-      'API_PUBLIC_BASE_URL',
-    ] as const) {
+    // API_PUBLIC_BASE_URL은 운영 필수라 위 검증이 이미 말한다.
+    for (const key of ['INSTAGRAM_APP_ID', 'INSTAGRAM_APP_SECRET'] as const) {
       if (!env[key]) {
         lines.push(`${key}: 운영에서 실제 인스타그램을 켜면 필요해요.`);
       }

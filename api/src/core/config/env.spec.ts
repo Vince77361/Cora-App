@@ -60,6 +60,7 @@ const productionBase = {
   PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
   PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
   TRACKING_FINGERPRINT_KEY: 't'.repeat(32),
+  API_PUBLIC_BASE_URL: 'https://api.example.com',
   TERMS_VERSION: '2026-12-01',
   PRIVACY_VERSION: '2026-12-01',
 };
@@ -381,6 +382,7 @@ describe('loadEnv payment, payout and queue settings', () => {
     'PAYMENT_WEBHOOK_SECRET',
     'OPERATOR_EMAIL',
     'TRACKING_FINGERPRINT_KEY',
+    'API_PUBLIC_BASE_URL',
   ])(
     'allows %s to be missing outside production and requires it in production',
     (key) => {
@@ -390,6 +392,17 @@ describe('loadEnv payment, payout and queue settings', () => {
       );
     },
   );
+
+  it('does not repeat the API_PUBLIC_BASE_URL value in the error when production lacks it', () => {
+    expect(() =>
+      loadEnv({ ...productionBase, API_PUBLIC_BASE_URL: '' }),
+    ).toThrow(/API_PUBLIC_BASE_URL/);
+    try {
+      loadEnv({ ...productionBase, API_PUBLIC_BASE_URL: undefined });
+    } catch (error) {
+      expect(String(error)).not.toContain('api.example.com');
+    }
+  });
 
   it('rejects a too short TRACKING_FINGERPRINT_KEY in production and when given elsewhere', () => {
     expect(() =>

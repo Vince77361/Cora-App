@@ -172,6 +172,7 @@ describe('assertNoFakesInProduction', () => {
       PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
       PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
       TRACKING_FINGERPRINT_KEY: 't'.repeat(32),
+      API_PUBLIC_BASE_URL: 'https://api.example.com',
     });
     expect(() => assertNoFakesInProduction(loaded)).toThrow(
       /PLACE_SEARCH_ADAPTER/,
@@ -215,6 +216,7 @@ describe('assertNoFakesInProduction', () => {
       PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
       PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
       TRACKING_FINGERPRINT_KEY: 't'.repeat(32),
+      API_PUBLIC_BASE_URL: 'https://api.example.com',
     });
     expect(() => assertNoFakesInProduction(loaded)).toThrow(/PAYMENT_ADAPTER/);
   });
@@ -278,6 +280,7 @@ describe('assertNoFakesInProduction', () => {
         PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
         PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
         TRACKING_FINGERPRINT_KEY: 't'.repeat(32),
+        API_PUBLIC_BASE_URL: 'https://api.example.com',
       });
       expect(() => assertNoFakesInProduction(loaded)).toThrow(new RegExp(key));
     },
@@ -333,6 +336,7 @@ describe('assertNoFakesInProduction', () => {
       PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
       PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
       TRACKING_FINGERPRINT_KEY: 't'.repeat(32),
+      API_PUBLIC_BASE_URL: 'https://api.example.com',
     });
     expect(() => assertNoFakesInProduction(loaded)).toThrow(
       /BLOG_FEED_ADAPTER/,
@@ -387,6 +391,7 @@ describe('assertNoFakesInProduction', () => {
       PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
       PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
       TRACKING_FINGERPRINT_KEY: 't'.repeat(32),
+      API_PUBLIC_BASE_URL: 'https://api.example.com',
     });
     expect(() => assertNoFakesInProduction(loaded)).toThrow(
       /YOUTUBE_STATS_ADAPTER/,
@@ -430,6 +435,7 @@ describe('assertNoFakesInProduction', () => {
       PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
       PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
       TRACKING_FINGERPRINT_KEY: 't'.repeat(32),
+      API_PUBLIC_BASE_URL: 'https://api.example.com',
     });
     expect(() => assertNoFakesInProduction(loaded)).toThrow(
       /POST_PLACE_REF_ADAPTER/,
@@ -480,6 +486,7 @@ describe('assertNoFakesInProduction deploy environments', () => {
     PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
     PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
     TRACKING_FINGERPRINT_KEY: 't'.repeat(32),
+    API_PUBLIC_BASE_URL: 'https://api.example.com',
   };
 
   it('checks fakes whenever DEPLOY_ENV is set', () => {

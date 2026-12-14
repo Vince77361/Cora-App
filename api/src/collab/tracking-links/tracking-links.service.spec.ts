@@ -401,10 +401,54 @@ describe('TrackingLinksService', () => {
       expect(repo.clicks).toHaveLength(61);
     });
 
+    it('answers LIMITED without reading the repository past 600 requests a minute from one ip', async () => {
+      const find = jest.spyOn(repo, 'findByCode');
+      for (let i = 0; i < 600; i += 1) {
+        // 로봇·HEAD·모르는 code도 모두 센다.
+        await service.visit('Zz9Zz9Zz9Z', VIEW);
+      }
+      expect(find).toHaveBeenCalledTimes(600);
+      find.mockClear();
+      expect(await service.visit(code, VIEW)).toEqual({ kind: 'LIMITED' });
+      expect(await service.visit('short', VIEW)).toEqual({ kind: 'LIMITED' });
+      expect(find).not.toHaveBeenCalled();
+      // 다른 IP는 영향이 없고, 1분이 지나면 풀린다.
+      expect(
+        (await service.visit(code, { ...VIEW, ip: '203.0.113.9' })).kind,
+      ).toBe('REDIRECT');
+      clock.advance(60_001);
+      expect((await service.visit(code, VIEW)).kind).toBe('REDIRECT');
+    });
+
+    it('lets requests through when the rate limit store is down for the coarse limit too', async () => {
+      counter.fail = true;
+      expect((await service.visit(code, VIEW)).kind).toBe('REDIRECT');
+      expect(await service.visit('Zz9Zz9Zz9Z', VIEW)).toEqual({
+        kind: 'UNKNOWN',
+      });
+    });
+
+    it('throttles the two kinds of warnings separately', async () => {
+      counter.fail = true;
+      repo.failClickInsert = true;
+      await service.visit(code, VIEW);
+      const warns = (Logger.prototype.warn as jest.Mock).mock.calls.flat();
+      // 한도 확인 실패(2번 호출: 전체·세기 → 1줄)와 클릭 저장 실패가 서로를 가리지 않는다.
+      expect(warns.some((m) => String(m).includes('요청 한도'))).toBe(true);
+      expect(
+        warns.some((m) => String(m).includes('클릭을 저장하지 못했어요')),
+      ).toBe(true);
+    });
+
     it('keeps the rate limit key free of the raw ip', async () => {
       const spy = jest.spyOn(counter, 'tryAcquire');
       await service.visit(code, VIEW);
-      expect(String(spy.mock.calls[0][0])).not.toContain('203.0.113.7');
+      expect(spy.mock.calls.length).toBeGreaterThanOrEqual(2);
+      for (const call of spy.mock.calls) {
+        expect(String(call[0])).not.toContain('203.0.113.7');
+      }
+      // 세는 한도와 전체 한도는 서로 다른 상자다.
+      expect(new Set(spy.mock.calls.map((c) => c[0])).size).toBe(2);
     });
 
     it('still counts when the rate limit store is down, and warns without the ip', async () => {

@@ -41,6 +41,22 @@ describe('shouldCount', () => {
     expect(shouldCount({ ...base, userAgent })).toBe(false);
   });
 
+  it('counts a person in the Pinterest in-app browser but not the Pinterest preview robot', () => {
+    expect(
+      shouldCount({
+        ...base,
+        userAgent: `${BROWSER} [Pinterest/iOS]`,
+      }),
+    ).toBe(true);
+    expect(
+      shouldCount({
+        ...base,
+        userAgent:
+          'Mozilla/5.0 (compatible; Pinterestbot/1.0; +http://www.pinterest.com/bot.html)',
+      }),
+    ).toBe(false);
+  });
+
   it('counts a person opening the link inside the KakaoTalk in-app browser', () => {
     expect(
       shouldCount({

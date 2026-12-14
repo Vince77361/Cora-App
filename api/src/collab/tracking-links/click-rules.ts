@@ -88,9 +88,14 @@ export function isPlaceId(value: string): boolean {
 }
 
 // 요청 수 제한 키에 IP 원문을 쓰지 않도록 키로 한 번 섞는다. 날짜를 넣지 않아 분 단위 창 안에서는 같은 값이다.
-export function rateKeyOf(key: string, ip: string): string {
-  return `tracking-click:${createHmac('sha256', key)
-    .update(`rate\n${ip}`)
+// scope: 'count'는 세는 후보의 분당 60회, 'any'는 모든 요청의 분당 600회로 서로 다른 상자를 쓴다.
+export function rateKeyOf(
+  key: string,
+  ip: string,
+  scope: 'count' | 'any',
+): string {
+  return `tracking-${scope}:${createHmac('sha256', key)
+    .update(`rate-${scope}\n${ip}`)
     .digest('hex')
     .slice(0, 32)}`;
 }

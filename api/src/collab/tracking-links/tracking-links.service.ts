@@ -26,6 +26,8 @@ const DEV_FINGERPRINT_KEY = 'cora-dev-only-tracking-fingerprint-key-0000';
 
 // 한 IP가 이 경로를 누를 수 있는 횟수. 넘으면 세지 않고 가게로만 보낸다.
 const CLICKS_PER_IP_PER_MINUTE = 60;
+// 세는 후보가 아닌 요청(모르는 code, 로봇, HEAD)까지 모두 합친 IP당 분당 상한. DB를 읽기 전에 막아 공개 경로가 남용되지 않게 한다.
+const REQUESTS_PER_IP_PER_MINUTE = 600;
 const MINUTE_MS = 60_000;
 // 발급할 때 code가 겹치면(62^10이라 사실상 없다) 새로 뽑는 횟수.
 const CODE_ATTEMPTS = 5;
@@ -33,8 +35,13 @@ const WARN_INTERVAL_MS = 60_000;
 // 측정 기간에 클릭을 세는 단계. 멈춤(HALTED)·환급·정산 뒤는 세지 않는다.
 const COUNTING_STAGE = 'COUNTING';
 
+type WarnKind = 'rate-limit' | 'click-save';
+
 export type VisitResult =
-  { kind: 'REDIRECT'; url: string } | { kind: 'UNKNOWN' };
+  | { kind: 'REDIRECT'; url: string }
+  | { kind: 'UNKNOWN' }
+  // 모든 요청의 IP당 상한을 넘었다. DB를 읽지 않았으므로 행선지를 알 수 없어 컨트롤러가 429로 답한다.
+  | { kind: 'LIMITED' };
 
 export type VisitInput = {
   method: string;
@@ -46,7 +53,8 @@ export type VisitInput = {
 @Injectable()
 export class TrackingLinksService {
   private readonly logger = new Logger(TrackingLinksService.name);
-  private lastWarnAtMs: number | undefined;
+  // 경고 종류마다 1분에 한 번만 남긴다(한 종류가 다른 종류의 경고를 가리지 않게 따로 센다).
+  private readonly lastWarnAtMs = new Map<WarnKind, number>();
 
   constructor(
     private readonly links: TrackingLinksRepository,
@@ -126,12 +134,23 @@ export class TrackingLinksService {
 
   // GET /t/:code. 알 수 없는 code가 아니면 세는지와 상관없이 늘 가게로 보낸다.
   async visit(code: string, input: VisitInput): Promise<VisitResult> {
+    const now = this.clock.now();
+    // 어떤 요청이든 DB를 읽기 전에 IP당 분당 600회를 먼저 본다. 저장소가 닿지 않으면 통과시킨다.
+    if (
+      !(await this.underRateLimit(
+        input.ip,
+        now,
+        'any',
+        REQUESTS_PER_IP_PER_MINUTE,
+      ))
+    ) {
+      return { kind: 'LIMITED' };
+    }
     if (!isTrackingCode(code)) return { kind: 'UNKNOWN' };
     const link = await this.links.findByCode(code);
     if (!link || !isAllowedDestination(link.destinationUrl)) {
       return { kind: 'UNKNOWN' };
     }
-    const now = this.clock.now();
     const { submittedAt, countingEndsAt, stage } = link.collaboration;
     const counts = shouldCount({
       method: input.method,
@@ -143,7 +162,15 @@ export class TrackingLinksService {
           : null,
       stageCounts: stage === COUNTING_STAGE,
     });
-    if (counts && (await this.underRateLimit(input.ip, now))) {
+    if (
+      counts &&
+      (await this.underRateLimit(
+        input.ip,
+        now,
+        'count',
+        CLICKS_PER_IP_PER_MINUTE,
+      ))
+    ) {
       await this.count(link, code, input, now);
     }
     return { kind: 'REDIRECT', url: link.destinationUrl };
@@ -171,22 +198,29 @@ export class TrackingLinksService {
     } catch (error) {
       // 읽는 사람은 늘 가게로 가야 하므로 저장 실패는 삼키고 알리기만 한다. 로그에는 code 앞 4자와 협업 id만 남긴다.
       this.warnThrottled(
+        'click-save',
         `클릭을 저장하지 못했어요. collaboration=${link.collaborationId} code=${code.slice(0, 4)}… ${errorName(error)}`,
       );
     }
   }
 
-  // IP당 분당 60번까지. 저장소에 닿지 못하면 통과시킨다: 같은 기기의 하루 한 번 제한은 DB가 지키고, 닿지 못한다고 크리에이터의 클릭을 버리지 않는다.
-  private async underRateLimit(ip: string, now: Date): Promise<boolean> {
+  // IP당 분당 limit번까지. 저장소에 닿지 못하면 통과시킨다: 같은 기기의 하루 한 번 제한은 DB가 지키고, 닿지 못한다고 크리에이터의 클릭을 버리지 않는다.
+  private async underRateLimit(
+    ip: string,
+    now: Date,
+    scope: 'count' | 'any',
+    limit: number,
+  ): Promise<boolean> {
     try {
       return await this.counter.tryAcquire(
-        rateKeyOf(this.fingerprintKey(), ip),
+        rateKeyOf(this.fingerprintKey(), ip, scope),
         now.getTime(),
-        CLICKS_PER_IP_PER_MINUTE,
+        limit,
         MINUTE_MS,
       );
     } catch (error) {
       this.warnThrottled(
+        'rate-limit',
         `추적 링크 요청 한도를 확인하지 못해 통과시켰어요: ${errorName(error)}`,
       );
       return true;
@@ -214,15 +248,11 @@ export class TrackingLinksService {
     return mapLinkOf(context.name ?? '가게', context.neighborhood);
   }
 
-  private warnThrottled(message: string): void {
+  private warnThrottled(kind: WarnKind, message: string): void {
     const nowMs = this.clock.now().getTime();
-    if (
-      this.lastWarnAtMs !== undefined &&
-      nowMs - this.lastWarnAtMs < WARN_INTERVAL_MS
-    ) {
-      return;
-    }
-    this.lastWarnAtMs = nowMs;
+    const last = this.lastWarnAtMs.get(kind);
+    if (last !== undefined && nowMs - last < WARN_INTERVAL_MS) return;
+    this.lastWarnAtMs.set(kind, nowMs);
     this.logger.warn(message);
   }
 }
