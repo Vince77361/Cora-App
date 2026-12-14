@@ -127,25 +127,66 @@ describe('buildReward', () => {
     ).toThrow(AppError);
   });
 
-  it('does not carry a per-thousand default rate into a blog offer or a click default into a video offer', () => {
+  it('does not carry a video default rate into a blog offer, even when it fits the click range', () => {
+    // 영상 기본 1,000원/1,000회는 클릭 범위(50~1,000) 안이지만 아무도 클릭 단가로 고르지 않았다.
     expect(
       buildReward(
         { perView: {} },
-        { format: 'BLOG', defaults: { viewRatePerThousand: 2000 } },
+        {
+          format: 'BLOG',
+          defaults: { format: 'REELS', viewRatePerThousand: 1000 },
+        },
+      ).viewRatePerThousand,
+    ).toBe(REWARD_POLICY.blogClickRate.default);
+    // 형식이 없는 기본값은 조회수로 본다.
+    expect(
+      buildReward(
+        { perView: {} },
+        { format: 'BLOG', defaults: { viewRatePerThousand: 1000 } },
       ).viewRatePerThousand,
     ).toBe(200);
+  });
+
+  it('does not carry a blog click default into a video offer', () => {
     expect(
       buildReward(
         { perView: {} },
-        { format: 'BLOG', defaults: { viewRatePerThousand: 300 } },
+        { ...store, defaults: { format: 'BLOG', viewRatePerThousand: 200 } },
+      ).viewRatePerThousand,
+    ).toBe(REWARD_POLICY.viewRate.default);
+  });
+
+  it('keeps a default rate of the same count unit', () => {
+    expect(
+      buildReward(
+        { perView: {} },
+        {
+          format: 'BLOG',
+          defaults: { format: 'BLOG', viewRatePerThousand: 300 },
+        },
       ).viewRatePerThousand,
     ).toBe(300);
     expect(
       buildReward(
         { perView: {} },
-        { ...store, defaults: { viewRatePerThousand: 200 } },
+        { ...store, defaults: { format: 'SHORTS', viewRatePerThousand: 3000 } },
       ).viewRatePerThousand,
-    ).toBe(2000);
+    ).toBe(3000);
+  });
+
+  it('still rejects an out-of-range default of the same count unit like before', () => {
+    expect(() =>
+      buildReward(
+        { perView: {} },
+        { ...store, defaults: { format: 'REELS', viewRatePerThousand: 10000 } },
+      ),
+    ).toThrow(AppError);
+    expect(() =>
+      buildReward(
+        { perView: {} },
+        { ...store, defaults: { viewRatePerThousand: 10000 } },
+      ),
+    ).toThrow(/^조회수 단가는 1,000원부터/);
   });
 
   it('keeps fixed cash and vouchers for a blog post', () => {

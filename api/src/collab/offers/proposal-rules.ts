@@ -150,6 +150,8 @@ export function versionModelOf(row: OfferVersion): OfferVersionModel {
 // 고쳐 보내는 화면도 앞 판본에서 출발하기 때문이다.
 export function defaultsOfVersion(row: OfferVersion): RewardDefaults {
   return {
+    // 형식을 함께 넘겨야 앞 판본의 단가를 같은 세는 단위(조회수/클릭)의 오퍼에만 이어 쓴다.
+    format: row.format,
     voucherName: row.voucherName,
     voucherValue: row.voucherValue,
     voucherPeople: row.voucherPeople,

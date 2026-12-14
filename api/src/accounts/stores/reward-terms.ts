@@ -36,25 +36,18 @@ export type RewardTerms = {
 export type RewardSettlementMethod =
   'NONE' | 'FIXED' | 'PER_VIEW' | 'FIXED_AND_PER_VIEW';
 
-function isInRange(
-  value: number,
-  range: { min: number; max: number; step: number },
-): boolean {
-  return (
-    Number.isInteger(value) &&
-    value >= range.min &&
-    value <= range.max &&
-    value % range.step === 0
-  );
-}
-
 // 범위와 단위를 함께 본다. 소수나 음수는 단위 검사에서 같이 걸린다.
 function assertRange(
   label: string,
   value: number,
   range: { min: number; max: number; step: number },
 ): void {
-  if (!isInRange(value, range)) {
+  if (
+    !Number.isInteger(value) ||
+    value < range.min ||
+    value > range.max ||
+    value % range.step !== 0
+  ) {
     throw new AppError(
       'VALIDATION_FAILED',
       `${josa(label, '은/는')} ${range.min.toLocaleString('ko-KR')}원부터 ${range.max.toLocaleString('ko-KR')}원까지 ${range.step.toLocaleString('ko-KR')}원 단위로 정해 주세요.`,
@@ -67,7 +60,8 @@ export function buildReward(
   opts: {
     format: ContentFormat;
     commissioner?: 'STORE';
-    defaults?: Partial<RewardTerms>;
+    // format은 기본값이 어느 형식의 것인지(세는 단위)를 알려 준다. 없으면 조회수로 본다.
+    defaults?: Partial<RewardTerms> & { format?: ContentFormat | null };
     // SNS_PLATFORMS_ENABLED로 열린 플랫폼. 기본은 빈 목록(닫힘)이라 호출부가 넘기기 전까지 새 형식의 조회수 수당은 막힌다.
     openPlatforms?: readonly string[];
   },
@@ -144,13 +138,14 @@ export function buildReward(
     // 빈 값은 가게의 모집 조건 → 정책 기본값 순으로 채운다.
     const rateRange =
       unit === 'CLICK' ? REWARD_POLICY.blogClickRate : REWARD_POLICY.viewRate;
+    // 기본 단가는 기본값의 형식이 이 오퍼와 같은 단위일 때만 쓴다. 영상의 1,000회당 단가가 블로그의 클릭 단가로(또는 반대로)
+    // 새어 들어가면 아무도 고르지 않은 값이 저장된다. 형식이 없는 기본값은 조회수로 본다.
+    // 같은 단위면 이전처럼 그대로 쓰고, 범위 밖이면 아래 검사가 막는다.
+    const defaultUnit = countUnitOf(defaults.format ?? 'SHORTS');
     viewRatePerThousand =
       input.perView.ratePerThousand ??
-      // 기본 단가는 형식의 단위와 맞을 때만 쓴다: 영상 기본값(1,000회당 2,000원)이 블로그 오퍼에, 클릭 기본값이 영상 오퍼에 새어 들어가면 범위 검사가 사용자가 입력하지 않은 값을 탓하게 된다.
-      (defaults.viewRatePerThousand != null &&
-      isInRange(defaults.viewRatePerThousand, rateRange)
-        ? defaults.viewRatePerThousand
-        : rateRange.default);
+      (defaultUnit === unit ? defaults.viewRatePerThousand : null) ??
+      rateRange.default;
     perViewCap =
       input.perView.cap ??
       defaults.perViewCap ??

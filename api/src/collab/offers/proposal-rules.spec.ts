@@ -243,6 +243,7 @@ describe('proposalExtras', () => {
 describe('defaultsOfVersion', () => {
   it('fills blanks from the previous version terms', () => {
     const row = {
+      format: 'REELS',
       voucherName: '식사권',
       voucherValue: 40000,
       voucherPeople: 2,
@@ -251,6 +252,7 @@ describe('defaultsOfVersion', () => {
       usageRights: 'STORE_REPOST_6M',
     } as OfferVersion;
     expect(defaultsOfVersion(row)).toEqual({
+      format: 'REELS',
       voucherName: '식사권',
       voucherValue: 40000,
       voucherPeople: 2,
