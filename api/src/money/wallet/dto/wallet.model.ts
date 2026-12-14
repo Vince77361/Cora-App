@@ -90,6 +90,12 @@ export class WalletEntryModel {
   views!: number | null;
 
   @ApiProperty({
+    description:
+      '유튜브 정책에 따라 정산 확정 30일 뒤 숫자를 지웠으면 true(그때 views는 null). 금액은 그대로다. 지급 줄에서만 true가 될 수 있다.',
+  })
+  viewsPurged!: boolean;
+
+  @ApiProperty({
     type: String,
     nullable: true,
     description: '식사권 이름. 식사권 줄에서만 값이 있다.',

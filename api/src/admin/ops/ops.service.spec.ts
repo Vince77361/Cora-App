@@ -37,6 +37,7 @@ const service = new OpsService(
   trap as never,
   trap as never,
   trap as never,
+  trap as never,
 );
 
 describe('OpsService input checks', () => {
@@ -243,6 +244,7 @@ describe('OpsService forced endings on a collaboration that is not a store offer
       trap as never,
       trap as never,
       trap as never,
+      trap as never,
     );
     return { ops, moneyMoves };
   }
@@ -333,6 +335,7 @@ describe('OpsService place link commands', () => {
       trap as never,
       trap as never,
       placeLinks as unknown as PlaceLinksService,
+      trap as never,
       trap as never,
       trap as never,
       trap as never,
@@ -465,4 +468,134 @@ describe('OpsService place link commands', () => {
   function ops0(): OpsService {
     return service;
   }
+});
+
+describe('OpsService unbind-channel', () => {
+  const CREATOR = '55555555-5555-4555-8555-555555555555';
+  const TX = { marker: 'tx' } as unknown as Prisma.TransactionClient;
+  const NOW = new Date('2026-12-15T03:00:00.000Z');
+
+  class FakeOpsRepository extends OpsRepository {
+    readonly audits: NewAuditRow[] = [];
+    transactions = 0;
+
+    constructor() {
+      super(null as never);
+    }
+
+    transaction<T>(
+      run: (tx: Prisma.TransactionClient) => Promise<T>,
+    ): Promise<T> {
+      this.transactions += 1;
+      return run(TX);
+    }
+
+    writeAudit(row: NewAuditRow): Promise<void> {
+      this.audits.push(row);
+      return Promise.resolve();
+    }
+  }
+
+  class FakeCreators {
+    readonly calls: unknown[][] = [];
+    bound = true;
+
+    unbindChannel(creatorId: string, platform: string, tx: unknown) {
+      this.calls.push([creatorId, platform, tx]);
+      const changed = this.bound;
+      this.bound = false;
+      return Promise.resolve(changed);
+    }
+  }
+
+  function setup() {
+    const repository = new FakeOpsRepository();
+    const creators = new FakeCreators();
+    const ops = new OpsService(
+      repository,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      new FakeClock(NOW),
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      trap as never,
+      creators as never,
+    );
+    return { ops, repository, creators };
+  }
+
+  it('unbinds the channel and writes an audit row in the same transaction', async () => {
+    const { ops, repository, creators } = setup();
+    const result = await ops.unbindChannel(CREATOR, 'YOUTUBE', {
+      ...actor,
+      operatorId: 'op-1',
+    });
+    expect(creators.calls).toEqual([[CREATOR, 'YOUTUBE', TX]]);
+    expect(repository.transactions).toBe(1);
+    expect(repository.audits).toEqual([
+      {
+        command: 'unbind-channel',
+        collaborationId: null,
+        operator: '김운영',
+        operatorId: 'op-1',
+        reason: '확인 후 처리',
+        detail: { creatorId: CREATOR, platform: 'YOUTUBE', unbound: true },
+        createdAt: NOW,
+      },
+    ]);
+    expect(result.warnings).toEqual([]);
+    expect(result.lines.join('\n')).toContain('채널 묶기를 풀었어요');
+  });
+
+  it('says nothing was bound and still records the attempt', async () => {
+    const { ops, repository, creators } = setup();
+    creators.bound = false;
+    const result = await ops.unbindChannel(CREATOR, 'YOUTUBE', actor);
+    expect(result.lines.join('\n')).toContain('묶인 채널이 없어요');
+    expect(repository.audits).toHaveLength(1);
+    expect(repository.audits[0].detail).toMatchObject({ unbound: false });
+  });
+
+  it('keeps the channel id out of the audit row', async () => {
+    const { ops, repository } = setup();
+    await ops.unbindChannel(CREATOR, 'YOUTUBE', actor);
+    expect(JSON.stringify(repository.audits[0].detail)).not.toMatch(/UC/);
+  });
+
+  it('refuses a bad id, another platform, or a missing operator or reason before touching anything', async () => {
+    const { ops, repository, creators } = setup();
+    await expect(ops.unbindChannel('abc', 'YOUTUBE', actor)).rejects.toThrow(
+      /id 형식/,
+    );
+    await expect(
+      ops.unbindChannel(CREATOR, 'INSTAGRAM', actor),
+    ).rejects.toThrow(/YOUTUBE/);
+    await expect(
+      ops.unbindChannel(CREATOR, 'YOUTUBE', { operator: '', reason: '확인' }),
+    ).rejects.toBeInstanceOf(OpsError);
+    await expect(
+      ops.unbindChannel(CREATOR, 'YOUTUBE', {
+        operator: '김운영',
+        reason: ' ',
+      }),
+    ).rejects.toBeInstanceOf(OpsError);
+    expect(repository.transactions).toBe(0);
+    expect(creators.calls).toEqual([]);
+    expect(repository.audits).toEqual([]);
+  });
 });

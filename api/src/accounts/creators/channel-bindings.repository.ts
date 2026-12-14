@@ -52,12 +52,16 @@ export class ChannelBindingsRepository {
   }
 
   // 지우는 것은 soft delete다(행을 남겨 두고 인덱스에서만 빠진다).
+  // tx를 주면 그 트랜잭션 안에서 지운다(운영 명령이 감사 기록과 함께 한 번에 커밋하려고).
   async softDelete(
     creatorId: string,
     platform: SnsPlatform,
     at: Date,
+    tx?: Prisma.TransactionClient,
   ): Promise<boolean> {
-    const { count } = await this.prisma.creatorChannelBinding.updateMany({
+    const { count } = await (
+      tx ?? this.prisma
+    ).creatorChannelBinding.updateMany({
       where: { creatorId, platform, deletedAt: null },
       data: { deletedAt: at },
     });

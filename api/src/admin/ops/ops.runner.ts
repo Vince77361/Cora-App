@@ -35,6 +35,7 @@ export class OpsRunner {
         const v = command.values;
         const target = [
           v.collaboration,
+          v.creator,
           v.payout,
           v.refund,
           v.payment,
@@ -144,6 +145,12 @@ export class OpsRunner {
         return this.service.clearCreatorText(
           v.user as string,
           v.field as string,
+          actor,
+        );
+      case 'unbind-channel':
+        return this.service.unbindChannel(
+          v.creator as string,
+          v.platform as string,
           actor,
         );
       case 'suspend-user':

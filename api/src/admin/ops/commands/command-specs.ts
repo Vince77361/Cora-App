@@ -36,10 +36,11 @@ export const COMMAND_SPECS: CommandSpec[] = [
   },
   {
     name: 'resume-settlement',
-    summary: '조회수를 읽지 못해 멈춘 협업을 주어진 조회수로 정산한다.',
+    summary:
+      '조회수를 읽지 못해 멈춘 협업을 주어진 조회수로 정산한다. 블로그 협업(세는 단위 클릭)은 --views가 조회수가 아니라 클릭 수다.',
     flags: [
       { name: 'collaboration', kind: 'uuid', help: '협업 id' },
-      { name: 'views', kind: 'int', help: '확인한 조회수' },
+      { name: 'views', kind: 'int', help: '확인한 조회수(블로그는 클릭 수)' },
     ],
   },
   {
@@ -82,13 +83,13 @@ export const COMMAND_SPECS: CommandSpec[] = [
   {
     name: 'resolve-dispute',
     summary:
-      '조회 자료에 이의가 걸려 멈춘 협업(DISPUTED 정산)을 처리한다. --views가 있으면 그 조회수로 다시 계산해, 없으면 계산 그대로 확정하고 협업을 SETTLED로 끝낸다.',
+      '조회 자료에 이의가 걸려 멈춘 협업(DISPUTED 정산)을 처리한다. --views가 있으면 그 조회수로 다시 계산해, 없으면 계산 그대로 확정하고 협업을 SETTLED로 끝낸다. 블로그 협업(세는 단위 클릭)은 --views가 조회수가 아니라 클릭 수다.',
     flags: [
       { name: 'collaboration', kind: 'uuid', help: '협업 id' },
       {
         name: 'views',
         kind: 'int',
-        help: '고친 조회수(없으면 계산 그대로)',
+        help: '고친 조회수(블로그는 클릭 수, 없으면 계산 그대로)',
         optional: true,
       },
     ],
@@ -160,6 +161,20 @@ export const COMMAND_SPECS: CommandSpec[] = [
     ],
   },
   {
+    name: 'unbind-channel',
+    summary:
+      '크리에이터가 쇼츠 제출 때 묶인 유튜브 채널을 푼다(채널을 잘못 묶었거나 채널을 바꿔야 할 때). 풀면 그 크리에이터는 다른 채널의 영상을 다시 낼 수 있고, 풀린 채널은 다른 사람이 묶을 수 있다. 이미 낸 쇼츠 협업과 돈은 건드리지 않는다. 묶인 채널이 없어도 오류 없이 끝나며 감사 기록(ops_audit_logs)에는 크리에이터 id와 풀었는지만 남는다(채널 id는 남기지 않는다).',
+    flags: [
+      { name: 'creator', kind: 'uuid', help: '크리에이터의 사용자 id' },
+      {
+        name: 'platform',
+        kind: 'text',
+        help: 'YOUTUBE',
+        choices: ['YOUTUBE'],
+      },
+    ],
+  },
+  {
     name: 'resume-deletion',
     summary:
       '멈추거나 실패한 회원 탈퇴 정리를 다시 돌린다. 요청 뒤에 보관 금액이 생겨 멈춘(BLOCKED) 탈퇴는 협업과 돈을 확인한 뒤 풀고(정리 전에 막는 사유를 다시 본다), 재시도를 다 쓰고 실패한 탈퇴는 원인을 고친 뒤 다시 올린다. 이미 끝난 탈퇴는 다시 돌리지 않는다. 감사 기록(ops_audit_logs)에 사용자 id와 이전 상태가 남는다.',
@@ -188,7 +203,7 @@ export const COMMAND_SPECS: CommandSpec[] = [
   {
     name: 'show',
     summary:
-      '협업의 단계, 장부 계정별 잔액, 결제·지급·환급 상태, 정산 상태·자료 출처·캡처·이의 사유를 보여 준다(읽기 전용).',
+      '협업의 단계, 세는 단위(조회수·클릭), 블로그의 추적 링크(코드 앞 4자만)·누적 클릭·글에서 링크를 찾았는지, 쇼츠의 묶인 유튜브 채널, 장부 계정별 잔액, 결제·지급·환급 상태, 정산 상태·자료 출처·캡처·이의 사유를 보여 준다(읽기 전용). 정산 확정 30일 뒤 쇼츠 숫자를 지웠으면 "보관 기간이 지나 숫자를 지웠어요"가 함께 나온다.',
     readOnly: true,
     flags: [{ name: 'collaboration', kind: 'uuid', help: '협업 id' }],
   },

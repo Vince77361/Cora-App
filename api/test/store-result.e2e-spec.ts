@@ -159,6 +159,7 @@ describe('store result (G1)', () => {
       postedAt: T0.toISOString(),
       postUrl: REELS_URL,
       views: 12500,
+      viewsPurged: false,
       usualViews: 4000,
       multiplierTenths: 31,
       payout: 25000,

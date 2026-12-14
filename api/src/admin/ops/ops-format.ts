@@ -1,4 +1,6 @@
 import { LedgerAccount } from '@prisma/client';
+import { countUnitOfTerms } from '../../core/common/count-unit';
+import { viewsPurgedOf } from '../../core/common/views-purged';
 import type { CollaborationSnapshot } from './ops.repository';
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -29,12 +31,15 @@ export function formatSnapshot(
   fundingPaymentId: string | null,
 ): string[] {
   const { collaboration: c } = snapshot;
+  const unit = countUnitOfTerms(c.terms);
   const lines = [
     `협업 ${c.id}`,
     `  종류 ${c.kind} / 정산 방식 ${c.settlementMethod}`,
     `  단계 ${c.stage}`,
     `  멈추기 전 단계 ${c.stageBeforeHalt ?? '-'} / 멈춘 사유 ${c.haltedReason ?? '-'}`,
     `  보관 시작 ${kst(c.fundedAt)} / 제출 기한 ${kst(c.submitDueAt)} / 제출 ${kst(c.submittedAt)}`,
+    `  세는 단위: ${unit === 'CLICK' ? '클릭' : '조회수'}`,
+    ...sourceLines(snapshot, unit === 'CLICK'),
     // 납품 확인(설계 4.4): 행이 없으면(브랜드 계약, 배포 전 협업, 스위치를 끈 협업) 없음이다.
     snapshot.delivery
       ? `  납품 확인: ${snapshot.delivery.status} / 기한 ${kst(snapshot.delivery.confirmDueAt)} / ${snapshot.delivery.confirmedBy ?? '-'}`
@@ -65,6 +70,10 @@ export function formatSnapshot(
           `  자료 출처 ${snapshot.settlement.evidenceSource} / 확인한 쪽 ${snapshot.settlement.confirmedBy ?? '-'} / 자동 확인 ${snapshot.settlement.status === 'UNCONFIRMED' ? kst(snapshot.settlement.confirmDueAt) : '-'}`,
         ]
       : []),
+    // 정산 확정 30일 뒤 정리가 쇼츠 숫자를 비웠다(돈은 그대로다). 비어 있는 이유를 한 줄로 밝혀 읽지 못한 것과 구별한다.
+    ...(viewsPurgedOf(c, snapshot.settlement)
+      ? ['  보관 기간이 지나 숫자를 지웠어요(지급액·환급액은 그대로예요)']
+      : []),
     `조회수 캡처 ${snapshot.evidences.length}건`,
     // 캡처 파일의 경로나 주소는 싣지 않는다(비공개 파일이라 서버가 당사자에게만 서명해서 준다).
     ...snapshot.evidences.map(
@@ -82,4 +91,31 @@ export function formatSnapshot(
     ),
   ];
   return lines;
+}
+
+// 조회수를 어디서 얻는지에 대한 줄. 블로그는 추적 링크(코드는 앞 4자만), 쇼츠는 묶인 유튜브 채널이다.
+// 링크 코드 전체는 링크를 아는 누구나 클릭을 올릴 수 있는 값이라 운영 화면에도 싣지 않는다.
+function sourceLines(snapshot: CollaborationSnapshot, blog: boolean): string[] {
+  const { collaboration: c } = snapshot;
+  if (blog) {
+    const link = snapshot.trackingLink;
+    if (!link) return ['  추적 링크: 없음'];
+    const found =
+      c.trackingLinkFound === null
+        ? '글에서 링크 확인 전'
+        : c.trackingLinkFound
+          ? '글에서 링크 찾음'
+          : '글에서 링크 못 찾음';
+    return [
+      `  추적 링크 ${link.code.slice(0, 4)}… / 누적 클릭 ${link.clicks} / ${found}`,
+    ];
+  }
+  if (c.platform === 'YOUTUBE') {
+    return [
+      snapshot.youtubeChannelId
+        ? `  묶인 유튜브 채널 ${snapshot.youtubeChannelId}`
+        : '  묶인 유튜브 채널 없음',
+    ];
+  }
+  return [];
 }

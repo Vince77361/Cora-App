@@ -16,6 +16,8 @@ const OPERATOR_ONLY = [
   'delete-content',
   'resolve-content-reports',
   'clear-creator-text',
+  // 유튜브 채널 묶기 해제. 돈을 움직이지 않으니 OPERATOR도 한다.
+  'unbind-channel',
   'suspend-user',
   'suspend-reported-user',
   'unsuspend-user',
@@ -51,6 +53,11 @@ describe('admin roles', () => {
     expect(canRun('VIEWER', 'halt')).toBe(false);
     expect(canRun('OPERATOR', 'halt')).toBe(true);
     expect(canRun('OPERATOR', 'clear-creator-text')).toBe(true);
+    // 채널 묶기 해제는 돈 명령이 아니다: 보기 역할은 못 하고, 운영자·관리자는 하며, 인증 코드 확인이 없다.
+    expect(canRun('VIEWER', 'unbind-channel')).toBe(false);
+    expect(canRun('OPERATOR', 'unbind-channel')).toBe(true);
+    expect(canRun('ADMIN', 'unbind-channel')).toBe(true);
+    expect(needsStepUp('unbind-channel')).toBe(false);
     for (const name of [
       'unhide-content',
       'delete-content',

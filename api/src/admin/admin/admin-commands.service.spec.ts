@@ -84,6 +84,7 @@ describe('AdminCommandsService', () => {
         .map((c) => c.name);
       expect(operatorNames).toContain('halt');
       expect(operatorNames).toContain('clear-creator-text');
+      expect(operatorNames).toContain('unbind-channel');
       expect(operatorNames).not.toContain('force-payout');
 
       const admin = service.list(operatorOf('ADMIN'));

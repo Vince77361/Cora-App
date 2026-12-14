@@ -127,3 +127,88 @@ describe('buildWalletEntries counting unit', () => {
     );
   });
 });
+
+describe('buildWalletEntries retention flag', () => {
+  const shorts = (over: Partial<Collaboration> = {}): Collaboration =>
+    brand({
+      id: 'shorts',
+      kind: 'STORE_OFFER',
+      stage: 'SETTLED',
+      platform: 'YOUTUBE',
+      settlementMethod: 'PER_VIEW',
+      terms: {
+        format: 'SHORTS',
+        pieces: 1,
+        voucherName: null,
+        voucherValue: null,
+        voucherPeople: null,
+        fixedCash: 0,
+        viewRatePerThousand: 2000,
+        perViewCap: 60000,
+        usageRights: 'NONE',
+      },
+      ...over,
+    });
+  const payout = {
+    id: 'p-shorts',
+    collaborationId: 'shorts',
+    amount: 25000,
+    status: 'DONE',
+    createdAt: T0,
+    updatedAt: T0,
+  } as Payout;
+  const confirmed = (finalViews: number | null) =>
+    ({ status: 'CONFIRMED', finalViews, settledAt: T0 }) as Settlement;
+
+  it('marks a payout whose Shorts views were cleared, keeping the amount', () => {
+    const [entry] = buildWalletEntries({
+      ...input([shorts()]),
+      payouts: [payout],
+      settlements: new Map([['shorts', confirmed(null)]]),
+    });
+    expect(entry).toMatchObject({
+      kind: 'PAYOUT_DONE',
+      amount: 25000,
+      views: null,
+      viewsPurged: true,
+    });
+  });
+
+  it('does not mark a payout that still has its views', () => {
+    const [entry] = buildWalletEntries({
+      ...input([shorts()]),
+      payouts: [payout],
+      settlements: new Map([['shorts', confirmed(12500)]]),
+    });
+    expect(entry).toMatchObject({ views: 12500, viewsPurged: false });
+  });
+
+  it('never marks held money or a voucher line', () => {
+    const entries = buildWalletEntries({
+      ...input([
+        shorts({
+          stage: 'COUNTING',
+          terms: {
+            format: 'SHORTS',
+            pieces: 1,
+            voucherName: '식사권',
+            voucherValue: 10000,
+            voucherPeople: 2,
+            fixedCash: 0,
+            viewRatePerThousand: 2000,
+            perViewCap: 60000,
+            usageRights: 'NONE',
+          },
+        }),
+      ]),
+      escrow: new Map([['shorts', 30000]]),
+      settlements: new Map([['shorts', confirmed(null)]]),
+    });
+    expect(entries.map((e) => [e.kind, e.viewsPurged])).toEqual(
+      expect.arrayContaining([
+        ['HELD', false],
+        ['VOUCHER', false],
+      ]),
+    );
+  });
+});

@@ -105,6 +105,7 @@ function setup() {
     trap as never,
     trap as never,
     trap as never,
+    trap as never,
   );
   return { repository, operators, runner: new OpsRunner(service) };
 }
@@ -453,5 +454,64 @@ describe('operator account commands through OpsRunner.execute', () => {
     expect(result.exitCode).toBe(1);
     expect(operators.operators).toHaveLength(0);
     expect(repository.audits).toHaveLength(0);
+  });
+});
+
+describe('unbind-channel through OpsRunner', () => {
+  const CREATOR = '66666666-6666-4666-8666-666666666666';
+
+  function runnerWith(unbind: jest.Mock) {
+    return new OpsRunner({ unbindChannel: unbind } as unknown as OpsService);
+  }
+
+  it('passes the creator and platform to the service and logs the creator as the target', async () => {
+    const unbind = jest
+      .fn()
+      .mockResolvedValue({ lines: ['채널 묶기를 풀었어요.'], warnings: [] });
+    const result = await runnerWith(unbind).execute(
+      command(
+        'unbind-channel',
+        '--creator',
+        CREATOR,
+        '--platform',
+        'YOUTUBE',
+        ...WHO,
+      ),
+    );
+    expect(result).toEqual({ exitCode: 0, output: ['채널 묶기를 풀었어요.'] });
+    expect(unbind).toHaveBeenCalledWith(CREATOR, 'YOUTUBE', {
+      operator: '김운영',
+      reason: '신고 확인 후 처리',
+      operatorId: undefined,
+    });
+    expect(logged).toHaveBeenCalledWith('OPS_COMMAND', {
+      target: CREATOR,
+      result: 'ALLOWED',
+      reason: 'unbind-channel',
+    });
+  });
+
+  it('refuses to parse a platform other than YOUTUBE or a missing reason', () => {
+    expect(
+      parseOpsArgs([
+        'unbind-channel',
+        '--creator',
+        CREATOR,
+        '--platform',
+        'INSTAGRAM',
+        ...WHO,
+      ]).ok,
+    ).toBe(false);
+    expect(
+      parseOpsArgs([
+        'unbind-channel',
+        '--creator',
+        CREATOR,
+        '--platform',
+        'YOUTUBE',
+        '--operator',
+        '김운영',
+      ]).ok,
+    ).toBe(false);
   });
 });

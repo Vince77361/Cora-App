@@ -1,6 +1,7 @@
 import { Collaboration, Payout, Settlement } from '@prisma/client';
 import { isMoneyHeld } from '../../collab/collaborations/collaboration-stage';
 import { readTerms } from '../../accounts/stores/reward-terms';
+import { viewsPurgedOf } from '../../core/common/views-purged';
 import { WalletEntryModel } from './dto/wallet.model';
 
 // 정산 내역의 줄을 만드는 순수 함수. DB와 시각을 모른다(규칙의 원본은 계정·알림·설정 설계 4장).
@@ -96,6 +97,7 @@ export function buildWalletEntries(input: WalletInput): WalletEntryModel[] {
               : 'PAYOUT_SCHEDULED',
         amount: payout.amount,
         views: settlement?.finalViews ?? null,
+        viewsPurged: viewsPurgedOf(collaboration, settlement),
         voucherName: null,
         voucherUsed: null,
         at: at.toISOString(),
@@ -110,6 +112,7 @@ export function buildWalletEntries(input: WalletInput): WalletEntryModel[] {
           kind: 'HELD',
           amount: held,
           views: null,
+          viewsPurged: false,
           voucherName: null,
           voucherUsed: null,
           at: (
@@ -137,6 +140,7 @@ export function buildWalletEntries(input: WalletInput): WalletEntryModel[] {
         kind: 'VOUCHER',
         amount: null,
         views: null,
+        viewsPurged: false,
         voucherName: terms.voucherName,
         // 링크 제출(방문했다는 뜻)로 판단한다. 새 확인 절차는 없다.
         voucherUsed: collaboration.submittedAt !== null,

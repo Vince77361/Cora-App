@@ -114,6 +114,7 @@ function setup() {
     users as unknown as UsersService,
     gate as never,
     realtime as never,
+    t,
   );
   return {
     repository,

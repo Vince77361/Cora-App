@@ -215,6 +215,68 @@ export class SettlementsRepository {
     });
   }
 
+  // 30일 정리 대상: 정산이 확정(CONFIRMED)된 지 cutoff 이상 지난 협업 가운데 아직 지울 것이 남은 협업.
+  // 확정 전(UNCONFIRMED·DISPUTED)은 날짜와 상관없이 고르지 않는다: 이의가 길어지면 API로 다시 읽어 갱신하는 것이 정책의 "새로 받기"다.
+  // 이미 비운 협업은 남은 것이 없어 다음 실행에서 빠진다(그래서 매일 돌려도 같은 협업을 다시 만지지 않는다).
+  // youtube: 쇼츠(platform YOUTUBE)의 스냅샷 조회수·지표, 정산의 최종 조회수와 그에서 나온 배수가 남은 협업.
+  // blog: 추적 링크의 클릭 행이 남은 협업(링크는 블로그 협업에만 있다).
+  async retentionTargets(
+    cutoff: Date,
+  ): Promise<{ youtube: string[]; blog: string[] }> {
+    const confirmedBefore: Prisma.SettlementWhereInput = {
+      status: 'CONFIRMED',
+      deletedAt: null,
+      confirmedAt: { lte: cutoff },
+    };
+    const [youtube, blog] = await Promise.all([
+      this.prisma.collaboration.findMany({
+        where: {
+          platform: 'YOUTUBE',
+          settlement: { is: confirmedBefore },
+          OR: [
+            { settlement: { is: { finalViews: { not: null } } } },
+            { settlement: { is: { multiplierTenths: { not: null } } } },
+            { viewSnapshots: { some: { views: { not: null } } } },
+            { viewSnapshots: { some: { metrics: { not: Prisma.DbNull } } } },
+          ],
+        },
+        select: { id: true },
+      }),
+      this.prisma.collaboration.findMany({
+        where: {
+          settlement: { is: confirmedBefore },
+          trackingLink: { is: { clicks: { some: {} } } },
+        },
+        select: { id: true },
+      }),
+    ]);
+    return {
+      youtube: youtube.map((row) => row.id),
+      blog: blog.map((row) => row.id),
+    };
+  }
+
+  // 쇼츠 협업의 유튜브 수치를 비운다. 스냅샷의 조회수·지표, 정산의 최종 조회수와 배수가 대상이다.
+  // 지급액·환급액·수당 금액과 날 줄(dayIndex)은 우리 돈 기록이라 건드리지 않는다. 한 트랜잭션이라 반쯤 비워지지 않는다.
+  // 평소 조회수(usualViews)는 가게 인스타그램 계정의 값이라 유튜브 수치가 아니므로 남긴다.
+  async clearYoutubeStats(collaborationIds: string[]): Promise<number> {
+    if (collaborationIds.length === 0) return 0;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.viewSnapshot.updateMany({
+        where: { collaborationId: { in: collaborationIds } },
+        data: { views: null, metrics: Prisma.DbNull },
+      });
+      await tx.settlement.updateMany({
+        where: {
+          collaborationId: { in: collaborationIds },
+          status: 'CONFIRMED',
+        },
+        data: { finalViews: null, multiplierTenths: null },
+      });
+    });
+    return collaborationIds.length;
+  }
+
   // 평소 조회수 읽기의 결과를 한 번만 저장한다(usual_read_at이 비어 있을 때만 바꾼다). 졌으면 false다.
   // 읽지 못했거나 읽을 수 없는 협업은 usualViews와 multiplierTenths가 null이고 시각만 채운다.
   async saveUsualViews(

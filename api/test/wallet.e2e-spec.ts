@@ -27,6 +27,7 @@ interface EntryBody {
   kind: string;
   amount: number | null;
   views: number | null;
+  viewsPurged: boolean;
   voucherName: string | null;
   voucherUsed: boolean | null;
   stage: string;

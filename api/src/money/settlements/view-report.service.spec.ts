@@ -342,6 +342,34 @@ describe('ViewReportService', () => {
       });
     });
 
+    it('flags a Shorts report whose numbers were cleared by the 30 day retention', async () => {
+      collaborations.row = collaboration({
+        platform: 'YOUTUBE',
+        settlementMethod: 'PER_VIEW',
+      });
+      repository.settlement = settlement({
+        status: 'CONFIRMED',
+        finalViews: null,
+      });
+      const view = await service.get(STORE, COLLAB);
+      expect(view.viewsPurged).toBe(true);
+      expect(view.views).toBeNull();
+      // 돈은 지워지지 않는다.
+      expect(view.calc).toMatchObject({ viewPay: 25000, payout: 55000 });
+    });
+
+    it('does not flag a report that still has its numbers or other platforms', async () => {
+      repository.settlement = settlement({ status: 'CONFIRMED' });
+      expect((await service.get(STORE, COLLAB)).viewsPurged).toBe(false);
+      collaborations.row = collaboration({
+        platform: 'YOUTUBE',
+        settlementMethod: 'PER_VIEW',
+      });
+      expect((await service.get(STORE, COLLAB)).viewsPurged).toBe(false);
+      repository.settlement = null;
+      expect((await service.get(STORE, COLLAB)).viewsPurged).toBe(false);
+    });
+
     it('does not let anyone confirm a capture based calculation', async () => {
       repository.settlement = settlement({ evidenceSource: 'CAPTURE' });
       const view = await service.get(STORE, COLLAB);

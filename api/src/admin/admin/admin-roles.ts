@@ -17,6 +17,8 @@ const OPERATOR_COMMANDS = [
   'resolve-content-reports',
   // (나) 묶음 Ruling 17. 돈을 움직이지 않는다.
   'clear-creator-text',
+  // 쇼츠 제출 때 묶인 유튜브 채널을 푼다. 돈을 움직이지 않고 되돌릴 수 있어(다시 제출하면 묶인다) 같은 역할이다.
+  'unbind-channel',
   // 사용자 이용 정지와 해제(공통 모델 19장). 돈을 움직이지 않고 되돌릴 수 있어 halt·resume과 같은 역할이다.
   'suspend-user',
   'suspend-reported-user',

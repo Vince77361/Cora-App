@@ -22,6 +22,7 @@ export const JOB_NAMES = [
   'instagram-followers-refresh',
   'sns-token-refresh',
   'account-deletion',
+  'retention-purge',
   'operator-alert',
 ] as const;
 

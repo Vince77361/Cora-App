@@ -101,6 +101,12 @@ export class ViewReportModel {
   })
   views!: number | null;
 
+  @ApiProperty({
+    description:
+      '유튜브 정책에 따라 정산 확정 30일 뒤 숫자를 지웠으면 true(그때 views는 null). 계산 상자의 금액은 그대로다.',
+  })
+  viewsPurged!: boolean;
+
   @ApiProperty({ description: '크리에이터가 낸 게시 링크.' })
   postUrl!: string;
 

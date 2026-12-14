@@ -13,6 +13,7 @@ import {
 import { VIEW_REPORT_POLICY } from '../../core/common/collaboration-policy';
 import { Clock } from '../../core/common/clock';
 import { CountUnit } from '../../core/common/count-unit';
+import { viewsPurgedOf } from '../../core/common/views-purged';
 import { CollaborationEndingsService } from '../../collab/keep/collaboration-endings.service';
 import { AppError } from '../../core/common/errors/app-error';
 import { OperatorAlertPort } from '../../core/integrations/operator-alert/operator-alert.port';
@@ -72,6 +73,8 @@ export interface ViewReportView {
   countUnit: CountUnit;
   status: ViewReportStatus;
   views: number | null;
+  // 쇼츠 숫자를 보관 기간(정산 확정 30일)이 지나 지웠는지. 앱이 "보관 기간이 지나 숫자를 지웠어요"를 그린다.
+  viewsPurged: boolean;
   postUrl: string;
   periodStart: string;
   periodEnd: string;
@@ -403,6 +406,7 @@ export class ViewReportService {
       countUnit: reward.unit,
       status: settlement ? settlement.status : 'COUNTING',
       views,
+      viewsPurged: viewsPurgedOf(collaboration, settlement),
       postUrl: collaboration.submittedUrl,
       periodStart: collaboration.submittedAt.toISOString(),
       periodEnd: (

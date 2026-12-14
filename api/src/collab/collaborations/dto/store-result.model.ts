@@ -47,6 +47,12 @@ export class StoreResultModel {
   views!: number | null;
 
   @ApiProperty({
+    description:
+      '유튜브 정책에 따라 정산 확정 30일 뒤 숫자를 지웠으면 true. views가 null인 이유가 "보관 기간이 지나 숫자를 지웠어요"라는 뜻이다. 지급액·환급액은 그대로다.',
+  })
+  viewsPurged!: boolean;
+
+  @ApiProperty({
     type: 'integer',
     nullable: true,
     description:

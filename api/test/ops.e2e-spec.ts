@@ -1734,6 +1734,73 @@ describe('ops commands', () => {
           .exitCode,
       ).toBe(1);
     });
+    it('shows the counting unit, the tracking link without its full code, and the bound channel', async () => {
+      const views = await seed('COUNTING');
+      const viewsOut = text(
+        await ops('show', '--collaboration', views.collaborationId),
+      );
+      expect(viewsOut).toContain('세는 단위: 조회수');
+      expect(viewsOut).not.toContain('추적 링크');
+
+      const blog = await seed('COUNTING');
+      await prisma.collaboration.update({
+        where: { id: blog.collaborationId },
+        data: {
+          terms: { format: 'BLOG', pieces: 1, fixedCash: 0 },
+          trackingLinkFound: true,
+        },
+      });
+      const noLink = text(
+        await ops('show', '--collaboration', blog.collaborationId),
+      );
+      expect(noLink).toContain('세는 단위: 클릭');
+      expect(noLink).toContain('추적 링크: 없음');
+      const link = await prisma.trackingLink.create({
+        data: {
+          collaborationId: blog.collaborationId,
+          code: 'Zq8xKfR2mP',
+          destinationUrl: 'https://map.naver.com/p/entry/place/1',
+        },
+      });
+      await prisma.trackingClick.createMany({
+        data: [
+          {
+            trackingLinkId: link.id,
+            day: new Date('2026-12-01'),
+            fingerprint: 'a',
+          },
+          {
+            trackingLinkId: link.id,
+            day: new Date('2026-12-02'),
+            fingerprint: 'b',
+          },
+        ],
+      });
+      const withLink = text(
+        await ops('show', '--collaboration', blog.collaborationId),
+      );
+      expect(withLink).toContain(
+        '추적 링크 Zq8x… / 누적 클릭 2 / 글에서 링크 찾음',
+      );
+      expect(withLink).not.toContain('Zq8xKfR2mP');
+      expect(withLink).not.toContain('KfR2');
+
+      const shorts = await seed('COUNTING');
+      await prisma.collaboration.update({
+        where: { id: shorts.collaborationId },
+        data: { platform: 'YOUTUBE', postKey: 'abcdefghijk' },
+      });
+      expect(
+        text(await ops('show', '--collaboration', shorts.collaborationId)),
+      ).toContain('묶인 유튜브 채널 없음');
+      await prisma.creatorChannelBinding.create({
+        data: { creatorId: USER_A, platform: 'YOUTUBE', externalId: 'UCmoca' },
+      });
+      expect(
+        text(await ops('show', '--collaboration', shorts.collaborationId)),
+      ).toContain('묶인 유튜브 채널 UCmoca');
+    });
+
     it('shows the delivery confirmation line in show', async () => {
       const none = await seed('COUNTING');
       expect(
@@ -2265,6 +2332,79 @@ describe('ops commands', () => {
       expect(noWho.exitCode).toBe(1);
       expect(await prisma.storePlaceLink.count({ where: { storeId } })).toBe(0);
       expect(await audits()).toHaveLength(0);
+    });
+  });
+
+  describe('unbind-channel', () => {
+    async function seedBound(): Promise<string> {
+      const userId = randomUUID();
+      await prisma.user.create({ data: { id: userId, role: 'CREATOR' } });
+      await prisma.creatorChannelBinding.create({
+        data: { creatorId: userId, platform: 'YOUTUBE', externalId: 'UCmoca' },
+      });
+      return userId;
+    }
+    const liveBindings = (creatorId: string) =>
+      prisma.creatorChannelBinding.count({
+        where: { creatorId, deletedAt: null },
+      });
+
+    it('unbinds the channel so another creator can bind it, and writes an audit row without the channel id', async () => {
+      const userId = await seedBound();
+      const r = await withWho(
+        'unbind-channel',
+        '--creator',
+        userId,
+        '--platform',
+        'YOUTUBE',
+      );
+      expect(r.exitCode).toBe(0);
+      expect(text(r)).toContain('채널 묶기를 풀었어요');
+      expect(await liveBindings(userId)).toBe(0);
+      // 행은 남고(soft delete) 같은 채널을 다른 사람이 바로 묶을 수 있다.
+      expect(
+        await prisma.creatorChannelBinding.count({
+          where: { creatorId: userId },
+        }),
+      ).toBe(1);
+      const other = randomUUID();
+      await prisma.user.create({ data: { id: other, role: 'CREATOR' } });
+      await prisma.creatorChannelBinding.create({
+        data: { creatorId: other, platform: 'YOUTUBE', externalId: 'UCmoca' },
+      });
+      const rows = await audits();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        command: 'unbind-channel',
+        collaborationId: null,
+        operator: '김운영',
+        detail: { creatorId: userId, platform: 'YOUTUBE', unbound: true },
+      });
+      expect(JSON.stringify(rows[0].detail)).not.toContain('UCmoca');
+    });
+
+    it('answers calmly when nothing is bound, and refuses without operator and reason', async () => {
+      const userId = randomUUID();
+      await prisma.user.create({ data: { id: userId, role: 'CREATOR' } });
+      const none = await withWho(
+        'unbind-channel',
+        '--creator',
+        userId,
+        '--platform',
+        'YOUTUBE',
+      );
+      expect(none.exitCode).toBe(0);
+      expect(text(none)).toContain('묶인 채널이 없어요');
+      expect((await audits())[0].detail).toMatchObject({ unbound: false });
+      const noWho = await ops(
+        'unbind-channel',
+        '--creator',
+        userId,
+        '--platform',
+        'YOUTUBE',
+      );
+      expect(noWho.exitCode).toBe(1);
+      expect(await audits()).toHaveLength(1);
     });
   });
 

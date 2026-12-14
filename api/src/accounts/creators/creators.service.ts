@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { CreatorSeries } from '@prisma/client';
+import { CreatorSeries, Prisma } from '@prisma/client';
 import { Clock } from '../../core/common/clock';
 import { PROPOSAL_POLICY } from '../../core/common/collaboration-policy';
 import { normalizeTags, principleTags } from '../../core/common/creator-tags';
@@ -132,11 +132,17 @@ export class CreatorsService {
   }
 
   // 묶은 채널을 푼다(soft delete). 풀 것이 없으면 false.
-  unbindChannel(creatorId: string, platform: 'YOUTUBE'): Promise<boolean> {
+  // tx를 주면 그 트랜잭션 안에서 푼다(운영 명령이 감사 기록과 한 트랜잭션으로 묶으려고).
+  unbindChannel(
+    creatorId: string,
+    platform: 'YOUTUBE',
+    tx?: Prisma.TransactionClient,
+  ): Promise<boolean> {
     return this.channelBindings.softDelete(
       creatorId,
       platform,
       this.clock.now(),
+      tx,
     );
   }
 

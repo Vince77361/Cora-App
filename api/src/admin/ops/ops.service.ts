@@ -16,6 +16,7 @@ import { AccountDeletionService } from '../../accounts/account-deletion/account-
 import { UsersService } from '../../accounts/users/users.service';
 import { SuspendedUserGate } from '../../core/auth/suspended-user.gate';
 import { RealtimePublisher } from '../../core/realtime/realtime-publisher';
+import { CreatorsService } from '../../accounts/creators/creators.service';
 import { FeaturedPostsService } from '../../accounts/creators/featured-posts.service';
 import { Clock } from '../../core/common/clock';
 import { hasUnsafeControlChars } from '../../core/common/text-validation';
@@ -132,6 +133,7 @@ export class OpsService {
     private readonly users: UsersService,
     private readonly suspendedUsers: SuspendedUserGate,
     private readonly realtime: RealtimePublisher,
+    private readonly creators: CreatorsService,
   ) {}
 
   // 돈을 보관 중인 협업을 멈춘다. 등록된 정산·집계·제출 기한 작업을 취소한다.
@@ -1170,6 +1172,49 @@ export class OpsService {
         hadValue
           ? `크리에이터의 ${label}을(를) 지웠어요. (사용자: ${userId})`
           : `크리에이터의 ${label}이(가) 이미 비어 있어요. (사용자: ${userId})`,
+      ],
+      warnings: [],
+    };
+  }
+
+  // 크리에이터가 쇼츠 제출 때 묶인 유튜브 채널을 푼다(soft delete). 돈이 걸리지 않아 협업을 잠그지 않고, 이미 낸 협업도 건드리지 않는다.
+  // 풀 것이 없어도 같은 성공으로 답하고 감사 기록을 남긴다(누가 언제 다시 시도했는지도 기록이다).
+  // 감사 기록에는 크리에이터 id와 풀었는지만 남긴다: 채널 id는 크리에이터의 공개 정보지만 기록에 옮길 이유가 없다.
+  async unbindChannel(
+    creatorId: string,
+    platform: string,
+    actor: OpsActor,
+  ): Promise<OpsResult> {
+    this.assertActor(actor);
+    this.assertUuid(creatorId, '크리에이터');
+    if (platform !== 'YOUTUBE') {
+      throw new OpsError('--platform은 YOUTUBE여야 해요.');
+    }
+    const unbound = await this.repository.transaction(async (tx) => {
+      const changed = await this.creators.unbindChannel(
+        creatorId,
+        platform,
+        tx,
+      );
+      await this.repository.writeAudit(
+        {
+          command: 'unbind-channel',
+          collaborationId: null,
+          operator: actor.operator.trim(),
+          operatorId: actor.operatorId ?? null,
+          reason: actor.reason.trim(),
+          detail: { creatorId, platform, unbound: changed },
+          createdAt: this.clock.now(),
+        },
+        tx,
+      );
+      return changed;
+    });
+    return {
+      lines: [
+        unbound
+          ? `유튜브 채널 묶기를 풀었어요. 크리에이터는 다른 채널의 영상을 다시 낼 수 있어요. (크리에이터: ${creatorId})`
+          : `묶인 채널이 없어요. 바꾼 것이 없어요. (크리에이터: ${creatorId})`,
       ],
       warnings: [],
     };

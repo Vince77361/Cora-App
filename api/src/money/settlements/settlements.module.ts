@@ -1,10 +1,13 @@
-import { Module, OnModuleInit } from '@nestjs/common';
+import { Module, OnApplicationBootstrap, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { CollaborationsModule } from '../../collab/collaborations/collaborations.module';
 import { CreatorsModule } from '../../accounts/creators/creators.module';
 import { InstagramModule } from '../../matching/instagram/instagram.module';
 import { IntegrationsModule } from '../../core/integrations/integrations.module';
+import { Clock } from '../../core/common/clock';
 import { JobHandlerRegistry } from '../../core/jobs/job-handler-registry';
-import { JobsModule } from '../../core/jobs/jobs.module';
+import { JobScheduler } from '../../core/jobs/job-scheduler';
+import { JobsModule, workerEnabled } from '../../core/jobs/jobs.module';
 import { KeepModule } from '../../collab/keep/keep.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { NotificationsModule } from '../../core/notifications/notifications.module';
@@ -29,11 +32,16 @@ import { DeliveriesService } from './deliveries.service';
 import { PayoutsDeletionParticipant } from './payouts-deletion.participant';
 import { PayoutsService } from './payouts.service';
 import { RefundsService } from './refunds.service';
+import { RetentionPurgeService } from './retention-purge.service';
 import { SettlementFinishService } from './settlement-finish.service';
 import { SettlementsRepository } from './settlements.repository';
 import { SettlementsService } from './settlements.service';
 import { SubmissionsService } from './submissions.service';
 import { ViewReportService } from './view-report.service';
+
+// 정산 확정 30일 뒤 수치 정리는 매일 한국 시간 05:00. 조회수 읽기(SNS 지표)가 새벽 4~5시에 끝난 뒤라 겹치지 않는다.
+const RETENTION_PURGE_HOUR_KST = 5;
+const RETENTION_PURGE_KEY = 'retention-purge-daily';
 
 // 링크 제출, 조회수 집계, 정산, 지급, 환급. 이 모듈의 작업 처리기는 여기서 작업 큐의 표에 올린다.
 // 링크 제출의 컨트롤러는 협업 모델을 돌려줘야 해서 협업 조회·취소 모듈(CollaborationsApiModule)에 있다.
@@ -61,6 +69,7 @@ import { ViewReportService } from './view-report.service';
     SettlementsRepository,
     SettlementsService,
     SettlementFinishService,
+    RetentionPurgeService,
     ViewReportService,
     SubmissionsService,
     PayoutsService,
@@ -90,7 +99,7 @@ import { ViewReportService } from './view-report.service';
     DeliveriesService,
   ],
 })
-export class SettlementsModule implements OnModuleInit {
+export class SettlementsModule implements OnModuleInit, OnApplicationBootstrap {
   constructor(
     private readonly registry: JobHandlerRegistry,
     private readonly viewSnapshot: ViewSnapshotHandler,
@@ -101,6 +110,10 @@ export class SettlementsModule implements OnModuleInit {
     private readonly payoutSend: PayoutSendHandler,
     private readonly refundUnsubmitted: RefundUnsubmittedHandler,
     private readonly submitReminder: SubmitReminderHandler,
+    private readonly scheduler: JobScheduler,
+    private readonly config: ConfigService,
+    private readonly retentionPurge: RetentionPurgeService,
+    private readonly clock: Clock,
   ) {}
 
   onModuleInit(): void {
@@ -126,5 +139,25 @@ export class SettlementsModule implements OnModuleInit {
     this.registry.register('submit-reminder', (p) =>
       this.submitReminder.run(p),
     );
+    this.registry.register('retention-purge', async () => {
+      await this.retentionPurge.run(this.clock.now());
+    });
+  }
+
+  // 모든 모듈의 처리기 등록이 끝난 뒤에 반복 작업을 올린다. 같은 jobKey라 서버를 켤 때마다 불러도 하나다.
+  // 작업자가 꺼진 프로세스(운영 명령)는 작업을 실행하지 않으므로 올리지도 않는다: 큐(Redis)에 닿을 필요가 없게.
+  async onApplicationBootstrap(): Promise<void> {
+    if (
+      !workerEnabled(
+        this.config.get<string>('JOBS_WORKER'),
+        process.env.JOBS_WORKER,
+      )
+    ) {
+      return;
+    }
+    await this.scheduler.repeatDaily('retention-purge', {
+      hourKst: RETENTION_PURGE_HOUR_KST,
+      jobKey: RETENTION_PURGE_KEY,
+    });
   }
 }

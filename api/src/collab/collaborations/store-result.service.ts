@@ -3,6 +3,7 @@ import { AppError } from '../../core/common/errors/app-error';
 import { CreatorsService } from '../../accounts/creators/creators.service';
 import { SettlementsRepository } from '../../money/settlements/settlements.repository';
 import { hasViewPay, readTerms } from '../../accounts/stores/reward-terms';
+import { viewsPurgedOf } from '../../core/common/views-purged';
 import { CollaborationsRepository } from './collaborations.repository';
 import { StoreResultModel } from './dto/store-result.model';
 
@@ -56,6 +57,7 @@ export class StoreResultService {
       postedAt: collaboration.submittedAt.toISOString(),
       postUrl: collaboration.submittedUrl,
       views: settlement.finalViews,
+      viewsPurged: viewsPurgedOf(collaboration, settlement),
       usualViews: settlement.usualViews,
       multiplierTenths: settlement.multiplierTenths,
       payout: settlement.payoutAmount,
