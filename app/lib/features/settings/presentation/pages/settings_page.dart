@@ -15,7 +15,7 @@ import '../../../../core/ui/cora_state_view.dart';
 import '../../../auth/domain/auth_repository_provider.dart';
 import '../../../auth/presentation/viewmodels/auth_view_model.dart';
 import '../../../help/presentation/legal_links.dart';
-import '../../../keep/presentation/widgets/keep_toast.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../notifications/presentation/notification_routes.dart';
 import '../../../onboarding/domain/user_role.dart';
 import '../../domain/settings_summary.dart';
@@ -65,7 +65,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     if (!mounted || changed != true) return;
     // 번호는 인증 저장소가 들고 있어 요약을 다시 읽어도 그대로이므로 화면을 직접 다시 그린다.
     setState(() {});
-    showKeepToast(context, SettingsText.phoneChanged);
+    showCoraToast(context, SettingsText.phoneChanged);
     unawaited(_vm.refresh());
   }
 

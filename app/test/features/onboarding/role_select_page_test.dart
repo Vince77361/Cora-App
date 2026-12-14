@@ -406,7 +406,7 @@ void main() {
     expect(find.byType(CreatorProfileSetupPage), findsOneWidget);
   });
 
-  testWidgets('the failure message goes away when another role is picked', (
+  testWidgets('the failure is a toast that goes away by itself', (
     tester,
   ) async {
     final me = FakeMeRepository()..failSave = true;
@@ -415,11 +415,37 @@ void main() {
     await tester.tap(find.text('가게 링크로 시작하기'));
     await tester.pumpAndSettle();
     expect(find.text(_serverDown), findsOneWidget);
+    // 문구는 토스트로만 뜬다. 시작 단추 위 본문에는 남지 않는다.
+    expect(
+      find.descendant(
+        of: find.byType(RoleSelectPage),
+        matching: find.text(_serverDown),
+      ),
+      findsNothing,
+    );
 
-    await tester.tap(find.text(_creatorTitle));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 4));
     expect(find.text(_serverDown), findsNothing);
   });
+
+  testWidgets(
+    'the failure toast shows again when saving fails twice in a row',
+    (tester) async {
+      final me = FakeMeRepository()..failSave = true;
+      await _pumpA1(tester, me: me);
+
+      await tester.tap(find.text('가게 링크로 시작하기'));
+      await tester.pumpAndSettle();
+      expect(find.text(_serverDown), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.text(_serverDown), findsNothing);
+      await tester.tap(find.text('가게 링크로 시작하기'));
+      await tester.pumpAndSettle();
+      expect(find.text(_serverDown), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+    },
+  );
 
   testWidgets('shows neither A1 nor the login page while /me is loading', (
     tester,

@@ -15,7 +15,7 @@ import '../../domain/keep_entry.dart';
 import '../keep_text.dart';
 import '../proposal_launcher.dart';
 import '../viewmodels/keep_list_view_model.dart';
-import '../widgets/keep_toast.dart';
+import '../../../../core/ui/cora_toast.dart';
 import 'keep_entry_edit_sheet.dart';
 
 /// D5 보관함(NKeepList / DarkNKeepList). 머리 `보관함`, 제목 `다시 만나고 싶은 …`, 탭 셋, 줄 목록이다. 줄은 사진, 이름,
@@ -54,7 +54,7 @@ class _KeepListPageState extends ConsumerState<KeepListPage> {
     final result = await _vm(_tab).makeGreeting(entry);
     if (!mounted) return;
     if (!result.ok) {
-      showKeepToast(context, result.failure!);
+      showCoraToast(context, result.failure!);
       return;
     }
     await context.push<void>(
@@ -84,7 +84,7 @@ class _KeepListPageState extends ConsumerState<KeepListPage> {
         if (mounted) ref.invalidate(keepListViewModelProvider);
       case NextActionKind.applyStore:
         final message = await _vm(_tab).sendNextAction(entry);
-        if (mounted) showKeepToast(context, message);
+        if (mounted) showCoraToast(context, message);
     }
   }
 

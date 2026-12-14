@@ -9,7 +9,7 @@ import '../../domain/place_link_card.dart';
 import '../../domain/place_link_repository.dart';
 import '../viewmodels/pending_place_links_view_model.dart';
 import 'place_link_confirm_card.dart';
-import 'place_link_toast.dart';
+import '../../../../core/ui/cora_toast.dart';
 
 /// A2에서 체험단 후기 글을 넣은 직후, 다음 화면으로 가기 전에 올라오는 확인 시트(설계 7.1, 캔버스 밖).
 ///
@@ -35,7 +35,7 @@ Future<void> showPlaceLinkConfirmSheet(
     builder: (_) => PlaceLinkConfirmSheet(card: card),
   );
   // 시트가 닫힌 뒤에는 화면 쪽 context로 안내를 띄운다.
-  if (message != null && context.mounted) showPlaceLinkToast(context, message);
+  if (message != null && context.mounted) showCoraToast(context, message);
 }
 
 class PlaceLinkConfirmSheet extends ConsumerStatefulWidget {

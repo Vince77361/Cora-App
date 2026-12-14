@@ -19,7 +19,7 @@ import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
-import '../../../keep/presentation/widgets/keep_toast.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../edit_profile_text.dart';
 import '../viewmodels/edit_profile_view_model.dart';
 import '../widgets/available_from_sheet.dart';
@@ -106,7 +106,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
 
   Future<void> _pickPhoto() async {
     final message = await _vm.pickPhoto();
-    if (message != null && mounted) showKeepToast(context, message);
+    if (message != null && mounted) showCoraToast(context, message);
   }
 
   Future<void> _addTag() async {
@@ -153,7 +153,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       case EditProfileResult.unchanged:
         _leave(false);
       case EditProfileResult.failed:
-        showKeepToast(context, outcome.message ?? EditProfileText.saveFailed);
+        showCoraToast(context, outcome.message ?? EditProfileText.saveFailed);
     }
   }
 

@@ -6,7 +6,7 @@ import '../../../core/browser/mail_launcher.dart';
 import '../../../core/config/app_config_provider.dart';
 import '../../collaboration/presentation/collaboration_text.dart'
     show mailFailedMessage;
-import '../../keep/presentation/widgets/keep_toast.dart';
+import '../../../core/ui/cora_toast.dart';
 import 'help_text.dart';
 
 /// 약관 웹 문서의 주소. 이용약관과 개인정보 처리방침이 한 페이지라서 [section](`terms`, `privacy`)을
@@ -28,7 +28,7 @@ Future<void> openLegal(
   final browser = ref.read(inAppBrowserProvider);
   final opened = uri != null && await browser.open(uri);
   if (opened || !context.mounted) return;
-  showKeepToast(context, HelpTexts.legalOpenFailed);
+  showCoraToast(context, HelpTexts.legalOpenFailed);
 }
 
 /// 운영자에게 보내는 문의 메일 작성 화면을 연다(`mailto:{OPERATOR_EMAIL}?subject=[Cora] 문의`).
@@ -40,5 +40,5 @@ Future<void> openInquiry(WidgetRef ref, BuildContext context) async {
       email.isNotEmpty &&
       await mail.compose(to: email, subject: HelpTexts.inquirySubject);
   if (opened || !context.mounted) return;
-  showKeepToast(context, mailFailedMessage);
+  showCoraToast(context, mailFailedMessage);
 }

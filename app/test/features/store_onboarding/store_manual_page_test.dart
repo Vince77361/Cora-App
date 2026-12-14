@@ -253,7 +253,7 @@ void main() {
     expect(find.text('가게 사진 올리기 (사용 권한이 있는 사진만)'), findsOneWidget);
   });
 
-  testWidgets('F7 stays and says so when creating the store fails', (
+  testWidgets('F7 stays and toasts when creating the store fails', (
     tester,
   ) async {
     final stores = FakeStoreRepository()..failManual = true;
@@ -265,9 +265,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(StoreManualPage), findsOneWidget);
+    // 문구는 토스트로만 뜬다. 만들기 단추 위 본문에는 남지 않는다.
     expect(find.text('가게를 만들지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(StoreManualPage),
+        matching: find.text('가게를 만들지 못했어요. 다시 시도해 주세요.'),
+      ),
+      findsNothing,
+    );
     expect(find.text('직접 쓴 가게'), findsOneWidget);
     expect(_createAction(tester), isNotNull);
+
+    // 토스트가 사라진 뒤 같은 실패가 연달아 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('가게를 만들지 못했어요. 다시 시도해 주세요.'), findsNothing);
+    await tester.tap(find.text('가게 페이지 만들기'));
+    await tester.pumpAndSettle();
+    expect(find.text('가게를 만들지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('F7 uses the canvas colors in light and dark', (tester) async {

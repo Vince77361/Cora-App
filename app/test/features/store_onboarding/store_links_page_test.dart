@@ -349,7 +349,7 @@ void main() {
     expect(find.byType(StorePagePreviewPage), findsOneWidget);
   });
 
-  testWidgets('keeps the input and says so when the server is unreachable', (
+  testWidgets('keeps the input and toasts when the server is unreachable', (
     tester,
   ) async {
     final stores = FakeStoreRepository()..failAnalyze = true;
@@ -364,8 +364,30 @@ void main() {
       find.textContaining('서버에 연결하지 못했어요.', findRichText: true),
       findsOneWidget,
     );
+    // 문구는 토스트로만 뜬다. 안내 문단에는 끼어들지 않는다.
+    expect(
+      find.descendant(
+        of: find.byType(StoreLinksPage),
+        matching: find.textContaining('서버에 연결하지 못했어요.', findRichText: true),
+      ),
+      findsNothing,
+    );
     expect(find.text('naver.me/abc'), findsOneWidget);
     expect(_createAction(tester), isNotNull);
+
+    // 토스트가 사라진 뒤 같은 실패가 연달아 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(
+      find.textContaining('서버에 연결하지 못했어요.', findRichText: true),
+      findsNothing,
+    );
+    await tester.tap(find.text('가게 페이지 만들기'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('서버에 연결하지 못했어요.', findRichText: true),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('shows the found summary when coming back from the page', (

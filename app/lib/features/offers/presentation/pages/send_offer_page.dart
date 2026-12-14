@@ -74,7 +74,7 @@ class _SendOfferPageState extends ConsumerState<SendOfferPage> {
   /// 그 사이 화면이 `찾지 못했어요`로 바뀌면 안 된다.
   CreatorSummary? _creator;
 
-  /// F2의 마지막 버튼이 부른다. 실패하면 F2가 실패 이유에 맞는 문구를 보이도록 [ProposalSendFailure]로 알린다.
+  /// F2의 마지막 버튼이 부른다. 실패하면 F2가 실패 이유에 맞는 문구를 토스트로 띄우도록 [ProposalSendFailure]로 알린다.
   Future<void> _send(OfferTerms terms) async {
     try {
       await ref

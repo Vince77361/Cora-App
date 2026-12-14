@@ -18,6 +18,7 @@ import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../../core/ui/cora_step_header.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../featured_posts/presentation/featured_posts_text.dart';
 import '../../../featured_posts/presentation/viewmodels/featured_posts_view_model.dart';
 import '../../domain/blog_id.dart';
@@ -177,8 +178,28 @@ class _CreatorProfileSetupPageState
     context.go(AppRoutes.creatorPrinciples);
   }
 
+  /// 저장·사진 올리기가 실패하면 토스트로 알린다. 시도를 시작할 때 뷰모델이 오류를 비우므로 같은 오류가
+  /// 연달아 나도 꺼졌다 다시 켜져 매번 뜬다. 소개·블로그 칸의 오류(bioError·blogError)는 입력 검증이라 칸 아래에 둔다.
+  void _toastError(
+    CreatorProfileSetupError? prev,
+    CreatorProfileSetupError? next,
+  ) {
+    if (next == null || next == prev) return;
+    showCoraToast(context, switch (next) {
+      CreatorProfileSetupError.photoTooLarge =>
+        CreatorProfileSetupPage.photoTooLarge,
+      CreatorProfileSetupError.saveFailed => CreatorProfileSetupPage.saveFailed,
+      CreatorProfileSetupError.rateLimited =>
+        CreatorProfileSetupPage.rateLimited,
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(
+      creatorProfileSetupViewModelProvider,
+      (prev, next) => _toastError(prev?.value?.error, next.value?.error),
+    );
     final c = context.colors;
     final vm = ref.read(creatorProfileSetupViewModelProvider.notifier);
     final s = ref.watch(creatorProfileSetupViewModelProvider).value;
@@ -217,15 +238,6 @@ class _CreatorProfileSetupPageState
         ),
       );
     }
-    final message = switch (state.error) {
-      CreatorProfileSetupError.photoTooLarge =>
-        CreatorProfileSetupPage.photoTooLarge,
-      CreatorProfileSetupError.saveFailed => CreatorProfileSetupPage.saveFailed,
-      CreatorProfileSetupError.rateLimited =>
-        CreatorProfileSetupPage.rateLimited,
-      null => null,
-    };
-
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -380,20 +392,6 @@ class _CreatorProfileSetupPageState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (message != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          message,
-                          textAlign: TextAlign.center,
-                          style: CoraTextStyles.meta.copyWith(
-                            color: c.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ),
                   CoraPrimaryButton(
                     label: '시작하기',
                     look: CoraPrimaryButtonLook.accent,

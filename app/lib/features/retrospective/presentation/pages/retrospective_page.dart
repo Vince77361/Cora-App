@@ -16,7 +16,7 @@ import '../../../../core/ui/interest_icons.dart'
     show ClosePainter, InterestIcon;
 import '../../../keep/presentation/keep_text.dart';
 import '../../../keep/presentation/proposal_launcher.dart';
-import '../../../keep/presentation/widgets/keep_toast.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../keep/presentation/widgets/value_sheets.dart';
 import '../../../../core/ui/canvas_text.dart';
 import '../../../offer_terms/presentation/offer_terms_text.dart' show won;
@@ -76,7 +76,7 @@ class _RetrospectivePageState extends ConsumerState<RetrospectivePage> {
   Future<void> _justThisOnce() async {
     final saved = await _vm.justThisOnce();
     if (!saved || !mounted) return;
-    showKeepToast(context, RetroTexts.saved);
+    showCoraToast(context, RetroTexts.saved);
     _leave();
   }
 
@@ -86,7 +86,7 @@ class _RetrospectivePageState extends ConsumerState<RetrospectivePage> {
     if (saved == null || !mounted) return;
     final target = saved.newProposal;
     if (target == null) {
-      showKeepToast(context, RetroTexts.cannotProposeNow);
+      showCoraToast(context, RetroTexts.cannotProposeNow);
       context.go(AppRoutes.keep);
       return;
     }

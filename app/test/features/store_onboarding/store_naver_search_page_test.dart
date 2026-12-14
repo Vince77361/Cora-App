@@ -281,7 +281,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('shows the unreachable message and keeps the input', (
+  testWidgets('toasts the unreachable message and keeps the input', (
     tester,
   ) async {
     final stores = FakeStoreRepository()..failNaverSearch = true;
@@ -289,13 +289,29 @@ void main() {
 
     await _search(tester, name: '한그릇', area: '성수동');
 
+    // 문구는 토스트로만 뜬다. 찾기 단추 위 본문에는 남지 않는다.
     expect(find.text('네이버에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(StoreNaverSearchPage),
+        matching: find.text('네이버에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.'),
+      ),
+      findsNothing,
+    );
     expect(find.text('한그릇'), findsOneWidget);
     expect(find.text('성수동'), findsOneWidget);
     expect(find.text('네이버에서 찾기'), findsOneWidget);
+
+    // 토스트가 사라진 뒤 같은 실패가 연달아 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('네이버에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.'), findsNothing);
+    await tester.tap(find.text('네이버에서 찾기'));
+    await tester.pumpAndSettle();
+    expect(find.text('네이버에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('shows the same message when the search is over the limit', (
+  testWidgets('toasts the same message when the search is over the limit', (
     tester,
   ) async {
     final stores = FakeStoreRepository()
@@ -675,7 +691,7 @@ void main() {
     expect(find.text('성수동'), findsOneWidget);
   });
 
-  testWidgets('shows the create failure message and keeps the results', (
+  testWidgets('toasts the create failure message and keeps the results', (
     tester,
   ) async {
     final stores = FakeStoreRepository()

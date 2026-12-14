@@ -62,6 +62,8 @@ Future<_PublishingStores> _openTerms(
 }
 
 Future<void> _tapAndSettle(WidgetTester tester, String text) async {
+  // 앞서 뜬 실패 토스트가 아래 단추를 덮고 있을 수 있다. 사용자처럼 사라질 때까지 기다린 뒤 누른다.
+  await tester.pump(const Duration(seconds: 4));
   await tester.tap(find.text(text));
   await tester.pumpAndSettle();
 }
@@ -180,7 +182,7 @@ void main() {
     expect(find.text('이 조건으로 공개하기'), findsOneWidget);
   });
 
-  testWidgets('stays on the review and shows an error when publishing fails', (
+  testWidgets('stays on the review and toasts an error when publishing fails', (
     tester,
   ) async {
     final stores = await _openTerms(tester);
@@ -193,6 +195,14 @@ void main() {
     expect(currentPath(tester), AppRoutes.storeOnboardingTerms);
     expect(find.text('3 / 3'), findsOneWidget);
     expect(find.text('가게를 공개하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    // 문구는 토스트로만 뜬다. 화면 본문(단추 위)에는 남지 않는다.
+    expect(
+      find.descendant(
+        of: find.byType(ReviewSendPage),
+        matching: find.text('가게를 공개하지 못했어요. 다시 시도해 주세요.'),
+      ),
+      findsNothing,
+    );
     expect(find.text('이 조건으로 공개하기'), findsOneWidget);
 
     // 고른 값을 지우지 않고 다시 시도할 수 있다.
@@ -202,7 +212,7 @@ void main() {
   });
 
   testWidgets(
-    're-enables publishing and shows the failure message when publishing throws an Error',
+    're-enables publishing and toasts the failure message when publishing throws an Error',
     (tester) async {
       final stores = await _openTerms(tester);
       await _tapAndSettle(tester, '다음');
@@ -230,7 +240,7 @@ void main() {
     },
   );
 
-  testWidgets('shows the taken message when publishing hits place taken', (
+  testWidgets('toasts the taken message when publishing hits place taken', (
     tester,
   ) async {
     final stores = await _openTerms(tester);
@@ -245,7 +255,7 @@ void main() {
 
     await _tapAndSettle(tester, '이 조건으로 공개하기');
 
-    // N4 시트와 같은 제목·본문이 이 화면의 기존 실패 안내 자리에 나온다.
+    // N4 시트와 같은 제목·본문이 토스트로 나온다.
     expect(currentPath(tester), AppRoutes.storeOnboardingTerms);
     expect(find.text('3 / 3'), findsOneWidget);
     expect(find.textContaining('이미 Cora에 등록된 가게예요.'), findsOneWidget);

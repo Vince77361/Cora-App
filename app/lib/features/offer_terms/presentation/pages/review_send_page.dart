@@ -13,6 +13,7 @@ import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_secondary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../../core/ui/cora_step_header.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../../core/ui/fine_print_notice.dart';
 import '../../../instagram_connect/presentation/viewmodels/instagram_connect_view_model.dart';
 import '../../../server_config/domain/server_config.dart';
@@ -31,7 +32,7 @@ import '../widgets/usage_rights_sheet.dart';
 ///
 /// 모집 조건([RecruitTarget])이면 받는 사람이 `공개 모집`이고 버튼이 `이 조건으로 공개하기`다.
 /// 크리에이터가 내는 제안([CounterTarget])에는 이용료 문장이 없다(이용료는 가게가 낸다).
-/// [onSend]가 던지면(`Exception`이든 `Error`든) 이 화면에 머물며 [failureMessage]를 보이고 단추를 다시 켠다.
+/// [onSend]가 던지면(`Exception`이든 `Error`든) 이 화면에 머물며 [failureMessage]를 토스트로 띄우고 단추를 다시 켠다.
 class ReviewSendPage extends ConsumerStatefulWidget {
   const ReviewSendPage({
     super.key,
@@ -93,26 +94,23 @@ class ReviewSendPage extends ConsumerStatefulWidget {
 class _ReviewSendPageState extends ConsumerState<ReviewSendPage> {
   bool _sending = false;
 
-  /// 보내기에 실패했을 때 보일 문구. 실패하지 않았으면 null이다.
-  String? _failedMessage;
-
   Future<void> _send(OfferTerms terms) async {
     if (_sending) return;
-    setState(() {
-      _sending = true;
-      _failedMessage = null;
-    });
+    setState(() => _sending = true);
     try {
       await widget.onSend(terms);
     } on Exception catch (error) {
-      // 보내는 쪽이 실패 이유에 맞는 문구를 줬으면 그것을, 아니면 기본 문구를 보인다.
-      _failedMessage = error is ProposalSendFailure && error.message != null
-          ? error.message
-          : widget.failureMessage;
+      // 보내는 쪽이 실패 이유에 맞는 문구를 줬으면 그것을, 아니면 기본 문구를 띄운다. 토스트는 띄울 때마다
+      // 앞의 것을 치우고 새로 뜨므로 같은 실패가 연달아 나도 매번 보인다.
+      _toastFailure(
+        error is ProposalSendFailure && error.message != null
+            ? error.message!
+            : widget.failureMessage,
+      );
     } catch (error, stack) {
       // Exception이 아닌 Error(StateError 등)도 단추를 잠가 둔 채 무반응이 되면 안 된다. 같은 실패
-      // 문구를 보이되, 결함을 숨기지 않도록 Flutter 오류로도 알린다.
-      _failedMessage = widget.failureMessage;
+      // 문구를 띄우되, 결함을 숨기지 않도록 Flutter 오류로도 알린다.
+      _toastFailure(widget.failureMessage);
       FlutterError.reportError(
         FlutterErrorDetails(
           exception: error,
@@ -125,6 +123,11 @@ class _ReviewSendPageState extends ConsumerState<ReviewSendPage> {
       // 성공하면 보통 화면이 닫힌다. 그대로 남는 화면이면 다시 누를 수 있게 둔다.
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  /// 화면이 이미 닫혔으면 띄울 곳이 없으니 건너뛴다.
+  void _toastFailure(String message) {
+    if (mounted) showCoraToast(context, message);
   }
 
   Future<void> _pickUsageRights(OfferTerms terms) async {
@@ -202,7 +205,6 @@ class _ReviewSendPageState extends ConsumerState<ReviewSendPage> {
         recipientPhotoUrl: widget.recipientPhotoUrl,
         storeName: storeName,
         sending: _sending,
-        failedMessage: _failedMessage,
         onSend: () => _send(draft.value!),
         onPickUsageRights: () => _pickUsageRights(draft.value!),
         onPickDeliveryDate: () => _pickDeliveryDate(draft.value!),
@@ -250,7 +252,6 @@ class _Body extends StatelessWidget {
     required this.recipientPhotoUrl,
     required this.storeName,
     required this.sending,
-    required this.failedMessage,
     required this.onSend,
     required this.onPickUsageRights,
     required this.onPickDeliveryDate,
@@ -266,7 +267,6 @@ class _Body extends StatelessWidget {
   final String? recipientPhotoUrl;
   final String storeName;
   final bool sending;
-  final String? failedMessage;
   final VoidCallback onSend;
   final VoidCallback onPickUsageRights;
   final VoidCallback onPickDeliveryDate;
@@ -397,18 +397,6 @@ class _Body extends StatelessWidget {
                     liveRegion: true,
                     child: Text(
                       ReviewSendPage.needsInstagram,
-                      textAlign: TextAlign.center,
-                      style: CoraTextStyles.meta.copyWith(color: c.text),
-                    ),
-                  ),
-                ),
-              if (failedMessage != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      failedMessage!,
                       textAlign: TextAlign.center,
                       style: CoraTextStyles.meta.copyWith(color: c.text),
                     ),

@@ -232,7 +232,7 @@ void main() {
     ]);
   });
 
-  testWidgets('F2 stays and shows the failure message when sending fails', (
+  testWidgets('F2 stays and toasts the failure message when sending fails', (
     tester,
   ) async {
     final recorder = SendRecorder()..fail = true;
@@ -247,7 +247,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ReviewSendPage), findsOneWidget);
+    // 문구는 토스트로만 뜨고 단추 위 본문에는 남지 않는다.
     expect(find.text('잠시 문제가 생겼어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ReviewSendPage),
+        matching: find.text('잠시 문제가 생겼어요. 다시 시도해 주세요.'),
+      ),
+      findsNothing,
+    );
+
+    // 토스트가 사라지면 아무 문구도 남지 않는다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('잠시 문제가 생겼어요. 다시 시도해 주세요.'), findsNothing);
 
     recorder.fail = false;
     await tester.tap(find.text('이 조건으로 보내기'));
@@ -256,8 +268,34 @@ void main() {
     expect(find.text('잠시 문제가 생겼어요. 다시 시도해 주세요.'), findsNothing);
   });
 
+  testWidgets('F2 toasts again when sending fails a second time in a row', (
+    tester,
+  ) async {
+    final recorder = SendRecorder()..fail = true;
+    await pumpProposal(
+      tester,
+      start: ProposalStart.review,
+      target: _newOffer,
+      recorder: recorder,
+    );
+
+    await tester.tap(find.text('이 조건으로 보내기'));
+    await tester.pumpAndSettle();
+    expect(find.text('잠시 문제가 생겼어요. 다시 시도해 주세요.'), findsOneWidget);
+
+    // 첫 토스트가 사라진 뒤 같은 실패가 다시 나도 토스트가 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('잠시 문제가 생겼어요. 다시 시도해 주세요.'), findsNothing);
+    await tester.tap(find.text('이 조건으로 보내기'));
+    await tester.pumpAndSettle();
+
+    expect(recorder.sent, hasLength(2));
+    expect(find.text('잠시 문제가 생겼어요. 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
   testWidgets(
-    're-enables publishing and shows the failure message when sending throws an Error',
+    're-enables publishing and toasts the failure message when sending throws an Error',
     (tester) async {
       final recorder = SendRecorder()..error = StateError('boom');
       await pumpProposal(
@@ -274,6 +312,7 @@ void main() {
       expect(tester.takeException(), isStateError);
       expect(find.text('잠시 문제가 생겼어요. 다시 시도해 주세요.'), findsOneWidget);
 
+      await tester.pump(const Duration(seconds: 4));
       recorder.error = null;
       await tester.tap(find.text('이 조건으로 보내기'));
       await tester.pumpAndSettle();

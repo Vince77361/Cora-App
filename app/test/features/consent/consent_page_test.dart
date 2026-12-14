@@ -164,7 +164,7 @@ void main() {
     expect(_startEnabled(tester), isFalse);
   });
 
-  testWidgets('shows a failure line and keeps the checks when saving fails', (
+  testWidgets('toasts a failure and keeps the checks when saving fails', (
     tester,
   ) async {
     await pumpCoraApp(tester, auth: _signedIn(), me: _versionChanged());
@@ -178,10 +178,27 @@ void main() {
     await tester.tap(find.byKey(ConsentPage.startKey));
     await tester.pumpAndSettle();
 
+    // 문구는 토스트로만 뜬다. 시작 단추 위 본문에는 남지 않는다.
     expect(find.text('동의를 저장하지 못했어요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ConsentPage),
+        matching: find.text('동의를 저장하지 못했어요.'),
+      ),
+      findsNothing,
+    );
     expect(currentPath(tester), AppRoutes.consent);
     expect(_startEnabled(tester), isTrue);
 
+    // 토스트가 사라진 뒤 같은 실패가 연달아 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('동의를 저장하지 못했어요.'), findsNothing);
+    repo.failures.add(const ConsentFailure());
+    await tester.tap(find.byKey(ConsentPage.startKey));
+    await tester.pumpAndSettle();
+    expect(find.text('동의를 저장하지 못했어요.'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
     await tester.tap(find.byKey(ConsentPage.startKey));
     await tester.pumpAndSettle();
     expect(currentPath(tester), AppRoutes.role);

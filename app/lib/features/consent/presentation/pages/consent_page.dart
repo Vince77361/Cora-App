@@ -9,6 +9,7 @@ import '../../../../core/ui/cora_icon_painters.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../account_deletion/presentation/widgets/withdraw_link.dart';
 import '../../../auth/domain/auth_repository_provider.dart';
 import '../../../help/presentation/legal_links.dart';
@@ -72,6 +73,18 @@ Widget _failedView(WidgetRef ref, {required VoidCallback onRetry}) {
   );
 }
 
+/// 기록하는 중에서 실패로 바뀐 때만 토스트를 띄운다. 시도마다 불러오는 중을 거치므로 같은 실패가 연달아
+/// 나도 매번 뜬다.
+void _toastSaveFailed(
+  BuildContext context,
+  AsyncValue<Object?>? prev,
+  AsyncValue<Object?> next,
+) {
+  if (next.hasError && !next.isLoading && (prev?.isLoading ?? false)) {
+    showCoraToast(context, ConsentPage.saveFailed);
+  }
+}
+
 /// 첫 로그인(만 14세 확인 없음): 화면 없이 기록한다. 이 위젯이 처음 그려질 때 한 번만 보낸다.
 class _SilentRecord extends ConsumerStatefulWidget {
   const _SilentRecord();
@@ -121,6 +134,10 @@ class _AgeConfirm extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
+    ref.listen(
+      consentViewModelProvider,
+      (prev, next) => _toastSaveFailed(context, prev, next),
+    );
     final state = ref.watch(consentViewModelProvider);
     final bottom = _bottomInset(context);
     void confirm() => unawaited(
@@ -147,7 +164,6 @@ class _AgeConfirm extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (state.hasError && !state.isLoading) const _FailedLine(),
               CoraPrimaryButton(
                 key: ConsentPage.ageConfirmKey,
                 label: ConsentPage.ageConfirmLabel,
@@ -187,6 +203,10 @@ class _ConsentFormState extends ConsumerState<_ConsentForm> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    ref.listen(
+      consentViewModelProvider,
+      (prev, next) => _toastSaveFailed(context, prev, next),
+    );
     final state = ref.watch(consentViewModelProvider);
     final saving = state.isLoading;
     final bottom = _bottomInset(context);
@@ -249,7 +269,6 @@ class _ConsentFormState extends ConsumerState<_ConsentForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (state.hasError && !saving) const _FailedLine(),
               CoraPrimaryButton(
                 key: ConsentPage.startKey,
                 label: ConsentPage.startLabel,
@@ -295,27 +314,6 @@ class _SignOutButton extends ConsumerWidget {
                 ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FailedLine extends StatelessWidget {
-  const _FailedLine();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Semantics(
-        liveRegion: true,
-        child: Text(
-          ConsentPage.saveFailed,
-          textAlign: TextAlign.center,
-          style: CoraTextStyles.meta.copyWith(
-            color: context.colors.textSecondary,
           ),
         ),
       ),

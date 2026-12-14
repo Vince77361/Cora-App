@@ -14,6 +14,7 @@ import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../../core/ui/cora_network_photo.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../domain/my_store.dart';
 import '../viewmodels/my_store_view_model.dart';
 import '../viewmodels/store_edit_view_model.dart';
@@ -144,19 +145,34 @@ class _EditFormState extends ConsumerState<_EditForm> {
     ref.read(storeEditViewModelProvider.notifier).setRegionSido(picked);
   }
 
+  /// 저장·사진 올리기가 실패하면 토스트로 알린다. 뷰모델이 시도를 시작할 때 실패 표시를 비우므로 같은 실패가
+  /// 두 번째로 나도 꺼졌다 다시 켜져 매번 뜬다.
+  void _toastFailures(StoreEditState? prev, StoreEditState? next) {
+    if (next == null) return;
+    if (next.saveFailed && !(prev?.saveFailed ?? false)) {
+      showCoraToast(context, StoreEditPage.saveFailed);
+      return;
+    }
+    final photo = next.photoProblem;
+    if (photo != null && photo != prev?.photoProblem) {
+      showCoraToast(
+        context,
+        photo == StorePhotoProblem.tooLarge
+            ? StoreEditPage.photoTooLarge
+            : StoreEditPage.photoFailed,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    ref.listen(
+      storeEditViewModelProvider,
+      (prev, next) => _toastFailures(prev?.value, next.value),
+    );
     final vm = ref.read(storeEditViewModelProvider.notifier);
     final state = ref.watch(storeEditViewModelProvider).value ?? widget.initial;
     final bottom = math.max(32.0, MediaQuery.viewPaddingOf(context).bottom);
-    final message = state.saveFailed
-        ? StoreEditPage.saveFailed
-        : switch (state.photoProblem) {
-            StorePhotoProblem.tooLarge => StoreEditPage.photoTooLarge,
-            StorePhotoProblem.failed => StoreEditPage.photoFailed,
-            null => null,
-          };
 
     StoreTextBox box(
       StoreTextField field,
@@ -258,18 +274,6 @@ class _EditFormState extends ConsumerState<_EditForm> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (message != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        message,
-                        textAlign: TextAlign.center,
-                        style: CoraTextStyles.meta.copyWith(color: c.text),
-                      ),
-                    ),
-                  ),
                 CoraPrimaryButton(
                   label: StoreEditPage.saveLabel,
                   onPressed: state.canSave ? _save : null,

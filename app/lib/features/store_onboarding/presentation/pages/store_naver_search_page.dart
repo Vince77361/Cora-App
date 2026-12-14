@@ -12,6 +12,7 @@ import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_step_header.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../domain/naver_place.dart';
 import '../viewmodels/store_links_view_model.dart';
 import '../viewmodels/store_naver_search_view_model.dart';
@@ -131,8 +132,28 @@ class _StoreNaverSearchPageState extends ConsumerState<StoreNaverSearchPage> {
     }
   }
 
+  /// 찾기·만들기가 실패하면 토스트로 알린다. 뷰모델이 시도를 시작할 때 problem을 비우므로 같은 실패가
+  /// 두 번째로 나도 null에서 다시 켜져 매번 뜬다. `placeTaken`은 시트가 따로 맡는다.
+  void _toastProblem(StoreNaverProblem? prev, StoreNaverProblem? next) {
+    if (next == null || next == prev) return;
+    final message = switch (next) {
+      StoreNaverProblem.unreachable ||
+      StoreNaverProblem.rateLimited => StoreNaverSearchPage.unreachable,
+      StoreNaverProblem.notFound => StoreNaverSearchPage.notFound,
+      StoreNaverProblem.alreadyPublished =>
+        StoreLinksViewModel.alreadyPublished,
+      StoreNaverProblem.failed => StoreManualPage.createFailed,
+      _ => null,
+    };
+    if (message != null) showCoraToast(context, message);
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(
+      storeNaverSearchViewModelProvider,
+      (prev, next) => _toastProblem(prev?.value?.problem, next.value?.problem),
+    );
     final c = context.colors;
     final state = ref.watch(storeNaverSearchViewModelProvider).value;
     final vm = ref.read(storeNaverSearchViewModelProvider.notifier);
@@ -147,15 +168,6 @@ class _StoreNaverSearchPageState extends ConsumerState<StoreNaverSearchPage> {
       results ? 30.0 : 22.0,
       MediaQuery.viewPaddingOf(context).bottom,
     );
-    final message = switch (s.problem) {
-      StoreNaverProblem.unreachable ||
-      StoreNaverProblem.rateLimited => StoreNaverSearchPage.unreachable,
-      StoreNaverProblem.notFound => StoreNaverSearchPage.notFound,
-      StoreNaverProblem.alreadyPublished =>
-        StoreLinksViewModel.alreadyPublished,
-      StoreNaverProblem.failed => StoreManualPage.createFailed,
-      _ => null,
-    };
     return PopScope(
       // 결과가 있거나 만드는 중이면 시스템 뒤로(안드로이드)도 머리글 뒤로와 같이 [_back]이 맡는다.
       canPop: s.results == null && !s.creating,
@@ -211,20 +223,6 @@ class _StoreNaverSearchPageState extends ConsumerState<StoreNaverSearchPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (message != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              message,
-                              textAlign: TextAlign.center,
-                              style: CoraTextStyles.meta.copyWith(
-                                color: c.text,
-                              ),
-                            ),
-                          ),
-                        ),
                       switch (mode) {
                         _Mode.input => _PillButton(
                           key: const ValueKey('storeNaver.primary'),

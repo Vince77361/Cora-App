@@ -184,6 +184,9 @@ class CreatorProfileSetupViewModel
   Future<void> pickPhoto() async {
     final current = state.value;
     if (current == null || current.saving) return;
+    // 지난 오류를 먼저 비운다. 화면이 오류가 켜질 때마다 토스트를 띄우므로, 같은 오류(5MB 초과)가 연달아
+    // 나도 꺼졌다 다시 켜져야 두 번째도 뜬다.
+    state = AsyncData(current.copyWith(clearError: true));
     final picked = await ref.read(photoPickerProvider).pick();
     if (!ref.mounted || picked == null) return;
     final latest = state.value ?? current;

@@ -14,6 +14,7 @@ import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_select_card.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../account_deletion/presentation/widgets/withdraw_link.dart';
 import '../../../auth/domain/auth_repository_provider.dart';
 import '../../../discovery/presentation/widgets/discovery_toast.dart';
@@ -144,6 +145,14 @@ class _ContentState extends ConsumerState<_Content> {
 
   @override
   Widget build(BuildContext context) {
+    // 저장에 실패해도 화면을 떠나지 않고 토스트로 알린다. 저장을 다시 시작할 때 saveFailed를 비우므로
+    // 두 번째 실패도 꺼졌다 다시 켜져 매번 뜬다.
+    ref.listen(roleSelectViewModelProvider, (prev, next) {
+      final failed = next.value?.saveFailed ?? false;
+      if (failed && !(prev?.value?.saveFailed ?? false)) {
+        showCoraToast(context, RoleSelectPage.serverUnreachable);
+      }
+    });
     final c = context.colors;
     final vm = ref.read(roleSelectViewModelProvider.notifier);
     final bottom = math.max(32.0, MediaQuery.viewPaddingOf(context).bottom);
@@ -210,21 +219,6 @@ class _ContentState extends ConsumerState<_Content> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (state.saveFailed)
-                // 저장에 실패해도 화면을 떠나지 않는다. 버튼을 다시 누르면 다시 저장한다.
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      RoleSelectPage.serverUnreachable,
-                      textAlign: TextAlign.center,
-                      style: CoraTextStyles.meta.copyWith(
-                        color: c.textSecondary,
-                      ),
-                    ),
-                  ),
-                ),
               CoraPrimaryButton(
                 label: current.button,
                 onPressed: state.saving ? null : () => _confirm(context, ref),

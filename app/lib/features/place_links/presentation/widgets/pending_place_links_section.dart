@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../viewmodels/pending_place_links_view_model.dart';
 import 'place_link_confirm_card.dart';
-import 'place_link_toast.dart';
+import '../../../../core/ui/cora_toast.dart';
 
 /// 게시글 목록 화면의 맨 위에 놓는 대기 카드 묶음(설계 7.1). 답하지 않은 카드가 없으면 아무것도 그리지
 /// 않는다. 있으면 최신 3개만 보인다. 한 장에 답하면 그 카드가 빠지고 가려져 있던 다음 카드가 올라온다.
@@ -34,7 +34,7 @@ class PendingPlaceLinksSection extends ConsumerWidget {
                     .read(pendingPlaceLinksViewModelProvider.notifier)
                     .answer(card.id, yes);
                 if (message != null && context.mounted) {
-                  showPlaceLinkToast(context, message);
+                  showCoraToast(context, message);
                 }
               },
             ),

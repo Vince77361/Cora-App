@@ -212,7 +212,7 @@ void main() {
     expect(_saveAction(tester), isNotNull);
   });
 
-  testWidgets('keeps the input and shows an error when saving fails', (
+  testWidgets('keeps the input and toasts an error when saving fails', (
     tester,
   ) async {
     final stores = FakeStoreRepository(store: sampleStore())..failUpdate = true;
@@ -224,9 +224,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(StoreEditPage), findsOneWidget);
-    expect(_text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    // 문구는 토스트로만 뜨고 저장 단추 위 본문에는 남지 않는다.
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(StoreEditPage),
+        matching: find.text('저장하지 못했어요. 다시 시도해 주세요.'),
+      ),
+      findsNothing,
+    );
     expect(_text('두그릇 라멘'), findsOneWidget);
     expect(_saveAction(tester), isNotNull);
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsNothing);
+    await tester.tap(_text('저장'));
+    await tester.pumpAndSettle();
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('picks the industry class and the province from sheets', (
@@ -291,7 +307,9 @@ void main() {
     expect(stores.edits.single.coverPhotoPath, 'stores/user-1/new.png');
   });
 
-  testWidgets('says so when the picked photo is over 5MB', (tester) async {
+  testWidgets('toasts the size message when the picked photo is over 5MB', (
+    tester,
+  ) async {
     final picker = FakePhotoPicker(
       next: PickedPhoto(
         bytes: Uint8List(5 * 1024 * 1024 + 1),
@@ -304,11 +322,13 @@ void main() {
     await tester.tap(_text('사진 바꾸기'));
     await tester.pumpAndSettle();
 
-    expect(_text('사진이 너무 커요. 5MB 이하로 골라 주세요.'), findsOneWidget);
+    expect(find.text('사진이 너무 커요. 5MB 이하로 골라 주세요.'), findsOneWidget);
     expect(uploader.uploadCalls, 0);
   });
 
-  testWidgets('says so when the photo upload fails', (tester) async {
+  testWidgets('toasts the failure message when the photo upload fails', (
+    tester,
+  ) async {
     final picker = FakePhotoPicker(
       next: PickedPhoto(bytes: Uint8List(8), contentType: 'image/jpeg'),
     );
@@ -318,7 +338,15 @@ void main() {
     await tester.tap(_text('사진 바꾸기'));
     await tester.pumpAndSettle();
 
-    expect(_text('사진을 올리지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(find.text('사진을 올리지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+
+    // 같은 실패가 연달아 나도 두 번째 토스트가 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('사진을 올리지 못했어요. 다시 시도해 주세요.'), findsNothing);
+    await tester.tap(_text('사진 바꾸기'));
+    await tester.pumpAndSettle();
+    expect(find.text('사진을 올리지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('the save button waits while a photo is uploading', (

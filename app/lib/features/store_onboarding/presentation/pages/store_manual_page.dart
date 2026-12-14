@@ -13,6 +13,7 @@ import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_step_header.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../domain/my_store.dart';
 import '../viewmodels/store_edit_view_model.dart' show StorePhotoProblem;
 import '../viewmodels/store_links_view_model.dart';
@@ -85,20 +86,39 @@ class _StoreManualPageState extends ConsumerState<StoreManualPage> {
     );
   }
 
+  /// 만들기·사진 올리기가 실패하면 토스트로 알린다. 뷰모델이 시도를 시작할 때 problem을 비우므로
+  /// 같은 실패가 두 번째로 나도 null에서 다시 켜져 매번 뜬다.
+  void _toastProblems(StoreManualState? prev, StoreManualState? next) {
+    if (next == null) return;
+    final problem = next.problem;
+    if (problem != null && problem != prev?.problem) {
+      showCoraToast(context, switch (problem) {
+        StoreManualProblem.alreadyPublished =>
+          StoreLinksViewModel.alreadyPublished,
+        StoreManualProblem.failed => StoreManualPage.createFailed,
+      });
+      return;
+    }
+    final photo = next.photoProblem;
+    if (photo != null && photo != prev?.photoProblem) {
+      showCoraToast(
+        context,
+        photo == StorePhotoProblem.tooLarge
+            ? StoreEditPage.photoTooLarge
+            : StoreEditPage.photoFailed,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    ref.listen(
+      storeManualViewModelProvider,
+      (prev, next) => _toastProblems(prev?.value, next.value),
+    );
     final state = ref.watch(storeManualViewModelProvider).value;
     final vm = ref.read(storeManualViewModelProvider.notifier);
     final bottom = math.max(32.0, MediaQuery.viewPaddingOf(context).bottom);
-    final message = switch ((state?.problem, state?.photoProblem)) {
-      (StoreManualProblem.alreadyPublished, _) =>
-        StoreLinksViewModel.alreadyPublished,
-      (StoreManualProblem.failed, _) => StoreManualPage.createFailed,
-      (_, StorePhotoProblem.tooLarge) => StoreEditPage.photoTooLarge,
-      (_, StorePhotoProblem.failed) => StoreEditPage.photoFailed,
-      _ => null,
-    };
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -171,18 +191,6 @@ class _StoreManualPageState extends ConsumerState<StoreManualPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (message != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            message,
-                            textAlign: TextAlign.center,
-                            style: CoraTextStyles.meta.copyWith(color: c.text),
-                          ),
-                        ),
-                      ),
                     CoraPrimaryButton(
                       label: StoreManualPage.createLabel,
                       look: CoraPrimaryButtonLook.accent,

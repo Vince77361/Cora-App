@@ -7,7 +7,7 @@ import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../help/presentation/help_text.dart';
 import '../../../help/presentation/legal_links.dart';
-import '../../../keep/presentation/widgets/keep_toast.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../onboarding/presentation/viewmodels/me_view_model.dart';
 import '../../domain/account_suspended_provider.dart';
 import '../viewmodels/auth_view_model.dart';
@@ -54,7 +54,7 @@ class _AccountSuspendedPageState extends ConsumerState<AccountSuspendedPage> {
       return;
     }
     setState(() => _checking = false);
-    showKeepToast(
+    showCoraToast(
       context,
       result == SuspensionRecheck.stillSuspended
           ? AccountSuspendedPage.stillSuspended

@@ -292,7 +292,7 @@ void main() {
     expect(find.byType(PrinciplesPage), findsOneWidget);
   });
 
-  testWidgets('shows an error and keeps the input when saving fails', (
+  testWidgets('toasts an error and keeps the input when saving fails', (
     tester,
   ) async {
     final repo = FakeCreatorProfileRepository()..failSave = true;
@@ -303,13 +303,29 @@ void main() {
     await tester.tap(find.text('시작하기'));
     await tester.pumpAndSettle();
 
+    // 문구는 토스트로만 뜬다. 시작하기 단추 위 본문에는 남지 않는다.
     expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(CreatorProfileSetupPage),
+        matching: find.text('저장하지 못했어요. 다시 시도해 주세요.'),
+      ),
+      findsNothing,
+    );
     expect(currentPath(tester), AppRoutes.creatorProfileSetup);
     expect(find.text('서윤'), findsOneWidget);
     expect(find.text('서울특별시'), findsOneWidget);
     expect(_start(tester).onPressed, isNotNull);
 
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsNothing);
+    await tester.tap(find.text('시작하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+
     // 다시 누르면 다시 저장한다.
+    await tester.pump(const Duration(seconds: 4));
     repo.failSave = false;
     await tester.tap(find.text('시작하기'));
     await tester.pumpAndSettle();

@@ -10,6 +10,7 @@ import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_step_header.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../place_links/domain/place_link_card.dart';
 import '../../../place_links/presentation/widgets/place_link_confirm_sheet.dart';
 import '../../domain/source_link.dart';
@@ -127,7 +128,13 @@ class _LinksFormState extends ConsumerState<_LinksForm> {
       case StoreLinksOutcome.analysisFailed:
         _enterManually(afterFailure: true);
       case StoreLinksOutcome.failed:
-        break;
+        // 서버에 닿지 못했거나 이미 공개한 가게다. 문구는 뷰모델이 정해 두고, 누를 때마다 토스트가 새로 뜬다.
+        // 누를 수 없어 돌아온 경우에는 문구가 없다.
+        final message = ref
+            .read(storeLinksViewModelProvider)
+            .value
+            ?.errorMessage;
+        if (message != null) showCoraToast(context, message);
     }
   }
 
@@ -146,7 +153,6 @@ class _LinksFormState extends ConsumerState<_LinksForm> {
         ref.watch(storeLinksViewModelProvider).value ?? widget.initial;
     final vm = ref.read(storeLinksViewModelProvider.notifier);
     final bottom = math.max(32.0, MediaQuery.viewPaddingOf(context).bottom);
-    final error = state.errorMessage;
     final noteStyle = CoraTextStyles.meta.copyWith(
       height: 1.6,
       color: c.textSecondary,
@@ -223,11 +229,8 @@ class _LinksFormState extends ConsumerState<_LinksForm> {
                     child: Semantics(
                       liveRegion: true,
                       child: InlineActionText(
-                        // 서버에 닿지 못했을 때는 안내 대신 그 문구를 보인다.
-                        text: error == null ? StoreLinksPage.note : '$error ',
-                        style: error == null
-                            ? noteStyle
-                            : noteStyle.copyWith(color: c.text),
+                        text: StoreLinksPage.note,
+                        style: noteStyle,
                         action: StoreLinksPage.manualEntryLabel,
                         // 캔버스의 `<a>`는 밑줄이 있고 밑줄 색은 글자색(라이트 #17181C, 다크 #F2F3F5)이다.
                         actionStyle: noteStyle.copyWith(

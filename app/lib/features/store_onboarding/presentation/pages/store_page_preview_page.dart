@@ -14,6 +14,7 @@ import '../../../../core/ui/cora_network_photo.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_step_header.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../domain/my_store.dart';
 import '../../domain/store_page_copy.dart';
 import '../../domain/store_repository.dart';
@@ -57,7 +58,6 @@ class StorePagePreviewPage extends ConsumerStatefulWidget {
 
 class _StorePagePreviewPageState extends ConsumerState<StorePagePreviewPage> {
   bool _advancing = false;
-  bool _failed = false;
 
   /// 이름이나 지역이 없는 채로 버튼을 눌렀다. 채우면 안내가 사라진다.
   bool _pressedIncomplete = false;
@@ -100,20 +100,16 @@ class _StorePagePreviewPageState extends ConsumerState<StorePagePreviewPage> {
     }
     // 공개된 가게는 등록 단계가 이미 끝났다.
     if (!store.isPublished) {
-      setState(() {
-        _advancing = true;
-        _failed = false;
-      });
+      setState(() => _advancing = true);
       try {
         await ref
             .read(myStoreViewModelProvider.notifier)
             .advance(StoreOnboardingStep.terms);
       } on StoreFailure {
         if (mounted) {
-          setState(() {
-            _advancing = false;
-            _failed = true;
-          });
+          setState(() => _advancing = false);
+          // 매번 앞의 토스트를 치우고 새로 띄우므로 연달아 실패해도 다시 보인다.
+          showCoraToast(context, StorePagePreviewPage.saveFailed);
         }
         return;
       }
@@ -174,11 +170,9 @@ class _StorePagePreviewPageState extends ConsumerState<StorePagePreviewPage> {
     );
   }
 
-  /// 다음으로 갈 수 없는 이유를 버튼 위에 한 줄로 알린다.
+  /// 이름이나 지역이 비어 다음으로 갈 수 없는 이유를 버튼 위에 한 줄로 알린다(입력 검증이라 화면에 둔다).
   Widget _warning(MyStore store, CoraColors c) {
-    final text = _failed
-        ? StorePagePreviewPage.saveFailed
-        : !_pressedIncomplete
+    final text = !_pressedIncomplete
         ? null
         : !store.hasName
         ? StorePagePreviewPage.nameMissing

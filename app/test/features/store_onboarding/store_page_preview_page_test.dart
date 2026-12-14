@@ -456,7 +456,7 @@ void main() {
     expect(find.text('1 / 3'), findsOneWidget);
   });
 
-  testWidgets('stays on the page and says so when saving the step fails', (
+  testWidgets('stays on the page and toasts when saving the step fails', (
     tester,
   ) async {
     final stores = await _pumpPage(
@@ -469,7 +469,24 @@ void main() {
 
     expect(stores.advanced, [StoreOnboardingStep.terms]);
     expect(find.byType(StorePagePreviewPage), findsOneWidget);
+    // 문구는 토스트로만 뜬다. 모집 단추 위 본문에는 남지 않는다.
     expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(StorePagePreviewPage),
+        matching: find.text('저장하지 못했어요. 다시 시도해 주세요.'),
+      ),
+      findsNothing,
+    );
+
+    // 토스트가 사라진 뒤 같은 실패가 연달아 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsNothing);
+    await tester.tap(find.text('크리에이터 모집'));
+    await tester.pumpAndSettle();
+    expect(stores.advanced, hasLength(2));
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   for (final label in ['크리에이터 모집']) {
