@@ -797,6 +797,32 @@ describe('payments', () => {
       expect(offer.paymentDueAt).toBeNull();
     });
 
+    it('issues one tracking link when a blog collaboration with click pay is funded', async () => {
+      const blog = await seed({ copy: { ...TERMS, format: 'BLOG' } });
+      await webhook(
+        await startPayment(blog.collaborationId),
+        'APPROVED',
+      ).expect(200);
+
+      const links = await prisma.trackingLink.findMany();
+      expect(links.map((l) => l.collaborationId)).toEqual([
+        blog.collaborationId,
+      ]);
+      expect(links[0].code).toMatch(/^[0-9A-Za-z]{10}$/);
+      expect(links[0].destinationUrl).toBe(
+        `https://map.naver.com/p/search/${encodeURIComponent('성수동 하루 한 컵')}`,
+      );
+    });
+
+    it('issues no tracking link when a non blog collaboration is funded', async () => {
+      const reels = await seed();
+      await webhook(
+        await startPayment(reels.collaborationId),
+        'APPROVED',
+      ).expect(200);
+      expect(await prisma.trackingLink.count()).toBe(0);
+    });
+
     it('tells the creator once with the store name and photo', async () => {
       const s = await seed();
       const paymentId = await startPayment(s.collaborationId);

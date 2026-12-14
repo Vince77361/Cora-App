@@ -77,7 +77,13 @@ const isProduction = (env: Env) => env.NODE_ENV === 'production';
 const isProductionDeploy = (env: Env) => env.DEPLOY_ENV === 'production';
 // 개발·테스트에서는 비어도 되지만, 값을 적었다면 잘못된 값을 시작할 때 알아야 한다.
 const isProductionOrGiven =
-  (key: 'PAYOUT_ACCOUNT_KEY' | 'PAYMENT_WEBHOOK_SECRET') => (env: Env) =>
+  (
+    key:
+      | 'PAYOUT_ACCOUNT_KEY'
+      | 'PAYMENT_WEBHOOK_SECRET'
+      | 'TRACKING_FINGERPRINT_KEY',
+  ) =>
+  (env: Env) =>
     isProduction(env) || !!env[key];
 
 // 운영에서 켜 둔 플랫폼이 있으면 토큰을 봉할 키가 반드시 있어야 한다. 값을 적었다면 개발에서도 형식을 검사한다.
@@ -402,6 +408,15 @@ export class Env {
   @IsNotEmpty()
   @MinLength(32)
   PAYMENT_WEBHOOK_SECRET?: string;
+
+  // 블로그 추적 링크 클릭의 기기 지문(HMAC)을 만드는 서버 키. 운영에서는 필수이고(32자 이상), 개발·시험에서 비우면 코드의 고정 개발 값을 쓴다.
+  // 그 개발 값은 공개되어 있어 운영에서 쓰면 지문이 추측 가능해지므로, 운영은 키가 없으면 시작을 거부한다. 로그·응답에 넣지 않는다.
+  @Expose()
+  @ValidateIf(isProductionOrGiven('TRACKING_FINGERPRINT_KEY'))
+  @IsString()
+  @IsNotEmpty()
+  @MinLength(32)
+  TRACKING_FINGERPRINT_KEY?: string;
 
   // 수수료율(%). 수수료는 Math.floor(상한 × 수수료율 / 100)이다.
   @Expose()

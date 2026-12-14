@@ -186,6 +186,19 @@ export class PlaceLinksRepository {
     });
   }
 
+  // 이 가게에 연결된(LINKED) 네이버 플레이스 ID. 사장님이 직접 넣은 지도 링크(OWNER_LINK)를 먼저 믿고, 없으면 가장 최근 연결이다.
+  // 가게 하나에 연결 줄이 둘 이상일 수 있어(점수 자동 연결 + 확인 카드) 순서를 정해 하나만 돌려준다.
+  async linkedNaverPlaceId(storeId: string): Promise<string | null> {
+    const rows = await this.prisma.storePlaceLink.findMany({
+      where: { storeId, source: 'NAVER_PLACE', status: 'LINKED' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { externalId: true, method: true },
+      take: 10,
+    });
+    const owner = rows.find((r) => r.method === 'OWNER_LINK');
+    return (owner ?? rows[0])?.externalId ?? null;
+  }
+
   // 사장님이 A2 지도 링크를 바꾸거나 지울 때 옛 줄만 해제한다. 점수·확인 카드로 붙은 줄은 건드리지 않는다.
   async revokeOwnerMapLinks(storeId: string): Promise<void> {
     await this.prisma.storePlaceLink.updateMany({

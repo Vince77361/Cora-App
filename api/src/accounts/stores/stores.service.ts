@@ -687,6 +687,16 @@ export class StoresService {
     };
   }
 
+  // 블로그 추적 링크가 가게 지도 검색 주소를 만들 때 쓴다. 공개 여부와 관계없이 읽는다(협업이 이미 시작된 가게다). 지워진 가게는 null.
+  async getMapSearchContext(
+    storeId: string,
+  ): Promise<{ name: string | null; neighborhood: string | null } | null> {
+    if (!UUID.test(storeId)) return null;
+    const store = await this.stores.findById(storeId);
+    if (!store) return null;
+    return { name: store.name, neighborhood: store.neighborhood };
+  }
+
   // 가게의 인스타그램 링크에서 아이디를 꺼낸다. 링크를 넣지 않았거나 계정 주소가 아니면 null이다.
   async getInstagramHandle(storeId: string): Promise<string | null> {
     if (!UUID.test(storeId)) return null;

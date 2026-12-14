@@ -59,6 +59,7 @@ const productionBase = {
   OPERATOR_ALERT_FROM: 'Cora <alerts@example.com>',
   PAYOUT_ACCOUNT_KEY: Buffer.alloc(32, 9).toString('base64'),
   PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32),
+  TRACKING_FINGERPRINT_KEY: 't'.repeat(32),
   TERMS_VERSION: '2026-12-01',
   PRIVACY_VERSION: '2026-12-01',
 };
@@ -375,7 +376,12 @@ describe('loadEnv payment, payout and queue settings', () => {
     );
   });
 
-  it.each(['PAYOUT_ACCOUNT_KEY', 'PAYMENT_WEBHOOK_SECRET', 'OPERATOR_EMAIL'])(
+  it.each([
+    'PAYOUT_ACCOUNT_KEY',
+    'PAYMENT_WEBHOOK_SECRET',
+    'OPERATOR_EMAIL',
+    'TRACKING_FINGERPRINT_KEY',
+  ])(
     'allows %s to be missing outside production and requires it in production',
     (key) => {
       expect(loadEnv(valid)[key as 'OPERATOR_EMAIL']).toBeUndefined();
@@ -384,6 +390,19 @@ describe('loadEnv payment, payout and queue settings', () => {
       );
     },
   );
+
+  it('rejects a too short TRACKING_FINGERPRINT_KEY in production and when given elsewhere', () => {
+    expect(() =>
+      loadEnv({ ...productionBase, TRACKING_FINGERPRINT_KEY: 'short' }),
+    ).toThrow(/TRACKING_FINGERPRINT_KEY/);
+    expect(() =>
+      loadEnv({ ...valid, TRACKING_FINGERPRINT_KEY: 'short' }),
+    ).toThrow(/TRACKING_FINGERPRINT_KEY/);
+    expect(
+      loadEnv({ ...valid, TRACKING_FINGERPRINT_KEY: 't'.repeat(32) })
+        .TRACKING_FINGERPRINT_KEY,
+    ).toBe('t'.repeat(32));
+  });
 
   it.each([
     'short',

@@ -191,6 +191,17 @@ class FakePlaceLinksRepository extends PlaceLinksRepository {
     return Promise.resolve(this.storeNames.has(storeId));
   }
 
+  linkedNaverPlaceId(storeId: string) {
+    const linked = this.rows.filter(
+      (r) =>
+        r.storeId === storeId &&
+        r.source === 'NAVER_PLACE' &&
+        r.status === 'LINKED',
+    );
+    const owner = linked.find((r) => r.method === 'OWNER_LINK');
+    return Promise.resolve((owner ?? linked[0])?.externalId ?? null);
+  }
+
   revokeActive(id: string): Promise<boolean> {
     const row = this.rows.find((r) => r.id === id);
     if (!row || (row.status !== 'LINKED' && row.status !== 'PENDING')) {
@@ -990,6 +1001,26 @@ describe('PlaceLinksService', () => {
         '가게를 찾을 수 없어요.',
       );
       expect(repo.rows).toHaveLength(0);
+    });
+  });
+  describe('linkedNaverPlaceId', () => {
+    it('returns the linked naver place id of the store', async () => {
+      repo.seed({ storeId: STORE, externalId: '1001' });
+      expect(await service.linkedNaverPlaceId(STORE)).toBe('1001');
+    });
+
+    it('prefers the owner link and ignores pending, revoked and other source rows', async () => {
+      repo.seed({ storeId: STORE, externalId: '2002', status: 'PENDING' });
+      repo.seed({ storeId: STORE, externalId: '3003', status: 'REVOKED' });
+      repo.seed({ storeId: STORE, externalId: 'x', source: 'POST_URL' });
+      repo.seed({ storeId: STORE, externalId: '4004', method: 'SCORE_AUTO' });
+      repo.seed({ storeId: STORE, externalId: '5005', method: 'OWNER_LINK' });
+      expect(await service.linkedNaverPlaceId(STORE)).toBe('5005');
+    });
+
+    it('returns null when the store has no linked place', async () => {
+      repo.seed({ storeId: OTHER_STORE, externalId: '1001' });
+      expect(await service.linkedNaverPlaceId(STORE)).toBeNull();
     });
   });
 });

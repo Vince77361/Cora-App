@@ -8,6 +8,7 @@ import {
 } from '../../collab/collaborations/collaborations.repository';
 import { Clock } from '../../core/common/clock';
 import { SnsPlatformGate } from '../../core/common/sns-platform-gate.service';
+import { TrackingLinksService } from '../../collab/tracking-links';
 import { CollaborationEndingsService } from '../../collab/keep/collaboration-endings.service';
 import { AppError } from '../../core/common/errors/app-error';
 import { CreatorsService } from '../../accounts/creators/creators.service';
@@ -94,6 +95,7 @@ export class SubmissionsService {
     private readonly gate: SnsPlatformGate,
     private readonly youtube: YoutubeStatsPort,
     private readonly blogFeed: BlogFeedPort,
+    private readonly trackingLinks: TrackingLinksService,
   ) {}
 
   // 검사 순서: 역할 → 내 협업인가(아니면 404) → 제출할 수 있는 단계 → 링크 형식 → 내 계정의 게시물인가.
@@ -348,8 +350,8 @@ export class SubmissionsService {
         );
       }
     }
-    // TODO(7번 작업): 이 협업의 추적 링크 code를 여기서 넘긴다. 링크가 없는 협업(클릭 수당이 없다)은 계속 null이다.
-    const needle: string | null = null;
+    // 글 본문에서 찾을 이 협업의 추적 링크 code. 링크가 없는 협업(클릭 수당이 없다)은 null이라 찾지 않고 결과도 null로 둔다.
+    const needle = await this.trackingLinks.trackingCodeFor(collaboration.id);
 
     let found: Awaited<ReturnType<BlogFeedPort['findPost']>>;
     try {

@@ -27,6 +27,7 @@ import {
   readTerms,
 } from '../../accounts/stores/reward-terms';
 import { StoresService } from '../../accounts/stores/stores.service';
+import { TrackingLinksService } from '../../collab/tracking-links';
 import { UsersService } from '../../accounts/users/users.service';
 import { PaymentCreatedModel } from './dto/payment-created.model';
 import { PaymentQuoteModel } from './dto/payment-quote.model';
@@ -103,6 +104,7 @@ export class PaymentsService {
     private readonly operatorAlert: OperatorAlertPort,
     private readonly config: ConfigService,
     private readonly clock: Clock,
+    private readonly trackingLinks: TrackingLinksService,
   ) {}
 
   async getQuote(
@@ -585,6 +587,9 @@ export class PaymentsService {
     if (collaboration.offerId) {
       await this.offers.cancelPaymentDueJob(collaboration.offerId);
     }
+    // 블로그 클릭 수당이 있는 협업이면 추적 링크를 만든다(없으면 아무것도 하지 않고, 이미 있으면 그대로다).
+    // 던지면 위 작업처럼 승인 통지·재확인이 다시 불러 만든다. 크리에이터가 링크를 받으려면 결제 완료 알림 전에 있어야 한다.
+    await this.trackingLinks.issueFor(collaboration.id);
     await this.notifyFunded(collaboration, options);
   }
 

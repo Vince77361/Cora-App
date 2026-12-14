@@ -81,6 +81,8 @@ function build(
     binding: 'BOUND' as 'BOUND' | 'MATCHED' | 'MISMATCH' | 'TAKEN',
     // 블로그: 프로필에서 본인 확인한 네이버 블로그 아이디(없으면 null)와 RSS에서 글을 찾은 결과(오류면 던진다).
     verifiedBlogId: null as string | null,
+    // 이 협업의 추적 링크 code(링크가 없는 협업은 null).
+    trackingCode: null as string | null,
     blogPost: {
       found: true,
       publishedAt: new Date('2026-12-01T00:00:00.000Z'),
@@ -200,6 +202,7 @@ function build(
           : Promise.resolve(state.blogPost);
       },
     } as never,
+    { trackingCodeFor: () => Promise.resolve(state.trackingCode) } as never,
   );
   return {
     service,
@@ -816,7 +819,7 @@ describe('SubmissionsService.submit with a blog link', () => {
       {
         blog: { platform: 'NAVER_BLOG', blogId: 'haru' },
         postKey: 'haru/223456789012',
-        // 추적 링크는 7번 작업이 만든다. 그 전까지는 찾을 code가 없다.
+        // 이 협업에는 추적 링크가 없다(클릭 수당이 없다): 찾을 code가 없다.
         needle: null,
       },
     ]);
@@ -831,6 +834,46 @@ describe('SubmissionsService.submit with a blog link', () => {
       postKey: 'haru/223456789012',
       trackingLinkFound: null,
     });
+  });
+
+  it('looks for the tracking link code in the post and records whether it was found', async () => {
+    const found = build('STORE_OFFER', 'BLOG');
+    found.state.trackingCode = 'AbCdEfGh12';
+    found.state.blogPost = {
+      found: true,
+      publishedAt: new Date('2026-12-01T00:00:00.000Z'),
+      containsNeedle: true,
+    };
+    await found.service.submit(CREATOR, COLLAB, NAVER_URL);
+    expect(found.findPostCalls[0].needle).toBe('AbCdEfGh12');
+    expect(found.advances[0].patch).toMatchObject({ trackingLinkFound: true });
+
+    const missing = build('STORE_OFFER', 'BLOG');
+    missing.state.trackingCode = 'AbCdEfGh12';
+    missing.state.blogPost = {
+      found: true,
+      publishedAt: new Date('2026-12-01T00:00:00.000Z'),
+      containsNeedle: false,
+    };
+    await missing.service.submit(CREATOR, COLLAB, NAVER_URL);
+    expect(missing.findPostCalls[0].needle).toBe('AbCdEfGh12');
+    // 못 찾아도 제출은 막지 않는다. 값만 false로 남는다.
+    expect(missing.advances).toHaveLength(1);
+    expect(missing.advances[0].patch).toMatchObject({
+      trackingLinkFound: false,
+    });
+  });
+
+  it('leaves the tracking link result unknown when the collaboration has no link', async () => {
+    const none = build('STORE_OFFER', 'BLOG');
+    none.state.blogPost = {
+      found: true,
+      publishedAt: new Date('2026-12-01T00:00:00.000Z'),
+      containsNeedle: true,
+    };
+    await none.service.submit(CREATOR, COLLAB, NAVER_URL);
+    expect(none.findPostCalls[0].needle).toBeNull();
+    expect(none.advances[0].patch).toMatchObject({ trackingLinkFound: null });
   });
 
   it('checks a Tistory post the same way and does not ask who owns the blog', async () => {

@@ -29,6 +29,7 @@ import {
   PostMetrics,
   SnsMetricUnavailableError,
 } from '../src/core/integrations/platform-metrics';
+import { TrackingLinksService } from '../src/collab/tracking-links';
 import { BlogFeedPort } from '../src/core/integrations/blog-feed/blog-feed.port';
 import { FakeBlogFeedAdapter } from '../src/core/integrations/blog-feed/fake-blog-feed.adapter';
 import { ViewCountPort } from '../src/core/integrations/view-count/view-count.port';
@@ -616,6 +617,53 @@ describe('settlements', () => {
         postKey: `${NAVER_ID}/223000000001`,
         // 추적 링크는 아직 없다: 찾을 code가 없었으니 값도 없다.
         trackingLinkFound: null,
+      });
+    });
+
+    // 클릭 수당이 있는 블로그 협업. 결제가 끝났을 때처럼 추적 링크를 만들어 그 code를 돌려준다.
+    const blogWithLink = async () => {
+      const s = await seed({
+        format: 'BLOG',
+        rewardType: 'PER_VIEW',
+        ratePerThousand: 200,
+        perViewCap: 60000,
+        connected: false,
+      });
+      await app.get(TrackingLinksService).issueFor(s.collaborationId);
+      const code = await app
+        .get(TrackingLinksService)
+        .trackingCodeFor(s.collaborationId);
+      if (code === null) throw new Error('추적 링크가 만들어지지 않았어요.');
+      return { ...s, code };
+    };
+
+    it('records that the tracking link was found when the post body has its code', async () => {
+      const s = await blogWithLink();
+      feed.setPost(naver, `${NAVER_ID}/223000000011`, {
+        publishedAt: new Date(T0.getTime() + MINUTE),
+        body: `맛집 후기예요. 지도는 여기 https://api.cora.example/t/${s.code} 에서 보세요.`,
+      });
+
+      await submit(s.collaborationId, naverUrl('223000000011')).expect(200);
+
+      expect(await collaborationOf(s.collaborationId)).toMatchObject({
+        stage: 'COUNTING',
+        trackingLinkFound: true,
+      });
+    });
+
+    it('records that the tracking link was not found, without blocking the submission', async () => {
+      const s = await blogWithLink();
+      feed.setPost(naver, `${NAVER_ID}/223000000012`, {
+        publishedAt: new Date(T0.getTime() + MINUTE),
+        body: '링크를 깜빡하고 넣지 않은 후기예요.',
+      });
+
+      await submit(s.collaborationId, naverUrl('223000000012')).expect(200);
+
+      expect(await collaborationOf(s.collaborationId)).toMatchObject({
+        stage: 'COUNTING',
+        trackingLinkFound: false,
       });
     });
 

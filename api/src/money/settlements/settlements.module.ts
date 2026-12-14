@@ -12,6 +12,7 @@ import { PaymentsModule } from '../payments/payments.module';
 import { PayoutAccountsModule } from '../payout-accounts/payout-accounts.module';
 import { SnsMetricsModule } from '../../matching/sns-metrics';
 import { StoresModule } from '../../accounts/stores/stores.module';
+import { TrackingLinksModule } from '../../collab/tracking-links';
 import { UploadsModule } from '../../core/uploads/uploads.module';
 import { UsersModule } from '../../accounts/users/users.module';
 import { DeliveryAutoConfirmHandler } from './jobs/delivery-auto-confirm.handler';
@@ -51,6 +52,7 @@ import { ViewReportService } from './view-report.service';
     PaymentsModule,
     PayoutAccountsModule,
     StoresModule,
+    TrackingLinksModule,
     UploadsModule,
   ],
   providers: [

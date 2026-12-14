@@ -247,10 +247,12 @@ function build(feeRate = 10) {
   const ledgerPosts: { key: string; postings: Posting[] }[] = [];
   const notified: NotifyInput[] = [];
   const cancelledDueJobs: string[] = [];
+  const issuedLinks: string[] = [];
   const state = {
     clearPaymentDue: true,
     offerAccepted: true,
     notifyFails: false,
+    issueLinkFails: false,
   };
   const offers = {
     expireUnpaid: () => Promise.resolve(),
@@ -309,8 +311,16 @@ function build(feeRate = 10) {
     alerts,
     new ConfigService({ FEE_RATE_STORE_OFFER: feeRate }),
     clock,
+    {
+      issueFor: (collaborationId: string) => {
+        if (state.issueLinkFails) return Promise.reject(new Error('links'));
+        issuedLinks.push(collaborationId);
+        return Promise.resolve();
+      },
+    } as never,
   );
   return {
+    issuedLinks,
     service,
     payments,
     collaborations,
@@ -1062,6 +1072,29 @@ describe('PaymentsService', () => {
       ]);
       // 세 번째 실행은 아무것도 더하지 않는다.
       await t.service.recheck(PAYMENT, 1);
+      expect(t.notified).toHaveLength(1);
+    });
+
+    it('asks for a tracking link once the collaboration is funded, and not before', async () => {
+      const t = build();
+      t.payments.rows.push(payment());
+      expect(t.issuedLinks).toEqual([]);
+      t.pg.recordResult({ paymentId: PAYMENT, status: 'APPROVED' });
+      await t.service.recheck(PAYMENT, 1);
+      expect(t.issuedLinks).toEqual([COLLAB]);
+    });
+
+    it('finishes the funding steps again when issuing the tracking link failed the first time', async () => {
+      const t = build();
+      t.payments.rows.push(payment());
+      t.pg.recordResult({ paymentId: PAYMENT, status: 'APPROVED' });
+      t.state.issueLinkFails = true;
+      await expect(t.service.recheck(PAYMENT, 1)).rejects.toThrow('links');
+      expect(t.collaborations.row.stage).toBe('FUNDED');
+      expect(t.notified).toHaveLength(0);
+      t.state.issueLinkFails = false;
+      await t.service.recheck(PAYMENT, 1);
+      expect(t.issuedLinks).toEqual([COLLAB]);
       expect(t.notified).toHaveLength(1);
     });
 

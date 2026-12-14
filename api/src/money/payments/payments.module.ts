@@ -8,6 +8,7 @@ import { LedgerModule } from '../ledger/ledger.module';
 import { NotificationsModule } from '../../core/notifications/notifications.module';
 import { OffersModule } from '../../collab/offers/offers.module';
 import { StoresModule } from '../../accounts/stores/stores.module';
+import { TrackingLinksModule } from '../../collab/tracking-links';
 import { UsersModule } from '../../accounts/users/users.module';
 import { PaymentRecheckHandler } from './jobs/payment-recheck.handler';
 import { PaymentsController } from './payments.controller';
@@ -26,6 +27,7 @@ import { PaymentsWebhookController } from './payments.webhook.controller';
     IntegrationsModule,
     StoresModule,
     CreatorsModule,
+    TrackingLinksModule,
     UsersModule,
   ],
   controllers: [PaymentsController, PaymentsWebhookController],

@@ -216,6 +216,11 @@ export class PlaceLinksService {
     return { result: auto ? 'AUTO' : 'CONFIRM', linkId: saved.id };
   }
 
+  // 추적 링크가 가게의 플레이스 페이지로 보낼 때 쓴다. 연결된 네이버 플레이스 ID가 없으면 null이다(그러면 지도 검색으로 보낸다).
+  linkedNaverPlaceId(storeId: string): Promise<string | null> {
+    return this.links.linkedNaverPlaceId(storeId);
+  }
+
   // A2의 네이버 지도 링크가 바뀌거나 지워졌을 때 가게 서비스가 부른다(4.1).
   // 결과: CLEARED는 연결할 ID가 없어 옛 연결만 해제한 것, LINKED는 연결한 것, CONFLICT는 그 ID가 다른 가게에 이미 연결돼 있어 저장하지 않은 것이다.
   // 부르는 쪽은 CONFLICT면 그 지도 장소의 주소·좌표·전화로 가게 칸을 채우지 않는다(남의 장소 값이 들어오지 않게).

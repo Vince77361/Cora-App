@@ -39,6 +39,7 @@ import { SettlementsModule } from './money/settlements/settlements.module';
 import { PlaceLinksModule } from './matching/place-links/place-links.module';
 import { StoreInsightsModule } from './matching/store-insights/store-insights.module';
 import { StoresModule } from './accounts/stores/stores.module';
+import { TrackingLinksModule } from './collab/tracking-links';
 import { UploadsModule } from './core/uploads/uploads.module';
 import { UsersModule } from './accounts/users/users.module';
 import { WalletModule } from './money/wallet/wallet.module';
@@ -84,6 +85,7 @@ import { WalletModule } from './money/wallet/wallet.module';
     SafetyModule,
     StoreInsightsModule,
     PlaceLinksModule,
+    TrackingLinksModule,
     WalletModule,
     OpsModule,
     PaymentsDevModule.register(process.env),
