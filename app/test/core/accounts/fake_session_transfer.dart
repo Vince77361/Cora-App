@@ -48,13 +48,18 @@ class FakeSessionTransfer implements SessionTransfer {
     );
   }
 
+  /// true이면 [refreshCurrentIfNeeded]가 갱신에 실패하고 세션이 여전히 끝이 가까운 것처럼 false를 돌려준다.
+  bool refreshCurrentFails = false;
+
   @override
-  Future<void> refreshCurrentIfNeeded() async {
+  Future<bool> refreshCurrentIfNeeded() async {
     calls.add('refreshCurrent');
+    if (refreshCurrentFails) return false;
     final token = refreshCurrentTo;
     final session = auth.currentSession;
-    if (token == null || session == null) return;
+    if (token == null || session == null) return true;
     auth.setSession(AuthSession(userId: session.userId, accessToken: token));
+    return true;
   }
 
   @override

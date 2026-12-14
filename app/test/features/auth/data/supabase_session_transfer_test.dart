@@ -264,8 +264,9 @@ void main() {
         _sessionJson('a', exp: future, refresh: 'refresh-9'),
       );
 
-      await transfer.refreshCurrentIfNeeded();
+      final ok = await transfer.refreshCurrentIfNeeded();
 
+      expect(ok, isTrue);
       expect(mainHttp.requests, hasLength(1));
       expect(main.currentSession?.refreshToken, 'refresh-9');
     });
@@ -283,6 +284,36 @@ void main() {
       await transfer.refreshCurrentIfNeeded();
 
       expect(mainHttp.requests, isEmpty);
+    });
+
+    test('says to stop when the refresh fails and the session is still close to ending', () async {
+      mainHttp.body = jsonEncode(
+        _sessionJson('a', exp: DateTime.now().add(const Duration(seconds: 60))),
+      );
+      await main.signInWithPassword(email: 'a@example.com', password: 'secret1');
+      // 서버가 응답하지 않는다(시간 초과).
+      mainHttp.gate = Completer<void>();
+
+      final ok = await transfer.refreshCurrentIfNeeded();
+
+      expect(ok, isFalse);
+      expect(main.currentSession?.user.id, 'a');
+    });
+
+    test('lets the switch go on when a dead refresh token signed the session out', () async {
+      mainHttp.body = jsonEncode(
+        _sessionJson('a', exp: DateTime.now().add(const Duration(seconds: 60))),
+      );
+      await main.signInWithPassword(email: 'a@example.com', password: 'secret1');
+      mainHttp
+        ..statusCode = 400
+        ..body = _revoked;
+
+      final ok = await transfer.refreshCurrentIfNeeded();
+
+      // SDK가 세션을 지웠다. 떠날 계정이 없으니 이어가도 된다.
+      expect(ok, isTrue);
+      expect(main.currentSession, isNull);
     });
 
     test('never throws when the refresh fails', () async {

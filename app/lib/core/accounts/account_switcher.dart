@@ -155,11 +155,15 @@ class AccountSwitcher {
       }
 
       // 떠나는 계정의 액세스 토큰이 곧 끝나면 먼저 갱신을 끝내 둔다. 전환 중에 그 갱신이 겹쳐 돌면 새 리프레시
-      // 토큰을 놓친다. 갱신이 지금 세션을 끊었을 수도 있어(리프레시 토큰이 죽은 경우) 그 뒤에 누구인지 읽는다.
+      // 토큰을 놓친다. 갱신이 실패했는데 여전히 끝이 가까우면 일시 실패로 멈춘다(지금 계정 그대로). 갱신이 지금
+      // 세션을 끊었을 수도 있어(리프레시 토큰이 죽은 경우) 그 뒤에 누구인지 읽는다.
       try {
-        await _transfer.refreshCurrentIfNeeded();
+        if (!await _transfer.refreshCurrentIfNeeded()) {
+          return SwitchResult.failed;
+        }
       } catch (error) {
         _log('지금 세션 갱신 실패', error);
+        return SwitchResult.failed;
       }
       final leaving = _currentUserId();
       if (leaving == userId) return SwitchResult.alreadyCurrent;

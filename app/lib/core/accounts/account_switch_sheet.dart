@@ -30,6 +30,8 @@ Future<void> showAccountSwitchSheet(BuildContext context, WidgetRef ref) {
     barrierColor: context.colors.scrim.withValues(alpha: 0.4),
     elevation: 0,
     showDragHandle: false,
+    // 끌어 내려 닫기는 PopScope를 거치지 않아 전환 중에도 시트가 닫힌다. 손잡이는 그림일 뿐이므로 끈다.
+    enableDrag: false,
     builder: (sheetContext) => DecoratedBox(
       decoration: BoxDecoration(
         color: sheetContext.colors.background,
@@ -64,7 +66,10 @@ class AccountSwitchSheet extends ConsumerWidget {
     final bottom = math.max(28.0, MediaQuery.viewPaddingOf(context).bottom);
     // 시트를 닫는 것은 전환이 끝난 직후의 onDone이 한다. 도는 동안 사용자가 닫으면 화면이 어정쩡해진다.
     void close() {
-      if (context.mounted) Navigator.of(context).pop();
+      // 시트가 닫히는 중이거나 이미 닫혔으면 pop이 시트 아래의 화면을 닫을 수 있어서, 시트가 맨 위일 때만 닫는다.
+      if (context.mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop();
+      }
     }
 
     return PopScope(

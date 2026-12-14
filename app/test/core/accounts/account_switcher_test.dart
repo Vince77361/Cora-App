@@ -74,7 +74,7 @@ class _LoggingTransfer implements SessionTransfer {
   ExportedSession? exportCurrent() => inner.exportCurrent();
 
   @override
-  Future<void> refreshCurrentIfNeeded() {
+  Future<bool> refreshCurrentIfNeeded() {
     log.add('refreshCurrent');
     return inner.refreshCurrentIfNeeded();
   }
@@ -391,6 +391,23 @@ void main() {
 
         expect(env.log.first, 'refreshCurrent');
         expect(await env.accounts.sessionOf('a'), 'tok:a:a-early');
+      },
+    );
+
+    test(
+      'a failed early refresh stops the switch as a transient failure',
+      () async {
+        await env.saveB();
+        env.fake.refreshCurrentFails = true;
+
+        final result = await env.switcher.switchTo('b');
+
+        expect(result, SwitchResult.failed);
+        // 지금 계정 그대로이고, 가려던 계정도 지워지지 않으며, 아무것도 바뀌지 않았다.
+        expect(env.auth.currentSession?.userId, 'a');
+        expect(await env.accounts.sessionOf('b'), 'tok:b:old');
+        expect(env.log, ['refreshCurrent']);
+        expect(env.auth.signOutCalls, 0);
       },
     );
 

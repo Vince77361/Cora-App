@@ -58,15 +58,18 @@ class SupabaseSessionTransfer implements SessionTransfer {
   }
 
   @override
-  Future<void> refreshCurrentIfNeeded() async {
+  Future<bool> refreshCurrentIfNeeded() async {
     final session = _auth.currentSession;
-    if (session == null || !_nearExpiry(session)) return;
+    if (session == null || !_nearExpiry(session)) return true;
     try {
       await _auth.refreshSession().timeout(refreshTimeout);
     } catch (error) {
-      // 실패해도 전환을 막지 않는다. 지금 세션이 정말 끝났다면 SDK가 로그아웃으로 알린다.
       _log('지금 세션 갱신 실패', error);
     }
+    // 갱신이 영구 실패했으면 SDK가 로그아웃으로 알렸으므로 세션이 없다(이어가도 된다: 떠날 계정이 없다).
+    // 세션이 남아 있는데 여전히 끝이 가까우면 갱신이 늦게 끝날 수 있어 전환을 멈춰야 한다.
+    final after = _auth.currentSession;
+    return after == null || !_nearExpiry(after);
   }
 
   @override

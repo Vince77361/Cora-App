@@ -691,6 +691,67 @@ void main() {
       expect(containerOf(tester).read(switchingAccountProvider), isFalse);
     });
 
+    testWidgets('dragging the sheet down does not close it during a switch', (
+      tester,
+    ) async {
+      final w = await _pump(tester, saved: {_b: UserRole.store});
+      w.me.userId = _b;
+      final gate = Completer<void>();
+      w.transfer.prepareGate = gate;
+      await _openSettingsSheet(tester);
+      await tester.tap(find.byKey(AccountSwitchSheet.accountKey(_b)));
+      await tester.pump();
+
+      await tester.drag(find.byType(AccountSwitchSheet), const Offset(0, 500));
+      await tester.pumpAndSettle(const Duration(milliseconds: 100));
+
+      expect(find.byType(AccountSwitchSheet), findsOneWidget);
+      expect(find.byType(SettingsPage), findsOneWidget);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(w.auth.currentSession?.userId, _b);
+      expect(find.byType(AccountSwitchSheet), findsNothing);
+    });
+
+    testWidgets('a failed early refresh shows the try-later toast and stays', (
+      tester,
+    ) async {
+      final w = await _pump(tester, saved: {_b: UserRole.store});
+      w.transfer.refreshCurrentFails = true;
+      await _openSettingsSheet(tester);
+
+      await tester.tap(find.byKey(AccountSwitchSheet.accountKey(_b)));
+      await tester.pumpAndSettle();
+
+      expect(find.text(AccountTexts.tryLater), findsOneWidget);
+      expect(w.auth.currentSession?.userId, _a);
+      // 그 계정은 지워지지 않는다(일시 실패).
+      expect(await w.savedIds(), unorderedEquals([_a, _b]));
+      expect(find.byType(SettingsPage), findsOneWidget);
+    });
+
+    testWidgets('the sheet closing late never pops the page underneath', (
+      tester,
+    ) async {
+      final w = await _pump(tester, saved: {_b: UserRole.store});
+      w.me.userId = _b;
+      final gate = Completer<void>();
+      w.transfer.prepareGate = gate;
+      await _openSettingsSheet(tester);
+      await tester.tap(find.byKey(AccountSwitchSheet.accountKey(_b)));
+      await tester.pump();
+      // 사용자가 시스템 뒤로로 시트를 닫으려 해도(전환 중이라 막힌다) 아래 화면이 닫히지 않는다.
+      await systemBack(tester);
+      expect(find.byType(AccountSwitchSheet), findsOneWidget);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(w.auth.currentSession?.userId, _b);
+    });
+
     testWidgets('the login screen locks the rows and the other buttons', (
       tester,
     ) async {
