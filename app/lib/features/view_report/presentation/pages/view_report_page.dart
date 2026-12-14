@@ -41,7 +41,6 @@ class ViewReportPage extends ConsumerStatefulWidget {
   final ViewReportViewer viewer;
 
   static const title = '성과 확인';
-  static const dataTitle = '조회 자료';
   static const post = '게시물';
   static const period = '측정 기간';
   static const source = '자료 출처';
@@ -253,7 +252,7 @@ class _DataBox extends StatelessWidget {
               children: [
                 Flexible(
                   child: Text(
-                    ViewReportPage.dataTitle,
+                    reportDataTitle(report.countUnit),
                     style: CoraTextStyles.meta.copyWith(color: c.textSecondary),
                   ),
                 ),
@@ -262,7 +261,7 @@ class _DataBox extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Semantics(
-              label: ViewReportPage.dataTitle,
+              label: reportDataTitle(report.countUnit),
               value: shown,
               child: ExcludeSemantics(
                 child: Text(

@@ -3,6 +3,7 @@ import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/collaboration/domain/collaboration_repository.dart';
 import 'package:cora/features/collaboration/presentation/pages/store_collaboration_page.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
+import 'package:cora/features/view_report/domain/view_report.dart';
 import 'package:cora/features/server_config/domain/server_config.dart';
 import 'package:cora/features/server_config/domain/server_config_repository.dart';
 import 'package:cora/features/store_result/domain/store_result_repository.dart';
@@ -781,7 +782,10 @@ void main() {
   });
 
   group('blog click pay', () {
-    Collaboration blogCounting({bool? trackingLinkFound}) => collaboration(
+    Collaboration blogCounting({
+      bool? trackingLinkFound,
+      ViewReportStatus? viewReportStatus,
+    }) => collaboration(
       id: _id,
       storeName: '하루 한 컵',
       role: CollaborationRole.commissioner,
@@ -792,6 +796,7 @@ void main() {
       expectedRefund: 55200,
       countingEndsAt: DateTime.utc(2026, 11, 18, 12),
       trackingLinkFound: trackingLinkFound,
+      viewReportStatus: viewReportStatus,
       terms: const OfferTerms(
         format: ContentFormat.blog,
         reward: Reward(
@@ -815,6 +820,22 @@ void main() {
       // 사장님은 링크를 복사할 일이 없다.
       expect(find.text('추적 링크'), findsNothing);
       expect(find.text('글에서 추적 링크를 찾지 못했어요'), findsNothing);
+    });
+
+    testWidgets('writes the report row in clicks', (tester) async {
+      await pumpStoreCollaboration(
+        tester,
+        repo: _repo(
+          blogCounting(
+            trackingLinkFound: true,
+            viewReportStatus: ViewReportStatus.counting,
+          ),
+        ),
+      );
+
+      expect(find.text('클릭 자료와 보상 계산 확인'), findsOneWidget);
+      expect(find.text('조회 자료와 보상 계산 확인'), findsNothing);
+      expect(find.bySemanticsLabel('클릭 자료와 보상 계산 확인, 집계 중'), findsOneWidget);
     });
 
     testWidgets('tells the store when the link is not in the post', (

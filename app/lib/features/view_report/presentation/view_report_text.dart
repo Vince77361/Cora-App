@@ -7,6 +7,14 @@ import '../domain/view_report_repository.dart';
 
 // F4 `성과 확인`과 A7·사장님 진행 화면의 입구 줄이 같은 문구를 쓰도록 모은 순수 함수들.
 
+/// A7·사장님 진행 화면의 성과 확인 줄 문구. 클릭이면 `클릭 자료와 보상 계산 확인`.
+String reportEntryLabel(CountUnit unit) =>
+    unit == CountUnit.click ? '클릭 자료와 보상 계산 확인' : '조회 자료와 보상 계산 확인';
+
+/// F4 데이터 상자 제목. 클릭이면 `클릭 자료`.
+String reportDataTitle(CountUnit unit) =>
+    unit == CountUnit.click ? '클릭 자료' : '조회 자료';
+
 /// 표지. 협업 조회 모델에 `NONE`이 없는 쪽(F4)은 항상 넷 중 하나다.
 String statusLabel(ViewReportStatus status) => switch (status) {
   ViewReportStatus.counting => '집계 중',

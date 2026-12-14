@@ -281,6 +281,7 @@ class _Content extends StatelessWidget {
             child: ViewReportEntryRow(
               status: reportStatus,
               onTap: onOpenReport,
+              unit: collaboration.countUnit,
             ),
           ),
         Padding(

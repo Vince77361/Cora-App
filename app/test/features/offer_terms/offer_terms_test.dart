@@ -1,5 +1,7 @@
 import 'package:cora/core/count_unit.dart';
+import 'package:cora/features/offer_terms/data/offer_terms_from_wire.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
+import 'package:cora_api/api.dart' as api;
 import 'package:flutter_test/flutter_test.dart';
 
 const _voucher = Voucher(name: '식사권', value: 40000, people: 2);
@@ -178,5 +180,56 @@ void main() {
     // 다른 칸을 바꿔도 날짜는 따라온다.
     expect(dated.copyWith(pieces: 2).deliveryDueDate, DateTime(2026, 12, 20));
     expect(dated.withDeliveryDueDate(null), base);
+  });
+
+  group('offerTermsFromWire count unit', () {
+    api.OfferTermsModel wire({
+      required api.ContentFormat format,
+      required api.CountUnit unit,
+    }) => api.OfferTermsModel(
+      countUnit: unit,
+      fixedCash: 0,
+      format: format,
+      maxCashBurden: 0,
+      perViewCap: 60000,
+      pieces: 1,
+      settlementMethod: api.SettlementMethod.NONE,
+      usageRights: api.UsageRights.STORE_REPOST_3M,
+      viewRatePerThousand: 200,
+      voucherName: null,
+      voucherPeople: null,
+      voucherValue: null,
+    );
+
+    test('takes the unit the server sent when it agrees with the format', () {
+      final terms = offerTermsFromWire(
+        wire(format: api.ContentFormat.BLOG, unit: api.CountUnit.CLICK),
+      );
+      expect(terms.countUnit, CountUnit.click);
+    });
+
+    test('trusts the server unit over the one the format implies', () {
+      final terms = offerTermsFromWire(
+        wire(format: api.ContentFormat.REELS, unit: api.CountUnit.CLICK),
+      );
+      expect(terms.format, ContentFormat.reels);
+      expect(terms.countUnit, CountUnit.click);
+    });
+
+    test('falls back to the format for terms the app made itself', () {
+      const draft = OfferTerms(
+        format: ContentFormat.blog,
+        reward: Reward(fixedCash: 30000),
+      );
+      expect(draft.countUnit, CountUnit.click);
+      // 형식을 바꾸면 서버 값이 아니라 새 형식을 따른다.
+      final fromServer = offerTermsFromWire(
+        wire(format: api.ContentFormat.BLOG, unit: api.CountUnit.CLICK),
+      );
+      expect(
+        fromServer.copyWith(format: ContentFormat.reels).countUnit,
+        CountUnit.view,
+      );
+    });
   });
 }

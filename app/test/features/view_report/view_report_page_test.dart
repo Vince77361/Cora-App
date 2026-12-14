@@ -798,6 +798,8 @@ void main() {
     );
 
     expect(find.text('250회 클릭'), findsOneWidget);
+    expect(find.text('클릭 자료'), findsOneWidget);
+    expect(find.text('조회 자료'), findsNothing);
     expect(find.text('클릭 수당'), findsOneWidget);
     expect(find.text('조회수 수당'), findsNothing);
     expect(find.text('250회 클릭 × 클릭 1회당 200원 = 50,000원'), findsOneWidget);

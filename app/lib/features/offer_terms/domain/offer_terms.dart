@@ -142,7 +142,10 @@ class OfferTerms {
     required this.reward,
     this.usageRights = UsageRights.storeRepost3m,
     this.deliveryDueDate,
-  });
+    CountUnit? countUnit,
+    // 이름 있는 인자는 비공개 이름(`this._countUnit`)을 쓸 수 없어 따로 받는다.
+    // ignore: prefer_initializing_formals
+  }) : _countUnit = countUnit;
 
   final ContentFormat format;
 
@@ -156,8 +159,11 @@ class OfferTerms {
   /// 다르게 읽으므로(비움 = 14일, 안 보냄 = 앞 판본 값), 보내는 쪽은 늘 이 값을 그대로 싣는다.
   final DateTime? deliveryDueDate;
 
-  /// 수당을 세는 단위. 서버의 `countUnit`도 형식이 정하므로 따로 들지 않고 형식에서 읽는다(둘이 어긋날 수 없게).
-  CountUnit get countUnit => countUnitOf(format);
+  // 서버가 보낸 단위. 서버가 준 값이 있으면 그것을 믿고, 없으면(앱이 만든 초안) 형식에서 읽는다.
+  final CountUnit? _countUnit;
+
+  /// 수당을 세는 단위. 서버가 준 값이 우선이고, 없으면 형식에서 읽는다(블로그만 클릭).
+  CountUnit get countUnit => _countUnit ?? countUnitOf(format);
 
   OfferTerms copyWith({
     ContentFormat? format,
@@ -170,6 +176,8 @@ class OfferTerms {
     reward: reward ?? this.reward,
     usageRights: usageRights ?? this.usageRights,
     deliveryDueDate: deliveryDueDate,
+    // 형식을 바꾸면 서버가 준 단위는 더 이상 맞지 않아 형식에서 다시 읽는다.
+    countUnit: format == null || format == this.format ? _countUnit : null,
   );
 
   /// 납품일만 바꾼 조건. [date]가 null이면 `결제 후 14일 안`으로 돌린다([copyWith]는 null을 "그대로"로
@@ -182,6 +190,7 @@ class OfferTerms {
     deliveryDueDate: date == null
         ? null
         : DateTime(date.year, date.month, date.day),
+    countUnit: _countUnit,
   );
 
   @override
@@ -191,9 +200,16 @@ class OfferTerms {
       other.pieces == pieces &&
       other.reward == reward &&
       other.usageRights == usageRights &&
-      other.deliveryDueDate == deliveryDueDate;
+      other.deliveryDueDate == deliveryDueDate &&
+      other.countUnit == countUnit;
 
   @override
-  int get hashCode =>
-      Object.hash(format, pieces, reward, usageRights, deliveryDueDate);
+  int get hashCode => Object.hash(
+    format,
+    pieces,
+    reward,
+    usageRights,
+    deliveryDueDate,
+    countUnit,
+  );
 }

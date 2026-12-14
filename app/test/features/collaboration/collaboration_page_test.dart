@@ -4,6 +4,7 @@ import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/collaboration/domain/collaboration_repository.dart';
 import 'package:cora/features/collaboration/presentation/pages/collaboration_page.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
+import 'package:cora/features/view_report/domain/view_report.dart';
 import 'package:flutter/material.dart' hide StepState;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,17 +49,20 @@ const _blogClickTerms = OfferTerms(
 );
 const _trackingUrl = 'https://api.cora.test/t/AbC123xyz';
 
-Collaboration _blogCounting({String? trackingUrl = _trackingUrl}) =>
-    collaboration(
-      terms: _blogClickTerms,
-      stage: CollaborationStage.counting,
-      now: StepKey.settle,
-      submittedUrl: 'https://blog.naver.com/min_daily/223000000001',
-      earnedSoFar: 4800,
-      currentViews: 24,
-      countingEndsAt: DateTime.utc(2026, 11, 18, 12),
-      trackingUrl: trackingUrl,
-    );
+Collaboration _blogCounting({
+  String? trackingUrl = _trackingUrl,
+  ViewReportStatus? viewReportStatus,
+}) => collaboration(
+  terms: _blogClickTerms,
+  stage: CollaborationStage.counting,
+  now: StepKey.settle,
+  submittedUrl: 'https://blog.naver.com/min_daily/223000000001',
+  earnedSoFar: 4800,
+  currentViews: 24,
+  countingEndsAt: DateTime.utc(2026, 11, 18, 12),
+  trackingUrl: trackingUrl,
+  viewReportStatus: viewReportStatus,
+);
 
 void main() {
   setUpAll(loadAppFonts);
@@ -695,6 +699,20 @@ void main() {
       expect(find.text('클릭 수'), findsOneWidget);
       expect(find.text('24회 클릭'), findsOneWidget);
       expect(find.text('조회수'), findsNothing);
+    });
+
+    testWidgets('A7 writes the report row in clicks for a blog', (
+      tester,
+    ) async {
+      await pumpCollaboration(
+        tester,
+        repo: _repo(_blogCounting(viewReportStatus: ViewReportStatus.counting)),
+      );
+
+      expect(find.text('클릭 자료와 보상 계산 확인'), findsOneWidget);
+      expect(find.text('조회 자료와 보상 계산 확인'), findsNothing);
+      // 읽어 주는 이름도 같은 문구를 따른다.
+      expect(find.bySemanticsLabel('클릭 자료와 보상 계산 확인, 집계 중'), findsOneWidget);
     });
 
     testWidgets('A7 has no tracking card while the link is not issued', (

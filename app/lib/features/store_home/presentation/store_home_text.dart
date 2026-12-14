@@ -51,7 +51,7 @@ String pickDescription({
   return [if (focus.isNotEmpty) focus, ?second].join('\n');
 }
 
-/// 모집 상자의 큰 글자. 보상 요소를 ` + `로 잇는다(`식사권 2인 + 조회수 수당`). 요소가 하나도 없으면 null이다.
+/// 모집 상자의 큰 글자. 보상 요소를 ` + `로 잇는다(`식사권 2인 + 조회수 수당`, 블로그면 `… + 클릭 수당`). 요소가 하나도 없으면 null이다.
 String? recruitHeadline(Reward reward, CountUnit unit) {
   final parts = [
     if (reward.voucher != null) benefitShort(reward.voucher!),

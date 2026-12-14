@@ -29,6 +29,8 @@ OfferTerms offerTermsFromWire(api.OfferTermsModel t) {
           : ViewPay(ratePerThousand: rate, cap: cap),
     ),
     usageRights: usageRightsFromWire(t.usageRights),
+    // 서버가 센 단위를 그대로 믿는다(형식에서 짐작한 값과 다르면 서버 값이 이긴다).
+    countUnit: countUnitFromWire(t.countUnit),
   );
 }
 

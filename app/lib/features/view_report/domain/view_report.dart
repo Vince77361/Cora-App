@@ -33,7 +33,7 @@ class ViewReportCalc {
   /// 단가(원). 조회수면 1,000회당, 클릭이면 1클릭당이다(서버가 필드 이름을 그대로 두었다).
   final int ratePerThousand;
 
-  /// 조회수 수당 상한(원).
+  /// 수당 상한(원). 조회수 수당이든 클릭 수당이든 같은 필드다.
   final int cap;
   final bool capApplied;
   final int fixedCash;
