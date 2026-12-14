@@ -36,11 +36,12 @@ model User {
   creatorSeries  CreatorSeries[]
   featuredPosts  FeaturedPost[]
 
-  commissionedCollaborations Collaboration[]      @relation("CollaborationCommissioner")
-  creatorCollaborations      Collaboration[]      @relation("CollaborationCreator")
+  commissionedCollaborations Collaboration[]         @relation("CollaborationCommissioner")
+  creatorCollaborations      Collaboration[]         @relation("CollaborationCreator")
   payoutAccount              PayoutAccount?
   instagramConnection        InstagramConnection?
   snsConnections             SnsConnection[]
+  creatorChannelBindings     CreatorChannelBinding[]
   cancelRequests             CancelRequest[]
   notifications              Notification[]
   notificationSetting        NotificationSetting?
@@ -641,8 +642,9 @@ enum CancelRequestStatus {
 }
 
 // 협업 한 건. "이 협업이 지금 어디인가"는 stage 하나로 답한다.
-// 인스타그램·틱톡·스레드의 같은 게시물 재사용 금지 부분 유일 인덱스 collaborations_sns_post_key(platform, post_key)는
-// Prisma 밖, 마이그레이션 20261205090000(만듦)·20261212090000(인스타그램까지 넓힘)의 직접 SQL에 있다. 다음 migrate dev가 DROP 줄을 만들면 지운다.
+// 같은 게시물 재사용 금지 부분 유일 인덱스 collaborations_sns_post_key(platform, post_key)는
+// Prisma 밖, 마이그레이션 20261205090000(만듦)·20261212090000(인스타그램까지 넓힘)·20261215090000(유튜브·네이버 블로그·티스토리까지 넓힘)의 직접 SQL에 있다.
+// 다음 migrate dev가 DROP 줄을 만들면 지운다.
 // commissionerId는 맡기는 쪽(가게 사장님 또는 브랜드) 사용자다.
 model Collaboration {
   id                    String              @id @default(uuid()) @db.Uuid
@@ -666,9 +668,11 @@ model Collaboration {
   submittedUrl          String?             @map("submitted_url")
   submittedAt           DateTime?           @map("submitted_at") @db.Timestamptz(3)
   // 링크를 제출할 때 기록하는 게시물 식별(parseSnsPostUrl 결과). 옛 협업은 null이고, 코드는 null이면 submittedUrl을 그때그때 해석한다.
-  // (platform, post_key)는 Prisma 유일 제약이 아니다: 인스타그램·틱톡·스레드만 부분 유일 인덱스(collaborations_sns_post_key)로 막는다.
+  // (platform, post_key)는 Prisma 유일 제약이 아니다: 여섯 플랫폼 모두 부분 유일 인덱스(collaborations_sns_post_key)로 막는다.
   platform              SnsPlatform?
   postKey               String?             @map("post_key")
+  // 블로그 글에서 추적 링크를 찾았는지(true 찾음, false 못 찾음, null 아직 확인 전·블로그 아님). 게시 확인 단계가 채운다.
+  trackingLinkFound     Boolean?            @map("tracking_link_found")
   countingEndsAt        DateTime?           @map("counting_ends_at") @db.Timestamptz(3)
   haltedReason          String?             @map("halted_reason")
   stageBeforeHalt       CollaborationStage? @map("stage_before_halt")
@@ -706,6 +710,7 @@ model Collaboration {
   disputes             SettlementDispute[]
   conversation         Conversation?
   contracts            Contract[]
+  trackingLink         TrackingLink?
 
   productionGuide ProductionGuide?
   draftVersions   DraftVersion[]
@@ -775,6 +780,7 @@ model ViewSnapshot {
   id              String    @id @default(uuid()) @db.Uuid
   collaborationId String    @map("collaboration_id") @db.Uuid
   takenAt         DateTime  @map("taken_at") @db.Timestamptz(3)
+  // 조회수. 블로그(추적 링크 클릭 수당)는 조회수가 아니라 클릭 수를 담는다.
   views           Int?
   // API로 읽은 지표 전체(SnapshotMetrics 직렬화). 캡처·옛 길로 읽은 스냅샷은 null이다.
   metrics         Json?
@@ -856,6 +862,7 @@ model DeliveryConfirmation {
 model Settlement {
   id               String               @id @default(uuid()) @db.Uuid
   collaborationId  String               @unique @map("collaboration_id") @db.Uuid
+  // 정산에 쓴 조회수. 블로그(추적 링크 클릭 수당)는 조회수가 아니라 클릭 수다.
   finalViews       Int?                 @map("final_views")
   payoutAmount     Int                  @map("payout_amount")
   refundAmount     Int                  @map("refund_amount")
@@ -1050,6 +1057,51 @@ model SnsConnection {
 
   @@unique([creatorId, platform])
   @@map("sns_connections")
+}
+
+// 유튜브 채널 같은 "계정 id만 묶는" 연결. 토큰을 받지 않는 플랫폼은 sns_connections 대신 이 표에 둔다(지금은 YOUTUBE만).
+// 같은 채널을 두 사람이 못 묶고(platform, external_id), 한 사람이 플랫폼마다 하나만 묶는다(creator_id, platform).
+// 두 유일 제약은 soft delete를 풀어 주려고 deleted_at IS NULL 부분 유일 인덱스다. Prisma로 적을 수 없어 마이그레이션 직접 SQL에 있다.
+model CreatorChannelBinding {
+  id         String      @id @default(uuid()) @db.Uuid
+  creatorId  String      @map("creator_id") @db.Uuid
+  platform   SnsPlatform
+  externalId String      @map("external_id")
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  deletedAt  DateTime?   @map("deleted_at") @db.Timestamptz(3)
+
+  creator User @relation(fields: [creatorId], references: [id])
+
+  @@map("creator_channel_bindings")
+}
+
+// 블로그 협업 하나에 추적 링크 하나. 크리에이터가 글에 넣은 링크의 클릭을 세어 클릭 수당을 정산한다.
+model TrackingLink {
+  id              String   @id @default(uuid()) @db.Uuid
+  collaborationId String   @unique @map("collaboration_id") @db.Uuid
+  code            String   @unique
+  destinationUrl  String   @map("destination_url")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  collaboration Collaboration   @relation(fields: [collaborationId], references: [id])
+  clicks        TrackingClick[]
+
+  @@map("tracking_links")
+}
+
+// 링크 클릭. 같은 사람의 같은 날 반복 클릭은 한 번으로 센다(tracking_link_id, day, fingerprint).
+// fingerprint는 IP·User-Agent를 키 있는 해시로 바꾼 값이고, 원문은 어디에도 남기지 않는다.
+model TrackingClick {
+  id             String   @id @default(uuid()) @db.Uuid
+  trackingLinkId String   @map("tracking_link_id") @db.Uuid
+  day            DateTime @db.Date
+  fingerprint    String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  trackingLink TrackingLink @relation(fields: [trackingLinkId], references: [id])
+
+  @@unique([trackingLinkId, day, fingerprint])
+  @@map("tracking_clicks")
 }
 
 // Meta 데이터 삭제 콜백의 confirmation_code로 처리 상태를 조회하게 한다(2단계가 쓴다).
