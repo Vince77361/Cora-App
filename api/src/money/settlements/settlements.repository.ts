@@ -215,37 +215,71 @@ export class SettlementsRepository {
     });
   }
 
-  // 30일 정리 대상: 정산이 확정(CONFIRMED)된 지 cutoff 이상 지난 협업 가운데 아직 지울 것이 남은 협업.
-  // 확정 전(UNCONFIRMED·DISPUTED)은 날짜와 상관없이 고르지 않는다: 이의가 길어지면 API로 다시 읽어 갱신하는 것이 정책의 "새로 받기"다.
+  // 정산 없이 끝난 협업: 환급(REFUNDED)이나 취소(CANCELLED)로 끝났고 살아 있는 정산 행이 없는 것.
+  // 운영 명령 force-refund와 납품 불인정(resolve-delivery reject), 탈퇴 정리가 이렇게 끝낸다(정산 행을 만들지 않는다).
+  // 열린 정산(UNCONFIRMED·DISPUTED)이 있는 협업은 단계가 무엇이든 여기에 들지 않는다: 이의로 그 수치를 다시 쓸 수 있다.
+  private endedWithoutSettlement(): Prisma.CollaborationWhereInput {
+    return {
+      stage: { in: ['REFUNDED', 'CANCELLED'] },
+      NOT: { settlement: { is: { deletedAt: null } } },
+    };
+  }
+
+  // 30일 정리 대상. 다음 두 가지 가운데 하나이고, 아직 지울 것이 남은 협업이다.
+  // (1) 정산이 확정(CONFIRMED)된 지 cutoff 이상 지난 협업.
+  // (2) 정산 없이 끝난 협업(환급·취소)으로, 끝난 시각이 cutoff 이상 지난 것. 끝난 시각은 협업 행의 updatedAt이다:
+  //     끝 단계로 옮기는 갱신(advance)이 이 열을 그 순간으로 바꾸고, 끝난 협업은 그 뒤에 이 행을 더 고치지 않는다.
+  //     counting_ends_at은 측정 창의 끝일 뿐이라(환급은 창 안에서도 일어난다) 끝난 시각이 아니고, 스냅샷 takenAt은 환급 뒤에
+  //     찍히지 않아 마지막 읽기 시각만 알려 준다. 나중에 다른 갱신이 끼면 updatedAt이 늦어져 정리가 미뤄질 뿐이라 안전한 쪽이다.
+  // 아직 확정되지 않은 정산(UNCONFIRMED·DISPUTED)은 날짜와 상관없이 고르지 않는다. 이의가 30일을 넘긴 협업을 API로 다시 읽어
+  // 갱신하거나 비우는 일은 아직 구현하지 않았다. 실제 YouTube 키를 켜기 전에 소유자가 정할 일이다(지금은 가짜 수치라 위반이 아니다).
   // 이미 비운 협업은 남은 것이 없어 다음 실행에서 빠진다(그래서 매일 돌려도 같은 협업을 다시 만지지 않는다).
   // youtube: 쇼츠(platform YOUTUBE)의 스냅샷 조회수·지표, 정산의 최종 조회수와 그에서 나온 배수가 남은 협업.
   // blog: 추적 링크의 클릭 행이 남은 협업(링크는 블로그 협업에만 있다).
   async retentionTargets(
     cutoff: Date,
   ): Promise<{ youtube: string[]; blog: string[] }> {
-    const confirmedBefore: Prisma.SettlementWhereInput = {
-      status: 'CONFIRMED',
-      deletedAt: null,
-      confirmedAt: { lte: cutoff },
+    const confirmedBefore: Prisma.CollaborationWhereInput = {
+      settlement: {
+        is: {
+          status: 'CONFIRMED',
+          deletedAt: null,
+          confirmedAt: { lte: cutoff },
+        },
+      },
+    };
+    const endedBefore: Prisma.CollaborationWhereInput = {
+      ...this.endedWithoutSettlement(),
+      updatedAt: { lte: cutoff },
+    };
+    const due: Prisma.CollaborationWhereInput = {
+      OR: [confirmedBefore, endedBefore],
     };
     const [youtube, blog] = await Promise.all([
       this.prisma.collaboration.findMany({
         where: {
-          platform: 'YOUTUBE',
-          settlement: { is: confirmedBefore },
-          OR: [
-            { settlement: { is: { finalViews: { not: null } } } },
-            { settlement: { is: { multiplierTenths: { not: null } } } },
-            { viewSnapshots: { some: { views: { not: null } } } },
-            { viewSnapshots: { some: { metrics: { not: Prisma.DbNull } } } },
+          AND: [
+            due,
+            {
+              platform: 'YOUTUBE',
+              OR: [
+                { settlement: { is: { finalViews: { not: null } } } },
+                { settlement: { is: { multiplierTenths: { not: null } } } },
+                { viewSnapshots: { some: { views: { not: null } } } },
+                {
+                  viewSnapshots: {
+                    some: { metrics: { not: Prisma.DbNull } },
+                  },
+                },
+              ],
+            },
           ],
         },
         select: { id: true },
       }),
       this.prisma.collaboration.findMany({
         where: {
-          settlement: { is: confirmedBefore },
-          trackingLink: { is: { clicks: { some: {} } } },
+          AND: [due, { trackingLink: { is: { clicks: { some: {} } } } }],
         },
         select: { id: true },
       }),
@@ -263,11 +297,14 @@ export class SettlementsRepository {
     if (collaborationIds.length === 0) return 0;
     await this.prisma.$transaction(async (tx) => {
       await tx.viewSnapshot.updateMany({
-        // 정산 줄과 같은 보호: 확정된 협업의 스냅샷만 비운다(확정 전 협업의 값은 이의로 다시 쓸 수 있다).
+        // 정산 줄과 같은 보호: 확정된 협업과 정산 없이 끝난 협업의 스냅샷만 비운다(확정 전 협업의 값은 이의로 다시 쓸 수 있다).
         where: {
           collaborationId: { in: collaborationIds },
           collaboration: {
-            settlement: { is: { status: 'CONFIRMED', deletedAt: null } },
+            OR: [
+              { settlement: { is: { status: 'CONFIRMED', deletedAt: null } } },
+              this.endedWithoutSettlement(),
+            ],
           },
         },
         data: { views: null, metrics: Prisma.DbNull },

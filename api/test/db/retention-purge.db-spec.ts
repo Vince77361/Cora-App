@@ -227,6 +227,133 @@ describe('retention purge', () => {
     });
   });
 
+  // 정산 행 없이 끝난 협업. 운영 명령 force-refund(FUNDED·COUNTING → REFUNDED)와 납품 불인정 resolve-delivery reject(HALTED → REFUNDED)가
+  // 이렇게 끝낸다. 끝난 시각은 협업 행의 updatedAt이라 시험은 그 열을 직접 정한다.
+  async function seedEnded(opts: {
+    stage: 'REFUNDED' | 'CANCELLED' | 'COUNTING' | 'HALTED';
+    endedDaysAgo: number;
+    kind?: 'shorts' | 'blog';
+    settlement?: 'UNCONFIRMED' | 'DISPUTED';
+  }) {
+    seq += 1;
+    const shorts = (opts.kind ?? 'shorts') === 'shorts';
+    const collaboration = await prisma.collaboration.create({
+      data: {
+        kind: 'STORE_OFFER',
+        stage: opts.stage,
+        stageBeforeHalt: opts.stage === 'HALTED' ? 'COUNTING' : null,
+        commissionerId: OWNER,
+        creatorId: CREATOR,
+        storeId,
+        terms: {},
+        settlementMethod: 'PER_VIEW',
+        platform: shorts ? 'YOUTUBE' : null,
+        postKey: shorts ? `ended-${seq}` : null,
+        updatedAt: daysAgo(opts.endedDaysAgo),
+      },
+    });
+    await prisma.viewSnapshot.create({
+      data: {
+        collaborationId: collaboration.id,
+        dayIndex: 1,
+        takenAt: daysAgo(opts.endedDaysAgo + 1),
+        views: 500,
+        metrics: { views: 500, viewsMetricName: 'viewCount' },
+      },
+    });
+    if (!shorts) {
+      const link = await prisma.trackingLink.create({
+        data: {
+          collaborationId: collaboration.id,
+          code: `ended-${seq}-abcdefg`,
+          destinationUrl: 'https://map.naver.com/p/entry/place/1',
+        },
+      });
+      await prisma.trackingClick.create({
+        data: {
+          trackingLinkId: link.id,
+          day: new Date('2026-11-01'),
+          fingerprint: 'f1',
+        },
+      });
+    }
+    if (opts.settlement) {
+      await prisma.settlement.create({
+        data: {
+          collaborationId: collaboration.id,
+          finalViews: 500,
+          payoutAmount: 1000,
+          refundAmount: 0,
+          status: opts.settlement,
+        },
+      });
+    }
+    // 협업 행을 더 고치면 updatedAt이 바뀌므로 만든 뒤 값을 다시 고정한다.
+    await prisma.$executeRaw`UPDATE collaborations SET updated_at = ${daysAgo(opts.endedDaysAgo)} WHERE id = ${collaboration.id}::uuid`;
+    return collaboration.id;
+  }
+
+  it('clears the Shorts numbers of a force-refunded collaboration that has no settlement once it ended more than 30 days ago', async () => {
+    const old = await seedEnded({ stage: 'REFUNDED', endedDaysAgo: 31 });
+    const young = await seedEnded({ stage: 'REFUNDED', endedDaysAgo: 29 });
+    await expect(service.run(NOW)).resolves.toEqual({
+      youtubeCleared: 1,
+      clicksDeleted: 0,
+    });
+    expect((await snapshotsOf(old))[0]).toMatchObject({
+      views: null,
+      metrics: null,
+    });
+    expect((await snapshotsOf(young))[0].views).toBe(500);
+    expect(await prisma.settlement.count()).toBe(0);
+  });
+
+  it('clears the numbers of a collaboration whose delivery was rejected (halted, then refunded) and of a cancelled one', async () => {
+    const rejected = await seedEnded({ stage: 'REFUNDED', endedDaysAgo: 40 });
+    const cancelled = await seedEnded({ stage: 'CANCELLED', endedDaysAgo: 40 });
+    await expect(service.run(NOW)).resolves.toMatchObject({
+      youtubeCleared: 2,
+    });
+    expect((await snapshotsOf(rejected))[0].views).toBeNull();
+    expect((await snapshotsOf(cancelled))[0].views).toBeNull();
+  });
+
+  it('deletes the click rows of a blog collaboration that ended without a settlement', async () => {
+    const old = await seedEnded({
+      stage: 'REFUNDED',
+      endedDaysAgo: 35,
+      kind: 'blog',
+    });
+    const young = await seedEnded({
+      stage: 'REFUNDED',
+      endedDaysAgo: 10,
+      kind: 'blog',
+    });
+    await expect(service.run(NOW)).resolves.toMatchObject({
+      clicksDeleted: 1,
+    });
+    expect(await clicksOf(old)).toBe(0);
+    expect(await clicksOf(young)).toBe(1);
+  });
+
+  it('never touches a collaboration that has not ended or whose settlement is still open', async () => {
+    const counting = await seedEnded({ stage: 'COUNTING', endedDaysAgo: 90 });
+    const halted = await seedEnded({ stage: 'HALTED', endedDaysAgo: 90 });
+    const openRefunded = await seedEnded({
+      stage: 'REFUNDED',
+      endedDaysAgo: 90,
+      settlement: 'DISPUTED',
+    });
+    await expect(service.run(NOW)).resolves.toEqual({
+      youtubeCleared: 0,
+      clicksDeleted: 0,
+    });
+    for (const id of [counting, halted, openRefunded]) {
+      expect((await snapshotsOf(id))[0].views).toBe(500);
+    }
+    expect((await settlementOf(openRefunded)).finalViews).toBe(500);
+  });
+
   async function seedBlog(opts: { confirmedDaysAgo: number }) {
     seq += 1;
     const confirmedAt = daysAgo(opts.confirmedDaysAgo);

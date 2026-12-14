@@ -12,9 +12,10 @@ export interface RetentionPurgeResult {
   clicksDeleted: number;
 }
 
-// 정산이 확정된 지 30일 지난 협업의 수치를 정리한다(설계 "30일 규칙").
+// 정산이 확정된 지(또는 정산 없이 끝난 지) 30일 지난 협업의 수치를 정리한다(설계 "30일 규칙").
 // - 쇼츠: 스냅샷의 조회수·지표와 정산의 최종 조회수를 null로 만든다. 지급액·환급액·장부는 우리 데이터라 남긴다.
 // - 블로그: 클릭 행(기기 지문)을 지운다. 누적 클릭 수는 스냅샷과 정산에 남는다.
+// 정산 없이 환급·취소로 끝난 협업도 끝난 지 30일이 지나면 같은 정리를 받는다(대상 고르기는 retentionTargets 참고).
 // 확정 전(UNCONFIRMED·DISPUTED)은 건드리지 않는다. 이미 비운 협업은 대상에서 빠지므로 매일 돌려도 안전하다.
 @Injectable()
 export class RetentionPurgeService {
