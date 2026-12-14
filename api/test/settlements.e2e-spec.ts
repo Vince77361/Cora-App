@@ -657,6 +657,41 @@ describe('settlements', () => {
       expect(snapshots.every((row) => row.views === null)).toBe(true);
       expect(snapshots.every((row) => row.metrics === null)).toBe(true);
     });
+
+    it('asks for a capture after three days in a row with no video found instead of halting', async () => {
+      const s = await perViewShorts();
+      publish(SHORTS_A, 1200);
+      await submit(s.collaborationId, shortsUrl(SHORTS_A)).expect(200);
+      youtube.removeVideo(SHORTS_A);
+      await scheduler.runDue(T0);
+      clock.set(new Date(T0.getTime() + DAY));
+      await scheduler.runDue(clock.now());
+      // 이틀 못 찾았다: 아직 요청하지 않는다.
+      expect(
+        await prisma.notification.count({
+          where: { kind: 'VIEW_EVIDENCE_REQUESTED' },
+        }),
+      ).toBe(0);
+
+      clock.set(new Date(T0.getTime() + 2 * DAY));
+      await scheduler.runDue(clock.now());
+
+      // 멈추지 않고 크리에이터에게 기존 캡처 요청이 나간다(같은 키라 한 번만).
+      expect((await collaborationOf(s.collaborationId)).stage).toBe('COUNTING');
+      expect(
+        await prisma.notification.findMany({
+          where: { kind: 'VIEW_EVIDENCE_REQUESTED' },
+        }),
+      ).toMatchObject([
+        {
+          userId: s.creatorId,
+          dedupeKey: `evidence-request:${s.collaborationId}`,
+        },
+      ]);
+      expect(
+        (await snapshotsOf(s.collaborationId)).map((row) => row.views),
+      ).toEqual([null, null, null]);
+    });
   });
 
   describe('link submission', () => {
