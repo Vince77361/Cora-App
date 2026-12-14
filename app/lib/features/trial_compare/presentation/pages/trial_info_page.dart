@@ -12,6 +12,7 @@ import '../../../../core/ui/cora_field_box.dart';
 import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_secondary_button.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../store_onboarding/presentation/viewmodels/my_store_view_model.dart';
 import '../../domain/trial_info.dart';
 import '../viewmodels/trial_compare_view_model.dart';
@@ -106,6 +107,12 @@ class _TrialInfoPageState extends ConsumerState<TrialInfoPage> {
   @override
   Widget build(BuildContext context) {
     ref.listen(myStoreViewModelProvider, (_, _) => _fill());
+    // 저장·삭제 실패는 토스트로 띄운다. 뷰모델이 시작할 때 failed를 내리므로 같은 실패가 또 나도 매번 뜬다.
+    ref.listen(trialInfoViewModelProvider, (prev, next) {
+      if (next.failed && !(prev?.failed ?? false)) {
+        showCoraToast(context, TrialInfoPage.failed);
+      }
+    });
     final c = context.colors;
     final form = ref.watch(trialInfoViewModelProvider);
     final saved = ref.watch(
@@ -179,15 +186,6 @@ class _TrialInfoPageState extends ConsumerState<TrialInfoPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 8,
                 children: [
-                  if (form.failed)
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        TrialInfoPage.failed,
-                        textAlign: TextAlign.center,
-                        style: CoraTextStyles.meta.copyWith(color: c.text),
-                      ),
-                    ),
                   CoraPrimaryButton(
                     label: TrialInfoPage.save,
                     onPressed: canSave ? _save : null,

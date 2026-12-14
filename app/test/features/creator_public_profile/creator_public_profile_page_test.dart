@@ -179,7 +179,7 @@ void main() {
     expect(find.text('블로그를 열지 못했어요.'), findsNothing);
   });
 
-  testWidgets('shows an error when the blog cannot open', (tester) async {
+  testWidgets('toasts every time the blog cannot open', (tester) async {
     final browser = FakeInAppBrowser(result: false);
     await _pump(tester, repo: _repoOf(publicProfile()), browser: browser);
 
@@ -188,7 +188,24 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(browser.opened, hasLength(1));
+    // 토스트로만 뜨고 블로그 단추 아래 본문에는 남지 않는다.
     expect(find.text('블로그를 열지 못했어요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(CreatorPublicProfilePage),
+        matching: find.text('블로그를 열지 못했어요.'),
+      ),
+      findsNothing,
+    );
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('블로그를 열지 못했어요.'), findsNothing);
+    await tester.tap(find.text('블로그 보기'));
+    await tester.pumpAndSettle();
+    expect(browser.opened, hasLength(2));
+    expect(find.text('블로그를 열지 못했어요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('does not offer a blog button for an address that is not an '

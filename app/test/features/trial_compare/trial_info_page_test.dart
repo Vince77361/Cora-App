@@ -124,7 +124,7 @@ void main() {
     );
   });
 
-  testWidgets('says so and keeps the input when saving fails', (tester) async {
+  testWidgets('toasts and keeps the input when saving fails', (tester) async {
     final trial = await pumpTrialCompare(tester, open: false);
     trial.failSave = true;
     await _openFromMyStore(tester);
@@ -134,12 +134,28 @@ void main() {
     await tester.tap(find.text('저장'));
     await tester.pumpAndSettle();
 
+    // 토스트로만 뜨고 단추 위 본문에는 남지 않는다.
     expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(TrialInfoPage),
+        matching: find.text('저장하지 못했어요. 다시 시도해 주세요.'),
+      ),
+      findsNothing,
+    );
     expect(find.byType(TrialInfoPage), findsOneWidget);
     expect(
       tester.widget<TextField>(_field('월 계약 금액')).controller!.text,
       '250000',
     );
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsNothing);
+    await tester.tap(find.text('저장'));
+    await tester.pumpAndSettle();
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('does not overflow at 1.3x text scale', (tester) async {

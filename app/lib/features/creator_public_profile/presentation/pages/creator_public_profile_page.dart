@@ -17,6 +17,7 @@ import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_secondary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../domain/creator_public_profile.dart';
 import '../creator_public_profile_text.dart';
 import '../profile_actions.dart';
@@ -37,8 +38,6 @@ class CreatorPublicProfilePage extends ConsumerStatefulWidget {
 
 class _CreatorPublicProfilePageState
     extends ConsumerState<CreatorPublicProfilePage> {
-  bool _blogFailed = false;
-
   CreatorPublicProfileViewModel get _vm => ref.read(
     creatorPublicProfileViewModelProvider(widget.creatorId).notifier,
   );
@@ -54,8 +53,9 @@ class _CreatorPublicProfilePageState
   /// 서버가 준 주소를 그대로 믿지 않고 한 번 더 검사한 뒤 앱 안 브라우저로 연다. 닫으면(`완료`) 이 화면으로 돌아온다.
   Future<void> _openBlog(Uri url) async {
     final opened = await ref.read(inAppBrowserProvider).open(url);
-    if (!mounted) return;
-    setState(() => _blogFailed = !opened);
+    if (!mounted || opened) return;
+    // 열지 못했다는 안내는 토스트로 띄운다. 누를 때마다 직접 부르므로 같은 실패가 또 나도 매번 뜬다.
+    showCoraToast(context, CreatorPublicProfileText.blogFailed);
   }
 
   /// 그 게시물부터 크게 본다.
@@ -77,7 +77,6 @@ class _CreatorPublicProfilePageState
       body = _Loaded(
         profile: profile,
         blog: allowedBlogUrl(profile.blogUrl),
-        blogFailed: _blogFailed,
         onOpenBlog: _openBlog,
         onPropose: () => openOfferFor(context, profile),
         onOpenPost: (i) => _openPost(profile, i),
@@ -125,7 +124,6 @@ class _Loaded extends StatelessWidget {
   const _Loaded({
     required this.profile,
     required this.blog,
-    required this.blogFailed,
     required this.onOpenBlog,
     required this.onPropose,
     required this.onOpenPost,
@@ -135,7 +133,6 @@ class _Loaded extends StatelessWidget {
 
   /// 열어도 되는 블로그 주소. 없거나 허용하지 않는 주소면 null이라 블로그 칸을 그리지 않는다.
   final Uri? blog;
-  final bool blogFailed;
   final ValueChanged<Uri> onOpenBlog;
   final VoidCallback onPropose;
   final ValueChanged<int> onOpenPost;
@@ -281,18 +278,6 @@ class _Loaded extends StatelessWidget {
                     CreatorPublicProfileText.blogNote,
                     style: CoraTextStyles.meta.copyWith(color: c.textSecondary),
                   ),
-                  if (blogFailed)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      // 열지 못했다는 말은 화면이 바뀌지 않아도 스크린 리더가 바로 읽게 한다.
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          CreatorPublicProfileText.blogFailed,
-                          style: CoraTextStyles.meta.copyWith(color: c.text),
-                        ),
-                      ),
-                    ),
                 ],
               ],
             ),

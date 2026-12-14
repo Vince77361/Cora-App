@@ -6,6 +6,7 @@ import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_pressable.dart';
+import '../../../../core/ui/cora_toast.dart';
 
 /// 대화방 메뉴가 여는 확인·선택 시트의 공통 틀(차단, 신고, 협의 그만두기: 캔버스에 없는 화면). 요청 거절 시트와
 /// 같은 모양이다. 키보드가 올라오면 시트가 그만큼 밀려 올라간다.
@@ -38,26 +39,22 @@ Future<T?> showChatSheet<T>(BuildContext context, WidgetBuilder builder) {
 }
 
 /// 차단·신고·그만두기 시트가 같이 쓰는 확인 흐름. [runAction]은 요청 중 다시 눌러도 한 번만 부르고, 성공(null)이면
-/// 시트를 `true`로 닫고, 실패하면 시트를 연 채 [error]에 문구를 남긴다. 요청 중에는 [busy]가 참이라 버튼과 줄을 끈다.
+/// 시트를 `true`로 닫고, 실패하면 시트를 연 채 그 문구를 토스트로 띄운다(토스트는 시트 위로 보인다).
+/// 요청 중에는 [busy]가 참이라 버튼과 줄을 끈다.
 mixin ChatSheetAction<T extends StatefulWidget> on State<T> {
   bool busy = false;
-  String? error;
 
   Future<void> runAction(Future<String?> Function() action) async {
     if (busy) return;
-    setState(() {
-      busy = true;
-      error = null;
-    });
+    setState(() => busy = true);
     final failure = await action();
     if (!mounted) return;
     if (failure == null) {
       Navigator.of(context).pop(true);
     } else {
-      setState(() {
-        busy = false;
-        error = failure;
-      });
+      // 쓴 글을 잃지 않게 시트는 열어 둔다. 시도마다 직접 띄우므로 같은 실패가 또 나도 매번 뜬다.
+      setState(() => busy = false);
+      showCoraToast(context, failure);
     }
   }
 }
@@ -115,26 +112,6 @@ class ChatSheetHeading extends StatelessWidget {
       ),
     );
   }
-}
-
-/// 시트 안에 보이는 실패 문구. 스크린 리더가 바로 읽는다.
-class ChatSheetError extends StatelessWidget {
-  const ChatSheetError({super.key, required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Semantics(
-      liveRegion: true,
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: CoraTextStyles.meta.copyWith(color: context.colors.text),
-      ),
-    ),
-  );
 }
 
 /// 이유 하나를 고르는 줄(높이 56 이상, 좌우 8). 오른쪽의 동그라미가 고른 것에서 라임으로 찬다.

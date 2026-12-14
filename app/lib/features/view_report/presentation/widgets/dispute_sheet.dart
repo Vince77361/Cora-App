@@ -8,6 +8,7 @@ import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_field_box.dart';
 import '../../../../core/ui/cora_primary_button.dart';
+import '../../../../core/ui/cora_toast.dart';
 
 /// 이의 사유의 최대 글자 수(서버 검증과 같다, `VIEW_REPORT_POLICY`). 서버가 UTF-16 단위로 세므로 앱도 그렇게 센다.
 const disputeReasonMaxLength = 200;
@@ -52,7 +53,6 @@ class DisputeSheet extends StatefulWidget {
 class _DisputeSheetState extends State<DisputeSheet> {
   final _controller = TextEditingController();
   bool _busy = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -63,19 +63,15 @@ class _DisputeSheetState extends State<DisputeSheet> {
   bool get _canSubmit => _controller.text.trim().isNotEmpty && !_busy;
 
   Future<void> _submit() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    setState(() => _busy = true);
     final error = await widget.onSubmit(_controller.text);
     if (!mounted) return;
     if (error == null) {
       Navigator.of(context).pop(true);
     } else {
-      setState(() {
-        _busy = false;
-        _error = error;
-      });
+      // 시트는 열어 둬서 다시 시도할 수 있게 하고, 실패 문구는 시트 위로 보이는 토스트로 띄운다.
+      setState(() => _busy = false);
+      showCoraToast(context, error);
     }
   }
 
@@ -140,18 +136,6 @@ class _DisputeSheetState extends State<DisputeSheet> {
               ),
             ),
             const SizedBox(height: 20),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: CoraTextStyles.meta.copyWith(color: c.text),
-                  ),
-                ),
-              ),
             CoraPrimaryButton(
               label: DisputeSheet.submit,
               onPressed: _canSubmit ? _submit : null,

@@ -35,7 +35,6 @@ class _BlockSheetState extends State<BlockSheet> with ChatSheetAction {
         body: ChatTexts.blockBody,
       ),
       const SizedBox(height: 20),
-      if (error != null) ChatSheetError(text: error!),
       CoraPrimaryButton(
         label: ChatTexts.blockConfirm,
         onPressed: busy ? null : () => runAction(widget.onConfirm),

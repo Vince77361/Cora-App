@@ -190,14 +190,30 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('G1 says so when the post link cannot be opened', (tester) async {
+  testWidgets('G1 toasts when the post link cannot be opened', (tester) async {
     final links = FakeLinkLauncher()..opens = false;
     await pumpStoreResult(tester, links: links);
 
     await tester.tap(find.text('영상 받기'));
     await tester.pumpAndSettle();
 
+    // 토스트로만 뜨고 단추 위 본문에는 남지 않는다.
     expect(find.text('링크를 열지 못했어요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(StoreResultPage),
+        matching: find.text('링크를 열지 못했어요.'),
+      ),
+      findsNothing,
+    );
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('링크를 열지 못했어요.'), findsNothing);
+    await tester.tap(find.text('영상 받기'));
+    await tester.pumpAndSettle();
+    expect(find.text('링크를 열지 못했어요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('G1 does not open a link that is not http or https', (
@@ -217,6 +233,7 @@ void main() {
 
     expect(links.opened, isEmpty);
     expect(find.text('링크를 열지 못했어요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('G1 says the result is unavailable when the server has none', (

@@ -13,6 +13,7 @@ import '../../../../core/ui/cora_field_box.dart';
 import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../viewmodels/view_evidence_view_model.dart';
 
 /// 조회수 캡처 올리기(캔버스에 없는 화면). 서버가 조회수를 읽지 못해 캡처를 요청했을 때 크리에이터가 인사이트
@@ -68,23 +69,38 @@ class _ViewEvidencePageState extends ConsumerState<ViewEvidencePage> {
     if (mounted && ok) _leave();
   }
 
+  /// 동작(사진 고르기·올리기)이 실패했을 때 토스트로 띄울 문구. 조회수 입력 검증(viewsTooLarge)은 입력칸 옆
+  /// 안내라 화면에 그대로 두므로 여기서 뺀다.
+  static String? _failureToast(ViewEvidenceState? state) {
+    final error = state?.error;
+    if (error == null || error == ViewEvidenceError.viewsTooLarge) return null;
+    return state!.message ??
+        switch (error) {
+          ViewEvidenceError.photoTooLarge => ViewEvidencePage.photoTooLarge,
+          ViewEvidenceError.rateLimited => ViewEvidencePage.rateLimited,
+          ViewEvidenceError.failed => ViewEvidencePage.failed,
+          ViewEvidenceError.viewsTooLarge => null,
+        };
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final state = ref.watch(
-      viewEvidenceViewModelProvider(widget.collaborationId),
-    );
+    final provider = viewEvidenceViewModelProvider(widget.collaborationId);
+    // 실패 문구는 토스트로 띄운다. 뷰모델이 사진 고르기·올리기를 시작할 때 error를 비우므로 같은 실패가 또 나도 매번 뜬다.
+    ref.listen(provider, (prev, next) {
+      final toast = _failureToast(next);
+      if (toast != null && toast != _failureToast(prev)) {
+        showCoraToast(context, toast);
+      }
+    });
+    final state = ref.watch(provider);
     final bottom = math.max(32.0, MediaQuery.viewPaddingOf(context).bottom);
     final canSubmit = state.photo != null && _viewsValue != null && !state.busy;
-    final error =
-        state.message ??
-        switch (state.error) {
-          ViewEvidenceError.photoTooLarge => ViewEvidencePage.photoTooLarge,
-          ViewEvidenceError.rateLimited => ViewEvidencePage.rateLimited,
-          ViewEvidenceError.viewsTooLarge => ViewEvidencePage.viewsTooLarge,
-          ViewEvidenceError.failed => ViewEvidencePage.failed,
-          null => null,
-        };
+    // 조회수 입력 검증만 화면에 남긴다.
+    final error = state.error == ViewEvidenceError.viewsTooLarge
+        ? ViewEvidencePage.viewsTooLarge
+        : null;
     return Scaffold(
       body: SafeArea(
         bottom: false,

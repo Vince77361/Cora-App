@@ -14,6 +14,7 @@ import '../../../../core/ui/cora_network_photo.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../../core/ui/cora_step_header.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../../core/ui/fine_print_notice.dart';
 import '../../../offer_terms/presentation/offer_terms_text.dart';
 import '../../../server_config/presentation/viewmodels/server_config_view_model.dart';
@@ -97,7 +98,17 @@ class _StorePaymentPageState extends ConsumerState<StorePaymentPage> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final async = ref.watch(paymentViewModelProvider(widget.collaborationId));
+    final provider = paymentViewModelProvider(widget.collaborationId);
+    // 결제를 시작하지 못한 실패만 토스트로 띄운다. 뷰모델이 결제를 시작할 때 problem을 비우므로 같은 실패가 또 나도
+    // 매번 뜬다. 결제 미완료·진행 중·불가는 화면의 상태 안내라 그대로 둔다.
+    ref.listen(provider, (prev, next) {
+      final problem = next.value?.problem;
+      if (problem == PaymentProblem.startFailed &&
+          prev?.value?.problem != PaymentProblem.startFailed) {
+        showCoraToast(context, StorePaymentPage.createFailed);
+      }
+    });
+    final async = ref.watch(provider);
     final state = async.value;
     final bottom = math.max(32.0, MediaQuery.viewPaddingOf(context).bottom);
     // 협업 면책 한 줄(설계 2026-11-25 7.1). 설정을 읽는 동안이나 못 읽었으면 줄 없이 결제를 그대로 쓴다.
@@ -145,7 +156,8 @@ class _StorePaymentPageState extends ConsumerState<StorePaymentPage> {
                           textAlign: TextAlign.center,
                         ),
                       ),
-                    if (state.problem != null)
+                    if (state.problem != null &&
+                        state.problem != PaymentProblem.startFailed)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         child: Semantics(
@@ -181,6 +193,7 @@ class _StorePaymentPageState extends ConsumerState<StorePaymentPage> {
     PaymentProblem.incomplete => StorePaymentPage.incomplete,
     PaymentProblem.unavailable => StorePaymentPage.unavailable,
     PaymentProblem.inProgress => StorePaymentPage.inProgress,
+    // 토스트로 띄우므로 화면 본문에는 쓰지 않는다.
     PaymentProblem.startFailed => StorePaymentPage.createFailed,
   };
 }

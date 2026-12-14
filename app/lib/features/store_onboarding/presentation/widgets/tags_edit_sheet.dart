@@ -7,6 +7,7 @@ import '../../../../core/navigation/cora_transitions.dart';
 import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_primary_button.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../domain/my_store.dart';
 import '../../domain/store_page_copy.dart';
 import '../../domain/store_repository.dart';
@@ -15,7 +16,7 @@ import 'store_sheet_header.dart';
 import 'store_text_box.dart';
 
 /// A3의 소개 상자를 눌렀을 때 올라오는 시트. 꼬리표, 손님들이 자주 한 말, 모집 한 줄(40자)을 한
-/// 번에 고친다. 저장하면 닫히고, 실패하면 값을 그대로 둔 채 안내한다.
+/// 번에 고친다. 저장하면 닫히고, 실패하면 값을 그대로 둔 채 토스트로 안내한다.
 Future<void> showTagsEditSheet(BuildContext context) {
   FocusManager.instance.primaryFocus?.unfocus();
   return Navigator.of(context, rootNavigator: true).push<void>(
@@ -44,7 +45,6 @@ class _TagsEditSheetState extends ConsumerState<TagsEditSheet> {
   late final TextEditingController _phrases;
   late final TextEditingController _recruitLine;
   bool _saving = false;
-  bool _failed = false;
 
   @override
   void initState() {
@@ -74,10 +74,7 @@ class _TagsEditSheetState extends ConsumerState<TagsEditSheet> {
 
   Future<void> _save() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() {
-      _saving = true;
-      _failed = false;
-    });
+    setState(() => _saving = true);
     try {
       await ref
           .read(myStoreViewModelProvider.notifier)
@@ -90,10 +87,9 @@ class _TagsEditSheetState extends ConsumerState<TagsEditSheet> {
           );
     } on StoreFailure {
       if (mounted) {
-        setState(() {
-          _saving = false;
-          _failed = true;
-        });
+        // 시트는 열어 두고, 저장 실패는 토스트로 띄운다. 저장을 누를 때마다 직접 부르므로 같은 실패가 또 나도 매번 뜬다.
+        setState(() => _saving = false);
+        showCoraToast(context, TagsEditSheet.saveFailed);
       }
       return;
     }
@@ -104,9 +100,8 @@ class _TagsEditSheetState extends ConsumerState<TagsEditSheet> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final bottom = math.max(32.0, MediaQuery.viewPaddingOf(context).bottom);
-    final message = _failed
-        ? TagsEditSheet.saveFailed
-        : !_tagsOk
+    // 입력 검증 문구만 화면에 둔다(저장 실패는 토스트).
+    final message = !_tagsOk
         ? TagsEditSheet.tagsInvalid
         : !_phrasesOk
         ? TagsEditSheet.phrasesInvalid
@@ -137,7 +132,7 @@ class _TagsEditSheetState extends ConsumerState<TagsEditSheet> {
                         maxLength:
                             StorePageCopy.tagsMax *
                             (StorePageCopy.tagLength + 2),
-                        onChanged: (_) => setState(() => _failed = false),
+                        onChanged: (_) => setState(() {}),
                       ),
                       StoreTextBox(
                         fieldKey: const ValueKey('tagsSheet.phrases'),
@@ -147,14 +142,14 @@ class _TagsEditSheetState extends ConsumerState<TagsEditSheet> {
                         maxLength:
                             StorePageCopy.phrasesMax *
                             (StorePageCopy.phraseLength + 1),
-                        onChanged: (_) => setState(() => _failed = false),
+                        onChanged: (_) => setState(() {}),
                       ),
                       StoreTextBox(
                         fieldKey: const ValueKey('tagsSheet.recruitLine'),
                         label: TagsEditSheet.recruitLineLabel,
                         controller: _recruitLine,
                         maxLength: StorePageCopy.recruitLineMax,
-                        onChanged: (_) => setState(() => _failed = false),
+                        onChanged: (_) => setState(() {}),
                       ),
                     ],
                   ),

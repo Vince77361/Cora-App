@@ -8,6 +8,7 @@ import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_info_tile.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_secondary_button.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../offer_terms/presentation/offer_terms_text.dart';
 import '../../domain/proposal.dart';
 import '../../domain/proposal_repository.dart';
@@ -15,7 +16,7 @@ import '../../domain/proposal_repository.dart';
 /// 수락했지만 결제 전인 오퍼를 사장님이 취소하는 시트(제안 상세가 연다). 옛 사장님 홈의 취소 시트를 그대로 옮겼다.
 /// 조건 요약과 `오퍼 취소`가 있고, 누르면 같은 시트 안에서 확인 문구로 바뀐다. 캔버스에 없는 화면이라 기존 토큰과 정보 칸으로 최소로 만들었다.
 ///
-/// [onCancel]이 [ProposalFailure]를 던지면 시트에 머물며 실패 문구를 보인다.
+/// [onCancel]이 [ProposalFailure]를 던지면 시트에 머물며 실패 문구를 토스트로 띄운다.
 Future<void> showCancelOfferSheet(
   BuildContext context, {
   required ProposalDetail detail,
@@ -73,23 +74,20 @@ class CancelOfferSheet extends StatefulWidget {
 class _CancelOfferSheetState extends State<CancelOfferSheet> {
   bool _confirming = false;
   bool _busy = false;
-  String? _error;
 
   Future<void> _confirm() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    setState(() => _busy = true);
     try {
       await widget.onCancel();
     } on ProposalFailure catch (failure) {
       if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = failure.conflict
-            ? CancelOfferSheet.conflict
-            : CancelOfferSheet.failed;
-      });
+      // 시트는 열어 두고, 실패 문구는 시트 위로 보이는 토스트로 띄운다. 누를 때마다 직접 부르므로
+      // 같은 실패가 또 나도 매번 뜬다.
+      setState(() => _busy = false);
+      showCoraToast(
+        context,
+        failure.conflict ? CancelOfferSheet.conflict : CancelOfferSheet.failed,
+      );
       return;
     }
     if (mounted) Navigator.of(context).pop();
@@ -147,18 +145,6 @@ class _CancelOfferSheetState extends State<CancelOfferSheet> {
             ),
           ] else ...[
             const SizedBox(height: 20),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: CoraTextStyles.meta.copyWith(color: c.text),
-                  ),
-                ),
-              ),
             CoraPrimaryButton(
               label: CancelOfferSheet.confirm,
               onPressed: _busy ? null : _confirm,

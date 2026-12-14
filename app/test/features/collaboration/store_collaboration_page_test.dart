@@ -710,7 +710,7 @@ void main() {
       },
     );
 
-    testWidgets('keeps the sheet open with the message when a dispute fails', (
+    testWidgets('keeps the sheet open and toasts when a dispute fails', (
       tester,
     ) async {
       final repo = _repo(pending())
@@ -724,9 +724,24 @@ void main() {
       await tester.tap(find.text('운영팀에 알리기'));
       await tester.pumpAndSettle();
 
-      // 쓴 글을 잃지 않게 시트는 열려 있고, 문구는 시트 안에 하나만 보인다.
+      // 쓴 글을 잃지 않게 시트는 열려 있고, 문구는 시트 위 토스트로 하나만 보인다.
       expect(find.text('운영팀에 알리기'), findsOneWidget);
       expect(find.text('잠시 뒤에 다시 해 주세요.'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('잠시 뒤에 다시 해 주세요.'),
+        ),
+        findsNothing,
+      );
+
+      // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.text('잠시 뒤에 다시 해 주세요.'), findsNothing);
+      await tester.tap(find.text('운영팀에 알리기'));
+      await tester.pumpAndSettle();
+      expect(find.text('잠시 뒤에 다시 해 주세요.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
     });
 
     testWidgets('keeps five steps in the progress bar', (tester) async {

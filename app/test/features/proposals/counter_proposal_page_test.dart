@@ -3,6 +3,7 @@ import 'package:cora/features/instagram_connect/domain/instagram_connection.dart
 import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/proposals/domain/counter_proposal_repository.dart';
 import 'package:cora/features/proposals/domain/creator_series.dart';
+import 'package:cora/features/proposals/presentation/widgets/series_add_sheet.dart';
 import 'package:cora/features/proposals/domain/offer_version.dart';
 import 'package:cora/features/proposals/domain/proposal_repository.dart';
 import 'package:cora/features/store_browse/domain/store_detail.dart';
@@ -129,7 +130,7 @@ void main() {
     expect(find.text('컷 하나로 끝'), findsOneWidget);
   });
 
-  testWidgets('F6 keeps the series sheet open with the server message', (
+  testWidgets('F6 keeps the series sheet open and toasts the server message', (
     tester,
   ) async {
     final counter = FakeCounterProposalRepository(series: sampleSeries)
@@ -154,8 +155,25 @@ void main() {
     await tester.tap(find.text('추가'));
     await tester.pumpAndSettle();
 
+    // 시트가 열린 채 그 위에 토스트로 뜨고, 시트 안에는 문구가 남지 않는다.
     expect(find.text('시리즈는 5개까지 만들 수 있어요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(SeriesAddSheet),
+        matching: find.text('시리즈는 5개까지 만들 수 있어요.'),
+      ),
+      findsNothing,
+    );
+    expect(find.byType(SeriesAddSheet), findsOneWidget);
     expect(find.text('시리즈 추가'), findsWidgets);
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('시리즈는 5개까지 만들 수 있어요.'), findsNothing);
+    await tester.tap(find.text('추가'));
+    await tester.pumpAndSettle();
+    expect(find.text('시리즈는 5개까지 만들 수 있어요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('F6 hides the add card at the series limit', (tester) async {

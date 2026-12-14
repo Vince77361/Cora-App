@@ -118,7 +118,12 @@ class StoreDetailViewModel extends AsyncNotifier<StoreDetailState> {
       await call();
       if (!ref.mounted) return false;
       state = AsyncData(
-        current.copyWith(detail: current.detail.withStatus(next), busy: false),
+        current.copyWith(
+          detail: current.detail.withStatus(next),
+          busy: false,
+          // current는 시작하기 전 상태라 지난 실패가 남아 있다. 성공했는데 실패 토스트가 다시 뜨지 않게 내린다.
+          failed: false,
+        ),
       );
       return true;
     } on StoreBrowseFailure catch (error) {
@@ -143,7 +148,9 @@ class StoreDetailViewModel extends AsyncNotifier<StoreDetailState> {
           .read(storeBrowseRepositoryProvider)
           .fetchDetail(storeId);
       if (!ref.mounted) return;
-      state = AsyncData(current.copyWith(detail: detail, busy: false));
+      state = AsyncData(
+        current.copyWith(detail: detail, busy: false, failed: false),
+      );
     } catch (_) {
       if (!ref.mounted) return;
       state = AsyncData(current.copyWith(busy: false, failed: true));

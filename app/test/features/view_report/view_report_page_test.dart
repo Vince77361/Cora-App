@@ -5,6 +5,7 @@ import 'package:cora/features/offer_terms/domain/offer_terms.dart';
 import 'package:cora/features/view_report/domain/view_report.dart';
 import 'package:cora/features/view_report/domain/view_report_repository.dart';
 import 'package:cora/features/view_report/presentation/pages/view_report_page.dart';
+import 'package:cora/features/view_report/presentation/widgets/dispute_sheet.dart';
 import 'package:flutter/material.dart' hide StepState;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -355,7 +356,7 @@ void main() {
     expect(find.text('자료 확인했어요'), findsNothing);
   });
 
-  testWidgets('F4 shows the server message and refreshes when confirming '
+  testWidgets('F4 toasts the server message and refreshes when confirming '
       'is no longer possible', (tester) async {
     final reports = FakeViewReportRepository()
       ..failAction = const ViewReportFailure(
@@ -367,9 +368,25 @@ void main() {
     await tester.tap(find.text('자료 확인했어요'));
     await tester.pumpAndSettle();
 
+    // 토스트로만 뜨고 단추 위 본문에는 남지 않는다.
     expect(find.text('이미 자동으로 확인됐어요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ViewReportPage),
+        matching: find.text('이미 자동으로 확인됐어요.'),
+      ),
+      findsNothing,
+    );
     // 최신 상태를 다시 읽는다.
     expect(reports.fetched.length, 2);
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('이미 자동으로 확인됐어요.'), findsNothing);
+    await tester.tap(find.text('자료 확인했어요'));
+    await tester.pumpAndSettle();
+    expect(find.text('이미 자동으로 확인됐어요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('creator F4 says the refund goes to the advertiser', (
@@ -472,8 +489,8 @@ void main() {
     expect(find.text('이의 제기됨'), findsOneWidget);
   });
 
-  testWidgets('F4 keeps the dispute sheet open with the server message on '
-      'failure', (tester) async {
+  testWidgets('F4 keeps the dispute sheet open and toasts the server message '
+      'on failure', (tester) async {
     final reports = FakeViewReportRepository()
       ..failAction = const ViewReportFailure(message: '이미 이의를 제기했어요.');
     await pumpCreatorReport(tester, reports: reports);
@@ -485,8 +502,47 @@ void main() {
     await tester.tap(find.text('제기하기'));
     await tester.pumpAndSettle();
 
+    // 시트가 열린 채로 그 위에 토스트가 뜨고, 시트 안에는 문구가 남지 않는다.
     expect(find.text('이미 이의를 제기했어요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(DisputeSheet),
+        matching: find.text('이미 이의를 제기했어요.'),
+      ),
+      findsNothing,
+    );
+    expect(find.byType(DisputeSheet), findsOneWidget);
     expect(find.text('제기하기'), findsOneWidget);
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('이미 이의를 제기했어요.'), findsNothing);
+    await tester.tap(find.text('제기하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('이미 이의를 제기했어요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('F4 toasts a dispute conflict once and refreshes behind the '
+      'sheet', (tester) async {
+    final reports = FakeViewReportRepository()
+      ..failAction = const ViewReportFailure(
+        conflict: true,
+        message: '이미 이의를 제기했어요.',
+      );
+    await pumpCreatorReport(tester, reports: reports);
+
+    await tester.tap(find.text('이의 제기'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '조회수가 달라요');
+    await tester.pump();
+    await tester.tap(find.text('제기하기'));
+    await tester.pumpAndSettle();
+
+    // 시트와 화면 양쪽이 같은 문구를 띄우지 않고 토스트 하나만 보인다.
+    expect(find.text('이미 이의를 제기했어요.'), findsOneWidget);
+    expect(reports.fetched.length, 2);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('F4 shows a retry when loading fails and an empty state when '
@@ -521,7 +577,7 @@ void main() {
   });
 
   testWidgets(
-    'F4 does not let an old link failure hide a later server message',
+    'F4 toasts a link failure and then a later server message',
     (tester) async {
       final links = FakeLinkLauncher()..opens = false;
       final reports = FakeViewReportRepository()
@@ -533,13 +589,24 @@ void main() {
 
       await tester.tap(find.text('instagram.com/p/DAbC123'));
       await tester.pumpAndSettle();
+      // 토스트로만 뜨고 단추 위 본문에는 남지 않는다.
       expect(find.text('링크를 열지 못했어요.'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ViewReportPage),
+          matching: find.text('링크를 열지 못했어요.'),
+        ),
+        findsNothing,
+      );
 
+      // 토스트가 단추를 덮고 있으니 사라진 뒤에 다음 동작을 한다.
+      await tester.pump(const Duration(seconds: 4));
       await tester.tap(find.text('자료 확인했어요'));
       await tester.pumpAndSettle();
 
       expect(find.text('이미 자동으로 확인됐어요.'), findsOneWidget);
       expect(find.text('링크를 열지 못했어요.'), findsNothing);
+      await tester.pump(const Duration(seconds: 4));
     },
   );
 

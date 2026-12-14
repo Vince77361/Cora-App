@@ -39,6 +39,16 @@ Future<void> _openMenu(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// 토스트로만 뜨고 시트 안에는 남지 않는다. 시트는 그 아래에 열려 있다.
+void _expectToastAboveSheet(String text) {
+  expect(find.text(text), findsOneWidget);
+  expect(
+    find.descendant(of: find.byType(BottomSheet), matching: find.text(text)),
+    findsNothing,
+  );
+  expect(find.byType(BottomSheet), findsOneWidget);
+}
+
 /// 메뉴에서 [item]을 눌러 시트를 연다.
 Future<void> _pick(WidgetTester tester, String item) async {
   await _openMenu(tester);
@@ -127,10 +137,18 @@ void main() {
       await tester.tap(find.text('차단하기').last);
       await tester.pumpAndSettle();
 
-      // 시트가 열린 채 문구가 보이고, 방은 그대로다.
-      expect(find.text('진행 중인 협업이 있어요. 문의하기로 알려 주세요.'), findsOneWidget);
+      // 시트가 열린 채 그 위에 토스트로 문구가 뜨고, 방은 그대로다.
+      _expectToastAboveSheet('진행 중인 협업이 있어요. 문의하기로 알려 주세요.');
       expect(find.text('모아 스튜디오님을 차단할까요?'), findsOneWidget);
       expect(chat.blocked, isEmpty);
+
+      // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.text('진행 중인 협업이 있어요. 문의하기로 알려 주세요.'), findsNothing);
+      await tester.tap(find.text('차단하기').last);
+      await tester.pumpAndSettle();
+      expect(find.text('진행 중인 협업이 있어요. 문의하기로 알려 주세요.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
 
       await tester.tap(find.text('취소'));
       await tester.pumpAndSettle();
@@ -139,7 +157,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('shows the server message for a block conflict that is not '
+    testWidgets('toasts the server message for a block conflict that is not '
         'about held money', (tester) async {
       final handle = tester.ensureSemantics();
       final chat = _chat()
@@ -152,12 +170,13 @@ void main() {
       await tester.tap(find.text('차단하기').last);
       await tester.pumpAndSettle();
 
-      expect(find.text('협업의 상태가 바뀌었어요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
+      _expectToastAboveSheet('협업의 상태가 바뀌었어요. 잠시 뒤 다시 시도해 주세요.');
       expect(find.text('진행 중인 협업이 있어요. 문의하기로 알려 주세요.'), findsNothing);
+      await tester.pump(const Duration(seconds: 4));
       handle.dispose();
     });
 
-    testWidgets('shows a plain failure line when the network fails', (
+    testWidgets('toasts a plain failure line when the network fails', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
@@ -168,7 +187,8 @@ void main() {
       await tester.tap(find.text('차단하기').last);
       await tester.pumpAndSettle();
 
-      expect(find.text('처리하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+      _expectToastAboveSheet('처리하지 못했어요. 다시 시도해 주세요.');
+      await tester.pump(const Duration(seconds: 4));
       handle.dispose();
     });
 
@@ -277,7 +297,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('tells me when I already reported', (tester) async {
+    testWidgets('toasts when I already reported', (tester) async {
       final handle = tester.ensureSemantics();
       final chat = _chat()..reportFailure = const ChatFailure.conflict();
       await _open(tester, chat);
@@ -288,9 +308,10 @@ void main() {
       await tester.tap(find.text('신고하기').last);
       await tester.pumpAndSettle();
 
-      expect(find.text('이미 신고했어요.'), findsOneWidget);
+      _expectToastAboveSheet('이미 신고했어요.');
       expect(find.text('신고를 접수했어요.'), findsNothing);
       expect(find.text('자세한 내용 (선택)'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
       handle.dispose();
     });
 

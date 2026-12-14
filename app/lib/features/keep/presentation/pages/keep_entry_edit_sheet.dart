@@ -10,6 +10,7 @@ import '../../../../core/time/kst.dart';
 import '../../../../core/ui/cora_field_box.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../../core/ui/canvas_text.dart';
 import '../../../offer_terms/presentation/widgets/offer_sheet_frame.dart';
 import '../../domain/keep_entry.dart';
@@ -82,6 +83,14 @@ class _KeepEntryEditSheetState extends ConsumerState<KeepEntryEditSheet> {
 
   @override
   Widget build(BuildContext context) {
+    // 저장 실패는 시트 위 토스트로 띄운다(시트는 열어 둬서 다시 시도할 수 있다). 뷰모델이 저장을 시작할 때 failure를
+    // 비우므로 같은 실패가 또 나도 매번 뜬다. 희망 제작비 범위 검증(error)은 입력칸 옆에 그대로 둔다.
+    ref.listen(keepEntryEditViewModelProvider(_key), (prev, next) {
+      final failure = next.failure;
+      if (failure != null && failure != prev?.failure) {
+        showCoraToast(context, failure);
+      }
+    });
     final state = ref.watch(keepEntryEditViewModelProvider(_key));
     final vm = ref.read(keepEntryEditViewModelProvider(_key).notifier);
     return OfferSheetFrame(

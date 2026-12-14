@@ -10,6 +10,7 @@ import '../../../core/theme/cora_text_styles.dart';
 import '../../../core/ui/cora_field_box.dart';
 import '../../../core/ui/cora_pressable.dart';
 import '../../../core/ui/cora_primary_button.dart';
+import '../../../core/ui/cora_toast.dart';
 import '../domain/featured_post_report_repository.dart';
 import '../domain/reported_post_ids.dart';
 import 'report_text.dart';
@@ -18,7 +19,7 @@ import 'report_text.dart';
 ///
 /// 돌려주는 값은 "그 게시물을 목록에서 빼도 되는가"다. 접수했거나(201), 이미 신고했거나(409), 게시물이 이미
 /// 없어졌으면(404) true이고, 시트를 그냥 닫았으면 false다. 결과는 시트가 닫힌 뒤에도 남도록 부른 쪽 화면의
-/// `ScaffoldMessenger`에 잠깐 알린다. 요청이 실패하면 시트를 연 채 시트 안에 안내한다.
+/// `ScaffoldMessenger`에 잠깐 알린다. 요청이 실패하면 시트를 연 채 시트 위로 보이는 토스트로 안내한다.
 /// 안내는 바닥에서 [bottomClearance]만큼 위에 뜬다: 바닥에 버튼이 있는 화면(릴스의 `제안하기`)이 그 높이를 넘겨 안내가 버튼을
 /// 가리지 않게 한다.
 Future<bool> showReportSheet(
@@ -111,7 +112,6 @@ class _FeaturedPostReportSheetState
   final _detail = TextEditingController();
   ReportReason? _reason;
   bool _busy = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -122,10 +122,7 @@ class _FeaturedPostReportSheetState
   Future<void> _submit() async {
     final reason = _reason;
     if (reason == null || _busy) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    setState(() => _busy = true);
     _Outcome? outcome;
     try {
       await ref
@@ -146,10 +143,10 @@ class _FeaturedPostReportSheetState
       ref.read(reportedPostIdsProvider.notifier).add(widget.postId);
       Navigator.of(context).pop(outcome);
     } else {
-      setState(() {
-        _busy = false;
-        _error = ReportTexts.failed;
-      });
+      // 시트는 열어 둬서 다시 시도할 수 있게 하고, 실패 문구는 시트 위로 보이는 토스트로 띄운다.
+      // 시도마다 직접 부르므로 같은 실패가 또 나도 매번 뜬다.
+      setState(() => _busy = false);
+      showCoraToast(context, ReportTexts.failed);
     }
   }
 
@@ -195,18 +192,6 @@ class _FeaturedPostReportSheetState
             onChanged: (_) {},
           ),
           const SizedBox(height: 20),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  _error!,
-                  textAlign: TextAlign.center,
-                  style: CoraTextStyles.meta.copyWith(color: c.text),
-                ),
-              ),
-            ),
           CoraPrimaryButton(
             label: ReportTexts.submit,
             onPressed: _reason == null || _busy ? null : _submit,

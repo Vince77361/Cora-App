@@ -15,6 +15,7 @@ import '../../../../core/ui/cora_network_photo.dart';
 import '../../../../core/ui/cora_pill_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../../core/ui/cora_step_header.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../offer_terms/presentation/offer_terms_text.dart';
 import '../../domain/store_detail.dart';
 import '../store_browse_text.dart';
@@ -103,6 +104,12 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
   @override
   Widget build(BuildContext context) {
     final provider = storeDetailViewModelProvider(widget.storeId);
+    // 지원·취소 실패는 토스트로 띄운다. 뷰모델이 시도를 시작할 때 failed를 내리므로 같은 실패가 또 나도 매번 뜬다.
+    ref.listen(provider, (prev, next) {
+      if (next.value?.failed == true && prev?.value?.failed != true) {
+        showCoraToast(context, StoreDetailPage.actionFailed);
+      }
+    });
     final async = ref.watch(provider);
     final notice = ref.watch(storeDetailNoticeProvider);
     return Scaffold(
@@ -613,18 +620,6 @@ class _BottomBar extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (state.failed)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    StoreDetailPage.actionFailed,
-                    textAlign: TextAlign.center,
-                    style: CoraTextStyles.meta.copyWith(color: c.text),
-                  ),
-                ),
-              ),
             if (showPitch)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),

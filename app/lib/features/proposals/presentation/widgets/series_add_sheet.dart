@@ -7,6 +7,7 @@ import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_field_box.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../offer_terms/domain/offer_terms.dart';
 import '../../../offer_terms/presentation/offer_terms_text.dart';
 import '../../../offer_terms/presentation/widgets/offer_sheet_frame.dart';
@@ -14,7 +15,7 @@ import '../../domain/counter_proposal_repository.dart';
 import '../../domain/creator_series.dart';
 
 /// F6 `시리즈 추가`(캔버스 밖): 이름(20자), 형식, 설명(20자)을 적는다. [onAdd]가 서버에 만들고, 실패하면
-/// 시트가 열린 채로 이유를 보인다. 만들어지면 닫힌다.
+/// 시트가 열린 채로 이유를 토스트로 띄운다. 만들어지면 닫힌다.
 Future<void> showSeriesAddSheet(
   BuildContext context, {
   required ContentFormat initialFormat,
@@ -62,7 +63,6 @@ class _SeriesAddSheetState extends State<SeriesAddSheet> {
   final _note = TextEditingController();
   late ContentFormat _format = widget.initialFormat;
   bool _busy = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -76,10 +76,7 @@ class _SeriesAddSheetState extends State<SeriesAddSheet> {
   Future<void> _add() async {
     if (!_canAdd) return;
     final note = _note.text.trim();
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    setState(() => _busy = true);
     try {
       await widget.onAdd(
         _name.text.trim(),
@@ -91,10 +88,10 @@ class _SeriesAddSheetState extends State<SeriesAddSheet> {
       Navigator.of(context).pop();
     } on CounterProposalFailure catch (failure) {
       if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = failure.message ?? SeriesAddSheet.failed;
-      });
+      // 쓴 글을 잃지 않게 시트는 열어 두고, 실패 문구는 시트 위로 보이는 토스트로 띄운다.
+      // 추가를 누를 때마다 직접 부르므로 같은 실패가 또 나도 매번 뜬다.
+      setState(() => _busy = false);
+      showCoraToast(context, failure.message ?? SeriesAddSheet.failed);
     }
   }
 
@@ -102,14 +99,13 @@ class _SeriesAddSheetState extends State<SeriesAddSheet> {
   Widget build(BuildContext context) {
     return OfferSheetFrame(
       title: SeriesAddSheet.title,
-      error: _error,
       fields: [
         CoraFieldBox(
           fieldKey: SeriesAddSheet.nameKey,
           label: SeriesAddSheet.nameLabel,
           controller: _name,
           maxLength: CreatorSeries.nameMaxLength,
-          onChanged: (_) => setState(() => _error = null),
+          onChanged: (_) => setState(() {}),
         ),
         FormatPicker(
           label: SeriesAddSheet.formatLabel,
@@ -121,7 +117,7 @@ class _SeriesAddSheetState extends State<SeriesAddSheet> {
           label: SeriesAddSheet.noteLabel,
           controller: _note,
           maxLength: CreatorSeries.noteMaxLength,
-          onChanged: (_) => setState(() => _error = null),
+          onChanged: (_) => setState(() {}),
           onSubmitted: (_) => _add(),
         ),
       ],

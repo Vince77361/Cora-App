@@ -445,6 +445,8 @@ class ChatThreadViewModel extends AsyncNotifier<ChatThreadState> {
   /// 내 콘텐츠 카드를 보낸다. 카드의 사진과 제목은 서버가 프로필에서 복사해 넣는다.
   Future<bool> sendContentCard() async {
     if (state.value == null) return false;
+    // 지난 실패 문구를 먼저 비워야 같은 실패가 또 나도 화면이 변화로 받아 토스트가 매번 뜬다.
+    clearNotice();
     final clientId = _cardClientId ??= uuidV4();
     try {
       final sent = await _repo.send(
@@ -468,6 +470,8 @@ class ChatThreadViewModel extends AsyncNotifier<ChatThreadState> {
 
   /// 알림 끄기·켜기.
   Future<void> toggleMute() async {
+    // 지난 실패 문구를 먼저 비운다(sendContentCard와 같은 이유).
+    clearNotice();
     final current = state.value;
     if (current == null) return;
     final next = !current.detail.muted;
@@ -574,7 +578,7 @@ class ChatThreadViewModel extends AsyncNotifier<ChatThreadState> {
     unawaited(ref.read(conversationListViewModelProvider.notifier).refresh());
   }
 
-  /// 입력란 위의 실패 문구를 지운다.
+  /// 지난 실패 문구를 지운다. 문구는 화면이 토스트로 띄우므로, 새 시도를 시작할 때 비워 둔다.
   void clearNotice() {
     final current = state.value;
     if (current == null || current.notice == null) return;

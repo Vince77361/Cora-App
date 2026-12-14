@@ -11,6 +11,7 @@ import 'package:cora/features/store_onboarding/presentation/pages/store_edit_pag
 import 'package:cora/features/store_onboarding/presentation/pages/store_page_preview_page.dart';
 import 'package:cora/features/store_onboarding/presentation/widgets/naver_filled_tag.dart';
 import 'package:cora/features/store_onboarding/presentation/widgets/store_icons.dart';
+import 'package:cora/features/store_onboarding/presentation/widgets/tags_edit_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -385,7 +386,7 @@ void main() {
     expect(find.text('자주 한 말은 3개까지, 하나에 20자까지 쓸 수 있어요.'), findsOneWidget);
   });
 
-  testWidgets('A3 sheet says so and keeps the values when saving fails', (
+  testWidgets('A3 sheet toasts and keeps the values when saving fails', (
     tester,
   ) async {
     final stores = FakeStoreRepository(store: sampleStore())..failUpdate = true;
@@ -401,8 +402,25 @@ void main() {
     await tester.tap(find.text('저장'));
     await tester.pumpAndSettle();
 
+    // 시트가 열린 채 그 위에 토스트로만 뜨고, 시트의 저장 단추 위에는 남지 않는다.
     expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(TagsEditSheet),
+        matching: find.text('저장하지 못했어요. 다시 시도해 주세요.'),
+      ),
+      findsNothing,
+    );
+    expect(find.byType(TagsEditSheet), findsOneWidget);
     expect(find.text('한 줄'), findsOneWidget);
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsNothing);
+    await tester.tap(find.text('저장'));
+    await tester.pumpAndSettle();
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('A3 offers only creator recruiting and no AI draft step', (

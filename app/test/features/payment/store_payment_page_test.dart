@@ -414,28 +414,45 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('shows an error without freezing when the offer cannot be paid', (
-    tester,
-  ) async {
-    final payments = FakePaymentRepository()..conflictOnCreate = true;
-    final launcher = FakeCheckoutLauncher();
-    await pumpPayment(tester, payments: payments, launcher: launcher);
+  testWidgets(
+    'toasts an error without freezing when the payment cannot start',
+    (tester) async {
+      final payments = FakePaymentRepository()..conflictOnCreate = true;
+      final launcher = FakeCheckoutLauncher();
+      await pumpPayment(tester, payments: payments, launcher: launcher);
 
-    await tester.tap(find.text(_submit));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text(_submit));
+      await tester.pumpAndSettle();
 
-    expect(find.text(StorePaymentPage.unavailable), findsOneWidget);
-    expect(launcher.opened, isEmpty);
-    expect(find.text(_submit), findsOneWidget);
+      expect(find.text(StorePaymentPage.unavailable), findsOneWidget);
+      expect(launcher.opened, isEmpty);
+      expect(find.text(_submit), findsOneWidget);
 
-    // 사장님이 다른 수단으로 다시 눌러도 화면이 살아 있다.
-    payments.conflictOnCreate = false;
-    payments.failCreate = true;
-    await tester.tap(find.text(_submit));
-    await tester.pumpAndSettle();
-    expect(find.text(StorePaymentPage.createFailed), findsOneWidget);
-    expect(find.text(StorePaymentPage.unavailable), findsNothing);
-  });
+      // 사장님이 다른 수단으로 다시 눌러도 화면이 살아 있다.
+      payments.conflictOnCreate = false;
+      payments.failCreate = true;
+      await tester.tap(find.text(_submit));
+      await tester.pumpAndSettle();
+      // 결제를 시작하지 못한 실패는 토스트로만 뜨고 단추 위 본문에는 남지 않는다.
+      expect(find.text(StorePaymentPage.createFailed), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(StorePaymentPage),
+          matching: find.text(StorePaymentPage.createFailed),
+        ),
+        findsNothing,
+      );
+      expect(find.text(StorePaymentPage.unavailable), findsNothing);
+
+      // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.text(StorePaymentPage.createFailed), findsNothing);
+      await tester.tap(find.text(_submit));
+      await tester.pumpAndSettle();
+      expect(find.text(StorePaymentPage.createFailed), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+    },
+  );
 
   testWidgets(
     'says a payment is in progress, not that the offer is paid or expired',

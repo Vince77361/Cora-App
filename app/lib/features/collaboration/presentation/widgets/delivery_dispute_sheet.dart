@@ -77,7 +77,6 @@ class _DeliveryDisputeSheetState extends State<DeliveryDisputeSheet>
         onChanged: (_) {},
       ),
       const SizedBox(height: 20),
-      if (error != null) ChatSheetError(text: error!),
       CoraPrimaryButton(
         label: deliverySend,
         onPressed: _reason == null || busy

@@ -8,6 +8,7 @@ import '../../../../core/theme/cora_colors.dart';
 import '../../../../core/theme/cora_shapes.dart';
 import '../../../../core/theme/cora_text_styles.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../keep/presentation/keep_text.dart' show KeepTexts;
 import '../../../production/presentation/widgets/draft_confirm_sheet.dart';
 import '../../domain/conversation.dart';
@@ -183,6 +184,11 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
           previous?.value?.replaceDraftWith == null) {
         _askReplaceDraft();
       }
+      // 카드 보내기·알림 설정 실패는 토스트로 띄운다. 뷰모델이 시도를 시작할 때 notice를 비우므로 같은 실패가 또 나도 매번 뜬다.
+      final notice = next.value?.notice;
+      if (notice != null && notice != previous?.value?.notice) {
+        showCoraToast(context, notice);
+      }
     });
     final c = context.colors;
     return Scaffold(
@@ -246,8 +252,6 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage>
                   onAttach: canAttach
                       ? () => setState(() => _attachOpen = !_attachOpen)
                       : null,
-                  notice: state.notice,
-                  onChanged: _vm.clearNotice,
                   onTextChanged: _vm.composerChanged,
                   prefillText: state.prefill?.text,
                   prefillSerial: state.prefill?.serial ?? 0,

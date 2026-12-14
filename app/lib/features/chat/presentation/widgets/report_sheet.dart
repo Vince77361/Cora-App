@@ -60,7 +60,6 @@ class _ReportSheetState extends State<ReportSheet> with ChatSheetAction {
         onChanged: (_) {},
       ),
       const SizedBox(height: 20),
-      if (error != null) ChatSheetError(text: error!),
       CoraPrimaryButton(
         label: ChatTexts.reportSubmit,
         onPressed: _reason == null || busy

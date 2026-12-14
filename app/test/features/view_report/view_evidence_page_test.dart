@@ -125,7 +125,9 @@ void main() {
     expect(find.text('캡처 올리기'), findsNothing);
   });
 
-  testWidgets('does not submit when the photo upload fails', (tester) async {
+  testWidgets('toasts and does not submit when the photo upload fails', (
+    tester,
+  ) async {
     final reports = _requested();
     final uploader = FakePhotoUploader()..fail = true;
     await _openUpload(tester, reports: reports, uploader: uploader);
@@ -138,13 +140,29 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(reports.evidence, isEmpty);
+    // 토스트로만 뜨고 단추 위 본문에는 남지 않는다.
     expect(find.text('올리지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ViewEvidencePage),
+        matching: find.text('올리지 못했어요. 다시 시도해 주세요.'),
+      ),
+      findsNothing,
+    );
     // 입력은 그대로라 다시 시도할 수 있다.
     expect(find.byType(ViewEvidencePage), findsOneWidget);
     expect(_submitButton(tester).onPressed, isNotNull);
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('올리지 못했어요. 다시 시도해 주세요.'), findsNothing);
+    await tester.tap(find.text('올리기'));
+    await tester.pumpAndSettle();
+    expect(find.text('올리지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('shows the server message when the submission is refused', (
+  testWidgets('toasts the server message when the submission is refused', (
     tester,
   ) async {
     final reports = _requested();
@@ -163,9 +181,10 @@ void main() {
 
     expect(find.text('올린 파일을 찾을 수 없어요.'), findsOneWidget);
     expect(find.byType(ViewEvidencePage), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('says so when the picked photo is over 5MB', (tester) async {
+  testWidgets('toasts when the picked photo is over 5MB', (tester) async {
     final picker = FakePhotoPicker(
       next: PickedPhoto(
         bytes: Uint8List(maxPhotoBytes + 1),
@@ -178,7 +197,21 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('사진이 너무 커요. 5MB 이하로 골라 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ViewEvidencePage),
+        matching: find.text('사진이 너무 커요. 5MB 이하로 골라 주세요.'),
+      ),
+      findsNothing,
+    );
     expect(find.text('사진 고르기'), findsOneWidget);
+
+    // 토스트가 사라진 뒤 또 너무 큰 사진을 골라도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    await tester.tap(find.text('사진 고르기'));
+    await tester.pumpAndSettle();
+    expect(find.text('사진이 너무 커요. 5MB 이하로 골라 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('keeps the upload disabled while it is in progress', (
@@ -215,7 +248,14 @@ void main() {
     await tester.tap(find.text('올리기'));
     await tester.pumpAndSettle();
 
-    expect(find.text('조회수가 너무 커요. 10억 미만으로 적어 주세요.'), findsOneWidget);
+    // 숫자 입력 검증이라 토스트가 아니라 화면에 그대로 둔다.
+    expect(
+      find.descendant(
+        of: find.byType(ViewEvidencePage),
+        matching: find.text('조회수가 너무 커요. 10억 미만으로 적어 주세요.'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('올리지 못했어요. 다시 시도해 주세요.'), findsNothing);
     expect(reports.evidence, isEmpty);
   });

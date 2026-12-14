@@ -98,7 +98,8 @@ class PrinciplesViewModel extends AsyncNotifier<PrinciplesState> {
     try {
       await ref.read(principlesRepositoryProvider).save(principles);
       if (!ref.mounted) return true;
-      state = AsyncData(current.copyWith(saving: false));
+      // current는 시작하기 전 상태라 지난 실패가 남아 있다. 성공했는데 실패 토스트가 다시 뜨지 않게 내린다.
+      state = AsyncData(current.copyWith(saving: false, saveFailed: false));
       return true;
     } catch (_) {
       if (!ref.mounted) return false;

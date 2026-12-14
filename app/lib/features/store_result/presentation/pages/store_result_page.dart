@@ -14,6 +14,7 @@ import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_pill_button.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../collaboration/presentation/link_launcher.dart';
 import '../../../collaboration/presentation/store_collaboration_text.dart';
 import '../../../offer_terms/presentation/offer_terms_text.dart';
@@ -57,8 +58,6 @@ class StoreResultPage extends ConsumerStatefulWidget {
 }
 
 class _StoreResultPageState extends ConsumerState<StoreResultPage> {
-  String? _notice;
-
   void _leave() {
     if (context.canPop()) {
       context.pop();
@@ -73,7 +72,8 @@ class _StoreResultPageState extends ConsumerState<StoreResultPage> {
     final opened =
         url != null && await ref.read(externalLinkLauncherProvider).open(url);
     if (!mounted || opened) return;
-    setState(() => _notice = linkFailedMessage);
+    // 링크를 못 열었다는 안내는 토스트로 띄운다. 누를 때마다 직접 부르므로 같은 실패가 또 나도 매번 뜬다.
+    showCoraToast(context, linkFailedMessage);
   }
 
   void _openOffer(StoreResultState state, {required bool again}) {
@@ -141,7 +141,6 @@ class _StoreResultPageState extends ConsumerState<StoreResultPage> {
                 padding: EdgeInsets.fromLTRB(16, 0, 16, bottom),
                 child: _Actions(
                   state: value,
-                  notice: _notice,
                   onNewOffer: () => _openOffer(value, again: false),
                   onReceive: () => _receiveVideo(value.result),
                   onMeetAgain: () => _openOffer(value, again: true),
@@ -534,14 +533,12 @@ class _FixedCashOnly extends StatelessWidget {
 class _Actions extends StatelessWidget {
   const _Actions({
     required this.state,
-    required this.notice,
     required this.onNewOffer,
     required this.onReceive,
     required this.onMeetAgain,
   });
 
   final StoreResultState state;
-  final String? notice;
   final VoidCallback onNewOffer;
   final VoidCallback onReceive;
   final VoidCallback onMeetAgain;
@@ -554,15 +551,6 @@ class _Actions extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        if (notice != null)
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              notice!,
-              textAlign: TextAlign.center,
-              style: CoraTextStyles.meta.copyWith(color: c.text),
-            ),
-          ),
         Row(
           spacing: 8,
           children: [

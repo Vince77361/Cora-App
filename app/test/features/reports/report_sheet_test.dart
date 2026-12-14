@@ -169,6 +169,40 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(container.read(reportedPostIdsProvider), isEmpty);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('toasts above the open sheet every time the request fails', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      FakeFeaturedPostReportRepository([const ReportFailure()]),
+    );
+
+    await tester.tap(find.text('기타'));
+    await tester.pump();
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+
+    // 시트가 열린 채 그 위에 토스트로 뜨고, 시트 안에는 문구가 남지 않는다.
+    expect(find.text('신고하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(FeaturedPostReportSheet),
+        matching: find.text('신고하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
+      ),
+      findsNothing,
+    );
+    expect(find.byType(FeaturedPostReportSheet), findsOneWidget);
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('신고하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsNothing);
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+    expect(find.text('신고하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('closes with the duplicate message when the server says 409', (
@@ -202,7 +236,7 @@ void main() {
   });
 
   testWidgets(
-    'stays open with a message when the request fails, and can retry',
+    'stays open with a toast when the request fails, and can retry',
     (tester) async {
       final repo = FakeFeaturedPostReportRepository([
         const ReportFailure(),
@@ -219,6 +253,8 @@ void main() {
       expect(find.text('어떤 문제가 있나요?'), findsOneWidget);
       expect(find.text('신고하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
 
+      // 토스트가 단추를 덮고 있으니 사라진 뒤에 다시 누른다.
+      await tester.pump(const Duration(seconds: 4));
       await tester.tap(_submit);
       await tester.pumpAndSettle();
       expect(repo.reports, hasLength(2));

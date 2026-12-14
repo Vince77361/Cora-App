@@ -61,6 +61,10 @@ class ViewEvidenceViewModel extends Notifier<ViewEvidenceState> {
   /// 보관함에서 사진을 고른다. 5MB를 넘으면 쓰지 않고 안내한다. 고르지 않고 닫으면 그대로 둔다.
   Future<void> pickPhoto() async {
     if (state.busy) return;
+    // 지난 실패를 비워 두어야 같은 이유로 또 실패해도 토스트가 매번 뜬다. 조회수 입력 검증 안내는 그대로 둔다.
+    if (state.error != null && state.error != ViewEvidenceError.viewsTooLarge) {
+      state = state.copyWith(clearError: true);
+    }
     final picked = await ref.read(photoPickerProvider).pick();
     if (!ref.mounted || picked == null) return;
     if (picked.bytes.length > maxPhotoBytes) {

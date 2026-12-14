@@ -22,6 +22,7 @@ class KeepEntryEditState {
     this.feeText = '',
     this.busy = false,
     this.error,
+    this.failure,
   });
 
   final DateTime? availableFrom;
@@ -29,7 +30,12 @@ class KeepEntryEditState {
   /// 입력 칸의 글(원 단위 숫자). 비어 있으면 값이 없다.
   final String feeText;
   final bool busy;
+
+  /// 입력 검증 문구(희망 제작비 범위). 입력칸 옆에 그대로 보인다.
   final String? error;
+
+  /// 저장 요청이 실패한 이유(서버 문구 또는 기본 문구). 시트가 토스트로 띄운다.
+  final String? failure;
 
   KeepEntryEditState copyWith({
     DateTime? availableFrom,
@@ -37,6 +43,7 @@ class KeepEntryEditState {
     String? feeText,
     bool? busy,
     String? error,
+    String? failure,
     bool clearError = false,
   }) => KeepEntryEditState(
     availableFrom: clearAvailableFrom
@@ -45,6 +52,7 @@ class KeepEntryEditState {
     feeText: feeText ?? this.feeText,
     busy: busy ?? this.busy,
     error: clearError ? null : (error ?? this.error),
+    failure: clearError ? null : (failure ?? this.failure),
   );
 }
 
@@ -94,7 +102,7 @@ class KeepEntryEditViewModel extends Notifier<KeepEntryEditState> {
     return fee;
   }
 
-  /// 저장한다. 저장했으면 서버가 돌려준 줄이고, 값이 틀리거나 저장하지 못했으면 null이며 [KeepEntryEditState.error]에 이유가 있다.
+  /// 저장한다. 저장했으면 서버가 돌려준 줄이다. 값이 틀리면 null이며 [KeepEntryEditState.error]에, 저장하지 못했으면 null이며 [KeepEntryEditState.failure]에 이유가 있다. 저장을 시작할 때 둘 다 비우므로 같은 실패가 또 나도 시트가 변화로 받는다.
   Future<KeepEntry?> save() async {
     if (state.busy) return null;
     final int? fee;
@@ -123,7 +131,7 @@ class KeepEntryEditViewModel extends Notifier<KeepEntryEditState> {
       if (!ref.mounted) return null;
       state = state.copyWith(
         busy: false,
-        error: switch (error) {
+        failure: switch (error) {
           KeepFailure(:final message)
               when message != null && message.trim().isNotEmpty =>
             message,

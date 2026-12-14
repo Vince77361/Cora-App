@@ -1,4 +1,5 @@
 import 'package:cora/core/navigation/app_routes.dart';
+import 'package:cora/features/bidding/presentation/pages/bid_budget_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -67,7 +68,7 @@ void main() {
     expect(repo.budgetSets, [40000]);
   });
 
-  testWidgets('preselects the current budget and shows the server message', (
+  testWidgets('preselects the current budget and toasts the server message', (
     tester,
   ) async {
     final repo = FakeBidRepository(budget: bidBudget(amount: 120000));
@@ -81,8 +82,24 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(_save));
     await tester.pumpAndSettle();
+    // 토스트로만 뜨고 단추 위 본문에는 남지 않는다.
     expect(find.text('이번 주에 이미 쓴 금액보다 적게 정할 수 없어요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BidBudgetPage),
+        matching: find.text('이번 주에 이미 쓴 금액보다 적게 정할 수 없어요.'),
+      ),
+      findsNothing,
+    );
     expect(find.text(_title), findsOneWidget);
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('이번 주에 이미 쓴 금액보다 적게 정할 수 없어요.'), findsNothing);
+    await tester.tap(find.text(_save));
+    await tester.pumpAndSettle();
+    expect(find.text('이번 주에 이미 쓴 금액보다 적게 정할 수 없어요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('does not overflow the budget page at 1.3x text scale', (

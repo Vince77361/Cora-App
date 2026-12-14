@@ -13,6 +13,7 @@ import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_select_card.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../offer_terms/presentation/offer_terms_text.dart';
 import '../../domain/bid_budget.dart';
 import '../../domain/bid_repository.dart';
@@ -100,10 +101,10 @@ class _BidBudgetPageState extends ConsumerState<BidBudgetPage> {
       await ref.read(bidBudgetViewModelProvider.notifier).save(amount);
     } on BidFailure catch (e) {
       if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _error = e.message ?? BidBudgetPage.saveFailed;
-      });
+      setState(() => _saving = false);
+      // 저장 실패는 토스트로 띄운다. 3만 원 단위 입력 검증(stepError)은 입력칸 옆에 그대로 둔다.
+      // 저장을 누를 때마다 직접 부르므로 같은 실패가 또 나도 매번 뜬다.
+      showCoraToast(context, e.message ?? BidBudgetPage.saveFailed);
       return;
     }
     if (!mounted) return;

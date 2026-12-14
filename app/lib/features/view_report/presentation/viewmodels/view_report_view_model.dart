@@ -91,7 +91,8 @@ class ViewReportViewModel extends AsyncNotifier<ViewReportState> {
       if (!ref.mounted) return text;
       state = AsyncData((state.value ?? current).copyWith(busy: false));
       if (error is ViewReportFailure && error.conflict) {
-        await _refreshQuietly(text);
+        // 문구는 시트가 토스트로 띄운다. 화면의 notice에도 넣으면 같은 문구가 두 번 뜬다.
+        await _refreshQuietly(null);
       }
       return text;
     }
@@ -124,7 +125,7 @@ class ViewReportViewModel extends AsyncNotifier<ViewReportState> {
     }
   }
 
-  Future<void> _refreshQuietly(String notice) async {
+  Future<void> _refreshQuietly(String? notice) async {
     try {
       final fresh = await _repo.fetch(collaborationId);
       if (!ref.mounted) return;

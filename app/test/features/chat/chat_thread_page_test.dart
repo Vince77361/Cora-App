@@ -3,6 +3,7 @@ import 'package:cora/features/chat/domain/chat_repository.dart';
 import 'package:cora/features/chat/domain/conversation.dart';
 import 'package:cora/features/chat/domain/message.dart';
 import 'package:cora/features/chat/domain/realtime_connection.dart';
+import 'package:cora/features/chat/presentation/pages/chat_thread_page.dart';
 import 'package:cora/features/collaboration/domain/collaboration.dart';
 import 'package:cora/features/offer_terms/domain/offer_terms.dart'
     show ContentFormat, OfferTerms, Reward, Voucher;
@@ -492,6 +493,89 @@ void main() {
     expect(find.text('내 콘텐츠 카드'), findsNothing);
     expect(find.text('이런 분위기로 찍을게요'), findsOneWidget);
     handle.dispose();
+  });
+
+  testWidgets('toasts every time sending my content card fails', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final chat = _chat()..sendFailure = const ChatFailure.failed();
+    await _open(tester, chat);
+
+    Future<void> sendCard() async {
+      await tester.tap(find.bySemanticsLabel('콘텐츠 카드 보내기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('내 콘텐츠 카드'));
+      await tester.pumpAndSettle();
+    }
+
+    await sendCard();
+    // 토스트로만 뜨고 입력란 위 본문에는 남지 않는다.
+    expect(find.text('콘텐츠 카드를 보내지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ChatThreadPage),
+        matching: find.text('콘텐츠 카드를 보내지 못했어요. 다시 시도해 주세요.'),
+      ),
+      findsNothing,
+    );
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('콘텐츠 카드를 보내지 못했어요. 다시 시도해 주세요.'), findsNothing);
+    await sendCard();
+    expect(find.text('콘텐츠 카드를 보내지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    handle.dispose();
+  });
+
+  testWidgets('toasts every time changing the mute setting fails', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final chat = _chat()..muteFailure = const ChatFailure.failed();
+    await _open(tester, chat);
+
+    Future<void> toggle() async {
+      await tester.tap(find.bySemanticsLabel('대화 관리'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('알림 끄기'));
+      await tester.pumpAndSettle();
+    }
+
+    await toggle();
+    expect(find.text('알림 설정을 바꾸지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ChatThreadPage),
+        matching: find.text('알림 설정을 바꾸지 못했어요. 다시 시도해 주세요.'),
+      ),
+      findsNothing,
+    );
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('알림 설정을 바꾸지 못했어요. 다시 시도해 주세요.'), findsNothing);
+    await toggle();
+    expect(find.text('알림 설정을 바꾸지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    handle.dispose();
+  });
+
+  testWidgets('keeps the too-long line inline above the composer', (
+    tester,
+  ) async {
+    await _open(tester, _chat());
+
+    await _type(tester, '가' * 1001);
+
+    // 글자 수 검증이라 토스트가 아니라 입력란 위에 그대로 둔다.
+    expect(
+      find.descendant(
+        of: find.byType(ChatThreadPage),
+        matching: find.text('1,000자까지 보낼 수 있어요.'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets(

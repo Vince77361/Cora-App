@@ -408,7 +408,9 @@ void main() {
     expect(find.text('home'), findsOneWidget);
   });
 
-  testWidgets('a failed save keeps the summary and says so', (tester) async {
+  testWidgets('a failed save keeps the summary and toasts every time', (
+    tester,
+  ) async {
     final repo = FakePrinciplesRepository()..failSave = true;
     final router = await _pump(tester, repo: repo);
     await _answerAll(tester);
@@ -416,15 +418,32 @@ void main() {
     await tester.tap(find.text('저장하고 가게 보기'));
     await tester.pumpAndSettle();
 
+    // 토스트로만 뜨고 단추 위 본문에는 남지 않는다.
     expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(PrinciplesPage),
+        matching: find.text('저장하지 못했어요. 다시 시도해 주세요.'),
+      ),
+      findsNothing,
+    );
     expect(router.state.uri.path, AppRoutes.creatorPrinciples);
     expect(find.text('저장하고 가게 보기'), findsOneWidget);
 
-    // 다시 누르면 다시 저장한다.
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsNothing);
+    await tester.tap(find.text('저장하고 가게 보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+
+    // 다시 누르면 다시 저장한다. 성공했는데 지난 실패 토스트가 되살아나지 않는다.
     repo.failSave = false;
     await tester.tap(find.text('저장하고 가게 보기'));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, AppRoutes.creator);
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsNothing);
   });
 
   testWidgets('pick again returns to the first question keeping the picks', (
@@ -550,6 +569,7 @@ void main() {
 
       expect(router.state.uri.path, AppRoutes.creatorPrinciples);
       expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
     });
   });
 

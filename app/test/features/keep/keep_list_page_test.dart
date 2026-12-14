@@ -4,6 +4,7 @@ import 'package:cora/core/theme/cora_colors.dart';
 import 'package:cora/core/theme/cora_theme.dart';
 import 'package:cora/features/keep/domain/keep_entry.dart';
 import 'package:cora/features/keep/domain/keep_repository.dart';
+import 'package:cora/features/keep/presentation/pages/keep_entry_edit_sheet.dart';
 import 'package:cora/features/onboarding/domain/user_role.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -203,6 +204,34 @@ void main() {
 
     expect(find.textContaining('1만 원 단위로'), findsOneWidget);
     expect(repo.updates, isEmpty);
+  });
+
+  testWidgets('toasts above the open sheet every time saving fails', (
+    tester,
+  ) async {
+    final repo = FakeKeepRepository(entries: [keepEntry()])..failUpdate = true;
+    await pumpKeep(tester, repo: repo);
+
+    await _tap(tester, find.text('모아 스튜디오'));
+    await _tap(tester, find.text('저장'));
+
+    // 시트가 열린 채 그 위에 토스트로 뜨고, 시트 안에는 문구가 남지 않는다.
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(KeepEntryEditSheet),
+        matching: find.text('저장하지 못했어요. 다시 시도해 주세요.'),
+      ),
+      findsNothing,
+    );
+    expect(find.byType(KeepEntryEditSheet), findsOneWidget);
+
+    // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsNothing);
+    await _tap(tester, find.text('저장'));
+    expect(find.text('저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('the greeting opens the conversation with the text in the '

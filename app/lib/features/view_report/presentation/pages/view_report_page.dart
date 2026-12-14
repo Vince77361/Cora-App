@@ -13,6 +13,7 @@ import '../../../../core/ui/cora_page_header.dart';
 import '../../../../core/ui/cora_pill_button.dart';
 import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_state_view.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../../collaboration/presentation/link_launcher.dart';
 import '../../../offer_terms/presentation/offer_terms_text.dart';
 import '../../domain/view_report.dart';
@@ -68,8 +69,6 @@ class ViewReportPage extends ConsumerStatefulWidget {
 }
 
 class _ViewReportPageState extends ConsumerState<ViewReportPage> {
-  String? _linkNotice;
-
   ViewReportViewModel get _vm =>
       ref.read(viewReportViewModelProvider(widget.collaborationId).notifier);
 
@@ -94,29 +93,26 @@ class _ViewReportPageState extends ConsumerState<ViewReportPage> {
     final opened =
         url != null && await ref.read(externalLinkLauncherProvider).open(url);
     if (!mounted || opened) return;
-    setState(() => _linkNotice = reportLinkFailedMessage);
+    // 링크를 못 열었다는 안내는 토스트로 띄운다. 누를 때마다 직접 부르므로 같은 실패가 또 나도 매번 뜬다.
+    showCoraToast(context, reportLinkFailedMessage);
   }
 
-  /// 다른 일을 시작하면 지난 링크 열기 실패 안내는 지운다(서버 안내를 가리지 않게).
-  void _clearLinkNotice() {
-    if (_linkNotice != null) setState(() => _linkNotice = null);
-  }
+  Future<void> _openDispute() =>
+      showDisputeSheet(context, onSubmit: _vm.dispute);
 
-  Future<void> _openDispute() {
-    _clearLinkNotice();
-    return showDisputeSheet(context, onSubmit: _vm.dispute);
-  }
-
-  Future<void> _confirm() {
-    _clearLinkNotice();
-    return _vm.confirm();
-  }
+  Future<void> _confirm() => _vm.confirm();
 
   @override
   Widget build(BuildContext context) {
-    final async = ref.watch(
-      viewReportViewModelProvider(widget.collaborationId),
-    );
+    final provider = viewReportViewModelProvider(widget.collaborationId);
+    // 확인 실패 문구는 토스트로 띄운다. 뷰모델이 시도를 시작할 때 notice를 비우므로 같은 문구가 또 나도 매번 뜬다.
+    ref.listen(provider, (prev, next) {
+      final notice = next.value?.notice;
+      if (notice != null && notice != prev?.value?.notice) {
+        showCoraToast(context, notice);
+      }
+    });
+    final async = ref.watch(provider);
     final value = async.value;
     final bottom = math.max(32.0, MediaQuery.viewPaddingOf(context).bottom);
     return Scaffold(
@@ -157,7 +153,6 @@ class _ViewReportPageState extends ConsumerState<ViewReportPage> {
             if (value != null)
               _BottomBar(
                 state: value,
-                notice: value.notice ?? _linkNotice,
                 bottom: bottom,
                 viewer: widget.viewer,
                 onDispute: _openDispute,
@@ -514,7 +509,6 @@ class _KeyValueRow extends StatelessWidget {
 class _BottomBar extends StatelessWidget {
   const _BottomBar({
     required this.state,
-    required this.notice,
     required this.bottom,
     required this.viewer,
     required this.onDispute,
@@ -523,7 +517,6 @@ class _BottomBar extends StatelessWidget {
   });
 
   final ViewReportState state;
-  final String? notice;
   final double bottom;
   final ViewReportViewer viewer;
   final VoidCallback onDispute;
@@ -541,7 +534,7 @@ class _BottomBar extends StatelessWidget {
         : (viewer == ViewReportViewer.creator && r.canUploadEvidence)
         ? (label: ViewReportPage.uploadEvidence, onTap: onUploadEvidence)
         : null;
-    if (!r.canDispute && primary == null && notice == null) {
+    if (!r.canDispute && primary == null) {
       return SizedBox(height: bottom);
     }
     return Padding(
@@ -549,18 +542,6 @@ class _BottomBar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (notice != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  notice!,
-                  textAlign: TextAlign.center,
-                  style: CoraTextStyles.meta.copyWith(color: c.text),
-                ),
-              ),
-            ),
           Row(
             spacing: 8,
             children: [

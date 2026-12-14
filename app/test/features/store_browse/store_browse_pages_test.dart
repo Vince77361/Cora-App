@@ -383,6 +383,8 @@ void main() {
         await tester.tap(find.text('조건 그대로 지원'));
         await tester.pumpAndSettle();
         expect(messaging.permissionRequests, 0);
+        // 토스트가 단추를 덮고 있으니 사라진 뒤에 다시 누른다.
+        await tester.pump(const Duration(seconds: 4));
 
         stores.failApply = false;
         await tester.tap(find.text('조건 그대로 지원'));
@@ -391,7 +393,9 @@ void main() {
       },
     );
 
-    testWidgets('shows a message when applying fails', (tester) async {
+    testWidgets('toasts every time applying fails and not after it works', (
+      tester,
+    ) async {
       final stores = FakeStoreBrowseRepository()..failApply = true;
       await pumpCreatorApp(tester, stores: stores);
       await _openFirstStore(tester);
@@ -399,8 +403,30 @@ void main() {
       await tester.tap(find.text('조건 그대로 지원'));
       await tester.pumpAndSettle();
 
+      // 토스트로만 뜨고 단추 위 본문에는 남지 않는다.
       expect(find.text('처리하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(StoreDetailPage),
+          matching: find.text('처리하지 못했어요. 다시 시도해 주세요.'),
+        ),
+        findsNothing,
+      );
       expect(find.text('조건 그대로 지원'), findsOneWidget);
+
+      // 토스트가 사라진 뒤 같은 실패가 또 나도 다시 뜬다.
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.text('처리하지 못했어요. 다시 시도해 주세요.'), findsNothing);
+      await tester.tap(find.text('조건 그대로 지원'));
+      await tester.pumpAndSettle();
+      expect(find.text('처리하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+
+      // 성공했는데 지난 실패 문구가 다시 토스트로 뜨지 않는다.
+      stores.failApply = false;
+      await tester.tap(find.text('조건 그대로 지원'));
+      await tester.pumpAndSettle();
+      expect(find.text('처리하지 못했어요. 다시 시도해 주세요.'), findsNothing);
     });
 
     testWidgets('uses the canvas colors in dark mode', (tester) async {

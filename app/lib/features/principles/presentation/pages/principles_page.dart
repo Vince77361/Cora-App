@@ -16,6 +16,7 @@ import '../../../../core/ui/cora_pressable.dart';
 import '../../../../core/ui/cora_primary_button.dart';
 import '../../../../core/ui/cora_state_view.dart';
 import '../../../../core/ui/cora_step_header.dart';
+import '../../../../core/ui/cora_toast.dart';
 import '../../domain/principle_questions.dart';
 import '../viewmodels/principles_view_model.dart';
 
@@ -87,6 +88,12 @@ class PrinciplesPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 저장 실패는 토스트로 띄운다. 뷰모델이 저장을 시작할 때 saveFailed를 내리므로 같은 실패가 또 나도 매번 뜬다.
+    ref.listen(principlesViewModelProvider, (prev, next) {
+      if (next.value?.saveFailed == true && prev?.value?.saveFailed != true) {
+        showCoraToast(context, PrinciplesPage.saveFailed);
+      }
+    });
     final async = ref.watch(principlesViewModelProvider);
     final vm = ref.read(principlesViewModelProvider.notifier);
     final state = async.value;
@@ -611,18 +618,6 @@ class _Actions extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (state.saveFailed)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                PrinciplesPage.saveFailed,
-                textAlign: TextAlign.center,
-                style: CoraTextStyles.meta.copyWith(color: c.textSecondary),
-              ),
-            ),
-          ),
         Row(
           spacing: 8,
           children: [

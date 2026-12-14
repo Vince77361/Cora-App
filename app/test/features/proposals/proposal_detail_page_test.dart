@@ -13,6 +13,7 @@ import 'package:cora/features/proposals/domain/proposal.dart';
 import 'package:cora/features/proposals/domain/proposal_repository.dart';
 import 'package:cora/features/proposals/presentation/pages/proposal_detail_page.dart';
 import 'package:cora/features/proposals/presentation/viewmodels/proposal_detail_view_model.dart';
+import 'package:cora/features/proposals/presentation/widgets/cancel_offer_sheet.dart';
 import 'package:cora/features/server_config/domain/server_config_repository.dart';
 import 'package:flutter/widgets.dart' show SingleChildScrollView, SizedBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
@@ -564,7 +565,7 @@ void main() {
     });
 
     testWidgets(
-      'says so when the offer was already handled or cancelling fails',
+      'toasts when the offer was already handled or cancelling fails',
       (tester) async {
         final repo = _repo(agreed())
           ..failCancel = const ProposalFailure(conflict: true);
@@ -583,12 +584,28 @@ void main() {
         await tester.tap(find.text('오퍼 취소').last);
         await tester.pumpAndSettle();
         await tryCancel();
+        // 시트가 열린 채 그 위에 토스트로 뜨고, 시트 안에는 문구가 남지 않는다.
         expect(find.text('이미 처리된 오퍼예요.'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(CancelOfferSheet),
+            matching: find.text('이미 처리된 오퍼예요.'),
+          ),
+          findsNothing,
+        );
         expect(find.text('이 오퍼를 취소할까요?'), findsOneWidget);
+
+        // 토스트가 단추를 덮고 있으니 사라진 뒤에 다시 누른다.
+        await tester.pump(const Duration(seconds: 4));
+        expect(find.text('이미 처리된 오퍼예요.'), findsNothing);
+        await tryCancel();
+        expect(find.text('이미 처리된 오퍼예요.'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 4));
 
         repo.failCancel = const ProposalFailure();
         await tryCancel();
         expect(find.text('취소하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 4));
       },
     );
 

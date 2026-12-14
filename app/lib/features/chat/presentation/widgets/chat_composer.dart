@@ -18,9 +18,7 @@ class ChatComposer extends StatefulWidget {
     required this.onSend,
     this.onAttach,
     this.attachOpen = false,
-    this.notice,
     this.closedText,
-    this.onChanged,
     this.onTextChanged,
     this.prefillText,
     this.prefillSerial = 0,
@@ -32,12 +30,7 @@ class ChatComposer extends StatefulWidget {
   final VoidCallback? onAttach;
   final bool attachOpen;
 
-  /// 방금 한 일이 실패했을 때 입력란 위에 보일 문구.
-  final String? notice;
   final String? closedText;
-
-  /// 글이 바뀔 때(실패 문구를 지우는 데 쓴다).
-  final VoidCallback? onChanged;
 
   /// 글이 바뀔 때 바뀐 글을 받는다(보내서 비워진 경우도 포함한다).
   final ValueChanged<String>? onTextChanged;
@@ -96,7 +89,6 @@ class _ChatComposerState extends State<ChatComposer> {
     // 키보드가 올라오면 홈 막대 자리가 필요 없어 아래 여백을 줄인다.
     final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
     final closed = widget.closedText;
-    final notice = _tooLong ? ChatTexts.tooLong : widget.notice;
     return ColoredBox(
       color: c.background,
       child: Padding(
@@ -105,13 +97,14 @@ class _ChatComposerState extends State<ChatComposer> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (notice != null && closed == null)
+            // 글자 수 검증은 입력란 옆 안내라 화면에 둔다. 카드·알림 실패는 토스트로 띄운다.
+            if (_tooLong && closed == null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: Semantics(
                   liveRegion: true,
                   child: Text(
-                    notice,
+                    ChatTexts.tooLong,
                     style: CoraTextStyles.caption.copyWith(
                       fontWeight: FontWeight.w400,
                       color: c.textSecondary,
@@ -184,7 +177,6 @@ class _ChatComposerState extends State<ChatComposer> {
                     controller: _controller,
                     onChanged: (text) {
                       setState(() {});
-                      widget.onChanged?.call();
                       widget.onTextChanged?.call(text);
                     },
                     keyboardType: TextInputType.multiline,
