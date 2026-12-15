@@ -1,0 +1,68 @@
+# CI가 초록인 PR을 main에 자동으로 합친다. 설명과 끄는 법: docs/launch/auto-merge.md
+#
+# - CI(pull_request)가 끝날 때마다(workflow_run) 그 커밋을 머리로 둔 PR을 찾아 합친다.
+# - 초안 PR이 Ready for review가 되거나 no-auto-merge 라벨이 빠지면, 그 커밋의 CI가 이미 초록인지 보고 합친다.
+# - 포크 PR, 초안, no-auto-merge 라벨, CI 뒤에 새 커밋이 올라온 PR은 합치지 않는다. 판단은 scripts/auto-merge-pr.sh.
+#
+# GitHub의 "Allow auto-merge" 기능 대신 직접 합치는 이유: 그 기능은 보호 규칙에 필수 검사가 있어야 기다려 주고,
+# 지금 저장소에는 보호 규칙이 없어 켜는 순간 CI를 기다리지 않고 합쳐진다. 이 방식은 설정 없이 "CI 전체 초록"을 조건으로 쓴다.
+# 서드파티 액션을 쓰지 않는다(러너에 들어 있는 gh만 쓴다).
+name: Auto-merge
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  pull_request:
+    types: [ready_for_review, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  merge:
+    name: merge green PR
+    # workflow_run: 성공한 PR CI이고, 이 저장소의 브랜치일 때만. pull_request: 이 저장소의 브랜치이고 초안이 아닐 때만.
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository) ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       github.event.pull_request.draft == false &&
+       (github.event.action != 'unlabeled' || github.event.label.name == 'no-auto-merge'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # 같은 브랜치에 대한 확인이 겹치면 하나씩 돈다.
+    concurrency:
+      group: auto-merge-${{ github.event.workflow_run.head_branch || github.event.pull_request.head.ref }}
+      cancel-in-progress: false
+    permissions:
+      # PR 합치기(merge API)에 필요하다.
+      contents: write
+      pull-requests: write
+      # CI 실행 결과를 읽는다.
+      actions: read
+    steps:
+      # 스크립트는 기본 브랜치(main)의 것을 쓴다. PR 브랜치의 스크립트를 쓰면 PR이 자기 합치기 조건을 바꿀 수 있다.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/auto-merge-pr.sh
+          sparse-checkout-cone-mode: false
+      - name: Merge if CI is green
+        env:
+          # AUTO_MERGE_TOKEN이 있으면 그것으로 합친다. GITHUB_TOKEN으로 합친 push는 새 워크플로를 깨우지 않아
+          # main의 CI와 그 뒤 스테이징 배포가 돌지 않는다. 없으면 GITHUB_TOKEN으로 합치고 main CI는 건너뛴다.
+          GH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN || secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch || github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name || github.event.pull_request.head.repo.full_name }}
+          BASE_BRANCH: main
+          CI_WORKFLOW: ci.yml
+          SKIP_LABEL: no-auto-merge
+          MERGE_METHOD: squash
+        run: bash scripts/auto-merge-pr.sh
