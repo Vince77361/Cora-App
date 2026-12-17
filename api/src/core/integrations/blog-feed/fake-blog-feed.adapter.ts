@@ -7,6 +7,7 @@ import {
   BlogFeedPort,
   BlogPostCheck,
   BlogRef,
+  isBodyUnverifiable,
 } from './blog-feed.port';
 import { parseAllowedImageUrl } from './naver-hosts';
 import { isTistoryName } from './tistory-hosts';
@@ -99,7 +100,7 @@ export class FakeBlogFeedAdapter extends BlogFeedPort {
       return Promise.reject(new BlogFeedError(kind));
     }
     const key = postKeyOf(blog, postKey);
-    const unverifiable = blog.platform === 'NAVER_BLOG';
+    const unverifiable = isBodyUnverifiable(blog.platform);
     if (!this.posts.has(key)) {
       return Promise.resolve({
         found: true,

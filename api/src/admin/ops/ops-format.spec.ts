@@ -120,6 +120,30 @@ describe('formatSnapshot counting unit and channel lines', () => {
     expect(text(snapshot({}, blog))).toContain('추적 링크: 없음');
   });
 
+  it('shows Naver blog links as unverifiable instead of not yet checked', () => {
+    const link = {
+      code: 'AbCd1234wxyz',
+      clicks: 0,
+      latestSnapshotClicks: null,
+    };
+    const naver = text(
+      snapshot(
+        { trackingLink: link },
+        { terms: { format: 'BLOG' }, platform: 'NAVER_BLOG' },
+      ),
+    );
+    expect(naver).toContain('네이버 RSS로는 확인 불가');
+    expect(naver).not.toContain('글에서 링크 확인 전');
+    expect(
+      text(
+        snapshot(
+          { trackingLink: link },
+          { terms: { format: 'BLOG' }, platform: 'TISTORY' },
+        ),
+      ),
+    ).toContain('글에서 링크 확인 전');
+  });
+
   it('shows the cumulative clicks from the latest snapshot after the click rows were purged', () => {
     const blog = { terms: { format: 'BLOG' }, trackingLinkFound: true };
     const purged = text(

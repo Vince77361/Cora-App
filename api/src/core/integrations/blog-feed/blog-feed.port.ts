@@ -43,13 +43,23 @@ export type BlogRef = {
   blogId: string;
 };
 
+// 네이버 RSS의 description은 약 350자에서 잘리고 링크(<a>)가 모두 벗겨져(2026-12-17 실제 피드 22개 글로 확인)
+// 추적 링크가 본문에 있어도 보이지 않는다. 없다고 단정하면 사장님 화면에 잘못된 경고가 뜨므로 이 플랫폼은 "확인 불가"(null)로 둔다.
+// 티스토리 RSS는 링크가 담긴 전체 본문을 준다. 실제·가짜 어댑터가 같은 규칙을 쓰도록 한곳에 둔다.
+export function isBodyUnverifiable(platform: BlogRef['platform']): boolean {
+  return platform === 'NAVER_BLOG';
+}
+
 // 글 하나를 찾은 결과. 본문은 담지 않는다(함수 안에서 needle이 있는지만 보고 버린다).
 export type BlogPostCheck = {
   found: boolean;
   // 찾았어도 RSS에 날짜가 없거나 읽을 수 없으면 null이다.
   publishedAt: Date | null;
-  // needle(추적 링크 code)이 글 본문에 있는가. needle이 없거나 글을 못 찾았으면 false다.
-  // 본문을 믿고 볼 수 없는 플랫폼(네이버 블로그)은 글을 찾았어도 null("확인 불가")이다. null은 없다는 뜻이 아니다.
+  // needle(추적 링크 code)이 글 본문에 있는가.
+  // - 글을 못 찾았으면 false다.
+  // - 글을 찾았고 본문을 믿고 볼 수 있는 플랫폼(티스토리)은 needle이 본문에 있으면 true, needle이 없거나 본문에 없으면 false다.
+  // - 글을 찾았어도 본문을 믿고 볼 수 없는 플랫폼(네이버 블로그, isBodyUnverifiable)은 needle 유무와 상관없이 null("확인 불가")이다.
+  //   null은 없다는 뜻이 아니다.
   containsNeedle: boolean | null;
 };
 

@@ -104,7 +104,10 @@ function sourceLines(snapshot: CollaborationSnapshot, blog: boolean): string[] {
     if (!link) return ['  추적 링크: 없음'];
     const found =
       c.trackingLinkFound === null
-        ? '글에서 링크 확인 전'
+        ? // 네이버 블로그는 RSS 본문이 잘려 링크가 안 보여 영영 확인되지 않는다. 그 밖에는 아직 확인 전이다.
+          c.platform === 'NAVER_BLOG'
+          ? '네이버 RSS로는 확인 불가'
+          : '글에서 링크 확인 전'
         : c.trackingLinkFound
           ? '글에서 링크 찾음'
           : '글에서 링크 못 찾음';
