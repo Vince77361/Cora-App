@@ -413,7 +413,7 @@ describe('NaverBlogRssAdapter', () => {
       expect(result).toEqual({
         found: true,
         publishedAt: new Date('2026-11-24T01:00:00.000Z'),
-        containsNeedle: false,
+        containsNeedle: null,
       });
       expect(f.calls[0].url.href).toBe(
         `https://${NAVER_RSS_HOST}/${BLOG_ID}.xml`,
@@ -461,7 +461,8 @@ describe('NaverBlogRssAdapter', () => {
       expect(result.found).toBe(true);
     });
 
-    it('reports containsNeedle only when the body has the tracking code, and never returns the body', async () => {
+    // 네이버 RSS의 description은 약 350자에서 잘리고 링크가 벗겨져서(2026-12-17 확인) 본문으로 추적 링크를 확인할 수 없다.
+    it('leaves containsNeedle unknown for a naver post whatever the body says, and never returns the body', async () => {
       const f = new FakeSafeGet();
       f.next = () =>
         Promise.resolve(
@@ -485,15 +486,43 @@ describe('NaverBlogRssAdapter', () => {
       const without = await adapter.findPost(blog, `${BLOG_ID}/2`, NEEDLE);
       const noNeedle = await adapter.findPost(blog, `${BLOG_ID}/1`, null);
 
-      expect(withCode.containsNeedle).toBe(true);
-      expect(without).toMatchObject({ found: true, containsNeedle: false });
-      expect(noNeedle.containsNeedle).toBe(false);
+      expect(withCode.containsNeedle).toBeNull();
+      expect(without).toMatchObject({ found: true, containsNeedle: null });
+      expect(noNeedle.containsNeedle).toBeNull();
       // 결과에는 세 칸뿐이다(본문이 새지 않는다).
       expect(Object.keys(withCode).sort()).toEqual([
         'containsNeedle',
         'found',
         'publishedAt',
       ]);
+    });
+
+    it('reports containsNeedle for a tistory post only when the body has the tracking code', async () => {
+      const f = new FakeSafeGet();
+      f.next = () =>
+        Promise.resolve(
+          ok(
+            feedOf([
+              {
+                link: 'https://my-blog7.tistory.com/1',
+                body: `<p>맛집 <a href="https://cora.example/t/${NEEDLE}">지도</a></p>`,
+              },
+              { link: 'https://my-blog7.tistory.com/2', body: '<p>없음</p>' },
+            ]),
+          ),
+        );
+      const adapter = makeAdapter(f);
+      const blog = { platform: 'TISTORY', blogId: 'my-blog7' } as const;
+
+      expect(
+        (await adapter.findPost(blog, 'my-blog7/1', NEEDLE)).containsNeedle,
+      ).toBe(true);
+      expect(
+        (await adapter.findPost(blog, 'my-blog7/2', NEEDLE)).containsNeedle,
+      ).toBe(false);
+      expect(
+        (await adapter.findPost(blog, 'my-blog7/1', null)).containsNeedle,
+      ).toBe(false);
     });
 
     it('reports not found when the post is not in the feed or the date cannot be read', async () => {
@@ -522,7 +551,7 @@ describe('NaverBlogRssAdapter', () => {
         {
           found: true,
           publishedAt: null,
-          containsNeedle: false,
+          containsNeedle: null,
         },
       );
     });

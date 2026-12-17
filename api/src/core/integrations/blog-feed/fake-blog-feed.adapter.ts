@@ -81,6 +81,7 @@ export class FakeBlogFeedAdapter extends BlogFeedPort {
   }
 
   // 등록하지 않은 글은 "지금 올린 글"이다: 개발 중에 손으로 제출해도 통과하게 하고, needle이 있으면 들어 있다고 본다.
+  // 네이버는 실제 어댑터처럼 글을 찾으면 추적 링크 결과를 null("확인 불가")로 돌려준다(RSS 본문이 잘려 링크를 볼 수 없다, 2026-12-17).
   findPost(
     blog: BlogRef,
     postKey: string,
@@ -98,11 +99,12 @@ export class FakeBlogFeedAdapter extends BlogFeedPort {
       return Promise.reject(new BlogFeedError(kind));
     }
     const key = postKeyOf(blog, postKey);
+    const unverifiable = blog.platform === 'NAVER_BLOG';
     if (!this.posts.has(key)) {
       return Promise.resolve({
         found: true,
         publishedAt: this.clock.now(),
-        containsNeedle: needle !== null,
+        containsNeedle: unverifiable ? null : needle !== null,
       });
     }
     const post = this.posts.get(key);
@@ -116,7 +118,9 @@ export class FakeBlogFeedAdapter extends BlogFeedPort {
     return Promise.resolve({
       found: true,
       publishedAt: post.publishedAt,
-      containsNeedle: needle !== null && post.body.includes(needle),
+      containsNeedle: unverifiable
+        ? null
+        : needle !== null && post.body.includes(needle),
     });
   }
 

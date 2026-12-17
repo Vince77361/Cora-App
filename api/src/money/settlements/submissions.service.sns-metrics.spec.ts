@@ -864,6 +864,19 @@ describe('SubmissionsService.submit with a blog link', () => {
     });
   });
 
+  it('keeps the unknown tracking link result when the feed cannot see the body (Naver)', async () => {
+    const naver = build('STORE_OFFER', 'BLOG');
+    naver.state.trackingCode = 'AbCdEfGh12';
+    naver.state.blogPost = {
+      found: true,
+      publishedAt: new Date('2026-12-01T00:00:00.000Z'),
+      containsNeedle: null,
+    };
+    await naver.service.submit(CREATOR, COLLAB, NAVER_URL);
+    // 못 찾았다(false)가 아니라 확인 불가(null)로 남아야 사장님 화면에 경고가 뜨지 않는다.
+    expect(naver.advances[0].patch).toMatchObject({ trackingLinkFound: null });
+  });
+
   it('leaves the tracking link result unknown when the collaboration has no link', async () => {
     const none = build('STORE_OFFER', 'BLOG');
     none.state.blogPost = {

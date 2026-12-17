@@ -155,11 +155,15 @@ export class NaverBlogRssAdapter extends BlogFeedPort {
       return {
         found: true,
         publishedAt: dateOf(item.pubDate),
-        // 본문은 여기서만 보고 버린다. 추적 링크 code는 base62라 엔티티·인코딩 걱정 없이 그대로 찾는다.
+        // 네이버 RSS의 description은 약 350자에서 잘리고 링크(<a>)는 모두 벗겨져서(2026-12-17 실제 피드 22개 글로 확인)
+        // 추적 링크가 본문에 있어도 보이지 않는다. 없다고 단정하면 사장님 화면에 잘못된 경고가 뜨므로 "확인 불가"(null)로 둔다.
+        // 티스토리 RSS는 링크가 담긴 전체 본문을 주므로 그대로 찾는다. 추적 링크 code는 base62라 엔티티·인코딩 걱정이 없다.
         containsNeedle:
-          needle !== null &&
-          needle !== '' &&
-          item.descriptionHtml.includes(needle),
+          blog.platform === 'NAVER_BLOG'
+            ? null
+            : needle !== null &&
+              needle !== '' &&
+              item.descriptionHtml.includes(needle),
       };
     }
     return { found: false, publishedAt: null, containsNeedle: false };

@@ -641,14 +641,18 @@ describe('settlements', () => {
       return { ...s, code };
     };
 
-    it('records that the tracking link was found when the post body has its code', async () => {
+    // 티스토리 RSS는 링크가 담긴 전체 본문을 주므로 추적 링크를 찾는다.
+    it('records that the tracking link was found when a tistory post body has its code', async () => {
       const s = await blogWithLink();
-      feed.setPost(naver, `${NAVER_ID}/223000000011`, {
+      feed.setPost(tistory, 'haru-blog/21', {
         publishedAt: new Date(T0.getTime() + MINUTE),
         body: `맛집 후기예요. 지도는 여기 https://api.cora.example/t/${s.code} 에서 보세요.`,
       });
 
-      await submit(s.collaborationId, naverUrl('223000000011')).expect(200);
+      await submit(
+        s.collaborationId,
+        'https://haru-blog.tistory.com/21',
+      ).expect(200);
 
       expect(await collaborationOf(s.collaborationId)).toMatchObject({
         stage: 'COUNTING',
@@ -656,18 +660,50 @@ describe('settlements', () => {
       });
     });
 
-    it('records that the tracking link was not found, without blocking the submission', async () => {
+    it('records that the tracking link was not found in a tistory post, without blocking the submission', async () => {
       const s = await blogWithLink();
-      feed.setPost(naver, `${NAVER_ID}/223000000012`, {
+      feed.setPost(tistory, 'haru-blog/22', {
         publishedAt: new Date(T0.getTime() + MINUTE),
         body: '링크를 깜빡하고 넣지 않은 후기예요.',
       });
 
-      await submit(s.collaborationId, naverUrl('223000000012')).expect(200);
+      await submit(
+        s.collaborationId,
+        'https://haru-blog.tistory.com/22',
+      ).expect(200);
 
       expect(await collaborationOf(s.collaborationId)).toMatchObject({
         stage: 'COUNTING',
         trackingLinkFound: false,
+      });
+    });
+
+    // 네이버 RSS는 본문이 잘리고 링크가 벗겨져 있어(2026-12-17 확인) 있어도 없어도 "확인 불가"(null)로 남긴다.
+    it('leaves the tracking link result unknown for a naver post whatever its body says', async () => {
+      const withCode = await blogWithLink();
+      feed.setPost(naver, `${NAVER_ID}/223000000011`, {
+        publishedAt: new Date(T0.getTime() + MINUTE),
+        body: `지도는 https://api.cora.example/t/${withCode.code} 에서 보세요.`,
+      });
+      await submit(withCode.collaborationId, naverUrl('223000000011')).expect(
+        200,
+      );
+      expect(await collaborationOf(withCode.collaborationId)).toMatchObject({
+        stage: 'COUNTING',
+        trackingLinkFound: null,
+      });
+
+      const without = await blogWithLink();
+      feed.setPost(naver, `${NAVER_ID}/223000000012`, {
+        publishedAt: new Date(T0.getTime() + MINUTE),
+        body: '링크를 깜빡하고 넣지 않은 후기예요.',
+      });
+      await submit(without.collaborationId, naverUrl('223000000012')).expect(
+        200,
+      );
+      expect(await collaborationOf(without.collaborationId)).toMatchObject({
+        stage: 'COUNTING',
+        trackingLinkFound: null,
       });
     });
 
@@ -1103,7 +1139,8 @@ describe('settlements', () => {
       expect(owners).toMatchObject({
         terms: { countUnit: 'CLICK' },
         trackingUrl: null,
-        trackingLinkFound: true,
+        // 네이버 글이라 RSS 본문으로 링크를 확인할 수 없다.
+        trackingLinkFound: null,
       });
       expect(
         await app.get(StoreResultService).get(s.ownerId, s.collaborationId),

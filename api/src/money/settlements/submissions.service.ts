@@ -394,6 +394,7 @@ export class SubmissionsService {
         '협업이 시작된 뒤에 올린 글만 제출할 수 있어요.',
       );
     }
+    // 네이버는 RSS 본문이 잘리고 링크가 벗겨져 어댑터가 containsNeedle을 null("확인 불가")로 준다. 그대로 남긴다.
     return {
       trackingLinkFound: needle === null ? null : found.containsNeedle,
     };

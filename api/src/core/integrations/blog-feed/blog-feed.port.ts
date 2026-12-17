@@ -49,7 +49,8 @@ export type BlogPostCheck = {
   // 찾았어도 RSS에 날짜가 없거나 읽을 수 없으면 null이다.
   publishedAt: Date | null;
   // needle(추적 링크 code)이 글 본문에 있는가. needle이 없거나 글을 못 찾았으면 false다.
-  containsNeedle: boolean;
+  // 본문을 믿고 볼 수 없는 플랫폼(네이버 블로그)은 글을 찾았어도 null("확인 불가")이다. null은 없다는 뜻이 아니다.
+  containsNeedle: boolean | null;
 };
 
 // 블로그 RSS 포트. 구현체는 IntegrationsModule이 BLOG_FEED_ADAPTER 값으로 고른다.

@@ -63,39 +63,55 @@ describe('FakeBlogFeedAdapter', () => {
 
   describe('findPost', () => {
     const NAVER = { platform: 'NAVER_BLOG', blogId: 'cora_sample' } as const;
+    const TISTORY = { platform: 'TISTORY', blogId: 'cora-sample' } as const;
     const NOW = new Date('2026-12-01T03:00:00.000Z');
 
     it('finds an unregistered post as published now so a development flow can pass', async () => {
       const adapter = new FakeBlogFeedAdapter(new FakeClock(NOW));
-      expect(await adapter.findPost(NAVER, 'cora_sample/1', null)).toEqual({
+      expect(await adapter.findPost(TISTORY, 'cora-sample/1', null)).toEqual({
         found: true,
         publishedAt: NOW,
         containsNeedle: false,
       });
       expect(
-        (await adapter.findPost(NAVER, 'cora_sample/1', 'AbC123xYz9'))
+        (await adapter.findPost(TISTORY, 'cora-sample/1', 'AbC123xYz9'))
           .containsNeedle,
       ).toBe(true);
+    });
+
+    it('leaves the tracking link result unknown for a naver post like the real adapter', async () => {
+      const adapter = new FakeBlogFeedAdapter(new FakeClock(NOW));
+      expect(
+        await adapter.findPost(NAVER, 'cora_sample/1', 'AbC123xYz9'),
+      ).toEqual({ found: true, publishedAt: NOW, containsNeedle: null });
+      adapter.setPost(NAVER, 'cora_sample/2', {
+        publishedAt: NOW,
+        body: 'AbC123xYz9',
+      });
+      expect(
+        (await adapter.findPost(NAVER, 'cora_sample/2', 'AbC123xYz9'))
+          .containsNeedle,
+      ).toBeNull();
     });
 
     it('lets a test register a post with a date and a body, and remove it', async () => {
       const adapter = new FakeBlogFeedAdapter(new FakeClock(NOW));
       const at = new Date('2026-11-01T00:00:00.000Z');
-      adapter.setPost(NAVER, 'cora_sample/2', {
+      adapter.setPost(TISTORY, 'cora-sample/2', {
         publishedAt: at,
         body: '<p>링크 AbC123xYz9</p>',
       });
 
       expect(
-        await adapter.findPost(NAVER, 'cora_sample/2', 'AbC123xYz9'),
+        await adapter.findPost(TISTORY, 'cora-sample/2', 'AbC123xYz9'),
       ).toEqual({ found: true, publishedAt: at, containsNeedle: true });
       expect(
-        (await adapter.findPost(NAVER, 'cora_sample/2', 'Zzzzzzzzzz'))
+        (await adapter.findPost(TISTORY, 'cora-sample/2', 'Zzzzzzzzzz'))
           .containsNeedle,
       ).toBe(false);
 
-      adapter.removePost(NAVER, 'cora_sample/2');
-      expect(await adapter.findPost(NAVER, 'cora_sample/2', null)).toEqual({
+      adapter.removePost(TISTORY, 'cora-sample/2');
+      expect(await adapter.findPost(TISTORY, 'cora-sample/2', null)).toEqual({
         found: false,
         publishedAt: null,
         containsNeedle: false,
